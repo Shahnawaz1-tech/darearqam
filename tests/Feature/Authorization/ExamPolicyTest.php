@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 
 use App\Models\Exam;
 use App\Models\MadrasaClass;

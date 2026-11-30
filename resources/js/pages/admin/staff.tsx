@@ -74,8 +74,8 @@ export default function StaffPage({ staff, classes }: Props) {
                 <div className="mx-auto max-w-[1400px]">
                     <div className="mb-5 flex items-center justify-between">
                         <div>
-                            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-violet-600">People & access</p>
-                            <h1 className="text-2xl font-bold text-slate-900">Teachers</h1>
+                            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-iris-ink">People & access</p>
+                            <h1 className="text-2xl font-bold text-foreground">Teachers</h1>
                         </div>
                         <button type="button" onClick={openCreate} className="inline-flex items-center gap-2 rounded-lg bg-violet-700 px-4 py-2 text-sm font-semibold text-white">
                             <Plus className="size-4" /> Add teacher
@@ -83,22 +83,22 @@ export default function StaffPage({ staff, classes }: Props) {
                     </div>
 
                     {(creating || editing) && (
-                        <form onSubmit={submit} className="mb-5 rounded-xl border border-violet-100 bg-white p-5 shadow-sm">
+                        <form onSubmit={submit} className="mb-5 rounded-xl border border-iris-border bg-card p-5 shadow-sm">
                             <div className="mb-4 flex items-center justify-between">
-                                <h2 className="font-semibold text-slate-800">{editing ? 'Edit teacher' : 'Add teacher'}</h2>
-                                <button type="button" aria-label="Close" onClick={() => { setCreating(false); setEditing(null); }}><X className="size-5 text-slate-400" /></button>
+                                <h2 className="font-semibold text-foreground">{editing ? 'Edit teacher' : 'Add teacher'}</h2>
+                                <button type="button" aria-label="Close" onClick={() => { setCreating(false); setEditing(null); }}><X className="size-5 text-foreground-faint" /></button>
                             </div>
                             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                                <label className="text-xs font-medium text-slate-600">Name
+                                <label className="text-xs font-medium text-foreground-tertiary">Name
                                     <input required value={name} onChange={(event) => setName(event.target.value)} className="mt-1 h-10 w-full rounded-md border px-3 text-sm" />
                                 </label>
-                                <label className="text-xs font-medium text-slate-600">Email
+                                <label className="text-xs font-medium text-foreground-tertiary">Email
                                     <input required type="email" value={email} onChange={(event) => setEmail(event.target.value)} className="mt-1 h-10 w-full rounded-md border px-3 text-sm" />
                                 </label>
-                                {creating && <label className="text-xs font-medium text-slate-600">Password
+                                {creating && <label className="text-xs font-medium text-foreground-tertiary">Password
                                     <input required type="password" minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} className="mt-1 h-10 w-full rounded-md border px-3 text-sm" />
                                 </label>}
-                                <label className="text-xs font-medium text-slate-600">Role
+                                <label className="text-xs font-medium text-foreground-tertiary">Role
                                     <select value={role} onChange={(event) => setRole(event.target.value as 'staff' | 'member')} className="mt-1 h-10 w-full rounded-md border px-3 text-sm">
                                         <option value="staff">Staff / Teacher</option>
                                         <option value="member">Member</option>
@@ -106,10 +106,10 @@ export default function StaffPage({ staff, classes }: Props) {
                                 </label>
                             </div>
                             <fieldset className="mt-4">
-                                <legend className="mb-2 text-xs font-semibold text-slate-600">Assigned classes</legend>
+                                <legend className="mb-2 text-xs font-semibold text-foreground-tertiary">Assigned classes</legend>
                                 <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                                     {classes.map((item) => (
-                                        <label key={item.id} className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm text-slate-700">
+                                        <label key={item.id} className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm text-foreground-secondary">
                                             <input type="checkbox" checked={classIds.includes(item.id)} onChange={() => toggleClass(item.id)} />
                                             {item.name}
                                         </label>
@@ -120,18 +120,18 @@ export default function StaffPage({ staff, classes }: Props) {
                         </form>
                     )}
 
-                    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                    <div className="overflow-x-auto rounded-xl border border-border bg-card">
                         <table className="w-full min-w-[760px] text-left text-sm">
-                            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                            <thead className="bg-muted text-xs uppercase text-muted-foreground">
                                 <tr><th className="px-4 py-3">Teacher</th><th className="px-4 py-3">Role</th><th className="px-4 py-3">Assigned classes</th><th className="px-4 py-3 text-right">Actions</th></tr>
                             </thead>
                             <tbody>
                                 {staff.map((member) => (
                                     <tr key={member.id} className="border-t">
-                                        <td className="px-4 py-3"><div className="flex items-center gap-3"><span className="flex size-9 items-center justify-center rounded-full bg-violet-100 text-violet-700"><UserRound className="size-4" /></span><div><p className="font-semibold">{member.name}</p><p className="text-xs text-slate-500">{member.email}</p></div></div></td>
-                                        <td className="px-4 py-3"><span className="rounded-full bg-slate-100 px-2 py-1 text-xs">{member.role}</span></td>
-                                        <td className="px-4 py-3 text-xs text-slate-600">{member.class_ids.length ? classes.filter((item) => member.class_ids.includes(item.id)).map((item) => item.name).join(', ') : 'No classes assigned'}</td>
-                                        <td className="px-4 py-3"><div className="flex justify-end gap-2"><button type="button" title="Edit teacher" onClick={() => openEdit(member)} className="rounded-md border p-2 text-slate-600 hover:border-violet-500 hover:text-violet-700"><Pencil className="size-4" /></button><button type="button" title="Remove teacher" onClick={() => confirm('Remove this teacher from the madrasa?') && router.delete(`/admin/staff/${member.id}`)} className="rounded-md border p-2 text-slate-600 hover:border-rose-500 hover:text-rose-700"><Trash2 className="size-4" /></button></div></td>
+                                        <td className="px-4 py-3"><div className="flex items-center gap-3"><span className="flex size-9 items-center justify-center rounded-full bg-iris-soft text-iris-ink"><UserRound className="size-4" /></span><div><p className="font-semibold">{member.name}</p><p className="text-xs text-muted-foreground">{member.email}</p></div></div></td>
+                                        <td className="px-4 py-3"><span className="rounded-full bg-subtle px-2 py-1 text-xs">{member.role}</span></td>
+                                        <td className="px-4 py-3 text-xs text-foreground-tertiary">{member.class_ids.length ? classes.filter((item) => member.class_ids.includes(item.id)).map((item) => item.name).join(', ') : 'No classes assigned'}</td>
+                                        <td className="px-4 py-3"><div className="flex justify-end gap-2"><button type="button" title="Edit teacher" onClick={() => openEdit(member)} className="rounded-md border p-2 text-foreground-tertiary hover:border-violet-500 hover:text-iris-ink"><Pencil className="size-4" /></button><button type="button" title="Remove teacher" onClick={() => confirm('Remove this teacher from the madrasa?') && router.delete(`/admin/staff/${member.id}`)} className="rounded-md border p-2 text-foreground-tertiary hover:border-rose-500 hover:text-danger-ink"><Trash2 className="size-4" /></button></div></td>
                                     </tr>
                                 ))}
                             </tbody>

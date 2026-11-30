@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 
 use App\Models\StaffAttendance;
 use App\Models\Tenant;

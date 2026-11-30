@@ -51,37 +51,37 @@ const TYPE_STYLES: Record<
 > = {
     hifz: {
         border: 'border-l-emerald-500',
-        badge: 'bg-emerald-100 text-emerald-800',
+        badge: 'bg-success-soft text-success-ink',
         label: 'Hifz',
     },
     nazra: {
         border: 'border-l-amber-500',
-        badge: 'bg-amber-100 text-amber-800',
+        badge: 'bg-warning-soft text-warning-ink',
         label: 'Nazra',
     },
     dars_e_nizami: {
         border: 'border-l-violet-500',
-        badge: 'bg-violet-100 text-violet-800',
+        badge: 'bg-iris-soft text-iris-ink',
         label: 'Dars-e-Nizami',
     },
     tajweed: {
         border: 'border-l-sky-500',
-        badge: 'bg-sky-100 text-sky-800',
+        badge: 'bg-info-soft text-info-ink',
         label: 'Tajweed',
     },
     arabic: {
         border: 'border-l-orange-500',
-        badge: 'bg-orange-100 text-orange-800',
+        badge: 'bg-warning-soft text-warning-ink',
         label: 'Arabic',
     },
     modern: {
         border: 'border-l-blue-500',
-        badge: 'bg-blue-100 text-blue-800',
+        badge: 'bg-info-soft text-info-ink',
         label: 'Modern',
     },
     general: {
         border: 'border-l-slate-500',
-        badge: 'bg-slate-100 text-slate-700',
+        badge: 'bg-subtle text-foreground-secondary',
         label: 'General',
     },
 };
@@ -91,8 +91,8 @@ const TYPE_STYLES: Record<
 function typeStyle(type: string) {
     return (
         TYPE_STYLES[type as ClassType] ?? {
-            border: 'border-l-slate-400',
-            badge: 'bg-slate-100 text-slate-700',
+            border: 'border-l-border-strong',
+            badge: 'bg-subtle text-foreground-secondary',
             label: type,
         }
     );
@@ -173,12 +173,12 @@ function AddClassForm({ onClose }: { onClose: () => void }) {
     }
 
     return (
-        <div className="rounded-xl border border-[#1d5140]/20 bg-white p-6 shadow-sm dark:bg-zinc-900">
+        <div className="rounded-xl border border-brand/20 bg-card p-6 shadow-sm">
             <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-base font-semibold text-[#1d5140]">Add New Class</h2>
+                <h2 className="text-base font-semibold text-brand-ink">Add New Class</h2>
                 <button
                     onClick={onClose}
-                    className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-zinc-800"
+                    className="rounded p-1 text-foreground-faint hover:bg-subtle hover:text-foreground-tertiary"
                     aria-label="Close"
                 >
                     <X size={16} />
@@ -188,7 +188,7 @@ function AddClassForm({ onClose }: { onClose: () => void }) {
             <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {/* Name */}
                 <div className="flex flex-col gap-1">
-                    <label className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                    <label className="text-sm font-medium text-foreground-secondary">
                         Class Name
                     </label>
                     <Input
@@ -202,7 +202,7 @@ function AddClassForm({ onClose }: { onClose: () => void }) {
 
                 {/* Type */}
                 <div className="flex flex-col gap-1">
-                    <label className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                    <label className="text-sm font-medium text-foreground-secondary">
                         Type
                     </label>
                     <TypeSelect value={data.type} onChange={(v) => set('type', v)} />
@@ -211,7 +211,7 @@ function AddClassForm({ onClose }: { onClose: () => void }) {
 
                 {/* Session */}
                 <div className="flex flex-col gap-1">
-                    <label className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                    <label className="text-sm font-medium text-foreground-secondary">
                         Session
                     </label>
                     <Input
@@ -225,19 +225,19 @@ function AddClassForm({ onClose }: { onClose: () => void }) {
 
                 {/* Active + Submit */}
                 <div className="flex flex-col justify-end gap-3">
-                    <label className="flex items-center gap-2 text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                    <label className="flex items-center gap-2 text-sm font-medium text-foreground-secondary">
                         <input
                             type="checkbox"
                             checked={data.is_active}
                             onChange={(e) => set('is_active', e.target.checked)}
-                            className="h-4 w-4 rounded border-zinc-300 accent-[#1d5140]"
+                            className="h-4 w-4 rounded border-border-strong accent-[#1d5140]"
                         />
                         Active
                     </label>
                     <Button
                         type="submit"
                         disabled={submitting}
-                        className="bg-[#1d5140] text-white hover:bg-[#174336]"
+                        className="bg-brand text-white hover:bg-brand-hover"
                     >
                         {submitting ? 'Saving…' : 'Save Class'}
                     </Button>
@@ -288,7 +288,7 @@ function EditClassForm({
     return (
         <form onSubmit={submit} className="flex flex-col gap-3 p-1">
             <div className="flex flex-col gap-1">
-                <label className="text-xs font-medium text-zinc-600 dark:text-zinc-400">Name</label>
+                <label className="text-xs font-medium text-foreground-tertiary">Name</label>
                 <Input
                     value={data.name}
                     onChange={(e) => set('name', e.target.value)}
@@ -299,13 +299,13 @@ function EditClassForm({
             </div>
 
             <div className="flex flex-col gap-1">
-                <label className="text-xs font-medium text-zinc-600 dark:text-zinc-400">Type</label>
+                <label className="text-xs font-medium text-foreground-tertiary">Type</label>
                 <TypeSelect value={data.type} onChange={(v) => set('type', v)} />
                 <InputError message={errors.type} />
             </div>
 
             <div className="flex flex-col gap-1">
-                <label className="text-xs font-medium text-zinc-600 dark:text-zinc-400">Session</label>
+                <label className="text-xs font-medium text-foreground-tertiary">Session</label>
                 <Input
                     value={data.session}
                     onChange={(e) => set('session', e.target.value)}
@@ -315,12 +315,12 @@ function EditClassForm({
                 <InputError message={errors.session} />
             </div>
 
-            <label className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
+            <label className="flex items-center gap-2 text-sm text-foreground-secondary">
                 <input
                     type="checkbox"
                     checked={data.is_active}
                     onChange={(e) => set('is_active', e.target.checked)}
-                    className="h-4 w-4 rounded border-zinc-300 accent-[#1d5140]"
+                    className="h-4 w-4 rounded border-border-strong accent-[#1d5140]"
                 />
                 Active
             </label>
@@ -330,7 +330,7 @@ function EditClassForm({
                     type="submit"
                     size="sm"
                     disabled={submitting}
-                    className="flex-1 bg-[#1d5140] text-white hover:bg-[#174336]"
+                    className="flex-1 bg-brand text-white hover:bg-brand-hover"
                 >
                     {submitting ? 'Saving…' : 'Update'}
                 </Button>
@@ -367,15 +367,15 @@ function ClassCard({ cls }: { cls: ClassItem }) {
 
     return (
         <div
-            className={`relative rounded-xl border border-zinc-200 border-l-4 ${style.border} bg-white shadow-sm transition-shadow hover:shadow-md dark:border-zinc-700 dark:bg-zinc-900`}
+            className={`relative rounded-xl border border-border border-l-4 ${style.border} bg-card shadow-sm transition-shadow hover:shadow-md`}
         >
             {editing ? (
                 <div className="p-4">
                     <div className="mb-3 flex items-center justify-between">
-                        <span className="text-sm font-semibold text-[#1d5140]">Edit Class</span>
+                        <span className="text-sm font-semibold text-brand-ink">Edit Class</span>
                         <button
                             onClick={() => setEditing(false)}
-                            className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-zinc-800"
+                            className="rounded p-1 text-foreground-faint hover:bg-subtle hover:text-foreground-tertiary"
                             aria-label="Close edit"
                         >
                             <X size={14} />
@@ -388,7 +388,7 @@ function ClassCard({ cls }: { cls: ClassItem }) {
                     {/* Header row */}
                     <div className="mb-3 flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
-                            <h3 className="truncate text-base font-semibold text-zinc-900 dark:text-zinc-100">
+                            <h3 className="truncate text-base font-semibold text-foreground">
                                 {cls.name}
                             </h3>
                             <span
@@ -400,12 +400,12 @@ function ClassCard({ cls }: { cls: ClassItem }) {
 
                         {/* Active badge */}
                         {cls.is_active ? (
-                            <span className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">
+                            <span className="flex shrink-0 items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-xs font-medium text-success-ink">
                                 <CheckCircle2 size={12} />
                                 Active
                             </span>
                         ) : (
-                            <span className="flex shrink-0 items-center gap-1 rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-500">
+                            <span className="flex shrink-0 items-center gap-1 rounded-full bg-subtle px-2 py-0.5 text-xs font-medium text-muted-foreground">
                                 <XCircle size={12} />
                                 Inactive
                             </span>
@@ -413,7 +413,7 @@ function ClassCard({ cls }: { cls: ClassItem }) {
                     </div>
 
                     {/* Meta row */}
-                    <div className="mb-4 flex items-center gap-4 text-sm text-zinc-500 dark:text-zinc-400">
+                    <div className="mb-4 flex items-center gap-4 text-sm text-muted-foreground">
                         <span className="flex items-center gap-1">
                             <BookOpen size={13} />
                             {cls.session}
@@ -430,7 +430,7 @@ function ClassCard({ cls }: { cls: ClassItem }) {
                             size="sm"
                             variant="outline"
                             onClick={() => setEditing(true)}
-                            className="flex items-center gap-1 border-[#1d5140]/30 text-[#1d5140] hover:bg-[#1d5140]/5"
+                            className="flex items-center gap-1 border-brand/30 text-brand-ink hover:bg-brand/5"
                         >
                             <Pencil size={13} />
                             Edit
@@ -442,7 +442,7 @@ function ClassCard({ cls }: { cls: ClassItem }) {
                                 variant="outline"
                                 onClick={handleDelete}
                                 disabled={deleting}
-                                className="flex items-center gap-1 border-red-200 text-red-600 hover:bg-red-50"
+                                className="flex items-center gap-1 border-danger-border text-danger-ink hover:bg-danger-soft"
                             >
                                 <Trash2 size={13} />
                                 {deleting ? 'Deleting…' : 'Delete'}
@@ -453,7 +453,7 @@ function ClassCard({ cls }: { cls: ClassItem }) {
                                     size="sm"
                                     variant="outline"
                                     disabled
-                                    className="flex cursor-not-allowed items-center gap-1 border-zinc-200 text-zinc-400"
+                                    className="flex cursor-not-allowed items-center gap-1 border-border text-foreground-faint"
                                 >
                                     <Trash2 size={13} />
                                     Delete
@@ -476,17 +476,17 @@ function ClassCard({ cls }: { cls: ClassItem }) {
 
 function EmptyState({ onAdd }: { onAdd: () => void }) {
     return (
-        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-300 bg-zinc-50 py-16 text-center dark:border-zinc-700 dark:bg-zinc-900/50">
-            <BookOpen size={40} className="mb-4 text-zinc-300 dark:text-zinc-600" />
-            <p className="mb-1 text-base font-semibold text-zinc-700 dark:text-zinc-300">
+        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border-strong bg-muted py-16 text-center">
+            <BookOpen size={40} className="mb-4 text-foreground-faint" />
+            <p className="mb-1 text-base font-semibold text-foreground-secondary">
                 No classes yet
             </p>
-            <p className="mb-5 text-sm text-zinc-400">
+            <p className="mb-5 text-sm text-foreground-faint">
                 Create your first class to get started.
             </p>
             <Button
                 onClick={onAdd}
-                className="bg-[#1d5140] text-white hover:bg-[#174336]"
+                className="bg-brand text-white hover:bg-brand-hover"
             >
                 <PlusCircle size={15} className="mr-1.5" />
                 Add Class
@@ -503,12 +503,12 @@ export default function ClassesPage({ classes }: Props) {
     return (
         <>
             <Head title="Classes" />
-            <main className="min-h-[calc(100svh-72px)] bg-[#f5f7f6] px-3 py-5 sm:px-5 lg:px-7">
+            <main className="min-h-[calc(100svh-72px)] bg-page px-3 py-5 sm:px-5 lg:px-7">
             <div className="mx-auto max-w-[1600px] space-y-6">
                 {/* Page header */}
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <div className="flex items-center gap-3">
-                        <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">
+                        <h1 className="text-2xl font-bold text-foreground">
                             Classes
                         </h1>
                         <span
@@ -524,7 +524,7 @@ export default function ClassesPage({ classes }: Props) {
 
                     <Button
                         onClick={() => setShowAddForm((v) => !v)}
-                        className="flex items-center gap-2 bg-[#1d5140] text-white hover:bg-[#174336]"
+                        className="flex items-center gap-2 bg-brand text-white hover:bg-brand-hover"
                     >
                         {showAddForm ? (
                             <>

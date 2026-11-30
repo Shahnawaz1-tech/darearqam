@@ -71,10 +71,10 @@ export default function BrandingSettings() {
             <main className="min-h-full px-4 py-8 sm:px-6 lg:px-8">
                 <div className="mx-auto max-w-3xl space-y-6">
                     <header className="space-y-1">
-                        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+                        <h1 className="text-2xl font-bold tracking-tight text-foreground">
                             Branding settings
                         </h1>
-                        <p className="text-sm text-slate-500 dark:text-slate-400">
+                        <p className="text-sm text-muted-foreground">
                             Manage the logo shown in {tenantName}'s admin
                             sidebar.
                         </p>
@@ -82,10 +82,10 @@ export default function BrandingSettings() {
 
                     <form
                         onSubmit={submit}
-                        className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-950"
+                        className="space-y-6 rounded-2xl border border-border bg-card p-6 shadow-sm"
                     >
                         <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
-                            <div className="flex size-28 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900">
+                            <div className="flex size-28 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-border bg-muted p-3">
                                 <img
                                     src={previewUrl}
                                     alt={`${tenantName} logo preview`}
@@ -97,7 +97,7 @@ export default function BrandingSettings() {
                                     <Label htmlFor="logo">
                                         Upload a new logo
                                     </Label>
-                                    <p className="text-sm text-slate-500 dark:text-slate-400">
+                                    <p className="text-sm text-muted-foreground">
                                         PNG, JPG, or WebP, up to 2 MB.
                                     </p>
                                 </div>
@@ -121,11 +121,11 @@ export default function BrandingSettings() {
                             </div>
                         </div>
 
-                        <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-end dark:border-slate-800">
+                        <div className="flex flex-col-reverse gap-3 border-t border-border-subtle pt-5 sm:flex-row sm:items-center sm:justify-end">
                             {recentlySuccessful && (
                                 <p
                                     role="status"
-                                    className="text-sm font-medium text-emerald-600"
+                                    className="text-sm font-medium text-success-ink"
                                 >
                                     Logo updated successfully.
                                 </p>

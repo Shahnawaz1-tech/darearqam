@@ -33,19 +33,19 @@ export default function StudentReadonlyProfile({ student, guardians }: Props) {
             <main className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-6">
                 <Link
                     href={studentsIndex.url()}
-                    className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-950"
+                    className="inline-flex items-center gap-2 text-sm font-medium text-foreground-tertiary hover:text-foreground"
                 >
                     <ArrowLeft className="size-4" /> Back to students
                 </Link>
                 <header className="flex items-center gap-4">
-                    <div className="flex size-12 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-800">
+                    <div className="flex size-12 items-center justify-center rounded-2xl bg-success-soft text-success-ink">
                         <UserRound className="size-6" />
                     </div>
                     <div>
                         <h1 className="text-2xl font-semibold tracking-tight">
                             {student.name}
                         </h1>
-                        <p className="text-sm text-slate-500">
+                        <p className="text-sm text-muted-foreground">
                             Read-only student record
                         </p>
                     </div>
@@ -58,7 +58,7 @@ export default function StudentReadonlyProfile({ student, guardians }: Props) {
                         <CardContent className="grid gap-4 sm:grid-cols-2">
                             {details.map(([label, value]) => (
                                 <div key={label} className="min-w-0">
-                                    <p className="text-xs font-medium text-slate-500">
+                                    <p className="text-xs font-medium text-muted-foreground">
                                         {label}
                                     </p>
                                     <p className="mt-1 text-sm font-medium break-words">
@@ -82,7 +82,7 @@ export default function StudentReadonlyProfile({ student, guardians }: Props) {
                                         <p className="font-medium">
                                             {guardian.name}
                                         </p>
-                                        <p className="mt-1 text-sm text-slate-500">
+                                        <p className="mt-1 text-sm text-muted-foreground">
                                             {guardian.relationship}
                                             {guardian.phone
                                                 ? ` · ${guardian.phone}`
@@ -91,7 +91,7 @@ export default function StudentReadonlyProfile({ student, guardians }: Props) {
                                     </div>
                                 ))
                             ) : (
-                                <p className="text-sm text-slate-500">
+                                <p className="text-sm text-muted-foreground">
                                     No guardian details recorded.
                                 </p>
                             )}

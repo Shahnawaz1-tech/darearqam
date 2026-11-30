@@ -111,14 +111,14 @@ interface FormErrors {
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const statusBadge: Record<string, string> = {
-    active: 'bg-emerald-100 text-emerald-700',
-    pending_admission: 'bg-amber-100 text-amber-700',
-    inactive: 'bg-slate-100 text-slate-600',
-    suspended: 'bg-orange-100 text-orange-700',
-    transferred: 'bg-purple-100 text-purple-700',
-    graduated: 'bg-blue-100 text-blue-700',
-    dropped: 'bg-red-100 text-red-600',
-    withdrawn: 'bg-red-100 text-red-600',
+    active: 'bg-success-soft text-success-ink',
+    pending_admission: 'bg-warning-soft text-warning-ink',
+    inactive: 'bg-subtle text-foreground-tertiary',
+    suspended: 'bg-warning-soft text-warning-ink',
+    transferred: 'bg-iris-soft text-iris-ink',
+    graduated: 'bg-info-soft text-info-ink',
+    dropped: 'bg-danger-soft text-danger-ink',
+    withdrawn: 'bg-danger-soft text-danger-ink',
 };
 
 const emptyForm: StudentFormData = {
@@ -180,7 +180,7 @@ function StudentFormFields({
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {/* Name */}
             <div>
-                <label className="mb-1 block text-xs font-medium text-slate-600">
+                <label className="mb-1 block text-xs font-medium text-foreground-tertiary">
                     Full Name <span className="text-red-500">*</span>
                 </label>
                 <Input placeholder="Student name" {...field('name')} />
@@ -189,7 +189,7 @@ function StudentFormFields({
 
             {/* Father name */}
             <div>
-                <label className="mb-1 block text-xs font-medium text-slate-600">
+                <label className="mb-1 block text-xs font-medium text-foreground-tertiary">
                     Father's Name
                 </label>
                 <Input placeholder="Father's name" {...field('father_name')} />
@@ -198,7 +198,7 @@ function StudentFormFields({
 
             {/* Class */}
             <div>
-                <label className="mb-1 block text-xs font-medium text-slate-600">
+                <label className="mb-1 block text-xs font-medium text-foreground-tertiary">
                     Class
                 </label>
                 <select
@@ -218,7 +218,7 @@ function StudentFormFields({
 
             {/* Roll number */}
             <div>
-                <label className="mb-1 block text-xs font-medium text-slate-600">
+                <label className="mb-1 block text-xs font-medium text-foreground-tertiary">
                     Roll Number
                 </label>
                 <Input placeholder="e.g. 001" {...field('roll_number')} />
@@ -227,7 +227,7 @@ function StudentFormFields({
 
             {/* Gender */}
             <div>
-                <label className="mb-1 block text-xs font-medium text-slate-600">
+                <label className="mb-1 block text-xs font-medium text-foreground-tertiary">
                     Gender
                 </label>
                 <select
@@ -243,7 +243,7 @@ function StudentFormFields({
 
             {/* Status */}
             <div>
-                <label className="mb-1 block text-xs font-medium text-slate-600">
+                <label className="mb-1 block text-xs font-medium text-foreground-tertiary">
                     Status
                 </label>
                 <select
@@ -264,7 +264,7 @@ function StudentFormFields({
 
             {/* Admission date */}
             <div>
-                <label className="mb-1 block text-xs font-medium text-slate-600">
+                <label className="mb-1 block text-xs font-medium text-foreground-tertiary">
                     Admission Date
                 </label>
                 <Input type="date" {...field('admission_date')} />
@@ -273,7 +273,7 @@ function StudentFormFields({
 
             {/* Session */}
             <div>
-                <label className="mb-1 block text-xs font-medium text-slate-600">
+                <label className="mb-1 block text-xs font-medium text-foreground-tertiary">
                     Session
                 </label>
                 <Input placeholder="e.g. 2024-25" {...field('session')} />
@@ -509,16 +509,16 @@ export default function Students({
     return (
         <>
             <Head title="Students" />
-            <main className="flex min-h-[calc(100svh-72px)] flex-col gap-5 bg-[#f5f7f6] p-3 sm:p-5 lg:p-7">
+            <main className="flex min-h-[calc(100svh-72px)] flex-col gap-5 bg-page p-3 sm:p-5 lg:p-7">
                 {/* ── Page header ──────────────────────────────────────────── */}
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
-                        <h1 className="text-xl font-semibold text-[#183b32] sm:text-2xl">
+                        <h1 className="text-xl font-semibold text-brand-ink sm:text-2xl">
                             Students
                         </h1>
-                        <div className="flex items-center gap-2 rounded-full bg-[#1d5140]/10 px-3 py-1 text-sm font-semibold text-[#1d5140]">
+                        <div className="flex items-center gap-2 rounded-full bg-brand/10 px-3 py-1 text-sm font-semibold text-brand-ink">
                             <span>{overview.total_students}</span>
-                            <span className="text-xs font-medium text-[#1d5140]/70">
+                            <span className="text-xs font-medium text-brand-ink/70">
                                 · {overview.active_students} active
                             </span>
                         </div>
@@ -537,7 +537,7 @@ export default function Students({
                             <Button
                                 type="button"
                                 onClick={() => setShowAdd((v) => !v)}
-                                className="bg-[#1d5140] text-white hover:bg-[#173f34]"
+                                className="bg-brand text-white hover:bg-brand-hover"
                             >
                                 {showAdd ? (
                                     <X className="size-4" aria-hidden="true" />
@@ -557,14 +557,14 @@ export default function Students({
                 <section className="space-y-3">
                     <div className="flex flex-wrap items-end justify-between gap-2">
                         <div>
-                            <h2 className="text-sm font-semibold text-[#183b32]">
+                            <h2 className="text-sm font-semibold text-brand-ink">
                                 Browse by class
                             </h2>
-                            <p className="text-xs text-slate-500">
+                            <p className="text-xs text-muted-foreground">
                                 Choose a class to narrow the student list.
                             </p>
                         </div>
-                        <span className="text-xs text-slate-500">
+                        <span className="text-xs text-muted-foreground">
                             {classes.length} classes
                         </span>
                     </div>
@@ -574,10 +574,10 @@ export default function Students({
                             type="button"
                             aria-pressed={!classId}
                             onClick={() => selectClass('')}
-                            className={`rounded-xl border p-3 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d5140] ${
+                            className={`rounded-xl border p-3 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
                                 !classId
-                                    ? 'border-[#1d5140] bg-[#1d5140] text-white shadow-sm'
-                                    : 'border-slate-200 bg-white text-[#183b32] hover:border-[#1d5140]/40'
+                                    ? 'border-brand bg-brand text-white shadow-sm'
+                                    : 'border-border bg-card text-brand-ink hover:border-brand/40'
                             }`}
                         >
                             <div className="flex items-center justify-between gap-2">
@@ -590,12 +590,12 @@ export default function Students({
                                 />
                             </div>
                             <p
-                                className={`mt-2 text-lg font-bold ${!classId ? 'text-white' : 'text-[#1d5140]'}`}
+                                className={`mt-2 text-lg font-bold ${!classId ? 'text-white' : 'text-brand-ink'}`}
                             >
                                 {overview.total_students}
                             </p>
                             <p
-                                className={`text-xs ${!classId ? 'text-white/75' : 'text-slate-500'}`}
+                                className={`text-xs ${!classId ? 'text-white/75' : 'text-muted-foreground'}`}
                             >
                                 {overview.active_students} active students
                             </p>
@@ -612,10 +612,10 @@ export default function Students({
                                     onClick={() =>
                                         selectClass(String(classOption.id))
                                     }
-                                    className={`rounded-xl border p-3 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d5140] ${
+                                    className={`rounded-xl border p-3 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
                                         selected
-                                            ? 'border-[#1d5140] bg-[#1d5140] text-white shadow-sm'
-                                            : 'border-slate-200 bg-white text-[#183b32] hover:border-[#1d5140]/40'
+                                            ? 'border-brand bg-brand text-white shadow-sm'
+                                            : 'border-border bg-card text-brand-ink hover:border-brand/40'
                                     }`}
                                 >
                                     <div className="flex items-center justify-between gap-2">
@@ -628,13 +628,13 @@ export default function Students({
                                         />
                                     </div>
                                     <p
-                                        className={`mt-2 text-lg font-bold ${selected ? 'text-white' : 'text-[#1d5140]'}`}
+                                        className={`mt-2 text-lg font-bold ${selected ? 'text-white' : 'text-brand-ink'}`}
                                     >
                                         {classOption.students_count}
                                     </p>
                                     <div className="flex items-center justify-between gap-1">
                                         <p
-                                            className={`text-xs ${selected ? 'text-white/75' : 'text-slate-500'}`}
+                                            className={`text-xs ${selected ? 'text-white/75' : 'text-muted-foreground'}`}
                                         >
                                             {classOption.active_students_count}{' '}
                                             active
@@ -644,7 +644,7 @@ export default function Students({
                                                 className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
                                                     selected
                                                         ? 'bg-white/15 text-white'
-                                                        : 'bg-slate-100 text-slate-500'
+                                                        : 'bg-subtle text-muted-foreground'
                                                 }`}
                                             >
                                                 Inactive
@@ -659,8 +659,8 @@ export default function Students({
 
                 {/* ── Add form (slide-down panel) ───────────────────────────── */}
                 {canManageStudents && showAdd && (
-                    <section className="rounded-2xl border border-[#1d5140]/20 bg-white p-5 shadow-[0_2px_12px_rgba(15,23,42,0.05)] sm:p-6">
-                        <h2 className="mb-4 font-semibold text-[#183b32]">
+                    <section className="rounded-2xl border border-brand/20 bg-card p-5 shadow-[0_2px_12px_rgba(15,23,42,0.05)] sm:p-6">
+                        <h2 className="mb-4 font-semibold text-brand-ink">
                             New Student
                         </h2>
                         <form onSubmit={submitAdd} noValidate>
@@ -674,7 +674,7 @@ export default function Students({
                                 <Button
                                     type="submit"
                                     disabled={addProcessing}
-                                    className="bg-[#1d5140] text-white hover:bg-[#173f34]"
+                                    className="bg-brand text-white hover:bg-brand-hover"
                                 >
                                     {addProcessing ? 'Saving…' : 'Save Student'}
                                 </Button>
@@ -699,7 +699,7 @@ export default function Students({
                     {/* Search */}
                     <div className="relative min-w-48 flex-1">
                         <Search
-                            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
+                            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-foreground-faint"
                             aria-hidden="true"
                         />
                         <Input
@@ -782,7 +782,7 @@ export default function Students({
                         type="button"
                         size="sm"
                         onClick={() => applyFilters()}
-                        className="h-9 bg-[#1d5140] text-white hover:bg-[#173f34]"
+                        className="h-9 bg-brand text-white hover:bg-brand-hover"
                     >
                         <Search className="size-4" aria-hidden="true" />
                         Search
@@ -790,19 +790,19 @@ export default function Students({
                 </div>
 
                 {/* ── Students table ───────────────────────────────────────── */}
-                <div className="rounded-2xl border border-slate-200/80 bg-white shadow-[0_2px_12px_rgba(15,23,42,0.03)]">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
+                <div className="rounded-2xl border border-border/80 bg-card shadow-[0_2px_12px_rgba(15,23,42,0.03)]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle px-5 py-3.5">
                         <div>
-                            <h2 className="text-sm font-semibold text-[#183b32]">
+                            <h2 className="text-sm font-semibold text-brand-ink">
                                 Student records
                             </h2>
-                            <p className="text-xs text-slate-500">
+                            <p className="text-xs text-muted-foreground">
                                 Showing {students.data.length} of{' '}
                                 {students.total} matching students
                             </p>
                         </div>
                         {classId && (
-                            <span className="rounded-full bg-[#1d5140]/10 px-2.5 py-1 text-xs font-semibold text-[#1d5140]">
+                            <span className="rounded-full bg-brand/10 px-2.5 py-1 text-xs font-semibold text-brand-ink">
                                 {classes.find(
                                     (classOption) =>
                                         String(classOption.id) === classId,
@@ -813,7 +813,7 @@ export default function Students({
                     <div className="overflow-x-auto">
                         <table className="w-full text-sm">
                             <thead>
-                                <tr className="border-b border-slate-100 bg-slate-50 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                                <tr className="border-b border-border-subtle bg-muted text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                                     <th className="w-10 px-3 py-3">
                                         <span className="sr-only">Select</span>
                                     </th>
@@ -831,7 +831,7 @@ export default function Students({
                                     </th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-100">
+                            <tbody className="divide-y divide-border-subtle">
                                 {studentGroups.length === 0 ? (
                                     <tr>
                                         <td colSpan={7} className="px-5 py-6">
@@ -865,17 +865,17 @@ export default function Students({
                                         <React.Fragment
                                             key={`group-${group.id}`}
                                         >
-                                            <tr className="bg-[#1d5140]/[0.04]">
+                                            <tr className="bg-brand/[0.04]">
                                                 <th
                                                     scope="rowgroup"
                                                     colSpan={7}
-                                                    className="border-y border-[#1d5140]/10 px-5 py-2.5 text-left"
+                                                    className="border-y border-brand/10 px-5 py-2.5 text-left"
                                                 >
                                                     <div className="flex flex-wrap items-center justify-between gap-2">
-                                                        <span className="font-semibold text-[#183b32]">
+                                                        <span className="font-semibold text-brand-ink">
                                                             {group.name}
                                                         </span>
-                                                        <span className="text-xs font-medium text-slate-500">
+                                                        <span className="text-xs font-medium text-muted-foreground">
                                                             {
                                                                 group.students
                                                                     .length
@@ -890,7 +890,7 @@ export default function Students({
                                                     key={student.id}
                                                 >
                                                     <tr
-                                                        className={`transition-colors hover:bg-slate-50/60 ${editingId === student.id ? 'bg-emerald-50/40' : ''}`}
+                                                        className={`transition-colors hover:bg-muted/60 ${editingId === student.id ? 'bg-success-soft/40' : ''}`}
                                                     >
                                                         <td className="w-10 px-3 py-3">
                                                             {canManageStudents && (
@@ -908,12 +908,12 @@ export default function Students({
                                                                 />
                                                             )}
                                                         </td>
-                                                        <td className="px-5 py-3 font-mono text-xs text-slate-500">
+                                                        <td className="px-5 py-3 font-mono text-xs text-muted-foreground">
                                                             {student.admission_number ??
                                                                 student.roll_number ??
                                                                 '—'}
                                                         </td>
-                                                        <td className="px-4 py-3 font-medium text-[#183b32]">
+                                                        <td className="px-4 py-3 font-medium text-brand-ink">
                                                             <Link
                                                                 href={show.url({
                                                                     student:
@@ -924,18 +924,18 @@ export default function Students({
                                                                 {student.name}
                                                             </Link>
                                                         </td>
-                                                        <td className="hidden px-4 py-3 text-slate-500 md:table-cell">
+                                                        <td className="hidden px-4 py-3 text-muted-foreground md:table-cell">
                                                             {student.father_name ??
                                                                 '—'}
                                                         </td>
                                                         <td className="px-4 py-3">
                                                             <span
-                                                                className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${statusBadge[student.status] ?? 'bg-slate-100 text-slate-600'}`}
+                                                                className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${statusBadge[student.status] ?? 'bg-subtle text-foreground-tertiary'}`}
                                                             >
                                                                 {student.status}
                                                             </span>
                                                         </td>
-                                                        <td className="hidden px-4 py-3 text-slate-500 lg:table-cell">
+                                                        <td className="hidden px-4 py-3 text-muted-foreground lg:table-cell">
                                                             {shortDate(
                                                                 student.admitted_at,
                                                             )}
@@ -1002,7 +1002,7 @@ export default function Students({
                                                                                         student.name,
                                                                                     )
                                                                                 }
-                                                                                className="text-red-500 hover:bg-red-50 hover:text-red-700"
+                                                                                className="text-red-500 hover:bg-danger-soft hover:text-danger-ink"
                                                                             >
                                                                                 <Trash2
                                                                                     className="size-3.5"
@@ -1028,7 +1028,7 @@ export default function Students({
                                                             <tr>
                                                                 <td
                                                                     colSpan={7}
-                                                                    className="border-t border-[#1d5140]/10 bg-emerald-50/60 px-5 py-5"
+                                                                    className="border-t border-brand/10 bg-success-soft/60 px-5 py-5"
                                                                 >
                                                                     <form
                                                                         onSubmit={(
@@ -1041,7 +1041,7 @@ export default function Students({
                                                                         }
                                                                         noValidate
                                                                     >
-                                                                        <p className="mb-3 text-xs font-semibold tracking-wide text-[#1d5140] uppercase">
+                                                                        <p className="mb-3 text-xs font-semibold tracking-wide text-brand-ink uppercase">
                                                                             Editing:{' '}
                                                                             {
                                                                                 student.name
@@ -1067,7 +1067,7 @@ export default function Students({
                                                                                 disabled={
                                                                                     editProcessing
                                                                                 }
-                                                                                className="bg-[#1d5140] text-white hover:bg-[#173f34]"
+                                                                                className="bg-brand text-white hover:bg-brand-hover"
                                                                             >
                                                                                 {editProcessing
                                                                                     ? 'Saving…'
@@ -1098,11 +1098,11 @@ export default function Students({
 
                     {/* ── Pagination ──────────────────────────────────────── */}
                     {students.last_page > 1 && (
-                        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3.5">
-                            <p className="text-xs text-slate-500">
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle px-5 py-3.5">
+                            <p className="text-xs text-muted-foreground">
                                 Page {students.current_page} of{' '}
                                 {students.last_page}
-                                <span className="ml-2 text-slate-400">
+                                <span className="ml-2 text-foreground-faint">
                                     ({students.total} total)
                                 </span>
                             </p>
@@ -1150,7 +1150,7 @@ export default function Students({
                                             onClick={() => goToPage(link.url)}
                                             className={
                                                 link.active
-                                                    ? 'bg-[#1d5140] text-white hover:bg-[#173f34]'
+                                                    ? 'bg-brand text-white hover:bg-brand-hover'
                                                     : ''
                                             }
                                             aria-current={

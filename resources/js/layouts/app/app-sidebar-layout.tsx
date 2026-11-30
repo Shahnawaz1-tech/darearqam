@@ -9,6 +9,8 @@ import { AdminHeaderNotifications } from '@/components/admin/admin-header-notifi
 import { usePage } from '@inertiajs/react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useInitials } from '@/hooks/use-initials';
+import { useAppearance } from '@/hooks/use-appearance';
+import { Moon, Sun } from 'lucide-react';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -60,6 +62,8 @@ function LayoutFrame({ children }: { children: React.ReactNode }) {
     const { state } = useSidebar();
     const isMobile = useIsMobile();
     const getInitials = useInitials();
+    const { resolvedAppearance, updateAppearance } = useAppearance();
+    const isDark = resolvedAppearance === 'dark';
     const [currentTime, setCurrentTime] = useState<string>(() => formatHeaderDateTime(new Date()));
     const [workspaceLang, setWorkspaceLang] = useState<'en' | 'ur'>('en');
 
@@ -99,37 +103,48 @@ function LayoutFrame({ children }: { children: React.ReactNode }) {
             <AppSidebar />
             <AppContent
                 variant="sidebar"
-                className="min-w-0 overflow-x-clip bg-[#F5F7FC]"
+                className="min-w-0 overflow-x-clip bg-page"
                 style={{ marginInlineStart: contentMargin }}
             >
                 {/* ── Premium Admin Header ── */}
-                <header className="sticky top-0 z-30 flex h-[62px] shrink-0 items-center justify-between border-b border-[#E7EAF2] bg-white/95 backdrop-blur-sm px-4 text-slate-800 shadow-sm sm:px-5 lg:px-6">
+                <header className="sticky top-0 z-30 flex h-[62px] shrink-0 items-center justify-between border-b border-border bg-card/95 backdrop-blur-sm px-4 text-foreground shadow-sm sm:px-5 lg:px-6">
                     {/* Left: Sidebar Toggle + Search Input */}
                     <div className="flex min-w-0 items-center gap-3">
-                        <SidebarTrigger className="size-9 shrink-0 rounded-xl border border-[#E7EAF2] bg-white text-slate-500 shadow-sm transition-all hover:bg-[#F5F7FC] hover:text-[#071B49] hover:border-slate-300" />
+                        <SidebarTrigger className="size-9 shrink-0 rounded-xl border border-border bg-card text-muted-foreground shadow-sm transition-all hover:bg-page hover:text-foreground hover:border-border-strong" />
                         <AdminHeaderSearch />
                     </div>
 
                     {/* Right: controls */}
                     <div className="flex items-center gap-2 sm:gap-3">
+                        {/* Theme toggle */}
+                        <button
+                            type="button"
+                            onClick={() => updateAppearance(isDark ? 'light' : 'dark')}
+                            aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+                            title={isDark ? 'Light mode' : 'Dark mode'}
+                            className="flex size-8 items-center justify-center rounded-xl border border-border bg-card text-foreground-tertiary shadow-sm transition hover:bg-page hover:border-border-strong hover:text-foreground"
+                        >
+                            {isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
+                        </button>
+
                         {/* Language toggle */}
                         <button
                             type="button"
                             onClick={toggleWorkspaceLang}
                             aria-label={workspaceLang === 'en' ? 'Switch to Urdu' : 'Switch to English'}
-                            className="flex h-8 items-center rounded-xl border border-[#E7EAF2] bg-white px-2.5 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-[#F5F7FC] hover:border-slate-300"
+                            className="flex h-8 items-center rounded-xl border border-border bg-card px-2.5 text-xs font-bold text-foreground-tertiary shadow-sm transition hover:bg-page hover:border-border-strong"
                         >
                             {workspaceLang === 'en' ? 'اردو' : 'EN'}
                         </button>
 
                         {/* Live status pill */}
-                        <div className="hidden sm:flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                        <div className="hidden sm:flex items-center gap-1.5 rounded-full border border-success-border bg-success-soft px-2.5 py-1 text-xs font-semibold text-success-ink">
                             <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
                             <span>Live</span>
                         </div>
 
                         {/* Date & time */}
-                        <div className="hidden text-xs font-medium text-slate-400 xl:block">
+                        <div className="hidden text-xs font-medium text-foreground-faint xl:block">
                             {currentTime}
                         </div>
 
@@ -143,7 +158,7 @@ function LayoutFrame({ children }: { children: React.ReactNode }) {
                                     <button
                                         type="button"
                                         aria-label={`Profile menu for ${user.name}`}
-                                        className="relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#E7EAF2] bg-slate-100 p-0 shadow-sm transition-all hover:border-[#16A66A]/40 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#16A66A]"
+                                        className="relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-border bg-subtle p-0 shadow-sm transition-all hover:border-[#16A66A]/40 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#16A66A]"
                                     >
                                         <Avatar className="size-full">
                                             <AvatarImage
@@ -159,7 +174,7 @@ function LayoutFrame({ children }: { children: React.ReactNode }) {
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent
                                     align="end"
-                                    className="min-w-56 rounded-2xl p-1.5 shadow-2xl border-[#E7EAF2]"
+                                    className="min-w-56 rounded-2xl p-1.5 shadow-2xl border-border"
                                 >
                                     <UserMenuContent user={user} />
                                 </DropdownMenuContent>

@@ -46,14 +46,14 @@ const NOTICE_TYPES: { value: NoticeType; label: string }[] = [
 
 function typeBadgeClass(type: string): string {
     const map: Record<string, string> = {
-        exam: 'bg-blue-100 text-blue-800',
-        fee: 'bg-amber-100 text-amber-800',
-        urgent: 'bg-red-100 text-red-800',
-        holiday: 'bg-emerald-100 text-emerald-800',
-        admission: 'bg-violet-100 text-violet-800',
-        general: 'bg-slate-100 text-slate-700',
+        exam: 'bg-info-soft text-info-ink',
+        fee: 'bg-warning-soft text-warning-ink',
+        urgent: 'bg-danger-soft text-danger-ink',
+        holiday: 'bg-success-soft text-success-ink',
+        admission: 'bg-iris-soft text-iris-ink',
+        general: 'bg-subtle text-foreground-secondary',
     };
-    return map[type] ?? 'bg-slate-100 text-slate-700';
+    return map[type] ?? 'bg-subtle text-foreground-secondary';
 }
 
 function formatDate(dateStr: string | null): string {
@@ -117,7 +117,7 @@ function NoticeForm({
     return (
         <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
-                <label className="mb-1 block text-xs font-medium text-slate-600" htmlFor="notice-title">
+                <label className="mb-1 block text-xs font-medium text-foreground-tertiary" htmlFor="notice-title">
                     Title
                 </label>
                 <Input
@@ -132,7 +132,7 @@ function NoticeForm({
             </div>
 
             <div className="sm:col-span-2">
-                <label className="mb-1 block text-xs font-medium text-slate-600" htmlFor="notice-body">
+                <label className="mb-1 block text-xs font-medium text-foreground-tertiary" htmlFor="notice-body">
                     Body
                 </label>
                 <textarea
@@ -148,7 +148,7 @@ function NoticeForm({
             </div>
 
             <div>
-                <label className="mb-1 block text-xs font-medium text-slate-600" htmlFor="notice-type">
+                <label className="mb-1 block text-xs font-medium text-foreground-tertiary" htmlFor="notice-type">
                     Type
                 </label>
                 <select
@@ -156,7 +156,7 @@ function NoticeForm({
                     name="type"
                     value={form.type}
                     onChange={handleChange}
-                    className="h-9 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#1d5140]/30"
+                    className="h-9 w-full rounded-md border border-border-strong bg-card px-3 text-sm text-foreground-secondary focus:outline-none focus:ring-2 focus:ring-brand/30"
                 >
                     {NOTICE_TYPES.map((t) => (
                         <option key={t.value} value={t.value}>
@@ -168,7 +168,7 @@ function NoticeForm({
             </div>
 
             <div>
-                <label className="mb-1 block text-xs font-medium text-slate-600" htmlFor="notice-published-at">
+                <label className="mb-1 block text-xs font-medium text-foreground-tertiary" htmlFor="notice-published-at">
                     Publish Date
                 </label>
                 <Input
@@ -188,11 +188,11 @@ function NoticeForm({
                     type="checkbox"
                     checked={form.is_published}
                     onChange={handleChange}
-                    className="size-4 rounded border-slate-300 accent-[#1d5140]"
+                    className="size-4 rounded border-border-strong accent-[#1d5140]"
                 />
                 <label
                     htmlFor="notice-is-published"
-                    className="text-sm font-medium text-slate-700 cursor-pointer"
+                    className="text-sm font-medium text-foreground-secondary cursor-pointer"
                 >
                     Publish immediately
                 </label>
@@ -202,7 +202,7 @@ function NoticeForm({
                 <Button
                     type="submit"
                     disabled={submitting}
-                    className="bg-[#1d5140] text-white hover:bg-[#173f34]"
+                    className="bg-brand text-white hover:bg-brand-hover"
                 >
                     {submitting ? (
                         <Loader2 className="size-4 animate-spin" aria-hidden="true" />
@@ -258,16 +258,16 @@ function NoticeCard({ notice }: NoticeCardProps) {
     }
 
     return (
-        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:shadow-md">
+        <article className="rounded-2xl border border-border bg-card p-5 shadow-sm transition hover:shadow-md">
             {editing ? (
                 <div>
                     <div className="mb-3 flex items-center justify-between">
-                        <p className="text-sm font-semibold text-slate-700">Edit Notice</p>
+                        <p className="text-sm font-semibold text-foreground-secondary">Edit Notice</p>
                         <button
                             type="button"
                             onClick={() => setEditing(false)}
                             aria-label="Cancel edit"
-                            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+                            className="rounded-lg p-1 text-foreground-faint hover:bg-subtle"
                         >
                             <X className="size-4" />
                         </button>
@@ -300,14 +300,14 @@ function NoticeCard({ notice }: NoticeCardProps) {
                         <span
                             className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
                                 notice.is_published
-                                    ? 'bg-emerald-50 text-emerald-700'
-                                    : 'bg-slate-100 text-slate-500'
+                                    ? 'bg-success-soft text-success-ink'
+                                    : 'bg-subtle text-muted-foreground'
                             }`}
                         >
                             {notice.is_published ? 'Published' : 'Draft'}
                         </span>
                         {notice.published_at && (
-                            <span className="ml-auto flex items-center gap-1 text-xs text-slate-400">
+                            <span className="ml-auto flex items-center gap-1 text-xs text-foreground-faint">
                                 <CalendarDays className="size-3" aria-hidden="true" />
                                 {formatDate(notice.published_at)}
                             </span>
@@ -315,21 +315,21 @@ function NoticeCard({ notice }: NoticeCardProps) {
                     </div>
 
                     {/* Title */}
-                    <h3 className="text-base font-semibold text-slate-900">{notice.title}</h3>
+                    <h3 className="text-base font-semibold text-foreground">{notice.title}</h3>
 
                     {/* Body preview — 2 lines */}
                     {notice.body && (
-                        <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-slate-500">
+                        <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
                             {notice.body}
                         </p>
                     )}
 
                     {/* Actions */}
-                    <div className="mt-4 flex items-center gap-2 border-t border-slate-100 pt-3">
+                    <div className="mt-4 flex items-center gap-2 border-t border-border-subtle pt-3">
                         <button
                             type="button"
                             onClick={() => setEditing(true)}
-                            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+                            className="inline-flex items-center gap-1.5 rounded-md border border-border-strong bg-card px-3 py-1.5 text-xs font-medium text-foreground-secondary transition hover:bg-muted"
                         >
                             <Pencil className="size-3" aria-hidden="true" />
                             Edit
@@ -337,7 +337,7 @@ function NoticeCard({ notice }: NoticeCardProps) {
                         <button
                             type="button"
                             onClick={handleDelete}
-                            className="inline-flex items-center gap-1.5 rounded-md border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-600 transition hover:bg-red-100"
+                            className="inline-flex items-center gap-1.5 rounded-md border border-danger-border bg-danger-soft px-3 py-1.5 text-xs font-medium text-danger-ink transition hover:bg-danger-soft"
                             aria-label={`Delete notice: ${notice.title}`}
                         >
                             <Trash2 className="size-3" aria-hidden="true" />
@@ -383,19 +383,19 @@ export default function Notices({ notices }: Props) {
     return (
         <>
             <Head title="Notices" />
-            <div className="min-h-[calc(100svh-72px)] bg-[#f5f7f6] p-3 sm:p-5 lg:p-7">
+            <div className="min-h-[calc(100svh-72px)] bg-page p-3 sm:p-5 lg:p-7">
 
                 {/* ── Header ───────────────────────────────────────────────── */}
                 <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
                     <div>
-                        <h1 className="text-2xl font-bold text-[#1d5140]">Notices &amp; Announcements</h1>
-                        <p className="mt-0.5 text-sm text-slate-500">
+                        <h1 className="text-2xl font-bold text-brand-ink">Notices &amp; Announcements</h1>
+                        <p className="mt-0.5 text-sm text-muted-foreground">
                             Post and manage notices for students and staff.
                         </p>
                     </div>
                     <Button
                         onClick={() => setShowCreateForm((v) => !v)}
-                        className="bg-[#1d5140] text-white hover:bg-[#173f34]"
+                        className="bg-brand text-white hover:bg-brand-hover"
                     >
                         <Plus className="size-4" aria-hidden="true" />
                         Post Notice
@@ -404,14 +404,14 @@ export default function Notices({ notices }: Props) {
 
                 {/* ── Slide-down create form ───────────────────────────────── */}
                 {showCreateForm && (
-                    <div className="mb-6 overflow-hidden rounded-xl border border-[#1d5140]/20 bg-[#1d5140]/5 p-5">
+                    <div className="mb-6 overflow-hidden rounded-xl border border-brand/20 bg-brand/5 p-5">
                         <div className="mb-4 flex items-center justify-between">
-                            <h2 className="font-semibold text-[#1d5140]">New Notice</h2>
+                            <h2 className="font-semibold text-brand-ink">New Notice</h2>
                             <button
                                 type="button"
                                 onClick={() => setShowCreateForm(false)}
                                 aria-label="Close form"
-                                className="rounded-lg p-1 text-slate-500 hover:bg-slate-200"
+                                className="rounded-lg p-1 text-muted-foreground hover:bg-subtle-strong"
                             >
                                 <X className="size-4" />
                             </button>
@@ -427,10 +427,10 @@ export default function Notices({ notices }: Props) {
 
                 {/* ── Notices list ─────────────────────────────────────────── */}
                 {notices.length === 0 ? (
-                    <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-20 text-center">
-                        <Bell className="mx-auto size-10 text-slate-300" aria-hidden="true" />
-                        <p className="mt-3 font-medium text-slate-600">No notices yet</p>
-                        <p className="mt-1 text-sm text-slate-400">
+                    <div className="rounded-2xl border border-dashed border-border-strong bg-card px-6 py-20 text-center">
+                        <Bell className="mx-auto size-10 text-foreground-faint" aria-hidden="true" />
+                        <p className="mt-3 font-medium text-foreground-tertiary">No notices yet</p>
+                        <p className="mt-1 text-sm text-foreground-faint">
                             Post your first notice using the button above.
                         </p>
                     </div>
@@ -444,7 +444,7 @@ export default function Notices({ notices }: Props) {
 
                 {/* Summary footer */}
                 {notices.length > 0 && (
-                    <p className="mt-6 flex items-center gap-1.5 text-xs text-slate-400">
+                    <p className="mt-6 flex items-center gap-1.5 text-xs text-foreground-faint">
                         <FileText className="size-3.5" aria-hidden="true" />
                         {notices.length} notice{notices.length !== 1 ? 's' : ''} total &mdash;{' '}
                         {notices.filter((n) => n.is_published).length} published,{' '}

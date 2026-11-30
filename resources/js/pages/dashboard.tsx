@@ -46,14 +46,14 @@ const roleLabels: Record<TenantRole, string> = {
 };
 
 const roleBadgeClass: Record<TenantRole, string> = {
-    owner: 'bg-violet-100 text-violet-800',
-    admin: 'bg-violet-100 text-violet-800',
-    branch_admin: 'bg-violet-100 text-violet-800',
-    accountant: 'bg-blue-100 text-blue-800',
-    member: 'bg-emerald-100 text-emerald-800',
-    staff: 'bg-emerald-100 text-emerald-800',
-    student: 'bg-amber-100 text-amber-800',
-    parent: 'bg-sky-100 text-sky-800',
+    owner: 'bg-iris-soft text-iris-ink',
+    admin: 'bg-iris-soft text-iris-ink',
+    branch_admin: 'bg-iris-soft text-iris-ink',
+    accountant: 'bg-info-soft text-info-ink',
+    member: 'bg-success-soft text-success-ink',
+    staff: 'bg-success-soft text-success-ink',
+    student: 'bg-warning-soft text-warning-ink',
+    parent: 'bg-info-soft text-info-ink',
 };
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
@@ -72,13 +72,13 @@ function StatCard({
     tone: string;
 }) {
     return (
-        <article className="group rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_12px_rgba(15,23,42,0.03)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
+        <article className="group rounded-2xl border border-border/80 bg-card p-5 shadow-[0_2px_12px_rgba(15,23,42,0.03)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
             <div className="flex items-start justify-between gap-3">
                 <div>
-                    <p className="text-sm font-medium text-slate-500">
+                    <p className="text-sm font-medium text-muted-foreground">
                         {label}
                     </p>
-                    <p className="mt-3 text-3xl font-semibold tracking-tight text-slate-900">
+                    <p className="mt-3 text-3xl font-semibold tracking-tight text-foreground">
                         {value.toLocaleString()}
                     </p>
                 </div>
@@ -86,7 +86,7 @@ function StatCard({
                     <Icon className="size-5" aria-hidden="true" />
                 </span>
             </div>
-            <p className="mt-3 text-xs text-slate-400">{note}</p>
+            <p className="mt-3 text-xs text-foreground-faint">{note}</p>
         </article>
     );
 }
@@ -107,10 +107,10 @@ function RoleBar({
     return (
         <div>
             <div className="mb-1.5 flex justify-between text-sm">
-                <span className="text-slate-600">{label}</span>
-                <span className="font-medium text-slate-900">{value}</span>
+                <span className="text-foreground-tertiary">{label}</span>
+                <span className="font-medium text-foreground">{value}</span>
             </div>
-            <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+            <div className="h-2 overflow-hidden rounded-full bg-subtle">
                 <div
                     className={`h-full rounded-full transition-all duration-500 ${colorClass}`}
                     style={{ width: `${pct}%` }}
@@ -142,12 +142,12 @@ export default function Dashboard({ members }: Props) {
     return (
         <>
             <Head title="Madrasa workspace" />
-            <main className="min-h-[calc(100svh-72px)] bg-[#f5f7f6] p-3 sm:p-5 lg:p-7">
+            <main className="min-h-[calc(100svh-72px)] bg-page p-3 sm:p-5 lg:p-7">
                 <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-5">
                     {/* ── Hero banner ─────────────────────────────────────────── */}
                     <section
                         aria-label="Workspace overview"
-                        className="relative overflow-hidden rounded-2xl bg-[#1d5140] px-6 py-8 text-white shadow-sm sm:px-8"
+                        className="relative overflow-hidden rounded-2xl bg-brand px-6 py-8 text-white shadow-sm sm:px-8"
                     >
                         {/* Decorative circles */}
                         <span
@@ -200,28 +200,28 @@ export default function Dashboard({ members }: Props) {
                             value={tenancy.tenants.length}
                             note="Available to your account"
                             icon={Building2}
-                            tone="text-[#1d5140] bg-emerald-50"
+                            tone="text-brand-ink bg-success-soft"
                         />
                         <StatCard
                             label="Workspace accounts"
                             value={memberTotal}
                             note="People with access to this madrasa"
                             icon={UsersRound}
-                            tone="text-sky-700 bg-sky-50"
+                            tone="text-info-ink bg-info-soft"
                         />
                         <StatCard
                             label="Staff accounts"
                             value={staffCount}
                             note="Staff and legacy member roles"
                             icon={ShieldCheck}
-                            tone="text-violet-700 bg-violet-50"
+                            tone="text-iris-ink bg-iris-soft"
                         />
                         <StatCard
                             label="Student logins"
                             value={studentCount}
                             note="Student accounts with workspace access"
                             icon={GraduationCap}
-                            tone="text-amber-700 bg-amber-50"
+                            tone="text-warning-ink bg-warning-soft"
                         />
                     </section>
 
@@ -229,9 +229,9 @@ export default function Dashboard({ members }: Props) {
                     {tenancy.tenants.length > 1 && (
                         <section
                             aria-label="Switch workspace"
-                            className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_2px_12px_rgba(15,23,42,0.03)] sm:p-5"
+                            className="rounded-2xl border border-border/80 bg-card p-4 shadow-[0_2px_12px_rgba(15,23,42,0.03)] sm:p-5"
                         >
-                            <p className="mb-3 text-xs font-semibold tracking-[0.14em] text-slate-400 uppercase">
+                            <p className="mb-3 text-xs font-semibold tracking-[0.14em] text-foreground-faint uppercase">
                                 Switch workspace
                             </p>
                             <div className="flex flex-wrap gap-2">
@@ -256,7 +256,7 @@ export default function Dashboard({ members }: Props) {
                                                 className={
                                                     tenant.id ===
                                                     tenancy.current?.id
-                                                        ? 'bg-[#1d5140] text-white hover:bg-[#173f34]'
+                                                        ? 'bg-brand text-white hover:bg-brand-hover'
                                                         : ''
                                                 }
                                             >
@@ -278,27 +278,27 @@ export default function Dashboard({ members }: Props) {
                         {/* Madrasas */}
                         <section
                             id="madrasas"
-                            className="scroll-mt-20 space-y-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_12px_rgba(15,23,42,0.03)] sm:p-6"
+                            className="scroll-mt-20 space-y-5 rounded-2xl border border-border/80 bg-card p-5 shadow-[0_2px_12px_rgba(15,23,42,0.03)] sm:p-6"
                         >
                             <div className="flex items-center gap-3">
-                                <div className="rounded-lg bg-[#1d5140]/10 p-2 text-[#1d5140]">
+                                <div className="rounded-lg bg-brand/10 p-2 text-brand-ink">
                                     <Building2
                                         className="size-5"
                                         aria-hidden="true"
                                     />
                                 </div>
                                 <div>
-                                    <h2 className="font-semibold text-slate-900">
+                                    <h2 className="font-semibold text-foreground">
                                         Your Madrasas
                                     </h2>
-                                    <p className="text-sm text-slate-500">
+                                    <p className="text-sm text-muted-foreground">
                                         Each madrasa's data stays separate.
                                     </p>
                                 </div>
                             </div>
 
                             {tenancy.tenants.length === 0 ? (
-                                <p className="rounded-lg border border-dashed border-slate-200 p-4 text-sm text-slate-500">
+                                <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
                                     Create your first madrasa to get started.
                                 </p>
                             ) : (
@@ -309,16 +309,16 @@ export default function Dashboard({ members }: Props) {
                                             className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 ${
                                                 tenant.id ===
                                                 tenancy.current?.id
-                                                    ? 'border-[#1d5140]/20 bg-[#1d5140]/5'
-                                                    : 'border-slate-200'
+                                                    ? 'border-brand/20 bg-brand/5'
+                                                    : 'border-border'
                                             }`}
                                         >
                                             <div className="flex min-w-0 items-center gap-2">
                                                 <Building2
-                                                    className="size-4 shrink-0 text-[#2d7a5a]"
+                                                    className="size-4 shrink-0 text-brand-ink"
                                                     aria-hidden="true"
                                                 />
-                                                <span className="truncate font-medium text-slate-900">
+                                                <span className="truncate font-medium text-foreground">
                                                     {tenant.name}
                                                 </span>
                                             </div>
@@ -354,7 +354,7 @@ export default function Dashboard({ members }: Props) {
                                         <Button
                                             type="submit"
                                             disabled={processing}
-                                            className="shrink-0 bg-[#1d5140] text-white hover:bg-[#173f34]"
+                                            className="shrink-0 bg-brand text-white hover:bg-brand-hover"
                                         >
                                             <Plus
                                                 className="size-4"
@@ -370,25 +370,25 @@ export default function Dashboard({ members }: Props) {
                         {/* People & Access */}
                         <section
                             id="people"
-                            className="scroll-mt-20 space-y-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_12px_rgba(15,23,42,0.03)] sm:p-6"
+                            className="scroll-mt-20 space-y-5 rounded-2xl border border-border/80 bg-card p-5 shadow-[0_2px_12px_rgba(15,23,42,0.03)] sm:p-6"
                         >
                             <div className="flex items-center gap-3">
-                                <div className="rounded-lg bg-sky-50 p-2 text-sky-700">
+                                <div className="rounded-lg bg-info-soft p-2 text-info-ink">
                                     <UsersRound
                                         className="size-5"
                                         aria-hidden="true"
                                     />
                                 </div>
                                 <div>
-                                    <h2 className="font-semibold text-slate-900">
+                                    <h2 className="font-semibold text-foreground">
                                         People & access
                                     </h2>
-                                    <p className="text-sm text-slate-500">
+                                    <p className="text-sm text-muted-foreground">
                                         Add accounts and manage roles.
                                     </p>
                                 </div>
                                 {memberTotal > 0 && (
-                                    <div className="ml-auto flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-medium text-slate-600">
+                                    <div className="ml-auto flex items-center gap-1.5 rounded-lg bg-subtle px-2.5 py-1.5 text-xs font-medium text-foreground-tertiary">
                                         <Users
                                             className="size-3.5"
                                             aria-hidden="true"
@@ -443,7 +443,7 @@ export default function Dashboard({ members }: Props) {
                                             <Button
                                                 type="submit"
                                                 disabled={processing}
-                                                className="bg-[#1d5140] text-white hover:bg-[#173f34]"
+                                                className="bg-brand text-white hover:bg-brand-hover"
                                             >
                                                 Add
                                             </Button>
@@ -454,21 +454,21 @@ export default function Dashboard({ members }: Props) {
 
                             {/* Member list */}
                             {members.length === 0 ? (
-                                <p className="rounded-lg border border-dashed border-slate-200 p-4 text-sm text-slate-500">
+                                <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
                                     No members yet.
                                 </p>
                             ) : (
-                                <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+                                <ul className="divide-y divide-border-subtle rounded-xl border border-border">
                                     {members.map((member) => (
                                         <li
                                             key={member.id}
                                             className="flex flex-wrap items-center gap-3 p-3"
                                         >
                                             <div className="min-w-0 flex-1">
-                                                <p className="truncate text-sm font-medium text-slate-900">
+                                                <p className="truncate text-sm font-medium text-foreground">
                                                     {member.name}
                                                 </p>
-                                                <p className="truncate text-xs text-slate-500">
+                                                <p className="truncate text-xs text-muted-foreground">
                                                     {member.email}
                                                 </p>
                                             </div>
@@ -550,7 +550,7 @@ export default function Dashboard({ members }: Props) {
                                                                 disabled={
                                                                     processing
                                                                 }
-                                                                className="text-red-500 hover:text-red-700"
+                                                                className="text-red-500 hover:text-danger-ink"
                                                             >
                                                                 Remove
                                                             </Button>
@@ -574,19 +574,19 @@ export default function Dashboard({ members }: Props) {
                     {/* ── Role breakdown + Madrasa management ─────────────────── */}
                     <div className="grid gap-5 xl:grid-cols-2">
                         {/* Role breakdown chart */}
-                        <article className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_12px_rgba(15,23,42,0.03)] sm:p-6">
+                        <article className="rounded-2xl border border-border/80 bg-card p-5 shadow-[0_2px_12px_rgba(15,23,42,0.03)] sm:p-6">
                             <div className="flex items-start gap-3">
-                                <span className="rounded-xl bg-emerald-50 p-2.5 text-[#1d5140]">
+                                <span className="rounded-xl bg-success-soft p-2.5 text-brand-ink">
                                     <UsersRound
                                         className="size-5"
                                         aria-hidden="true"
                                     />
                                 </span>
                                 <div>
-                                    <h2 className="font-semibold text-slate-900">
+                                    <h2 className="font-semibold text-foreground">
                                         People by workspace role
                                     </h2>
-                                    <p className="mt-0.5 text-sm text-slate-500">
+                                    <p className="mt-0.5 text-sm text-muted-foreground">
                                         A live summary of accounts connected to
                                         this madrasa.
                                     </p>
@@ -594,15 +594,15 @@ export default function Dashboard({ members }: Props) {
                             </div>
 
                             {memberTotal === 0 ? (
-                                <div className="mt-6 rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center">
+                                <div className="mt-6 rounded-xl border border-dashed border-border bg-muted px-4 py-8 text-center">
                                     <BookOpenCheck
-                                        className="mx-auto size-6 text-slate-400"
+                                        className="mx-auto size-6 text-foreground-faint"
                                         aria-hidden="true"
                                     />
-                                    <p className="mt-2 text-sm font-medium text-slate-700">
+                                    <p className="mt-2 text-sm font-medium text-foreground-secondary">
                                         No workspace accounts yet
                                     </p>
-                                    <p className="mt-1 text-xs text-slate-500">
+                                    <p className="mt-1 text-xs text-muted-foreground">
                                         Add a person using the People &amp;
                                         access section.
                                     </p>
@@ -638,35 +638,35 @@ export default function Dashboard({ members }: Props) {
                         </article>
 
                         {/* Madrasa management placeholder */}
-                        <article className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_12px_rgba(15,23,42,0.03)] sm:p-6">
+                        <article className="rounded-2xl border border-border/80 bg-card p-5 shadow-[0_2px_12px_rgba(15,23,42,0.03)] sm:p-6">
                             <div className="flex items-start gap-3">
-                                <span className="rounded-xl bg-amber-50 p-2.5 text-amber-700">
+                                <span className="rounded-xl bg-warning-soft p-2.5 text-warning-ink">
                                     <BookOpenCheck
                                         className="size-5"
                                         aria-hidden="true"
                                     />
                                 </span>
                                 <div>
-                                    <h2 className="font-semibold text-slate-900">
+                                    <h2 className="font-semibold text-foreground">
                                         Madrasa management
                                     </h2>
-                                    <p className="mt-0.5 text-sm text-slate-500">
+                                    <p className="mt-0.5 text-sm text-muted-foreground">
                                         Academic and operations modules will
                                         appear as they are enabled.
                                     </p>
                                 </div>
                             </div>
-                            <div className="mt-5 rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5">
-                                <p className="text-sm font-medium text-slate-700">
+                            <div className="mt-5 rounded-xl border border-dashed border-border bg-muted px-4 py-5">
+                                <p className="text-sm font-medium text-foreground-secondary">
                                     Your workspace is ready to grow
                                 </p>
-                                <p className="mt-1 text-sm leading-relaxed text-slate-500">
+                                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
                                     Student records, admissions, attendance,
                                     examinations, and fee management are not
                                     configured yet. No placeholder figures are
                                     shown here.
                                 </p>
-                                <div className="mt-4 flex items-center gap-2 text-xs font-medium text-[#2d7a5a]">
+                                <div className="mt-4 flex items-center gap-2 text-xs font-medium text-brand-ink">
                                     <ArrowUpRight
                                         className="size-4"
                                         aria-hidden="true"
@@ -688,34 +688,34 @@ export default function Dashboard({ members }: Props) {
                                 icon: Settings2,
                                 title: 'Account settings',
                                 desc: 'Update your profile, email, and password.',
-                                tone: 'text-[#1d5140] bg-emerald-50',
+                                tone: 'text-brand-ink bg-success-soft',
                             },
                             {
                                 href: `${dashboard.url()}#madrasas`,
                                 icon: Building2,
                                 title: 'Madrasas',
                                 desc: 'Create or switch between madrasa workspaces.',
-                                tone: 'text-[#1d5140] bg-emerald-50',
+                                tone: 'text-brand-ink bg-success-soft',
                             },
                             {
                                 href: `${dashboard.url()}#people`,
                                 icon: UsersRound,
                                 title: 'People & access',
                                 desc: 'Manage who can access this madrasa.',
-                                tone: 'text-sky-700 bg-sky-50',
+                                tone: 'text-info-ink bg-info-soft',
                             },
                             {
                                 href: '/',
                                 icon: ExternalLink,
                                 title: 'Public site',
                                 desc: 'View the madrasa public website.',
-                                tone: 'text-amber-700 bg-amber-50',
+                                tone: 'text-warning-ink bg-warning-soft',
                             },
                         ].map(({ href, icon: Icon, title, desc, tone }) => (
                             <a
                                 key={title}
                                 href={href}
-                                className="group flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_12px_rgba(15,23,42,0.03)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+                                className="group flex flex-col gap-3 rounded-2xl border border-border/80 bg-card p-5 shadow-[0_2px_12px_rgba(15,23,42,0.03)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
                             >
                                 <span
                                     className={`w-fit rounded-xl p-2.5 ${tone}`}
@@ -726,15 +726,15 @@ export default function Dashboard({ members }: Props) {
                                     />
                                 </span>
                                 <div>
-                                    <p className="font-semibold text-slate-900 group-hover:text-[#1d5140]">
+                                    <p className="font-semibold text-foreground group-hover:text-brand-ink">
                                         {title}
                                     </p>
-                                    <p className="mt-0.5 text-xs text-slate-500">
+                                    <p className="mt-0.5 text-xs text-muted-foreground">
                                         {desc}
                                     </p>
                                 </div>
                                 <ArrowUpRight
-                                    className="mt-auto size-4 text-slate-300 transition group-hover:text-[#2d7a5a]"
+                                    className="mt-auto size-4 text-foreground-faint transition group-hover:text-brand-ink"
                                     aria-hidden="true"
                                 />
                             </a>
@@ -742,7 +742,7 @@ export default function Dashboard({ members }: Props) {
                     </section>
 
                     {/* ── Footer ──────────────────────────────────────────────── */}
-                    <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-4 text-xs text-slate-400">
+                    <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border/80 pt-4 text-xs text-foreground-faint">
                         <span>
                             © {new Date().getFullYear()} Madrasa Dar-e-Arqam
                         </span>

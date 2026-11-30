@@ -214,50 +214,50 @@ export function AdminHeaderSearch() {
             <button
                 type="button"
                 onClick={() => setIsOpen(true)}
-                className="group relative flex h-10 items-center gap-2.5 rounded-xl border border-slate-200/80 bg-[#f4f6fb] px-3.5 text-xs text-slate-600 shadow-2xs transition-all duration-200 hover:border-slate-300 hover:bg-white hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5b4bf7]/30 w-44 sm:w-60 md:w-72 lg:w-80"
+                className="group relative flex h-10 items-center gap-2.5 rounded-xl border border-border/80 bg-page px-3.5 text-xs text-foreground-tertiary shadow-2xs transition-all duration-200 hover:border-border-strong hover:bg-card hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-iris/30 w-44 sm:w-60 md:w-72 lg:w-80"
                 aria-label="Search workspace (Ctrl+K)"
             >
-                <Search className="size-4 shrink-0 text-slate-400 transition-transform duration-200 group-hover:scale-110 group-hover:text-slate-600" />
-                <span className="truncate text-xs font-normal text-slate-400 group-hover:text-slate-600">
+                <Search className="size-4 shrink-0 text-foreground-faint transition-transform duration-200 group-hover:scale-110 group-hover:text-foreground-tertiary" />
+                <span className="truncate text-xs font-normal text-foreground-faint group-hover:text-foreground-tertiary">
                     Search students, classes...
                 </span>
-                <kbd className="ml-auto hidden items-center gap-0.5 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-400 shadow-2xs sm:flex">
+                <kbd className="ml-auto hidden items-center gap-0.5 rounded-md border border-border bg-card px-1.5 py-0.5 text-[10px] font-semibold text-foreground-faint shadow-2xs sm:flex">
                     <Command className="size-2.5" /> K
                 </kbd>
             </button>
 
             {/* Global Search Dialog Modal */}
             <Dialog open={isOpen} onOpenChange={setIsOpen}>
-                <DialogContent className="max-w-2xl gap-0 overflow-hidden rounded-2xl border border-slate-200 bg-white/95 p-0 shadow-2xl backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/95 sm:max-w-2xl">
+                <DialogContent className="max-w-2xl gap-0 overflow-hidden rounded-2xl border border-border bg-card/95 p-0 shadow-2xl backdrop-blur-xl sm:max-w-2xl">
                     <DialogTitle className="sr-only">Global Search</DialogTitle>
 
                     {/* Search Input Bar */}
-                    <div className="relative flex items-center border-b border-slate-200/80 px-4 py-3 dark:border-slate-800">
-                        <Search className="mr-3 size-5 shrink-0 text-violet-600 dark:text-violet-400" />
+                    <div className="relative flex items-center border-b border-border/80 px-4 py-3">
+                        <Search className="mr-3 size-5 shrink-0 text-iris-ink" />
                         <input
                             ref={inputRef}
                             value={query}
                             onChange={(e) => setQuery(e.target.value)}
                             onKeyDown={handleInputKeyDown}
                             placeholder="Type to search students, staff, classes, fees, notices..."
-                            className="h-10 w-full bg-transparent text-sm text-slate-900 placeholder-slate-400 focus:outline-none dark:text-white dark:placeholder-slate-500"
+                            className="h-10 w-full bg-transparent text-sm text-foreground placeholder-foreground-faint focus:outline-none"
                         />
                         {query && (
                             <button
                                 type="button"
                                 onClick={() => setQuery('')}
-                                className="mr-2 rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                                className="mr-2 rounded-full p-1 text-foreground-faint hover:bg-subtle hover:text-foreground-tertiary"
                             >
                                 <X className="size-4" />
                             </button>
                         )}
                         {isLoading && (
-                            <Loader2 className="size-4.5 shrink-0 animate-spin text-violet-600 dark:text-violet-400" />
+                            <Loader2 className="size-4.5 shrink-0 animate-spin text-iris-ink" />
                         )}
                     </div>
 
                     {/* Category Filter Pills */}
-                    <div className="flex items-center gap-1.5 overflow-x-auto border-b border-slate-100 bg-slate-50/70 px-4 py-2 no-scrollbar dark:border-slate-800 dark:bg-slate-950/40">
+                    <div className="flex items-center gap-1.5 overflow-x-auto border-b border-border-subtle bg-muted/70 px-4 py-2 no-scrollbar">
                         {CATEGORY_TABS.map((tab) => (
                             <button
                                 key={tab.key}
@@ -266,7 +266,7 @@ export function AdminHeaderSearch() {
                                 className={`rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
                                     activeTab === tab.key
                                         ? 'bg-violet-600 text-white shadow-xs'
-                                        : 'text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200'
+                                        : 'text-foreground-tertiary hover:bg-subtle-strong/70 hover:text-foreground'
                                 }`}
                             >
                                 {tab.label}
@@ -278,13 +278,13 @@ export function AdminHeaderSearch() {
                     <div className="max-h-[360px] overflow-y-auto p-2">
                         {flattened.length === 0 ? (
                             <div className="flex flex-col items-center justify-center py-10 text-center">
-                                <div className="flex size-12 items-center justify-center rounded-2xl bg-violet-100/70 text-violet-600 dark:bg-violet-950/60 dark:text-violet-400">
+                                <div className="flex size-12 items-center justify-center rounded-2xl bg-iris-soft/70 text-iris-ink">
                                     <Search className="size-6" />
                                 </div>
-                                <h3 className="mt-3 text-sm font-semibold text-slate-800 dark:text-slate-200">
+                                <h3 className="mt-3 text-sm font-semibold text-foreground">
                                     {query ? `No results found for "${query}"` : 'Quick Navigation'}
                                 </h3>
-                                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                                <p className="mt-1 text-xs text-muted-foreground">
                                     {query
                                         ? 'Try searching with a student name, roll number, or notice title.'
                                         : 'Start typing or select a quick action below.'}
@@ -301,33 +301,33 @@ export function AdminHeaderSearch() {
                                             onMouseEnter={() => setSelectedIndex(idx)}
                                             className={`group flex cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition-all ${
                                                 isSelected
-                                                    ? 'bg-violet-50 text-violet-950 shadow-xs ring-1 ring-violet-200/80 dark:bg-violet-950/40 dark:text-violet-100 dark:ring-violet-800/60'
-                                                    : 'hover:bg-slate-100/70 dark:hover:bg-slate-800/60'
+                                                    ? 'bg-iris-soft text-iris-ink shadow-xs ring-1 ring-iris-border/80'
+                                                    : 'hover:bg-subtle/70'
                                             }`}
                                         >
                                             <div className="flex min-w-0 items-center gap-3">
                                                 <div
                                                     className={`flex size-8 shrink-0 items-center justify-center rounded-lg border ${
                                                         isSelected
-                                                            ? 'border-violet-200 bg-white dark:border-violet-800 dark:bg-slate-900'
-                                                            : 'border-slate-200/80 bg-slate-50 dark:border-slate-800 dark:bg-slate-800/50'
+                                                            ? 'border-iris-border bg-card'
+                                                            : 'border-border/80 bg-muted'
                                                     }`}
                                                 >
                                                     {renderIcon(item.icon, item.category)}
                                                 </div>
                                                 <div className="min-w-0">
                                                     <div className="flex items-center gap-2">
-                                                        <span className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+                                                        <span className="truncate text-sm font-medium text-foreground">
                                                             {item.title}
                                                         </span>
                                                         <Badge
                                                             variant="outline"
-                                                            className="text-[10px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400"
+                                                            className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground"
                                                         >
                                                             {item.badge}
                                                         </Badge>
                                                     </div>
-                                                    <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                                                    <p className="truncate text-xs text-muted-foreground">
                                                         {item.subtitle}
                                                     </p>
                                                 </div>
@@ -335,17 +335,17 @@ export function AdminHeaderSearch() {
 
                                             <div className="flex shrink-0 items-center gap-2">
                                                 <span
-                                                    className={`hidden text-xs font-medium text-violet-600 transition-opacity dark:text-violet-400 md:inline-block ${
+                                                    className={`hidden text-xs font-medium text-iris-ink transition-opacity md:inline-block ${
                                                         isSelected ? 'opacity-100' : 'opacity-0'
                                                     }`}
                                                 >
                                                     Jump to
                                                 </span>
                                                 <ArrowRight
-                                                    className={`size-4 text-slate-400 transition-transform ${
+                                                    className={`size-4 text-foreground-faint transition-transform ${
                                                         isSelected
-                                                            ? 'translate-x-0.5 text-violet-600 dark:text-violet-400'
-                                                            : 'text-slate-300 dark:text-slate-600'
+                                                            ? 'translate-x-0.5 text-iris-ink'
+                                                            : 'text-foreground-faint'
                                                     }`}
                                                 />
                                             </div>
@@ -357,19 +357,19 @@ export function AdminHeaderSearch() {
                     </div>
 
                     {/* Footer Shortcut Hints */}
-                    <div className="flex items-center justify-between border-t border-slate-200/80 bg-slate-50/80 px-4 py-2.5 text-[11px] text-slate-500 dark:border-slate-800 dark:bg-slate-950/50 dark:text-slate-400">
+                    <div className="flex items-center justify-between border-t border-border/80 bg-muted/80 px-4 py-2.5 text-[11px] text-muted-foreground">
                         <div className="flex items-center gap-3">
                             <span className="flex items-center gap-1">
-                                <kbd className="rounded border border-slate-200 bg-white px-1 py-0.5 font-mono text-[10px] shadow-xs dark:border-slate-700 dark:bg-slate-800">
+                                <kbd className="rounded border border-border bg-card px-1 py-0.5 font-mono text-[10px] shadow-xs">
                                     ↑
                                 </kbd>
-                                <kbd className="rounded border border-slate-200 bg-white px-1 py-0.5 font-mono text-[10px] shadow-xs dark:border-slate-700 dark:bg-slate-800">
+                                <kbd className="rounded border border-border bg-card px-1 py-0.5 font-mono text-[10px] shadow-xs">
                                     ↓
                                 </kbd>
                                 Navigate
                             </span>
                             <span className="flex items-center gap-1">
-                                <kbd className="flex items-center gap-0.5 rounded border border-slate-200 bg-white px-1 py-0.5 font-mono text-[10px] shadow-xs dark:border-slate-700 dark:bg-slate-800">
+                                <kbd className="flex items-center gap-0.5 rounded border border-border bg-card px-1 py-0.5 font-mono text-[10px] shadow-xs">
                                     <CornerDownLeft className="size-2.5" />
                                     Enter
                                 </kbd>
@@ -377,7 +377,7 @@ export function AdminHeaderSearch() {
                             </span>
                         </div>
                         <span className="flex items-center gap-1">
-                            <kbd className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] shadow-xs dark:border-slate-700 dark:bg-slate-800">
+                            <kbd className="rounded border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] shadow-xs">
                                 ESC
                             </kbd>
                             Close

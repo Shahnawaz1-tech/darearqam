@@ -73,12 +73,12 @@ function pkr(amount: number): string {
 
 function statusBadge(status: string): string {
     const map: Record<string, string> = {
-        paid: 'bg-emerald-100 text-emerald-800',
-        pending: 'bg-amber-100 text-amber-800',
-        partial: 'bg-blue-100 text-blue-800',
-        waived: 'bg-slate-100 text-slate-700',
+        paid: 'bg-success-soft text-success-ink',
+        pending: 'bg-warning-soft text-warning-ink',
+        partial: 'bg-info-soft text-info-ink',
+        waived: 'bg-subtle text-foreground-secondary',
     };
-    return map[status] ?? 'bg-slate-100 text-slate-600';
+    return map[status] ?? 'bg-subtle text-foreground-tertiary';
 }
 
 // ─── Add-fee form ─────────────────────────────────────────────────────────────
@@ -113,14 +113,14 @@ function AddFeeForm({ students, onClose }: AddFeeFormProps) {
     }
 
     return (
-        <div className="mb-5 overflow-hidden rounded-xl border border-[#1d5140]/20 bg-[#1d5140]/5 p-5">
+        <div className="mb-5 overflow-hidden rounded-xl border border-brand/20 bg-brand/5 p-5">
             <div className="mb-4 flex items-center justify-between">
-                <h2 className="font-semibold text-[#1d5140]">Add Fee Record</h2>
+                <h2 className="font-semibold text-brand-ink">Add Fee Record</h2>
                 <button
                     type="button"
                     onClick={onClose}
                     aria-label="Close form"
-                    className="rounded-lg p-1 text-slate-500 hover:bg-slate-200"
+                    className="rounded-lg p-1 text-muted-foreground hover:bg-subtle-strong"
                 >
                     <X className="size-4" />
                 </button>
@@ -128,7 +128,7 @@ function AddFeeForm({ students, onClose }: AddFeeFormProps) {
 
             <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-600" htmlFor="add-student">
+                    <label className="mb-1 block text-xs font-medium text-foreground-tertiary" htmlFor="add-student">
                         Student
                     </label>
                     <select
@@ -137,7 +137,7 @@ function AddFeeForm({ students, onClose }: AddFeeFormProps) {
                         value={form.student_id}
                         onChange={handleChange}
                         required
-                        className="h-9 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#1d5140]/30"
+                        className="h-9 w-full rounded-md border border-border-strong bg-card px-3 text-sm text-foreground-secondary focus:outline-none focus:ring-2 focus:ring-brand/30"
                     >
                         <option value="">Select student…</option>
                         {students.map((s) => (
@@ -150,7 +150,7 @@ function AddFeeForm({ students, onClose }: AddFeeFormProps) {
                 </div>
 
                 <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-600" htmlFor="add-title">
+                    <label className="mb-1 block text-xs font-medium text-foreground-tertiary" htmlFor="add-title">
                         Title
                     </label>
                     <Input
@@ -165,7 +165,7 @@ function AddFeeForm({ students, onClose }: AddFeeFormProps) {
                 </div>
 
                 <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-600" htmlFor="add-amount">
+                    <label className="mb-1 block text-xs font-medium text-foreground-tertiary" htmlFor="add-amount">
                         Amount (PKR)
                     </label>
                     <Input
@@ -183,7 +183,7 @@ function AddFeeForm({ students, onClose }: AddFeeFormProps) {
                 </div>
 
                 <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-600" htmlFor="add-due-date">
+                    <label className="mb-1 block text-xs font-medium text-foreground-tertiary" htmlFor="add-due-date">
                         Due Date
                     </label>
                     <Input
@@ -197,7 +197,7 @@ function AddFeeForm({ students, onClose }: AddFeeFormProps) {
                 </div>
 
                 <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-600" htmlFor="add-month">
+                    <label className="mb-1 block text-xs font-medium text-foreground-tertiary" htmlFor="add-month">
                         Month
                     </label>
                     <Input
@@ -214,7 +214,7 @@ function AddFeeForm({ students, onClose }: AddFeeFormProps) {
                     <Button
                         type="submit"
                         disabled={submitting}
-                        className="w-full bg-[#1d5140] text-white hover:bg-[#173f34]"
+                        className="w-full bg-brand text-white hover:bg-brand-hover"
                     >
                         {submitting ? (
                             <Loader2 className="size-4 animate-spin" aria-hidden="true" />
@@ -253,10 +253,10 @@ function PaymentForm({ feeId, onClose }: { feeId: number; onClose: () => void })
     return (
         <form
             onSubmit={handleSubmit}
-            className="mt-2 flex flex-wrap items-end gap-2 rounded-lg border border-blue-200 bg-blue-50 p-3"
+            className="mt-2 flex flex-wrap items-end gap-2 rounded-lg border border-info-border bg-info-soft p-3"
         >
             <div>
-                <label className="mb-1 block text-xs font-medium text-slate-600" htmlFor={`paid-${feeId}`}>
+                <label className="mb-1 block text-xs font-medium text-foreground-tertiary" htmlFor={`paid-${feeId}`}>
                     Amount Paid
                 </label>
                 <Input
@@ -273,7 +273,7 @@ function PaymentForm({ feeId, onClose }: { feeId: number; onClose: () => void })
                 <InputError message={errors.paid_amount} className="mt-0.5" />
             </div>
             <div>
-                <label className="mb-1 block text-xs font-medium text-slate-600" htmlFor={`paid-date-${feeId}`}>
+                <label className="mb-1 block text-xs font-medium text-foreground-tertiary" htmlFor={`paid-date-${feeId}`}>
                     Date
                 </label>
                 <Input
@@ -288,14 +288,14 @@ function PaymentForm({ feeId, onClose }: { feeId: number; onClose: () => void })
                 type="submit"
                 size="sm"
                 disabled={submitting}
-                className="bg-[#1d5140] text-white hover:bg-[#173f34]"
+                className="bg-brand text-white hover:bg-brand-hover"
             >
                 {submitting ? <Loader2 className="size-3.5 animate-spin" /> : 'Record'}
             </Button>
             <button
                 type="button"
                 onClick={onClose}
-                className="rounded px-2 py-1.5 text-xs text-slate-500 hover:text-slate-700"
+                className="rounded px-2 py-1.5 text-xs text-muted-foreground hover:text-foreground-secondary"
             >
                 Cancel
             </button>
@@ -321,17 +321,17 @@ export default function Fees({ fees, summary, students, filters }: Props) {
     return (
         <>
             <Head title="Fees Management" />
-            <div className="min-h-[calc(100svh-72px)] bg-[#f5f7f6] p-3 sm:p-5 lg:p-7">
+            <div className="min-h-[calc(100svh-72px)] bg-page p-3 sm:p-5 lg:p-7">
 
                 {/* ── Header ───────────────────────────────────────────────── */}
                 <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
                     <div>
-                        <h1 className="text-2xl font-bold text-[#1d5140]">Fees Management</h1>
-                        <p className="mt-0.5 text-sm text-slate-500">Track and record student fee payments.</p>
+                        <h1 className="text-2xl font-bold text-brand-ink">Fees Management</h1>
+                        <p className="mt-0.5 text-sm text-muted-foreground">Track and record student fee payments.</p>
                     </div>
                     <Button
                         onClick={() => setShowAddForm((v) => !v)}
-                        className="bg-[#1d5140] text-white hover:bg-[#173f34]"
+                        className="bg-brand text-white hover:bg-brand-hover"
                     >
                         <Plus className="size-4" aria-hidden="true" />
                         Add Fee
@@ -340,21 +340,21 @@ export default function Fees({ fees, summary, students, filters }: Props) {
 
                 {/* ── Summary stats ────────────────────────────────────────── */}
                 <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    <div className="rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
-                        <p className="text-xs font-medium text-slate-500">Total Fees</p>
-                        <p className="mt-1 text-xl font-bold text-slate-900">PKR {pkr(summary.total)}</p>
+                    <div className="rounded-xl border border-border bg-card px-5 py-4 shadow-sm">
+                        <p className="text-xs font-medium text-muted-foreground">Total Fees</p>
+                        <p className="mt-1 text-xl font-bold text-foreground">PKR {pkr(summary.total)}</p>
                     </div>
-                    <div className="rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
-                        <p className="text-xs font-medium text-slate-500">Collected</p>
-                        <p className="mt-1 text-xl font-bold text-emerald-700">PKR {pkr(summary.collected)}</p>
+                    <div className="rounded-xl border border-border bg-card px-5 py-4 shadow-sm">
+                        <p className="text-xs font-medium text-muted-foreground">Collected</p>
+                        <p className="mt-1 text-xl font-bold text-success-ink">PKR {pkr(summary.collected)}</p>
                     </div>
-                    <div className="rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
-                        <p className="text-xs font-medium text-slate-500">Pending</p>
-                        <p className="mt-1 text-xl font-bold text-amber-700">PKR {pkr(summary.pending)}</p>
+                    <div className="rounded-xl border border-border bg-card px-5 py-4 shadow-sm">
+                        <p className="text-xs font-medium text-muted-foreground">Pending</p>
+                        <p className="mt-1 text-xl font-bold text-warning-ink">PKR {pkr(summary.pending)}</p>
                     </div>
-                    <div className="rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
-                        <p className="text-xs font-medium text-slate-500">Overdue</p>
-                        <p className="mt-1 text-xl font-bold text-red-600 flex items-center gap-1.5">
+                    <div className="rounded-xl border border-border bg-card px-5 py-4 shadow-sm">
+                        <p className="text-xs font-medium text-muted-foreground">Overdue</p>
+                        <p className="mt-1 text-xl font-bold text-danger-ink flex items-center gap-1.5">
                             <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
                             {summary.overdue}
                         </p>
@@ -375,7 +375,7 @@ export default function Fees({ fees, summary, students, filters }: Props) {
                         value={filters.status ?? ''}
                         onChange={(e) => handleFilterChange('status', e.target.value)}
                         aria-label="Filter by status"
-                        className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-[#1d5140]/30"
+                        className="h-9 rounded-lg border border-border bg-card px-3 text-sm text-foreground-secondary shadow-sm focus:outline-none focus:ring-2 focus:ring-brand/30"
                     >
                         <option value="">All Statuses</option>
                         {STATUS_OPTIONS.filter(Boolean).map((s) => (
@@ -393,29 +393,29 @@ export default function Fees({ fees, summary, students, filters }: Props) {
                         className="h-9 w-auto"
                     />
 
-                    <span className="ml-auto text-xs text-slate-400">
+                    <span className="ml-auto text-xs text-foreground-faint">
                         {fees.total} record{fees.total !== 1 ? 's' : ''}
                     </span>
                 </div>
 
                 {/* ── Fees table ───────────────────────────────────────────── */}
                 {fees.data.length === 0 ? (
-                    <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
-                        <CreditCard className="mx-auto size-10 text-slate-300" aria-hidden="true" />
-                        <p className="mt-3 font-medium text-slate-600">No fee records found</p>
-                        <p className="mt-1 text-sm text-slate-400">Adjust filters or add a new fee record.</p>
+                    <div className="rounded-2xl border border-dashed border-border-strong bg-card px-6 py-16 text-center">
+                        <CreditCard className="mx-auto size-10 text-foreground-faint" aria-hidden="true" />
+                        <p className="mt-3 font-medium text-foreground-tertiary">No fee records found</p>
+                        <p className="mt-1 text-sm text-foreground-faint">Adjust filters or add a new fee record.</p>
                     </div>
                 ) : (
-                    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
                         <div className="overflow-x-auto">
                             <table className="w-full text-sm">
                                 <thead>
-                                    <tr className="border-b border-slate-100 bg-slate-50 text-left">
+                                    <tr className="border-b border-border-subtle bg-muted text-left">
                                         {['Student', 'Title', 'Amount', 'Paid', 'Balance', 'Status', 'Due Date', 'Actions'].map(
                                             (h) => (
                                                 <th
                                                     key={h}
-                                                    className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500"
+                                                    className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground"
                                                 >
                                                     {h}
                                                 </th>
@@ -423,33 +423,33 @@ export default function Fees({ fees, summary, students, filters }: Props) {
                                         )}
                                     </tr>
                                 </thead>
-                                <tbody className="divide-y divide-slate-100">
+                                <tbody className="divide-y divide-border-subtle">
                                     {fees.data.map((fee) => {
                                         const balance = fee.amount - fee.paid_amount;
                                         const isPaymentOpen = openPaymentRow === fee.id;
 
                                         return (
-                                            <tr key={fee.id} className="align-top transition-colors hover:bg-slate-50">
+                                            <tr key={fee.id} className="align-top transition-colors hover:bg-muted">
                                                 <td className="px-4 py-3">
-                                                    <p className="font-medium text-slate-900">
+                                                    <p className="font-medium text-foreground">
                                                         {fee.student?.name ?? '—'}
                                                     </p>
                                                     {fee.student?.roll_number && (
-                                                        <p className="text-xs text-slate-400">
+                                                        <p className="text-xs text-foreground-faint">
                                                             {fee.student.roll_number}
                                                         </p>
                                                     )}
                                                 </td>
-                                                <td className="px-4 py-3 text-slate-700">{fee.title}</td>
-                                                <td className="whitespace-nowrap px-4 py-3 text-slate-900">
+                                                <td className="px-4 py-3 text-foreground-secondary">{fee.title}</td>
+                                                <td className="whitespace-nowrap px-4 py-3 text-foreground">
                                                     {pkr(fee.amount)}
                                                 </td>
-                                                <td className="whitespace-nowrap px-4 py-3 text-emerald-700">
+                                                <td className="whitespace-nowrap px-4 py-3 text-success-ink">
                                                     {pkr(fee.paid_amount)}
                                                 </td>
                                                 <td
                                                     className={`whitespace-nowrap px-4 py-3 font-medium ${
-                                                        balance > 0 ? 'text-red-600' : 'text-slate-500'
+                                                        balance > 0 ? 'text-danger-ink' : 'text-muted-foreground'
                                                     }`}
                                                 >
                                                     {pkr(balance)}
@@ -463,7 +463,7 @@ export default function Fees({ fees, summary, students, filters }: Props) {
                                                         {fee.status}
                                                     </span>
                                                 </td>
-                                                <td className="whitespace-nowrap px-4 py-3 text-slate-500">
+                                                <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
                                                     {fee.due_date ?? '—'}
                                                 </td>
                                                 <td className="px-4 py-3">
@@ -473,7 +473,7 @@ export default function Fees({ fees, summary, students, filters }: Props) {
                                                             onClick={() =>
                                                                 setOpenPaymentRow(isPaymentOpen ? null : fee.id)
                                                             }
-                                                            className="inline-flex items-center gap-1 rounded-md border border-blue-300 bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700 transition hover:bg-blue-100"
+                                                            className="inline-flex items-center gap-1 rounded-md border border-info-border bg-info-soft px-2 py-1 text-xs font-medium text-info-ink transition hover:bg-info-soft"
                                                         >
                                                             <CreditCard className="size-3" aria-hidden="true" />
                                                             Payment
@@ -481,7 +481,7 @@ export default function Fees({ fees, summary, students, filters }: Props) {
                                                         <button
                                                             type="button"
                                                             onClick={() => handleDelete(fee.id)}
-                                                            className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-600 transition hover:bg-red-100"
+                                                            className="inline-flex items-center gap-1 rounded-md border border-danger-border bg-danger-soft px-2 py-1 text-xs font-medium text-danger-ink transition hover:bg-danger-soft"
                                                             aria-label={`Delete fee for ${fee.student?.name}`}
                                                         >
                                                             <Trash2 className="size-3" aria-hidden="true" />
@@ -507,7 +507,7 @@ export default function Fees({ fees, summary, students, filters }: Props) {
                 {/* ── Pagination ───────────────────────────────────────────── */}
                 {fees.last_page > 1 && (
                     <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-muted-foreground">
                             Page {fees.current_page} of {fees.last_page}
                         </p>
                         <div className="flex items-center gap-1">
@@ -522,8 +522,8 @@ export default function Fees({ fees, summary, students, filters }: Props) {
                                             href={link.url ?? '#'}
                                             className={`flex size-8 items-center justify-center rounded-lg border text-sm transition ${
                                                 link.url
-                                                    ? 'border-slate-300 text-slate-600 hover:bg-slate-100'
-                                                    : 'pointer-events-none border-slate-200 text-slate-300'
+                                                    ? 'border-border-strong text-foreground-tertiary hover:bg-subtle'
+                                                    : 'pointer-events-none border-border text-foreground-faint'
                                             }`}
                                             aria-label={isFirst ? 'Previous page' : 'Next page'}
                                         >
@@ -542,10 +542,10 @@ export default function Fees({ fees, summary, students, filters }: Props) {
                                         href={link.url ?? '#'}
                                         className={`flex h-8 min-w-8 items-center justify-center rounded-lg border px-2 text-sm transition ${
                                             link.active
-                                                ? 'border-[#1d5140] bg-[#1d5140] text-white'
+                                                ? 'border-brand bg-brand text-white'
                                                 : link.url
-                                                  ? 'border-slate-300 text-slate-600 hover:bg-slate-100'
-                                                  : 'pointer-events-none border-slate-200 text-slate-400'
+                                                  ? 'border-border-strong text-foreground-tertiary hover:bg-subtle'
+                                                  : 'pointer-events-none border-border text-foreground-faint'
                                         }`}
                                         dangerouslySetInnerHTML={{ __html: link.label }}
                                     />

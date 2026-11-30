@@ -75,7 +75,7 @@ export function UserMenuContent({ user }: Props) {
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
                 <Link
-                    className="block w-full cursor-pointer text-rose-600 focus:text-rose-700 dark:text-rose-400 dark:focus:text-rose-300"
+                    className="block w-full cursor-pointer text-danger-ink focus:text-danger-ink"
                     href={logout()}
                     as="button"
                     onClick={handleLogout}

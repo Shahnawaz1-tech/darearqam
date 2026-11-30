@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 
 use App\Models\Notice;
 use App\Models\Tenant;
