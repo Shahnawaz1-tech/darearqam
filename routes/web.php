@@ -24,6 +24,7 @@ use App\Http\Controllers\Settings\ProfileController as SettingsProfileController
 use App\Http\Controllers\Student\DashboardController as StudentDashboardController;
 use App\Http\Controllers\Student\StudentActionController;
 use App\Http\Controllers\Student\StudentDocumentController;
+use App\Http\Controllers\Student\PrivateStudentFileController;
 use App\Http\Controllers\Teacher\ActionController as TeacherActionController;
 use App\Http\Controllers\Teacher\DashboardController as TeacherDashboardController;
 use App\Http\Controllers\TenantController;
@@ -40,6 +41,8 @@ Route::post('results/wifaq', [ResultController::class, 'wifaq'])->middleware('th
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
+    Route::get('student-files/students/{student}/photo', [PrivateStudentFileController::class, 'photo'])
+        ->name('student-files.students.photo');
 
     // ── Admin-only module routes ──────────────────────────────────────────
     Route::middleware(RequireTenantRole::class.':owner,admin,branch_admin')->group(function () {
@@ -136,6 +139,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware(RequireTenantRole::class.':staff,member')
         ->name('staff.dashboard');
     Route::middleware(RequireTenantRole::class.':staff,member')->group(function (): void {
+        Route::get('teacher/homework-submissions/{submission}/download', [PrivateStudentFileController::class, 'teacherSubmission'])
+            ->name('teacher.homework-submissions.download');
         Route::post('teacher/attendance', [TeacherActionController::class, 'attendance'])->name('teacher.attendance.store');
         Route::patch('teacher/submissions/{submission}/grade', [TeacherActionController::class, 'grade'])->name('teacher.submissions.grade');
         Route::post('teacher/marks', [TeacherActionController::class, 'marks'])->name('teacher.marks.store');
@@ -186,6 +191,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('student/homework-submissions/{submission}/download', [StudentActionController::class, 'downloadHomeworkSubmission'])
         ->middleware(RequireTenantRole::class.':student')
         ->name('student.homework-submissions.download');
+    Route::get('student/homework/{homework}/attachment', [PrivateStudentFileController::class, 'homeworkAttachment'])
+        ->middleware(RequireTenantRole::class.':student')
+        ->name('student.homework.attachment');
     Route::post('student/leave-requests', [StudentActionController::class, 'createLeave'])
         ->middleware(RequireTenantRole::class.':student')
         ->name('student.leave.store');

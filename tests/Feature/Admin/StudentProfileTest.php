@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Storage;
 
 test('student profile displays only a tenant student and uploads a document', function () {
     Storage::fake('public');
-    Storage::fake('local');
+    Storage::fake('private');
 
     $admin = User::factory()->create();
     $tenant = Tenant::create(['name' => 'Profile Madrasa']);
@@ -41,8 +41,9 @@ test('student profile displays only a tenant student and uploads a document', fu
 
     $document = StudentDocument::firstOrFail();
     expect($document->tenant_id)->toBe($tenant->id)
-        ->and($document->student_id)->toBe($student->id);
-    Storage::disk('local')->assertExists($document->file_path);
+        ->and($document->student_id)->toBe($student->id)
+        ->and($document->original_filename)->toBe('b-form.pdf');
+    Storage::disk('private')->assertExists($document->file_path);
     Storage::disk('public')->assertMissing($document->file_path);
 
     $this->actingAs($admin)
@@ -51,7 +52,78 @@ test('student profile displays only a tenant student and uploads a document', fu
         ->assertOk();
 });
 
+test('student document uploads reject dangerous and oversized files', function () {
+    Storage::fake('private');
+    Storage::fake('public');
+    $admin = User::factory()->create();
+    $tenant = Tenant::create(['name' => 'Document Validation Tenant']);
+    $tenant->users()->attach($admin->id, ['role' => Tenant::ROLE_OWNER]);
+    app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
+    $student = Student::create(['name' => 'Validated Student', 'gender' => 'male', 'status' => 'active']);
+
+    $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('admin.students.documents.store', $student), [
+            'type' => 'other', 'title' => 'Executable',
+            'file' => UploadedFile::fake()->create('payload.php', 10, 'application/x-php'),
+        ])->assertSessionHasErrors('file');
+
+    $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('admin.students.documents.store', $student), [
+            'type' => 'other', 'title' => 'Too large',
+            'file' => UploadedFile::fake()->create('large.pdf', 5121, 'application/pdf'),
+        ])->assertSessionHasErrors('file');
+});
+
+test('a branch admin cannot download another branches student document', function () {
+    Storage::fake('private');
+    Storage::fake('public');
+    $admin = User::factory()->create();
+    $tenant = Tenant::create(['name' => 'Branch Document Tenant']);
+    $tenant->users()->attach($admin->id, ['role' => Tenant::ROLE_BRANCH_ADMIN]);
+    $madrasa = \App\Models\Madrasa::factory()->create();
+    $branchA = \App\Models\Branch::create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Documents A', 'is_active' => true]);
+    $branchB = \App\Models\Branch::create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Documents B', 'is_active' => true]);
+    $admin->forceFill(['branch_id' => $branchA->id])->save();
+    app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
+    $student = Student::create(['name' => 'Other Branch Document Student', 'gender' => 'female', 'status' => 'active', 'branch_id' => $branchB->id]);
+    $path = "tenants/{$tenant->id}/students/{$student->id}/documents/secret.pdf";
+    Storage::disk('private')->put($path, 'private');
+    $document = \App\Models\StudentDocument::create([
+        'student_id' => $student->id,
+        'type' => 'other',
+        'title' => 'Secret record',
+        'file_path' => $path,
+        'mime_type' => 'application/pdf',
+    ]);
+
+    $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.students.documents.download', [$student, $document]))
+        ->assertForbidden();
+});
+
+test('missing private student documents return a safe 404 response', function () {
+    Storage::fake('private');
+    Storage::fake('public');
+    $admin = User::factory()->create();
+    $tenant = Tenant::create(['name' => 'Missing File Tenant']);
+    $tenant->users()->attach($admin->id, ['role' => Tenant::ROLE_OWNER]);
+    app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
+    $student = Student::create(['name' => 'Missing File Student', 'gender' => 'male', 'status' => 'active']);
+    $document = \App\Models\StudentDocument::create([
+        'student_id' => $student->id,
+        'type' => 'other',
+        'title' => 'Missing file',
+        'file_path' => "tenants/{$tenant->id}/students/{$student->id}/documents/missing.pdf",
+        'mime_type' => 'application/pdf',
+    ]);
+
+    $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.students.documents.download', [$student, $document]))
+        ->assertNotFound();
+});
+
 test('cross tenant student profile returns not found', function () {
+    Storage::fake('private');
     $admin = User::factory()->create();
     $tenant = Tenant::create(['name' => 'Selected Profile Madrasa']);
     $tenant->users()->attach($admin->id, ['role' => Tenant::ROLE_OWNER]);
@@ -63,11 +135,23 @@ test('cross tenant student profile returns not found', function () {
         'gender' => 'female',
         'status' => 'active',
     ]);
+    $foreignDocument = \App\Models\StudentDocument::create([
+        'student_id' => $foreignStudent->id,
+        'type' => 'other',
+        'title' => 'Foreign document',
+        'file_path' => "tenants/{$foreignTenant->id}/students/{$foreignStudent->id}/documents/foreign.pdf",
+        'mime_type' => 'application/pdf',
+    ]);
 
     app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
 
     $this->actingAs($admin)
         ->withSession(['current_tenant_id' => $tenant->id])
         ->get(route('admin.students.show', $foreignStudent))
+        ->assertNotFound();
+
+    $this->actingAs($admin)
+        ->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.students.documents.download', [$foreignStudent->id, $foreignDocument->id]))
         ->assertNotFound();
 });

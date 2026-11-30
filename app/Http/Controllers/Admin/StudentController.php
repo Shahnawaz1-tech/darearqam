@@ -21,6 +21,7 @@ use Inertia\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Gate;
+use Throwable;
 
 class StudentController extends Controller
 {
@@ -173,47 +174,56 @@ class StudentController extends Controller
         $validated = $request->validated();
         $photo = $request->file('photo');
 
-        DB::transaction(function () use ($tenant, $validated, $photo, $request, $generator): void {
-            $photoPath = $photo?->store("tenants/{$tenant->id}/students/photos", 'public');
-            $student = Student::create([
-                ...$validated,
-                'branch_id' => $request->user()->isBranchAdmin()
-                    ? app(StudentAccess::class)->authorizedBranchId($request->user())
-                    : ($validated['branch_id'] ?? null),
-                'admission_number' => $generator->handle($tenant, $validated['academic_year'] ?? $validated['session'] ?? null),
-                'photo' => $photoPath,
-                'created_by' => $request->user()->id,
-                'updated_by' => $request->user()->id,
-            ]);
+        $photoPath = $photo?->store("tenants/{$tenant->id}/students/photos", 'private');
 
-            StudentStatusHistory::create([
-                'student_id' => $student->id,
-                'previous_status' => null,
-                'new_status' => $student->status,
-                'reason' => 'Student admission created',
-                'changed_by' => $request->user()->id,
-            ]);
-
-            if ($student->class_id && $student->academic_year) {
-                StudentEnrollment::create([
-                    'student_id' => $student->id,
-                    'class_id' => $student->class_id,
-                    'section_id' => $student->section_id,
-                    'branch_id' => $student->branch_id,
-                    'academic_year' => $student->academic_year,
-                    'started_at' => $student->admission_date ?? now()->toDateString(),
-                    'status' => 'active',
+        try {
+            DB::transaction(function () use ($tenant, $validated, $photoPath, $request, $generator): void {
+                $student = Student::create([
+                    ...$validated,
+                    'branch_id' => $request->user()->isBranchAdmin()
+                        ? app(StudentAccess::class)->authorizedBranchId($request->user())
+                        : ($validated['branch_id'] ?? null),
+                    'admission_number' => $generator->handle($tenant, $validated['academic_year'] ?? $validated['session'] ?? null),
+                    'photo' => $photoPath,
                     'created_by' => $request->user()->id,
+                    'updated_by' => $request->user()->id,
                 ]);
+
+                StudentStatusHistory::create([
+                    'student_id' => $student->id,
+                    'previous_status' => null,
+                    'new_status' => $student->status,
+                    'reason' => 'Student admission created',
+                    'changed_by' => $request->user()->id,
+                ]);
+
+                if ($student->class_id && $student->academic_year) {
+                    StudentEnrollment::create([
+                        'student_id' => $student->id,
+                        'class_id' => $student->class_id,
+                        'section_id' => $student->section_id,
+                        'branch_id' => $student->branch_id,
+                        'academic_year' => $student->academic_year,
+                        'started_at' => $student->admission_date ?? now()->toDateString(),
+                        'status' => 'active',
+                        'created_by' => $request->user()->id,
+                    ]);
+                }
+
+                StudentActivityLog::create([
+                    'student_id' => $student->id,
+                    'user_id' => $request->user()->id,
+                    'action' => 'admission_created',
+                    'description' => 'Student admission was created',
+                ]);
+            });
+        } catch (Throwable $exception) {
+            if ($photoPath !== null) {
+                Storage::disk('private')->delete($photoPath);
             }
 
-            StudentActivityLog::create([
-                'student_id' => $student->id,
-                'user_id' => $request->user()->id,
-                'action' => 'admission_created',
-                'description' => 'Student admission was created',
-            ]);
-        });
+            throw $exception;
+        }
 
         return back()->with('success', 'Student added successfully.');
     }
@@ -229,35 +239,45 @@ class StudentController extends Controller
         $oldPhoto = $student->photo;
         $photo = $request->file('photo');
 
-        DB::transaction(function () use ($student, $validated, $photo, $oldStatus, $oldPhoto, $request): void {
-            $photoPath = $photo?->store("tenants/{$student->tenant_id}/students/photos", 'public');
-            $student->update([
-                ...$validated,
-                'photo' => $photoPath ?? $oldPhoto,
-                'updated_by' => $request->user()->id,
-            ]);
+        $photoPath = $photo?->store("tenants/{$student->tenant_id}/students/photos", 'private');
 
-            if ($oldStatus !== $student->status) {
-                StudentStatusHistory::create([
-                    'student_id' => $student->id,
-                    'previous_status' => $oldStatus,
-                    'new_status' => $student->status,
-                    'reason' => 'Student status updated',
-                    'changed_by' => $request->user()->id,
+        try {
+            DB::transaction(function () use ($student, $validated, $photoPath, $oldPhoto, $oldStatus, $request): void {
+                $student->update([
+                    ...$validated,
+                    'photo' => $photoPath ?? $oldPhoto,
+                    'updated_by' => $request->user()->id,
                 ]);
+
+                if ($oldStatus !== $student->status) {
+                    StudentStatusHistory::create([
+                        'student_id' => $student->id,
+                        'previous_status' => $oldStatus,
+                        'new_status' => $student->status,
+                        'reason' => 'Student status updated',
+                        'changed_by' => $request->user()->id,
+                    ]);
+                }
+
+                StudentActivityLog::create([
+                    'student_id' => $student->id,
+                    'user_id' => $request->user()->id,
+                    'action' => 'student_updated',
+                    'description' => 'Student information was updated',
+                ]);
+            });
+        } catch (Throwable $exception) {
+            if ($photoPath !== null) {
+                Storage::disk('private')->delete($photoPath);
             }
 
-            StudentActivityLog::create([
-                'student_id' => $student->id,
-                'user_id' => $request->user()->id,
-                'action' => 'student_updated',
-                'description' => 'Student information was updated',
-            ]);
+            throw $exception;
+        }
 
-            if ($photoPath && $oldPhoto) {
-                Storage::disk('public')->delete($oldPhoto);
-            }
-        });
+        if ($photoPath !== null && $oldPhoto !== null) {
+            Storage::disk('private')->delete($oldPhoto);
+            Storage::disk('public')->delete($oldPhoto);
+        }
 
         return back()->with('success', 'Student updated.');
     }

@@ -10,7 +10,7 @@ class StudentDocument extends TenantOwnedModel
     use SoftDeletes;
 
     protected $fillable = [
-        'student_id', 'type', 'title', 'file_path', 'mime_type',
+        'student_id', 'type', 'title', 'file_path', 'original_filename', 'mime_type',
         'file_size', 'uploaded_by',
     ];
 

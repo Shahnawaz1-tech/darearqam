@@ -12,6 +12,7 @@ use App\Models\StudentFeeInvoice;
 use App\Models\StudentExamSummary;
 use App\Models\StudentHifzMonthlySummary;
 use App\Models\StudentSection;
+use App\Support\SafeOriginalFilename;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +21,8 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
+use Throwable;
 
 class StudentProfileController extends Controller
 {
@@ -195,7 +197,7 @@ class StudentProfileController extends Controller
                 'enrollment_type' => $student->enrollment_type,
                 'previous_school' => $student->previous_school,
                 'previous_class' => $student->previous_class,
-                'photo' => $student->photo ? Storage::disk('public')->url($student->photo) : null,
+                'photo' => $student->photo ? route('student-files.students.photo', $student) : null,
                 'class' => $student->class ? ['id' => $student->class->id, 'name' => $student->class->name] : null,
                 'section' => $student->section ? ['id' => $student->section->id, 'name' => $student->section->name] : null,
             ],
@@ -261,32 +263,44 @@ class StudentProfileController extends Controller
     public function storeDocument(Request $request, Student $student): RedirectResponse
     {
         Gate::authorize('update', $student);
+        $fileRules = ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'mimetypes:image/jpeg,image/png,application/pdf', 'max:5120'];
+        if ($request->input('type') === 'photograph') {
+            $fileRules[] = 'image';
+        }
         $validated = $request->validate([
             'type' => ['required', Rule::in(['birth_certificate', 'b_form', 'previous_certificate', 'photograph', 'other'])],
             'title' => ['required', 'string', 'max:150'],
-            'file' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'file' => $fileRules,
         ]);
 
         $file = $request->file('file');
-        $path = $file->store("tenants/{$student->tenant_id}/students/{$student->id}/documents", 'local');
+        $path = $file->store("tenants/{$student->tenant_id}/students/{$student->id}/documents", 'private');
 
-        StudentDocument::create([
-            'student_id' => $student->id,
-            'type' => $validated['type'],
-            'title' => $validated['title'],
-            'file_path' => $path,
-            'mime_type' => $file->getMimeType(),
-            'file_size' => $file->getSize(),
-            'uploaded_by' => $request->user()->id,
-        ]);
+        try {
+            DB::transaction(function () use ($student, $validated, $file, $path, $request): void {
+                StudentDocument::create([
+                    'student_id' => $student->id,
+                    'type' => $validated['type'],
+                    'title' => $validated['title'],
+                    'file_path' => $path,
+                    'original_filename' => SafeOriginalFilename::fromUpload($file),
+                    'mime_type' => $file->getMimeType(),
+                    'file_size' => $file->getSize(),
+                    'uploaded_by' => $request->user()->id,
+                ]);
 
-        StudentActivityLog::create([
-            'student_id' => $student->id,
-            'user_id' => $request->user()->id,
-            'action' => 'document_uploaded',
-            'description' => 'A student document was uploaded',
-            'metadata' => ['title' => $validated['title'], 'type' => $validated['type']],
-        ]);
+                StudentActivityLog::create([
+                    'student_id' => $student->id,
+                    'user_id' => $request->user()->id,
+                    'action' => 'document_uploaded',
+                    'description' => 'A student document was uploaded',
+                    'metadata' => ['title' => $validated['title'], 'type' => $validated['type']],
+                ]);
+            });
+        } catch (Throwable $exception) {
+            Storage::disk('private')->delete($path);
+            throw $exception;
+        }
 
         return back()->with('success', 'Document uploaded successfully.');
     }
@@ -295,27 +309,65 @@ class StudentProfileController extends Controller
     {
         Gate::authorize('update', $student);
         abort_unless((int) $document->student_id === (int) $student->id, 404);
-        Storage::disk('local')->delete($document->file_path);
-        Storage::disk('public')->delete($document->file_path);
-        $document->delete();
+        $filePath = $document->file_path;
+        abort_unless($this->isStudentDocumentPath($filePath, $student), 404);
+        DB::transaction(function () use ($student, $document): void {
+            $document->delete();
 
-        StudentActivityLog::create([
-            'student_id' => $student->id,
-            'user_id' => request()->user()->id,
-            'action' => 'document_removed',
-            'description' => 'A student document was removed',
-            'metadata' => ['title' => $document->title, 'type' => $document->type],
-        ]);
+            StudentActivityLog::create([
+                'student_id' => $student->id,
+                'user_id' => request()->user()->id,
+                'action' => 'document_removed',
+                'description' => 'A student document was removed',
+                'metadata' => ['title' => $document->title, 'type' => $document->type],
+            ]);
+        });
+        Storage::disk('private')->delete($filePath);
+        Storage::disk('public')->delete($filePath);
 
         return back()->with('success', 'Document removed.');
     }
 
-    public function downloadDocument(Student $student, StudentDocument $document): StreamedResponse
+    public function downloadDocument(Student $student, StudentDocument $document): SymfonyResponse
     {
         Gate::authorize('viewSensitiveDocuments', $student);
         abort_unless((int) $document->student_id === (int) $student->id, 404);
-        abort_unless(Storage::disk('local')->exists($document->file_path), 404);
+        abort_unless($this->isStudentDocumentPath($document->file_path, $student), 404);
+        $disk = Storage::disk('private')->exists($document->file_path)
+            ? Storage::disk('private')
+            : Storage::disk('public');
+        abort_unless($disk->exists($document->file_path), 404);
+        $actualMimeType = strtolower((string) $disk->mimeType($document->file_path));
 
-        return Storage::disk('local')->download($document->file_path);
+        return $disk->response(
+            $document->file_path,
+            $this->safeDownloadName($document->title, $document->file_path),
+            [
+                'Cache-Control' => 'private, no-store, max-age=0',
+                'X-Content-Type-Options' => 'nosniff',
+                'Content-Security-Policy' => 'sandbox',
+            ],
+            in_array($actualMimeType, ['application/pdf', 'image/jpeg', 'image/png'], true) ? 'inline' : 'attachment',
+        );
+    }
+
+    private function safeDownloadName(string $title, string $path): string
+    {
+        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $safeTitle = preg_replace('/[^A-Za-z0-9._ -]/', '_', $title) ?: 'student-document';
+
+        return $extension === '' ? $safeTitle : $safeTitle.'.'.$extension;
+    }
+
+    private function isStudentDocumentPath(string $path, Student $student): bool
+    {
+        $normalized = str_replace('\\', '/', $path);
+
+        return $normalized !== ''
+            && ! str_starts_with($normalized, '/')
+            && ! preg_match('#^[A-Za-z]:#', $normalized)
+            && ! str_contains($normalized, "\0")
+            && preg_match('#(^|/)\.\.(/|$)#', $normalized) !== 1
+            && str_starts_with($normalized, "tenants/{$student->tenant_id}/students/{$student->id}/documents/");
     }
 }

@@ -150,7 +150,7 @@ class DashboardController extends Controller
             ->map(fn ($item): array => [
                 'id' => (int) $item->id, 'title' => $item->title, 'description' => $item->description ?? '',
                 'course' => $item->course ?? '', 'dueAt' => $item->due_at,
-                'status' => $item->status ?? 'pending', 'attachment' => $item->attachment_path ? Storage::disk('public')->url($item->attachment_path) : null,
+                'status' => $item->status ?? 'pending', 'attachment' => $item->attachment_path ? route('student.homework.attachment', ['homework' => $item->id]) : null,
                 'submissionText' => $item->submission_text, 'submissionFile' => $item->submission_file && $item->submission_id ? route('student.homework-submissions.download', ['submission' => $item->submission_id]) : null,
                 'feedback' => $item->feedback, 'marks' => $item->marks === null ? null : (int) $item->marks,
             ])->values() : collect();
@@ -341,7 +341,7 @@ class DashboardController extends Controller
                 'roll' => $student->roll_number ?? '',
                 'admissionNumber' => $student->admission_number ?? $student->registration_number,
                 'academicYear' => $student->academic_year ?? $student->session,
-                'photo' => $student->photo ? Storage::disk('public')->url($student->photo) : null,
+                'photo' => $student->photo ? route('student-files.students.photo', $student) : null,
             ],
             'kpis' => $stats,
             'courses' => $courses->map(fn ($course): array => ['id' => (int) $course->id, 'title' => $course->title, 'teacher' => $course->teacher ?? '', 'progress' => (int) ($course->percent ?? 0), 'tags' => is_string($course->tags) ? json_decode($course->tags, true) ?: [] : ($course->tags ?? []), 'cover' => $course->cover_path ? Storage::disk('public')->url($course->cover_path) : null])->values(),

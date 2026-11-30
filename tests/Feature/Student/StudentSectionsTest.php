@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -103,7 +104,7 @@ it('denies non-students access to a student section', function () {
 });
 
 it('stores homework submissions privately and allows only the owning student to download them', function () {
-    Storage::fake('local');
+    Storage::fake('private');
     Storage::fake('public');
 
     $studentUser = User::factory()->create();
@@ -138,6 +139,9 @@ it('stores homework submissions privately and allows only the owning student to 
         'title' => 'Private assignment',
         'description' => 'Upload the completed work.',
     ]);
+    $attachmentPath = "tenants/{$tenant->id}/homework/assignment.pdf";
+    Storage::disk('private')->put($attachmentPath, 'assignment');
+    $homework->update(['attachment_path' => $attachmentPath]);
 
     $this->actingAs($studentUser)
         ->withSession(['current_tenant_id' => $tenant->id])
@@ -147,7 +151,8 @@ it('stores homework submissions privately and allows only the owning student to 
         ->assertSessionHasNoErrors();
 
     $submission = HomeworkSubmission::query()->where('student_id', $student->id)->firstOrFail();
-    Storage::disk('local')->assertExists($submission->file_path);
+    expect($submission->original_filename)->toBe('answer.pdf');
+    Storage::disk('private')->assertExists($submission->file_path);
     Storage::disk('public')->assertMissing($submission->file_path);
 
     $this->actingAs($otherUser)
@@ -159,4 +164,28 @@ it('stores homework submissions privately and allows only the owning student to 
         ->withSession(['current_tenant_id' => $tenant->id])
         ->get(route('student.homework-submissions.download', $submission))
         ->assertOk();
+
+    $this->actingAs($studentUser)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('student.homework.attachment', $homework))
+        ->assertOk();
+
+    $teacher = User::factory()->create();
+    $unassignedTeacher = User::factory()->create();
+    $tenant->users()->attach($teacher->id, ['role' => Tenant::ROLE_STAFF]);
+    $tenant->users()->attach($unassignedTeacher->id, ['role' => Tenant::ROLE_STAFF]);
+    DB::table('teacher_class')->insert([
+        'tenant_id' => $tenant->id,
+        'user_id' => $teacher->id,
+        'class_id' => $class->id,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $this->actingAs($teacher)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('teacher.homework-submissions.download', $submission))
+        ->assertOk();
+
+    $this->actingAs($unassignedTeacher)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('teacher.homework-submissions.download', $submission))
+        ->assertForbidden();
 });

@@ -12,7 +12,7 @@ class HomeworkSubmissionRequest extends FormRequest
     {
         return [
             'text' => ['required_without:file', 'nullable', 'string', 'max:5000'],
-            'file' => ['required_without:text', 'nullable', 'file', 'mimes:pdf,jpg,jpeg,png,docx', 'max:5120'],
+            'file' => ['required_without:text', 'nullable', 'file', 'mimes:pdf,jpg,jpeg,png,docx', 'mimetypes:application/pdf,image/jpeg,image/png,application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'max:5120'],
         ];
     }
 }

@@ -11,11 +11,13 @@ use App\Models\HomeworkSubmission;
 use App\Models\LeaveRequest;
 use App\Models\Student;
 use App\Models\Thread;
+use App\Support\SafeOriginalFilename;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 class StudentActionController extends Controller
 {
@@ -31,6 +33,15 @@ class StudentActionController extends Controller
         Cache::forget("student-dashboard:v2:{$student->tenant_id}:{$student->id}");
     }
 
+    private function safeDownloadName(?string $originalFilename, string $path): string
+    {
+        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $baseName = $originalFilename !== null ? pathinfo($originalFilename, PATHINFO_FILENAME) : 'homework-submission';
+        $safeBaseName = preg_replace('/[^A-Za-z0-9._ -]/', '_', $baseName) ?: 'homework-submission';
+
+        return $safeBaseName.'.'.(in_array($extension, ['pdf', 'jpg', 'jpeg', 'png', 'docx'], true) ? $extension : 'bin');
+    }
+
     public function submitHomework(HomeworkSubmissionRequest $request, Homework $homework): RedirectResponse
     {
         $student = $this->student();
@@ -40,20 +51,30 @@ class StudentActionController extends Controller
         $existing = HomeworkSubmission::query()->where('homework_id', $homework->id)->where('student_id', $student->id)->first();
         abort_if($existing?->status === 'graded', 403, 'This submission has already been graded.');
         $filePath = $existing?->file_path;
+        $originalFilename = $existing?->original_filename;
         $previousFilePath = $existing?->file_path;
         if ($request->hasFile('file')) {
-            $filePath = $request->file('file')->store('tenants/'.$student->tenant_id.'/students/'.$student->id.'/submissions', 'local');
+            $filePath = $request->file('file')->store('tenants/'.$student->tenant_id.'/students/'.$student->id.'/submissions', 'private');
+            $originalFilename = SafeOriginalFilename::fromUpload($request->file('file'));
         }
         $dueAt = $homework->due_at;
         $status = $dueAt !== null && $dueAt->isPast() ? 'late' : 'submitted';
-        HomeworkSubmission::query()->updateOrCreate(
-            ['homework_id' => $homework->id, 'student_id' => $student->id],
-            ['status' => $status, 'submitted_at' => now(), 'file_path' => $filePath, 'text' => $data['text'] ?? null],
-        );
+        try {
+            HomeworkSubmission::query()->updateOrCreate(
+                ['homework_id' => $homework->id, 'student_id' => $student->id],
+                ['status' => $status, 'submitted_at' => now(), 'file_path' => $filePath, 'original_filename' => $originalFilename, 'text' => $data['text'] ?? null],
+            );
+        } catch (Throwable $exception) {
+            if ($request->hasFile('file') && $filePath !== null && $filePath !== $previousFilePath) {
+                Storage::disk('private')->delete($filePath);
+            }
+
+            throw $exception;
+        }
 
         if ($request->hasFile('file') && $previousFilePath !== null && $previousFilePath !== $filePath) {
+            Storage::disk('private')->delete($previousFilePath);
             Storage::disk('public')->delete($previousFilePath);
-            Storage::disk('local')->delete($previousFilePath);
         }
 
         $this->clearDashboard($student);
@@ -64,9 +85,26 @@ class StudentActionController extends Controller
     {
         $student = $this->student();
         abort_unless((int) $submission->student_id === (int) $student->id, 404);
-        abort_unless($submission->file_path !== null && Storage::disk('local')->exists($submission->file_path), 404);
+        abort_unless($submission->file_path !== null, 404);
+        abort_if(
+            str_starts_with($submission->file_path, '/')
+                || preg_match('#(^|[\\/])\.\.([\\/]|$)#', $submission->file_path) === 1,
+            404,
+        );
+        $disk = Storage::disk('private')->exists($submission->file_path)
+            ? Storage::disk('private')
+            : Storage::disk('public');
+        abort_unless($disk->exists($submission->file_path), 404);
 
-        return Storage::disk('local')->download($submission->file_path);
+        return $disk->download(
+            $submission->file_path,
+            $this->safeDownloadName($submission->original_filename, $submission->file_path),
+            [
+                'Cache-Control' => 'private, no-store, max-age=0',
+                'X-Content-Type-Options' => 'nosniff',
+                'Content-Security-Policy' => 'sandbox',
+            ],
+        );
     }
 
     public function createLeave(LeaveRequestForm $request): RedirectResponse

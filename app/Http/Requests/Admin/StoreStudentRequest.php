@@ -72,7 +72,7 @@ class StoreStudentRequest extends FormRequest
             'previous_school' => ['nullable', 'string', 'max:150'],
             'previous_class' => ['nullable', 'string', 'max:100'],
             'status' => ['required', Rule::in(['active', 'pending_admission', 'inactive', 'suspended', 'transferred', 'graduated', 'withdrawn'])],
-            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'mimetypes:image/jpeg,image/png,image/webp', 'max:2048'],
         ];
     }
 }
