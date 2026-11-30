@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 
 namespace App\Providers;
 
@@ -26,7 +26,27 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        $this->registerPolicies();
+    }
+
+    /**
+     * Register authorization policies.
+     */
+    protected function registerPolicies(): void
+    {
+        // Existing policies
         Gate::policy(\App\Models\Student::class, \App\Policies\StudentPolicy::class);
+        Gate::policy(\App\Models\Attendance::class, \App\Policies\AttendancePolicy::class);
+        Gate::policy(\App\Models\Homework::class, \App\Policies\HomeworkPolicy::class);
+
+        // New policies for Phase 3
+        Gate::policy(\App\Models\MadrasaClass::class, \App\Policies\ClassPolicy::class);
+        Gate::policy(\App\Models\User::class, \App\Policies\StaffPolicy::class);
+        Gate::policy(\App\Models\Exam::class, \App\Policies\ExamPolicy::class);
+        Gate::policy(\App\Models\Fee::class, \App\Policies\FeePolicy::class);
+        Gate::policy(\App\Models\Notice::class, \App\Policies\NoticePolicy::class);
+        Gate::policy(\App\Models\Branch::class, \App\Policies\BranchPolicy::class);
+        Gate::policy(\App\Models\StaffAttendance::class, \App\Policies\StaffAttendancePolicy::class);
     }
 
     /**
