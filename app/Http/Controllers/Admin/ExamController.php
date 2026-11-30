@@ -8,6 +8,7 @@ use App\Models\ExamSubject;
 use App\Models\MadrasaClass;
 use App\Models\Result;
 use App\Models\Student;
+use App\Support\SafeCsv;
 use App\Models\StudentExamSummary;
 use App\Models\Subject;
 use App\Tenancy\TenantContext;
@@ -122,19 +123,19 @@ class ExamController extends Controller
         return response()->streamDownload(function () use ($student, $exam, $summary, $results): void {
             $output = fopen('php://output', 'w');
             fputcsv($output, ['Dar-e-Arqam Report Card']);
-            fputcsv($output, ['Student', $student->name]);
-            fputcsv($output, ['Admission Number', $student->admission_number ?: $student->roll_number]);
-            fputcsv($output, ['Exam', $exam->title]);
-            fputcsv($output, ['Class', $student->class?->name]);
+            fputcsv($output, SafeCsv::row(['Student', $student->name]));
+            fputcsv($output, SafeCsv::row(['Admission Number', $student->admission_number ?: $student->roll_number]));
+            fputcsv($output, SafeCsv::row(['Exam', $exam->title]));
+            fputcsv($output, SafeCsv::row(['Class', $student->class?->name]));
             fputcsv($output, []);
             fputcsv($output, ['Subject', 'Obtained', 'Total', 'Grade']);
             foreach ($results as $result) {
-                fputcsv($output, [
+                fputcsv($output, SafeCsv::row([
                     $result->subject?->name,
                     $result->marks_obtained,
                     $result->subject?->total_marks,
                     $result->grade,
-                ]);
+                ]));
             }
             fputcsv($output, []);
             fputcsv($output, ['Obtained', $summary->obtained_marks]);
@@ -172,14 +173,14 @@ class ExamController extends Controller
         return response()->streamDownload(function () use ($student, $exam, $summary, $results): void {
             $output = fopen('php://output', 'w');
             fputcsv($output, ['Dar-e-Arqam Report Card']);
-            fputcsv($output, ['Student', $student->name]);
-            fputcsv($output, ['Admission Number', $student->admission_number ?: $student->roll_number]);
-            fputcsv($output, ['Exam', $exam->title]);
-            fputcsv($output, ['Class', $student->class?->name]);
+            fputcsv($output, SafeCsv::row(['Student', $student->name]));
+            fputcsv($output, SafeCsv::row(['Admission Number', $student->admission_number ?: $student->roll_number]));
+            fputcsv($output, SafeCsv::row(['Exam', $exam->title]));
+            fputcsv($output, SafeCsv::row(['Class', $student->class?->name]));
             fputcsv($output, []);
             fputcsv($output, ['Subject', 'Obtained', 'Total', 'Grade']);
             foreach ($results as $result) {
-                fputcsv($output, [$result->subject?->name, $result->marks_obtained, $result->subject?->total_marks, $result->grade]);
+                fputcsv($output, SafeCsv::row([$result->subject?->name, $result->marks_obtained, $result->subject?->total_marks, $result->grade]));
             }
             fputcsv($output, []);
             fputcsv($output, ['Percentage', $summary->percentage.'%']);

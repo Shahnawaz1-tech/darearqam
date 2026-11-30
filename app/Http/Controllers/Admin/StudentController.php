@@ -139,6 +139,7 @@ class StudentController extends Controller
         return Inertia::render('admin/students', [
             'students' => $students,
             'classes' => $classes,
+            'canManageStudents' => Gate::allows('create', Student::class),
             'overview' => [
                 'total_students' => Student::count(),
                 'active_students' => Student::where('status', 'active')->count(),

@@ -145,13 +145,13 @@ class DashboardController extends Controller
             ->leftJoin('courses as c', 'c.id', '=', 'h.course_id')
             ->leftJoin('homework_submissions as hs', fn ($join) => $join->on('hs.homework_id', '=', 'h.id')->where('hs.student_id', '=', $studentId)->where('hs.tenant_id', '=', $tenantId))
             ->where('h.tenant_id', $tenantId)->where('h.class_id', $classId)
-            ->select('h.id', 'h.title', 'h.description', 'h.due_at', 'h.attachment_path', 'c.title as course', 'hs.status', 'hs.text as submission_text', 'hs.file_path as submission_file', 'hs.feedback', 'hs.marks')
+            ->select('h.id', 'h.title', 'h.description', 'h.due_at', 'h.attachment_path', 'c.title as course', 'hs.id as submission_id', 'hs.status', 'hs.text as submission_text', 'hs.file_path as submission_file', 'hs.feedback', 'hs.marks')
             ->orderByRaw('h.due_at is null')->orderBy('h.due_at')->limit(10)->get()
             ->map(fn ($item): array => [
                 'id' => (int) $item->id, 'title' => $item->title, 'description' => $item->description ?? '',
                 'course' => $item->course ?? '', 'dueAt' => $item->due_at,
                 'status' => $item->status ?? 'pending', 'attachment' => $item->attachment_path ? Storage::disk('public')->url($item->attachment_path) : null,
-                'submissionText' => $item->submission_text, 'submissionFile' => $item->submission_file ? Storage::disk('public')->url($item->submission_file) : null,
+                'submissionText' => $item->submission_text, 'submissionFile' => $item->submission_file && $item->submission_id ? route('student.homework-submissions.download', ['submission' => $item->submission_id]) : null,
                 'feedback' => $item->feedback, 'marks' => $item->marks === null ? null : (int) $item->marks,
             ])->values() : collect();
 

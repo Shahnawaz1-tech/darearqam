@@ -83,6 +83,7 @@ interface Props extends Record<string, unknown> {
     classes: ClassOption[];
     overview: StudentOverview;
     filters: Filters;
+    canManageStudents: boolean;
 }
 
 interface StudentFormData {
@@ -289,6 +290,7 @@ export default function Students({
     classes,
     overview,
     filters,
+    canManageStudents,
 }: Props) {
     // Add form state
     const [showAdd, setShowAdd] = useState(false);
@@ -362,7 +364,9 @@ export default function Students({
 
     function toggleSelected(id: number) {
         setSelectedIds((ids) =>
-            ids.includes(id) ? ids.filter((selectedId) => selectedId !== id) : [...ids, id],
+            ids.includes(id)
+                ? ids.filter((selectedId) => selectedId !== id)
+                : [...ids, id],
         );
     }
 
@@ -373,13 +377,17 @@ export default function Students({
         const academicYear = window.prompt('Enter target academic year');
         if (!targetClassId || !academicYear) return;
 
-        router.post(bulkPromote.url(), {
-            student_ids: selectedIds,
-            class_id: targetClassId,
-            academic_year: academicYear,
-        }, {
-            onSuccess: () => setSelectedIds([]),
-        });
+        router.post(
+            bulkPromote.url(),
+            {
+                student_ids: selectedIds,
+                class_id: targetClassId,
+                academic_year: academicYear,
+            },
+            {
+                onSuccess: () => setSelectedIds([]),
+            },
+        );
     }
 
     const hasFilters = search || classId || status || trashed === '1';
@@ -476,7 +484,11 @@ export default function Students({
     // ── Delete ──────────────────────────────────────────────────────────────
 
     function deleteStudent(id: number, name: string) {
-        if (!window.confirm(`Archive student "${name}"? You can restore this record later.`))
+        if (
+            !window.confirm(
+                `Archive student "${name}"? You can restore this record later.`,
+            )
+        )
             return;
         router.delete(destroy.url({ student: id }));
     }
@@ -512,23 +524,32 @@ export default function Students({
                         </div>
                     </div>
                     <div className="flex gap-2">
-                        {selectedIds.length > 0 && (
-                            <Button type="button" variant="outline" onClick={bulkPromoteSelected}>
+                        {canManageStudents && selectedIds.length > 0 && (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={bulkPromoteSelected}
+                            >
                                 Promote {selectedIds.length} selected
                             </Button>
                         )}
-                        <Button
-                            type="button"
-                            onClick={() => setShowAdd((v) => !v)}
-                            className="bg-[#1d5140] text-white hover:bg-[#173f34]"
-                        >
-                            {showAdd ? (
-                                <X className="size-4" aria-hidden="true" />
-                            ) : (
-                                <PlusCircle className="size-4" aria-hidden="true" />
-                            )}
-                            {showAdd ? 'Cancel' : 'Add Student'}
-                        </Button>
+                        {canManageStudents && (
+                            <Button
+                                type="button"
+                                onClick={() => setShowAdd((v) => !v)}
+                                className="bg-[#1d5140] text-white hover:bg-[#173f34]"
+                            >
+                                {showAdd ? (
+                                    <X className="size-4" aria-hidden="true" />
+                                ) : (
+                                    <PlusCircle
+                                        className="size-4"
+                                        aria-hidden="true"
+                                    />
+                                )}
+                                {showAdd ? 'Cancel' : 'Add Student'}
+                            </Button>
+                        )}
                     </div>
                 </div>
 
@@ -637,7 +658,7 @@ export default function Students({
                 </section>
 
                 {/* ── Add form (slide-down panel) ───────────────────────────── */}
-                {showAdd && (
+                {canManageStudents && showAdd && (
                     <section className="rounded-2xl border border-[#1d5140]/20 bg-white p-5 shadow-[0_2px_12px_rgba(15,23,42,0.05)] sm:p-6">
                         <h2 className="mb-4 font-semibold text-[#183b32]">
                             New Student
@@ -716,7 +737,9 @@ export default function Students({
                     >
                         <option value="">All Statuses</option>
                         <option value="active">Active</option>
-                        <option value="pending_admission">Pending Admission</option>
+                        <option value="pending_admission">
+                            Pending Admission
+                        </option>
                         <option value="inactive">Inactive</option>
                         <option value="suspended">Suspended</option>
                         <option value="transferred">Transferred</option>
@@ -732,7 +755,9 @@ export default function Students({
                             onChange={(event) => {
                                 const value = event.target.checked ? '1' : '0';
                                 setTrashed(value);
-                                applyFilters({ trashed: value === '1' ? '1' : undefined });
+                                applyFilters({
+                                    trashed: value === '1' ? '1' : undefined,
+                                });
                             }}
                         />
                         Archived
@@ -809,10 +834,7 @@ export default function Students({
                             <tbody className="divide-y divide-slate-100">
                                 {studentGroups.length === 0 ? (
                                     <tr>
-                                        <td
-                                            colSpan={7}
-                                            className="px-5 py-6"
-                                        >
+                                        <td colSpan={7} className="px-5 py-6">
                                             <EmptyState
                                                 icon={UsersRound}
                                                 title="No students found"
@@ -827,7 +849,9 @@ export default function Students({
                                                             type="button"
                                                             variant="outline"
                                                             size="sm"
-                                                            onClick={clearFilters}
+                                                            onClick={
+                                                                clearFilters
+                                                            }
                                                         >
                                                             Clear filters
                                                         </Button>
@@ -869,12 +893,20 @@ export default function Students({
                                                         className={`transition-colors hover:bg-slate-50/60 ${editingId === student.id ? 'bg-emerald-50/40' : ''}`}
                                                     >
                                                         <td className="w-10 px-3 py-3">
-                                                            <input
-                                                                type="checkbox"
-                                                                checked={selectedIds.includes(student.id)}
-                                                                onChange={() => toggleSelected(student.id)}
-                                                                aria-label={`Select ${student.name}`}
-                                                            />
+                                                            {canManageStudents && (
+                                                                <input
+                                                                    type="checkbox"
+                                                                    checked={selectedIds.includes(
+                                                                        student.id,
+                                                                    )}
+                                                                    onChange={() =>
+                                                                        toggleSelected(
+                                                                            student.id,
+                                                                        )
+                                                                    }
+                                                                    aria-label={`Select ${student.name}`}
+                                                                />
+                                                            )}
                                                         </td>
                                                         <td className="px-5 py-3 font-mono text-xs text-slate-500">
                                                             {student.admission_number ??
@@ -883,7 +915,10 @@ export default function Students({
                                                         </td>
                                                         <td className="px-4 py-3 font-medium text-[#183b32]">
                                                             <Link
-                                                                href={show.url({ student: student.id })}
+                                                                href={show.url({
+                                                                    student:
+                                                                        student.id,
+                                                                })}
                                                                 className="font-semibold hover:underline"
                                                             >
                                                                 {student.name}
@@ -907,146 +942,151 @@ export default function Students({
                                                         </td>
                                                         <td className="px-4 py-3">
                                                             <div className="flex items-center justify-end gap-2">
-                                                                {editingId ===
-                                                                student.id ? (
-                                                                    <Button
-                                                                        type="button"
-                                                                        size="sm"
-                                                                        variant="outline"
-                                                                        onClick={
-                                                                            cancelEdit
-                                                                        }
-                                                                    >
-                                                                        <X
-                                                                            className="size-3.5"
-                                                                            aria-hidden="true"
-                                                                        />
-                                                                        Cancel
-                                                                    </Button>
-                                                                ) : (
-                                                                    <Button
-                                                                        type="button"
-                                                                        size="sm"
-                                                                        variant="outline"
-                                                                        onClick={() =>
-                                                                            startEdit(
-                                                                                student,
-                                                                            )
-                                                                        }
-                                                                    >
-                                                                        <UserPen
-                                                                            className="size-3.5"
-                                                                            aria-hidden="true"
-                                                                        />
-                                                                        Edit
-                                                                    </Button>
-                                                                )}
-                                                                {student.deleted_at ? (
-                                                                    <Button
-                                                                        type="button"
-                                                                        size="sm"
-                                                                        variant="outline"
-                                                                        onClick={() =>
-                                                                            restoreStudent(
-                                                                                student.id,
-                                                                            )
-                                                                        }
-                                                                    >
-                                                                        Restore
-                                                                    </Button>
-                                                                ) : (
-                                                                    <Button
-                                                                        type="button"
-                                                                        size="sm"
-                                                                        variant="ghost"
-                                                                        onClick={() =>
-                                                                            deleteStudent(
-                                                                                student.id,
-                                                                                student.name,
-                                                                            )
-                                                                        }
-                                                                        className="text-red-500 hover:bg-red-50 hover:text-red-700"
-                                                                    >
-                                                                        <Trash2
-                                                                            className="size-3.5"
-                                                                            aria-hidden="true"
-                                                                        />
-                                                                        <span className="sr-only">
-                                                                            Archive{' '}
-                                                                            {
-                                                                                student.name
-                                                                            }
-                                                                        </span>
-                                                                    </Button>
+                                                                {canManageStudents && (
+                                                                    <>
+                                                                        {editingId ===
+                                                                        student.id ? (
+                                                                            <Button
+                                                                                type="button"
+                                                                                size="sm"
+                                                                                variant="outline"
+                                                                                onClick={
+                                                                                    cancelEdit
+                                                                                }
+                                                                            >
+                                                                                <X
+                                                                                    className="size-3.5"
+                                                                                    aria-hidden="true"
+                                                                                />
+                                                                                Cancel
+                                                                            </Button>
+                                                                        ) : (
+                                                                            <Button
+                                                                                type="button"
+                                                                                size="sm"
+                                                                                variant="outline"
+                                                                                onClick={() =>
+                                                                                    startEdit(
+                                                                                        student,
+                                                                                    )
+                                                                                }
+                                                                            >
+                                                                                <UserPen
+                                                                                    className="size-3.5"
+                                                                                    aria-hidden="true"
+                                                                                />
+                                                                                Edit
+                                                                            </Button>
+                                                                        )}
+                                                                        {student.deleted_at ? (
+                                                                            <Button
+                                                                                type="button"
+                                                                                size="sm"
+                                                                                variant="outline"
+                                                                                onClick={() =>
+                                                                                    restoreStudent(
+                                                                                        student.id,
+                                                                                    )
+                                                                                }
+                                                                            >
+                                                                                Restore
+                                                                            </Button>
+                                                                        ) : (
+                                                                            <Button
+                                                                                type="button"
+                                                                                size="sm"
+                                                                                variant="ghost"
+                                                                                onClick={() =>
+                                                                                    deleteStudent(
+                                                                                        student.id,
+                                                                                        student.name,
+                                                                                    )
+                                                                                }
+                                                                                className="text-red-500 hover:bg-red-50 hover:text-red-700"
+                                                                            >
+                                                                                <Trash2
+                                                                                    className="size-3.5"
+                                                                                    aria-hidden="true"
+                                                                                />
+                                                                                <span className="sr-only">
+                                                                                    Archive{' '}
+                                                                                    {
+                                                                                        student.name
+                                                                                    }
+                                                                                </span>
+                                                                            </Button>
+                                                                        )}
+                                                                    </>
                                                                 )}
                                                             </div>
                                                         </td>
                                                     </tr>
 
-                                                    {editingId ===
-                                                        student.id && (
-                                                        <tr>
-                                                            <td
-                                                                colSpan={7}
-                                                                className="border-t border-[#1d5140]/10 bg-emerald-50/60 px-5 py-5"
-                                                            >
-                                                                <form
-                                                                    onSubmit={(
-                                                                        e,
-                                                                    ) =>
-                                                                        submitEdit(
-                                                                            e,
-                                                                            student.id,
-                                                                        )
-                                                                    }
-                                                                    noValidate
+                                                    {canManageStudents &&
+                                                        editingId ===
+                                                            student.id && (
+                                                            <tr>
+                                                                <td
+                                                                    colSpan={7}
+                                                                    className="border-t border-[#1d5140]/10 bg-emerald-50/60 px-5 py-5"
                                                                 >
-                                                                    <p className="mb-3 text-xs font-semibold tracking-wide text-[#1d5140] uppercase">
-                                                                        Editing:{' '}
-                                                                        {
-                                                                            student.name
+                                                                    <form
+                                                                        onSubmit={(
+                                                                            e,
+                                                                        ) =>
+                                                                            submitEdit(
+                                                                                e,
+                                                                                student.id,
+                                                                            )
                                                                         }
-                                                                    </p>
-                                                                    <StudentFormFields
-                                                                        data={
-                                                                            editData
-                                                                        }
-                                                                        errors={
-                                                                            editErrors
-                                                                        }
-                                                                        classes={
-                                                                            classes
-                                                                        }
-                                                                        onChange={
-                                                                            handleEditField
-                                                                        }
-                                                                    />
-                                                                    <div className="mt-4 flex gap-3">
-                                                                        <Button
-                                                                            type="submit"
-                                                                            disabled={
-                                                                                editProcessing
+                                                                        noValidate
+                                                                    >
+                                                                        <p className="mb-3 text-xs font-semibold tracking-wide text-[#1d5140] uppercase">
+                                                                            Editing:{' '}
+                                                                            {
+                                                                                student.name
                                                                             }
-                                                                            className="bg-[#1d5140] text-white hover:bg-[#173f34]"
-                                                                        >
-                                                                            {editProcessing
-                                                                                ? 'Saving…'
-                                                                                : 'Save Changes'}
-                                                                        </Button>
-                                                                        <Button
-                                                                            type="button"
-                                                                            variant="outline"
-                                                                            onClick={
-                                                                                cancelEdit
+                                                                        </p>
+                                                                        <StudentFormFields
+                                                                            data={
+                                                                                editData
                                                                             }
-                                                                        >
-                                                                            Cancel
-                                                                        </Button>
-                                                                    </div>
-                                                                </form>
-                                                            </td>
-                                                        </tr>
-                                                    )}
+                                                                            errors={
+                                                                                editErrors
+                                                                            }
+                                                                            classes={
+                                                                                classes
+                                                                            }
+                                                                            onChange={
+                                                                                handleEditField
+                                                                            }
+                                                                        />
+                                                                        <div className="mt-4 flex gap-3">
+                                                                            <Button
+                                                                                type="submit"
+                                                                                disabled={
+                                                                                    editProcessing
+                                                                                }
+                                                                                className="bg-[#1d5140] text-white hover:bg-[#173f34]"
+                                                                            >
+                                                                                {editProcessing
+                                                                                    ? 'Saving…'
+                                                                                    : 'Save Changes'}
+                                                                            </Button>
+                                                                            <Button
+                                                                                type="button"
+                                                                                variant="outline"
+                                                                                onClick={
+                                                                                    cancelEdit
+                                                                                }
+                                                                            >
+                                                                                Cancel
+                                                                            </Button>
+                                                                        </div>
+                                                                    </form>
+                                                                </td>
+                                                            </tr>
+                                                        )}
                                                 </React.Fragment>
                                             ))}
                                         </React.Fragment>

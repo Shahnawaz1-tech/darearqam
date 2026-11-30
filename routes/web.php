@@ -42,7 +42,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
 
     // ── Admin-only module routes ──────────────────────────────────────────
-    Route::middleware(RequireTenantRole::class.':owner,admin,branch_admin,accountant')->group(function () {
+    Route::middleware(RequireTenantRole::class.':owner,admin,branch_admin')->group(function () {
         Route::get('clear', ClearApplicationCachesController::class)
             ->middleware('throttle:5,1')
             ->name('maintenance.clear');
@@ -65,14 +65,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('admin/notifications/{id}', [NotificationController::class, 'destroy'])->name('admin.notifications.destroy');
 
         // Students
-        Route::get('admin/students', [StudentController::class, 'index'])->name('admin.students.index');
         Route::post('admin/students', [StudentController::class, 'store'])->name('admin.students.store');
         Route::patch('admin/students/{student}', [StudentController::class, 'update'])->name('admin.students.update');
         Route::delete('admin/students/{student}', [StudentController::class, 'destroy'])->name('admin.students.destroy');
         Route::post('admin/students/{student}/restore', [StudentController::class, 'restore'])->name('admin.students.restore');
-        Route::get('admin/students/{student}', [StudentProfileController::class, 'show'])->name('admin.students.show');
         Route::post('admin/students/{student}/documents', [StudentProfileController::class, 'storeDocument'])->name('admin.students.documents.store');
         Route::delete('admin/students/{student}/documents/{document}', [StudentProfileController::class, 'destroyDocument'])->name('admin.students.documents.destroy');
+        Route::get('admin/students/{student}/documents/{document}/download', [StudentProfileController::class, 'downloadDocument'])->name('admin.students.documents.download');
         Route::post('admin/students/{student}/promote', [StudentEnrollmentController::class, 'promote'])->name('admin.students.promote');
         Route::post('admin/students/{student}/transfer', [StudentEnrollmentController::class, 'transfer'])->name('admin.students.transfer');
         Route::post('admin/students/{student}/re-admit', [StudentEnrollmentController::class, 'reAdmit'])->name('admin.students.re-admit');
@@ -107,7 +106,22 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('admin/attendance/staff/{staffAttendance}', [StaffAttendanceController::class, 'destroy'])
             ->name('admin.attendance.staff.destroy');
 
-        // Fees
+        // Notices
+        Route::get('admin/notices', [NoticeController::class, 'index'])->name('admin.notices.index');
+        Route::post('admin/notices', [NoticeController::class, 'store'])->name('admin.notices.store');
+        Route::patch('admin/notices/{notice}', [NoticeController::class, 'update'])->name('admin.notices.update');
+        Route::delete('admin/notices/{notice}', [NoticeController::class, 'destroy'])->name('admin.notices.destroy');
+    });
+
+    // Student reads are shared with accountants; their write routes remain in
+    // the owner/admin/branch-admin group above.
+    Route::middleware(RequireTenantRole::class.':owner,admin,branch_admin,accountant')->group(function (): void {
+        Route::get('admin/students', [StudentController::class, 'index'])->name('admin.students.index');
+        Route::get('admin/students/{student}', [StudentProfileController::class, 'show'])->name('admin.students.show');
+    });
+
+    // Accountants can manage fees, but cannot access unrelated admin modules.
+    Route::middleware(RequireTenantRole::class.':owner,admin,branch_admin,accountant')->group(function (): void {
         Route::get('admin/fees', [FeeController::class, 'index'])->name('admin.fees.index');
         Route::post('admin/fees', [FeeController::class, 'store'])->name('admin.fees.store');
         Route::patch('admin/fees/{fee}', [FeeController::class, 'update'])->name('admin.fees.update');
@@ -116,12 +130,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('admin/fees/payments/{payment}/reverse', [FeeController::class, 'reversePayment'])->name('admin.fees.payments.reverse');
         Route::post('admin/fees/invoices/{invoice}/discount', [FeeController::class, 'applyDiscount'])->name('admin.fees.discounts.store');
         Route::get('admin/fees/export', [FeeController::class, 'exportReport'])->name('admin.fees.export');
-
-        // Notices
-        Route::get('admin/notices', [NoticeController::class, 'index'])->name('admin.notices.index');
-        Route::post('admin/notices', [NoticeController::class, 'store'])->name('admin.notices.store');
-        Route::patch('admin/notices/{notice}', [NoticeController::class, 'update'])->name('admin.notices.update');
-        Route::delete('admin/notices/{notice}', [NoticeController::class, 'destroy'])->name('admin.notices.destroy');
     });
 
     Route::get('staff/dashboard', TeacherDashboardController::class)
@@ -175,6 +183,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('student/homework/{homework}/submit', [StudentActionController::class, 'submitHomework'])
         ->middleware(RequireTenantRole::class.':student')
         ->name('student.homework.submit');
+    Route::get('student/homework-submissions/{submission}/download', [StudentActionController::class, 'downloadHomeworkSubmission'])
+        ->middleware(RequireTenantRole::class.':student')
+        ->name('student.homework-submissions.download');
     Route::post('student/leave-requests', [StudentActionController::class, 'createLeave'])
         ->middleware(RequireTenantRole::class.':student')
         ->name('student.leave.store');

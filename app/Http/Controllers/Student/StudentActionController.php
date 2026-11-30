@@ -11,10 +11,11 @@ use App\Models\HomeworkSubmission;
 use App\Models\LeaveRequest;
 use App\Models\Student;
 use App\Models\Thread;
-use App\Models\ThreadMessage;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class StudentActionController extends Controller
 {
@@ -39,8 +40,9 @@ class StudentActionController extends Controller
         $existing = HomeworkSubmission::query()->where('homework_id', $homework->id)->where('student_id', $student->id)->first();
         abort_if($existing?->status === 'graded', 403, 'This submission has already been graded.');
         $filePath = $existing?->file_path;
+        $previousFilePath = $existing?->file_path;
         if ($request->hasFile('file')) {
-            $filePath = $request->file('file')->store('student-submissions/'.$student->id, 'public');
+            $filePath = $request->file('file')->store('tenants/'.$student->tenant_id.'/students/'.$student->id.'/submissions', 'local');
         }
         $dueAt = $homework->due_at;
         $status = $dueAt !== null && $dueAt->isPast() ? 'late' : 'submitted';
@@ -48,8 +50,23 @@ class StudentActionController extends Controller
             ['homework_id' => $homework->id, 'student_id' => $student->id],
             ['status' => $status, 'submitted_at' => now(), 'file_path' => $filePath, 'text' => $data['text'] ?? null],
         );
+
+        if ($request->hasFile('file') && $previousFilePath !== null && $previousFilePath !== $filePath) {
+            Storage::disk('public')->delete($previousFilePath);
+            Storage::disk('local')->delete($previousFilePath);
+        }
+
         $this->clearDashboard($student);
         return back()->with('student_success', 'Your homework was submitted.');
+    }
+
+    public function downloadHomeworkSubmission(HomeworkSubmission $submission): StreamedResponse
+    {
+        $student = $this->student();
+        abort_unless((int) $submission->student_id === (int) $student->id, 404);
+        abort_unless($submission->file_path !== null && Storage::disk('local')->exists($submission->file_path), 404);
+
+        return Storage::disk('local')->download($submission->file_path);
     }
 
     public function createLeave(LeaveRequestForm $request): RedirectResponse

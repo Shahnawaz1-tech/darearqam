@@ -10,10 +10,10 @@ use App\Models\Student;
 use App\Models\StudentHifzEnrollment;
 use App\Models\StudentHifzMonthlySummary;
 use App\Models\Tenant;
+use App\Support\SafeCsv;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Response;
 use Illuminate\Support\Facades\Gate;
 
 class ActionController extends Controller
@@ -209,8 +209,16 @@ class ActionController extends Controller
         $tenant = $context->current();
         abort_unless(in_array((int) $validated['class_id'], $this->assignedClassIds($request, $tenant), true), 403);
         $rows = DB::table('attendances')->join('students', 'students.id', '=', 'attendances.student_id')->where('attendances.tenant_id', $tenant->id)->where('attendances.class_id', $validated['class_id'])->orderBy('attendances.date')->get(['students.name', 'attendances.date', 'attendances.status']);
-        $csv = "student,date,status\n".implode("\n", $rows->map(fn ($row) => implode(',', [json_encode($row->name), $row->date, $row->status]))->all());
-        return Response::make($csv, 200, ['Content-Type' => 'text/csv', 'Content-Disposition' => 'attachment; filename="attendance.csv"']);
+        return response()->streamDownload(function () use ($rows): void {
+            $output = fopen('php://output', 'w');
+            fputcsv($output, ['Student', 'Date', 'Status']);
+
+            foreach ($rows as $row) {
+                fputcsv($output, SafeCsv::row([$row->name, $row->date, $row->status]));
+            }
+
+            fclose($output);
+        }, 'attendance.csv', ['Content-Type' => 'text/csv']);
     }
 
     public function exportMarks(Request $request, TenantContext $context)
@@ -232,10 +240,15 @@ class ActionController extends Controller
             ->orderBy('students.name')
             ->get(['students.name', 'subjects.name as subject', 'results.marks_obtained']);
 
-        $csv = "student,subject,marks\n".implode("\n", $rows->map(fn ($row) => implode(',', [
-            json_encode($row->name), json_encode($row->subject), $row->marks_obtained,
-        ]))->all());
+        return response()->streamDownload(function () use ($rows): void {
+            $output = fopen('php://output', 'w');
+            fputcsv($output, ['Student', 'Subject', 'Marks']);
 
-        return Response::make($csv, 200, ['Content-Type' => 'text/csv', 'Content-Disposition' => 'attachment; filename="marks.csv"']);
+            foreach ($rows as $row) {
+                fputcsv($output, SafeCsv::row([$row->name, $row->subject, $row->marks_obtained]));
+            }
+
+            fclose($output);
+        }, 'marks.csv', ['Content-Type' => 'text/csv']);
     }
 }

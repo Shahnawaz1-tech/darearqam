@@ -10,6 +10,7 @@ use App\Models\Student;
 use App\Models\StudentAttendanceHistory;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\SafeCsv;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\RedirectResponse;
@@ -293,7 +294,7 @@ class AttendanceController extends Controller
             fputcsv($output, ['Date', 'Session', 'Class', 'Admission/Roll Number', 'Student', 'Status', 'Marked At']);
 
             foreach ($attendance as $record) {
-                fputcsv($output, [
+                fputcsv($output, SafeCsv::row([
                     $record->date->toDateString(),
                     $record->session,
                     $record->class?->name,
@@ -301,7 +302,7 @@ class AttendanceController extends Controller
                     $record->student?->name,
                     $record->status,
                     $record->updated_at?->toIso8601String(),
-                ]);
+                ]));
             }
 
             fclose($output);

@@ -30,7 +30,8 @@ class DashboardController extends Controller
         }
 
         $route = match ($currentTenant->pivot->role) {
-            Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN => 'admin.dashboard',
+            Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN => 'admin.dashboard',
+            Tenant::ROLE_ACCOUNTANT => 'admin.fees.index',
             Tenant::ROLE_MEMBER, Tenant::ROLE_STAFF => 'staff.dashboard',
             Tenant::ROLE_STUDENT => 'student.dashboard',
             Tenant::ROLE_PARENT => 'parent.dashboard',

@@ -2,9 +2,10 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Models\Tenant;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 class StoreStudentRequest extends FormRequest
 {
@@ -43,7 +44,13 @@ class StoreStudentRequest extends FormRequest
             'class_id' => ['nullable', 'integer', Rule::exists('classes', 'id')->where('tenant_id', $tenantId)],
             'section_id' => ['nullable', 'integer', Rule::exists('student_sections', 'id')->where('tenant_id', $tenantId)],
             'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('tenant_id', $tenantId)],
-            'assigned_teacher_id' => ['nullable', 'integer', 'exists:users,id'],
+            'assigned_teacher_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('tenant_user', 'user_id')->where(fn ($query) => $query
+                    ->where('tenant_id', $tenantId)
+                    ->whereIn('role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])),
+            ],
             'roll_number' => ['nullable', 'string', 'max:30'],
             'phone' => ['nullable', 'string', 'max:32'],
             'email' => ['nullable', 'email', 'max:150'],

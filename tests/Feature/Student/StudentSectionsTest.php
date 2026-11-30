@@ -1,11 +1,15 @@
 <?php
 
 use App\Models\MadrasaClass;
+use App\Models\Homework;
+use App\Models\HomeworkSubmission;
 use App\Models\Student;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
 it('renders each student section at its own URL', function (string $route, string $section) {
@@ -96,4 +100,63 @@ it('denies non-students access to a student section', function () {
         ->withSession(['current_tenant_id' => $tenant->id])
         ->get(route('student.courses'))
         ->assertForbidden();
+});
+
+it('stores homework submissions privately and allows only the owning student to download them', function () {
+    Storage::fake('local');
+    Storage::fake('public');
+
+    $studentUser = User::factory()->create();
+    $otherUser = User::factory()->create();
+    $tenant = Tenant::create(['name' => 'Private Submission Tenant']);
+    $tenant->users()->attach($studentUser->id, ['role' => Tenant::ROLE_STUDENT]);
+    $tenant->users()->attach($otherUser->id, ['role' => Tenant::ROLE_STUDENT]);
+    app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
+
+    $class = MadrasaClass::create([
+        'name' => 'Private Submission Class',
+        'type' => 'general',
+        'session' => '2026',
+        'is_active' => true,
+    ]);
+    $student = Student::create([
+        'class_id' => $class->id,
+        'user_id' => $studentUser->id,
+        'name' => 'Private Submission Student',
+        'gender' => 'male',
+        'status' => 'active',
+    ]);
+    Student::create([
+        'class_id' => $class->id,
+        'user_id' => $otherUser->id,
+        'name' => 'Other Submission Student',
+        'gender' => 'female',
+        'status' => 'active',
+    ]);
+    $homework = Homework::create([
+        'class_id' => $class->id,
+        'title' => 'Private assignment',
+        'description' => 'Upload the completed work.',
+    ]);
+
+    $this->actingAs($studentUser)
+        ->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('student.homework.submit', $homework), [
+            'file' => UploadedFile::fake()->create('answer.pdf', 50, 'application/pdf'),
+        ])
+        ->assertSessionHasNoErrors();
+
+    $submission = HomeworkSubmission::query()->where('student_id', $student->id)->firstOrFail();
+    Storage::disk('local')->assertExists($submission->file_path);
+    Storage::disk('public')->assertMissing($submission->file_path);
+
+    $this->actingAs($otherUser)
+        ->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('student.homework-submissions.download', $submission))
+        ->assertNotFound();
+
+    $this->actingAs($studentUser)
+        ->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('student.homework-submissions.download', $submission))
+        ->assertOk();
 });

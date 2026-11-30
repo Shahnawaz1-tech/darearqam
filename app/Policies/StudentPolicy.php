@@ -21,7 +21,11 @@ class StudentPolicy
             return true;
         }
 
-        if ($user->isBranchAdmin() || $user->isBranchStaff()) {
+        if ($user->isBranchAdmin() || $user->isTenantAccountant()) {
+            return true;
+        }
+
+        if ($user->isBranchStaff()) {
             return $student->branch_id === null
                 || (int) $student->branch_id === (int) $user->branch_id;
         }
@@ -38,6 +42,12 @@ class StudentPolicy
     public function create(User $user): bool
     {
         return $user->isMadrasaAdmin() || $user->isBranchAdmin();
+    }
+
+    public function viewSensitiveDocuments(User $user, Student $student): bool
+    {
+        return ! $user->isTenantAccountant()
+            && $this->view($user, $student);
     }
 
     public function update(User $user, Student $student): bool

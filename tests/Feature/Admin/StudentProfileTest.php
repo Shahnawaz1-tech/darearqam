@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Storage;
 
 test('student profile displays only a tenant student and uploads a document', function () {
     Storage::fake('public');
+    Storage::fake('local');
 
     $admin = User::factory()->create();
     $tenant = Tenant::create(['name' => 'Profile Madrasa']);
@@ -41,7 +42,13 @@ test('student profile displays only a tenant student and uploads a document', fu
     $document = StudentDocument::firstOrFail();
     expect($document->tenant_id)->toBe($tenant->id)
         ->and($document->student_id)->toBe($student->id);
-    Storage::disk('public')->assertExists($document->file_path);
+    Storage::disk('local')->assertExists($document->file_path);
+    Storage::disk('public')->assertMissing($document->file_path);
+
+    $this->actingAs($admin)
+        ->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.students.documents.download', [$student, $document]))
+        ->assertOk();
 });
 
 test('cross tenant student profile returns not found', function () {

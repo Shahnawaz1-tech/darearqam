@@ -3,29 +3,53 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Student;
-use App\Models\StudentActivityLog;
-use App\Models\StudentDocument;
-use App\Models\StudentAttendanceHistory;
 use App\Models\MadrasaClass;
-use App\Models\StudentSection;
+use App\Models\StudentActivityLog;
+use App\Models\StudentAttendanceHistory;
+use App\Models\Student;
+use App\Models\StudentDocument;
 use App\Models\StudentFeeInvoice;
 use App\Models\StudentExamSummary;
 use App\Models\StudentHifzMonthlySummary;
+use App\Models\StudentSection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
-use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class StudentProfileController extends Controller
 {
-    public function show(Student $student): Response
+    public function show(Request $request, Student $student): Response
     {
         Gate::authorize('view', $student);
+
+        if ($request->user()?->isTenantAccountant()) {
+            $student->load(['class:id,name', 'guardians:id,student_id,name,relationship,phone']);
+
+            return Inertia::render('admin/student-readonly-profile', [
+                'student' => [
+                    'id' => $student->id,
+                    'name' => $student->name,
+                    'admission_number' => $student->admission_number,
+                    'roll_number' => $student->roll_number,
+                    'father_name' => $student->father_name,
+                    'status' => $student->status,
+                    'academic_year' => $student->academic_year,
+                    'class' => $student->class?->name,
+                ],
+                'guardians' => $student->guardians->map(fn ($guardian): array => [
+                    'name' => $guardian->name,
+                    'relationship' => $guardian->relationship,
+                    'phone' => $guardian->phone,
+                ])->values(),
+            ]);
+        }
+
         $student->load([
             'class:id,name',
             'section:id,name',
@@ -176,16 +200,18 @@ class StudentProfileController extends Controller
                 'section' => $student->section ? ['id' => $student->section->id, 'name' => $student->section->name] : null,
             ],
             'guardians' => $student->guardians,
-            'documents' => $student->documents->map(fn (StudentDocument $document): array => [
-                'id' => $document->id,
-                'type' => $document->type,
-                'title' => $document->title,
-                'mime_type' => $document->mime_type,
-                'file_size' => $document->file_size,
-                'url' => Storage::disk('public')->url($document->file_path),
-                'uploaded_by' => $document->uploader?->name,
-                'created_at' => $document->created_at?->toIso8601String(),
-            ]),
+            'documents' => Gate::allows('viewSensitiveDocuments', $student)
+                ? $student->documents->map(fn (StudentDocument $document): array => [
+                    'id' => $document->id,
+                    'type' => $document->type,
+                    'title' => $document->title,
+                    'mime_type' => $document->mime_type,
+                    'file_size' => $document->file_size,
+                    'url' => route('admin.students.documents.download', [$student, $document]),
+                    'uploaded_by' => $document->uploader?->name,
+                    'created_at' => $document->created_at?->toIso8601String(),
+                ])
+                : collect(),
             'attendance' => [
                 'records' => $attendance,
                 'history' => $attendanceHistory,
@@ -242,7 +268,7 @@ class StudentProfileController extends Controller
         ]);
 
         $file = $request->file('file');
-        $path = $file->store("tenants/{$student->tenant_id}/students/{$student->id}/documents", 'public');
+        $path = $file->store("tenants/{$student->tenant_id}/students/{$student->id}/documents", 'local');
 
         StudentDocument::create([
             'student_id' => $student->id,
@@ -269,6 +295,7 @@ class StudentProfileController extends Controller
     {
         Gate::authorize('update', $student);
         abort_unless((int) $document->student_id === (int) $student->id, 404);
+        Storage::disk('local')->delete($document->file_path);
         Storage::disk('public')->delete($document->file_path);
         $document->delete();
 
@@ -281,5 +308,14 @@ class StudentProfileController extends Controller
         ]);
 
         return back()->with('success', 'Document removed.');
+    }
+
+    public function downloadDocument(Student $student, StudentDocument $document): StreamedResponse
+    {
+        Gate::authorize('viewSensitiveDocuments', $student);
+        abort_unless((int) $document->student_id === (int) $student->id, 404);
+        abort_unless(Storage::disk('local')->exists($document->file_path), 404);
+
+        return Storage::disk('local')->download($document->file_path);
     }
 }

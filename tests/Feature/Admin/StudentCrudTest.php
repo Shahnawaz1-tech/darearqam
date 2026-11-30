@@ -127,3 +127,21 @@ test('admin cannot update a student belonging to another tenant', function () {
         ])
         ->assertNotFound();
 });
+
+test('student admission cannot assign a teacher from another tenant', function () {
+    $admin = User::factory()->create();
+    $tenant = createStudentCrudTenant($admin);
+    $foreignTeacher = User::factory()->create();
+    $foreignTenant = Tenant::create(['name' => 'Foreign Teacher Tenant']);
+    $foreignTenant->users()->attach($foreignTeacher->id, ['role' => Tenant::ROLE_STAFF]);
+
+    $this->actingAs($admin)
+        ->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('admin.students.store'), [
+            'name' => 'Assigned Teacher Validation Student',
+            'gender' => 'male',
+            'status' => 'active',
+            'assigned_teacher_id' => $foreignTeacher->id,
+        ])
+        ->assertSessionHasErrors('assigned_teacher_id');
+});

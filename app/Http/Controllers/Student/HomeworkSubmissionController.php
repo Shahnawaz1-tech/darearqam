@@ -12,7 +12,7 @@ class HomeworkSubmissionController extends Controller
     {
         $student=Student::where('user_id',$request->user()->id)->firstOrFail();
         abort_unless((int)$homework->class_id === (int)$student->class_id,403);
-        $path=$request->file('file')?->store('student/homework','public');
+        $path=$request->file('file')?->store('student/homework','local');
         HomeworkSubmission::updateOrCreate(
             ['homework_id'=>$homework->id,'student_id'=>$student->id],
             ['tenant_id'=>app(\App\Tenancy\TenantContext::class)->current()->id,'status'=>now()->lt($homework->due_at)?'submitted':'late','submitted_at'=>now(),'file_path'=>$path,'text'=>$request->validated('text')]

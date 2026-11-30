@@ -9,6 +9,7 @@ use App\Models\StudentFeeDiscount;
 use App\Models\StudentFeeInvoice;
 use App\Models\StudentFeePayment;
 use App\Models\StudentFeePaymentReversal;
+use App\Support\SafeCsv;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -284,7 +285,7 @@ class FeeController extends Controller
             $output = fopen('php://output', 'w');
             fputcsv($output, ['Invoice', 'Student', 'Roll Number', 'Title', 'Total', 'Paid', 'Balance', 'Status', 'Due Date']);
             foreach ($invoices as $invoice) {
-                fputcsv($output, [
+                fputcsv($output, SafeCsv::row([
                     $invoice->invoice_number,
                     $invoice->student?->name,
                     $invoice->student?->roll_number,
@@ -294,7 +295,7 @@ class FeeController extends Controller
                     $invoice->balance,
                     $invoice->status,
                     $invoice->due_date?->toDateString(),
-                ]);
+                ]));
             }
             fclose($output);
         }, 'fee-report.csv', ['Content-Type' => 'text/csv']);

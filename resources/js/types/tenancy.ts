@@ -1,6 +1,8 @@
 export type TenantRole =
     | 'owner'
     | 'admin'
+    | 'branch_admin'
+    | 'accountant'
     | 'member'
     | 'staff'
     | 'student'
