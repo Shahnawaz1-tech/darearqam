@@ -24,6 +24,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Illuminate\Support\Facades\Gate;
+use App\Support\StudentAccess;
 
 class AttendanceController extends Controller
 {
@@ -53,10 +54,11 @@ class AttendanceController extends Controller
         $dateTo = isset($filters['date_to']) ? Carbon::parse($filters['date_to']) : null;
 
         $classes = MadrasaClass::query()
+            ->whereHas('students', fn ($query) => app(StudentAccess::class)->scope($query, $request->user()))
             ->orderBy('name')
             ->get(['id', 'name']);
 
-        $students = Student::active()
+        $students = app(StudentAccess::class)->scope(Student::active(), $request->user())
             ->whereNotNull('class_id')
             ->with(['attendances' => fn ($query) => $query
                 ->whereDate('date', $date)
@@ -115,6 +117,7 @@ class AttendanceController extends Controller
         $monthlyStart = $date->copy()->startOfMonth();
         $monthlyEnd = $date->copy()->endOfMonth();
         $monthlyAttendance = Attendance::query()
+            ->whereHas('student', fn ($query) => app(StudentAccess::class)->scope($query, $request->user()))
             ->whereBetween('date', [$monthlyStart->toDateString(), $monthlyEnd->toDateString()])
             ->where('session', $session)
             ->when($classId, fn ($query) => $query->where('class_id', $classId))
@@ -181,7 +184,7 @@ class AttendanceController extends Controller
             'attendance.*.status' => ['present', 'nullable', Rule::in(['present', 'absent', 'late', 'leave', 'half_day', 'excused'])],
         ]);
 
-        $students = Student::query()
+        $students = app(StudentAccess::class)->scope(Student::query(), $request->user())
             ->whereKey(array_column($validated['attendance'], 'student_id'))
             ->get(['id', 'class_id'])
             ->keyBy('id');
@@ -191,9 +194,10 @@ class AttendanceController extends Controller
 
         foreach ($validated['attendance'] as $index => $entry) {
             $student = $students[$entry['student_id']] ?? null;
-            if ($student !== null) {
-                Gate::authorize('manageAttendance', $student);
+            if ($student === null) {
+                abort(404);
             }
+            Gate::authorize('manageAttendance', $student);
             if ((int) $students[$entry['student_id']]->class_id !== (int) $entry['class_id']) {
                 throw ValidationException::withMessages([
                     "attendance.{$index}.class_id" => 'The selected class does not match this student.',
@@ -278,6 +282,7 @@ class AttendanceController extends Controller
 
         $session = $validated['session'] ?? 'daily';
         $attendance = Attendance::query()
+            ->whereHas('student', fn ($query) => app(StudentAccess::class)->scope($query, $request->user()))
             ->with(['student:id,name,roll_number', 'class:id,name'])
             ->whereBetween('date', [$validated['date_from'], $validated['date_to']])
             ->where('session', $session)

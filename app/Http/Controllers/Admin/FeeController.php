@@ -10,6 +10,7 @@ use App\Models\StudentFeeInvoice;
 use App\Models\StudentFeePayment;
 use App\Models\StudentFeePaymentReversal;
 use App\Support\SafeCsv;
+use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,6 +28,7 @@ class FeeController extends Controller
     {
         Gate::authorize('viewAny', Student::class);
         $fees = Fee::with('student:id,name,roll_number')
+            ->whereHas('student', fn ($query) => app(StudentAccess::class)->scope($query, $request->user()))
             ->when($request->status, fn ($q, $s) => $q->where('status', $s))
             ->when($request->month, fn ($q, $m) => $q->where('month', $m))
             ->latest()
@@ -48,13 +50,13 @@ class FeeController extends Controller
             ]);
 
         $summary = [
-            'total'     => Fee::sum('amount'),
-            'collected' => Fee::sum('paid_amount'),
-            'pending'   => Fee::pending()->sum('amount'),
-            'overdue'   => Fee::overdue()->count(),
+            'total'     => Fee::whereHas('student', fn ($query) => app(StudentAccess::class)->scope($query, $request->user()))->sum('amount'),
+            'collected' => Fee::whereHas('student', fn ($query) => app(StudentAccess::class)->scope($query, $request->user()))->sum('paid_amount'),
+            'pending'   => Fee::pending()->whereHas('student', fn ($query) => app(StudentAccess::class)->scope($query, $request->user()))->sum('amount'),
+            'overdue'   => Fee::overdue()->whereHas('student', fn ($query) => app(StudentAccess::class)->scope($query, $request->user()))->count(),
         ];
 
-        $students = Student::active()->get(['id', 'name', 'roll_number']);
+        $students = app(StudentAccess::class)->scope(Student::active(), $request->user())->get(['id', 'name', 'roll_number']);
 
         return Inertia::render('admin/fees', [
             'fees'     => $fees,
@@ -275,6 +277,7 @@ class FeeController extends Controller
         ]);
 
         $invoices = StudentFeeInvoice::with('student:id,name,roll_number')
+            ->whereHas('student', fn ($query) => app(StudentAccess::class)->scope($query, $request->user()))
             ->when(isset($validated['status']), fn ($query) => $query->where('status', $validated['status']))
             ->when(isset($validated['date_from']), fn ($query) => $query->whereDate('due_date', '>=', $validated['date_from']))
             ->when(isset($validated['date_to']), fn ($query) => $query->whereDate('due_date', '<=', $validated['date_to']))

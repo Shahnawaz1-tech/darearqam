@@ -34,9 +34,9 @@ class DashboardController extends Controller
             ->unique()->values();
 
         $props = Cache::remember(
-            "teacher-dashboard:v2:{$tenantId}:{$user->id}",
+            "teacher-dashboard:v3:{$tenantId}:{$user->id}:{$user->branch_id}",
             now()->addSeconds(15),
-            fn (): array => $this->payload($tenantId, $tenant, (int) $user->id, $classIds, $today),
+            fn (): array => $this->payload($tenantId, $tenant, (int) $user->id, $classIds, $today, $user->branch_id),
         );
 
         return Inertia::render('teacher/dashboard', $props);
@@ -45,14 +45,16 @@ class DashboardController extends Controller
     /** @param array<int, int> $classIds
      * @return array<string, mixed>
      */
-    private function payload(int $tenantId, Tenant $tenant, int $teacherId, $classIds, CarbonImmutable $today): array
+    private function payload(int $tenantId, Tenant $tenant, int $teacherId, $classIds, CarbonImmutable $today, ?int $branchId): array
     {
         $studentIds = $classIds->isEmpty() ? collect() : DB::table('students')
-            ->where('tenant_id', $tenantId)->whereIn('class_id', $classIds->all())->where('status', 'active')->pluck('id');
+            ->where('tenant_id', $tenantId)->whereIn('class_id', $classIds->all())->where('status', 'active')
+            ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))->pluck('id');
         $studentsTrend = $classIds->isEmpty() ? 0 : DB::table('students')
             ->where('tenant_id', $tenantId)
             ->whereIn('class_id', $classIds->all())
             ->where('status', 'active')
+            ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
             ->whereBetween('admission_date', [$today->subDays(30)->toDateString(), $today->toDateString()])
             ->count();
 
@@ -80,6 +82,12 @@ class DashboardController extends Controller
         $homework = $classIds->isEmpty() ? collect() : DB::table('homework as h')
             ->leftJoin('classes as cl', 'cl.id', '=', 'h.class_id')
             ->leftJoin('homework_submissions as hs', 'hs.homework_id', '=', 'h.id')
+            ->leftJoin('students as submission_students', function ($join) use ($tenantId, $branchId): void {
+                $join->on('submission_students.id', '=', 'hs.student_id')->where('submission_students.tenant_id', $tenantId);
+                if ($branchId !== null) {
+                    $join->where('submission_students.branch_id', $branchId);
+                }
+            })
             ->where('h.tenant_id', $tenantId)->whereIn('h.class_id', $classIds->all())
             ->select('h.id', 'h.title', 'h.due_at', 'cl.name as class_name')
             ->selectSub(
@@ -87,10 +95,11 @@ class DashboardController extends Controller
                     ->selectRaw('COUNT(*)')
                     ->whereColumn('class_students.class_id', 'h.class_id')
                     ->where('class_students.tenant_id', $tenantId)
-                    ->where('class_students.status', 'active'),
+                    ->where('class_students.status', 'active')
+                    ->when($branchId !== null, fn ($query) => $query->where('class_students.branch_id', $branchId)),
                 'class_students'
             )
-            ->selectRaw("SUM(CASE WHEN hs.status IN ('submitted', 'late', 'graded') THEN 1 ELSE 0 END) as submitted")
+            ->selectRaw("SUM(CASE WHEN hs.status IN ('submitted', 'late', 'graded') AND submission_students.id IS NOT NULL THEN 1 ELSE 0 END) as submitted")
             ->groupBy('h.id', 'h.title', 'h.due_at', 'cl.name')->orderBy('h.due_at')->limit(8)->get()
             ->map(fn ($item): array => [
                 'id' => (int) $item->id, 'title' => $item->title, 'className' => $item->class_name,
@@ -99,14 +108,20 @@ class DashboardController extends Controller
             ])->values();
         $pendingHomework = $classIds->isEmpty() ? 0 : DB::table('homework_submissions as hs')
             ->join('homework as h', 'h.id', '=', 'hs.homework_id')
+            ->join('students as hs_students', 'hs_students.id', '=', 'hs.student_id')
             ->where('h.tenant_id', $tenantId)
+            ->where('hs_students.tenant_id', $tenantId)
             ->whereIn('h.class_id', $classIds->all())
+            ->when($branchId !== null, fn ($query) => $query->where('hs_students.branch_id', $branchId))
             ->whereIn('hs.status', ['submitted', 'late'])
             ->count();
 
         $performance = $classIds->isEmpty() ? collect() : DB::table('results as r')
+            ->join('students as performance_students', 'performance_students.id', '=', 'r.student_id')
             ->join('exams as e', 'e.id', '=', 'r.exam_id')->join('subjects as s', 's.id', '=', 'r.subject_id')
-            ->where('r.tenant_id', $tenantId)->whereIn('e.class_id', $classIds->all())->where('e.is_published', true)
+            ->where('r.tenant_id', $tenantId)->where('performance_students.tenant_id', $tenantId)
+            ->whereIn('e.class_id', $classIds->all())->where('e.is_published', true)
+            ->when($branchId !== null, fn ($query) => $query->where('performance_students.branch_id', $branchId))
             ->select('s.name as subject')->selectRaw('AVG(r.marks_obtained * 100.0 / NULLIF(s.total_marks, 0)) as average')->groupBy('s.name')->get();
         $performanceItems = $performance->map(fn ($item): array => ['name' => $item->subject, 'value' => round((float) $item->average, 1)])->sortByDesc('value')->values();
 
@@ -118,9 +133,13 @@ class DashboardController extends Controller
             ])->values();
 
         $attendanceWeekRows = $classIds->isEmpty() ? collect() : DB::table('attendances')
-            ->where('tenant_id', $tenantId)->whereIn('class_id', $classIds->all())->whereBetween('date', [$today->startOfWeek()->toDateString(), $today->endOfWeek()->toDateString()])
-            ->selectRaw('DATE(date) as day')->selectRaw('COUNT(*) as total')->selectRaw("SUM(status='present') as present")
-            ->selectRaw("SUM(status='absent') as absent")->selectRaw("SUM(status='late') as late")->groupBy('day')->get()
+            ->join('students as attendance_students', 'attendance_students.id', '=', 'attendances.student_id')
+            ->where('attendances.tenant_id', $tenantId)->whereIn('attendances.class_id', $classIds->all())
+            ->whereBetween('attendances.date', [$today->startOfWeek()->toDateString(), $today->endOfWeek()->toDateString()])
+            ->where('attendance_students.tenant_id', $tenantId)
+            ->when($branchId !== null, fn ($query) => $query->where('attendance_students.branch_id', $branchId))
+            ->selectRaw('DATE(attendances.date) as day')->selectRaw('COUNT(*) as total')->selectRaw("SUM(attendances.status='present') as present")
+            ->selectRaw("SUM(attendances.status='absent') as absent")->selectRaw("SUM(attendances.status='late') as late")->groupBy('day')->get()
             ->map(fn ($row): array => ['day' => $row->day, 'total' => (int) $row->total, 'present' => (int) $row->present,
                 'absent' => (int) $row->absent, 'late' => (int) $row->late,
                 'percent' => $row->total ? round((($row->present + $row->late) / $row->total) * 100, 1) : 0])->values();
@@ -128,13 +147,17 @@ class DashboardController extends Controller
         $topStudents = $classIds->isEmpty() ? collect() : DB::table('results as r')
             ->join('students as st', 'st.id', '=', 'r.student_id')->join('exams as e', 'e.id', '=', 'r.exam_id')
             ->join('subjects as s', 's.id', '=', 'r.subject_id')->where('r.tenant_id', $tenantId)->whereIn('e.class_id', $classIds->all())
+            ->when($branchId !== null, fn ($query) => $query->where('st.branch_id', $branchId))
             ->select('st.id', 'st.name')->selectRaw('SUM(r.marks_obtained) * 100.0 / NULLIF(SUM(s.total_marks), 0) as percent')
             ->groupBy('st.id', 'st.name')->orderByDesc('percent')->limit(5)->get()
             ->map(fn ($row): array => ['id' => (int) $row->id, 'name' => $row->name, 'percent' => round((float) $row->percent, 1)])->values();
 
         $parentMessages = $classIds->isEmpty() ? collect() : DB::table('parent_messages')
-            ->where('tenant_id', $tenantId)->whereIn('class_id', $classIds->all())->orderByDesc('created_at')->limit(6)
-            ->get(['id', 'guardian_name', 'channel', 'subject', 'body', 'created_at'])->map(fn ($item): array => [
+            ->leftJoin('students as message_students', 'message_students.id', '=', 'parent_messages.student_id')
+            ->where('parent_messages.tenant_id', $tenantId)->whereIn('parent_messages.class_id', $classIds->all())
+            ->when($branchId !== null, fn ($query) => $query->where(fn ($nested) => $nested->whereNull('parent_messages.student_id')->orWhere('message_students.branch_id', $branchId)))
+            ->orderByDesc('parent_messages.created_at')->limit(6)
+            ->get(['parent_messages.id', 'parent_messages.guardian_name', 'parent_messages.channel', 'parent_messages.subject', 'parent_messages.body', 'parent_messages.created_at'])->map(fn ($item): array => [
                 'id' => (int) $item->id, 'guardian' => $item->guardian_name, 'channel' => $item->channel,
                 'subject' => $item->subject, 'body' => $item->body, 'date' => $item->created_at,
             ])->values();
@@ -187,6 +210,7 @@ class DashboardController extends Controller
                     ->where('st.status', 'active');
             })
             ->where('cl.tenant_id', $tenantId)
+            ->when($branchId !== null, fn ($query) => $query->where('st.branch_id', $branchId))
             ->whereIn('cl.id', $classIds->all())
             ->select('cl.id', 'cl.name')
             ->selectRaw('COUNT(st.id) as student_count')

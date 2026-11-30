@@ -5,29 +5,39 @@ namespace App\Policies;
 use App\Models\Student;
 use App\Models\StudentGuardian;
 use App\Models\User;
+use App\Support\StudentAccess;
+use App\Tenancy\TenantContext;
 
 class StudentPolicy
 {
     public function viewAny(User $user): bool
     {
         return $user->isMadrasaAdmin()
-            || $user->isBranchAdmin()
-            || $user->isTenantAccountant();
+            || app(StudentAccess::class)->authorizedBranchId($user) !== null
+                && ($user->isBranchAdmin() || $user->isTenantAccountant());
     }
 
     public function view(User $user, Student $student): bool
     {
-        if ($user->isMadrasaAdmin()) {
-            return true;
+        $tenant = app(TenantContext::class)->current();
+        if ($tenant === null || (int) $student->tenant_id !== (int) $tenant->getKey()) {
+            return false;
         }
 
-        if ($user->isBranchAdmin() || $user->isTenantAccountant()) {
-            return true;
+        if ($user->isMadrasaAdmin() || $user->isBranchAdmin() || $user->isTenantAccountant()) {
+            return app(StudentAccess::class)->canView($user, $student);
         }
 
         if ($user->isBranchStaff()) {
-            return $student->branch_id === null
-                || (int) $student->branch_id === (int) $user->branch_id;
+            $branchId = app(StudentAccess::class)->authorizedBranchId($user);
+
+            return $branchId !== null
+                && (int) $student->branch_id === $branchId
+                && (int) $student->tenant_id === (int) $tenant->getKey();
+        }
+
+        if (app(StudentAccess::class)->canView($user, $student)) {
+            return true;
         }
 
         if ((int) $student->user_id === (int) $user->id) {
@@ -41,7 +51,8 @@ class StudentPolicy
 
     public function create(User $user): bool
     {
-        return $user->isMadrasaAdmin() || $user->isBranchAdmin();
+        return $user->isMadrasaAdmin()
+            || ($user->isBranchAdmin() && app(StudentAccess::class)->authorizedBranchId($user) !== null);
     }
 
     public function viewSensitiveDocuments(User $user, Student $student): bool
@@ -53,8 +64,7 @@ class StudentPolicy
     public function update(User $user, Student $student): bool
     {
         return $user->isMadrasaAdmin()
-            || ($user->isBranchAdmin()
-                && ((int) $student->branch_id === (int) $user->branch_id));
+            || ($user->isBranchAdmin() && app(StudentAccess::class)->canView($user, $student));
     }
 
     public function delete(User $user, Student $student): bool
@@ -70,42 +80,39 @@ class StudentPolicy
     public function manageAcademic(User $user, Student $student): bool
     {
         return $user->isMadrasaAdmin()
-            || ($user->isBranchAdmin()
-                && (int) $student->branch_id === (int) $user->branch_id);
+            || ($user->isBranchAdmin() && app(StudentAccess::class)->canView($user, $student));
     }
 
     public function manageAttendance(User $user, Student $student): bool
     {
         return $user->isMadrasaAdmin()
-            || ($user->isBranchAdmin()
-                && (int) $student->branch_id === (int) $user->branch_id)
+            || ($user->isBranchAdmin() && app(StudentAccess::class)->canView($user, $student))
             || ($this->hasStaffTenantRole($user)
-                && ((int) $student->branch_id === (int) $user->branch_id
-                    || $student->branch_id === null));
+                && app(StudentAccess::class)->canView($user, $student));
     }
 
     public function manageFees(User $user, Student $student): bool
     {
-        return $user->isMadrasaAdmin() || $user->isTenantAccountant();
+        return $user->isMadrasaAdmin()
+            || (($user->isBranchAdmin() || $user->isTenantAccountant())
+                && app(StudentAccess::class)->canView($user, $student));
     }
 
     public function manageExams(User $user, Student $student): bool
     {
         return $user->isMadrasaAdmin()
-            || ($user->isBranchAdmin()
-                && (int) $student->branch_id === (int) $user->branch_id)
+            || ($user->isBranchAdmin() && app(StudentAccess::class)->canView($user, $student))
             || ($this->hasStaffTenantRole($user)
-                && ((int) $student->branch_id === (int) $user->branch_id
-                    || $student->branch_id === null));
+                && app(StudentAccess::class)->canView($user, $student));
     }
 
     public function manageHifz(User $user, Student $student): bool
     {
         return $user->isMadrasaAdmin()
-            || ($user->isBranchAdmin()
-                && (int) $student->branch_id === (int) $user->branch_id)
-            || (int) $student->hifzEnrollment?->assigned_hifz_teacher_id === (int) $user->id
-            || $this->hasStaffTenantRole($user);
+            || ($user->isBranchAdmin() && app(StudentAccess::class)->canView($user, $student))
+            || ((int) $student->hifzEnrollment?->assigned_hifz_teacher_id === (int) $user->id
+                && app(StudentAccess::class)->canView($user, $student))
+            || ($this->hasStaffTenantRole($user) && app(StudentAccess::class)->canView($user, $student));
     }
 
     private function hasStaffTenantRole(User $user): bool

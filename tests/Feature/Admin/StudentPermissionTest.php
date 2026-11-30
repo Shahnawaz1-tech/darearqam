@@ -2,6 +2,8 @@
 
 use App\Models\Student;
 use App\Models\StudentGuardian;
+use App\Models\Branch;
+use App\Models\Madrasa;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Tenancy\TenantContext;
@@ -76,12 +78,16 @@ test('accountants can read students but cannot open write-only admin routes', fu
     $accountant = User::factory()->create();
     $tenant = Tenant::create(['name' => 'Accountant Read Tenant']);
     $tenant->users()->attach($accountant->id, ['role' => Tenant::ROLE_ACCOUNTANT]);
+    $madrasa = Madrasa::factory()->create();
+    $branch = Branch::create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Accountant Branch', 'is_active' => true]);
+    $accountant->forceFill(['branch_id' => $branch->id])->save();
     app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
     $student = Student::create([
         'name' => 'Read Only Student',
         'gender' => 'female',
         'status' => 'active',
         'admission_number' => 'READ-001',
+        'branch_id' => $branch->id,
     ]);
 
     $this->actingAs($accountant)
@@ -118,17 +124,103 @@ test('accountants can read students but cannot open write-only admin routes', fu
     expect(Gate::forUser($accountant)->allows('update', $student))->toBeFalse();
 });
 
-test('branch admins may read student records across their tenant', function () {
+test('branch admins can read and manage only students in their assigned branch', function () {
     $branchAdmin = User::factory()->create();
-    $tenant = Tenant::create(['name' => 'Tenant-wide Branch Admin']);
+    $tenant = Tenant::create(['name' => 'Branch Restricted Admin']);
     $tenant->users()->attach($branchAdmin->id, ['role' => Tenant::ROLE_BRANCH_ADMIN]);
+    $madrasa = Madrasa::factory()->create();
+    $branchA = Branch::create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Branch A', 'is_active' => true]);
+    $branchB = Branch::create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Branch B', 'is_active' => true]);
+    $branchAdmin->forceFill(['branch_id' => $branchA->id])->save();
     app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
-    $student = Student::create([
-        'name' => 'Other Branch Student',
+    $branchAStudent = Student::create([
+        'name' => 'Branch A Student',
         'gender' => 'male',
         'status' => 'active',
-        'branch_id' => null,
+        'branch_id' => $branchA->id,
+    ]);
+    $branchBStudent = Student::create([
+        'name' => 'Branch B Student',
+        'gender' => 'female',
+        'status' => 'active',
+        'branch_id' => $branchB->id,
     ]);
 
-    expect(Gate::forUser($branchAdmin)->allows('view', $student))->toBeTrue();
+    expect(Gate::forUser($branchAdmin)->allows('viewAny', Student::class))->toBeTrue()
+        ->and(Gate::forUser($branchAdmin)->allows('view', $branchAStudent))->toBeTrue()
+        ->and(Gate::forUser($branchAdmin)->allows('view', $branchBStudent))->toBeFalse()
+        ->and(Gate::forUser($branchAdmin)->allows('update', $branchAStudent))->toBeTrue()
+        ->and(Gate::forUser($branchAdmin)->allows('update', $branchBStudent))->toBeFalse();
+
+    $this->actingAs($branchAdmin)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.students.index'))
+        ->assertOk()
+        ->assertSee('Branch A Student')
+        ->assertDontSee('Branch B Student');
+
+    $this->actingAs($branchAdmin)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.students.show', $branchBStudent))
+        ->assertForbidden();
+
+    $this->actingAs($branchAdmin)->withSession(['current_tenant_id' => $tenant->id])
+        ->patch(route('admin.students.update', $branchBStudent), [])
+        ->assertForbidden();
+
+    $this->actingAs($branchAdmin)->withSession(['current_tenant_id' => $tenant->id])
+        ->delete(route('admin.students.destroy', $branchBStudent))
+        ->assertForbidden();
+
+    $this->actingAs($branchAdmin)->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('admin.students.promote', $branchBStudent), [])
+        ->assertForbidden();
+});
+
+test('branch admins without a valid branch assignment fail closed', function () {
+    $branchAdmin = User::factory()->create();
+    $tenant = Tenant::create(['name' => 'Unassigned Branch Admin']);
+    $tenant->users()->attach($branchAdmin->id, ['role' => Tenant::ROLE_BRANCH_ADMIN]);
+    app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
+    $student = Student::create(['name' => 'Unassigned branch student', 'gender' => 'male', 'status' => 'active']);
+
+    expect(Gate::forUser($branchAdmin)->allows('viewAny', Student::class))->toBeFalse()
+        ->and(Gate::forUser($branchAdmin)->allows('view', $student))->toBeFalse();
+
+    $this->actingAs($branchAdmin)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.students.index'))
+        ->assertForbidden();
+});
+
+test('tenant administrators retain tenant-wide student visibility across branches', function () {
+    $admin = User::factory()->create();
+    $tenant = Tenant::create(['name' => 'Tenant Admin Branch Visibility']);
+    $tenant->users()->attach($admin->id, ['role' => Tenant::ROLE_ADMIN]);
+    app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
+    $branchAStudent = Student::create(['name' => 'Admin Branch A', 'gender' => 'male', 'status' => 'active', 'branch_id' => null]);
+    $branchBStudent = Student::create(['name' => 'Admin Branch B', 'gender' => 'female', 'status' => 'active', 'branch_id' => null]);
+
+    expect(Gate::forUser($admin)->allows('view', $branchAStudent))->toBeTrue()
+        ->and(Gate::forUser($admin)->allows('view', $branchBStudent))->toBeTrue();
+
+    $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.students.index'))
+        ->assertOk()
+        ->assertSee('Admin Branch A')
+        ->assertSee('Admin Branch B');
+});
+
+test('tenant scoped student routes do not resolve another tenants records', function () {
+    $admin = User::factory()->create();
+    $tenantA = Tenant::create(['name' => 'Student Route Tenant A']);
+    $tenantB = Tenant::create(['name' => 'Student Route Tenant B']);
+    $tenantA->users()->attach($admin->id, ['role' => Tenant::ROLE_ADMIN]);
+
+    app(TenantContext::class)->initialize(new Collection([$tenantB]), $tenantB);
+    $foreignStudent = Student::create(['name' => 'Tenant B Secret', 'gender' => 'female', 'status' => 'active']);
+    app(TenantContext::class)->initialize(new Collection([$tenantA]), $tenantA);
+
+    expect(Gate::forUser($admin)->allows('view', $foreignStudent))->toBeFalse();
+
+    $this->actingAs($admin)->withSession(['current_tenant_id' => $tenantA->id])
+        ->get(route('admin.students.show', $foreignStudent->id))
+        ->assertNotFound();
 });

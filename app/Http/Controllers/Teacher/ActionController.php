@@ -36,7 +36,8 @@ class ActionController extends Controller
 
         DB::transaction(function () use ($request, $tenant, $classId): void {
             foreach ($request->validated('entries') as $entry) {
-                $student = DB::table('students')->where('tenant_id', $tenant->id)->where('id', $entry['student_id'])->where('class_id', $classId)->first();
+                $student = DB::table('students')->where('tenant_id', $tenant->id)->where('id', $entry['student_id'])->where('class_id', $classId)
+                    ->when($request->user()->branch_id !== null, fn ($query) => $query->where('branch_id', $request->user()->branch_id))->first();
                 abort_unless($student !== null, 403);
                 DB::table('attendances')->updateOrInsert(
                     ['tenant_id' => $tenant->id, 'student_id' => $entry['student_id'], 'class_id' => $classId, 'date' => $request->validated('date')],
@@ -80,7 +81,8 @@ class ActionController extends Controller
         }
         DB::transaction(function () use ($validated, $tenant, $request): void {
             foreach ($validated['entries'] as $entry) {
-                $student = DB::table('students')->where('tenant_id', $tenant->id)->where('id', $entry['student_id'])->where('class_id', $validated['class_id'])->first();
+                $student = DB::table('students')->where('tenant_id', $tenant->id)->where('id', $entry['student_id'])->where('class_id', $validated['class_id'])
+                    ->when($request->user()->branch_id !== null, fn ($query) => $query->where('branch_id', $request->user()->branch_id))->first();
                 abort_unless($student !== null, 403);
                 DB::table('results')->updateOrInsert(
                     ['tenant_id' => $tenant->id, 'exam_id' => $validated['exam_id'], 'student_id' => $entry['student_id'], 'subject_id' => $validated['subject_id']],
@@ -164,7 +166,8 @@ class ActionController extends Controller
     {
         $validated = $request->validate(['student_id' => ['required', 'integer', 'exists:students,id'], 'category' => ['required', 'string', 'max:60'], 'body' => ['required', 'string', 'max:2000'], 'date' => ['required', 'date']]);
         $tenant = $context->current();
-        $student = DB::table('students')->where('tenant_id', $tenant->id)->where('id', $validated['student_id'])->first();
+        $student = DB::table('students')->where('tenant_id', $tenant->id)->where('id', $validated['student_id'])
+            ->when($request->user()->branch_id !== null, fn ($query) => $query->where('branch_id', $request->user()->branch_id))->first();
         abort_unless($student !== null && in_array((int) $student->class_id, $this->assignedClassIds($request, $tenant), true), 403);
         DB::table('student_remarks')->insert(array_merge(['tenant_id' => $tenant->id, 'student_id' => $validated['student_id'], 'teacher_id' => $request->user()->id, 'category' => $validated['category'], 'body' => $validated['body'], 'date' => $validated['date'], 'created_at' => now(), 'updated_at' => now()]));
         return back()->with('success', 'Remark saved.');
@@ -174,7 +177,8 @@ class ActionController extends Controller
     {
         $validated = $request->validate(['status' => ['required', 'in:approved,rejected'], 'note' => ['nullable', 'string', 'max:2000']]);
         $tenant = $context->current();
-        $row = DB::table('leave_requests')->join('students', 'students.id', '=', 'leave_requests.student_id')->where('leave_requests.tenant_id', $tenant->id)->where('leave_requests.id', $leave)->select('leave_requests.*', 'students.class_id')->first();
+        $row = DB::table('leave_requests')->join('students', 'students.id', '=', 'leave_requests.student_id')->where('leave_requests.tenant_id', $tenant->id)->where('leave_requests.id', $leave)
+            ->when($request->user()->branch_id !== null, fn ($query) => $query->where('students.branch_id', $request->user()->branch_id))->select('leave_requests.*', 'students.class_id')->first();
         abort_unless($row !== null && in_array((int) $row->class_id, $this->assignedClassIds($request, $tenant), true), 403);
         DB::table('leave_requests')->where('id', $leave)->update(['status' => $validated['status'], 'decided_by' => $request->user()->id, 'decided_at' => now(), 'updated_at' => now()]);
         return back()->with('success', 'Leave request updated.');
@@ -184,7 +188,8 @@ class ActionController extends Controller
     {
         $validated = $request->validate(['body' => ['required', 'string', 'max:2000']]);
         $tenant = $context->current();
-        $row = DB::table('parent_messages')->where('tenant_id', $tenant->id)->where('id', $message)->first();
+        $row = DB::table('parent_messages')->join('students', 'students.id', '=', 'parent_messages.student_id')->where('parent_messages.tenant_id', $tenant->id)->where('parent_messages.id', $message)
+            ->when($request->user()->branch_id !== null, fn ($query) => $query->where('students.branch_id', $request->user()->branch_id))->select('parent_messages.*')->first();
         abort_unless($row !== null, 403);
         abort_unless(in_array((int) $row->class_id, $this->assignedClassIds($request, $tenant), true), 403);
         DB::table('parent_messages')->insert(['tenant_id' => $tenant->id, 'class_id' => $row->class_id, 'student_id' => $row->student_id, 'guardian_name' => $row->guardian_name, 'channel' => $row->channel, 'subject' => 'Re: '.$row->subject, 'body' => $validated['body'], 'direction' => 'out', 'replied_to_id' => $message, 'created_at' => now(), 'updated_at' => now()]);
@@ -208,7 +213,8 @@ class ActionController extends Controller
         $validated = $request->validate(['class_id' => ['required', 'integer', 'exists:classes,id'], 'week' => ['nullable', 'date']]);
         $tenant = $context->current();
         abort_unless(in_array((int) $validated['class_id'], $this->assignedClassIds($request, $tenant), true), 403);
-        $rows = DB::table('attendances')->join('students', 'students.id', '=', 'attendances.student_id')->where('attendances.tenant_id', $tenant->id)->where('attendances.class_id', $validated['class_id'])->orderBy('attendances.date')->get(['students.name', 'attendances.date', 'attendances.status']);
+        $rows = DB::table('attendances')->join('students', 'students.id', '=', 'attendances.student_id')->where('attendances.tenant_id', $tenant->id)->where('attendances.class_id', $validated['class_id'])
+            ->when($request->user()->branch_id !== null, fn ($query) => $query->where('students.branch_id', $request->user()->branch_id))->orderBy('attendances.date')->get(['students.name', 'attendances.date', 'attendances.status']);
         return response()->streamDownload(function () use ($rows): void {
             $output = fopen('php://output', 'w');
             fputcsv($output, ['Student', 'Date', 'Status']);
@@ -237,6 +243,7 @@ class ActionController extends Controller
             ->where('results.tenant_id', $tenant->id)
             ->where('results.exam_id', $validated['exam_id'])
             ->where('students.class_id', $validated['class_id'])
+            ->when($request->user()->branch_id !== null, fn ($query) => $query->where('students.branch_id', $request->user()->branch_id))
             ->orderBy('students.name')
             ->get(['students.name', 'subjects.name as subject', 'results.marks_obtained']);
 

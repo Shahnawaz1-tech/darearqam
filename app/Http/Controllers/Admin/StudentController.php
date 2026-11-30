@@ -11,6 +11,7 @@ use App\Models\Student;
 use App\Models\StudentActivityLog;
 use App\Models\StudentEnrollment;
 use App\Models\StudentStatusHistory;
+use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -41,9 +42,11 @@ class StudentController extends Controller
             'trashed' => ['nullable', Rule::in(['0', '1'])],
         ]);
 
-        $studentQuery = ($filters['trashed'] ?? '0') === '1'
-            ? Student::withTrashed()
-            : Student::query();
+        $studentQuery = app(StudentAccess::class)->scope(
+            Student::query(),
+            $request->user(),
+            ($filters['trashed'] ?? '0') === '1',
+        );
         $studentQuery
             ->with('class:id,name');
 
@@ -120,10 +123,11 @@ class StudentController extends Controller
             ]);
 
         $classes = MadrasaClass::query()
+            ->whereHas('students', fn ($query) => app(StudentAccess::class)->scope($query, $request->user()))
             ->select(['id', 'name', 'is_active'])
-            ->withCount('students')
+            ->withCount(['students' => fn ($query) => app(StudentAccess::class)->scope($query, $request->user())])
             ->withCount([
-                'students as active_students_count' => fn ($query) => $query->where('status', 'active'),
+                'students as active_students_count' => fn ($query) => app(StudentAccess::class)->scope($query, $request->user())->where('status', 'active'),
             ])
             ->orderBy('name')
             ->get()
@@ -141,8 +145,8 @@ class StudentController extends Controller
             'classes' => $classes,
             'canManageStudents' => Gate::allows('create', Student::class),
             'overview' => [
-                'total_students' => Student::count(),
-                'active_students' => Student::where('status', 'active')->count(),
+                'total_students' => app(StudentAccess::class)->scope(Student::query(), $request->user())->count(),
+                'active_students' => app(StudentAccess::class)->scope(Student::query(), $request->user())->where('status', 'active')->count(),
             ],
             'filters' => [
                 'search' => $filters['search'] ?? '',
@@ -173,6 +177,9 @@ class StudentController extends Controller
             $photoPath = $photo?->store("tenants/{$tenant->id}/students/photos", 'public');
             $student = Student::create([
                 ...$validated,
+                'branch_id' => $request->user()->isBranchAdmin()
+                    ? app(StudentAccess::class)->authorizedBranchId($request->user())
+                    : ($validated['branch_id'] ?? null),
                 'admission_number' => $generator->handle($tenant, $validated['academic_year'] ?? $validated['session'] ?? null),
                 'photo' => $photoPath,
                 'created_by' => $request->user()->id,
@@ -215,6 +222,9 @@ class StudentController extends Controller
     {
         Gate::authorize('update', $student);
         $validated = $request->validated();
+        if ($request->user()->isBranchAdmin()) {
+            $validated['branch_id'] = app(StudentAccess::class)->authorizedBranchId($request->user());
+        }
         $oldStatus = $student->status;
         $oldPhoto = $student->photo;
         $photo = $request->file('photo');

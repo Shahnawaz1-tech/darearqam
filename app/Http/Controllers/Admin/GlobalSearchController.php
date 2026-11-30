@@ -7,6 +7,7 @@ use App\Models\Fee;
 use App\Models\MadrasaClass;
 use App\Models\Notice;
 use App\Models\Student;
+use App\Support\StudentAccess;
 use App\Models\User;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
@@ -123,7 +124,7 @@ class GlobalSearchController extends Controller
 
         // 1. Students Search
         if ($category === 'all' || $category === 'students') {
-            $results['students'] = Student::query()
+            $results['students'] = app(StudentAccess::class)->scope(Student::query(), request()->user())
                 ->with('class:id,name')
                 ->where(function ($query) use ($q) {
                     $query->where('name', 'like', "%{$q}%")

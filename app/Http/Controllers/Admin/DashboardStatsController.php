@@ -14,6 +14,7 @@ use App\Models\Branch;
 use App\Models\StudentSection;
 use App\Models\StudentFeePayment;
 use App\Models\User;
+use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -31,7 +32,7 @@ class DashboardStatsController extends Controller
         $thisMonth = $today->format('Y-m');
         $filters = $request->validate([
             'academic_year' => ['nullable', 'string', 'max:20'],
-            'branch_id' => ['nullable', 'integer'],
+            'branch_id' => ['nullable', 'integer', \Illuminate\Validation\Rule::exists('branches', 'id')->where('tenant_id', $tenant->id)],
             'class_id' => ['nullable', 'integer'],
             'section_id' => ['nullable', 'integer'],
             'date_from' => ['nullable', 'date'],
@@ -40,6 +41,7 @@ class DashboardStatsController extends Controller
 
         // ── Members ──────────────────────────────────────────────────────
         $members = $tenant->users()
+            ->when($request->user()->isBranchAdmin(), fn ($query) => $query->where('users.branch_id', app(StudentAccess::class)->authorizedBranchId($request->user()) ?? 0))
             ->get(['users.id', 'users.name', 'users.email'])
             ->map(fn (User $u) => [
                 'id' => $u->id,
@@ -49,9 +51,9 @@ class DashboardStatsController extends Controller
             ])->values();
 
         // ── Students ─────────────────────────────────────────────────────
-        $studentQuery = Student::query()
+        $studentQuery = app(StudentAccess::class)->scope(Student::query(), $request->user())
             ->when(isset($filters['academic_year']), fn ($q) => $q->where('academic_year', $filters['academic_year']))
-            ->when(isset($filters['branch_id']), fn ($q) => $q->where('branch_id', $filters['branch_id']))
+            ->when(isset($filters['branch_id']) && $request->user()->isMadrasaAdmin(), fn ($q) => $q->where('branch_id', $filters['branch_id']))
             ->when(isset($filters['class_id']), fn ($q) => $q->where('class_id', $filters['class_id']))
             ->when(isset($filters['section_id']), fn ($q) => $q->where('section_id', $filters['section_id']))
             ->when(isset($filters['date_from']), fn ($q) => $q->whereDate('admission_date', '>=', $filters['date_from']))
@@ -63,7 +65,8 @@ class DashboardStatsController extends Controller
 
         // ── Classes ──────────────────────────────────────────────────────
         $classes = MadrasaClass::active()
-            ->withCount(['students' => fn ($q) => $q->where('status', 'active')])
+            ->whereHas('students', fn ($q) => app(StudentAccess::class)->scope($q, $request->user()))
+            ->withCount(['students' => fn ($q) => app(StudentAccess::class)->scope($q, $request->user())->where('status', 'active')])
             ->get(['id', 'name', 'type', 'session'])
             ->map(fn ($c) => [
                 'id' => $c->id,
@@ -75,6 +78,7 @@ class DashboardStatsController extends Controller
 
         // ── Attendance today ─────────────────────────────────────────────
         $todayAttendance = Attendance::whereDate('date', $today)
+            ->whereHas('student', fn ($q) => app(StudentAccess::class)->scope($q, $request->user()))
             ->when(isset($filters['class_id']), fn ($q) => $q->where('class_id', $filters['class_id']))
             ->selectRaw('status, count(*) as cnt')
             ->groupBy('status')
@@ -86,11 +90,14 @@ class DashboardStatsController extends Controller
 
         // ── Fees this month ──────────────────────────────────────────────
         $feeSummary = Fee::where('month', $thisMonth)
+            ->whereHas('student', fn ($q) => app(StudentAccess::class)->scope($q, $request->user()))
             ->selectRaw('SUM(amount) as total, SUM(paid_amount) as collected, SUM(amount - paid_amount) as pending')
             ->first();
 
         // Overdue (past due, still pending)
-        $overdueCount = Fee::overdue()->count();
+        $overdueCount = Fee::overdue()
+            ->whereHas('student', fn ($q) => app(StudentAccess::class)->scope($q, $request->user()))
+            ->count();
 
         // ── Recent notices ───────────────────────────────────────────────
         $notices = Notice::published()
@@ -107,6 +114,7 @@ class DashboardStatsController extends Controller
         $absentStudents = Attendance::with(['student:id,name,roll_number', 'class:id,name'])
             ->whereDate('date', $today)
             ->where('status', 'absent')
+            ->whereHas('student', fn ($q) => app(StudentAccess::class)->scope($q, $request->user()))
             ->when(isset($filters['class_id']), fn ($q) => $q->where('class_id', $filters['class_id']))
             ->limit(20)
             ->get()
@@ -119,6 +127,7 @@ class DashboardStatsController extends Controller
 
         $upcomingExams = Exam::whereDate('exam_date', '>=', $today)
             ->where('is_published', true)
+            ->whereIn('class_id', (clone $studentQuery)->select('class_id')->whereNotNull('class_id'))
             ->when(isset($filters['class_id']), fn ($q) => $q->where('class_id', $filters['class_id']))
             ->orderBy('exam_date')
             ->limit(10)
@@ -130,6 +139,7 @@ class DashboardStatsController extends Controller
             ])->values();
 
         $recentPayments = StudentFeePayment::with('student:id,name,roll_number')
+            ->whereHas('student', fn ($q) => app(StudentAccess::class)->scope($q, $request->user()))
             ->latest('paid_at')
             ->limit(10)
             ->get()
@@ -158,7 +168,7 @@ class DashboardStatsController extends Controller
             ])->values()->all();
 
         // ── Recent Activities ────────────────────────────────────────────
-        $activities = Student::latest('created_at')
+        $activities = app(StudentAccess::class)->scope(Student::query(), $request->user())->latest('created_at')
             ->limit(5)
             ->get()
             ->map(fn (Student $student): array => [
@@ -174,7 +184,8 @@ class DashboardStatsController extends Controller
         $trend = collect(range(6, 0))
             ->map(function (int $daysAgo) use ($tenant): array {
                 $day = Carbon::today()->subDays($daysAgo);
-                $records = Attendance::whereDate('date', $day);
+                $records = Attendance::whereDate('date', $day)
+                    ->whereHas('student', fn ($q) => app(StudentAccess::class)->scope($q, request()->user()));
                 $total = (clone $records)->count();
                 $present = (clone $records)->whereIn('status', ['present', 'late'])->count();
 
@@ -199,10 +210,10 @@ class DashboardStatsController extends Controller
                 'totalClasses' => $classes->count(),
                 'totalTeachers' => $tenant->users()->wherePivotIn('role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])->count(),
                 'totalSections' => \Illuminate\Support\Facades\Schema::hasTable('student_sections')
-                    ? \App\Models\StudentSection::count()
+                    ? \App\Models\StudentSection::query()->when($request->user()->isBranchAdmin(), fn ($q) => $q->where('branch_id', app(StudentAccess::class)->authorizedBranchId($request->user()) ?? 0))->count()
                     : 0,
                 'totalBranches' => \Illuminate\Support\Facades\Schema::hasTable('branches')
-                    ? Branch::where('madrasa_id', $tenant->id)->count()
+                    ? Branch::where('tenant_id', $tenant->id)->when($request->user()->isBranchAdmin(), fn ($q) => $q->whereKey(app(StudentAccess::class)->authorizedBranchId($request->user()) ?? 0))->count()
                     : 0,
                 'studentGrowth' => 0,
                 'activeGrowth' => $totalStudents > 0 ? round(($activeStudents / $totalStudents) * 100, 1) : 0,
