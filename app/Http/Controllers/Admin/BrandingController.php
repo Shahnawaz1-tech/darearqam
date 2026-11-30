@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 
 namespace App\Http\Controllers\Admin;
 
@@ -8,6 +8,7 @@ use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -17,6 +18,8 @@ class BrandingController extends Controller
 {
     public function edit(TenantContext $tenantContext): Response
     {
+        Gate::authorize('update', Tenant::class);
+
         $tenant = $tenantContext->current();
         abort_unless($tenant !== null, 403);
 
@@ -28,6 +31,8 @@ class BrandingController extends Controller
 
     public function updateLogo(Request $request, TenantContext $tenantContext): RedirectResponse
     {
+        Gate::authorize('update', Tenant::class);
+
         $tenant = $tenantContext->current();
         abort_unless($tenant !== null, 403);
 
@@ -59,6 +64,8 @@ class BrandingController extends Controller
 
     public function removeLogo(TenantContext $tenantContext): RedirectResponse
     {
+        Gate::authorize('update', Tenant::class);
+
         $tenant = $tenantContext->current();
         abort_unless($tenant !== null, 403);
 

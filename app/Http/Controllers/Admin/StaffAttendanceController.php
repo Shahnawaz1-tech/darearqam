@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 
 namespace App\Http\Controllers\Admin;
 
@@ -10,12 +10,15 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 class StaffAttendanceController extends Controller
 {
     public function store(Request $request): RedirectResponse
     {
+        Gate::authorize('create', StaffAttendance::class);
+
         $tenant = app(TenantContext::class)->current();
         abort_unless($tenant instanceof Tenant, 403);
 
@@ -73,6 +76,8 @@ class StaffAttendanceController extends Controller
 
     public function destroy(StaffAttendance $staffAttendance): RedirectResponse
     {
+        Gate::authorize('delete', $staffAttendance);
+
         $staffAttendance->delete();
 
         return back()->with('success', 'Staff attendance record deleted.');

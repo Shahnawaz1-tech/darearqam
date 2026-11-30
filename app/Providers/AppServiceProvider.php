@@ -47,6 +47,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(\App\Models\Notice::class, \App\Policies\NoticePolicy::class);
         Gate::policy(\App\Models\Branch::class, \App\Policies\BranchPolicy::class);
         Gate::policy(\App\Models\StaffAttendance::class, \App\Policies\StaffAttendancePolicy::class);
+        Gate::policy(\App\Models\Tenant::class, \App\Policies\TenantPolicy::class);
     }
 
     /**

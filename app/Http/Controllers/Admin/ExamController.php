@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 
 namespace App\Http\Controllers\Admin;
 
@@ -23,6 +23,8 @@ class ExamController extends Controller
 {
     public function store(Request $request): RedirectResponse
     {
+        Gate::authorize('create', Exam::class);
+
         $tenant = app(TenantContext::class)->current();
         abort_unless($tenant !== null, 403);
 
@@ -86,6 +88,8 @@ class ExamController extends Controller
 
     public function publish(Exam $exam): RedirectResponse
     {
+        Gate::authorize('publish', $exam);
+
         $tenant = app(TenantContext::class)->current();
         abort_unless($tenant !== null, 403);
         abort_unless((int) $exam->tenant_id === (int) $tenant->id, 404);

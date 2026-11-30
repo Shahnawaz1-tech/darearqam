@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 
 namespace App\Http\Controllers\Admin;
 
@@ -10,6 +10,7 @@ use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -18,6 +19,8 @@ class StaffController extends Controller
 {
     public function index(TenantContext $context): Response
     {
+        Gate::authorize('viewAny', User::class);
+
         $tenant = $context->current();
         abort_unless($tenant instanceof Tenant, 403);
 
@@ -59,6 +62,8 @@ class StaffController extends Controller
 
     public function store(Request $request, TenantContext $context): RedirectResponse
     {
+        Gate::authorize('create', User::class);
+
         $tenant = $context->current();
         abort_unless($tenant instanceof Tenant, 403);
 
@@ -85,6 +90,8 @@ class StaffController extends Controller
 
     public function update(Request $request, TenantContext $context, User $staff): RedirectResponse
     {
+        Gate::authorize('update', $staff);
+
         $tenant = $context->current();
         abort_unless($tenant instanceof Tenant, 403);
         abort_unless($tenant->users()->whereKey($staff->id)->exists(), 403);
@@ -106,6 +113,8 @@ class StaffController extends Controller
 
     public function destroy(TenantContext $context, User $staff): RedirectResponse
     {
+        Gate::authorize('delete', $staff);
+
         $tenant = $context->current();
         abort_unless($tenant instanceof Tenant, 403);
         abort_unless($tenant->users()->whereKey($staff->id)->exists(), 403);

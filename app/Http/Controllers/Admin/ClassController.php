@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 
 namespace App\Http\Controllers\Admin;
 
@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\MadrasaClass;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -13,6 +14,8 @@ class ClassController extends Controller
 {
     public function index(): Response
     {
+        Gate::authorize('viewAny', MadrasaClass::class);
+
         $classes = MadrasaClass::withCount(['students' => fn ($q) => $q->where('status', 'active')])
             ->latest()
             ->get()
@@ -30,6 +33,8 @@ class ClassController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        Gate::authorize('create', MadrasaClass::class);
+
         $validated = $request->validate([
             'name'      => ['required', 'string', 'max:100'],
             'type'      => ['required', 'in:hifz,nazra,dars_e_nizami,tajweed,arabic,modern,general'],
@@ -43,6 +48,8 @@ class ClassController extends Controller
 
     public function update(Request $request, MadrasaClass $class): RedirectResponse
     {
+        Gate::authorize('update', $class);
+
         $validated = $request->validate([
             'name'      => ['required', 'string', 'max:100'],
             'type'      => ['required', 'in:hifz,nazra,dars_e_nizami,tajweed,arabic,modern,general'],
@@ -56,6 +63,8 @@ class ClassController extends Controller
 
     public function destroy(MadrasaClass $class): RedirectResponse
     {
+        Gate::authorize('delete', $class);
+
         $class->delete();
         return back()->with('success', 'Class deleted.');
     }

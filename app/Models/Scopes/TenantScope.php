@@ -1,25 +1,25 @@
-<?php
+﻿<?php
 
 namespace App\Models\Scopes;
 
-use App\Models\TenantOwnedModel;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Scope;
 
-/**
- * @implements Scope<TenantOwnedModel>
- */
 class TenantScope implements Scope
 {
     /**
-     * @param  Builder<covariant TenantOwnedModel>  $builder
+     * Apply the scope to a given Eloquent query builder.
      */
     public function apply(Builder $builder, Model $model): void
     {
-        $tenantId = app(TenantContext::class)->current()?->getKey() ?? 0;
+        $tenant = app(TenantContext::class)->current();
 
-        $builder->where($model->qualifyColumn('tenant_id'), $tenantId);
+        if ($tenant === null) {
+            return;
+        }
+
+        $builder->where($model->getTable() . '.tenant_id', $tenant->getKey());
     }
 }
