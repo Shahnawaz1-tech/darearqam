@@ -216,34 +216,34 @@ export function AdminHeaderNotifications() {
     const renderCategoryIcon = (category: string, type: string) => {
         if (category === 'fees' || type.includes('fee')) {
             return (
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-950/70 dark:text-amber-400">
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-warning-soft text-warning-ink">
                     <Wallet className="size-4.5" />
                 </div>
             );
         }
         if (category === 'attendance') {
             return (
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-teal-100 text-teal-600 dark:bg-teal-950/70 dark:text-teal-400">
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-success-soft text-success-ink">
                     <CalendarCheck className="size-4.5" />
                 </div>
             );
         }
         if (category === 'notices' || type.includes('notice')) {
             return (
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-violet-600 dark:bg-violet-950/70 dark:text-violet-400">
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-iris-soft text-iris-ink">
                     <Bell className="size-4.5" />
                 </div>
             );
         }
         if (type.includes('student')) {
             return (
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600 dark:bg-emerald-950/70 dark:text-emerald-400">
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-success-soft text-success-ink">
                     <GraduationCap className="size-4.5" />
                 </div>
             );
         }
         return (
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-600 dark:bg-indigo-950/70 dark:text-indigo-400">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-iris-soft text-iris-ink">
                 <Sparkles className="size-4.5" />
             </div>
         );
@@ -254,13 +254,13 @@ export function AdminHeaderNotifications() {
             <DropdownMenuTrigger asChild>
                 <button
                     type="button"
-                    className="relative flex size-9.5 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-2xs transition-all duration-200 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5b4bf7]/30"
+                    className="relative flex size-9.5 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground-tertiary shadow-2xs transition-all duration-200 hover:border-border-strong hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-iris/30"
                     aria-label={`Notifications (${unreadCount} unread)`}
                 >
                     <Bell className="size-4.5 transition-transform group-hover:rotate-12" />
 
                     {unreadCount > 0 && (
-                        <span className="absolute -top-1 -right-1 flex size-4.5 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold text-white shadow-2xs ring-2 ring-white">
+                        <span className="absolute -top-1 -right-1 flex size-4.5 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold text-white shadow-2xs ring-2 ring-card">
                             {unreadCount > 9 ? '9+' : unreadCount}
                         </span>
                     )}
@@ -269,12 +269,12 @@ export function AdminHeaderNotifications() {
 
             <DropdownMenuContent
                 align="end"
-                className="w-84 sm:w-96 overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-0 shadow-2xl backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900"
+                className="w-84 sm:w-96 overflow-hidden rounded-2xl border border-border/90 bg-card p-0 shadow-2xl backdrop-blur-xl"
             >
                 {/* Header Bar */}
-                <div className="flex items-center justify-between border-b border-slate-100 bg-gradient-to-r from-violet-50/80 via-white to-purple-50/80 px-4 py-3 dark:border-slate-800 dark:from-slate-900 dark:via-slate-900 dark:to-slate-950">
+                <div className="flex items-center justify-between border-b border-border-subtle bg-gradient-to-r from-iris-soft/80 via-card to-iris-soft/80 px-4 py-3">
                     <div className="flex items-center gap-2">
-                        <h3 className="text-sm font-bold tracking-tight text-slate-900 dark:text-white">
+                        <h3 className="text-sm font-bold tracking-tight text-foreground">
                             Notifications
                         </h3>
                         {unreadCount > 0 ? (
@@ -282,7 +282,7 @@ export function AdminHeaderNotifications() {
                                 {unreadCount} new
                             </Badge>
                         ) : (
-                            <span className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                            <span className="flex items-center gap-1.5 text-[11px] font-medium text-success-ink">
                                 <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
                                 Live synced
                             </span>
@@ -294,18 +294,18 @@ export function AdminHeaderNotifications() {
                             type="button"
                             onClick={() => fetchNotifications(false)}
                             disabled={isRefreshing}
-                            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200/60 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800"
+                            className="rounded-lg p-1.5 text-muted-foreground hover:bg-subtle-strong/60 hover:text-foreground"
                             title="Refresh notifications"
                         >
                             <RotateCw
-                                className={`size-3.5 ${isRefreshing ? 'animate-spin text-violet-600' : ''}`}
+                                className={`size-3.5 ${isRefreshing ? 'animate-spin text-iris-ink' : ''}`}
                             />
                         </button>
                         {unreadCount > 0 && (
                             <button
                                 type="button"
                                 onClick={handleMarkAllAsRead}
-                                className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-violet-600 hover:bg-violet-100/60 transition-colors dark:text-violet-400 dark:hover:bg-violet-950/60"
+                                className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-iris-ink hover:bg-iris-soft/60 transition-colors"
                             >
                                 <CheckCheck className="size-3.5" />
                                 <span>Mark read</span>
@@ -315,14 +315,14 @@ export function AdminHeaderNotifications() {
                 </div>
 
                 {/* Filter Tabs */}
-                <div className="flex items-center gap-1 border-b border-slate-100 bg-slate-50/60 px-3 py-1.5 dark:border-slate-800 dark:bg-slate-950/40">
+                <div className="flex items-center gap-1 border-b border-border-subtle bg-muted/60 px-3 py-1.5">
                     <button
                         type="button"
                         onClick={() => setFilter('all')}
                         className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
                             filter === 'all'
-                                ? 'bg-white text-violet-700 shadow-xs dark:bg-slate-800 dark:text-violet-300'
-                                : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                                ? 'bg-card text-iris-ink shadow-xs'
+                                : 'text-muted-foreground hover:text-foreground'
                         }`}
                     >
                         All ({notifications.length})
@@ -332,8 +332,8 @@ export function AdminHeaderNotifications() {
                         onClick={() => setFilter('unread')}
                         className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
                             filter === 'unread'
-                                ? 'bg-white text-violet-700 shadow-xs dark:bg-slate-800 dark:text-violet-300'
-                                : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                                ? 'bg-card text-iris-ink shadow-xs'
+                                : 'text-muted-foreground hover:text-foreground'
                         }`}
                     >
                         Unread ({unreadCount})
@@ -343,8 +343,8 @@ export function AdminHeaderNotifications() {
                         onClick={() => setFilter('alerts')}
                         className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
                             filter === 'alerts'
-                                ? 'bg-white text-violet-700 shadow-xs dark:bg-slate-800 dark:text-violet-300'
-                                : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                                ? 'bg-card text-iris-ink shadow-xs'
+                                : 'text-muted-foreground hover:text-foreground'
                         }`}
                     >
                         Urgent Alerts
@@ -352,16 +352,16 @@ export function AdminHeaderNotifications() {
                 </div>
 
                 {/* Notification List */}
-                <div className="max-h-[380px] overflow-y-auto divide-y divide-slate-100/80 dark:divide-slate-800/80">
+                <div className="max-h-[380px] overflow-y-auto divide-y divide-border-subtle/80">
                     {filteredNotifications.length === 0 ? (
                         <div className="flex flex-col items-center justify-center py-10 px-4 text-center">
-                            <div className="flex size-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400">
+                            <div className="flex size-12 items-center justify-center rounded-2xl bg-success-soft text-success-ink">
                                 <Check className="size-6" />
                             </div>
-                            <h4 className="mt-3 text-sm font-semibold text-slate-800 dark:text-slate-200">
+                            <h4 className="mt-3 text-sm font-semibold text-foreground">
                                 All caught up!
                             </h4>
-                            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                            <p className="mt-1 text-xs text-muted-foreground">
                                 {filter === 'unread'
                                     ? 'No unread notifications at the moment.'
                                     : 'No notifications found in this category.'}
@@ -374,8 +374,8 @@ export function AdminHeaderNotifications() {
                                 onClick={() => handleNotificationClick(item)}
                                 className={`group relative flex cursor-pointer items-start gap-3 p-3.5 transition-colors ${
                                     !item.is_read
-                                        ? 'bg-violet-50/50 hover:bg-violet-100/50 dark:bg-violet-950/20 dark:hover:bg-violet-950/35'
-                                        : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                                        ? 'bg-iris-soft/50 hover:bg-iris-soft/50'
+                                        : 'hover:bg-muted'
                                 }`}
                             >
                                 {renderCategoryIcon(item.category, item.type)}
@@ -385,23 +385,23 @@ export function AdminHeaderNotifications() {
                                         <p
                                             className={`text-xs font-semibold truncate ${
                                                 !item.is_read
-                                                    ? 'text-slate-900 dark:text-white'
-                                                    : 'text-slate-700 dark:text-slate-300'
+                                                    ? 'text-foreground'
+                                                    : 'text-foreground-secondary'
                                             }`}
                                         >
                                             {item.title}
                                         </p>
-                                        <span className="shrink-0 text-[10px] text-slate-400 dark:text-slate-500">
+                                        <span className="shrink-0 text-[10px] text-foreground-faint">
                                             {item.created_at}
                                         </span>
                                     </div>
 
-                                    <p className="mt-0.5 line-clamp-2 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                                    <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground leading-relaxed">
                                         {item.message}
                                     </p>
 
                                     <div className="mt-2 flex items-center justify-between">
-                                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-violet-600 hover:text-violet-700 dark:text-violet-400">
+                                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-iris-ink hover:text-iris-ink">
                                             {item.action_label}
                                             <ChevronRight className="size-3" />
                                         </span>
@@ -411,7 +411,7 @@ export function AdminHeaderNotifications() {
                                                 <button
                                                     type="button"
                                                     onClick={(e) => handleMarkAsRead(e, item.id)}
-                                                    className="rounded p-1 text-slate-400 hover:bg-slate-200/80 hover:text-slate-700 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+                                                    className="rounded p-1 text-foreground-faint hover:bg-subtle-strong/80 hover:text-foreground-secondary"
                                                     title="Mark as read"
                                                 >
                                                     <Check className="size-3.5" />
@@ -420,7 +420,7 @@ export function AdminHeaderNotifications() {
                                             <button
                                                 type="button"
                                                 onClick={(e) => handleDelete(e, item.id)}
-                                                className="rounded p-1 text-slate-400 hover:bg-rose-100 hover:text-rose-600 dark:hover:bg-rose-950 dark:hover:text-rose-400"
+                                                className="rounded p-1 text-foreground-faint hover:bg-danger-soft hover:text-danger-ink"
                                                 title="Dismiss notification"
                                             >
                                                 <Trash2 className="size-3.5" />
@@ -430,7 +430,7 @@ export function AdminHeaderNotifications() {
                                 </div>
 
                                 {!item.is_read && (
-                                    <span className="absolute top-4 right-3 size-2 rounded-full bg-violet-600 ring-2 ring-white dark:ring-slate-900" />
+                                    <span className="absolute top-4 right-3 size-2 rounded-full bg-violet-600 ring-2 ring-card" />
                                 )}
                             </div>
                         ))
@@ -438,14 +438,14 @@ export function AdminHeaderNotifications() {
                 </div>
 
                 {/* Footer Bar */}
-                <div className="border-t border-slate-100 bg-slate-50/80 px-4 py-2 text-center dark:border-slate-800 dark:bg-slate-950/60">
+                <div className="border-t border-border-subtle bg-muted/80 px-4 py-2 text-center">
                     <button
                         type="button"
                         onClick={() => {
                             setIsOpen(false);
                             router.visit('/admin/notices');
                         }}
-                        className="text-xs font-semibold text-violet-600 hover:text-violet-700 hover:underline dark:text-violet-400"
+                        className="text-xs font-semibold text-iris-ink hover:text-iris-ink hover:underline"
                     >
                         View all madrasa announcements & notices →
                     </button>

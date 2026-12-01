@@ -10,6 +10,18 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * ─────────────────────────────────────────────────────────────────
+ *  THEME TOKENS
+ *
+ *  Every colour used by the app shell / admin dashboard resolves to
+ *  one of the CSS variables declared in `:root` (light) and `.dark`.
+ *  Components must use the semantic utilities generated below
+ *  (bg-card, bg-page, text-foreground, border-border, bg-success-soft,
+ *  text-brand-ink …) instead of raw palette / hex colours, so that
+ *  both themes stay in sync from this single file.
+ * ─────────────────────────────────────────────────────────────────
+ */
 @theme {
     --font-sans:
         'Inter', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif,
@@ -23,8 +35,17 @@
     --radius-md: calc(var(--radius) - 2px);
     --radius-sm: calc(var(--radius) - 4px);
 
+    /* Surfaces */
     --color-background: var(--background);
     --color-foreground: var(--foreground);
+    --color-page: var(--page-bg);
+    --color-subtle: var(--subtle);
+    --color-subtle-strong: var(--subtle-strong);
+
+    /* Text hierarchy */
+    --color-foreground-secondary: var(--foreground-secondary);
+    --color-foreground-tertiary: var(--foreground-tertiary);
+    --color-foreground-faint: var(--foreground-faint);
 
     --color-card: var(--card);
     --color-card-foreground: var(--card-foreground);
@@ -47,9 +68,37 @@
     --color-destructive: var(--destructive);
     --color-destructive-foreground: var(--destructive-foreground);
 
+    /* Lines */
     --color-border: var(--border);
+    --color-border-subtle: var(--border-subtle);
+    --color-border-strong: var(--border-strong);
     --color-input: var(--input);
     --color-ring: var(--ring);
+
+    /* Brand (madrasa green) + secondary accent (iris / indigo) */
+    --color-brand: var(--brand-solid);
+    --color-brand-hover: var(--brand-solid-hover);
+    --color-brand-ink: var(--brand-ink);
+    --color-brand-foreground: var(--brand-solid-foreground);
+    --color-iris: var(--iris);
+    --color-iris-hover: var(--iris-hover);
+    --color-iris-ink: var(--iris-ink);
+    --color-iris-soft: var(--iris-soft);
+    --color-iris-border: var(--iris-border);
+
+    /* Status tones: soft background, border/ring, readable text */
+    --color-success-soft: var(--success-soft);
+    --color-success-border: var(--success-border);
+    --color-success-ink: var(--success-ink);
+    --color-danger-soft: var(--danger-soft);
+    --color-danger-border: var(--danger-border);
+    --color-danger-ink: var(--danger-ink);
+    --color-warning-soft: var(--warning-soft);
+    --color-warning-border: var(--warning-border);
+    --color-warning-ink: var(--warning-ink);
+    --color-info-soft: var(--info-soft);
+    --color-info-border: var(--info-border);
+    --color-info-ink: var(--info-ink);
 
     --color-chart-1: var(--chart-1);
     --color-chart-2: var(--chart-2);
@@ -67,7 +116,9 @@
     --color-sidebar-ring: var(--sidebar-ring);
 }
 
+/* ── Light theme (default) ─────────────────────────────────────── */
 :root {
+    /* Student / teacher portal tokens (consumed via var(--…) directly) */
     --brand: #6b3fe0;
     --brand-soft: #efe9fd;
     --ok: #1fae6b;
@@ -79,41 +130,77 @@
     --student-border: #e8e8f0;
     --student-radius: 12px;
     --student-shadow: 0 2px 8px rgb(25 29 55 / 4%);
-    --brand: #6b3fe0;
-    --brand-soft: #efe9fd;
-    --ok: #1fae6b;
-    --warn: #f5b82e;
-    --danger: #e5484d;
-    --info: #20b6c9;
-    --page: #f4f5fa;
     --card-border: #e8e8f0;
     --card-radius: 12px;
     --subtle-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
+
+    /* Surfaces */
+    --page-bg: #f5f7fc;
+    --background: #ffffff;
+    --card: #ffffff;
+    --card-foreground: #0f172a;
+    --popover: #ffffff;
+    --popover-foreground: #0f172a;
+    --muted: #f8fafc;
+    --subtle: #f1f5f9;
+    --subtle-strong: #e2e8f0;
+
+    /* Text */
+    --foreground: #0f172a;
+    --foreground-secondary: #334155;
+    --foreground-tertiary: #475569;
+    --muted-foreground: #64748b;
+    --foreground-faint: #6b7789; /* 4.5:1 on white (WCAG AA) */
+
+    /* Lines */
+    --border: #e2e8f0;
+    --border-subtle: #f1f5f9;
+    --border-strong: #cbd5e1;
+    --input: #e2e8f0;
+    --ring: oklch(0.65 0.12 163.2);
+
+    /* Brand */
+    --brand-solid: #1d5140;
+    --brand-solid-hover: #173f34;
+    --brand-solid-foreground: #ffffff;
+    --brand-ink: #1d5140;
+    --iris: #5b4bf7;
+    --iris-hover: #4d3ce5;
+    --iris-ink: #5b4bf7;
+    --iris-soft: #f5f3ff;
+    --iris-border: #ddd6fe;
+
+    /* Status tones */
+    --success-soft: #ecfdf5;
+    --success-border: #a7f3d0;
+    --success-ink: #047857;
+    --danger-soft: #fff1f2;
+    --danger-border: #fecdd3;
+    --danger-ink: #be123c;
+    --warning-soft: #fffbeb;
+    --warning-border: #fde68a;
+    --warning-ink: #b45309;
+    --info-soft: #eff6ff;
+    --info-border: #bfdbfe;
+    --info-ink: #1d4ed8;
+
+    /* shadcn/ui semantic tokens */
     --primary: oklch(0.448 0.119 163.225);
     --primary-foreground: oklch(0.985 0.015 163.2);
     --secondary: oklch(0.965 0.012 163.2);
     --secondary-foreground: oklch(0.32 0.08 163.2);
-    --muted: oklch(0.975 0.006 247.9);
-    --muted-foreground: oklch(0.556 0 0);
     --accent: oklch(0.965 0.012 163.2);
     --accent-foreground: oklch(0.32 0.08 163.2);
     --destructive: oklch(0.577 0.245 27.325);
     --destructive-foreground: oklch(0.577 0.245 27.325);
-    --border: oklch(0.92 0.012 247.9);
-    --input: oklch(0.92 0.012 247.9);
-    --ring: oklch(0.65 0.12 163.2);
+
     --chart-1: oklch(0.646 0.222 41.116);
     --chart-2: oklch(0.6 0.118 184.704);
     --chart-3: oklch(0.398 0.07 227.392);
     --chart-4: oklch(0.828 0.189 84.429);
     --chart-5: oklch(0.769 0.188 70.08);
     --radius: 0.625rem;
+
     --sidebar: oklch(0.99 0.004 247.9);
     --sidebar-foreground: oklch(0.22 0.035 258.1);
     --sidebar-primary: oklch(0.448 0.119 163.225);
@@ -124,39 +211,82 @@
     --sidebar-ring: oklch(0.65 0.12 163.2);
 }
 
+/* ── Dark theme ────────────────────────────────────────────────── */
 .dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.145 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.145 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.985 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.396 0.141 25.723);
-    --destructive-foreground: oklch(0.637 0.237 25.331);
-    --border: oklch(0.269 0 0);
-    --input: oklch(0.269 0 0);
-    --ring: oklch(0.439 0 0);
+    /* Surfaces: page < card < muted < subtle (each step slightly lighter) */
+    --page-bg: #0b1120;
+    --background: #0b1120;
+    --card: #111827;
+    --card-foreground: #e7ecf4;
+    --popover: #151d2e;
+    --popover-foreground: #e7ecf4;
+    --muted: #162033;
+    --subtle: #1c2639;
+    --subtle-strong: #263248;
+
+    /* Text (all ≥ 4.5:1 on --card) */
+    --foreground: #e7ecf4;
+    --foreground-secondary: #cfd8e5;
+    --foreground-tertiary: #b2bdcd;
+    --muted-foreground: #94a3b8;
+    --foreground-faint: #7c8aa1;
+
+    /* Lines */
+    --border: #253047;
+    --border-subtle: #1c2536;
+    --border-strong: #34415a;
+    --input: #2c3850;
+    --ring: oklch(0.62 0.12 163.2);
+
+    /* Brand */
+    --brand-solid: #237055;
+    --brand-solid-hover: #2a8263;
+    --brand-solid-foreground: #ffffff;
+    --brand-ink: #6fd1a7;
+    --iris: #5b4bf7;
+    --iris-hover: #6d5ef8;
+    --iris-ink: #a99ffb;
+    --iris-soft: rgb(139 92 246 / 0.16);
+    --iris-border: rgb(139 92 246 / 0.34);
+
+    /* Status tones */
+    --success-soft: rgb(16 185 129 / 0.14);
+    --success-border: rgb(16 185 129 / 0.32);
+    --success-ink: #6ee7b7;
+    --danger-soft: rgb(244 63 94 / 0.14);
+    --danger-border: rgb(244 63 94 / 0.34);
+    --danger-ink: #fda4af;
+    --warning-soft: rgb(245 158 11 / 0.14);
+    --warning-border: rgb(245 158 11 / 0.32);
+    --warning-ink: #fcd34d;
+    --info-soft: rgb(59 130 246 / 0.15);
+    --info-border: rgb(59 130 246 / 0.34);
+    --info-ink: #93c5fd;
+
+    /* shadcn/ui semantic tokens */
+    --primary: oklch(0.56 0.12 163.2);
+    --primary-foreground: oklch(0.985 0.015 163.2);
+    --secondary: #1c2639;
+    --secondary-foreground: #e7ecf4;
+    --accent: #1c2639;
+    --accent-foreground: #e7ecf4;
+    --destructive: oklch(0.577 0.22 25.7);
+    --destructive-foreground: oklch(0.72 0.19 25.3);
+
     --chart-1: oklch(0.488 0.243 264.376);
     --chart-2: oklch(0.696 0.17 162.48);
     --chart-3: oklch(0.769 0.188 70.08);
     --chart-4: oklch(0.627 0.265 303.9);
     --chart-5: oklch(0.645 0.246 16.439);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.985 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(0.269 0 0);
-    --sidebar-ring: oklch(0.439 0 0);
+
+    --sidebar: #111827;
+    --sidebar-foreground: #e7ecf4;
+    --sidebar-primary: oklch(0.56 0.12 163.2);
+    --sidebar-primary-foreground: oklch(0.985 0.015 163.2);
+    --sidebar-accent: #1c2639;
+    --sidebar-accent-foreground: #e7ecf4;
+    --sidebar-border: #253047;
+    --sidebar-ring: oklch(0.62 0.12 163.2);
 }
 
 @layer base {
@@ -164,14 +294,49 @@
         @apply border-border outline-ring/50;
     }
 
+    html {
+        color-scheme: light;
+        scroll-behavior: smooth;
+    }
+
+    html.dark {
+        color-scheme: dark;
+    }
+
     body {
         @apply bg-background text-foreground;
         font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
     }
 
-    /* Smooth scrolling */
-    html {
-        scroll-behavior: smooth;
+    /* ── Form controls: one source of truth for both themes ── */
+    input,
+    textarea,
+    select {
+        color: inherit;
+    }
+
+    input::placeholder,
+    textarea::placeholder {
+        color: color-mix(in oklab, var(--foreground-faint) 80%, transparent);
+        opacity: 1;
+    }
+
+    /* Native <option> lists render outside the page; give them theme colours */
+    select option,
+    select optgroup {
+        background-color: var(--popover);
+        color: var(--popover-foreground);
+    }
+
+    /* Browser autofill otherwise paints a light-yellow box in dark mode */
+    input:-webkit-autofill,
+    input:-webkit-autofill:hover,
+    input:-webkit-autofill:focus,
+    textarea:-webkit-autofill,
+    select:-webkit-autofill {
+        -webkit-text-fill-color: var(--foreground);
+        box-shadow: 0 0 0 1000px var(--card) inset;
+        caret-color: var(--foreground);
     }
 }
 
@@ -199,10 +364,10 @@
         background: transparent;
     }
     .custom-scrollbar::-webkit-scrollbar-thumb {
-        background: #E7EAF2;
+        background: var(--border);
         border-radius: 9999px;
     }
     .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-        background: #cbd5e1;
+        background: var(--border-strong);
     }
 }

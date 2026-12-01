@@ -205,7 +205,7 @@ export default function Profile({
 
             <div className="space-y-8">
                 {/* ── Top Header Card ─────────────────────────────────────────── */}
-                <div className="relative overflow-hidden rounded-2xl border border-slate-200/90 bg-gradient-to-r from-violet-700 via-purple-700 to-indigo-800 p-6 text-white shadow-lg">
+                <div className="relative overflow-hidden rounded-2xl border border-border/90 bg-gradient-to-r from-violet-700 via-purple-700 to-indigo-800 p-6 text-white shadow-lg">
                     <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                         <div className="flex items-center gap-4">
                             <div className="relative">
@@ -262,17 +262,17 @@ export default function Profile({
                 {/* ── Main Edit Form Section ───────────────────────────────────── */}
                 <form onSubmit={handleSubmit} className="space-y-6">
                     {/* Avatar Upload Box */}
-                    <div className="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-xs">
-                        <h3 className="text-sm font-bold text-slate-900 mb-1">
+                    <div className="rounded-2xl border border-border/90 bg-card p-5 sm:p-6 shadow-xs">
+                        <h3 className="text-sm font-bold text-foreground mb-1">
                             Profile Photo
                         </h3>
-                        <p className="text-xs text-slate-500 mb-5">
+                        <p className="text-xs text-muted-foreground mb-5">
                             Upload a high-quality picture so students, teachers, and parents can easily recognize you.
                         </p>
 
                         <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
                             <div className="relative group">
-                                <Avatar className="size-24 rounded-2xl border-2 border-slate-200 shadow-sm overflow-hidden">
+                                <Avatar className="size-24 rounded-2xl border-2 border-border shadow-sm overflow-hidden">
                                     <AvatarImage
                                         src={avatarPreview ?? undefined}
                                         alt={user.name}
@@ -308,9 +308,9 @@ export default function Profile({
                                         variant="outline"
                                         size="sm"
                                         onClick={() => avatarInputRef.current?.click()}
-                                        className="rounded-xl border-slate-200 text-slate-700 hover:bg-slate-50 gap-1.5 text-xs font-semibold"
+                                        className="rounded-xl border-border text-foreground-secondary hover:bg-muted gap-1.5 text-xs font-semibold"
                                     >
-                                        <Upload className="size-3.5 text-[#5b4bf7]" />
+                                        <Upload className="size-3.5 text-iris-ink" />
                                         <span>Upload New Photo</span>
                                     </Button>
 
@@ -320,7 +320,7 @@ export default function Profile({
                                             variant="ghost"
                                             size="sm"
                                             onClick={handleRemoveAvatar}
-                                            className="rounded-xl text-rose-600 hover:bg-rose-50 hover:text-rose-700 gap-1.5 text-xs font-semibold"
+                                            className="rounded-xl text-danger-ink hover:bg-danger-soft hover:text-danger-ink gap-1.5 text-xs font-semibold"
                                         >
                                             <Trash2 className="size-3.5" />
                                             <span>Remove</span>
@@ -328,7 +328,7 @@ export default function Profile({
                                     )}
                                 </div>
 
-                                <div className="flex items-center gap-2 text-[11px] text-slate-400">
+                                <div className="flex items-center gap-2 text-[11px] text-foreground-faint">
                                     <Info className="size-3.5" />
                                     <span>Supports JPG, PNG or WebP · Maximum size 2MB</span>
                                 </div>
@@ -338,12 +338,12 @@ export default function Profile({
                     </div>
 
                     {/* Account Details Form Fields */}
-                    <div className="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-xs space-y-5">
-                        <div className="border-b border-slate-100 pb-3">
-                            <h3 className="text-sm font-bold text-slate-900">
+                    <div className="rounded-2xl border border-border/90 bg-card p-5 sm:p-6 shadow-xs space-y-5">
+                        <div className="border-b border-border-subtle pb-3">
+                            <h3 className="text-sm font-bold text-foreground">
                                 Personal Information
                             </h3>
-                            <p className="text-xs text-slate-500 mt-0.5">
+                            <p className="text-xs text-muted-foreground mt-0.5">
                                 Update your personal details and primary contact channels.
                             </p>
                         </div>
@@ -351,8 +351,8 @@ export default function Profile({
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             {/* Full Name */}
                             <div className="space-y-1.5">
-                                <Label htmlFor="name" className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                                    <User className="size-3.5 text-[#5b4bf7]" />
+                                <Label htmlFor="name" className="text-xs font-bold text-foreground-secondary flex items-center gap-1.5">
+                                    <User className="size-3.5 text-iris-ink" />
                                     <span>Full Name</span>
                                 </Label>
                                 <Input
@@ -361,15 +361,15 @@ export default function Profile({
                                     onChange={(e) => setData('name', e.target.value)}
                                     required
                                     placeholder="e.g. Qari Muhammad Arif"
-                                    className="h-10 rounded-xl border-slate-200 bg-slate-50/50 focus:bg-white text-xs"
+                                    className="h-10 rounded-xl border-border bg-muted/50 focus:bg-card text-xs"
                                 />
                                 <InputError message={errors.name} />
                             </div>
 
                             {/* Phone Number */}
                             <div className="space-y-1.5">
-                                <Label htmlFor="phone" className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                                    <Phone className="size-3.5 text-[#5b4bf7]" />
+                                <Label htmlFor="phone" className="text-xs font-bold text-foreground-secondary flex items-center gap-1.5">
+                                    <Phone className="size-3.5 text-iris-ink" />
                                     <span>Phone Number</span>
                                 </Label>
                                 <Input
@@ -378,7 +378,7 @@ export default function Profile({
                                     value={data.phone}
                                     onChange={(e) => setData('phone', e.target.value)}
                                     placeholder="e.g. +92 300 1234567"
-                                    className="h-10 rounded-xl border-slate-200 bg-slate-50/50 focus:bg-white text-xs"
+                                    className="h-10 rounded-xl border-border bg-muted/50 focus:bg-card text-xs"
                                 />
                                 <InputError message={errors.phone} />
                             </div>
@@ -387,17 +387,17 @@ export default function Profile({
                         {/* Email Address */}
                         <div className="space-y-1.5">
                             <div className="flex items-center justify-between">
-                                <Label htmlFor="email" className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                                    <Mail className="size-3.5 text-[#5b4bf7]" />
+                                <Label htmlFor="email" className="text-xs font-bold text-foreground-secondary flex items-center gap-1.5">
+                                    <Mail className="size-3.5 text-iris-ink" />
                                     <span>Email Address</span>
                                 </Label>
                                 {user.email_verified_at ? (
-                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600">
+                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-success-ink">
                                         <CheckCircle2 className="size-3.5" />
                                         Verified
                                     </span>
                                 ) : (
-                                    <span className="text-[11px] font-semibold text-amber-600">
+                                    <span className="text-[11px] font-semibold text-warning-ink">
                                         Unverified
                                     </span>
                                 )}
@@ -409,24 +409,24 @@ export default function Profile({
                                 onChange={(e) => setData('email', e.target.value)}
                                 required
                                 placeholder="name@darearqam.test"
-                                className="h-10 rounded-xl border-slate-200 bg-slate-50/50 focus:bg-white text-xs"
+                                className="h-10 rounded-xl border-border bg-muted/50 focus:bg-card text-xs"
                             />
                             <InputError message={errors.email} />
 
                             {mustVerifyEmail && user.email_verified_at === null && (
-                                <div className="mt-2 rounded-xl bg-amber-50 p-3 border border-amber-200 text-xs text-amber-800">
+                                <div className="mt-2 rounded-xl bg-warning-soft p-3 border border-warning-border text-xs text-warning-ink">
                                     <p>
                                         Your email address is unverified.{' '}
                                         <Link
                                             href={send()}
                                             as="button"
-                                            className="font-bold underline hover:text-amber-900"
+                                            className="font-bold underline hover:text-warning-ink"
                                         >
                                             Click here to re-send the verification email.
                                         </Link>
                                     </p>
                                     {status === 'verification-link-sent' && (
-                                        <p className="mt-1 font-semibold text-emerald-700">
+                                        <p className="mt-1 font-semibold text-success-ink">
                                             A new verification link has been sent to your email.
                                         </p>
                                     )}
@@ -435,15 +435,15 @@ export default function Profile({
                         </div>
 
                         {/* Save Button */}
-                        <div className="pt-2 flex items-center justify-between border-t border-slate-100">
-                            <p className="text-[11px] text-slate-400">
+                        <div className="pt-2 flex items-center justify-between border-t border-border-subtle">
+                            <p className="text-[11px] text-foreground-faint">
                                 Changes will be immediately reflected across your Madrasa workspace.
                             </p>
 
                             <Button
                                 type="submit"
                                 disabled={processing}
-                                className="rounded-xl bg-[#5b4bf7] hover:bg-[#4d3ce5] text-white px-5 py-2 text-xs font-bold shadow-md shadow-[#5b4bf7]/30 transition-all"
+                                className="rounded-xl bg-iris hover:bg-iris-hover text-white px-5 py-2 text-xs font-bold shadow-md shadow-[#5b4bf7]/30 transition-all"
                             >
                                 {processing ? 'Saving...' : 'Save Changes'}
                             </Button>
@@ -454,29 +454,29 @@ export default function Profile({
                 {/* ── Advanced Feature 1: Workspace & Security Quick Status ─────── */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     {/* Madrasa Workspace Details */}
-                    <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs flex flex-col justify-between">
+                    <div className="rounded-2xl border border-border/90 bg-card p-5 shadow-xs flex flex-col justify-between">
                         <div>
                             <div className="flex items-center justify-between mb-3">
-                                <div className="flex size-9 items-center justify-center rounded-xl bg-purple-50 text-[#5b4bf7]">
+                                <div className="flex size-9 items-center justify-center rounded-xl bg-iris-soft text-iris-ink">
                                     <Building2 className="size-5" />
                                 </div>
-                                <Badge className="bg-[#eeecff] text-[#5b4bf7] border-0 text-[10px] font-bold uppercase">
+                                <Badge className="bg-iris-soft text-iris-ink border-0 text-[10px] font-bold uppercase">
                                     Workspace
                                 </Badge>
                             </div>
-                            <h4 className="text-sm font-bold text-slate-900">
+                            <h4 className="text-sm font-bold text-foreground">
                                 {tenant?.name ?? 'Madrasa Dar-e-Aqram Gurguri'}
                             </h4>
-                            <p className="text-xs text-slate-500 mt-1">
+                            <p className="text-xs text-muted-foreground mt-1">
                                 Your account is registered as <strong>{roleName}</strong> in this madrasa branch.
                             </p>
                         </div>
 
-                        <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
-                            <span className="text-[11px] text-slate-400">Status: Active & Operational</span>
+                        <div className="mt-4 pt-3 border-t border-border-subtle flex items-center justify-between">
+                            <span className="text-[11px] text-foreground-faint">Status: Active & Operational</span>
                             <Link
                                 href="/admin/dashboard"
-                                className="inline-flex items-center gap-1 text-xs font-bold text-[#5b4bf7] hover:underline"
+                                className="inline-flex items-center gap-1 text-xs font-bold text-iris-ink hover:underline"
                             >
                                 <span>Open Dashboard</span>
                                 <ArrowRight className="size-3" />
@@ -485,13 +485,13 @@ export default function Profile({
                     </div>
 
                     {/* Security & 2FA Status Card */}
-                    <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs flex flex-col justify-between">
+                    <div className="rounded-2xl border border-border/90 bg-card p-5 shadow-xs flex flex-col justify-between">
                         <div>
                             <div className="flex items-center justify-between mb-3">
                                 <div className={`flex size-9 items-center justify-center rounded-xl ${
                                     userData?.two_factor_enabled
-                                        ? 'bg-emerald-50 text-emerald-600'
-                                        : 'bg-amber-50 text-amber-600'
+                                        ? 'bg-success-soft text-success-ink'
+                                        : 'bg-warning-soft text-warning-ink'
                                 }`}>
                                     <Shield className="size-5" />
                                 </div>
@@ -499,28 +499,28 @@ export default function Profile({
                                     variant="outline"
                                     className={`text-[10px] font-bold uppercase ${
                                         userData?.two_factor_enabled
-                                            ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
-                                            : 'text-amber-700 bg-amber-50 border-amber-200'
+                                            ? 'text-success-ink bg-success-soft border-success-border'
+                                            : 'text-warning-ink bg-warning-soft border-warning-border'
                                     }`}
                                 >
                                     {userData?.two_factor_enabled ? '2FA Active' : '2FA Recommended'}
                                 </Badge>
                             </div>
-                            <h4 className="text-sm font-bold text-slate-900">
+                            <h4 className="text-sm font-bold text-foreground">
                                 Security & Authentication
                             </h4>
-                            <p className="text-xs text-slate-500 mt-1">
+                            <p className="text-xs text-muted-foreground mt-1">
                                 {userData?.two_factor_enabled
                                     ? 'Your account is secured with Two-Factor Authentication.'
                                     : 'Protect your administrator account by enabling two-factor authentication.'}
                             </p>
                         </div>
 
-                        <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
-                            <span className="text-[11px] text-slate-400">Password protected</span>
+                        <div className="mt-4 pt-3 border-t border-border-subtle flex items-center justify-between">
+                            <span className="text-[11px] text-foreground-faint">Password protected</span>
                             <Link
                                 href="/settings/security"
-                                className="inline-flex items-center gap-1 text-xs font-bold text-[#5b4bf7] hover:underline"
+                                className="inline-flex items-center gap-1 text-xs font-bold text-iris-ink hover:underline"
                             >
                                 <span>Security Settings</span>
                                 <ArrowRight className="size-3" />
@@ -530,27 +530,27 @@ export default function Profile({
                 </div>
 
                 {/* ── Advanced Feature 2: Notification & Alert Preferences ─────── */}
-                <div className="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-xs space-y-4">
-                    <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
+                <div className="rounded-2xl border border-border/90 bg-card p-5 sm:p-6 shadow-xs space-y-4">
+                    <div className="border-b border-border-subtle pb-3 flex items-center justify-between">
                         <div>
-                            <h3 className="text-sm font-bold text-slate-900">
+                            <h3 className="text-sm font-bold text-foreground">
                                 Notification & Communication Preferences
                             </h3>
-                            <p className="text-xs text-slate-500 mt-0.5">
+                            <p className="text-xs text-muted-foreground mt-0.5">
                                 Customize which alerts and updates you receive.
                             </p>
                         </div>
-                        <Bell className="size-4.5 text-[#5b4bf7]" />
+                        <Bell className="size-4.5 text-iris-ink" />
                     </div>
 
-                    <div className="divide-y divide-slate-100">
+                    <div className="divide-y divide-border-subtle">
                         {/* Pref 1: Email Alerts */}
                         <div className="flex items-center justify-between py-3">
                             <div>
-                                <p className="text-xs font-bold text-slate-800">
+                                <p className="text-xs font-bold text-foreground">
                                     Email Fee & Overdue Alerts
                                 </p>
-                                <p className="text-[11px] text-slate-500">
+                                <p className="text-[11px] text-muted-foreground">
                                     Receive email summaries when student fee vouchers are pending or overdue.
                                 </p>
                             </div>
@@ -558,11 +558,11 @@ export default function Profile({
                                 type="button"
                                 onClick={() => togglePref('pref_email_alerts', emailAlerts, setEmailAlerts)}
                                 className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out focus:outline-none ${
-                                    emailAlerts ? 'bg-[#5b4bf7]' : 'bg-slate-200'
+                                    emailAlerts ? 'bg-iris' : 'bg-subtle-strong'
                                 }`}
                             >
                                 <span
-                                    className={`pointer-events-none inline-block size-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out mt-0.5 ${
+                                    className={`pointer-events-none inline-block size-5 transform rounded-full bg-card shadow-sm ring-0 transition duration-200 ease-in-out mt-0.5 ${
                                         emailAlerts ? 'translate-x-5.5' : 'translate-x-0.5'
                                     }`}
                                 />
@@ -572,10 +572,10 @@ export default function Profile({
                         {/* Pref 2: Attendance Alerts */}
                         <div className="flex items-center justify-between py-3">
                             <div>
-                                <p className="text-xs font-bold text-slate-800">
+                                <p className="text-xs font-bold text-foreground">
                                     Daily Attendance Status Alerts
                                 </p>
-                                <p className="text-[11px] text-slate-500">
+                                <p className="text-[11px] text-muted-foreground">
                                     Get notified when daily attendance records are finalized or missed.
                                 </p>
                             </div>
@@ -583,11 +583,11 @@ export default function Profile({
                                 type="button"
                                 onClick={() => togglePref('pref_attendance_alerts', attendanceAlerts, setAttendanceAlerts)}
                                 className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out focus:outline-none ${
-                                    attendanceAlerts ? 'bg-[#5b4bf7]' : 'bg-slate-200'
+                                    attendanceAlerts ? 'bg-iris' : 'bg-subtle-strong'
                                 }`}
                             >
                                 <span
-                                    className={`pointer-events-none inline-block size-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out mt-0.5 ${
+                                    className={`pointer-events-none inline-block size-5 transform rounded-full bg-card shadow-sm ring-0 transition duration-200 ease-in-out mt-0.5 ${
                                         attendanceAlerts ? 'translate-x-5.5' : 'translate-x-0.5'
                                     }`}
                                 />
@@ -597,10 +597,10 @@ export default function Profile({
                         {/* Pref 3: Notice Announcements */}
                         <div className="flex items-center justify-between py-3">
                             <div>
-                                <p className="text-xs font-bold text-slate-800">
+                                <p className="text-xs font-bold text-foreground">
                                     Madrasa Notice Board Broadcasts
                                 </p>
-                                <p className="text-[11px] text-slate-500">
+                                <p className="text-[11px] text-muted-foreground">
                                     Instant in-app notification whenever a new notice or holiday announcement is posted.
                                 </p>
                             </div>
@@ -608,11 +608,11 @@ export default function Profile({
                                 type="button"
                                 onClick={() => togglePref('pref_notice_alerts', noticeAlerts, setNoticeAlerts)}
                                 className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out focus:outline-none ${
-                                    noticeAlerts ? 'bg-[#5b4bf7]' : 'bg-slate-200'
+                                    noticeAlerts ? 'bg-iris' : 'bg-subtle-strong'
                                 }`}
                             >
                                 <span
-                                    className={`pointer-events-none inline-block size-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out mt-0.5 ${
+                                    className={`pointer-events-none inline-block size-5 transform rounded-full bg-card shadow-sm ring-0 transition duration-200 ease-in-out mt-0.5 ${
                                         noticeAlerts ? 'translate-x-5.5' : 'translate-x-0.5'
                                     }`}
                                 />
@@ -622,10 +622,10 @@ export default function Profile({
                         {/* Pref 4: Audio Chimes */}
                         <div className="flex items-center justify-between py-3">
                             <div>
-                                <p className="text-xs font-bold text-slate-800">
+                                <p className="text-xs font-bold text-foreground">
                                     Real-time Notification Sound (Audio Chime)
                                 </p>
-                                <p className="text-[11px] text-slate-500">
+                                <p className="text-[11px] text-muted-foreground">
                                     Play a subtle pleasant audio chime when incoming live notifications arrive.
                                 </p>
                             </div>
@@ -633,11 +633,11 @@ export default function Profile({
                                 type="button"
                                 onClick={() => togglePref('pref_sound_alerts', soundEnabled, setSoundEnabled)}
                                 className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out focus:outline-none ${
-                                    soundEnabled ? 'bg-[#5b4bf7]' : 'bg-slate-200'
+                                    soundEnabled ? 'bg-iris' : 'bg-subtle-strong'
                                 }`}
                             >
                                 <span
-                                    className={`pointer-events-none inline-block size-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out mt-0.5 ${
+                                    className={`pointer-events-none inline-block size-5 transform rounded-full bg-card shadow-sm ring-0 transition duration-200 ease-in-out mt-0.5 ${
                                         soundEnabled ? 'translate-x-5.5' : 'translate-x-0.5'
                                     }`}
                                 />
@@ -647,22 +647,22 @@ export default function Profile({
                 </div>
 
                 {/* ── Advanced Feature 3: Current Device & Active Session ───────── */}
-                <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
+                <div className="rounded-2xl border border-border/90 bg-card p-5 shadow-xs">
                     <div className="flex items-center gap-3">
-                        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
+                        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-subtle text-foreground-tertiary">
                             <Laptop className="size-5" />
                         </div>
                         <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-2">
-                                <h4 className="text-xs font-bold text-slate-800">
+                                <h4 className="text-xs font-bold text-foreground">
                                     Current Device & Session
                                 </h4>
-                                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">
+                                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-success-ink bg-success-soft px-2 py-0.5 rounded-full border border-success-border">
                                     <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
                                     Active Now
                                 </span>
                             </div>
-                            <p className="text-[11px] text-slate-500 mt-0.5 truncate">
+                            <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
                                 Windows PC • Authenticated session in Madrasa Dar-e-Aqram Workspace
                             </p>
                         </div>

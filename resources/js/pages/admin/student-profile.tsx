@@ -126,9 +126,9 @@ export default function StudentProfile({
     });
 
     const info = (label: string, value: unknown) => (
-        <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
-            <p className="text-xs text-slate-500">{label}</p>
-            <p className="mt-1 font-medium text-slate-900 dark:text-slate-100">{value ? String(value) : '—'}</p>
+        <div className="rounded-lg border border-border p-3">
+            <p className="text-xs text-muted-foreground">{label}</p>
+            <p className="mt-1 font-medium text-foreground">{value ? String(value) : '—'}</p>
         </div>
     );
 
@@ -147,13 +147,13 @@ export default function StudentProfile({
                     </Link>
                     <div>
                         <h1 className="text-2xl font-bold">{student.name}</h1>
-                        <p className="text-sm text-slate-500">{student.admission_number || 'No admission number'} · {student.status}</p>
+                        <p className="text-sm text-muted-foreground">{student.admission_number || 'No admission number'} · {student.status}</p>
                     </div>
                 </div>
 
                 <nav className="mb-5 flex gap-2 overflow-x-auto border-b pb-2">
                     {tabs.map((name) => (
-                        <button key={name} type="button" onClick={() => setTab(name)} className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm ${tab === name ? 'bg-[#1d5140] text-white' : 'hover:bg-slate-100'}`}>
+                        <button key={name} type="button" onClick={() => setTab(name)} className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm ${tab === name ? 'bg-brand text-white' : 'hover:bg-subtle'}`}>
                             {name}
                         </button>
                     ))}
@@ -214,7 +214,7 @@ export default function StudentProfile({
                                 {info('Ended', enrollment.ended_at)}
                             </div>
                         ))}
-                        {enrollments.length === 0 && <p className="text-sm text-slate-500">No academic enrollment history.</p>}
+                        {enrollments.length === 0 && <p className="text-sm text-muted-foreground">No academic enrollment history.</p>}
 
                         <form
                             className="grid gap-3 rounded-xl border p-4 sm:grid-cols-2 lg:grid-cols-3"
@@ -322,7 +322,7 @@ export default function StudentProfile({
                                     }}>Apply Discount</Button>
                                 </div>
                                 {invoice.payments?.map((payment: Record<string, any>) => (
-                                    <div key={payment.id} className="flex items-center justify-between rounded-md bg-slate-50 p-2 text-sm">
+                                    <div key={payment.id} className="flex items-center justify-between rounded-md bg-muted p-2 text-sm">
                                         <span>{payment.receipt_number}: {payment.amount} PKR · {payment.paid_at} · {payment.method}</span>
                                         {payment.reversed < payment.amount && (
                                             <Button type="button" size="sm" variant="ghost" onClick={() => {
@@ -442,7 +442,7 @@ export default function StudentProfile({
                                     </div>
                                 ))}
                             </>
-                        ) : <p className="text-sm text-slate-500">The student is not enrolled in Hifz.</p>}
+                        ) : <p className="text-sm text-muted-foreground">The student is not enrolled in Hifz.</p>}
                     </div>
                 )}
 
@@ -493,15 +493,15 @@ export default function StudentProfile({
                             <div key={document.id} className="flex items-center justify-between gap-3 rounded-lg border p-3">
                                 <div>
                                     <p className="font-medium">{document.title}</p>
-                                    <p className="text-xs text-slate-500">{document.type} · {document.file_size ? `${Math.ceil(document.file_size / 1024)} KB` : 'Unknown size'}</p>
+                                    <p className="text-xs text-muted-foreground">{document.type} · {document.file_size ? `${Math.ceil(document.file_size / 1024)} KB` : 'Unknown size'}</p>
                                 </div>
                                 <div className="flex gap-2">
                                     <a href={document.url} target="_blank" rel="noreferrer"><Button type="button" variant="outline"><Download className="size-4" /> View</Button></a>
-                                    <Button type="button" variant="ghost" className="text-red-600" onClick={() => removeDocument(document.id)}><Trash2 className="size-4" /></Button>
+                                    <Button type="button" variant="ghost" className="text-danger-ink" onClick={() => removeDocument(document.id)}><Trash2 className="size-4" /></Button>
                                 </div>
                             </div>
                         ))}
-                        {documents.length === 0 && <p className="text-sm text-slate-500">No documents uploaded.</p>}
+                        {documents.length === 0 && <p className="text-sm text-muted-foreground">No documents uploaded.</p>}
                     </div>
                 )}
 
@@ -510,16 +510,16 @@ export default function StudentProfile({
                         {activityHistory.map((activity) => (
                             <div key={activity.id} className="rounded-lg border p-3">
                                 <p className="text-sm font-medium">{activity.description}</p>
-                                <p className="text-xs text-slate-500">{activity.action} · {activity.created_at}</p>
+                                <p className="text-xs text-muted-foreground">{activity.action} · {activity.created_at}</p>
                             </div>
                         ))}
                         {statusHistory.map((history) => (
                             <div key={history.id} className="rounded-lg border p-3">
                                 <p className="text-sm font-medium">{history.previous_status || 'None'} → {history.new_status}</p>
-                                <p className="text-xs text-slate-500">{history.reason} · {history.created_at}</p>
+                                <p className="text-xs text-muted-foreground">{history.reason} · {history.created_at}</p>
                             </div>
                         ))}
-                        {activityHistory.length === 0 && statusHistory.length === 0 && <p className="text-sm text-slate-500">No activity history.</p>}
+                        {activityHistory.length === 0 && statusHistory.length === 0 && <p className="text-sm text-muted-foreground">No activity history.</p>}
                         {remarks.map((remark) => info('Remark', `${remark.category}: ${remark.body}`))}
                     </div>
                 )}

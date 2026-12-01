@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 
 use App\Models\Fee;
 use App\Models\Student;

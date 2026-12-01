@@ -1,20 +1,39 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import InputError from '@/components/input-error';
 import {
-    PlusCircle,
+    AlertTriangle,
     BookOpen,
-    Users,
+    CalendarDays,
+    Check,
     CheckCircle2,
-    XCircle,
+    GraduationCap,
+    Layers,
+    Loader2,
     Pencil,
+    PlusCircle,
+    Search,
     Trash2,
-    ChevronDown,
+    Users,
     X,
-    AlertCircle,
+    XCircle,
 } from 'lucide-react';
-import { useState, useRef } from 'react';
+import { useMemo, useState } from 'react';
+import { toast } from 'sonner';
+import InputError from '@/components/input-error';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -24,12 +43,15 @@ interface ClassItem {
     type: string;
     session: string;
     is_active: boolean;
+    /** Number of *active* students enrolled (see ClassController@index). */
     student_count: number;
 }
 
 interface Props {
     classes: ClassItem[];
 }
+
+type StatusFilter = 'all' | 'active' | 'inactive';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -45,518 +67,814 @@ const CLASS_TYPES = [
 
 type ClassType = (typeof CLASS_TYPES)[number]['value'];
 
+/** Visual identity per class type. Theme tokens only, so both modes stay readable. */
 const TYPE_STYLES: Record<
     ClassType,
-    { border: string; badge: string; label: string }
+    { tile: string; bar: string; badge: string; label: string }
 > = {
     hifz: {
-        border: 'border-l-emerald-500',
-        badge: 'bg-emerald-100 text-emerald-800',
+        tile: 'bg-success-soft text-success-ink',
+        bar: 'bg-success-ink',
+        badge: 'bg-success-soft text-success-ink ring-success-border',
         label: 'Hifz',
     },
     nazra: {
-        border: 'border-l-amber-500',
-        badge: 'bg-amber-100 text-amber-800',
+        tile: 'bg-warning-soft text-warning-ink',
+        bar: 'bg-warning-ink',
+        badge: 'bg-warning-soft text-warning-ink ring-warning-border',
         label: 'Nazra',
     },
     dars_e_nizami: {
-        border: 'border-l-violet-500',
-        badge: 'bg-violet-100 text-violet-800',
+        tile: 'bg-iris-soft text-iris-ink',
+        bar: 'bg-iris-ink',
+        badge: 'bg-iris-soft text-iris-ink ring-iris-border',
         label: 'Dars-e-Nizami',
     },
     tajweed: {
-        border: 'border-l-sky-500',
-        badge: 'bg-sky-100 text-sky-800',
+        tile: 'bg-info-soft text-info-ink',
+        bar: 'bg-info-ink',
+        badge: 'bg-info-soft text-info-ink ring-info-border',
         label: 'Tajweed',
     },
     arabic: {
-        border: 'border-l-orange-500',
-        badge: 'bg-orange-100 text-orange-800',
+        tile: 'bg-danger-soft text-danger-ink',
+        bar: 'bg-danger-ink',
+        badge: 'bg-danger-soft text-danger-ink ring-danger-border',
         label: 'Arabic',
     },
     modern: {
-        border: 'border-l-blue-500',
-        badge: 'bg-blue-100 text-blue-800',
+        tile: 'bg-info-soft text-info-ink',
+        bar: 'bg-info-ink',
+        badge: 'bg-info-soft text-info-ink ring-info-border',
         label: 'Modern',
     },
     general: {
-        border: 'border-l-slate-500',
-        badge: 'bg-slate-100 text-slate-700',
+        tile: 'bg-subtle text-foreground-secondary',
+        bar: 'bg-foreground-faint',
+        badge: 'bg-subtle text-foreground-secondary ring-border',
         label: 'General',
     },
 };
 
-// ─── Helpers ─────────────────────────────────────────────────────────────────
-
 function typeStyle(type: string) {
     return (
         TYPE_STYLES[type as ClassType] ?? {
-            border: 'border-l-slate-400',
-            badge: 'bg-slate-100 text-slate-700',
+            tile: 'bg-subtle text-foreground-secondary',
+            bar: 'bg-foreground-faint',
+            badge: 'bg-subtle text-foreground-secondary ring-border',
             label: type,
         }
     );
 }
 
-// ─── Add-class form data ──────────────────────────────────────────────────────
+// ─── Form data ───────────────────────────────────────────────────────────────
 
-interface AddFormData {
+interface ClassFormData {
     name: string;
     type: ClassType;
     session: string;
     is_active: boolean;
 }
 
-interface EditFormData {
-    name: string;
-    type: ClassType;
-    session: string;
-    is_active: boolean;
-}
+type ClassFormErrors = Partial<Record<keyof ClassFormData, string>>;
 
-// ─── Sub-components ───────────────────────────────────────────────────────────
+const emptyForm = (): ClassFormData => ({
+    name: '',
+    type: 'hifz',
+    session: String(new Date().getFullYear()),
+    is_active: true,
+});
 
-function TypeSelect({
+const selectClass =
+    'h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30';
+
+// ─── Stat tile ───────────────────────────────────────────────────────────────
+
+function StatTile({
+    icon: Icon,
+    label,
     value,
-    onChange,
-    className = '',
+    hint,
+    tone,
 }: {
-    value: string;
-    onChange: (v: ClassType) => void;
-    className?: string;
+    icon: typeof Layers;
+    label: string;
+    value: number | string;
+    hint?: string;
+    tone: string;
 }) {
     return (
-        <select
-            value={value}
-            onChange={(e) => onChange(e.target.value as ClassType)}
-            className={`block w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-ring ${className}`}
-        >
-            {CLASS_TYPES.map((t) => (
-                <option key={t.value} value={t.value}>
-                    {t.label}
-                </option>
-            ))}
-        </select>
-    );
-}
-
-// ─── Add-class slide-down form ────────────────────────────────────────────────
-
-function AddClassForm({ onClose }: { onClose: () => void }) {
-    const [data, setData] = useState<AddFormData>({
-        name: '',
-        type: 'hifz',
-        session: '2026',
-        is_active: true,
-    });
-    const [errors, setErrors] = useState<Partial<Record<keyof AddFormData, string>>>({});
-    const [submitting, setSubmitting] = useState(false);
-
-    function set<K extends keyof AddFormData>(key: K, val: AddFormData[K]) {
-        setData((prev) => ({ ...prev, [key]: val }));
-        setErrors((prev) => ({ ...prev, [key]: undefined }));
-    }
-
-    function submit(e: React.FormEvent) {
-        e.preventDefault();
-        setSubmitting(true);
-        router.post('/admin/classes', data as unknown as Record<string, string | boolean>, {
-            onSuccess: () => {
-                setSubmitting(false);
-                onClose();
-            },
-            onError: (errs) => {
-                setErrors(errs as Partial<Record<keyof AddFormData, string>>);
-                setSubmitting(false);
-            },
-        });
-    }
-
-    return (
-        <div className="rounded-xl border border-[#1d5140]/20 bg-white p-6 shadow-sm dark:bg-zinc-900">
-            <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-base font-semibold text-[#1d5140]">Add New Class</h2>
-                <button
-                    onClick={onClose}
-                    className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-zinc-800"
-                    aria-label="Close"
-                >
-                    <X size={16} />
-                </button>
+        <div className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3 shadow-xs sm:p-4">
+            <span
+                className={`flex size-9 shrink-0 items-center justify-center rounded-xl sm:size-11 ${tone}`}
+            >
+                <Icon className="size-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+                <p className="text-xs leading-tight font-medium text-muted-foreground">
+                    {label}
+                </p>
+                <p className="text-2xl leading-tight font-bold text-foreground">
+                    {value}
+                </p>
+                {hint && (
+                    <p className="truncate text-[11px] text-foreground-faint">
+                        {hint}
+                    </p>
+                )}
             </div>
-
-            <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                {/* Name */}
-                <div className="flex flex-col gap-1">
-                    <label className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
-                        Class Name
-                    </label>
-                    <Input
-                        value={data.name}
-                        onChange={(e) => set('name', e.target.value)}
-                        placeholder="e.g. Hifz Group A"
-                        required
-                    />
-                    <InputError message={errors.name} />
-                </div>
-
-                {/* Type */}
-                <div className="flex flex-col gap-1">
-                    <label className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
-                        Type
-                    </label>
-                    <TypeSelect value={data.type} onChange={(v) => set('type', v)} />
-                    <InputError message={errors.type} />
-                </div>
-
-                {/* Session */}
-                <div className="flex flex-col gap-1">
-                    <label className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
-                        Session
-                    </label>
-                    <Input
-                        value={data.session}
-                        onChange={(e) => set('session', e.target.value)}
-                        placeholder="2026"
-                        required
-                    />
-                    <InputError message={errors.session} />
-                </div>
-
-                {/* Active + Submit */}
-                <div className="flex flex-col justify-end gap-3">
-                    <label className="flex items-center gap-2 text-sm font-medium text-zinc-700 dark:text-zinc-300">
-                        <input
-                            type="checkbox"
-                            checked={data.is_active}
-                            onChange={(e) => set('is_active', e.target.checked)}
-                            className="h-4 w-4 rounded border-zinc-300 accent-[#1d5140]"
-                        />
-                        Active
-                    </label>
-                    <Button
-                        type="submit"
-                        disabled={submitting}
-                        className="bg-[#1d5140] text-white hover:bg-[#174336]"
-                    >
-                        {submitting ? 'Saving…' : 'Save Class'}
-                    </Button>
-                </div>
-            </form>
         </div>
     );
 }
 
-// ─── Inline edit form inside a card ──────────────────────────────────────────
+// ─── Create / edit modal ─────────────────────────────────────────────────────
 
-function EditClassForm({
-    cls,
+function ClassFormDialog({
+    open,
+    editing,
     onClose,
 }: {
-    cls: ClassItem;
+    open: boolean;
+    editing: ClassItem | null;
     onClose: () => void;
 }) {
-    const [data, setData] = useState<EditFormData>({
-        name: cls.name,
-        type: cls.type as ClassType,
-        session: cls.session,
-        is_active: cls.is_active,
-    });
-    const [errors, setErrors] = useState<Partial<Record<keyof EditFormData, string>>>({});
+    const [data, setData] = useState<ClassFormData>(emptyForm);
+    const [errors, setErrors] = useState<ClassFormErrors>({});
     const [submitting, setSubmitting] = useState(false);
+    const [syncedFor, setSyncedFor] = useState<string | null>(null);
 
-    function set<K extends keyof EditFormData>(key: K, val: EditFormData[K]) {
-        setData((prev) => ({ ...prev, [key]: val }));
-        setErrors((prev) => ({ ...prev, [key]: undefined }));
+    // Reset the form whenever the dialog opens for a different target.
+    const key = open ? (editing ? `edit-${editing.id}` : 'create') : null;
+    if (key !== syncedFor) {
+        setSyncedFor(key);
+        if (key) {
+            setData(
+                editing
+                    ? {
+                          name: editing.name,
+                          type: editing.type as ClassType,
+                          session: editing.session,
+                          is_active: editing.is_active,
+                      }
+                    : emptyForm(),
+            );
+            setErrors({});
+        }
+    }
+
+    function set<K extends keyof ClassFormData>(k: K, v: ClassFormData[K]) {
+        setData((prev) => ({ ...prev, [k]: v }));
+        setErrors((prev) => ({ ...prev, [k]: undefined }));
     }
 
     function submit(e: React.FormEvent) {
         e.preventDefault();
         setSubmitting(true);
-        router.patch(`/admin/classes/${cls.id}`, data as unknown as Record<string, string | boolean>, {
+        const payload = data as unknown as Record<string, string | boolean>;
+        const options = {
+            preserveScroll: true,
             onSuccess: () => {
-                setSubmitting(false);
+                toast.success(
+                    editing
+                        ? `“${data.name}” updated.`
+                        : `“${data.name}” created.`,
+                );
                 onClose();
             },
-            onError: (errs) => {
-                setErrors(errs as Partial<Record<keyof EditFormData, string>>);
-                setSubmitting(false);
-            },
-        });
+            onError: (errs: Record<string, string>) =>
+                setErrors(errs as ClassFormErrors),
+            onFinish: () => setSubmitting(false),
+        };
+
+        if (editing) {
+            router.patch(`/admin/classes/${editing.id}`, payload, options);
+        } else {
+            router.post('/admin/classes', payload, options);
+        }
     }
 
     return (
-        <form onSubmit={submit} className="flex flex-col gap-3 p-1">
-            <div className="flex flex-col gap-1">
-                <label className="text-xs font-medium text-zinc-600 dark:text-zinc-400">Name</label>
-                <Input
-                    value={data.name}
-                    onChange={(e) => set('name', e.target.value)}
-                    className="h-8 text-sm"
-                    required
-                />
-                <InputError message={errors.name} />
-            </div>
+        <Dialog open={open} onOpenChange={(o) => !o && !submitting && onClose()}>
+            <DialogContent className="max-h-[calc(100svh-2rem)] gap-0 overflow-y-auto rounded-2xl border-border bg-card p-0 sm:max-w-lg">
+                <DialogHeader className="flex-row items-center gap-3 space-y-0 border-b border-border px-6 py-5 text-left">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand-ink">
+                        {editing ? (
+                            <Pencil className="size-5" aria-hidden="true" />
+                        ) : (
+                            <BookOpen className="size-5" aria-hidden="true" />
+                        )}
+                    </span>
+                    <div className="space-y-1">
+                        <DialogTitle className="text-foreground">
+                            {editing ? 'Edit Class' : 'Add New Class'}
+                        </DialogTitle>
+                        <DialogDescription>
+                            {editing
+                                ? 'Update the class details below.'
+                                : 'Create a class to start enrolling students.'}
+                        </DialogDescription>
+                    </div>
+                </DialogHeader>
 
-            <div className="flex flex-col gap-1">
-                <label className="text-xs font-medium text-zinc-600 dark:text-zinc-400">Type</label>
-                <TypeSelect value={data.type} onChange={(v) => set('type', v)} />
-                <InputError message={errors.type} />
-            </div>
+                <form onSubmit={submit} noValidate>
+                    <div className="grid gap-4 px-6 py-5 sm:grid-cols-2">
+                        <div className="sm:col-span-2">
+                            <label
+                                htmlFor="class-name"
+                                className="mb-1 block text-xs font-medium text-foreground-tertiary"
+                            >
+                                Class Name <span className="text-danger-ink">*</span>
+                            </label>
+                            <Input
+                                id="class-name"
+                                dir="auto"
+                                autoFocus
+                                value={data.name}
+                                onChange={(e) => set('name', e.target.value)}
+                                placeholder="e.g. Hifz Group A"
+                                aria-invalid={!!errors.name}
+                            />
+                            <InputError message={errors.name} className="mt-1" />
+                        </div>
 
-            <div className="flex flex-col gap-1">
-                <label className="text-xs font-medium text-zinc-600 dark:text-zinc-400">Session</label>
-                <Input
-                    value={data.session}
-                    onChange={(e) => set('session', e.target.value)}
-                    className="h-8 text-sm"
-                    required
-                />
-                <InputError message={errors.session} />
-            </div>
+                        <div>
+                            <label
+                                htmlFor="class-type"
+                                className="mb-1 block text-xs font-medium text-foreground-tertiary"
+                            >
+                                Type <span className="text-danger-ink">*</span>
+                            </label>
+                            <select
+                                id="class-type"
+                                value={data.type}
+                                onChange={(e) =>
+                                    set('type', e.target.value as ClassType)
+                                }
+                                className={selectClass}
+                            >
+                                {CLASS_TYPES.map((t) => (
+                                    <option key={t.value} value={t.value}>
+                                        {t.label}
+                                    </option>
+                                ))}
+                            </select>
+                            <InputError message={errors.type} className="mt-1" />
+                        </div>
 
-            <label className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
-                <input
-                    type="checkbox"
-                    checked={data.is_active}
-                    onChange={(e) => set('is_active', e.target.checked)}
-                    className="h-4 w-4 rounded border-zinc-300 accent-[#1d5140]"
-                />
-                Active
-            </label>
+                        <div>
+                            <label
+                                htmlFor="class-session"
+                                className="mb-1 block text-xs font-medium text-foreground-tertiary"
+                            >
+                                Session <span className="text-danger-ink">*</span>
+                            </label>
+                            <Input
+                                id="class-session"
+                                value={data.session}
+                                onChange={(e) => set('session', e.target.value)}
+                                placeholder="e.g. 2026"
+                                aria-invalid={!!errors.session}
+                            />
+                            <InputError message={errors.session} className="mt-1" />
+                        </div>
 
-            <div className="flex gap-2">
-                <Button
-                    type="submit"
-                    size="sm"
-                    disabled={submitting}
-                    className="flex-1 bg-[#1d5140] text-white hover:bg-[#174336]"
-                >
-                    {submitting ? 'Saving…' : 'Update'}
-                </Button>
-                <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={onClose}
-                    className="flex-1"
-                >
-                    Cancel
-                </Button>
-            </div>
-        </form>
+                        {/* Status switch */}
+                        <div className="sm:col-span-2">
+                            <button
+                                type="button"
+                                role="switch"
+                                aria-checked={data.is_active}
+                                onClick={() => set('is_active', !data.is_active)}
+                                className="flex w-full items-center justify-between gap-3 rounded-xl border border-border bg-muted px-4 py-3 text-left transition-colors hover:border-border-strong"
+                            >
+                                <span>
+                                    <span className="block text-sm font-medium text-foreground">
+                                        Active class
+                                    </span>
+                                    <span className="block text-xs text-muted-foreground">
+                                        Inactive classes can&apos;t receive new
+                                        admissions.
+                                    </span>
+                                </span>
+                                <span
+                                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                                        data.is_active ? 'bg-brand' : 'bg-subtle-strong'
+                                    }`}
+                                >
+                                    <span
+                                        className={`inline-block size-5 rounded-full bg-white shadow transition-transform ${
+                                            data.is_active
+                                                ? 'translate-x-5.5 rtl:-translate-x-5.5'
+                                                : 'translate-x-0.5 rtl:-translate-x-0.5'
+                                        }`}
+                                    />
+                                </span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <DialogFooter className="gap-2 border-t border-border bg-muted px-6 py-4 sm:gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={onClose}
+                            disabled={submitting}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="submit"
+                            disabled={submitting}
+                            className="bg-brand text-white hover:bg-brand-hover"
+                        >
+                            {submitting ? (
+                                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                            ) : (
+                                <Check className="size-4" aria-hidden="true" />
+                            )}
+                            {submitting
+                                ? 'Saving…'
+                                : editing
+                                  ? 'Save Changes'
+                                  : 'Create Class'}
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
     );
 }
 
-// ─── Class card ───────────────────────────────────────────────────────────────
+// ─── Delete confirmation modal ───────────────────────────────────────────────
 
-function ClassCard({ cls }: { cls: ClassItem }) {
-    const [editing, setEditing] = useState(false);
+function DeleteClassDialog({
+    cls,
+    onClose,
+}: {
+    cls: ClassItem | null;
+    onClose: () => void;
+}) {
     const [deleting, setDeleting] = useState(false);
-    const style = typeStyle(cls.type);
-    const canDelete = cls.student_count === 0;
 
-    function handleDelete() {
-        if (!canDelete) return;
-        if (!confirm(`Delete class "${cls.name}"? This cannot be undone.`)) return;
+    function confirmDelete() {
+        if (!cls) return;
         setDeleting(true);
+        const name = cls.name;
         router.delete(`/admin/classes/${cls.id}`, {
+            preserveScroll: true,
+            onSuccess: () => {
+                toast.success(`“${name}” deleted.`);
+                onClose();
+            },
+            onError: () => toast.error('Could not delete this class.'),
             onFinish: () => setDeleting(false),
         });
     }
 
     return (
-        <div
-            className={`relative rounded-xl border border-zinc-200 border-l-4 ${style.border} bg-white shadow-sm transition-shadow hover:shadow-md dark:border-zinc-700 dark:bg-zinc-900`}
+        <Dialog open={!!cls} onOpenChange={(o) => !o && !deleting && onClose()}>
+            <DialogContent className="rounded-2xl border-border bg-card sm:max-w-md">
+                <DialogHeader className="items-center text-center sm:items-start sm:text-left">
+                    <span className="mb-2 flex size-11 items-center justify-center rounded-full bg-danger-soft text-danger-ink">
+                        <AlertTriangle className="size-5" aria-hidden="true" />
+                    </span>
+                    <DialogTitle className="text-foreground">
+                        Delete this class?
+                    </DialogTitle>
+                    <DialogDescription>
+                        <span dir="auto" className="font-semibold text-foreground">
+                            {cls?.name}
+                        </span>{' '}
+                        will be permanently removed. This can&apos;t be undone.
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogFooter className="gap-2 sm:gap-2">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        onClick={onClose}
+                        disabled={deleting}
+                    >
+                        Cancel
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="destructive"
+                        onClick={confirmDelete}
+                        disabled={deleting}
+                    >
+                        {deleting ? (
+                            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                        ) : (
+                            <Trash2 className="size-4" aria-hidden="true" />
+                        )}
+                        {deleting ? 'Deleting…' : 'Delete Class'}
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+// ─── Class card ──────────────────────────────────────────────────────────────
+
+function ClassCard({
+    cls,
+    maxStudents,
+    onEdit,
+    onDelete,
+}: {
+    cls: ClassItem;
+    maxStudents: number;
+    onEdit: () => void;
+    onDelete: () => void;
+}) {
+    const style = typeStyle(cls.type);
+    const canDelete = cls.student_count === 0;
+    const fill = maxStudents > 0 ? Math.round((cls.student_count / maxStudents) * 100) : 0;
+
+    return (
+        <article
+            className={`group flex flex-col rounded-2xl border border-border bg-card shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-brand/30 hover:shadow-md ${
+                cls.is_active ? '' : 'opacity-75 hover:opacity-100'
+            }`}
         >
-            {editing ? (
-                <div className="p-4">
-                    <div className="mb-3 flex items-center justify-between">
-                        <span className="text-sm font-semibold text-[#1d5140]">Edit Class</span>
-                        <button
-                            onClick={() => setEditing(false)}
-                            className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-zinc-800"
-                            aria-label="Close edit"
+            <div className="flex flex-1 flex-col p-5">
+                {/* Header */}
+                <div className="flex items-start gap-3">
+                    <span
+                        className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${style.tile}`}
+                    >
+                        <GraduationCap className="size-5" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                        <h3
+                            title={cls.name}
+                            className="line-clamp-2 text-base leading-snug font-semibold text-foreground"
                         >
-                            <X size={14} />
-                        </button>
-                    </div>
-                    <EditClassForm cls={cls} onClose={() => setEditing(false)} />
-                </div>
-            ) : (
-                <div className="p-5">
-                    {/* Header row */}
-                    <div className="mb-3 flex items-start justify-between gap-2">
-                        <div className="min-w-0 flex-1">
-                            <h3 className="truncate text-base font-semibold text-zinc-900 dark:text-zinc-100">
-                                {cls.name}
-                            </h3>
+                            <bdi>{cls.name}</bdi>
+                        </h3>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                             <span
-                                className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-medium ${style.badge}`}
+                                className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${style.badge}`}
                             >
                                 {style.label}
                             </span>
+                            {cls.is_active ? (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-semibold text-success-ink">
+                                    <CheckCircle2 className="size-3" aria-hidden="true" />
+                                    Active
+                                </span>
+                            ) : (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-subtle px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                                    <XCircle className="size-3" aria-hidden="true" />
+                                    Inactive
+                                </span>
+                            )}
                         </div>
-
-                        {/* Active badge */}
-                        {cls.is_active ? (
-                            <span className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">
-                                <CheckCircle2 size={12} />
-                                Active
-                            </span>
-                        ) : (
-                            <span className="flex shrink-0 items-center gap-1 rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-500">
-                                <XCircle size={12} />
-                                Inactive
-                            </span>
-                        )}
-                    </div>
-
-                    {/* Meta row */}
-                    <div className="mb-4 flex items-center gap-4 text-sm text-zinc-500 dark:text-zinc-400">
-                        <span className="flex items-center gap-1">
-                            <BookOpen size={13} />
-                            {cls.session}
-                        </span>
-                        <span className="flex items-center gap-1">
-                            <Users size={13} />
-                            {cls.student_count} student{cls.student_count !== 1 ? 's' : ''}
-                        </span>
-                    </div>
-
-                    {/* Actions */}
-                    <div className="flex items-center gap-2">
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setEditing(true)}
-                            className="flex items-center gap-1 border-[#1d5140]/30 text-[#1d5140] hover:bg-[#1d5140]/5"
-                        >
-                            <Pencil size={13} />
-                            Edit
-                        </Button>
-
-                        {canDelete ? (
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={handleDelete}
-                                disabled={deleting}
-                                className="flex items-center gap-1 border-red-200 text-red-600 hover:bg-red-50"
-                            >
-                                <Trash2 size={13} />
-                                {deleting ? 'Deleting…' : 'Delete'}
-                            </Button>
-                        ) : (
-                            <div className="group relative">
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    disabled
-                                    className="flex cursor-not-allowed items-center gap-1 border-zinc-200 text-zinc-400"
-                                >
-                                    <Trash2 size={13} />
-                                    Delete
-                                </Button>
-                                {/* Tooltip */}
-                                <div className="pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 whitespace-nowrap rounded bg-zinc-800 px-2 py-1 text-xs text-white opacity-0 transition-opacity group-hover:opacity-100">
-                                    <AlertCircle size={10} className="mr-1 inline" />
-                                    Has students
-                                </div>
-                            </div>
-                        )}
                     </div>
                 </div>
-            )}
-        </div>
+
+                {/* Figures */}
+                <div className="mt-5 flex items-end justify-between gap-3">
+                    <div>
+                        <p className="text-3xl leading-none font-bold text-foreground">
+                            {cls.student_count}
+                        </p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                            active student{cls.student_count === 1 ? '' : 's'}
+                        </p>
+                    </div>
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-muted px-2 py-1 text-xs font-medium text-foreground-tertiary">
+                        <CalendarDays className="size-3.5" aria-hidden="true" />
+                        {cls.session}
+                    </span>
+                </div>
+
+                {/* Relative size vs. largest class */}
+                <div className="mt-3" title={`${fill}% of the largest class`}>
+                    <div className="h-1.5 overflow-hidden rounded-full bg-subtle">
+                        <div
+                            className={`h-full rounded-full transition-[width] duration-500 ${style.bar}`}
+                            style={{ width: `${fill}%` }}
+                        />
+                    </div>
+                </div>
+            </div>
+
+            {/* Footer actions */}
+            <div className="flex items-center gap-2 border-t border-border-subtle px-4 py-3">
+                <Link
+                    href={`/admin/students?class_id=${cls.id}`}
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-brand-ink transition-colors hover:bg-brand/10"
+                >
+                    <Users className="size-3.5" aria-hidden="true" />
+                    View students
+                </Link>
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <button
+                            type="button"
+                            onClick={onEdit}
+                            aria-label={`Edit ${cls.name}`}
+                            className="flex size-8 items-center justify-center rounded-lg text-foreground-tertiary transition-colors hover:bg-subtle hover:text-foreground"
+                        >
+                            <Pencil className="size-4" aria-hidden="true" />
+                        </button>
+                    </TooltipTrigger>
+                    <TooltipContent>Edit class</TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        {/* span keeps the tooltip working while the button is disabled */}
+                        <span tabIndex={canDelete ? -1 : 0}>
+                            <button
+                                type="button"
+                                onClick={onDelete}
+                                disabled={!canDelete}
+                                aria-label={`Delete ${cls.name}`}
+                                className="flex size-8 items-center justify-center rounded-lg text-danger-ink transition-colors hover:bg-danger-soft disabled:pointer-events-none disabled:text-foreground-faint disabled:opacity-50"
+                            >
+                                <Trash2 className="size-4" aria-hidden="true" />
+                            </button>
+                        </span>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                        {canDelete
+                            ? 'Delete class'
+                            : 'Move or remove its students first'}
+                    </TooltipContent>
+                </Tooltip>
+            </div>
+        </article>
     );
 }
 
-// ─── Empty state ──────────────────────────────────────────────────────────────
-
-function EmptyState({ onAdd }: { onAdd: () => void }) {
-    return (
-        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-300 bg-zinc-50 py-16 text-center dark:border-zinc-700 dark:bg-zinc-900/50">
-            <BookOpen size={40} className="mb-4 text-zinc-300 dark:text-zinc-600" />
-            <p className="mb-1 text-base font-semibold text-zinc-700 dark:text-zinc-300">
-                No classes yet
-            </p>
-            <p className="mb-5 text-sm text-zinc-400">
-                Create your first class to get started.
-            </p>
-            <Button
-                onClick={onAdd}
-                className="bg-[#1d5140] text-white hover:bg-[#174336]"
-            >
-                <PlusCircle size={15} className="mr-1.5" />
-                Add Class
-            </Button>
-        </div>
-    );
-}
-
-// ─── Page ─────────────────────────────────────────────────────────────────────
+// ─── Page ────────────────────────────────────────────────────────────────────
 
 export default function ClassesPage({ classes }: Props) {
-    const [showAddForm, setShowAddForm] = useState(false);
+    const [formOpen, setFormOpen] = useState(false);
+    const [editing, setEditing] = useState<ClassItem | null>(null);
+    const [deleting, setDeleting] = useState<ClassItem | null>(null);
+
+    const [search, setSearch] = useState('');
+    const [typeFilter, setTypeFilter] = useState<string>('all');
+    const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+
+    const stats = useMemo(() => {
+        const active = classes.filter((c) => c.is_active).length;
+        const students = classes.reduce((sum, c) => sum + c.student_count, 0);
+        return {
+            total: classes.length,
+            active,
+            inactive: classes.length - active,
+            students,
+            average: classes.length ? Math.round(students / classes.length) : 0,
+            max: Math.max(0, ...classes.map((c) => c.student_count)),
+        };
+    }, [classes]);
+
+    const typeCounts = useMemo(() => {
+        const counts: Record<string, number> = {};
+        classes.forEach((c) => (counts[c.type] = (counts[c.type] ?? 0) + 1));
+        return counts;
+    }, [classes]);
+
+    const visible = useMemo(() => {
+        const q = search.trim().toLowerCase();
+        return classes.filter(
+            (c) =>
+                (typeFilter === 'all' || c.type === typeFilter) &&
+                (statusFilter === 'all' ||
+                    (statusFilter === 'active') === c.is_active) &&
+                (!q ||
+                    c.name.toLowerCase().includes(q) ||
+                    c.session.toLowerCase().includes(q)),
+        );
+    }, [classes, search, typeFilter, statusFilter]);
+
+    const hasFilters = search !== '' || typeFilter !== 'all' || statusFilter !== 'all';
+
+    function openCreate() {
+        setEditing(null);
+        setFormOpen(true);
+    }
+
+    function openEdit(cls: ClassItem) {
+        setEditing(cls);
+        setFormOpen(true);
+    }
+
+    function clearFilters() {
+        setSearch('');
+        setTypeFilter('all');
+        setStatusFilter('all');
+    }
+
+    const chip = (active: boolean) =>
+        `inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
+            active
+                ? 'border-brand bg-brand text-white shadow-sm'
+                : 'border-border bg-card text-foreground-tertiary hover:border-brand/40 hover:text-foreground'
+        }`;
 
     return (
         <>
             <Head title="Classes" />
-            <main className="min-h-[calc(100svh-72px)] bg-[#f5f7f6] px-3 py-5 sm:px-5 lg:px-7">
-            <div className="mx-auto max-w-[1600px] space-y-6">
-                {/* Page header */}
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                    <div className="flex items-center gap-3">
-                        <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">
-                            Classes
-                        </h1>
-                        <span
-                            className="rounded-full px-2.5 py-0.5 text-sm font-semibold"
-                            style={{
-                                backgroundColor: '#1d5140',
-                                color: '#e0b66f',
-                            }}
+            <main className="min-h-[calc(100svh-72px)] bg-page px-3 py-5 sm:px-5 lg:px-7">
+                <div className="mx-auto max-w-[1600px] space-y-5">
+                    {/* ── Header ── */}
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h1 className="text-xl font-bold text-foreground sm:text-2xl">
+                                Classes
+                            </h1>
+                            <p className="text-sm text-muted-foreground">
+                                Organise classes, sessions and enrolment at a glance.
+                            </p>
+                        </div>
+                        <Button
+                            onClick={openCreate}
+                            className="bg-brand text-white shadow-sm hover:bg-brand-hover"
                         >
-                            {classes.length}
-                        </span>
+                            <PlusCircle className="size-4" aria-hidden="true" />
+                            Add Class
+                        </Button>
                     </div>
 
-                    <Button
-                        onClick={() => setShowAddForm((v) => !v)}
-                        className="flex items-center gap-2 bg-[#1d5140] text-white hover:bg-[#174336]"
-                    >
-                        {showAddForm ? (
-                            <>
-                                <ChevronDown size={16} className="rotate-180 transition-transform" />
-                                Hide Form
-                            </>
-                        ) : (
-                            <>
-                                <PlusCircle size={16} />
+                    {/* ── Summary ── */}
+                    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                        <StatTile
+                            icon={Layers}
+                            label="Total classes"
+                            value={stats.total}
+                            hint={`${Object.keys(typeCounts).length} programme types`}
+                            tone="bg-brand/10 text-brand-ink"
+                        />
+                        <StatTile
+                            icon={CheckCircle2}
+                            label="Active classes"
+                            value={stats.active}
+                            hint={`${stats.inactive} inactive`}
+                            tone="bg-success-soft text-success-ink"
+                        />
+                        <StatTile
+                            icon={Users}
+                            label="Active students"
+                            value={stats.students}
+                            hint="across all classes"
+                            tone="bg-info-soft text-info-ink"
+                        />
+                        <StatTile
+                            icon={GraduationCap}
+                            label="Average class size"
+                            value={stats.average}
+                            hint={`largest: ${stats.max}`}
+                            tone="bg-iris-soft text-iris-ink"
+                        />
+                    </div>
+
+                    {/* ── Toolbar ── */}
+                    {classes.length > 0 && (
+                        <div className="space-y-3 rounded-2xl border border-border bg-card p-3 shadow-xs sm:p-4">
+                            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                                <div className="relative flex-1">
+                                    <Search
+                                        className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-foreground-faint"
+                                        aria-hidden="true"
+                                    />
+                                    <Input
+                                        value={search}
+                                        onChange={(e) => setSearch(e.target.value)}
+                                        placeholder="Search by class name or session…"
+                                        aria-label="Search classes"
+                                        className="ps-9"
+                                    />
+                                </div>
+                                <div
+                                    role="radiogroup"
+                                    aria-label="Filter by status"
+                                    className="inline-flex shrink-0 rounded-lg border border-border bg-muted p-0.5"
+                                >
+                                    {(['all', 'active', 'inactive'] as const).map((s) => (
+                                        <button
+                                            key={s}
+                                            type="button"
+                                            role="radio"
+                                            aria-checked={statusFilter === s}
+                                            onClick={() => setStatusFilter(s)}
+                                            className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold capitalize transition-colors sm:flex-none ${
+                                                statusFilter === s
+                                                    ? 'bg-card text-foreground shadow-xs'
+                                                    : 'text-muted-foreground hover:text-foreground'
+                                            }`}
+                                        >
+                                            {s}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+                                <button
+                                    type="button"
+                                    onClick={() => setTypeFilter('all')}
+                                    className={chip(typeFilter === 'all')}
+                                >
+                                    All types
+                                    <span className="opacity-70">{classes.length}</span>
+                                </button>
+                                {CLASS_TYPES.filter((t) => typeCounts[t.value]).map((t) => (
+                                    <button
+                                        key={t.value}
+                                        type="button"
+                                        onClick={() => setTypeFilter(t.value)}
+                                        className={chip(typeFilter === t.value)}
+                                    >
+                                        {t.label}
+                                        <span className="opacity-70">
+                                            {typeCounts[t.value]}
+                                        </span>
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* ── Results ── */}
+                    {classes.length === 0 ? (
+                        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border-strong bg-card py-16 text-center">
+                            <span className="mb-4 flex size-14 items-center justify-center rounded-2xl bg-brand/10 text-brand-ink">
+                                <BookOpen className="size-7" aria-hidden="true" />
+                            </span>
+                            <p className="text-base font-semibold text-foreground">
+                                No classes yet
+                            </p>
+                            <p className="mt-1 mb-5 text-sm text-muted-foreground">
+                                Create your first class to start enrolling students.
+                            </p>
+                            <Button
+                                onClick={openCreate}
+                                className="bg-brand text-white hover:bg-brand-hover"
+                            >
+                                <PlusCircle className="size-4" aria-hidden="true" />
                                 Add Class
-                            </>
-                        )}
-                    </Button>
+                            </Button>
+                        </div>
+                    ) : visible.length === 0 ? (
+                        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border-strong bg-card py-14 text-center">
+                            <Search className="mb-3 size-8 text-foreground-faint" aria-hidden="true" />
+                            <p className="text-sm font-semibold text-foreground">
+                                No classes match your filters
+                            </p>
+                            <Button variant="outline" size="sm" className="mt-4" onClick={clearFilters}>
+                                <X className="size-4" aria-hidden="true" />
+                                Clear filters
+                            </Button>
+                        </div>
+                    ) : (
+                        <section aria-label="Classes" className="space-y-3">
+                            <div className="flex items-center justify-between text-xs text-muted-foreground">
+                                <span>
+                                    Showing{' '}
+                                    <span className="font-semibold text-foreground">
+                                        {visible.length}
+                                    </span>{' '}
+                                    of {classes.length} classes
+                                </span>
+                                {hasFilters && (
+                                    <button
+                                        type="button"
+                                        onClick={clearFilters}
+                                        className="inline-flex items-center gap-1 font-semibold text-brand-ink hover:underline"
+                                    >
+                                        <X className="size-3.5" aria-hidden="true" />
+                                        Clear filters
+                                    </button>
+                                )}
+                            </div>
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+                                {visible.map((cls) => (
+                                    <ClassCard
+                                        key={cls.id}
+                                        cls={cls}
+                                        maxStudents={stats.max}
+                                        onEdit={() => openEdit(cls)}
+                                        onDelete={() => setDeleting(cls)}
+                                    />
+                                ))}
+                            </div>
+                        </section>
+                    )}
                 </div>
-
-                {/* Slide-down add form */}
-                {showAddForm && (
-                    <AddClassForm onClose={() => setShowAddForm(false)} />
-                )}
-
-                {/* Grid or empty state */}
-                {classes.length === 0 ? (
-                    <EmptyState onAdd={() => setShowAddForm(true)} />
-                ) : (
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-                        {classes.map((cls) => (
-                            <ClassCard key={cls.id} cls={cls} />
-                        ))}
-                    </div>
-                )}
-            </div>
             </main>
+
+            <ClassFormDialog
+                open={formOpen}
+                editing={editing}
+                onClose={() => setFormOpen(false)}
+            />
+            <DeleteClassDialog cls={deleting} onClose={() => setDeleting(null)} />
         </>
     );
 }

@@ -70,20 +70,20 @@ function StatusBadge({ status }: { status: string }) {
     const s = status.toLowerCase();
     if (s === 'active')
         return (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-success-soft px-2.5 py-0.5 text-[11px] font-bold text-success-ink ring-1 ring-success-border">
                 <span className="size-1.5 rounded-full bg-emerald-500" />
                 Active
             </span>
         );
     if (s === 'inactive')
         return (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-600 ring-1 ring-rose-200">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-danger-soft px-2.5 py-0.5 text-[11px] font-bold text-danger-ink ring-1 ring-danger-border">
                 <span className="size-1.5 rounded-full bg-rose-500" />
                 Inactive
             </span>
         );
     return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-700 ring-1 ring-amber-200">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-warning-soft px-2.5 py-0.5 text-[11px] font-bold text-warning-ink ring-1 ring-warning-border">
             <span className="size-1.5 rounded-full bg-amber-500" />
             Pending
         </span>
@@ -177,7 +177,7 @@ export default function AdminDashboard({
             {/* ═══════════════════════════════════════════════════════
                 PAGE WRAPPER
             ════════════════════════════════════════════════════════ */}
-            <div className="min-h-screen bg-[#f4f6fb] p-4 sm:p-5 lg:p-6 space-y-5">
+            <div className="min-h-screen bg-page p-4 sm:p-5 lg:p-6 space-y-5">
 
                 {/* ════════════════════════════════════════════════════
                     HERO BANNER  — matches reference image exactly
@@ -272,7 +272,7 @@ export default function AdminDashboard({
 
                         {/* Arabic text — center-right */}
                         <div className="hidden lg:flex flex-col items-center text-center px-6">
-                            <p className="font-arabic text-lg font-bold text-slate-800 leading-relaxed">
+                            <p className="font-arabic text-lg font-bold text-slate-900 leading-relaxed">
                                 "طَلَبُ الْعِلْمِ فَرِيضَةٌ عَلَى كُلِّ مُسْلِمٍ"
                             </p>
                             <p className="text-xs text-slate-500 mt-1 italic">
@@ -299,16 +299,16 @@ export default function AdminDashboard({
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
 
                     {/* Card 1 — Total Students */}
-                    <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-all hover:shadow-md">
+                    <div className="relative overflow-hidden rounded-2xl border border-border/80 bg-card p-5 shadow-xs transition-all hover:shadow-md">
                         <div className="flex items-start justify-between">
                             <div className="flex items-center gap-3.5">
-                                <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-[#eef4ff] text-[#3b82f6]">
+                                <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-info-soft text-[#3b82f6]">
                                     <Users className="size-6" />
                                 </div>
                                 <div>
-                                    <p className="text-xs font-semibold text-slate-500">Total Students</p>
-                                    <h3 className="text-2xl font-black text-slate-900 mt-0.5">{stats.totalStudents}</h3>
-                                    <p className={`mt-0.5 flex items-center text-xs font-bold ${stats.studentGrowth >= 0 ? 'text-emerald-600' : 'text-rose-500'}`}>
+                                    <p className="text-xs font-semibold text-muted-foreground">Total Students</p>
+                                    <h3 className="text-2xl font-black text-foreground mt-0.5">{stats.totalStudents}</h3>
+                                    <p className={`mt-0.5 flex items-center text-xs font-bold ${stats.studentGrowth >= 0 ? 'text-success-ink' : 'text-rose-500'}`}>
                                         {stats.studentGrowth >= 0
                                             ? <ArrowUp className="size-3 mr-0.5 stroke-[2.5]" />
                                             : <ArrowDown className="size-3 mr-0.5 stroke-[2.5]" />}
@@ -332,16 +332,16 @@ export default function AdminDashboard({
                     </div>
 
                     {/* Card 2 — Active Students */}
-                    <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-all hover:shadow-md">
+                    <div className="relative overflow-hidden rounded-2xl border border-border/80 bg-card p-5 shadow-xs transition-all hover:shadow-md">
                         <div className="flex items-start justify-between">
                             <div className="flex items-center gap-3.5">
-                                <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-[#ecfdf5] text-[#10b981]">
+                                <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-success-soft text-[#10b981]">
                                     <Check className="size-6 stroke-[2.5]" />
                                 </div>
                                 <div>
-                                    <p className="text-xs font-semibold text-slate-500">Active Students</p>
-                                    <h3 className="text-2xl font-black text-slate-900 mt-0.5">{stats.activeStudents}</h3>
-                                    <p className="mt-0.5 flex items-center text-xs font-bold text-emerald-600">
+                                    <p className="text-xs font-semibold text-muted-foreground">Active Students</p>
+                                    <h3 className="text-2xl font-black text-foreground mt-0.5">{stats.activeStudents}</h3>
+                                    <p className="mt-0.5 flex items-center text-xs font-bold text-success-ink">
                                         <ArrowUp className="size-3 mr-0.5 stroke-[2.5]" />
                                         {stats.activeGrowth}%
                                     </p>
@@ -363,15 +363,15 @@ export default function AdminDashboard({
                     </div>
 
                     {/* Card 3 — Inactive Students */}
-                    <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-all hover:shadow-md">
+                    <div className="relative overflow-hidden rounded-2xl border border-border/80 bg-card p-5 shadow-xs transition-all hover:shadow-md">
                         <div className="flex items-start justify-between">
                             <div className="flex items-center gap-3.5">
-                                <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-[#fff1f2] text-[#f43f5e]">
+                                <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-danger-soft text-[#f43f5e]">
                                     <Pause className="size-6 fill-current stroke-[1.5]" />
                                 </div>
                                 <div>
-                                    <p className="text-xs font-semibold text-slate-500">Inactive Students</p>
-                                    <h3 className="text-2xl font-black text-slate-900 mt-0.5">{stats.inactiveStudents}</h3>
+                                    <p className="text-xs font-semibold text-muted-foreground">Inactive Students</p>
+                                    <h3 className="text-2xl font-black text-foreground mt-0.5">{stats.inactiveStudents}</h3>
                                     <p className="mt-0.5 flex items-center text-xs font-bold text-rose-500">
                                         <ArrowDown className="size-3 mr-0.5 stroke-[2.5]" />
                                         {Math.abs(stats.inactiveGrowth)}%
@@ -394,16 +394,16 @@ export default function AdminDashboard({
                     </div>
 
                     {/* Card 4 — Total Classes */}
-                    <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-all hover:shadow-md">
+                    <div className="relative overflow-hidden rounded-2xl border border-border/80 bg-card p-5 shadow-xs transition-all hover:shadow-md">
                         <div className="flex items-start justify-between">
                             <div className="flex items-center gap-3.5">
-                                <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-[#f5f3ff] text-[#8b5cf6]">
+                                <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-iris-soft text-[#8b5cf6]">
                                     <BookOpen className="size-6" />
                                 </div>
                                 <div>
-                                    <p className="text-xs font-semibold text-slate-500">Total Classes</p>
-                                    <h3 className="text-2xl font-black text-slate-900 mt-0.5">{stats.totalClasses}</h3>
-                                    <p className={`mt-0.5 flex items-center text-xs font-bold ${stats.classGrowth >= 0 ? 'text-emerald-600' : 'text-rose-500'}`}>
+                                    <p className="text-xs font-semibold text-muted-foreground">Total Classes</p>
+                                    <h3 className="text-2xl font-black text-foreground mt-0.5">{stats.totalClasses}</h3>
+                                    <p className={`mt-0.5 flex items-center text-xs font-bold ${stats.classGrowth >= 0 ? 'text-success-ink' : 'text-rose-500'}`}>
                                         {stats.classGrowth >= 0
                                             ? <ArrowUp className="size-3 mr-0.5 stroke-[2.5]" />
                                             : <ArrowDown className="size-3 mr-0.5 stroke-[2.5]" />}
@@ -433,15 +433,15 @@ export default function AdminDashboard({
                 <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
 
                     {/* ── Col 1: Students Overview donut ── */}
-                    <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs lg:col-span-4 flex flex-col">
+                    <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-xs lg:col-span-4 flex flex-col">
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
-                                <BarChart3 className="size-4.5 text-[#5b4bf7]" />
-                                <h3 className="text-sm font-bold text-slate-900">Students Overview</h3>
+                                <BarChart3 className="size-4.5 text-iris-ink" />
+                                <h3 className="text-sm font-bold text-foreground">Students Overview</h3>
                             </div>
-                            <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1 text-xs font-medium text-slate-600 cursor-pointer hover:bg-slate-100">
+                            <div className="flex items-center gap-1 rounded-lg border border-border bg-muted/70 px-2.5 py-1 text-xs font-medium text-foreground-tertiary cursor-pointer hover:bg-subtle">
                                 <span>This Month</span>
-                                <ChevronDown className="size-3.5 text-slate-400" />
+                                <ChevronDown className="size-3.5 text-foreground-faint" />
                             </div>
                         </div>
 
@@ -473,8 +473,8 @@ export default function AdminDashboard({
                                     />
                                 </svg>
                                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                                    <span className="text-2xl font-black text-slate-900 leading-none">{stats.totalStudents}</span>
-                                    <span className="text-[11px] font-semibold text-slate-400 mt-0.5">Total</span>
+                                    <span className="text-2xl font-black text-foreground leading-none">{stats.totalStudents}</span>
+                                    <span className="text-[11px] font-semibold text-foreground-faint mt-0.5">Total</span>
                                 </div>
                             </div>
 
@@ -483,35 +483,35 @@ export default function AdminDashboard({
                                 <div className="flex items-center justify-between sm:justify-start gap-4">
                                     <div className="flex items-center gap-2">
                                         <span className="size-2.5 rounded-full bg-[#3b82f6]" />
-                                        <span className="text-xs font-semibold text-slate-700">Active</span>
+                                        <span className="text-xs font-semibold text-foreground-secondary">Active</span>
                                     </div>
-                                    <span className="text-xs font-bold text-slate-900">{stats.activeStudents}</span>
-                                    <span className="text-xs font-medium text-slate-400">{activePct}%</span>
+                                    <span className="text-xs font-bold text-foreground">{stats.activeStudents}</span>
+                                    <span className="text-xs font-medium text-foreground-faint">{activePct}%</span>
                                 </div>
                                 <div className="flex items-center justify-between sm:justify-start gap-4">
                                     <div className="flex items-center gap-2">
                                         <span className="size-2.5 rounded-full bg-[#a855f7]" />
-                                        <span className="text-xs font-semibold text-slate-700">Inactive</span>
+                                        <span className="text-xs font-semibold text-foreground-secondary">Inactive</span>
                                     </div>
-                                    <span className="text-xs font-bold text-slate-900">{stats.inactiveStudents}</span>
-                                    <span className="text-xs font-medium text-slate-400">{inactivePct}%</span>
+                                    <span className="text-xs font-bold text-foreground">{stats.inactiveStudents}</span>
+                                    <span className="text-xs font-medium text-foreground-faint">{inactivePct}%</span>
                                 </div>
                             </div>
                         </div>
                     </div>
 
                     {/* ── Col 2: Attendance Rate line chart ── */}
-                    <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs lg:col-span-4 flex flex-col">
+                    <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-xs lg:col-span-4 flex flex-col">
                         <div className="flex items-center justify-between mb-1">
                             <div className="flex items-center gap-2">
-                                <CalendarCheck className="size-4.5 text-[#5b4bf7]" />
-                                <h3 className="text-sm font-bold text-slate-900">Attendance Rate</h3>
+                                <CalendarCheck className="size-4.5 text-iris-ink" />
+                                <h3 className="text-sm font-bold text-foreground">Attendance Rate</h3>
                             </div>
                             {/* Week / Month / Year toggle — matches image */}
-                            <div className="flex overflow-hidden rounded-lg border border-slate-200 text-xs font-semibold">
-                                <button type="button" className="px-2.5 py-1 bg-[#5b4bf7] text-white">Week</button>
-                                <button type="button" className="px-2.5 py-1 bg-white text-slate-500 hover:bg-slate-50 border-l border-slate-200">Month</button>
-                                <button type="button" className="px-2.5 py-1 bg-white text-slate-500 hover:bg-slate-50 border-l border-slate-200">Year</button>
+                            <div className="flex overflow-hidden rounded-lg border border-border text-xs font-semibold">
+                                <button type="button" className="px-2.5 py-1 bg-iris text-white">Week</button>
+                                <button type="button" className="px-2.5 py-1 bg-card text-muted-foreground hover:bg-muted border-l border-border">Month</button>
+                                <button type="button" className="px-2.5 py-1 bg-card text-muted-foreground hover:bg-muted border-l border-border">Year</button>
                             </div>
                         </div>
 
@@ -533,11 +533,11 @@ export default function AdminDashboard({
                             )}
 
                             {/* Y-axis + grid */}
-                            <div className="absolute inset-0 flex flex-col justify-between text-[10px] text-slate-400">
+                            <div className="absolute inset-0 flex flex-col justify-between text-[10px] text-foreground-faint">
                                 {['100%', '75%', '50%', '25%', '0%'].map((v) => (
                                     <div key={v} className="flex items-center gap-2">
                                         <span className="w-8 text-right">{v}</span>
-                                        <div className="h-px flex-1 bg-slate-100" />
+                                        <div className="h-px flex-1 bg-subtle" />
                                     </div>
                                 ))}
                             </div>
@@ -568,7 +568,7 @@ export default function AdminDashboard({
                         </div>
 
                         {/* X-axis labels */}
-                        <div className="flex justify-between pl-10 pr-2 pt-1 text-[11px] font-semibold text-slate-500">
+                        <div className="flex justify-between pl-10 pr-2 pt-1 text-[11px] font-semibold text-muted-foreground">
                             {trendData.map((pt) => (
                                 <span key={pt.day}>{pt.day}</span>
                             ))}
@@ -576,54 +576,54 @@ export default function AdminDashboard({
                     </div>
 
                     {/* ── Col 3: Recent Activities ── */}
-                    <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs lg:col-span-4 flex flex-col">
-                        <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-3">
+                    <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-xs lg:col-span-4 flex flex-col">
+                        <div className="flex items-center justify-between border-b border-border-subtle pb-3 mb-3">
                             <div className="flex items-center gap-2">
-                                <BarChart3 className="size-4 text-[#5b4bf7]" />
-                                <h3 className="text-sm font-bold text-slate-900">Recent Activities</h3>
+                                <BarChart3 className="size-4 text-iris-ink" />
+                                <h3 className="text-sm font-bold text-foreground">Recent Activities</h3>
                             </div>
                             <Link
                                 href="/admin/notices"
-                                className="flex items-center gap-1 text-xs font-bold text-[#5b4bf7] hover:text-indigo-700 transition-colors"
+                                className="flex items-center gap-1 text-xs font-bold text-iris-ink hover:text-iris-ink transition-colors"
                             >
                                 View All
                                 <ArrowRight className="size-3.5" />
                             </Link>
                         </div>
 
-                        <div className="divide-y divide-slate-100 flex-1">
+                        <div className="divide-y divide-border-subtle flex-1">
                             {activities.length === 0 && (
-                                <p className="py-6 text-center text-xs text-slate-400">No recent activities</p>
+                                <p className="py-6 text-center text-xs text-foreground-faint">No recent activities</p>
                             )}
                             {activities.map((act) => (
                                 <div key={act.id} className="flex items-center justify-between py-2.5">
                                     <div className="flex items-center gap-3">
                                         {act.type === 'student' && (
-                                            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+                                            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-success-soft text-success-ink">
                                                 <UserCheck className="size-4" />
                                             </div>
                                         )}
                                         {act.type === 'attendance' && (
-                                            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-600">
+                                            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-info-soft text-info-ink">
                                                 <CalendarCheck className="size-4" />
                                             </div>
                                         )}
                                         {act.type === 'fee' && (
-                                            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-600 font-bold text-xs">
+                                            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-warning-soft text-warning-ink font-bold text-xs">
                                                 ₹
                                             </div>
                                         )}
                                         {act.type === 'notice' && (
-                                            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-purple-100 text-purple-600">
+                                            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-iris-soft text-iris-ink">
                                                 <Bell className="size-4" />
                                             </div>
                                         )}
                                         <div className="min-w-0">
-                                            <p className="text-xs font-bold text-slate-800 truncate">{act.title}</p>
-                                            <p className="text-[11px] text-slate-500 truncate">{act.description}</p>
+                                            <p className="text-xs font-bold text-foreground truncate">{act.title}</p>
+                                            <p className="text-[11px] text-muted-foreground truncate">{act.description}</p>
                                         </div>
                                     </div>
-                                    <span className="shrink-0 text-[11px] font-medium text-slate-400">{act.time}</span>
+                                    <span className="shrink-0 text-[11px] font-medium text-foreground-faint">{act.time}</span>
                                 </div>
                             ))}
                         </div>
@@ -636,15 +636,15 @@ export default function AdminDashboard({
                 <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
 
                     {/* ── Students List Table ── */}
-                    <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs lg:col-span-9 flex flex-col">
+                    <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-xs lg:col-span-9 flex flex-col">
                         {/* Table header */}
-                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-4">
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border-subtle pb-4">
                             <div className="flex items-center gap-2.5">
-                                <div className="flex size-8 items-center justify-center rounded-lg bg-[#eeecff] text-[#5b4bf7]">
+                                <div className="flex size-8 items-center justify-center rounded-lg bg-iris-soft text-iris-ink">
                                     <Users className="size-4.5" />
                                 </div>
-                                <h3 className="text-base font-bold text-slate-900">Students List</h3>
-                                <span className="rounded-full bg-[#eeecff] px-2.5 py-0.5 text-xs font-bold text-[#5b4bf7]">
+                                <h3 className="text-base font-bold text-foreground">Students List</h3>
+                                <span className="rounded-full bg-iris-soft px-2.5 py-0.5 text-xs font-bold text-iris-ink">
                                     {stats.totalStudents} Records
                                 </span>
                             </div>
@@ -656,7 +656,7 @@ export default function AdminDashboard({
                                     onChange={(e) => setAcademicYear(e.target.value)}
                                     onBlur={applyDashboardFilters}
                                     placeholder="Academic year"
-                                    className="h-8.5 w-28 rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 text-xs focus:outline-none focus:ring-1 focus:ring-[#5b4bf7]"
+                                    className="h-8.5 w-28 rounded-xl border border-border bg-muted/70 px-2.5 text-xs focus:outline-none focus:ring-1 focus:ring-iris"
                                 />
                                 <select
                                     value={dashboardClass}
@@ -668,7 +668,7 @@ export default function AdminDashboard({
                                             ...(academicYear ? { academic_year: academicYear } : {}),
                                         }, { preserveScroll: true, replace: true });
                                     }}
-                                    className="h-8.5 rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 text-xs font-medium text-slate-700 focus:outline-none focus:ring-1 focus:ring-[#5b4bf7]"
+                                    className="h-8.5 rounded-xl border border-border bg-muted/70 px-2.5 text-xs font-medium text-foreground-secondary focus:outline-none focus:ring-1 focus:ring-iris"
                                 >
                                     <option value="all">All Classes</option>
                                     {classes.map((c) => (
@@ -678,7 +678,7 @@ export default function AdminDashboard({
                                 <select
                                     value={selectedStatus}
                                     onChange={(e) => setSelectedStatus(e.target.value)}
-                                    className="h-8.5 rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 text-xs font-medium text-slate-700 focus:outline-none focus:ring-1 focus:ring-[#5b4bf7]"
+                                    className="h-8.5 rounded-xl border border-border bg-muted/70 px-2.5 text-xs font-medium text-foreground-secondary focus:outline-none focus:ring-1 focus:ring-iris"
                                 >
                                     <option value="all">All Statuses</option>
                                     <option value="active">Active</option>
@@ -687,21 +687,21 @@ export default function AdminDashboard({
                                 </select>
                                 {/* Search */}
                                 <div className="relative">
-                                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-slate-400" />
+                                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-foreground-faint" />
                                     <input
                                         type="text"
                                         value={searchStudent}
                                         onChange={(e) => setSearchStudent(e.target.value)}
                                         placeholder="Search students..."
-                                        className="h-8.5 w-36 sm:w-44 rounded-xl border border-slate-200 bg-slate-50/70 pl-8 pr-3 text-xs text-slate-700 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#5b4bf7]"
+                                        className="h-8.5 w-36 sm:w-44 rounded-xl border border-border bg-muted/70 pl-8 pr-3 text-xs text-foreground-secondary placeholder-foreground-faint focus:bg-card focus:outline-none focus:ring-1 focus:ring-iris"
                                     />
                                 </div>
                                 <button
                                     type="button"
                                     onClick={applyDashboardFilters}
-                                    className="flex h-8.5 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
+                                    className="flex h-8.5 items-center gap-1 rounded-xl border border-border bg-muted/70 px-2.5 text-xs font-semibold text-foreground-secondary hover:bg-subtle transition-colors"
                                 >
-                                    <Filter className="size-3.5 text-slate-500" />
+                                    <Filter className="size-3.5 text-muted-foreground" />
                                     <span className="hidden sm:inline">Filter</span>
                                 </button>
                                 <button
@@ -712,9 +712,9 @@ export default function AdminDashboard({
                                         if (dashboardClass && dashboardClass !== 'all') params.set('class_id', dashboardClass);
                                         window.location.href = `/admin/students${params.size ? `?${params.toString()}` : ''}`;
                                     }}
-                                    className="flex h-8.5 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
+                                    className="flex h-8.5 items-center gap-1 rounded-xl border border-border bg-muted/70 px-2.5 text-xs font-semibold text-foreground-secondary hover:bg-subtle transition-colors"
                                 >
-                                    <Download className="size-3.5 text-slate-500" />
+                                    <Download className="size-3.5 text-muted-foreground" />
                                     <span className="hidden sm:inline">Export</span>
                                 </button>
                             </div>
@@ -724,7 +724,7 @@ export default function AdminDashboard({
                         <div className="overflow-x-auto mt-2">
                             <table className="w-full text-left text-xs">
                                 <thead>
-                                    <tr className="border-b border-slate-100 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                                    <tr className="border-b border-border-subtle text-[11px] font-bold text-foreground-faint uppercase tracking-wider">
                                         <th className="py-3 px-3">#</th>
                                         <th className="py-3 px-3">Student Name</th>
                                         <th className="py-3 px-3">Father Name</th>
@@ -735,38 +735,38 @@ export default function AdminDashboard({
                                         <th className="py-3 px-3 text-right">Actions</th>
                                     </tr>
                                 </thead>
-                                <tbody className="divide-y divide-slate-100">
+                                <tbody className="divide-y divide-border-subtle">
                                     {filteredStudents.length === 0 ? (
                                         <tr>
-                                            <td colSpan={8} className="py-10 text-center text-sm text-slate-400">
+                                            <td colSpan={8} className="py-10 text-center text-sm text-foreground-faint">
                                                 No students found
                                             </td>
                                         </tr>
                                     ) : (
                                         filteredStudents.map((st, idx) => (
-                                            <tr key={st.id} className="hover:bg-slate-50/80 transition-colors group">
-                                                <td className="py-3.5 px-3 text-slate-400 font-semibold">{idx + 1}</td>
+                                            <tr key={st.id} className="hover:bg-muted/80 transition-colors group">
+                                                <td className="py-3.5 px-3 text-foreground-faint font-semibold">{idx + 1}</td>
                                                 <td className="py-3.5 px-3">
                                                     <div className="flex items-center gap-2.5">
-                                                        <div className="flex size-7.5 shrink-0 items-center justify-center rounded-full bg-[#eeecff] text-[#5b4bf7]">
+                                                        <div className="flex size-7.5 shrink-0 items-center justify-center rounded-full bg-iris-soft text-iris-ink">
                                                             <UserRound className="size-4" />
                                                         </div>
-                                                        <span className="font-arabic text-xs font-bold text-slate-800">{st.name}</span>
+                                                        <span className="font-arabic text-xs font-bold text-foreground">{st.name}</span>
                                                     </div>
                                                 </td>
-                                                <td className="py-3.5 px-3 font-arabic font-semibold text-slate-700">{st.father_name}</td>
+                                                <td className="py-3.5 px-3 font-arabic font-semibold text-foreground-secondary">{st.father_name}</td>
                                                 <td className="py-3.5 px-3">
-                                                    <span className="inline-flex items-center rounded-lg bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700">
+                                                    <span className="inline-flex items-center rounded-lg bg-iris-soft px-2.5 py-0.5 text-[11px] font-bold text-iris-ink">
                                                         {st.class_name}
                                                     </span>
                                                 </td>
-                                                <td className="py-3.5 px-3 font-mono text-slate-600 text-[11px]">#{st.roll_number}</td>
-                                                <td className="py-3.5 px-3 text-slate-500 whitespace-nowrap">{st.admission_date}</td>
+                                                <td className="py-3.5 px-3 font-mono text-foreground-tertiary text-[11px]">#{st.roll_number}</td>
+                                                <td className="py-3.5 px-3 text-muted-foreground whitespace-nowrap">{st.admission_date}</td>
                                                 <td className="py-3.5 px-3"><StatusBadge status={st.status} /></td>
                                                 <td className="py-3.5 px-3 text-right">
                                                     <Link
                                                         href={`/admin/students/${st.id}`}
-                                                        className="inline-flex items-center justify-center size-7 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors opacity-0 group-hover:opacity-100"
+                                                        className="inline-flex items-center justify-center size-7 rounded-lg text-foreground-faint hover:bg-subtle hover:text-foreground-secondary transition-colors opacity-0 group-hover:opacity-100"
                                                     >
                                                         <MoreHorizontal className="size-4" />
                                                     </Link>
@@ -813,10 +813,10 @@ export default function AdminDashboard({
                         </div>
 
                         {/* Quick Links — 4 tiles exactly like image */}
-                        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+                        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs">
                             <div className="flex items-center gap-2 mb-3.5">
                                 <Zap className="size-4 text-amber-500 fill-current" />
-                                <h4 className="text-xs font-black text-slate-800 uppercase tracking-wider">
+                                <h4 className="text-xs font-black text-foreground uppercase tracking-wider">
                                     Quick Links
                                 </h4>
                             </div>
@@ -824,34 +824,34 @@ export default function AdminDashboard({
                                 {/* Attendance */}
                                 <Link
                                     href="/admin/attendance"
-                                    className="flex flex-col items-center justify-center rounded-xl bg-[#ecfdf5] p-3 text-center transition-all hover:bg-emerald-100 group"
+                                    className="flex flex-col items-center justify-center rounded-xl bg-success-soft p-3 text-center transition-all hover:bg-success-soft group"
                                 >
                                     <CalendarCheck className="size-5 text-[#10b981] transition-transform group-hover:scale-110" />
-                                    <span className="mt-1.5 text-[11px] font-bold text-slate-700">Attendance</span>
+                                    <span className="mt-1.5 text-[11px] font-bold text-foreground-secondary">Attendance</span>
                                 </Link>
                                 {/* Reports */}
                                 <Link
                                     href="/admin/dashboard#reports"
-                                    className="flex flex-col items-center justify-center rounded-xl bg-[#eef4ff] p-3 text-center transition-all hover:bg-blue-100 group"
+                                    className="flex flex-col items-center justify-center rounded-xl bg-info-soft p-3 text-center transition-all hover:bg-info-soft group"
                                 >
                                     <BarChart3 className="size-5 text-[#3b82f6] transition-transform group-hover:scale-110" />
-                                    <span className="mt-1.5 text-[11px] font-bold text-slate-700">Reports</span>
+                                    <span className="mt-1.5 text-[11px] font-bold text-foreground-secondary">Reports</span>
                                 </Link>
                                 {/* Notices */}
                                 <Link
                                     href="/admin/notices"
-                                    className="flex flex-col items-center justify-center rounded-xl bg-[#fff7ed] p-3 text-center transition-all hover:bg-orange-100 group"
+                                    className="flex flex-col items-center justify-center rounded-xl bg-warning-soft p-3 text-center transition-all hover:bg-warning-soft group"
                                 >
                                     <Bell className="size-5 text-[#f97316] transition-transform group-hover:scale-110" />
-                                    <span className="mt-1.5 text-[11px] font-bold text-slate-700">Notices</span>
+                                    <span className="mt-1.5 text-[11px] font-bold text-foreground-secondary">Notices</span>
                                 </Link>
                                 {/* Settings */}
                                 <Link
                                     href="/settings/profile"
-                                    className="flex flex-col items-center justify-center rounded-xl bg-[#f5f3ff] p-3 text-center transition-all hover:bg-purple-100 group"
+                                    className="flex flex-col items-center justify-center rounded-xl bg-iris-soft p-3 text-center transition-all hover:bg-iris-soft group"
                                 >
                                     <Settings className="size-5 text-[#8b5cf6] transition-transform group-hover:scale-110" />
-                                    <span className="mt-1.5 text-[11px] font-bold text-slate-700">Settings</span>
+                                    <span className="mt-1.5 text-[11px] font-bold text-foreground-secondary">Settings</span>
                                 </Link>
                             </div>
                         </div>
@@ -859,7 +859,7 @@ export default function AdminDashboard({
                         {/* Enroll CTA */}
                         <Link
                             href="/admin/students?action=create"
-                            className="flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#5b4bf7] to-indigo-600 py-3.5 text-sm font-bold text-white shadow-md shadow-indigo-500/20 transition-all hover:-translate-y-0.5 hover:shadow-indigo-500/30"
+                            className="flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-iris to-indigo-600 py-3.5 text-sm font-bold text-white shadow-md shadow-indigo-500/20 transition-all hover:-translate-y-0.5 hover:shadow-indigo-500/30"
                         >
                             <UserPlus className="size-4.5" />
                             Enroll New Student
