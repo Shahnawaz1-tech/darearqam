@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class StudentAttendanceHistory extends TenantOwnedModel
 {
     protected $fillable = [
-        'student_id', 'class_id', 'date', 'session',
+        'tenant_id', 'student_id', 'class_id', 'date', 'session',
         'previous_status', 'new_status', 'reason', 'changed_by',
     ];
 

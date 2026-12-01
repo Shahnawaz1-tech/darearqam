@@ -10,9 +10,23 @@ class Attendance extends Model
 {
     use BelongsToTenant;
 
-    protected $fillable = ['tenant_id', 'student_id', 'class_id', 'date', 'status', 'note', 'marked_by', 'marked_at'];
+    protected $fillable = [
+        'tenant_id',
+        'student_id',
+        'class_id',
+        'section_id',
+        'date',
+        'session',
+        'status',
+        'note',
+        'marked_by',
+        'marked_at',
+    ];
 
-    protected $casts = ['date' => 'date'];
+    protected $casts = [
+        'date'      => 'date',
+        'marked_at' => 'datetime',
+    ];
 
     public function student(): BelongsTo
     {
@@ -22,6 +36,11 @@ class Attendance extends Model
     public function class(): BelongsTo
     {
         return $this->belongsTo(MadrasaClass::class, 'class_id');
+    }
+
+    public function section(): BelongsTo
+    {
+        return $this->belongsTo(StudentSection::class, 'section_id');
     }
 
     public function markedBy(): BelongsTo

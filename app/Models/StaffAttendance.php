@@ -9,7 +9,6 @@ use App\Models\Scopes\TenantScope;
 
 class StaffAttendance extends Model
 {
-
     protected static function booted(): void
     {
         static::addGlobalScope(new TenantScope());
@@ -22,26 +21,26 @@ class StaffAttendance extends Model
         'user_id',
         'date',
         'status',
+        'note',
+        'check_in',
+        'check_out',
+        'role_snapshot',
         'marked_by',
         'marked_at',
     ];
 
     protected $casts = [
-        'date' => 'date',
+        'date'      => 'date',
         'marked_at' => 'datetime',
     ];
 
-    /**
-     * @return BelongsTo<User, $this>
-     */
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
-    /**
-     * @return BelongsTo<User, $this>
-     */
+    /** @return BelongsTo<User, $this> */
     public function markedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'marked_by');

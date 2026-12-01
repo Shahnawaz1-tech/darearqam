@@ -8,8 +8,10 @@ import {
     Bell,
     BookOpen,
     CalendarCheck,
+    CalendarX,
     Check,
     ChevronDown,
+    Clock,
     Download,
     Filter,
     GraduationCap,
@@ -22,6 +24,7 @@ import {
     UserPlus,
     UserRound,
     Users,
+    UsersRound,
     Zap,
 } from 'lucide-react';
 
@@ -49,14 +52,25 @@ interface Stats {
     inactiveStudents: number;
     pendingStudents?: number;
     totalClasses: number;
+    totalTeachers: number;
+    activeTeachers: number;
+    activeStaff: number;
     studentGrowth: number;
     activeGrowth: number;
     inactiveGrowth: number;
     classGrowth: number;
+    presentToday: number;
+    absentToday: number;
+    lateToday: number;
+    staffPresentToday: number;
+    staffAbsentToday: number;
+    overallAttendancePct: number;
 }
 interface Props extends Record<string, unknown> {
     tenantName: string;
     userName: string;
+    todayDate: string;
+    todayLabel: string;
     stats: Stats;
     students: StudentRow[];
     activities: ActivityItem[];
@@ -93,6 +107,8 @@ function StatusBadge({ status }: { status: string }) {
 /* ─── Main Component ─────────────────────────────────────────────── */
 export default function AdminDashboard({
     stats,
+    todayDate = '',
+    todayLabel = '',
     students = [],
     activities = [],
     attendanceTrend = [],
@@ -425,6 +441,83 @@ export default function AdminDashboard({
                             </div>
                         </div>
                     </div>
+                </div>
+
+                {/* ════════════════════════════════════════════════════
+                    ATTENDANCE KPI ROW — 4 cards (new)
+                ════════════════════════════════════════════════════ */}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    {/* Card A — Students Present Today */}
+                    <Link
+                        href={`/admin/attendance?date=${todayDate}&view=students`}
+                        className="relative overflow-hidden rounded-2xl border border-border/80 bg-card p-5 shadow-xs transition-all hover:shadow-md hover:-translate-y-0.5 block"
+                    >
+                        <div className="flex items-center gap-3.5">
+                            <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-success-soft text-[#10b981]">
+                                <UserCheck className="size-6" />
+                            </div>
+                            <div>
+                                <p className="text-xs font-semibold text-muted-foreground">Students Present Today</p>
+                                <h3 className="text-2xl font-black text-foreground mt-0.5">{stats.presentToday}</h3>
+                                <p className="mt-0.5 text-xs font-medium text-success-ink">Today · {todayLabel?.split(',')[0]}</p>
+                            </div>
+                        </div>
+                        <div className="absolute bottom-0 left-0 h-1 w-full bg-gradient-to-r from-emerald-400 to-emerald-600 opacity-60" />
+                    </Link>
+
+                    {/* Card B — Students Absent Today */}
+                    <Link
+                        href={`/admin/attendance?date=${todayDate}&view=students`}
+                        className="relative overflow-hidden rounded-2xl border border-border/80 bg-card p-5 shadow-xs transition-all hover:shadow-md hover:-translate-y-0.5 block"
+                    >
+                        <div className="flex items-center gap-3.5">
+                            <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-danger-soft text-[#f43f5e]">
+                                <CalendarX className="size-6" />
+                            </div>
+                            <div>
+                                <p className="text-xs font-semibold text-muted-foreground">Students Absent Today</p>
+                                <h3 className="text-2xl font-black text-foreground mt-0.5">{stats.absentToday}</h3>
+                                <p className="mt-0.5 text-xs font-medium text-danger-ink">Today · {todayLabel?.split(',')[0]}</p>
+                            </div>
+                        </div>
+                        <div className="absolute bottom-0 left-0 h-1 w-full bg-gradient-to-r from-rose-400 to-rose-600 opacity-60" />
+                    </Link>
+
+                    {/* Card C — Teachers Present Today */}
+                    <Link
+                        href={`/admin/attendance?date=${todayDate}&view=staff&role=staff`}
+                        className="relative overflow-hidden rounded-2xl border border-border/80 bg-card p-5 shadow-xs transition-all hover:shadow-md hover:-translate-y-0.5 block"
+                    >
+                        <div className="flex items-center gap-3.5">
+                            <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-iris-soft text-[#8b5cf6]">
+                                <UsersRound className="size-6" />
+                            </div>
+                            <div>
+                                <p className="text-xs font-semibold text-muted-foreground">Teachers Present Today</p>
+                                <h3 className="text-2xl font-black text-foreground mt-0.5">{stats.staffPresentToday}</h3>
+                                <p className="mt-0.5 text-xs font-medium text-iris-ink">of {stats.activeTeachers} teachers</p>
+                            </div>
+                        </div>
+                        <div className="absolute bottom-0 left-0 h-1 w-full bg-gradient-to-r from-violet-400 to-violet-600 opacity-60" />
+                    </Link>
+
+                    {/* Card D — Overall Attendance % */}
+                    <Link
+                        href={`/admin/attendance?date=${todayDate}`}
+                        className="relative overflow-hidden rounded-2xl border border-border/80 bg-card p-5 shadow-xs transition-all hover:shadow-md hover:-translate-y-0.5 block"
+                    >
+                        <div className="flex items-center gap-3.5">
+                            <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-warning-soft text-[#f59e0b]">
+                                <CalendarCheck className="size-6" />
+                            </div>
+                            <div>
+                                <p className="text-xs font-semibold text-muted-foreground">Overall Attendance</p>
+                                <h3 className="text-2xl font-black text-foreground mt-0.5">{stats.overallAttendancePct}%</h3>
+                                <p className="mt-0.5 text-xs font-medium text-warning-ink">Today's rate</p>
+                            </div>
+                        </div>
+                        <div className="absolute bottom-0 left-0 h-1 w-full bg-gradient-to-r from-amber-400 to-amber-600 opacity-60" />
+                    </Link>
                 </div>
 
                 {/* ════════════════════════════════════════════════════

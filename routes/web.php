@@ -102,6 +102,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('admin/attendance', [AttendanceController::class, 'index'])->name('admin.attendance.index');
         Route::post('admin/attendance', [AttendanceController::class, 'store'])->name('admin.attendance.store');
         Route::get('admin/attendance/export', [AttendanceController::class, 'exportReport'])->name('admin.attendance.export');
+        Route::get('admin/attendance/sections', [AttendanceController::class, 'sections'])->name('admin.attendance.sections');
+        Route::get('admin/attendance/students/{student}/history', [AttendanceController::class, 'studentHistory'])->name('admin.attendance.student.history');
         Route::delete('admin/attendance/{attendance}', [AttendanceController::class, 'destroy'])
             ->name('admin.attendance.destroy');
         Route::post('admin/attendance/staff', [StaffAttendanceController::class, 'store'])

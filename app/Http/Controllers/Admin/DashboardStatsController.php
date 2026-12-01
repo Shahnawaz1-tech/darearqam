@@ -14,6 +14,7 @@ use App\Models\Branch;
 use App\Models\StudentSection;
 use App\Models\StudentFeePayment;
 use App\Models\User;
+use App\Services\AttendanceService;
 use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\Request;
@@ -23,7 +24,7 @@ use Inertia\Response;
 
 class DashboardStatsController extends Controller
 {
-    public function __invoke(Request $request, TenantContext $tenantContext): Response
+    public function __invoke(Request $request, TenantContext $tenantContext, AttendanceService $attendanceService): Response
     {
         $tenant = $tenantContext->current();
         abort_unless($tenant !== null, 403);
@@ -195,6 +196,9 @@ class DashboardStatsController extends Controller
                 ];
             })->values()->all();
 
+        // ── Attendance KPI stats (new) ────────────────────────────────────
+        $attStats = $attendanceService->dashboardStats($tenant, $request->user(), $today);
+
         return Inertia::render('admin/dashboard', [
             'tenantName' => $tenant->name,
             'userName' => $request->user()?->name ?? 'Administrator',
@@ -209,6 +213,8 @@ class DashboardStatsController extends Controller
                 'inactiveStudents' => $inactiveStudents,
                 'totalClasses' => $classes->count(),
                 'totalTeachers' => $tenant->users()->wherePivotIn('role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])->count(),
+                'activeTeachers' => $attStats['activeTeachers'],
+                'activeStaff' => $attStats['activeStaff'],
                 'totalSections' => \Illuminate\Support\Facades\Schema::hasTable('student_sections')
                     ? \App\Models\StudentSection::query()->when($request->user()->isBranchAdmin(), fn ($q) => $q->where('branch_id', app(StudentAccess::class)->authorizedBranchId($request->user()) ?? 0))->count()
                     : 0,
@@ -219,9 +225,12 @@ class DashboardStatsController extends Controller
                 'activeGrowth' => $totalStudents > 0 ? round(($activeStudents / $totalStudents) * 100, 1) : 0,
                 'inactiveGrowth' => $totalStudents > 0 ? round(($inactiveStudents / $totalStudents) * 100, 1) : 0,
                 'classGrowth' => 0,
-                'presentToday' => $presentToday,
-                'absentToday' => $absentToday,
-                'lateToday' => $lateToday,
+                'presentToday' => $attStats['studentsPresent'],
+                'absentToday' => $attStats['studentsAbsent'],
+                'lateToday' => $attStats['studentsLate'],
+                'staffPresentToday' => $attStats['staffPresent'],
+                'staffAbsentToday' => $attStats['staffAbsent'],
+                'overallAttendancePct' => $attStats['overallPct'],
                 'feeTotal' => (int) ($feeSummary->total ?? 0),
                 'feeCollected' => (int) ($feeSummary->collected ?? 0),
                 'feePending' => (int) ($feeSummary->pending ?? 0),
