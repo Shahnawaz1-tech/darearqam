@@ -12,9 +12,11 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 class StaffController extends Controller
 {
@@ -79,7 +81,6 @@ class StaffController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:8'],
             'class_ids' => ['required', 'array'],
             'class_ids.*' => ['integer', 'distinct', 'exists:classes,id'],
             'subject_ids' => ['array'],
@@ -89,7 +90,7 @@ class StaffController extends Controller
         $user = User::create([
             'name' => $validated['name'],
             'email' => $validated['email'],
-            'password' => Hash::make($validated['password']),
+            'password' => Str::password(32),
             'email_verified_at' => now(),
         ]);
         $tenant->users()->attach($user->id, ['role' => Tenant::ROLE_STAFF]);
@@ -97,7 +98,15 @@ class StaffController extends Controller
         $this->syncAssignments($tenant, $user, $validated['class_ids']);
         $this->syncSubjectAssignments($tenant, $user, $validated['subject_ids'] ?? [], $validated['class_ids']);
 
-        return back()->with('success', 'Teacher added and assigned.');
+        try {
+            $status = Password::sendResetLink(['email' => $user->email]);
+        } catch (Throwable) {
+            $status = null;
+        }
+
+        return back()->with('success', $status === Password::RESET_LINK_SENT
+            ? 'Teacher added and a password setup link was emailed.'
+            : 'Teacher added, but the password setup email could not be sent. Check mail settings and retry with Forgot password.');
     }
 
     public function update(Request $request, TenantContext $context, User $staff): RedirectResponse

@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\Admin\StaffAttendanceController;
 use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Admin\StudentController;
+use App\Http\Controllers\Admin\StudentSectionController;
 use App\Http\Controllers\Admin\StudentProfileController;
 use App\Http\Controllers\Admin\StudentEnrollmentController;
 use App\Http\Controllers\Admin\ExamController;
@@ -73,6 +74,7 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureActiveAccount::class, 'ver
 
         // Students
         Route::post('admin/students', [StudentController::class, 'store'])->name('admin.students.store');
+        Route::get('admin/students/{student}/edit', [StudentController::class, 'edit'])->name('admin.students.edit');
         Route::post('admin/students/{student}/account', [StudentController::class, 'account'])->name('admin.students.account');
         Route::patch('admin/students/{student}', [StudentController::class, 'update'])->name('admin.students.update');
         Route::delete('admin/students/{student}', [StudentController::class, 'destroy'])->name('admin.students.destroy');
@@ -102,6 +104,11 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureActiveAccount::class, 'ver
         Route::post('admin/classes', [ClassController::class, 'store'])->name('admin.classes.store');
         Route::patch('admin/classes/{class}', [ClassController::class, 'update'])->name('admin.classes.update');
         Route::delete('admin/classes/{class}', [ClassController::class, 'destroy'])->name('admin.classes.destroy');
+
+        Route::get('admin/sections', [StudentSectionController::class, 'index'])->name('admin.sections.index');
+        Route::post('admin/sections', [StudentSectionController::class, 'store'])->name('admin.sections.store');
+        Route::patch('admin/sections/{section}', [StudentSectionController::class, 'update'])->name('admin.sections.update');
+        Route::delete('admin/sections/{section}', [StudentSectionController::class, 'destroy'])->name('admin.sections.destroy');
 
         // Subjects
         Route::get('admin/subjects', [SubjectController::class, 'index'])->name('admin.subjects.index');
@@ -142,6 +149,7 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureActiveAccount::class, 'ver
     // the owner/admin/branch-admin group above.
     Route::middleware(RequireTenantRole::class.':owner,admin,branch_admin,accountant')->group(function (): void {
         Route::get('admin/students', [StudentController::class, 'index'])->name('admin.students.index');
+        Route::get('admin/admission', [StudentController::class, 'index'])->name('admin.admission.create');
         Route::get('admin/students/{student}', [StudentProfileController::class, 'show'])->name('admin.students.show');
     });
 

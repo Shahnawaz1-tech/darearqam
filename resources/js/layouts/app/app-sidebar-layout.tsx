@@ -21,7 +21,9 @@ import type { AppLayoutProps } from '@/types';
 
 const pageTitles: [string, string][] = [
     ['/admin/dashboard', 'Overview'],
+    ['/admin/admission', 'Admission'],
     ['/admin/students', 'Students'],
+    ['/admin/sections', 'Sections'],
     ['/admin/classes', 'Classes'],
     ['/admin/staff', 'Teachers'],
     ['/admin/attendance', 'Attendance'],

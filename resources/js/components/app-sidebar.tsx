@@ -20,7 +20,6 @@ import {
     Users,
     Wallet,
 } from 'lucide-react';
-import { index as adminSubjectsIndex } from '@/routes/admin/subjects';
 import { index as teacherSubjectsIndex } from '@/routes/teacher/subjects';
 import {
     attendance as studentAttendance,
@@ -62,15 +61,14 @@ export function AppSidebar() {
 
     const adminNavItems: NavItem[] = [
         { title: 'Dashboard', href: '/admin/dashboard', icon: Home },
+        { title: 'Admission', href: '/admin/admission', icon: ClipboardCheck },
         { title: 'Students', href: '/admin/students', icon: GraduationCap },
         { title: 'Classes', href: '/admin/classes', icon: BookOpen },
-        { title: 'Sessions', href: '/admin/academic-sessions', icon: CalendarDays },
-        { title: 'Subjects', href: adminSubjectsIndex.url(), icon: Library },
         { title: 'Teachers', href: '/admin/staff', icon: Users },
         { title: 'Attendance', href: '/admin/attendance', icon: CalendarCheck },
         { title: 'Fees', href: '/admin/fees', icon: Wallet },
         { title: 'Notices', href: '/admin/notices', icon: Bell },
-        { title: 'Exams', href: '/admin/classes', icon: FileText },
+        { title: 'Exams', href: '/admin/dashboard#exams', icon: FileText },
         { title: 'Reports', href: '/admin/dashboard#reports', icon: BarChart3 },
         { title: 'Settings', href: adminSettings.url(), icon: Settings },
     ];
@@ -138,6 +136,12 @@ export function AppSidebar() {
                     page.url === '/admin' ||
                     page.url === '/dashboard'
                 );
+            }
+            if (href === '/admin/dashboard#exams') {
+                return page.url.split('?')[0].endsWith('#exams');
+            }
+            if (href === '/admin/classes') {
+                return ['/admin/classes', '/admin/academic-sessions', '/admin/sections', '/admin/subjects'].includes(page.url.split('?')[0]);
             }
             if (href.startsWith('#')) {
                 return page.url.split('#')[1]?.split('?')[0] === href.slice(1);

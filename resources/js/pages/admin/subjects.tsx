@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { destroy, index, store, update } from '@/routes/admin/subjects';
+import { AcademicTabs } from '@/components/admin/academic-tabs';
 
 type Subject = {
     id: number;
@@ -198,6 +199,7 @@ export default function SubjectsPage({
             <Head title="Subjects" />
             <main className="w-full min-w-0 bg-[var(--page)] p-3 sm:p-5 xl:p-6">
                 <div className="mx-auto flex w-full max-w-7xl flex-col gap-5">
+                    <AcademicTabs />
                     <header className="flex flex-col justify-between gap-4 rounded-2xl bg-card p-5 shadow-xs sm:flex-row sm:items-center sm:p-6">
                         <div>
                             <p className="text-sm font-medium text-muted-foreground">

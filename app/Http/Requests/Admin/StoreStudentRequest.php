@@ -6,8 +6,6 @@ use App\Models\Tenant;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Validator;
-use Illuminate\Support\Facades\DB;
 
 class StoreStudentRequest extends FormRequest
 {
@@ -59,7 +57,7 @@ class StoreStudentRequest extends FormRequest
             ],
             'roll_number' => ['nullable', 'string', 'max:30'],
             'phone' => ['nullable', 'string', 'max:32'],
-            'email' => ['nullable', 'email', 'max:150'],
+            'email' => [Rule::requiredIf(fn (): bool => $this->boolean('create_student_account')), 'nullable', 'email', 'max:150', Rule::unique('users', 'email')->ignore($this->route('student')?->user_id)],
             'gender' => ['required', Rule::in(['male', 'female', 'other'])],
             'date_of_birth' => ['nullable', 'date', 'before_or_equal:today'],
             'blood_group' => ['nullable', 'string', 'max:10'],
@@ -89,27 +87,4 @@ class StoreStudentRequest extends FormRequest
         ];
     }
 
-    public function after(): array
-    {
-        return [function (Validator $validator): void {
-            if ($validator->errors()->isNotEmpty() || ! $this->filled('class_id') || ! $this->filled('academic_session_id')) {
-                return;
-            }
-
-            $tenantId = app(\App\Tenancy\TenantContext::class)->current()?->id;
-            $classSessionId = DB::table('classes')
-                ->where('tenant_id', $tenantId)
-                ->where('id', $this->input('class_id'))
-                ->value('academic_session_id');
-            $hasSessionAssignment = DB::table('class_academic_session')
-                ->where('tenant_id', $tenantId)
-                ->where('class_id', $this->input('class_id'))
-                ->where('academic_session_id', $this->input('academic_session_id'))
-                ->exists();
-
-            if ((int) $classSessionId !== (int) $this->input('academic_session_id') && ! $hasSessionAssignment) {
-                $validator->errors()->add('academic_session_id', 'The selected academic session is not assigned to this class.');
-            }
-        }];
-    }
 }

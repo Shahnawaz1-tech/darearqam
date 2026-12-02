@@ -35,7 +35,6 @@ export default function StaffPage({ staff, classes, subjects }: Props) {
     const [creating, setCreating] = useState(false);
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
-    const [password, setPassword] = useState('');
     const [role, setRole] = useState<'staff' | 'member'>('staff');
     const [classIds, setClassIds] = useState<number[]>([]);
     const [subjectIds, setSubjectIds] = useState<number[]>([]);
@@ -44,7 +43,6 @@ export default function StaffPage({ staff, classes, subjects }: Props) {
         setEditing(null);
         setName('');
         setEmail('');
-        setPassword('');
         setRole('staff');
         setClassIds([]);
         setSubjectIds([]);
@@ -78,7 +76,7 @@ export default function StaffPage({ staff, classes, subjects }: Props) {
         if (editing) {
             router.patch(`/admin/staff/${editing.id}`, { name, email, role, class_ids: classIds, subject_ids: subjectIds });
         } else {
-            router.post('/admin/staff', { name, email, password, class_ids: classIds, subject_ids: subjectIds });
+            router.post('/admin/staff', { name, email, class_ids: classIds, subject_ids: subjectIds });
         }
         setCreating(false);
         setEditing(null);
@@ -112,9 +110,7 @@ export default function StaffPage({ staff, classes, subjects }: Props) {
                                 <label className="text-xs font-medium text-foreground-tertiary">Email
                                     <input required type="email" value={email} onChange={(event) => setEmail(event.target.value)} className="mt-1 h-10 w-full rounded-md border px-3 text-sm" />
                                 </label>
-                                {creating && <label className="text-xs font-medium text-foreground-tertiary">Password
-                                    <input required type="password" minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} className="mt-1 h-10 w-full rounded-md border px-3 text-sm" />
-                                </label>}
+                                {creating && <p className="text-xs text-foreground-tertiary md:col-span-2">The teacher will receive a secure password setup link at this email address.</p>}
                                 <label className="text-xs font-medium text-foreground-tertiary">Role
                                     <select value={role} onChange={(event) => setRole(event.target.value as 'staff' | 'member')} className="mt-1 h-10 w-full rounded-md border px-3 text-sm">
                                         <option value="staff">Staff / Teacher</option>

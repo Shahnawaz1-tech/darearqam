@@ -17,6 +17,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Models\Branch;
 use App\Models\StudentSection;
+use App\Models\Subject;
 use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
@@ -27,6 +28,7 @@ use Inertia\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -46,14 +48,15 @@ class StudentController extends Controller
         abort_unless($user instanceof User, 404, 'No linked login account was found.');
 
         if ($data['action'] === 'reset') {
-            $plainPassword = Str::password(18);
-            $user->forceFill(['password' => $plainPassword, 'must_change_password' => true])->save();
-            Inertia::flash('admissionCredentials', [
-                'student' => $student->name,
-                'accounts' => [['role' => ucfirst($data['account']), 'username' => $user->email, 'password' => $plainPassword]],
-            ]);
+            try {
+                $emailStatus = Password::sendResetLink(['email' => $user->email]);
+            } catch (Throwable) {
+                $emailStatus = null;
+            }
+            $emailSent = $emailStatus === Password::RESET_LINK_SENT && config('mail.default') !== 'log';
         } else {
             $user->forceFill(['is_active' => $data['action'] === 'enable'])->save();
+            $emailSent = null;
         }
 
         StudentActivityLog::create([
@@ -62,6 +65,17 @@ class StudentController extends Controller
             'action' => 'student_account_'.$data['action'],
             'description' => ucfirst($data['account']).' login '.$data['action'].'d',
         ]);
+
+        if ($data['action'] === 'reset') {
+            Inertia::flash('admissionAccountSetupSent', [
+                'student' => $student->name,
+                'emails' => $emailSent ? [$user->email] : [],
+                'failed' => $emailSent ? [] : [$user->email],
+            ]);
+            return back()->with($emailSent ? 'success' : 'warning', $emailSent
+                ? 'A secure password reset link was emailed to '.$user->email.'.'
+                : 'Password reset email was not delivered. Configure SMTP mail settings, then retry.');
+        }
 
         return back()->with('success', 'Login account updated.');
     }
@@ -86,6 +100,8 @@ class StudentController extends Controller
             'sort' => ['nullable', Rule::in(['name', 'admission_number', 'admission_date', 'created_at'])],
             'direction' => ['nullable', Rule::in(['asc', 'desc'])],
             'trashed' => ['nullable', Rule::in(['0', '1'])],
+            'student_id' => ['nullable', 'integer'],
+            'student_id' => ['nullable', 'integer'],
         ]);
 
         $studentQuery = app(StudentAccess::class)->scope(
@@ -179,21 +195,30 @@ class StudentController extends Controller
                     : null,
             ]);
 
+        $academicSessions = AcademicSession::active()->orderByDesc('is_current')->orderByDesc('starts_at')->get(['id', 'name', 'code', 'is_current']);
         $classes = MadrasaClass::query()
-            ->select(['id', 'name', 'is_active'])
+            ->select(['id', 'name', 'is_active', 'academic_session_id', 'session'])
+            ->with(['academicSession:id,name', 'assignedSubjects:id,name'])
             ->withCount(['students' => fn ($query) => app(StudentAccess::class)->scope($query, $request->user())])
             ->withCount([
                 'students as active_students_count' => fn ($query) => app(StudentAccess::class)->scope($query, $request->user())->where('status', 'active'),
             ])
             ->orderBy('name')
             ->get()
-            ->map(fn (MadrasaClass $class) => [
+            ->map(function (MadrasaClass $class) use ($academicSessions): array {
+                $matchingSession = $class->academicSession ?? $academicSessions->first(fn (AcademicSession $session) => $session->name === $class->session || $session->code === $class->session);
+
+                return [
                 'id' => $class->id,
                 'name' => $class->name,
                 'is_active' => $class->is_active,
                 'students_count' => $class->students_count,
                 'active_students_count' => $class->active_students_count,
-            ])
+                'academic_session_id' => $matchingSession?->id,
+                'session' => $matchingSession?->name ?? $class->session,
+                'subjects' => $class->assignedSubjects->map(fn (Subject $subject) => ['id' => $subject->id, 'name' => $subject->name])->values(),
+                ];
+            })
             ->values();
 
         $authorizedBranchId = $request->user()->isBranchAdmin()
@@ -218,14 +243,53 @@ class StudentController extends Controller
                 'class_ids' => ($teacherClassAssignments->get($user->id) ?? collect())->pluck('class_id')->map(fn ($id) => (int) $id)->values(),
             ])->values();
 
+        $admissionStudent = null;
+        if (! empty($filters['student_id'])) {
+            $record = Student::query()->with(['user', 'guardians'])->findOrFail($filters['student_id']);
+            Gate::authorize('update', $record);
+            $guardian = $record->guardians->firstWhere('is_primary', true) ?? $record->guardians->first();
+            $admissionStudent = [
+                'id' => $record->id,
+                'name' => $record->name,
+                'father_name' => $record->father_name ?? '',
+                'class_id' => (string) ($record->class_id ?? ''),
+                'roll_number' => $record->roll_number ?? '',
+                'gender' => $record->gender ?? '',
+                'status' => $record->status,
+                'admission_date' => $record->admission_date?->toDateString() ?? '',
+                'session' => $record->session ?? '',
+                'academic_session_id' => (string) ($record->academic_session_id ?? ''),
+                'branch_id' => (string) ($record->branch_id ?? ''),
+                'section_id' => (string) ($record->section_id ?? ''),
+                'assigned_teacher_id' => (string) ($record->assigned_teacher_id ?? ''),
+                'date_of_birth' => $record->date_of_birth?->toDateString() ?? '',
+                'phone' => $record->phone ?? '',
+                'email' => $record->user?->email ?? $record->email ?? '',
+                'address' => $record->address ?? '',
+                'previous_school' => $record->previous_school ?? '',
+                'guardian_name' => $guardian?->name ?? '',
+                'guardian_relationship' => $guardian?->relationship ?? '',
+                'guardian_phone' => $guardian?->phone ?? '',
+                'guardian_email' => $guardian?->email ?? '',
+                'guardian_address' => $guardian?->address ?? '',
+                'emergency_contact' => $guardian?->emergency_contact ?? $record->emergency_contact ?? '',
+                'guardian_whatsapp' => $guardian?->whatsapp_number ?? '',
+                'guardian_cnic' => $guardian?->cnic ?? '',
+                'guardian_occupation' => $guardian?->occupation ?? '',
+                'create_student_account' => $record->user ? '1' : '0',
+                'create_parent_account' => '',
+            ];
+        }
+
         return Inertia::render('admin/students', [
             'students' => $students,
             'classes' => $classes,
-            'academicSessions' => AcademicSession::active()->orderByDesc('is_current')->orderByDesc('starts_at')->get(['id', 'name', 'code', 'is_current']),
+            'academicSessions' => $academicSessions,
             'branches' => $branches,
             'sections' => $sections,
             'teachers' => $teachers,
             'canManageStudents' => Gate::allows('create', Student::class),
+            'admissionStudent' => $admissionStudent,
             'overview' => [
                 'total_students' => app(StudentAccess::class)->scope(Student::query(), $request->user())->count(),
                 'active_students' => app(StudentAccess::class)->scope(Student::query(), $request->user())->where('status', 'active')->count(),
@@ -250,12 +314,27 @@ class StudentController extends Controller
         ]);
     }
 
+    public function edit(Student $student): RedirectResponse
+    {
+        Gate::authorize('update', $student);
+
+        return to_route('admin.admission.create', ['student_id' => $student->id]);
+    }
+
     public function store(StoreStudentRequest $request, TenantContext $tenantContext, GenerateAdmissionNumber $generator): RedirectResponse
     {
         Gate::authorize('create', Student::class);
         $tenant = $tenantContext->current();
         abort_unless($tenant !== null, 403);
         $validated = $request->validated();
+        if (! empty($validated['class_id'])) {
+            $selectedClass = MadrasaClass::findOrFail($validated['class_id']);
+            if ($selectedClass->academic_session_id !== null) {
+                $validated['academic_session_id'] = $selectedClass->academic_session_id;
+            }
+            $validated['session'] = $selectedClass->session;
+            $validated['academic_year'] = $selectedClass->academicSession?->name ?? $selectedClass->session;
+        }
         if (! empty($validated['academic_session_id'])) {
             $academicSession = AcademicSession::findOrFail($validated['academic_session_id']);
             $validated['academic_year'] = $academicSession->name;
@@ -273,9 +352,9 @@ class StudentController extends Controller
 
         $photoPath = $photo?->store("tenants/{$tenant->id}/students/photos", 'private');
 
-        $credentials = [];
+        $accountsToNotify = [];
         try {
-            DB::transaction(function () use ($tenant, $validated, $photoPath, $request, $generator, &$credentials): void {
+            DB::transaction(function () use ($tenant, $validated, $photoPath, $request, $generator, &$accountsToNotify): void {
                 $createStudentAccount = (bool) ($validated['create_student_account'] ?? false);
                 $createParentAccount = (bool) ($validated['create_parent_account'] ?? false);
                 $guardianEmail = Str::lower((string) ($validated['existing_parent_email'] ?? $validated['guardian_email'] ?? ''));
@@ -287,6 +366,7 @@ class StudentController extends Controller
                     'guardian_whatsapp', 'guardian_cnic', 'guardian_occupation',
                     'create_student_account', 'create_parent_account', 'existing_parent_email',
                 ])->all();
+                $studentData['roll_number'] = $this->uniqueRollNumber($tenant, $validated['roll_number'] ?? null);
                 $student = Student::create([
                     ...$studentData,
                     'tenant_id' => $tenant->id,
@@ -351,7 +431,7 @@ class StudentController extends Controller
                             'must_change_password' => true,
                         ])->save();
                         $tenant->users()->attach($parentUser->id, ['role' => Tenant::ROLE_PARENT]);
-                        $credentials[] = ['role' => 'Parent', 'username' => $guardianEmail, 'password' => $plainPassword];
+                        $accountsToNotify[] = $guardianEmail;
                     }
                 }
 
@@ -378,7 +458,7 @@ class StudentController extends Controller
                 if ($createStudentAccount) {
                     abort_if($student->user_id !== null, 422, 'This student already has a login account.');
                     $plainPassword = Str::password(18);
-                    $username = Str::lower($student->admission_number).'@students.darearqam.local';
+                    $username = Str::lower((string) $validated['email']);
                     $studentUser = User::create([
                         'name' => $student->name,
                         'email' => $username,
@@ -391,7 +471,7 @@ class StudentController extends Controller
                     ])->save();
                     $tenant->users()->attach($studentUser->id, ['role' => Tenant::ROLE_STUDENT]);
                     $student->update(['user_id' => $studentUser->id]);
-                    $credentials[] = ['role' => 'Student', 'username' => $username, 'password' => $plainPassword];
+                    $accountsToNotify[] = $username;
                 }
 
                 StudentActivityLog::create([
@@ -409,8 +489,29 @@ class StudentController extends Controller
             throw $exception;
         }
 
-        if ($credentials !== []) {
-            Inertia::flash('admissionCredentials', ['student' => $validated['name'], 'accounts' => $credentials]);
+        $sentTo = [];
+        $failedTo = [];
+        if (config('mail.default') === 'log') {
+            $failedTo = array_values(array_unique($accountsToNotify));
+        } else {
+            foreach (array_unique($accountsToNotify) as $accountEmail) {
+                try {
+                    if (Password::sendResetLink(['email' => $accountEmail]) === Password::RESET_LINK_SENT) {
+                        $sentTo[] = $accountEmail;
+                    } else {
+                        $failedTo[] = $accountEmail;
+                    }
+                } catch (Throwable) {
+                    $failedTo[] = $accountEmail;
+                }
+            }
+        }
+        if ($accountsToNotify !== []) {
+            Inertia::flash('admissionAccountSetupSent', ['student' => $validated['name'], 'emails' => $sentTo, 'failed' => $failedTo]);
+        }
+
+        if ($request->boolean('admission_mode')) {
+            return to_route('admin.students.index')->with('success', 'Student admitted successfully.');
         }
 
         return back()->with('success', 'Student admitted successfully.');
@@ -447,11 +548,40 @@ class StudentController extends Controller
 
         try {
             DB::transaction(function () use ($student, $validated, $photoPath, $oldPhoto, $oldStatus, $oldClassId, $oldAcademicYear, $oldAcademicSessionId, $request): void {
+                $studentData = collect($validated)->except([
+                    'guardian_whatsapp', 'guardian_cnic', 'guardian_occupation', 'guardian_name',
+                    'guardian_relationship', 'guardian_phone', 'guardian_email', 'guardian_address',
+                    'emergency_contact', 'create_student_account', 'create_parent_account', 'existing_parent_email',
+                ])->all();
                 $student->update([
-                    ...$validated,
+                    ...$studentData,
                     'photo' => $photoPath ?? $oldPhoto,
                     'updated_by' => $request->user()->id,
                 ]);
+
+                $guardianData = [
+                    'name' => $validated['guardian_name'] ?? '',
+                    'relationship' => $validated['guardian_relationship'] ?? 'Guardian',
+                    'phone' => $validated['guardian_phone'] ?? null,
+                    'email' => $validated['guardian_email'] ?? null,
+                    'address' => $validated['guardian_address'] ?? null,
+                    'whatsapp_number' => $validated['guardian_whatsapp'] ?? null,
+                    'cnic' => $validated['guardian_cnic'] ?? null,
+                    'occupation' => $validated['guardian_occupation'] ?? null,
+                    'emergency_contact' => $validated['emergency_contact'] ?? null,
+                ];
+                $primaryGuardian = $student->guardians()->where('is_primary', true)->first();
+                if ($primaryGuardian !== null) {
+                    $primaryGuardian->update($guardianData);
+                } elseif (collect($guardianData)->contains(fn ($value) => $value !== null && $value !== '')) {
+                    StudentGuardian::create([
+                        ...$guardianData,
+                        'tenant_id' => $student->tenant_id,
+                        'student_id' => $student->id,
+                        'is_primary' => true,
+                        'can_receive_fee_alerts' => true,
+                    ]);
+                }
 
                 if ($oldStatus !== $student->status) {
                     StudentStatusHistory::create([
@@ -520,6 +650,10 @@ class StudentController extends Controller
             Storage::disk('public')->delete($oldPhoto);
         }
 
+        if ($request->boolean('admission_mode')) {
+            return to_route('admin.students.index')->with('success', 'Student admission details updated.');
+        }
+
         return back()->with('success', 'Student updated.');
     }
 
@@ -534,6 +668,27 @@ class StudentController extends Controller
         ]);
         $student->delete();
         return back()->with('success', 'Student removed.');
+    }
+
+    private function uniqueRollNumber(Tenant $tenant, ?string $requested): string
+    {
+        $rollNumber = Str::upper(trim((string) $requested));
+        $isValid = preg_match('/^R-[A-Z0-9]{8}$/', $rollNumber) === 1;
+        $isTaken = $isValid && Student::withTrashed()
+            ->where('tenant_id', $tenant->id)
+            ->where('roll_number', $rollNumber)
+            ->exists();
+
+        while (! $isValid || $isTaken) {
+            $rollNumber = 'R-'.Str::upper(Str::random(8));
+            $isTaken = Student::withTrashed()
+                ->where('tenant_id', $tenant->id)
+                ->where('roll_number', $rollNumber)
+                ->exists();
+            $isValid = true;
+        }
+
+        return $rollNumber;
     }
 
     public function restore(int $student): RedirectResponse

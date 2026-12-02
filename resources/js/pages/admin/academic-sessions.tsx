@@ -2,6 +2,8 @@ import { Head, router } from '@inertiajs/react';
 import { CalendarDays, Pencil, Plus, Trash2 } from 'lucide-react';
 import { FormEvent, useState } from 'react';
 import { toast } from 'sonner';
+import { AcademicTabs } from '@/components/admin/academic-tabs';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 type AcademicSession = {
     id: number;
@@ -93,6 +95,7 @@ export default function AcademicSessionsPage({ sessions }: Props) {
             <Head title="Academic Sessions" />
             <main className="min-w-0 p-4 sm:p-6">
                 <div className="mx-auto max-w-7xl">
+                    <AcademicTabs />
                     <header className="mb-5 flex items-center justify-between rounded-2xl border bg-card p-5">
                         <div>
                             <p className="text-sm text-muted-foreground">Academic management</p>
@@ -103,28 +106,34 @@ export default function AcademicSessionsPage({ sessions }: Props) {
                         </button>
                     </header>
 
-                    {open && (
-                        <form onSubmit={submit} className="mb-5 grid gap-4 rounded-2xl border bg-card p-5 sm:grid-cols-2 lg:grid-cols-6">
-                            <label className="text-xs font-medium">Name
-                                <input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} className="mt-1 h-10 w-full rounded-md border px-3" placeholder="2026-2027" />
-                            </label>
-                            <label className="text-xs font-medium">Code
-                                <input required value={form.code} onChange={(event) => setForm({ ...form, code: event.target.value })} className="mt-1 h-10 w-full rounded-md border px-3" placeholder="2026-2027" />
-                            </label>
-                            <label className="text-xs font-medium">Starts
-                                <input type="date" value={form.starts_at} onChange={(event) => setForm({ ...form, starts_at: event.target.value })} className="mt-1 h-10 w-full rounded-md border px-3" />
-                            </label>
-                            <label className="text-xs font-medium">Ends
-                                <input type="date" value={form.ends_at} onChange={(event) => setForm({ ...form, ends_at: event.target.value })} className="mt-1 h-10 w-full rounded-md border px-3" />
-                            </label>
-                            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.is_active} onChange={(event) => setForm({ ...form, is_active: event.target.checked })} /> Active</label>
-                            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.is_current} onChange={(event) => setForm({ ...form, is_current: event.target.checked })} /> Current</label>
-                            <div className="flex gap-2 sm:col-span-2 lg:col-span-6">
-                                <button disabled={processing} type="submit" className="rounded-lg bg-violet-700 px-4 py-2 text-sm font-semibold text-white">{processing ? 'Saving...' : 'Save session'}</button>
-                                <button type="button" onClick={() => setOpen(false)} className="rounded-lg border px-4 py-2 text-sm">Cancel</button>
-                            </div>
-                        </form>
-                    )}
+                    <Dialog open={open} onOpenChange={setOpen}>
+                        <DialogContent className="rounded-2xl border-border bg-card sm:max-w-2xl">
+                            <DialogHeader>
+                                <DialogTitle>{editing ? 'Edit session' : 'Add session'}</DialogTitle>
+                                <DialogDescription>Set the academic year and its date range.</DialogDescription>
+                            </DialogHeader>
+                            <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+                                <label className="text-xs font-medium">Name
+                                    <input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm" placeholder="2026-2027" />
+                                </label>
+                                <label className="text-xs font-medium">Code
+                                    <input required value={form.code} onChange={(event) => setForm({ ...form, code: event.target.value })} className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm" placeholder="2026-2027" />
+                                </label>
+                                <label className="text-xs font-medium">Starts
+                                    <input type="date" value={form.starts_at} onChange={(event) => setForm({ ...form, starts_at: event.target.value })} className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm" />
+                                </label>
+                                <label className="text-xs font-medium">Ends
+                                    <input type="date" value={form.ends_at} onChange={(event) => setForm({ ...form, ends_at: event.target.value })} className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm" />
+                                </label>
+                                <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.is_active} onChange={(event) => setForm({ ...form, is_active: event.target.checked })} /> Active</label>
+                                <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.is_current} onChange={(event) => setForm({ ...form, is_current: event.target.checked })} /> Current</label>
+                                <DialogFooter className="gap-2 sm:col-span-2">
+                                    <button type="button" onClick={() => setOpen(false)} className="rounded-lg border px-4 py-2 text-sm">Cancel</button>
+                                    <button disabled={processing} type="submit" className="rounded-lg bg-violet-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{processing ? 'Saving…' : editing ? 'Save session' : 'Create session'}</button>
+                                </DialogFooter>
+                            </form>
+                        </DialogContent>
+                    </Dialog>
 
                     <div className="overflow-x-auto rounded-2xl border bg-card">
                         <table className="w-full min-w-[720px] text-left text-sm">

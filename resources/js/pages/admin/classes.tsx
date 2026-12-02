@@ -35,6 +35,7 @@ import {
     TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { index as studentsIndex } from '@/routes/admin/students';
+import { AcademicTabs } from '@/components/admin/academic-tabs';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -721,6 +722,7 @@ export default function ClassesPage({ classes }: Props) {
             <Head title="Classes" />
             <main className="min-h-[calc(100svh-72px)] bg-page px-3 py-5 sm:px-5 lg:px-7">
                 <div className="mx-auto max-w-[1600px] space-y-5">
+                    <AcademicTabs />
                     {/* ── Header ── */}
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <div>
