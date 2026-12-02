@@ -345,6 +345,208 @@ function formDataFromStudent(s: Student): StudentFormData {
 
 // ─── Form fields ──────────────────────────────────────────────────────────────
 
+function QuickStudentFormFields({
+    data,
+    errors,
+    classes,
+    branches,
+    sections,
+    teachers,
+    onChange,
+}: {
+    data: StudentFormData;
+    errors: FormErrors;
+    classes: ClassOption[];
+    branches: BranchOption[];
+    sections: SectionOption[];
+    teachers: TeacherOption[];
+    onChange: (key: keyof StudentFormData, value: string) => void;
+}) {
+    const selectedClass = classes.find((item) => String(item.id) === data.class_id);
+    const eligibleSections = sections.filter(
+        (section) =>
+            String(section.class_id) === data.class_id &&
+            (!section.branch_id || String(section.branch_id) === data.branch_id),
+    );
+    const field = (key: keyof StudentFormData) => ({
+        value: data[key],
+        onChange: (
+            event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
+        ) => {
+            const value = event.target.value;
+            onChange(key, value);
+
+            if (key === 'class_id') {
+                const nextClass = classes.find((item) => String(item.id) === value);
+                const nextSections = sections.filter(
+                    (section) =>
+                        String(section.class_id) === value &&
+                        (!section.branch_id || String(section.branch_id) === data.branch_id),
+                );
+                onChange(
+                    'academic_session_id',
+                    nextClass?.academic_session_id ? String(nextClass.academic_session_id) : '',
+                );
+                onChange('session', nextClass?.session ?? '');
+                onChange('section_id', nextSections.length === 1 ? String(nextSections[0].id) : '');
+            }
+
+            if (key === 'branch_id') {
+                const nextSections = sections.filter(
+                    (section) =>
+                        String(section.class_id) === data.class_id &&
+                        (!section.branch_id || String(section.branch_id) === value),
+                );
+                onChange('section_id', nextSections.length === 1 ? String(nextSections[0].id) : '');
+            }
+        },
+    });
+
+    return (
+        <div className="space-y-5">
+            <section className="space-y-3 rounded-xl border border-border bg-card p-4 sm:p-5">
+                <div>
+                    <h3 className="font-semibold text-foreground">Student details</h3>
+                    <p className="text-sm text-muted-foreground">Basic information for the student record.</p>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="sm:col-span-2">
+                        <label className="mb-1.5 block text-sm font-medium">Student name <span className="text-destructive">*</span></label>
+                        <Input autoFocus required maxLength={100} placeholder="Enter student's full name" {...field('name')} />
+                        <InputError message={errors.name} className="mt-1" />
+                    </div>
+                    <div>
+                        <label className="mb-1.5 block text-sm font-medium">Gender <span className="text-destructive">*</span></label>
+                        <select required className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" {...field('gender')}>
+                            <option value="">Select gender</option>
+                            <option value="male">Boy</option>
+                            <option value="female">Girl</option>
+                            <option value="other">Other</option>
+                        </select>
+                        <InputError message={errors.gender} className="mt-1" />
+                    </div>
+                    <div>
+                        <label className="mb-1.5 block text-sm font-medium">Date of birth</label>
+                        <Input type="date" max={new Date().toISOString().slice(0, 10)} {...field('date_of_birth')} />
+                        <InputError message={errors.date_of_birth} className="mt-1" />
+                    </div>
+                    <div>
+                        <label className="mb-1.5 block text-sm font-medium">Father&apos;s name</label>
+                        <Input maxLength={100} placeholder="Father's full name" {...field('father_name')} />
+                        <InputError message={errors.father_name} className="mt-1" />
+                    </div>
+                    <div>
+                        <label className="mb-1.5 block text-sm font-medium">Phone number</label>
+                        <Input type="tel" maxLength={32} placeholder="Student or family phone" {...field('phone')} />
+                        <InputError message={errors.phone} className="mt-1" />
+                    </div>
+                </div>
+            </section>
+
+            <section className="space-y-3 rounded-xl border border-border bg-card p-4 sm:p-5">
+                <div>
+                    <h3 className="font-semibold text-foreground">Class & placement</h3>
+                    <p className="text-sm text-muted-foreground">Choose the student&apos;s class and admission status.</p>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label className="mb-1.5 block text-sm font-medium">Class</label>
+                        <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" {...field('class_id')}>
+                            <option value="">No class assigned</option>
+                            {classes.map((item) => <option key={item.id} value={item.id} disabled={!item.is_active}>{item.name}{item.is_active ? '' : ' (Inactive)'}</option>)}
+                        </select>
+                        <InputError message={errors.class_id} className="mt-1" />
+                    </div>
+                    <div>
+                        <label className="mb-1.5 block text-sm font-medium">Section</label>
+                        <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" disabled={!data.class_id} {...field('section_id')}>
+                            <option value="">No section assigned</option>
+                            {eligibleSections.map((section) => <option key={section.id} value={section.id}>{section.name}</option>)}
+                        </select>
+                        <InputError message={errors.section_id} className="mt-1" />
+                    </div>
+                    <div>
+                        <label className="mb-1.5 block text-sm font-medium">Branch</label>
+                        <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" {...field('branch_id')}>
+                            <option value="">Main / unassigned</option>
+                            {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+                        </select>
+                        <InputError message={errors.branch_id} className="mt-1" />
+                    </div>
+                    <div>
+                        <label className="mb-1.5 block text-sm font-medium">Assigned teacher</label>
+                        <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" disabled={!data.class_id} {...field('assigned_teacher_id')}>
+                            <option value="">No teacher assigned</option>
+                            {teachers.filter((teacher) => teacher.class_ids.includes(Number(data.class_id))).map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.name}</option>)}
+                        </select>
+                        <InputError message={errors.assigned_teacher_id} className="mt-1" />
+                    </div>
+                    <div>
+                        <label className="mb-1.5 block text-sm font-medium">Status <span className="text-destructive">*</span></label>
+                        <select required className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" {...field('status')}>
+                            <option value="active">Active</option>
+                            <option value="pending_admission">Pending admission</option>
+                            <option value="inactive">Inactive</option>
+                            <option value="suspended">Suspended</option>
+                            <option value="transferred">Transferred</option>
+                            <option value="graduated">Graduated</option>
+                            <option value="withdrawn">Withdrawn</option>
+                        </select>
+                        <InputError message={errors.status} className="mt-1" />
+                    </div>
+                    <div>
+                        <label className="mb-1.5 block text-sm font-medium">Monthly fee</label>
+                        <Input type="number" min="0" max="999999.99" step="0.01" placeholder="0.00" {...field('monthly_fee')} />
+                        <InputError message={errors.monthly_fee} className="mt-1" />
+                    </div>
+                    {selectedClass && <p className="text-sm text-muted-foreground sm:col-span-2">Academic session: <span className="font-medium text-foreground">{selectedClass.session || 'Not set'}</span></p>}
+                </div>
+            </section>
+
+            <section className="space-y-3 rounded-xl border border-border bg-card p-4 sm:p-5">
+                <div>
+                    <h3 className="font-semibold text-foreground">Parent / guardian</h3>
+                    <p className="text-sm text-muted-foreground">Contact details used for communication and parent access.</p>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label className="mb-1.5 block text-sm font-medium">Mother&apos;s name</label>
+                        <Input maxLength={100} {...field('mother_name')} />
+                    </div>
+                    <div>
+                        <label className="mb-1.5 block text-sm font-medium">Guardian&apos;s name</label>
+                        <Input maxLength={100} {...field('guardian_name')} />
+                    </div>
+                    <div>
+                        <label className="mb-1.5 block text-sm font-medium">Relationship</label>
+                        <Input maxLength={50} placeholder="e.g. Father, Mother" {...field('guardian_relationship')} />
+                    </div>
+                    <div>
+                        <label className="mb-1.5 block text-sm font-medium">Guardian phone</label>
+                        <Input type="tel" maxLength={32} {...field('guardian_phone')} />
+                        <InputError message={errors.guardian_phone} className="mt-1" />
+                    </div>
+                    <div>
+                        <label className="mb-1.5 block text-sm font-medium">B-Form number</label>
+                        <Input maxLength={20} {...field('b_form')} />
+                        <InputError message={errors.b_form} className="mt-1" />
+                    </div>
+                    <div>
+                        <label className="mb-1.5 block text-sm font-medium">Emergency contact</label>
+                        <Input type="tel" maxLength={32} {...field('emergency_contact')} />
+                        <InputError message={errors.emergency_contact} className="mt-1" />
+                    </div>
+                    <div className="sm:col-span-2">
+                        <label className="mb-1.5 block text-sm font-medium">Home address</label>
+                        <textarea maxLength={1000} className="min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] focus-visible:outline-none" placeholder="Street, area, city" value={data.address} onChange={(event) => onChange('address', event.target.value)} />
+                        <InputError message={errors.address} className="mt-1" />
+                    </div>
+                </div>
+            </section>
+        </div>
+    );
+}
+
 function StudentFormFields({
     data,
     errors,
@@ -1032,7 +1234,7 @@ export default function Students({
                     >
                         <DialogContent className={admissionMode
                             ? 'fixed inset-0 left-0 top-0 z-50 h-[100dvh] w-screen max-w-none translate-x-0 translate-y-0 gap-0 overflow-y-auto rounded-none border-0 bg-card p-0 shadow-none sm:max-w-none [&>button]:hidden'
-                            : 'max-h-[calc(100svh-2rem)] gap-0 overflow-y-auto rounded-2xl border-border bg-card p-0 sm:max-w-2xl'}
+                            : 'flex h-[min(90dvh,52rem)] max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-4xl flex-col gap-0 overflow-hidden rounded-2xl border-border bg-card p-0 shadow-2xl sm:w-[calc(100%-2rem)]'}
                             hideOverlay={admissionMode}
                             style={admissionMode ? {
                                 top: '62px',
@@ -1044,32 +1246,59 @@ export default function Students({
                                 maxWidth: 'none',
                                 transform: 'none',
                             } : undefined}>
-                            {!admissionMode && <DialogHeader className="flex-row items-center gap-3 space-y-0 border-b border-border px-6 py-5 text-left"><span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand-ink"><UserPlus className="size-5" aria-hidden="true" /></span><div className="space-y-1"><DialogTitle className="text-foreground">{admissionStudent ? 'Edit Student Admission' : 'Add New Student'}</DialogTitle><DialogDescription>Enter the student&apos;s details. Fields marked * are required.</DialogDescription></div></DialogHeader>}
-                            <form className={admissionMode ? 'admission-form' : undefined} onSubmit={submitAdd} noValidate>
-                                <div className={admissionMode ? 'admission-sheet' : undefined}>
-                                {admissionMode && <div className="sr-only"><DialogTitle>طالب علم کا داخلہ فارم / Student Admission Form</DialogTitle><DialogDescription>Urdu and English student admission details</DialogDescription></div>}
-                                {admissionMode && <header className="admission-hero"><img src="/madrasa-logo.png" alt="مدرسہ دارِ ارقم کا نشان" className="admission-logo" /><p className="admission-bismillah">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</p><h1>مدرسہ دارِ ارقم</h1><h2>طالب علم کا داخلہ فارم <small>Student Admission Form</small></h2></header>}
-                                {admissionMode && <div className="admission-meta"><div><label>تعلیمی سال / Academic year</label><Input readOnly value={classes.find((item) => String(item.id) === addData.class_id)?.session ?? 'Approved class select ہونے پر دکھایا جائے گا'} /></div><div><label>داخلہ نمبر / Admission number</label><Input readOnly dir="ltr" value={admissionStudent?.admission_number ?? 'Save کرنے پر خودکار بنے گا'} /></div><div><label>داخلہ کی تاریخ / Admission date</label><Input required type="date" value={addData.admission_date} onChange={(event) => handleAddField('admission_date', event.target.value)} /><InputError message={addErrors.admission_date} /></div></div>}
-                                <div className={admissionMode ? 'admission-body' : 'px-6 py-5'}>
-                                    <StudentFormFields
-                                        data={addData}
-                                        errors={addErrors}
-                                        classes={classes}
-                                        academicSessions={academicSessions}
-                                        branches={branches}
-                                        sections={sections}
-                                        teachers={teachers}
-                                        onChange={handleAddField}
-                                        rollNumberReadOnly
-                                        photoFile={admissionMode ? addPhoto : undefined}
-                                        onPhotoSelect={admissionMode ? setAddPhoto : undefined}
-                                        admissionNumber={admissionStudent?.admission_number}
-                                        className={admissionMode ? 'admission-grid' : 'grid gap-4 sm:grid-cols-2'}
-                                    />
-                                    {admissionMode && <><div className="admission-actions"><button type="button" className="admission-print" onClick={() => window.print()}>🖨 فارم پرنٹ کریں / Print form</button><button type="button" onClick={resetAdmissionForm}>↺ فارم صاف کریں / Reset form</button></div><p className="admission-footer">مدرسہ دارِ ارقم · رَّبِّ زِدْنِي عِلْمًا</p></>}
+                            {!admissionMode && <DialogHeader className="shrink-0 flex-row items-center gap-3 space-y-0 border-b border-border px-4 py-4 pr-12 text-left sm:px-6"><span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand-ink"><UserPlus className="size-5" aria-hidden="true" /></span><div className="space-y-1"><DialogTitle className="text-foreground">{admissionStudent ? 'Edit Student Admission' : 'Add New Student'}</DialogTitle><DialogDescription>Enter the student&apos;s details and class placement.</DialogDescription></div></DialogHeader>}
+                            <form className={admissionMode ? 'admission-form' : 'flex min-h-0 flex-1 flex-col overflow-hidden'} onSubmit={submitAdd} noValidate={admissionMode}>
+                                <div className={admissionMode ? 'admission-sheet' : 'min-h-0 flex-1 overflow-y-auto overscroll-contain'}>
+                                    {admissionMode && <div className="sr-only"><DialogTitle>طالب علم کا داخلہ فارم / Student Admission Form</DialogTitle><DialogDescription>Urdu and English student admission details</DialogDescription></div>}
+                                    {admissionMode && <header className="admission-hero"><img src="/madrasa-logo.png" alt="مدرسہ دارِ ارقم کا نشان" className="admission-logo" /><p className="admission-bismillah">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</p><h1>مدرسہ دارِ ارقم</h1><h2>طالب علم کا داخلہ فارم <small>Student Admission Form</small></h2></header>}
+                                    {admissionMode && <div className="admission-meta"><div><label>تعلیمی سال / Academic year</label><Input readOnly value={classes.find((item) => String(item.id) === addData.class_id)?.session ?? 'Approved class select ہونے پر دکھایا جائے گا'} /></div><div><label>داخلہ نمبر / Admission number</label><Input readOnly dir="ltr" value={admissionStudent?.admission_number ?? 'Save کرنے پر خودکار بنے گا'} /></div><div><label>داخلہ کی تاریخ / Admission date</label><Input required type="date" value={addData.admission_date} onChange={(event) => handleAddField('admission_date', event.target.value)} /><InputError message={addErrors.admission_date} /></div></div>}
+                                    <div className={admissionMode ? 'admission-body' : 'space-y-5 px-4 py-4 sm:px-6 sm:py-5'}>
+                                        {admissionMode ? (
+                                            <StudentFormFields
+                                                data={addData}
+                                                errors={addErrors}
+                                                classes={classes}
+                                                academicSessions={academicSessions}
+                                                branches={branches}
+                                                sections={sections}
+                                                teachers={teachers}
+                                                onChange={handleAddField}
+                                                rollNumberReadOnly
+                                                photoFile={addPhoto}
+                                                onPhotoSelect={setAddPhoto}
+                                                admissionNumber={admissionStudent?.admission_number}
+                                                className="admission-grid"
+                                            />
+                                        ) : (
+                                            <QuickStudentFormFields
+                                                data={addData}
+                                                errors={addErrors}
+                                                classes={classes}
+                                                branches={branches}
+                                                sections={sections}
+                                                teachers={teachers}
+                                                onChange={handleAddField}
+                                            />
+                                        )}
+                                        {admissionMode && <><div className="admission-actions"><button type="button" className="admission-print" onClick={() => window.print()}>🖨 فارم پرنٹ کریں / Print form</button><button type="button" onClick={resetAdmissionForm}>↺ فارم صاف کریں / Reset form</button></div><p className="admission-footer">مدرسہ دارِ ارقم · رَّبِّ زِدْنِي عِلْمًا</p></>}
+                                        {!admissionMode && <section className="rounded-xl border border-border bg-muted/40 p-4 sm:p-5">
+                                            <div>
+                                                <h3 className="font-semibold text-foreground">Portal access</h3>
+                                                <p className="text-sm text-muted-foreground">Optional sign-in accounts for the student and parent.</p>
+                                            </div>
+                                            <div className="mt-3 space-y-4 text-sm">
+                                                <label className="flex items-start gap-3"><input type="checkbox" className="mt-1" checked={addData.create_student_account === '1'} onChange={(e) => handleAddField('create_student_account', e.target.checked ? '1' : '0')} /><span><span className="block font-medium">Create student portal login</span><span className="text-xs text-foreground-tertiary">A secure password setup link will be sent to the student&apos;s email.</span></span></label>
+                                                {addData.create_student_account === '1' && <div><label className="mb-1.5 block text-sm font-medium">Student email <span className="text-destructive">*</span></label><Input type="email" required readOnly={Boolean(admissionStudent)} value={addData.email} onChange={(e) => handleAddField('email', e.target.value)} /><InputError message={addErrors.email} className="mt-1" /></div>}
+                                                <div className="space-y-3">
+                                                    <label className="flex items-start gap-3"><input type="checkbox" className="mt-1" checked={addData.create_parent_account === '1'} onChange={(e) => handleAddField('create_parent_account', e.target.checked ? '1' : '0')} /><span><span className="block font-medium">Create parent login</span><span className="text-xs text-foreground-tertiary">A unique guardian email is required. Existing parent accounts can be linked.</span></span></label>
+                                                    {addData.create_parent_account === '1' && <div><label className="mb-1.5 block text-sm font-medium">Guardian email <span className="text-destructive">*</span></label><Input type="email" required maxLength={150} value={addData.guardian_email} onChange={(e) => handleAddField('guardian_email', e.target.value)} /><InputError message={addErrors.guardian_email} className="mt-1" /></div>}
+                                                    <InputError message={addErrors.create_parent_account} />
+                                                </div>
+                                            </div>
+                                        </section>}
+                                    </div>
                                 </div>
-                                </div>
-                                <section className={admissionMode ? 'admission-portal-login' : 'mx-6 mb-5 border-t border-border pt-5'}>
+                                {admissionMode && <section className="admission-portal-login">
                                     <h3 className="font-semibold">پورٹل لاگ اِن / Portal logins</h3>
                                     <div className="mt-3 space-y-3 text-sm">
                                         <label className="flex items-start gap-3"><input type="checkbox" className="mt-1" checked={addData.create_student_account === '1'} onChange={(e) => handleAddField('create_student_account', e.target.checked ? '1' : '0')} /><span><span className="block font-medium">Create student portal login</span><span className="text-xs text-foreground-tertiary">A secure password setup link will be sent to the student&apos;s email.</span></span></label>
@@ -1077,20 +1306,21 @@ export default function Students({
                                         <label className="flex items-start gap-3"><input type="checkbox" className="mt-1" checked={addData.create_parent_account === '1'} onChange={(e) => handleAddField('create_parent_account', e.target.checked ? '1' : '0')} /><span><span className="block font-medium">Create parent login</span><span className="text-xs text-foreground-tertiary">Requires a unique guardian email. Existing parent logins are linked.</span></span></label>
                                         <InputError message={addErrors.create_parent_account} />
                                     </div>
-                                </section>
-                                <DialogFooter className={admissionMode ? 'admission-form-footer gap-2 border-t border-border bg-muted px-6 py-4 sm:gap-2' : 'gap-2 border-t border-border bg-muted px-6 py-4 sm:gap-2'}>
+                                </section>}
+                                <DialogFooter className={admissionMode ? 'admission-form-footer gap-2 border-t border-border bg-muted px-6 py-4 sm:gap-2' : 'shrink-0 gap-2 border-t border-border bg-muted px-4 py-3 sm:flex-row sm:px-6 sm:py-4'}>
                                     <Button
                                         type="button"
                                         variant="outline"
                                         onClick={() => admissionMode ? router.visit('/admin/students') : closeAdd()}
                                         disabled={addProcessing}
+                                        className={admissionMode ? undefined : 'w-full sm:w-auto'}
                                     >
                                         Cancel
                                     </Button>
                                     <Button
                                         type="submit"
                                         disabled={addProcessing}
-                                        className="bg-brand text-white hover:bg-brand-hover"
+                                        className={`bg-brand text-white hover:bg-brand-hover ${admissionMode ? '' : 'w-full sm:w-auto'}`}
                                     >
                                         {addProcessing ? (
                                             <Loader2
