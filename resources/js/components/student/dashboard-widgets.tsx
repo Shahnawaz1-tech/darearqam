@@ -10,6 +10,9 @@ import {
     Send,
     Users,
     Wallet,
+    BookMarked,
+    Hash,
+    User,
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { StudentCopy } from '@/components/student/copy';
@@ -260,6 +263,166 @@ export function CourseGrid({ items, t }: { items: Course[]; t: StudentCopy }) {
                     </div>
                 </article>
             ))}
+        </div>
+    );
+}
+
+// ─── SubjectGrid ─────────────────────────────────────────────────────────────
+
+type SubjectItem = {
+    id: number;
+    name: string;
+    code: string;
+    description: string;
+    status: string;
+    totalMarks: number;
+    passingMarks: number;
+    teacher: string;
+};
+
+export function SubjectGrid({
+    items,
+    className: darjaName,
+    t,
+}: {
+    items: SubjectItem[];
+    className: string;
+    t: StudentCopy;
+}) {
+    const [expanded, setExpanded] = useState<number | null>(null);
+
+    if (!darjaName) {
+        return (
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50 py-16 text-center">
+                <span className="mb-4 flex size-14 items-center justify-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
+                    <BookMarked className="size-7" aria-hidden="true" />
+                </span>
+                <p className="text-sm font-semibold text-slate-700">
+                    {t.noClass}
+                </p>
+            </div>
+        );
+    }
+
+    return (
+        <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--student-border)] bg-[var(--brand-soft)] px-4 py-3">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--brand)] text-white">
+                    <GraduationCap className="size-5" aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                    <p className="text-xs font-medium text-slate-500">
+                        {t.learningPath}
+                    </p>
+                    <p className="text-sm font-bold text-slate-800">
+                        {darjaName}
+                    </p>
+                </div>
+                <span className="rounded-full bg-[var(--brand)] px-3 py-1 text-xs font-bold text-white">
+                    {items.length} {t.totalSubjects}
+                </span>
+            </div>
+
+            {items.length ? (
+                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    {items.map((subject) => (
+                        <article
+                            key={subject.id}
+                            className="flex flex-col rounded-xl border border-[var(--student-border)] bg-white shadow-[var(--student-shadow)] transition-shadow hover:shadow-md"
+                        >
+                            <div className="flex items-start gap-3 p-4">
+                                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]">
+                                    <BookOpen
+                                        className="size-5"
+                                        aria-hidden="true"
+                                    />
+                                </span>
+                                <div className="min-w-0 flex-1">
+                                    <h3 className="text-sm font-semibold text-slate-800">
+                                        {subject.name}
+                                    </h3>
+                                    {subject.code && (
+                                        <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
+                                            <Hash
+                                                className="size-2.5"
+                                                aria-hidden="true"
+                                            />
+                                            {subject.code}
+                                        </span>
+                                    )}
+                                    <span className="mt-1 inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
+                                        {subject.status === 'active'
+                                            ? t.subjectActive
+                                            : subject.status}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-px border-t border-slate-100 bg-slate-100">
+                                <div className="bg-white px-4 py-2">
+                                    <p className="text-[10px] text-slate-400">
+                                        {t.teacher}
+                                    </p>
+                                    <p className="flex items-center gap-1 truncate text-xs font-medium text-slate-700">
+                                        <User
+                                            className="size-3 shrink-0 text-slate-400"
+                                            aria-hidden="true"
+                                        />
+                                        {subject.teacher || '—'}
+                                    </p>
+                                </div>
+                                <div className="bg-white px-4 py-2">
+                                    <p className="text-[10px] text-slate-400">
+                                        {t.subjectMarks}
+                                    </p>
+                                    <p
+                                        className="text-xs font-medium text-slate-700"
+                                        dir="ltr"
+                                    >
+                                        {subject.totalMarks} /{' '}
+                                        {subject.passingMarks}
+                                    </p>
+                                </div>
+                            </div>
+
+                            {subject.description && (
+                                <div className="border-t border-slate-100 px-4 py-3">
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            setExpanded(
+                                                expanded === subject.id
+                                                    ? null
+                                                    : subject.id,
+                                            )
+                                        }
+                                        className="text-[11px] font-semibold text-[var(--brand)] hover:underline"
+                                    >
+                                        {expanded === subject.id
+                                            ? '▲ ' + t.subjectDesc
+                                            : '▼ ' + t.subjectDesc}
+                                    </button>
+                                    {expanded === subject.id && (
+                                        <p className="mt-2 text-xs leading-relaxed text-slate-600">
+                                            {subject.description}
+                                        </p>
+                                    )}
+                                </div>
+                            )}
+                        </article>
+                    ))}
+                </div>
+            ) : (
+                <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50 py-12 text-center">
+                    <BookMarked
+                        className="mb-3 size-8 text-[var(--brand)]"
+                        aria-hidden="true"
+                    />
+                    <p className="text-sm font-semibold text-slate-700">
+                        {t.noSubjects}
+                    </p>
+                </div>
+            )}
         </div>
     );
 }

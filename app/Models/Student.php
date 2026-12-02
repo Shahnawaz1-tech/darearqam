@@ -10,15 +10,15 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
- * @property int         $id
- * @property int         $tenant_id
- * @property int|null    $class_id
- * @property int|null    $user_id
- * @property string      $name
+ * @property int $id
+ * @property int $tenant_id
+ * @property int|null $class_id
+ * @property int|null $user_id
+ * @property string $name
  * @property string|null $father_name
  * @property string|null $roll_number
  * @property string|null $registration_number
- * @property string      $status  active|inactive|graduated|dropped
+ * @property string $status active|inactive|graduated|dropped
  * @property string|null $session
  * @property string|null $admission_date
  */
@@ -35,12 +35,26 @@ class Student extends Model
         'guardian_name', 'guardian_relationship', 'guardian_phone', 'guardian_email',
         'guardian_address', 'emergency_contact', 'academic_year', 'department',
         'study_program', 'enrollment_type', 'previous_school', 'previous_class',
-        'assigned_teacher_id', 'branch_id', 'section_id', 'created_by', 'updated_by',
+        'distinguishing_mark', 'academic_qualification', 'district', 'monthly_fee',
+        'requested_class',
+        'admission_approved',
+        'has_two_photos', 'has_b_form_copy', 'has_father_cnic_copy', 'has_previous_certificate',
+        'parent_declaration_accepted', 'parent_signature_name', 'declaration_date', 'admission_approved_by', 'madrasa_stamp_present',
+        'assigned_teacher_id', 'branch_id', 'section_id', 'academic_session_id', 'created_by', 'updated_by',
     ];
 
     protected $casts = [
-        'date_of_birth'  => 'date',
+        'date_of_birth' => 'date',
         'admission_date' => 'date',
+        'has_two_photos' => 'boolean',
+        'has_b_form_copy' => 'boolean',
+        'has_father_cnic_copy' => 'boolean',
+        'has_previous_certificate' => 'boolean',
+        'parent_declaration_accepted' => 'boolean',
+        'madrasa_stamp_present' => 'boolean',
+        'admission_approved' => 'boolean',
+        'declaration_date' => 'date',
+        'monthly_fee' => 'decimal:2',
     ];
 
     public function tenant(): BelongsTo
@@ -99,9 +113,15 @@ class Student extends Model
         return $this->hasMany(StudentDocument::class);
     }
 
+    /** @return HasMany<StudentEnrollment, $this> */
     public function enrollments(): HasMany
     {
         return $this->hasMany(StudentEnrollment::class);
+    }
+
+    public function academicSession(): BelongsTo
+    {
+        return $this->belongsTo(AcademicSession::class, 'academic_session_id');
     }
 
     public function statusHistories(): HasMany

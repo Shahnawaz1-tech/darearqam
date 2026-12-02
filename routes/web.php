@@ -1,8 +1,10 @@
 <?php
 
 use App\Http\Controllers\Admin\AttendanceController;
+use App\Http\Controllers\Admin\AcademicSessionController;
 use App\Http\Controllers\Admin\BrandingController;
 use App\Http\Controllers\Admin\ClassController;
+use App\Http\Controllers\Admin\SubjectController;
 use App\Http\Controllers\Admin\ClearApplicationCachesController;
 use App\Http\Controllers\Admin\DashboardStatsController;
 use App\Http\Controllers\Admin\FeeController;
@@ -12,12 +14,14 @@ use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\Admin\StaffAttendanceController;
 use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Admin\StudentController;
+use App\Http\Controllers\Admin\StudentSectionController;
 use App\Http\Controllers\Admin\StudentProfileController;
 use App\Http\Controllers\Admin\StudentEnrollmentController;
 use App\Http\Controllers\Admin\ExamController;
 use App\Http\Controllers\Admin\HifzController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ParentPortalController;
 use App\Http\Controllers\ResultController;
 use App\Http\Controllers\RoleDashboardController;
 use App\Http\Controllers\Settings\ProfileController as SettingsProfileController;
@@ -27,6 +31,7 @@ use App\Http\Controllers\Student\StudentDocumentController;
 use App\Http\Controllers\Student\PrivateStudentFileController;
 use App\Http\Controllers\Teacher\ActionController as TeacherActionController;
 use App\Http\Controllers\Teacher\DashboardController as TeacherDashboardController;
+use App\Http\Controllers\Teacher\SubjectController as TeacherSubjectController;
 use App\Http\Controllers\TenantController;
 use App\Http\Controllers\WelcomeController;
 use App\Http\Middleware\RequireTenantRole;
@@ -39,7 +44,7 @@ Route::post('contact', ContactController::class)->middleware('throttle:10,1')->n
 Route::post('results/internal', [ResultController::class, 'internal'])->middleware('throttle:10,1')->name('results.internal');
 Route::post('results/wifaq', [ResultController::class, 'wifaq'])->middleware('throttle:10,1')->name('results.wifaq');
 
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware(['auth', \App\Http\Middleware\EnsureActiveAccount::class, 'verified', \App\Http\Middleware\RequirePasswordChange::class])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
     Route::get('student-files/students/{student}/photo', [PrivateStudentFileController::class, 'photo'])
         ->name('student-files.students.photo');
@@ -71,6 +76,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         // Students
         Route::post('admin/students', [StudentController::class, 'store'])->name('admin.students.store');
+        Route::get('admin/students/{student}/edit', [StudentController::class, 'edit'])->name('admin.students.edit');
+        Route::post('admin/students/{student}/account', [StudentController::class, 'account'])->name('admin.students.account');
         Route::patch('admin/students/{student}', [StudentController::class, 'update'])->name('admin.students.update');
         Route::delete('admin/students/{student}', [StudentController::class, 'destroy'])->name('admin.students.destroy');
         Route::post('admin/students/{student}/restore', [StudentController::class, 'restore'])->name('admin.students.restore');
@@ -100,6 +107,26 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('admin/classes/{class}', [ClassController::class, 'update'])->name('admin.classes.update');
         Route::delete('admin/classes/{class}', [ClassController::class, 'destroy'])->name('admin.classes.destroy');
 
+        Route::get('admin/sections', [StudentSectionController::class, 'index'])->name('admin.sections.index');
+        Route::post('admin/sections', [StudentSectionController::class, 'store'])->name('admin.sections.store');
+        Route::patch('admin/sections/{section}', [StudentSectionController::class, 'update'])->name('admin.sections.update');
+        Route::delete('admin/sections/{section}', [StudentSectionController::class, 'destroy'])->name('admin.sections.destroy');
+
+        // Subjects
+        Route::get('admin/subjects', [SubjectController::class, 'index'])->name('admin.subjects.index');
+        Route::post('admin/subjects', [SubjectController::class, 'store'])->name('admin.subjects.store');
+        Route::patch('admin/subjects/{subject}', [SubjectController::class, 'update'])->name('admin.subjects.update');
+        Route::delete('admin/subjects/{subject}', [SubjectController::class, 'destroy'])->name('admin.subjects.destroy');
+
+        // Academic sessions
+        Route::get('admin/academic-sessions', [AcademicSessionController::class, 'index'])->name('admin.academic-sessions.index');
+        Route::post('admin/academic-sessions', [AcademicSessionController::class, 'store'])->name('admin.academic-sessions.store');
+        Route::patch('admin/academic-sessions/{session}', [AcademicSessionController::class, 'update'])->name('admin.academic-sessions.update');
+        Route::delete('admin/academic-sessions/{session}', [AcademicSessionController::class, 'destroy'])->name('admin.academic-sessions.destroy');
+        Route::get('admin/academic-sessions/options', [AcademicSessionController::class, 'options'])->name('admin.academic-sessions.options');
+        Route::get('admin/academic-sessions/{session}/classes', [ClassController::class, 'bySession'])->name('admin.academic-sessions.classes');
+        Route::get('admin/classes/{class}/subjects', [ClassController::class, 'subjects'])->name('admin.classes.subjects');
+
         // Attendance
         Route::get('admin/attendance', [AttendanceController::class, 'index'])->name('admin.attendance.index');
         Route::post('admin/attendance', [AttendanceController::class, 'store'])->name('admin.attendance.store');
@@ -124,6 +151,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // the owner/admin/branch-admin group above.
     Route::middleware(RequireTenantRole::class.':owner,admin,branch_admin,accountant')->group(function (): void {
         Route::get('admin/students', [StudentController::class, 'index'])->name('admin.students.index');
+        Route::get('admin/admission', [StudentController::class, 'index'])->name('admin.admission.create');
         Route::get('admin/students/{student}', [StudentProfileController::class, 'show'])->name('admin.students.show');
     });
 
@@ -143,6 +171,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware(RequireTenantRole::class.':staff,member')
         ->name('staff.dashboard');
     Route::middleware(RequireTenantRole::class.':staff,member')->group(function (): void {
+        Route::get('teacher/subjects', [TeacherSubjectController::class, 'index'])->name('teacher.subjects.index');
+        Route::get('teacher/subjects/{subject}/students', [TeacherSubjectController::class, 'students'])->name('teacher.subjects.students');
+        Route::patch('teacher/subjects/{subject}', [TeacherSubjectController::class, 'update'])->name('teacher.subjects.update');
         Route::get('teacher/homework-submissions/{submission}/download', [PrivateStudentFileController::class, 'teacherSubmission'])
             ->name('teacher.homework-submissions.download');
         Route::post('teacher/attendance', [TeacherActionController::class, 'attendance'])->name('teacher.attendance.store');
@@ -210,10 +241,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('student/result/{exam}/print', [StudentDocumentController::class, 'result'])
         ->middleware(RequireTenantRole::class.':student')
         ->name('student.result.print');
-    Route::get('parent/dashboard', RoleDashboardController::class)
-        ->defaults('role', 'parent')
+    Route::get('parent/dashboard', [ParentPortalController::class, 'index'])
         ->middleware(RequireTenantRole::class.':parent')
         ->name('parent.dashboard');
+    Route::get('parent/children/{student}', [ParentPortalController::class, 'show'])
+        ->middleware(RequireTenantRole::class.':parent')
+        ->name('parent.children.show');
 
     Route::post('tenants', [TenantController::class, 'store'])->name('tenants.store');
     Route::post('tenants/{tenant}/switch', [TenantController::class, 'switchTenant'])

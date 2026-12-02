@@ -13,7 +13,9 @@ return new class extends Migration
         if (Schema::hasTable('attendances')) {
             // MySQL: alter the enum to include half_day and leave (already in validation but not DB)
             // We use a raw ALTER so we don't risk data loss via column change helpers
-            DB::statement("ALTER TABLE attendances MODIFY COLUMN status ENUM('present','absent','late','half_day','leave','excused') NOT NULL DEFAULT 'present'");
+            if (DB::getDriverName() !== 'sqlite') {
+                DB::statement("ALTER TABLE attendances MODIFY COLUMN status ENUM('present','absent','late','half_day','leave','excused') NOT NULL DEFAULT 'present'");
+            }
 
             Schema::table('attendances', function (Blueprint $table) {
                 if (! Schema::hasColumn('attendances', 'section_id')) {
@@ -28,7 +30,9 @@ return new class extends Migration
 
         // ── 2. staff_attendances: add note, half_day status, check_in/check_out ──
         if (Schema::hasTable('staff_attendances')) {
-            DB::statement("ALTER TABLE staff_attendances MODIFY COLUMN status ENUM('present','absent','late','half_day','leave','excused') NOT NULL DEFAULT 'present'");
+            if (DB::getDriverName() !== 'sqlite') {
+                DB::statement("ALTER TABLE staff_attendances MODIFY COLUMN status ENUM('present','absent','late','half_day','leave','excused') NOT NULL DEFAULT 'present'");
+            }
 
             Schema::table('staff_attendances', function (Blueprint $table) {
                 if (! Schema::hasColumn('staff_attendances', 'note')) {
@@ -59,7 +63,9 @@ return new class extends Migration
                     }
                 }
             });
-            DB::statement("ALTER TABLE staff_attendances MODIFY COLUMN status ENUM('present','absent','late','excused') NOT NULL DEFAULT 'present'");
+            if (DB::getDriverName() !== 'sqlite') {
+                DB::statement("ALTER TABLE staff_attendances MODIFY COLUMN status ENUM('present','absent','late','excused') NOT NULL DEFAULT 'present'");
+            }
         }
 
         if (Schema::hasTable('attendances')) {
@@ -73,7 +79,9 @@ return new class extends Migration
                     }
                 }
             });
-            DB::statement("ALTER TABLE attendances MODIFY COLUMN status ENUM('present','absent','late','excused') NOT NULL DEFAULT 'present'");
+            if (DB::getDriverName() !== 'sqlite') {
+                DB::statement("ALTER TABLE attendances MODIFY COLUMN status ENUM('present','absent','late','excused') NOT NULL DEFAULT 'present'");
+            }
         }
     }
 };

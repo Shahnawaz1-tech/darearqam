@@ -36,6 +36,8 @@ use Illuminate\Support\Facades\Storage;
     'password',
     'phone',
     'is_parent_account',
+    'is_active',
+    'must_change_password',
     'avatar_path',
     'two_factor_secret',
     'two_factor_recovery_codes',
@@ -141,6 +143,8 @@ class User extends Authenticatable implements MustVerifyEmail
         return [
             'email_verified_at' => 'datetime',
             'is_parent_account' => 'boolean',
+            'is_active' => 'boolean',
+            'must_change_password' => 'boolean',
             'password' => 'hashed',
         ];
     }

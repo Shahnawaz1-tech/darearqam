@@ -1,0 +1,163 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\StoreSubjectRequest;
+use App\Http\Requests\Admin\UpdateSubjectRequest;
+use App\Models\MadrasaClass;
+use App\Models\Subject;
+use App\Models\Tenant;
+use App\Models\User;
+use App\Tenancy\TenantContext;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class SubjectController extends Controller
+{
+    public function index(Request $request, TenantContext $context): Response
+    {
+        Gate::authorize('viewAny', Subject::class);
+
+        $tenant = $context->current();
+        abort_unless($tenant instanceof Tenant, 403);
+        $tenantId = (int) $tenant->getKey();
+
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'class_id' => ['nullable', 'integer', Rule::exists('classes', 'id')->where('tenant_id', $tenantId)],
+            'status' => ['nullable', Rule::in(['all', 'active', 'inactive'])],
+        ]);
+
+        $classes = MadrasaClass::query()
+            ->orderBy('name')
+            ->get(['id', 'name', 'type', 'is_active']);
+
+        $staffUsers = DB::table('tenant_user')
+            ->join('users', 'users.id', '=', 'tenant_user.user_id')
+            ->where('tenant_user.tenant_id', $tenantId)
+            ->whereIn('tenant_user.role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])
+            ->orderBy('users.name')
+            ->get(['users.id', 'users.name']);
+
+        $subjects = Subject::query()
+            ->with([
+                'class:id,name,type',
+                'teacher' => fn ($query) => $query->whereHas(
+                    'tenants',
+                    fn ($tenantQuery) => $tenantQuery->where('tenants.id', $tenantId),
+                ),
+            ])
+            ->when(($filters['search'] ?? '') !== '', function ($query) use ($filters): void {
+                $search = $filters['search'];
+                $query->where(fn ($subjectQuery) => $subjectQuery
+                    ->where('name', 'like', "%{$search}%")
+                    ->orWhere('code', 'like', "%{$search}%"));
+            })
+            ->when(isset($filters['class_id']), fn ($query) => $query->where('class_id', $filters['class_id']))
+            ->when(($filters['status'] ?? 'all') !== 'all', fn ($query) => $query->where('is_active', $filters['status'] === 'active'))
+            ->orderBy('name')
+            ->paginate(15)
+            ->withQueryString()
+            ->through(function (Subject $subject): array {
+                $teacher = $subject->getRelation('teacher');
+
+                return [
+                    'id' => $subject->id,
+                    'name' => $subject->name,
+                    'code' => $subject->code,
+                    'description' => $subject->description,
+                    'class_id' => $subject->class_id,
+                    'class_name' => $subject->class->name,
+                    'class_type' => $subject->class->type,
+                    'teacher_id' => $subject->teacher_id,
+                    'teacher_name' => $teacher instanceof User ? $teacher->name : '—',
+                    'is_active' => $subject->is_active,
+                    'total_marks' => $subject->total_marks,
+                    'passing_marks' => $subject->passing_marks,
+                    'created_at' => $subject->created_at?->toDateString(),
+                ];
+            });
+
+        return Inertia::render('admin/subjects', [
+            'subjects' => $subjects,
+            'classes' => $classes,
+            'staffUsers' => $staffUsers,
+            'filters' => [
+                'search' => $filters['search'] ?? '',
+                'class_id' => isset($filters['class_id']) ? (string) $filters['class_id'] : '',
+                'status' => $filters['status'] ?? 'all',
+            ],
+        ]);
+    }
+
+    public function store(StoreSubjectRequest $request): RedirectResponse
+    {
+        DB::transaction(function () use ($request): void {
+            $validated = $request->validated();
+            $subject = Subject::create($validated);
+            $tenantId = app(TenantContext::class)->current()?->getKey();
+            DB::table('class_subject')->insert([
+                'tenant_id' => $tenantId,
+                'class_id' => $validated['class_id'],
+                'subject_id' => $subject->id,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            if (! empty($validated['teacher_id'])) {
+                DB::table('teacher_subject')->insert([
+                    'tenant_id' => $tenantId,
+                    'teacher_id' => $validated['teacher_id'],
+                    'subject_id' => $subject->id,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+        });
+
+        return back()->with('success', 'Subject created.');
+    }
+
+    public function update(UpdateSubjectRequest $request, Subject $subject): RedirectResponse
+    {
+        DB::transaction(function () use ($request, $subject): void {
+            $validated = $request->validated();
+            $subject->update($validated);
+            $tenantId = app(TenantContext::class)->current()?->getKey();
+            DB::table('class_subject')->where('tenant_id', $tenantId)->where('subject_id', $subject->id)->delete();
+            DB::table('class_subject')->insert([
+                'tenant_id' => $tenantId,
+                'class_id' => $validated['class_id'],
+                'subject_id' => $subject->id,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            DB::table('teacher_subject')->where('tenant_id', $tenantId)->where('subject_id', $subject->id)->delete();
+            if (! empty($validated['teacher_id'])) {
+                DB::table('teacher_subject')->insert([
+                    'tenant_id' => $tenantId,
+                    'teacher_id' => $validated['teacher_id'],
+                    'subject_id' => $subject->id,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+        });
+
+        return back()->with('success', 'Subject updated.');
+    }
+
+    public function destroy(Subject $subject): RedirectResponse
+    {
+        Gate::authorize('delete', $subject);
+
+        $subject->delete();
+
+        return back()->with('success', 'Subject deleted.');
+    }
+}

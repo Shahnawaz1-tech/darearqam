@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\MadrasaClass;
+use App\Models\Subject;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Tenancy\TenantContext;
@@ -11,9 +12,11 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 class StaffController extends Controller
 {
@@ -40,6 +43,13 @@ class StaffController extends Controller
                     'email' => $user->email,
                     'role' => $user->pivot->role,
                     'class_ids' => $classIds->map(fn ($id) => (int) $id)->values(),
+                    'subject_ids' => DB::table('teacher_subject')
+                        ->where('tenant_id', $tenant->id)
+                        ->where('teacher_id', $user->id)
+                        ->distinct()
+                        ->pluck('subject_id')
+                        ->map(fn ($id) => (int) $id)
+                        ->values(),
                 ];
             })
             ->values();
@@ -57,6 +67,7 @@ class StaffController extends Controller
         return Inertia::render('admin/staff', [
             'staff' => $staff,
             'classes' => $classes,
+            'subjects' => Subject::active()->orderBy('name')->get(['id', 'name', 'class_id']),
         ]);
     }
 
@@ -70,22 +81,32 @@ class StaffController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:8'],
             'class_ids' => ['required', 'array'],
             'class_ids.*' => ['integer', 'distinct', 'exists:classes,id'],
+            'subject_ids' => ['array'],
+            'subject_ids.*' => ['integer', 'distinct', 'exists:subjects,id'],
         ]);
 
         $user = User::create([
             'name' => $validated['name'],
             'email' => $validated['email'],
-            'password' => Hash::make($validated['password']),
+            'password' => Str::password(32),
             'email_verified_at' => now(),
         ]);
         $tenant->users()->attach($user->id, ['role' => Tenant::ROLE_STAFF]);
 
         $this->syncAssignments($tenant, $user, $validated['class_ids']);
+        $this->syncSubjectAssignments($tenant, $user, $validated['subject_ids'] ?? [], $validated['class_ids']);
 
-        return back()->with('success', 'Teacher added and assigned.');
+        try {
+            $status = Password::sendResetLink(['email' => $user->email]);
+        } catch (Throwable) {
+            $status = null;
+        }
+
+        return back()->with('success', $status === Password::RESET_LINK_SENT
+            ? 'Teacher added and a password setup link was emailed.'
+            : 'Teacher added, but the password setup email could not be sent. Check mail settings and retry with Forgot password.');
     }
 
     public function update(Request $request, TenantContext $context, User $staff): RedirectResponse
@@ -102,11 +123,14 @@ class StaffController extends Controller
             'role' => ['required', 'in:staff,member'],
             'class_ids' => ['required', 'array'],
             'class_ids.*' => ['integer', 'distinct', 'exists:classes,id'],
+            'subject_ids' => ['array'],
+            'subject_ids.*' => ['integer', 'distinct', 'exists:subjects,id'],
         ]);
 
         $staff->update(['name' => $validated['name'], 'email' => $validated['email']]);
         $tenant->users()->updateExistingPivot($staff->id, ['role' => $validated['role']]);
         $this->syncAssignments($tenant, $staff, $validated['class_ids']);
+        $this->syncSubjectAssignments($tenant, $staff, $validated['subject_ids'] ?? [], $validated['class_ids']);
 
         return back()->with('success', 'Teacher assignments updated.');
     }
@@ -120,6 +144,7 @@ class StaffController extends Controller
         abort_unless($tenant->users()->whereKey($staff->id)->exists(), 403);
 
         DB::table('teacher_class')->where('tenant_id', $tenant->id)->where('user_id', $staff->id)->delete();
+        DB::table('teacher_subject')->where('tenant_id', $tenant->id)->where('teacher_id', $staff->id)->delete();
         $tenant->users()->detach($staff->id);
 
         return back()->with('success', 'Teacher removed from madrasa.');
@@ -137,6 +162,33 @@ class StaffController extends Controller
                 'user_id' => $staff->id,
                 'class_id' => $classId,
                 'course_id' => null,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+    }
+
+    /** @param array<int, int|string> $subjectIds @param array<int, int|string> $classIds */
+    private function syncSubjectAssignments(Tenant $tenant, User $staff, array $subjectIds, array $classIds): void
+    {
+        DB::table('teacher_subject')->where('tenant_id', $tenant->id)->where('teacher_id', $staff->id)->delete();
+        $classIds = array_values(array_unique(array_map('intval', $classIds)));
+
+        foreach (array_values(array_unique(array_map('intval', $subjectIds))) as $subjectId) {
+            $subject = Subject::query()->whereKey($subjectId)->first();
+            abort_unless($subject !== null, 422);
+            $belongsToClass = DB::table('class_subject')
+                ->where('tenant_id', $tenant->id)
+                ->where('subject_id', $subjectId)
+                ->whereIn('class_id', $classIds)
+                ->exists()
+                || (in_array((int) $subject->class_id, $classIds, true));
+            abort_unless($belongsToClass, 422, 'A teacher can only be assigned subjects belonging to their assigned classes.');
+
+            DB::table('teacher_subject')->insert([
+                'tenant_id' => $tenant->id,
+                'teacher_id' => $staff->id,
+                'subject_id' => $subjectId,
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
