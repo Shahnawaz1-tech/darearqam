@@ -13,7 +13,7 @@ import {
     UsersRound,
     X,
 } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -43,6 +43,13 @@ interface Student {
     id: number;
     name: string;
     father_name: string | null;
+    mother_name?: string | null;
+    date_of_birth?: string | null;
+    phone?: string | null;
+    address?: string | null;
+    previous_school?: string | null;
+    student_login?: { email: string; active: boolean } | null;
+    parent_login?: { email: string; active: boolean } | null;
     roll_number: string | null;
     admission_number: string | null;
     gender: string;
@@ -71,6 +78,9 @@ interface AcademicSessionOption {
     code: string;
     is_current: boolean;
 }
+interface SectionOption { id: number; name: string; class_id: number; branch_id: number | null }
+interface BranchOption { id: number; name: string }
+interface TeacherOption { id: number; name: string; class_ids: number[] }
 
 interface PaginationLink {
     url: string | null;
@@ -95,12 +105,18 @@ interface Filters {
     academic_year?: string;
     hifz?: string;
     trashed?: string;
+    branch_id?: string;
+    section_id?: string;
+    academic_session_id?: string;
 }
 
 interface Props extends Record<string, unknown> {
     students: PaginatedStudents;
     classes: ClassOption[];
     academicSessions: AcademicSessionOption[];
+    branches: BranchOption[];
+    sections: SectionOption[];
+    teachers: TeacherOption[];
     overview: StudentOverview;
     filters: Filters;
     canManageStudents: boolean;
@@ -116,9 +132,29 @@ interface StudentFormData {
     admission_date: string;
     session: string;
     academic_session_id: string;
+    branch_id: string;
+    section_id: string;
+    assigned_teacher_id: string;
+    mother_name: string;
+    date_of_birth: string;
+    phone: string;
+    address: string;
+    previous_school: string;
+    guardian_name: string;
+    guardian_relationship: string;
+    guardian_phone: string;
+    guardian_email: string;
+    guardian_address: string;
+    emergency_contact: string;
+    guardian_whatsapp: string;
+    guardian_cnic: string;
+    guardian_occupation: string;
+    create_student_account: string;
+    create_parent_account: string;
 }
 
 interface FormErrors {
+    [key: string]: string | undefined;
     name?: string;
     father_name?: string;
     class_id?: string;
@@ -153,6 +189,25 @@ const emptyForm: StudentFormData = {
     admission_date: '',
     session: '',
     academic_session_id: '',
+    branch_id: '',
+    section_id: '',
+    assigned_teacher_id: '',
+    mother_name: '',
+    date_of_birth: '',
+    phone: '',
+    address: '',
+    previous_school: '',
+    guardian_name: '',
+    guardian_relationship: 'Father',
+    guardian_phone: '',
+    guardian_email: '',
+    guardian_address: '',
+    emergency_contact: '',
+    guardian_whatsapp: '',
+    guardian_cnic: '',
+    guardian_occupation: '',
+    create_student_account: '',
+    create_parent_account: '',
 };
 
 /** Rotating accent per class card. Theme tokens only, so both modes stay readable. */
@@ -177,8 +232,14 @@ function shortDate(iso: string | null): string {
 
 function formDataFromStudent(s: Student): StudentFormData {
     return {
+        ...emptyForm,
         name: s.name,
         father_name: s.father_name ?? '',
+        mother_name: s.mother_name ?? '',
+        date_of_birth: s.date_of_birth ?? '',
+        phone: s.phone ?? '',
+        address: s.address ?? '',
+        previous_school: s.previous_school ?? '',
         class_id: s.class?.id.toString() ?? '',
         roll_number: s.roll_number ?? '',
         gender: s.gender,
@@ -196,6 +257,9 @@ function StudentFormFields({
     errors,
     classes,
     academicSessions,
+    branches,
+    sections,
+    teachers,
     onChange,
     className = 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4',
 }: {
@@ -203,6 +267,9 @@ function StudentFormFields({
     errors: FormErrors;
     classes: ClassOption[];
     academicSessions: AcademicSessionOption[];
+    branches: BranchOption[];
+    sections: SectionOption[];
+    teachers: TeacherOption[];
     onChange: (key: keyof StudentFormData, value: string) => void;
     className?: string;
 }) {
@@ -233,6 +300,12 @@ function StudentFormFields({
                 <InputError message={errors.father_name} className="mt-1" />
             </div>
 
+            <div><label className="mb-1 block text-xs font-medium text-foreground-tertiary">Mother&apos;s Name</label><Input placeholder="Mother's name" {...field('mother_name')} /></div>
+            <div><label className="mb-1 block text-xs font-medium text-foreground-tertiary">Date of Birth</label><Input type="date" {...field('date_of_birth')} /></div>
+            <div><label className="mb-1 block text-xs font-medium text-foreground-tertiary">Student Contact</label><Input placeholder="Phone number" {...field('phone')} /></div>
+            <div><label className="mb-1 block text-xs font-medium text-foreground-tertiary">Previous School / Madrasa</label><Input placeholder="Previous school" {...field('previous_school')} /></div>
+            <div className="sm:col-span-2"><label className="mb-1 block text-xs font-medium text-foreground-tertiary">Student Address</label><Input placeholder="Address" {...field('address')} /></div>
+
             {/* Class */}
             <div>
                 <label className="mb-1 block text-xs font-medium text-foreground-tertiary">
@@ -252,6 +325,10 @@ function StudentFormFields({
                 </select>
                 <InputError message={errors.class_id} className="mt-1" />
             </div>
+
+            <div><label className="mb-1 block text-xs font-medium text-foreground-tertiary">Branch</label><select className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm" {...field('branch_id')}><option value="">Main / unassigned</option>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select><InputError message={errors.branch_id} className="mt-1" /></div>
+            <div><label className="mb-1 block text-xs font-medium text-foreground-tertiary">Section</label><select className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm" {...field('section_id')}><option value="">— Select section —</option>{sections.filter((section) => section.class_id.toString() === data.class_id && (!section.branch_id || section.branch_id.toString() === data.branch_id)).map((section) => <option key={section.id} value={section.id}>{section.name}</option>)}</select><InputError message={errors.section_id} className="mt-1" /></div>
+            <div><label className="mb-1 block text-xs font-medium text-foreground-tertiary">Assigned class teacher</label><select className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm" {...field('assigned_teacher_id')}><option value="">— Select teacher —</option>{teachers.filter((teacher) => teacher.class_ids.includes(Number(data.class_id))).map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.name}</option>)}</select><InputError message={errors.assigned_teacher_id} className="mt-1" /></div>
 
             {/* Roll number */}
             <div>
@@ -274,6 +351,7 @@ function StudentFormFields({
                     <option value="">— Select —</option>
                     <option value="male">Male</option>
                     <option value="female">Female</option>
+                    <option value="other">Other</option>
                 </select>
                 <InputError message={errors.gender} className="mt-1" />
             </div>
@@ -336,6 +414,9 @@ export default function Students({
     students,
     classes,
     academicSessions,
+    branches,
+    sections,
+    teachers,
     overview,
     filters,
     canManageStudents,
@@ -345,6 +426,7 @@ export default function Students({
     const [addData, setAddData] = useState<StudentFormData>(emptyForm);
     const [addErrors, setAddErrors] = useState<FormErrors>({});
     const [addProcessing, setAddProcessing] = useState(false);
+    const [addPhoto, setAddPhoto] = useState<File | null>(null);
 
     // Edit state — keyed by student id
     const [editingId, setEditingId] = useState<number | null>(null);
@@ -355,9 +437,18 @@ export default function Students({
     // Filter state (controlled locally, applied on change)
     const [search, setSearch] = useState(filters.search ?? '');
     const [classId, setClassId] = useState(filters.class_id ?? '');
+    const [branchId, setBranchId] = useState(filters.branch_id ?? '');
+    const [sectionId, setSectionId] = useState(filters.section_id ?? '');
+    const [sessionId, setSessionId] = useState(filters.academic_session_id ?? '');
     const [status, setStatus] = useState(filters.status ?? '');
     const [trashed, setTrashed] = useState(filters.trashed ?? '0');
     const [selectedIds, setSelectedIds] = useState<number[]>([]);
+    const [credentialFlash, setCredentialFlash] = useState<{ student: string; accounts: { role: string; username: string; password: string }[] } | null>(null);
+
+    useEffect(() => router.on('flash', (event) => {
+        const data = (event as CustomEvent).detail?.flash?.admissionCredentials;
+        if (data) setCredentialFlash(data);
+    }), []);
 
     // ── Filter helpers ──────────────────────────────────────────────────────
 
@@ -365,6 +456,9 @@ export default function Students({
         const params: Filters = {
             search: search || undefined,
             class_id: classId || undefined,
+            branch_id: branchId || undefined,
+            section_id: sectionId || undefined,
+            academic_session_id: sessionId || undefined,
             status: status || undefined,
             trashed: trashed === '1' ? '1' : undefined,
             ...overrides,
@@ -405,6 +499,9 @@ export default function Students({
     function clearFilters() {
         setSearch('');
         setClassId('');
+        setBranchId('');
+        setSectionId('');
+        setSessionId('');
         setStatus('');
         setTrashed('0');
         router.get(index.url(), {}, { preserveState: true, replace: true });
@@ -438,7 +535,7 @@ export default function Students({
         );
     }
 
-    const hasFilters = search || classId || status || trashed === '1';
+    const hasFilters = search || classId || branchId || sectionId || sessionId || status || trashed === '1';
 
     const groupedStudents = new Map<number | null, Student[]>();
     students.data.forEach((student) => {
@@ -479,7 +576,7 @@ export default function Students({
 
     function openAdd() {
         // Pre-select the class being browsed: the most likely target.
-        setAddData({ ...emptyForm, class_id: classId });
+        setAddData({ ...emptyForm, class_id: classId, branch_id: branches.length === 1 ? String(branches[0].id) : '' });
         setAddErrors({});
         setShowAdd(true);
     }
@@ -487,6 +584,7 @@ export default function Students({
     function closeAdd() {
         setShowAdd(false);
         setAddData(emptyForm);
+        setAddPhoto(null);
         setAddErrors({});
     }
 
@@ -497,7 +595,10 @@ export default function Students({
     function submitAdd(e: React.FormEvent) {
         e.preventDefault();
         setAddProcessing(true);
-        router.post(store.url(), addData as unknown as Record<string, string>, {
+        const payload = new FormData();
+        Object.entries(addData).forEach(([key, value]) => payload.append(key, value));
+        if (addPhoto) payload.append('photo', addPhoto);
+        router.post(store.url(), payload, {
             preserveScroll: true,
             onSuccess: () => {
                 const name = addData.name.trim();
@@ -557,6 +658,12 @@ export default function Students({
 
     function restoreStudent(id: number) {
         router.post(restore.url({ student: id }));
+    }
+
+    function accountAction(student: Student, account: 'student' | 'parent', action: 'enable' | 'disable' | 'reset') {
+        const label = account === 'student' ? 'student' : 'parent';
+        if (!window.confirm(action === 'reset' ? `Reset the ${label} password? A new temporary password will be shown once.` : `${action === 'disable' ? 'Disable' : 'Enable'} the ${label} login?`)) return;
+        router.post(`/admin/students/${student.id}/account`, { account, action });
     }
 
     // ── Pagination ──────────────────────────────────────────────────────────
@@ -813,9 +920,35 @@ export default function Students({
                                         errors={addErrors}
                                         classes={classes}
                                         academicSessions={academicSessions}
+                                        branches={branches}
+                                        sections={sections}
+                                        teachers={teachers}
                                         onChange={handleAddField}
                                         className="grid gap-4 sm:grid-cols-2"
                                     />
+                                    <div className="mt-4"><label className="mb-1 block text-xs font-medium text-foreground-tertiary">Student photo</label><Input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setAddPhoto(event.target.files?.[0] ?? null)} /><InputError message={addErrors.photo} className="mt-1" /></div>
+                                    <section className="mt-6 border-t border-border pt-5">
+                                        <h3 className="font-semibold">Parent / guardian</h3>
+                                        <p className="mt-1 text-xs text-foreground-tertiary">Link an existing parent account with the guardian email, or create one below.</p>
+                                        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                                            <div><label className="mb-1 block text-xs font-medium">Guardian name</label><Input value={addData.guardian_name} onChange={(e) => handleAddField('guardian_name', e.target.value)} /><InputError message={addErrors.guardian_name} className="mt-1" /></div>
+                                            <div><label className="mb-1 block text-xs font-medium">Relationship</label><Input value={addData.guardian_relationship} onChange={(e) => handleAddField('guardian_relationship', e.target.value)} /></div>
+                                            <div><label className="mb-1 block text-xs font-medium">Mobile number</label><Input value={addData.guardian_phone} onChange={(e) => handleAddField('guardian_phone', e.target.value)} /></div>
+                                            <div><label className="mb-1 block text-xs font-medium">Email / login</label><Input type="email" value={addData.guardian_email} onChange={(e) => handleAddField('guardian_email', e.target.value)} /><InputError message={addErrors.guardian_email} className="mt-1" /></div>
+                                            <div><label className="mb-1 block text-xs font-medium">WhatsApp number</label><Input value={addData.guardian_whatsapp} onChange={(e) => handleAddField('guardian_whatsapp', e.target.value)} /></div>
+                                            <div><label className="mb-1 block text-xs font-medium">CNIC (optional)</label><Input value={addData.guardian_cnic} onChange={(e) => handleAddField('guardian_cnic', e.target.value)} /></div>
+                                            <div><label className="mb-1 block text-xs font-medium">Occupation</label><Input value={addData.guardian_occupation} onChange={(e) => handleAddField('guardian_occupation', e.target.value)} /></div>
+                                            <div><label className="mb-1 block text-xs font-medium">Emergency contact</label><Input value={addData.emergency_contact} onChange={(e) => handleAddField('emergency_contact', e.target.value)} /></div>
+                                        </div>
+                                    </section>
+                                    <section className="mt-6 border-t border-border pt-5">
+                                        <h3 className="font-semibold">Login accounts</h3>
+                                        <div className="mt-3 space-y-3 text-sm">
+                                            <label className="flex items-start gap-3"><input type="checkbox" className="mt-1" checked={addData.create_student_account === '1'} onChange={(e) => handleAddField('create_student_account', e.target.checked ? '1' : '0')} /><span><span className="block font-medium">Create student login</span><span className="text-xs text-foreground-tertiary">Username will use the generated admission number.</span></span></label>
+                                            <label className="flex items-start gap-3"><input type="checkbox" className="mt-1" checked={addData.create_parent_account === '1'} onChange={(e) => handleAddField('create_parent_account', e.target.checked ? '1' : '0')} /><span><span className="block font-medium">Create parent login</span><span className="text-xs text-foreground-tertiary">Requires a unique guardian email. Existing parent logins are linked.</span></span></label>
+                                            <InputError message={addErrors.create_parent_account} />
+                                        </div>
+                                    </section>
                                 </div>
                                 <DialogFooter className="gap-2 border-t border-border bg-muted px-6 py-4 sm:gap-2">
                                     <Button
@@ -850,6 +983,17 @@ export default function Students({
                     </Dialog>
                 )}
 
+                <Dialog open={credentialFlash !== null} onOpenChange={(open) => !open && setCredentialFlash(null)}>
+                    <DialogContent className="rounded-2xl border-border bg-card sm:max-w-lg">
+                        <DialogHeader><DialogTitle>Temporary login credentials</DialogTitle><DialogDescription>Save these credentials now. Temporary passwords are shown once and require a change at first login.</DialogDescription></DialogHeader>
+                        <div className="space-y-3">
+                            <p className="text-sm">Admission completed for <strong>{credentialFlash?.student}</strong>.</p>
+                            {credentialFlash?.accounts.map((account) => <div key={account.username} className="rounded-lg border border-border p-4 text-sm"><p className="font-semibold">{account.role} account</p><p className="mt-2">Username: <code>{account.username}</code></p><p>Password: <code>{account.password}</code></p><Button type="button" variant="outline" className="mt-3" onClick={() => void navigator.clipboard.writeText(`Username: ${account.username}\nPassword: ${account.password}`)}>Copy credentials</Button></div>)}
+                        </div>
+                        <DialogFooter><Button type="button" onClick={() => setCredentialFlash(null)}>Done</Button></DialogFooter>
+                    </DialogContent>
+                </Dialog>
+
                 {/* ── Filter bar ───────────────────────────────────────────── */}
                 <div className="flex flex-wrap gap-3">
                     {/* Search */}
@@ -882,6 +1026,16 @@ export default function Students({
                                 {c.is_active ? '' : ' (Inactive)'}
                             </option>
                         ))}
+                    </select>
+
+                    <select value={sectionId} onChange={(event) => { setSectionId(event.target.value); applyFilters({ section_id: event.target.value || undefined }); }} aria-label="Filter by section" className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs">
+                        <option value="">All Sections</option>{sections.filter((section) => !classId || section.class_id.toString() === classId).map((section) => <option key={section.id} value={section.id}>{section.name}</option>)}
+                    </select>
+                    <select value={sessionId} onChange={(event) => { setSessionId(event.target.value); applyFilters({ academic_session_id: event.target.value || undefined }); }} aria-label="Filter by academic session" className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs">
+                        <option value="">All Sessions</option>{academicSessions.map((session) => <option key={session.id} value={session.id}>{session.name}</option>)}
+                    </select>
+                    <select value={branchId} onChange={(event) => { setBranchId(event.target.value); applyFilters({ branch_id: event.target.value || undefined }); }} aria-label="Filter by branch" className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs">
+                        <option value="">All Branches</option>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
                     </select>
 
                     {/* Status filter */}
@@ -1079,6 +1233,10 @@ export default function Students({
                                                             >
                                                                 {student.name}
                                                             </Link>
+                                                            <div className="mt-1 flex flex-wrap gap-1.5 text-[10px] font-medium">
+                                                                <span className={`rounded-full px-2 py-0.5 ${student.student_login?.active ? 'bg-success-soft text-success-ink' : 'bg-subtle text-foreground-tertiary'}`}>Student login {student.student_login ? (student.student_login.active ? 'active' : 'disabled') : 'not created'}</span>
+                                                                <span className={`rounded-full px-2 py-0.5 ${student.parent_login?.active ? 'bg-success-soft text-success-ink' : 'bg-subtle text-foreground-tertiary'}`}>Parent login {student.parent_login ? (student.parent_login.active ? 'active' : 'disabled') : 'not created'}</span>
+                                                            </div>
                                                         </td>
                                                         <td className="hidden px-4 py-3 text-muted-foreground md:table-cell">
                                                             {student.father_name ??
@@ -1100,6 +1258,8 @@ export default function Students({
                                                             <div className="flex items-center justify-end gap-2">
                                                                 {canManageStudents && (
                                                                     <>
+                                                                        {student.student_login && <><Button type="button" size="sm" variant="outline" onClick={() => accountAction(student, 'student', 'reset')}>Reset student login</Button><Button type="button" size="sm" variant="ghost" onClick={() => accountAction(student, 'student', student.student_login?.active ? 'disable' : 'enable')}>{student.student_login.active ? 'Disable' : 'Enable'}</Button></>}
+                                                                        {student.parent_login && <><Button type="button" size="sm" variant="outline" onClick={() => accountAction(student, 'parent', 'reset')}>Reset parent login</Button><Button type="button" size="sm" variant="ghost" onClick={() => accountAction(student, 'parent', student.parent_login?.active ? 'disable' : 'enable')}>{student.parent_login.active ? 'Disable' : 'Enable'}</Button></>}
                                                                         {editingId ===
                                                                         student.id ? (
                                                                             <Button
@@ -1216,6 +1376,9 @@ export default function Students({
                                                                             academicSessions={
                                                                                 academicSessions
                                                                             }
+                                                                            branches={branches}
+                                                                            sections={sections}
+                                                                            teachers={teachers}
                                                                             onChange={
                                                                                 handleEditField
                                                                             }

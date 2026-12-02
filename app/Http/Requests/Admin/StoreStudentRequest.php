@@ -6,6 +6,8 @@ use App\Models\Tenant;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
+use Illuminate\Support\Facades\DB;
 
 class StoreStudentRequest extends FormRequest
 {
@@ -38,18 +40,22 @@ class StoreStudentRequest extends FormRequest
             'guardian_name' => ['nullable', 'string', 'max:100'],
             'guardian_relationship' => ['nullable', 'string', 'max:50'],
             'guardian_phone' => ['nullable', 'string', 'max:32'],
-            'guardian_email' => ['nullable', 'email', 'max:150'],
+            'guardian_email' => [Rule::requiredIf(fn (): bool => $this->boolean('create_parent_account')), 'nullable', 'email', 'max:150'],
             'guardian_address' => ['nullable', 'string', 'max:1000'],
             'emergency_contact' => ['nullable', 'string', 'max:32'],
+            'mother_name' => ['nullable', 'string', 'max:100'],
             'class_id' => ['nullable', 'integer', Rule::exists('classes', 'id')->where('tenant_id', $tenantId)],
-            'section_id' => ['nullable', 'integer', Rule::exists('student_sections', 'id')->where('tenant_id', $tenantId)],
+            'section_id' => ['nullable', 'integer', Rule::exists('student_sections', 'id')->where(fn ($query) => $query
+                ->where('tenant_id', $tenantId)
+                ->where('class_id', $this->input('class_id'))
+                ->where(fn ($nested) => $nested->whereNull('branch_id')->orWhere('branch_id', $this->input('branch_id'))))],
             'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('tenant_id', $tenantId)],
             'assigned_teacher_id' => [
                 'nullable',
                 'integer',
-                Rule::exists('tenant_user', 'user_id')->where(fn ($query) => $query
+                Rule::exists('teacher_class', 'user_id')->where(fn ($query) => $query
                     ->where('tenant_id', $tenantId)
-                    ->whereIn('role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])),
+                    ->where('class_id', $this->input('class_id'))),
             ],
             'roll_number' => ['nullable', 'string', 'max:30'],
             'phone' => ['nullable', 'string', 'max:32'],
@@ -74,6 +80,36 @@ class StoreStudentRequest extends FormRequest
             'previous_class' => ['nullable', 'string', 'max:100'],
             'status' => ['required', Rule::in(['active', 'pending_admission', 'inactive', 'suspended', 'transferred', 'graduated', 'withdrawn'])],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'mimetypes:image/jpeg,image/png,image/webp', 'max:2048'],
+            'guardian_whatsapp' => ['nullable', 'string', 'max:32'],
+            'guardian_cnic' => ['nullable', 'string', 'max:32'],
+            'guardian_occupation' => ['nullable', 'string', 'max:120'],
+            'create_student_account' => ['nullable', 'boolean'],
+            'create_parent_account' => ['nullable', 'boolean'],
+            'existing_parent_email' => ['nullable', 'email', 'max:255'],
         ];
+    }
+
+    public function after(): array
+    {
+        return [function (Validator $validator): void {
+            if ($validator->errors()->isNotEmpty() || ! $this->filled('class_id') || ! $this->filled('academic_session_id')) {
+                return;
+            }
+
+            $tenantId = app(\App\Tenancy\TenantContext::class)->current()?->id;
+            $classSessionId = DB::table('classes')
+                ->where('tenant_id', $tenantId)
+                ->where('id', $this->input('class_id'))
+                ->value('academic_session_id');
+            $hasSessionAssignment = DB::table('class_academic_session')
+                ->where('tenant_id', $tenantId)
+                ->where('class_id', $this->input('class_id'))
+                ->where('academic_session_id', $this->input('academic_session_id'))
+                ->exists();
+
+            if ((int) $classSessionId !== (int) $this->input('academic_session_id') && ! $hasSessionAssignment) {
+                $validator->errors()->add('academic_session_id', 'The selected academic session is not assigned to this class.');
+            }
+        }];
     }
 }

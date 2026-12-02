@@ -8,7 +8,8 @@ class StudentGuardian extends TenantOwnedModel
 {
     protected $fillable = [
         'student_id', 'user_id', 'name', 'relationship', 'phone', 'email',
-        'address', 'is_primary', 'can_receive_fee_alerts',
+        'address', 'is_primary', 'can_receive_fee_alerts', 'whatsapp_number',
+        'cnic', 'occupation', 'emergency_contact',
     ];
 
     protected function casts(): array

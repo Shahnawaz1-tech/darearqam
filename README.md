@@ -27,6 +27,11 @@ php artisan serve --host=127.0.0.1 --port=8000
 
 Open <http://127.0.0.1:8000/>.
 
+Normal database seeding does not insert demo accounts or sample academic records. To
+bootstrap the first administrator, set `BOOTSTRAP_ADMIN_EMAIL` and a unique
+`BOOTSTRAP_ADMIN_PASSWORD` (at least 14 characters) in the environment before running
+`php artisan db:seed`. The bootstrap seeder never changes an existing account.
+
 Do not copy `public/hot` or `node_modules` between laptops. The built frontend lives in
 `public/build`, which is generated with `npm run build`.
 

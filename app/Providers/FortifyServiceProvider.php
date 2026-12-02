@@ -57,7 +57,7 @@ class FortifyServiceProvider extends ServiceProvider
                 ->where('email', Str::lower($email))
                 ->first();
 
-            if ($user === null || ! Hash::check($password, $user->password)) {
+            if ($user === null || ! $user->is_active || ! Hash::check($password, $user->password)) {
                 return null;
             }
 

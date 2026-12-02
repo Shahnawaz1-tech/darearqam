@@ -20,6 +20,7 @@ use App\Http\Controllers\Admin\ExamController;
 use App\Http\Controllers\Admin\HifzController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ParentPortalController;
 use App\Http\Controllers\ResultController;
 use App\Http\Controllers\RoleDashboardController;
 use App\Http\Controllers\Settings\ProfileController as SettingsProfileController;
@@ -42,7 +43,7 @@ Route::post('contact', ContactController::class)->middleware('throttle:10,1')->n
 Route::post('results/internal', [ResultController::class, 'internal'])->middleware('throttle:10,1')->name('results.internal');
 Route::post('results/wifaq', [ResultController::class, 'wifaq'])->middleware('throttle:10,1')->name('results.wifaq');
 
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware(['auth', \App\Http\Middleware\EnsureActiveAccount::class, 'verified', \App\Http\Middleware\RequirePasswordChange::class])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
     Route::get('student-files/students/{student}/photo', [PrivateStudentFileController::class, 'photo'])
         ->name('student-files.students.photo');
@@ -72,6 +73,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         // Students
         Route::post('admin/students', [StudentController::class, 'store'])->name('admin.students.store');
+        Route::post('admin/students/{student}/account', [StudentController::class, 'account'])->name('admin.students.account');
         Route::patch('admin/students/{student}', [StudentController::class, 'update'])->name('admin.students.update');
         Route::delete('admin/students/{student}', [StudentController::class, 'destroy'])->name('admin.students.destroy');
         Route::post('admin/students/{student}/restore', [StudentController::class, 'restore'])->name('admin.students.restore');
@@ -229,10 +231,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('student/result/{exam}/print', [StudentDocumentController::class, 'result'])
         ->middleware(RequireTenantRole::class.':student')
         ->name('student.result.print');
-    Route::get('parent/dashboard', RoleDashboardController::class)
-        ->defaults('role', 'parent')
+    Route::get('parent/dashboard', [ParentPortalController::class, 'index'])
         ->middleware(RequireTenantRole::class.':parent')
         ->name('parent.dashboard');
+    Route::get('parent/children/{student}', [ParentPortalController::class, 'show'])
+        ->middleware(RequireTenantRole::class.':parent')
+        ->name('parent.children.show');
 
     Route::post('tenants', [TenantController::class, 'store'])->name('tenants.store');
     Route::post('tenants/{tenant}/switch', [TenantController::class, 'switchTenant'])
