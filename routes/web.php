@@ -55,6 +55,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->name('admin.dashboard');
         Route::get('admin/settings', [BrandingController::class, 'edit'])
             ->name('admin.settings.edit');
+        Route::patch('admin/settings', [BrandingController::class, 'update'])
+            ->name('admin.settings.update');
         Route::post('admin/settings/logo', [BrandingController::class, 'updateLogo'])
             ->name('admin.settings.logo.update');
         Route::delete('admin/settings/logo', [BrandingController::class, 'removeLogo'])
