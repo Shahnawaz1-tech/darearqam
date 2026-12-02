@@ -34,6 +34,7 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { index as studentsIndex } from '@/routes/admin/students';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -254,7 +255,10 @@ function ClassFormDialog({
     }
 
     return (
-        <Dialog open={open} onOpenChange={(o) => !o && !submitting && onClose()}>
+        <Dialog
+            open={open}
+            onOpenChange={(o) => !o && !submitting && onClose()}
+        >
             <DialogContent className="max-h-[calc(100svh-2rem)] gap-0 overflow-y-auto rounded-2xl border-border bg-card p-0 sm:max-w-lg">
                 <DialogHeader className="flex-row items-center gap-3 space-y-0 border-b border-border px-6 py-5 text-left">
                     <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand-ink">
@@ -283,7 +287,8 @@ function ClassFormDialog({
                                 htmlFor="class-name"
                                 className="mb-1 block text-xs font-medium text-foreground-tertiary"
                             >
-                                Class Name <span className="text-danger-ink">*</span>
+                                Class Name{' '}
+                                <span className="text-danger-ink">*</span>
                             </label>
                             <Input
                                 id="class-name"
@@ -294,7 +299,10 @@ function ClassFormDialog({
                                 placeholder="e.g. Hifz Group A"
                                 aria-invalid={!!errors.name}
                             />
-                            <InputError message={errors.name} className="mt-1" />
+                            <InputError
+                                message={errors.name}
+                                className="mt-1"
+                            />
                         </div>
 
                         <div>
@@ -318,7 +326,10 @@ function ClassFormDialog({
                                     </option>
                                 ))}
                             </select>
-                            <InputError message={errors.type} className="mt-1" />
+                            <InputError
+                                message={errors.type}
+                                className="mt-1"
+                            />
                         </div>
 
                         <div>
@@ -326,7 +337,8 @@ function ClassFormDialog({
                                 htmlFor="class-session"
                                 className="mb-1 block text-xs font-medium text-foreground-tertiary"
                             >
-                                Session <span className="text-danger-ink">*</span>
+                                Session{' '}
+                                <span className="text-danger-ink">*</span>
                             </label>
                             <Input
                                 id="class-session"
@@ -335,7 +347,10 @@ function ClassFormDialog({
                                 placeholder="e.g. 2026"
                                 aria-invalid={!!errors.session}
                             />
-                            <InputError message={errors.session} className="mt-1" />
+                            <InputError
+                                message={errors.session}
+                                className="mt-1"
+                            />
                         </div>
 
                         {/* Status switch */}
@@ -344,7 +359,9 @@ function ClassFormDialog({
                                 type="button"
                                 role="switch"
                                 aria-checked={data.is_active}
-                                onClick={() => set('is_active', !data.is_active)}
+                                onClick={() =>
+                                    set('is_active', !data.is_active)
+                                }
                                 className="flex w-full items-center justify-between gap-3 rounded-xl border border-border bg-muted px-4 py-3 text-left transition-colors hover:border-border-strong"
                             >
                                 <span>
@@ -358,7 +375,9 @@ function ClassFormDialog({
                                 </span>
                                 <span
                                     className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
-                                        data.is_active ? 'bg-brand' : 'bg-subtle-strong'
+                                        data.is_active
+                                            ? 'bg-brand'
+                                            : 'bg-subtle-strong'
                                     }`}
                                 >
                                     <span
@@ -388,7 +407,10 @@ function ClassFormDialog({
                             className="bg-brand text-white hover:bg-brand-hover"
                         >
                             {submitting ? (
-                                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                                <Loader2
+                                    className="size-4 animate-spin"
+                                    aria-hidden="true"
+                                />
                             ) : (
                                 <Check className="size-4" aria-hidden="true" />
                             )}
@@ -442,7 +464,10 @@ function DeleteClassDialog({
                         Delete this class?
                     </DialogTitle>
                     <DialogDescription>
-                        <span dir="auto" className="font-semibold text-foreground">
+                        <span
+                            dir="auto"
+                            className="font-semibold text-foreground"
+                        >
                             {cls?.name}
                         </span>{' '}
                         will be permanently removed. This can&apos;t be undone.
@@ -464,7 +489,10 @@ function DeleteClassDialog({
                         disabled={deleting}
                     >
                         {deleting ? (
-                            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                            <Loader2
+                                className="size-4 animate-spin"
+                                aria-hidden="true"
+                            />
                         ) : (
                             <Trash2 className="size-4" aria-hidden="true" />
                         )}
@@ -491,7 +519,10 @@ function ClassCard({
 }) {
     const style = typeStyle(cls.type);
     const canDelete = cls.student_count === 0;
-    const fill = maxStudents > 0 ? Math.round((cls.student_count / maxStudents) * 100) : 0;
+    const fill =
+        maxStudents > 0
+            ? Math.round((cls.student_count / maxStudents) * 100)
+            : 0;
 
     return (
         <article
@@ -522,12 +553,18 @@ function ClassCard({
                             </span>
                             {cls.is_active ? (
                                 <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-semibold text-success-ink">
-                                    <CheckCircle2 className="size-3" aria-hidden="true" />
+                                    <CheckCircle2
+                                        className="size-3"
+                                        aria-hidden="true"
+                                    />
                                     Active
                                 </span>
                             ) : (
                                 <span className="inline-flex items-center gap-1 rounded-full bg-subtle px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
-                                    <XCircle className="size-3" aria-hidden="true" />
+                                    <XCircle
+                                        className="size-3"
+                                        aria-hidden="true"
+                                    />
                                     Inactive
                                 </span>
                             )}
@@ -565,7 +602,7 @@ function ClassCard({
             {/* Footer actions */}
             <div className="flex items-center gap-2 border-t border-border-subtle px-4 py-3">
                 <Link
-                    href={`/admin/students?class_id=${cls.id}`}
+                    href={studentsIndex.url({ query: { class_id: cls.id } })}
                     className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-brand-ink transition-colors hover:bg-brand/10"
                 >
                     <Users className="size-3.5" aria-hidden="true" />
@@ -653,7 +690,8 @@ export default function ClassesPage({ classes }: Props) {
         );
     }, [classes, search, typeFilter, statusFilter]);
 
-    const hasFilters = search !== '' || typeFilter !== 'all' || statusFilter !== 'all';
+    const hasFilters =
+        search !== '' || typeFilter !== 'all' || statusFilter !== 'all';
 
     function openCreate() {
         setEditing(null);
@@ -690,7 +728,8 @@ export default function ClassesPage({ classes }: Props) {
                                 Classes
                             </h1>
                             <p className="text-sm text-muted-foreground">
-                                Organise classes, sessions and enrolment at a glance.
+                                Organise classes, sessions and enrolment at a
+                                glance.
                             </p>
                         </div>
                         <Button
@@ -745,7 +784,9 @@ export default function ClassesPage({ classes }: Props) {
                                     />
                                     <Input
                                         value={search}
-                                        onChange={(e) => setSearch(e.target.value)}
+                                        onChange={(e) =>
+                                            setSearch(e.target.value)
+                                        }
                                         placeholder="Search by class name or session…"
                                         aria-label="Search classes"
                                         className="ps-9"
@@ -756,7 +797,9 @@ export default function ClassesPage({ classes }: Props) {
                                     aria-label="Filter by status"
                                     className="inline-flex shrink-0 rounded-lg border border-border bg-muted p-0.5"
                                 >
-                                    {(['all', 'active', 'inactive'] as const).map((s) => (
+                                    {(
+                                        ['all', 'active', 'inactive'] as const
+                                    ).map((s) => (
                                         <button
                                             key={s}
                                             type="button"
@@ -782,9 +825,13 @@ export default function ClassesPage({ classes }: Props) {
                                     className={chip(typeFilter === 'all')}
                                 >
                                     All types
-                                    <span className="opacity-70">{classes.length}</span>
+                                    <span className="opacity-70">
+                                        {classes.length}
+                                    </span>
                                 </button>
-                                {CLASS_TYPES.filter((t) => typeCounts[t.value]).map((t) => (
+                                {CLASS_TYPES.filter(
+                                    (t) => typeCounts[t.value],
+                                ).map((t) => (
                                     <button
                                         key={t.value}
                                         type="button"
@@ -805,29 +852,44 @@ export default function ClassesPage({ classes }: Props) {
                     {classes.length === 0 ? (
                         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border-strong bg-card py-16 text-center">
                             <span className="mb-4 flex size-14 items-center justify-center rounded-2xl bg-brand/10 text-brand-ink">
-                                <BookOpen className="size-7" aria-hidden="true" />
+                                <BookOpen
+                                    className="size-7"
+                                    aria-hidden="true"
+                                />
                             </span>
                             <p className="text-base font-semibold text-foreground">
                                 No classes yet
                             </p>
                             <p className="mt-1 mb-5 text-sm text-muted-foreground">
-                                Create your first class to start enrolling students.
+                                Create your first class to start enrolling
+                                students.
                             </p>
                             <Button
                                 onClick={openCreate}
                                 className="bg-brand text-white hover:bg-brand-hover"
                             >
-                                <PlusCircle className="size-4" aria-hidden="true" />
+                                <PlusCircle
+                                    className="size-4"
+                                    aria-hidden="true"
+                                />
                                 Add Class
                             </Button>
                         </div>
                     ) : visible.length === 0 ? (
                         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border-strong bg-card py-14 text-center">
-                            <Search className="mb-3 size-8 text-foreground-faint" aria-hidden="true" />
+                            <Search
+                                className="mb-3 size-8 text-foreground-faint"
+                                aria-hidden="true"
+                            />
                             <p className="text-sm font-semibold text-foreground">
                                 No classes match your filters
                             </p>
-                            <Button variant="outline" size="sm" className="mt-4" onClick={clearFilters}>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                className="mt-4"
+                                onClick={clearFilters}
+                            >
                                 <X className="size-4" aria-hidden="true" />
                                 Clear filters
                             </Button>
@@ -848,7 +910,10 @@ export default function ClassesPage({ classes }: Props) {
                                         onClick={clearFilters}
                                         className="inline-flex items-center gap-1 font-semibold text-brand-ink hover:underline"
                                     >
-                                        <X className="size-3.5" aria-hidden="true" />
+                                        <X
+                                            className="size-3.5"
+                                            aria-hidden="true"
+                                        />
                                         Clear filters
                                     </button>
                                 )}
@@ -874,7 +939,10 @@ export default function ClassesPage({ classes }: Props) {
                 editing={editing}
                 onClose={() => setFormOpen(false)}
             />
-            <DeleteClassDialog cls={deleting} onClose={() => setDeleting(null)} />
+            <DeleteClassDialog
+                cls={deleting}
+                onClose={() => setDeleting(null)}
+            />
         </>
     );
 }

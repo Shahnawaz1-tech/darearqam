@@ -9,12 +9,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * @property int    $id
- * @property int    $tenant_id
+ * @property int $id
+ * @property int $tenant_id
  * @property string $name
  * @property string $type
  * @property string $session
- * @property bool   $is_active
+ * @property bool $is_active
  */
 class MadrasaClass extends Model
 {
@@ -28,7 +28,7 @@ class MadrasaClass extends Model
 
     protected static function booted(): void
     {
-        static::addGlobalScope(new TenantScope());
+        static::addGlobalScope(new TenantScope);
     }
 
     public function tenant(): BelongsTo
@@ -36,11 +36,19 @@ class MadrasaClass extends Model
         return $this->belongsTo(Tenant::class);
     }
 
+    /** @return HasMany<Student, $this> */
     public function students(): HasMany
     {
         return $this->hasMany(Student::class, 'class_id');
     }
 
+    /** @return HasMany<StudentEnrollment, $this> */
+    public function enrollments(): HasMany
+    {
+        return $this->hasMany(StudentEnrollment::class, 'class_id');
+    }
+
+    /** @return HasMany<Subject, $this> */
     public function subjects(): HasMany
     {
         return $this->hasMany(Subject::class, 'class_id');

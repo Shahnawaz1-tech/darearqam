@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\AttendanceController;
 use App\Http\Controllers\Admin\BrandingController;
 use App\Http\Controllers\Admin\ClassController;
+use App\Http\Controllers\Admin\SubjectController;
 use App\Http\Controllers\Admin\ClearApplicationCachesController;
 use App\Http\Controllers\Admin\DashboardStatsController;
 use App\Http\Controllers\Admin\FeeController;
@@ -27,6 +28,7 @@ use App\Http\Controllers\Student\StudentDocumentController;
 use App\Http\Controllers\Student\PrivateStudentFileController;
 use App\Http\Controllers\Teacher\ActionController as TeacherActionController;
 use App\Http\Controllers\Teacher\DashboardController as TeacherDashboardController;
+use App\Http\Controllers\Teacher\SubjectController as TeacherSubjectController;
 use App\Http\Controllers\TenantController;
 use App\Http\Controllers\WelcomeController;
 use App\Http\Middleware\RequireTenantRole;
@@ -98,6 +100,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('admin/classes/{class}', [ClassController::class, 'update'])->name('admin.classes.update');
         Route::delete('admin/classes/{class}', [ClassController::class, 'destroy'])->name('admin.classes.destroy');
 
+        // Subjects
+        Route::get('admin/subjects', [SubjectController::class, 'index'])->name('admin.subjects.index');
+        Route::post('admin/subjects', [SubjectController::class, 'store'])->name('admin.subjects.store');
+        Route::patch('admin/subjects/{subject}', [SubjectController::class, 'update'])->name('admin.subjects.update');
+        Route::delete('admin/subjects/{subject}', [SubjectController::class, 'destroy'])->name('admin.subjects.destroy');
+
         // Attendance
         Route::get('admin/attendance', [AttendanceController::class, 'index'])->name('admin.attendance.index');
         Route::post('admin/attendance', [AttendanceController::class, 'store'])->name('admin.attendance.store');
@@ -141,6 +149,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware(RequireTenantRole::class.':staff,member')
         ->name('staff.dashboard');
     Route::middleware(RequireTenantRole::class.':staff,member')->group(function (): void {
+        Route::get('teacher/subjects', [TeacherSubjectController::class, 'index'])->name('teacher.subjects.index');
+        Route::get('teacher/subjects/{subject}/students', [TeacherSubjectController::class, 'students'])->name('teacher.subjects.students');
+        Route::patch('teacher/subjects/{subject}', [TeacherSubjectController::class, 'update'])->name('teacher.subjects.update');
         Route::get('teacher/homework-submissions/{submission}/download', [PrivateStudentFileController::class, 'teacherSubmission'])
             ->name('teacher.homework-submissions.download');
         Route::post('teacher/attendance', [TeacherActionController::class, 'attendance'])->name('teacher.attendance.store');

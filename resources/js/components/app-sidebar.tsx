@@ -20,6 +20,8 @@ import {
     Users,
     Wallet,
 } from 'lucide-react';
+import { index as adminSubjectsIndex } from '@/routes/admin/subjects';
+import { index as teacherSubjectsIndex } from '@/routes/teacher/subjects';
 import {
     attendance as studentAttendance,
     courses as studentCourses,
@@ -62,6 +64,7 @@ export function AppSidebar() {
         { title: 'Dashboard', href: '/admin/dashboard', icon: Home },
         { title: 'Students', href: '/admin/students', icon: GraduationCap },
         { title: 'Classes', href: '/admin/classes', icon: BookOpen },
+        { title: 'Subjects', href: adminSubjectsIndex.url(), icon: Library },
         { title: 'Teachers', href: '/admin/staff', icon: Users },
         { title: 'Attendance', href: '/admin/attendance', icon: CalendarCheck },
         { title: 'Fees', href: '/admin/fees', icon: Wallet },
@@ -103,6 +106,7 @@ export function AppSidebar() {
     const staffNavItems: NavItem[] = [
         { title: 'Dashboard', href: '/staff/dashboard', icon: LayoutDashboard },
         { title: 'My classes', href: '#classes', icon: BookOpen },
+        { title: 'Subjects', href: teacherSubjectsIndex.url(), icon: Library },
         { title: 'Timetable', href: '#timetable', icon: CalendarDays },
         { title: 'Class diary', href: '#class-diary', icon: ClipboardCheck },
         {

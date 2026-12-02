@@ -10,15 +10,15 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
- * @property int         $id
- * @property int         $tenant_id
- * @property int|null    $class_id
- * @property int|null    $user_id
- * @property string      $name
+ * @property int $id
+ * @property int $tenant_id
+ * @property int|null $class_id
+ * @property int|null $user_id
+ * @property string $name
  * @property string|null $father_name
  * @property string|null $roll_number
  * @property string|null $registration_number
- * @property string      $status  active|inactive|graduated|dropped
+ * @property string $status active|inactive|graduated|dropped
  * @property string|null $session
  * @property string|null $admission_date
  */
@@ -39,7 +39,7 @@ class Student extends Model
     ];
 
     protected $casts = [
-        'date_of_birth'  => 'date',
+        'date_of_birth' => 'date',
         'admission_date' => 'date',
     ];
 
@@ -99,6 +99,7 @@ class Student extends Model
         return $this->hasMany(StudentDocument::class);
     }
 
+    /** @return HasMany<StudentEnrollment, $this> */
     public function enrollments(): HasMany
     {
         return $this->hasMany(StudentEnrollment::class);

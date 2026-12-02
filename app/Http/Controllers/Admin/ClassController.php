@@ -16,15 +16,19 @@ class ClassController extends Controller
     {
         Gate::authorize('viewAny', MadrasaClass::class);
 
-        $classes = MadrasaClass::withCount(['students' => fn ($q) => $q->where('status', 'active')])
+        $classes = MadrasaClass::withCount([
+            'enrollments as students_count' => fn ($query) => $query
+                ->active()
+                ->whereHas('student', fn ($studentQuery) => $studentQuery->active()),
+        ])
             ->latest()
             ->get()
             ->map(fn ($c) => [
-                'id'            => $c->id,
-                'name'          => $c->name,
-                'type'          => $c->type,
-                'session'       => $c->session,
-                'is_active'     => $c->is_active,
+                'id' => $c->id,
+                'name' => $c->name,
+                'type' => $c->type,
+                'session' => $c->session,
+                'is_active' => $c->is_active,
                 'student_count' => $c->students_count,
             ]);
 
@@ -36,13 +40,14 @@ class ClassController extends Controller
         Gate::authorize('create', MadrasaClass::class);
 
         $validated = $request->validate([
-            'name'      => ['required', 'string', 'max:100'],
-            'type'      => ['required', 'in:hifz,nazra,dars_e_nizami,tajweed,arabic,modern,general'],
-            'session'   => ['required', 'string', 'max:20'],
+            'name' => ['required', 'string', 'max:100'],
+            'type' => ['required', 'in:hifz,nazra,dars_e_nizami,tajweed,arabic,modern,general'],
+            'session' => ['required', 'string', 'max:20'],
             'is_active' => ['boolean'],
         ]);
 
         MadrasaClass::create($validated);
+
         return back()->with('success', 'Class created.');
     }
 
@@ -51,13 +56,14 @@ class ClassController extends Controller
         Gate::authorize('update', $class);
 
         $validated = $request->validate([
-            'name'      => ['required', 'string', 'max:100'],
-            'type'      => ['required', 'in:hifz,nazra,dars_e_nizami,tajweed,arabic,modern,general'],
-            'session'   => ['required', 'string', 'max:20'],
+            'name' => ['required', 'string', 'max:100'],
+            'type' => ['required', 'in:hifz,nazra,dars_e_nizami,tajweed,arabic,modern,general'],
+            'session' => ['required', 'string', 'max:20'],
             'is_active' => ['boolean'],
         ]);
 
         $class->update($validated);
+
         return back()->with('success', 'Class updated.');
     }
 
@@ -66,6 +72,7 @@ class ClassController extends Controller
         Gate::authorize('delete', $class);
 
         $class->delete();
+
         return back()->with('success', 'Class deleted.');
     }
 }
