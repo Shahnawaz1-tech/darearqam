@@ -98,14 +98,56 @@ class SubjectController extends Controller
 
     public function store(StoreSubjectRequest $request): RedirectResponse
     {
-        Subject::create($request->validated());
+        DB::transaction(function () use ($request): void {
+            $validated = $request->validated();
+            $subject = Subject::create($validated);
+            $tenantId = app(TenantContext::class)->current()?->getKey();
+            DB::table('class_subject')->insert([
+                'tenant_id' => $tenantId,
+                'class_id' => $validated['class_id'],
+                'subject_id' => $subject->id,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            if (! empty($validated['teacher_id'])) {
+                DB::table('teacher_subject')->insert([
+                    'tenant_id' => $tenantId,
+                    'teacher_id' => $validated['teacher_id'],
+                    'subject_id' => $subject->id,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+        });
 
         return back()->with('success', 'Subject created.');
     }
 
     public function update(UpdateSubjectRequest $request, Subject $subject): RedirectResponse
     {
-        $subject->update($request->validated());
+        DB::transaction(function () use ($request, $subject): void {
+            $validated = $request->validated();
+            $subject->update($validated);
+            $tenantId = app(TenantContext::class)->current()?->getKey();
+            DB::table('class_subject')->where('tenant_id', $tenantId)->where('subject_id', $subject->id)->delete();
+            DB::table('class_subject')->insert([
+                'tenant_id' => $tenantId,
+                'class_id' => $validated['class_id'],
+                'subject_id' => $subject->id,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            DB::table('teacher_subject')->where('tenant_id', $tenantId)->where('subject_id', $subject->id)->delete();
+            if (! empty($validated['teacher_id'])) {
+                DB::table('teacher_subject')->insert([
+                    'tenant_id' => $tenantId,
+                    'teacher_id' => $validated['teacher_id'],
+                    'subject_id' => $subject->id,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+        });
 
         return back()->with('success', 'Subject updated.');
     }

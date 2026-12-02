@@ -7,6 +7,7 @@ use App\Models\Scopes\TenantScope;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /**
  * @property int $id
@@ -22,7 +23,7 @@ class MadrasaClass extends Model
 
     protected $table = 'classes';
 
-    protected $fillable = ['name', 'type', 'session', 'is_active'];
+    protected $fillable = ['name', 'type', 'session', 'academic_session_id', 'is_active'];
 
     protected $casts = ['is_active' => 'boolean'];
 
@@ -46,6 +47,24 @@ class MadrasaClass extends Model
     public function enrollments(): HasMany
     {
         return $this->hasMany(StudentEnrollment::class, 'class_id');
+    }
+
+    public function academicSession(): BelongsTo
+    {
+        return $this->belongsTo(AcademicSession::class, 'academic_session_id');
+    }
+
+    public function academicSessions(): BelongsToMany
+    {
+        return $this->belongsToMany(AcademicSession::class, 'class_academic_session', 'class_id', 'academic_session_id')
+            ->withTimestamps();
+    }
+
+    public function assignedSubjects(): BelongsToMany
+    {
+        return $this->belongsToMany(Subject::class, 'class_subject', 'class_id', 'subject_id')
+            ->withPivot(['tenant_id'])
+            ->withTimestamps();
     }
 
     /** @return HasMany<Subject, $this> */

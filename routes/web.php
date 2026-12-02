@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AttendanceController;
+use App\Http\Controllers\Admin\AcademicSessionController;
 use App\Http\Controllers\Admin\BrandingController;
 use App\Http\Controllers\Admin\ClassController;
 use App\Http\Controllers\Admin\SubjectController;
@@ -105,6 +106,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('admin/subjects', [SubjectController::class, 'store'])->name('admin.subjects.store');
         Route::patch('admin/subjects/{subject}', [SubjectController::class, 'update'])->name('admin.subjects.update');
         Route::delete('admin/subjects/{subject}', [SubjectController::class, 'destroy'])->name('admin.subjects.destroy');
+
+        // Academic sessions
+        Route::get('admin/academic-sessions', [AcademicSessionController::class, 'index'])->name('admin.academic-sessions.index');
+        Route::post('admin/academic-sessions', [AcademicSessionController::class, 'store'])->name('admin.academic-sessions.store');
+        Route::patch('admin/academic-sessions/{session}', [AcademicSessionController::class, 'update'])->name('admin.academic-sessions.update');
+        Route::delete('admin/academic-sessions/{session}', [AcademicSessionController::class, 'destroy'])->name('admin.academic-sessions.destroy');
+        Route::get('admin/academic-sessions/options', [AcademicSessionController::class, 'options'])->name('admin.academic-sessions.options');
+        Route::get('admin/academic-sessions/{session}/classes', [ClassController::class, 'bySession'])->name('admin.academic-sessions.classes');
+        Route::get('admin/classes/{class}/subjects', [ClassController::class, 'subjects'])->name('admin.classes.subjects');
 
         // Attendance
         Route::get('admin/attendance', [AttendanceController::class, 'index'])->name('admin.attendance.index');

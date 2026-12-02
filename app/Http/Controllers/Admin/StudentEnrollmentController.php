@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\MadrasaClass;
+use App\Models\AcademicSession;
 use App\Models\Student;
 use App\Models\StudentActivityLog;
 use App\Models\StudentEnrollment;
@@ -48,6 +49,7 @@ class StudentEnrollmentController extends Controller
                 'section_id' => $validated['section_id'] ?? null,
                 'branch_id' => $student->branch_id,
                 'academic_year' => $validated['academic_year'],
+                'academic_session_id' => $this->academicSessionId($validated['academic_year']),
                 'started_at' => $validated['started_at'] ?? now()->toDateString(),
                 'status' => 'active',
                 'created_by' => $request->user()->id,
@@ -58,6 +60,7 @@ class StudentEnrollmentController extends Controller
                 'class_id' => $validated['class_id'],
                 'section_id' => $validated['section_id'] ?? null,
                 'academic_year' => $validated['academic_year'],
+                'academic_session_id' => $this->academicSessionId($validated['academic_year']),
                 'session' => $validated['academic_year'],
                 'status' => 'active',
                 'updated_by' => $request->user()->id,
@@ -102,6 +105,7 @@ class StudentEnrollmentController extends Controller
                 'section_id' => $validated['section_id'] ?? null,
                 'branch_id' => $student->branch_id,
                 'academic_year' => $validated['academic_year'],
+                'academic_session_id' => $this->academicSessionId($validated['academic_year']),
                 'started_at' => $startedAt,
                 'status' => 'active',
                 'created_by' => $request->user()->id,
@@ -112,6 +116,7 @@ class StudentEnrollmentController extends Controller
                 'class_id' => $validated['class_id'],
                 'section_id' => $validated['section_id'] ?? null,
                 'academic_year' => $validated['academic_year'],
+                'academic_session_id' => $this->academicSessionId($validated['academic_year']),
                 'session' => $validated['academic_year'],
                 'status' => 'active',
                 'updated_by' => $request->user()->id,
@@ -156,6 +161,7 @@ class StudentEnrollmentController extends Controller
                 'section_id' => $validated['section_id'] ?? null,
                 'branch_id' => $student->branch_id,
                 'academic_year' => $validated['academic_year'],
+                'academic_session_id' => $this->academicSessionId($validated['academic_year']),
                 'started_at' => $startedAt,
                 'status' => 'active',
                 'created_by' => $request->user()->id,
@@ -166,6 +172,7 @@ class StudentEnrollmentController extends Controller
                 'class_id' => $validated['class_id'],
                 'section_id' => $validated['section_id'] ?? null,
                 'academic_year' => $validated['academic_year'],
+                'academic_session_id' => $this->academicSessionId($validated['academic_year']),
                 'session' => $validated['academic_year'],
                 'status' => 'active',
                 'updated_by' => $request->user()->id,
@@ -218,6 +225,7 @@ class StudentEnrollmentController extends Controller
                     'section_id' => $validated['section_id'] ?? null,
                     'branch_id' => $student->branch_id,
                     'academic_year' => $validated['academic_year'],
+                    'academic_session_id' => $this->academicSessionId($validated['academic_year']),
                     'started_at' => $startedAt,
                     'status' => 'active',
                     'created_by' => $request->user()->id,
@@ -226,6 +234,7 @@ class StudentEnrollmentController extends Controller
                     'class_id' => $validated['class_id'],
                     'section_id' => $validated['section_id'] ?? null,
                     'academic_year' => $validated['academic_year'],
+                    'academic_session_id' => $this->academicSessionId($validated['academic_year']),
                     'session' => $validated['academic_year'],
                     'updated_by' => $request->user()->id,
                 ]);
@@ -247,6 +256,13 @@ class StudentEnrollmentController extends Controller
             StudentSection::whereKey($sectionId)->where('class_id', $classId)->exists(),
             422,
         );
+    }
+
+    private function academicSessionId(string $academicYear): ?int
+    {
+        return AcademicSession::query()
+            ->where(fn ($query) => $query->where('name', $academicYear)->orWhere('code', $academicYear))
+            ->value('id');
     }
 
     private function closeActiveEnrollment(Student $student, string $status, string $endedAt): void

@@ -65,6 +65,13 @@ interface StudentOverview {
     active_students: number;
 }
 
+interface AcademicSessionOption {
+    id: number;
+    name: string;
+    code: string;
+    is_current: boolean;
+}
+
 interface PaginationLink {
     url: string | null;
     label: string;
@@ -93,6 +100,7 @@ interface Filters {
 interface Props extends Record<string, unknown> {
     students: PaginatedStudents;
     classes: ClassOption[];
+    academicSessions: AcademicSessionOption[];
     overview: StudentOverview;
     filters: Filters;
     canManageStudents: boolean;
@@ -107,6 +115,7 @@ interface StudentFormData {
     status: string;
     admission_date: string;
     session: string;
+    academic_session_id: string;
 }
 
 interface FormErrors {
@@ -118,6 +127,7 @@ interface FormErrors {
     status?: string;
     admission_date?: string;
     session?: string;
+    academic_session_id?: string;
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -142,6 +152,7 @@ const emptyForm: StudentFormData = {
     status: 'active',
     admission_date: '',
     session: '',
+    academic_session_id: '',
 };
 
 /** Rotating accent per class card. Theme tokens only, so both modes stay readable. */
@@ -174,6 +185,7 @@ function formDataFromStudent(s: Student): StudentFormData {
         status: s.status,
         admission_date: s.admitted_at ? s.admitted_at.split('T')[0] : '',
         session: '',
+        academic_session_id: '',
     };
 }
 
@@ -183,12 +195,14 @@ function StudentFormFields({
     data,
     errors,
     classes,
+    academicSessions,
     onChange,
     className = 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4',
 }: {
     data: StudentFormData;
     errors: FormErrors;
     classes: ClassOption[];
+    academicSessions: AcademicSessionOption[];
     onChange: (key: keyof StudentFormData, value: string) => void;
     className?: string;
 }) {
@@ -297,10 +311,20 @@ function StudentFormFields({
             {/* Session */}
             <div>
                 <label className="mb-1 block text-xs font-medium text-foreground-tertiary">
-                    Session
+                    Academic Session
                 </label>
-                <Input placeholder="e.g. 2024-25" {...field('session')} />
-                <InputError message={errors.session} className="mt-1" />
+                <select
+                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm shadow-xs"
+                    {...field('academic_session_id')}
+                >
+                    <option value="">— Select session —</option>
+                    {academicSessions.map((session) => (
+                        <option key={session.id} value={session.id}>
+                            {session.name}{session.is_current ? ' (Current)' : ''}
+                        </option>
+                    ))}
+                </select>
+                <InputError message={errors.academic_session_id} className="mt-1" />
             </div>
         </div>
     );
@@ -311,6 +335,7 @@ function StudentFormFields({
 export default function Students({
     students,
     classes,
+    academicSessions,
     overview,
     filters,
     canManageStudents,
@@ -787,6 +812,7 @@ export default function Students({
                                         data={addData}
                                         errors={addErrors}
                                         classes={classes}
+                                        academicSessions={academicSessions}
                                         onChange={handleAddField}
                                         className="grid gap-4 sm:grid-cols-2"
                                     />
@@ -1186,6 +1212,9 @@ export default function Students({
                                                                             }
                                                                             classes={
                                                                                 classes
+                                                                            }
+                                                                            academicSessions={
+                                                                                academicSessions
                                                                             }
                                                                             onChange={
                                                                                 handleEditField

@@ -66,6 +66,7 @@ class StoreStudentRequest extends FormRequest
             'admission_date' => ['nullable', 'date'],
             'session' => ['nullable', 'string', 'max:20'],
             'academic_year' => ['nullable', 'string', 'max:20'],
+            'academic_session_id' => ['nullable', 'integer', Rule::exists('academic_sessions', 'id')->where('tenant_id', $tenantId)],
             'department' => ['nullable', 'string', 'max:100'],
             'study_program' => ['nullable', 'string', 'max:100'],
             'enrollment_type' => ['nullable', 'string', 'max:30'],

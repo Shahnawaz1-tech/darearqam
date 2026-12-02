@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /**
  * @property int $id
@@ -46,6 +47,18 @@ class Subject extends Model
     public function teacher(): BelongsTo
     {
         return $this->belongsTo(User::class, 'teacher_id');
+    }
+
+    public function classes(): BelongsToMany
+    {
+        return $this->belongsToMany(MadrasaClass::class, 'class_subject', 'subject_id', 'class_id')
+            ->withTimestamps();
+    }
+
+    public function teachers(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'teacher_subject', 'subject_id', 'teacher_id')
+            ->withTimestamps();
     }
 
     /** @return HasMany<Result, $this> */

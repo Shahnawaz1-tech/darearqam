@@ -63,8 +63,10 @@ test('admin can create a Darja and create, assign, edit, and delete subjects', f
     $this->actingAs($admin)
         ->withSession(['current_tenant_id' => $tenant->id])
         ->post(route('admin.subjects.store'), subjectManagementPayload($class->id, $teacher->id))
+        ->assertRedirect()
         ->assertSessionHasNoErrors();
 
+    expect(Subject::count())->toBe(1);
     $subject = Subject::where('code', 'QUR-1')->firstOrFail();
     expect($subject->class_id)->toBe($class->id)
         ->and($subject->teacher_id)->toBe($teacher->id);

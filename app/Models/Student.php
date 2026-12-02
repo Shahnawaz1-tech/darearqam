@@ -35,7 +35,7 @@ class Student extends Model
         'guardian_name', 'guardian_relationship', 'guardian_phone', 'guardian_email',
         'guardian_address', 'emergency_contact', 'academic_year', 'department',
         'study_program', 'enrollment_type', 'previous_school', 'previous_class',
-        'assigned_teacher_id', 'branch_id', 'section_id', 'created_by', 'updated_by',
+        'assigned_teacher_id', 'branch_id', 'section_id', 'academic_session_id', 'created_by', 'updated_by',
     ];
 
     protected $casts = [
@@ -103,6 +103,11 @@ class Student extends Model
     public function enrollments(): HasMany
     {
         return $this->hasMany(StudentEnrollment::class);
+    }
+
+    public function academicSession(): BelongsTo
+    {
+        return $this->belongsTo(AcademicSession::class, 'academic_session_id');
     }
 
     public function statusHistories(): HasMany

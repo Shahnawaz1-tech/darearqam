@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreStudentRequest;
 use App\Http\Requests\Admin\UpdateStudentRequest;
 use App\Models\MadrasaClass;
+use App\Models\AcademicSession;
 use App\Models\Student;
 use App\Models\StudentActivityLog;
 use App\Models\StudentEnrollment;
@@ -124,7 +125,6 @@ class StudentController extends Controller
             ]);
 
         $classes = MadrasaClass::query()
-            ->whereHas('students', fn ($query) => app(StudentAccess::class)->scope($query, $request->user()))
             ->select(['id', 'name', 'is_active'])
             ->withCount(['students' => fn ($query) => app(StudentAccess::class)->scope($query, $request->user())])
             ->withCount([
@@ -144,6 +144,7 @@ class StudentController extends Controller
         return Inertia::render('admin/students', [
             'students' => $students,
             'classes' => $classes,
+            'academicSessions' => AcademicSession::active()->orderByDesc('is_current')->orderByDesc('starts_at')->get(['id', 'name', 'code', 'is_current']),
             'canManageStudents' => Gate::allows('create', Student::class),
             'overview' => [
                 'total_students' => app(StudentAccess::class)->scope(Student::query(), $request->user())->count(),
@@ -172,6 +173,19 @@ class StudentController extends Controller
         $tenant = $tenantContext->current();
         abort_unless($tenant !== null, 403);
         $validated = $request->validated();
+        if (! empty($validated['academic_session_id'])) {
+            $academicSession = AcademicSession::findOrFail($validated['academic_session_id']);
+            $validated['academic_year'] = $academicSession->name;
+            $validated['session'] = $academicSession->name;
+        } elseif (! empty($validated['academic_year']) || ! empty($validated['session'])) {
+            $academicName = $validated['academic_year'] ?? $validated['session'];
+            $academicSession = AcademicSession::query()->where(function ($query) use ($academicName): void {
+                $query->where('name', $academicName)->orWhere('code', $academicName);
+            })->first();
+            if ($academicSession !== null) {
+                $validated['academic_session_id'] = $academicSession->id;
+            }
+        }
         $photo = $request->file('photo');
 
         $photoPath = $photo?->store("tenants/{$tenant->id}/students/photos", 'private');
@@ -204,6 +218,7 @@ class StudentController extends Controller
                         'section_id' => $student->section_id,
                         'branch_id' => $student->branch_id,
                         'academic_year' => $student->academic_year,
+                        'academic_session_id' => $student->academic_session_id,
                         'started_at' => $student->admission_date ?? now()->toDateString(),
                         'status' => 'active',
                         'created_by' => $request->user()->id,
@@ -232,17 +247,33 @@ class StudentController extends Controller
     {
         Gate::authorize('update', $student);
         $validated = $request->validated();
+        if (! empty($validated['academic_session_id'])) {
+            $academicSession = AcademicSession::findOrFail($validated['academic_session_id']);
+            $validated['academic_year'] = $academicSession->name;
+            $validated['session'] = $academicSession->name;
+        } elseif (! empty($validated['academic_year']) || ! empty($validated['session'])) {
+            $academicName = $validated['academic_year'] ?? $validated['session'];
+            $academicSession = AcademicSession::query()->where(function ($query) use ($academicName): void {
+                $query->where('name', $academicName)->orWhere('code', $academicName);
+            })->first();
+            if ($academicSession !== null) {
+                $validated['academic_session_id'] = $academicSession->id;
+            }
+        }
         if ($request->user()->isBranchAdmin()) {
             $validated['branch_id'] = app(StudentAccess::class)->authorizedBranchId($request->user());
         }
         $oldStatus = $student->status;
         $oldPhoto = $student->photo;
+        $oldClassId = $student->class_id;
+        $oldAcademicYear = $student->academic_year;
+        $oldAcademicSessionId = $student->academic_session_id;
         $photo = $request->file('photo');
 
         $photoPath = $photo?->store("tenants/{$student->tenant_id}/students/photos", 'private');
 
         try {
-            DB::transaction(function () use ($student, $validated, $photoPath, $oldPhoto, $oldStatus, $request): void {
+            DB::transaction(function () use ($student, $validated, $photoPath, $oldPhoto, $oldStatus, $oldClassId, $oldAcademicYear, $oldAcademicSessionId, $request): void {
                 $student->update([
                     ...$validated,
                     'photo' => $photoPath ?? $oldPhoto,
@@ -256,6 +287,43 @@ class StudentController extends Controller
                         'new_status' => $student->status,
                         'reason' => 'Student status updated',
                         'changed_by' => $request->user()->id,
+                    ]);
+                }
+
+                $academicChanged = (int) ($oldAcademicSessionId ?? 0) !== (int) ($student->academic_session_id ?? 0)
+                    || (string) ($oldAcademicYear ?? '') !== (string) ($student->academic_year ?? '');
+                $classChanged = (int) ($oldClassId ?? 0) !== (int) ($student->class_id ?? 0);
+
+                if (($academicChanged || $classChanged) && $student->class_id && $student->academic_year) {
+                    $startedAt = $student->admission_date?->toDateString() ?? now()->toDateString();
+                    $closeStatus = $academicChanged ? 'promoted' : 'transferred';
+
+                    StudentEnrollment::query()
+                        ->where('student_id', $student->id)
+                        ->where('status', 'active')
+                        ->get()
+                        ->each(fn (StudentEnrollment $enrollment) => $enrollment->update([
+                            'status' => $closeStatus,
+                            'ended_at' => $startedAt,
+                        ]));
+
+                    $exists = StudentEnrollment::where('student_id', $student->id)
+                        ->where('academic_year', $student->academic_year)
+                        ->where('class_id', $student->class_id)
+                        ->exists();
+
+                    abort_if($exists, 422, 'This student already has an enrollment for the target class and academic year.');
+
+                    StudentEnrollment::create([
+                        'student_id' => $student->id,
+                        'class_id' => $student->class_id,
+                        'section_id' => $student->section_id,
+                        'branch_id' => $student->branch_id,
+                        'academic_year' => $student->academic_year,
+                        'academic_session_id' => $student->academic_session_id,
+                        'started_at' => $startedAt,
+                        'status' => 'active',
+                        'created_by' => $request->user()->id,
                     ]);
                 }
 

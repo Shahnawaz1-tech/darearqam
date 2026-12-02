@@ -64,6 +64,7 @@ export function AppSidebar() {
         { title: 'Dashboard', href: '/admin/dashboard', icon: Home },
         { title: 'Students', href: '/admin/students', icon: GraduationCap },
         { title: 'Classes', href: '/admin/classes', icon: BookOpen },
+        { title: 'Sessions', href: '/admin/academic-sessions', icon: CalendarDays },
         { title: 'Subjects', href: adminSubjectsIndex.url(), icon: Library },
         { title: 'Teachers', href: '/admin/staff', icon: Users },
         { title: 'Attendance', href: '/admin/attendance', icon: CalendarCheck },
@@ -318,52 +319,7 @@ export function AppSidebar() {
                 </SidebarGroup>
             </SidebarContent>
 
-            {/* ── Bottom Islamic illustration card ── */}
-            <div className="mt-auto px-3 pb-3 group-data-[collapsible=icon]:hidden">
-                <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-b from-[#1f2358] to-[#121435] p-3 text-center shadow-inner">
-                    {/* Mosque silhouette */}
-                    <div className="pointer-events-none relative mb-2 flex h-24 w-full items-end justify-center overflow-hidden rounded-xl bg-gradient-to-t from-[#0e102b] via-[#1a1d48] to-[#252968]">
-                        {/* Crescent */}
-                        <div className="absolute top-2 right-4 text-amber-200 opacity-80">
-                            <svg
-                                className="size-4"
-                                viewBox="0 0 24 24"
-                                fill="currentColor"
-                            >
-                                <path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z" />
-                            </svg>
-                        </div>
-                        <div className="absolute top-3 left-6 size-1 animate-pulse rounded-full bg-white opacity-70" />
-                        <div className="absolute top-6 left-12 size-0.5 rounded-full bg-white opacity-50" />
-                        <div className="absolute top-4 right-10 size-1 rounded-full bg-amber-200 opacity-60" />
-
-                        {/* Mosque SVG */}
-                        <svg
-                            viewBox="0 0 200 80"
-                            className="w-full text-[#080918] opacity-95"
-                            fill="currentColor"
-                        >
-                            <path d="M10,80 L10,35 L12,35 L12,20 L13,10 L14,20 L14,35 L16,35 L16,80 Z" />
-                            <path d="M25,80 L25,45 Q35,28 45,45 L45,80 Z" />
-                            <path d="M50,80 L50,40 Q65,15 80,40 L80,80 Z" />
-                            <path d="M85,80 L85,30 Q100,5 115,30 L115,80 Z" />
-                            <path d="M120,80 L120,40 Q135,15 150,40 L150,80 Z" />
-                            <path d="M155,80 L155,45 Q165,28 175,45 L175,80 Z" />
-                            <path d="M184,80 L184,35 L186,35 L186,20 L187,10 L188,20 L188,35 L190,35 L190,80 Z" />
-                        </svg>
-                    </div>
-
-                    {/* Arabic calligraphy */}
-                    <div className="rounded-lg bg-black/30 px-2 py-1.5 backdrop-blur-sm">
-                        <p className="font-arabic text-sm font-bold tracking-wider text-amber-200 drop-shadow-sm">
-                            "طَلَبُ الْعِلْمِ عِبَادَةٌ"
-                        </p>
-                        <p className="mt-0.5 text-[9px] text-slate-300">
-                            Knowledge is Worship
-                        </p>
-                    </div>
-                </div>
-            </div>
+            
 
             <SidebarFooter className="border-t border-white/10 p-2">
                 <NavUser />

@@ -9,7 +9,7 @@ class StudentEnrollment extends TenantOwnedModel
 {
     protected $fillable = [
         'student_id', 'class_id', 'section_id', 'branch_id',
-        'academic_year', 'started_at', 'ended_at', 'status', 'created_by',
+        'academic_year', 'academic_session_id', 'started_at', 'ended_at', 'status', 'created_by',
     ];
 
     protected function casts(): array
@@ -40,6 +40,11 @@ class StudentEnrollment extends TenantOwnedModel
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class);
+    }
+
+    public function academicSession(): BelongsTo
+    {
+        return $this->belongsTo(AcademicSession::class, 'academic_session_id');
     }
 
     /**
