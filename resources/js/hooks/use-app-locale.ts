@@ -4,7 +4,7 @@ import { usePage } from '@inertiajs/react';
 
 export type AppLocale = 'en' | 'ur' | 'ar';
 
-interface LocaleProps {
+interface LocaleProps extends Record<string, unknown> {
     locale?: {
         current: AppLocale;
         direction: 'ltr' | 'rtl';

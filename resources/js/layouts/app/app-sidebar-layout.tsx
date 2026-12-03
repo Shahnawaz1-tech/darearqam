@@ -19,6 +19,8 @@ import {
 import { UserMenuContent } from '@/components/user-menu-content';
 import type { AppLayoutProps } from '@/types';
 import { LanguageSwitcher } from '@/components/language-switcher';
+import { useAppLocale } from '@/hooks/use-app-locale';
+import { useTranslation } from 'react-i18next';
 
 const pageTitles: [string, string][] = [
     ['/admin/dashboard', 'Overview'],
@@ -42,12 +44,13 @@ const pageTitles: [string, string][] = [
     ['/staff/dashboard', 'Staff Dashboard'],
 ];
 
-function formatHeaderDateTime(date: Date): string {
-    const dayName = date.toLocaleDateString('en-US', { weekday: 'short' });
-    const monthName = date.toLocaleDateString('en-US', { month: 'short' });
-    const dayNum = date.toLocaleDateString('en-US', { day: '2-digit' });
+function formatHeaderDateTime(date: Date, locale = 'en'): string {
+    const browserLocale = locale === 'ur' ? 'ur-PK' : locale === 'ar' ? 'ar-SA' : 'en-US';
+    const dayName = date.toLocaleDateString(browserLocale, { weekday: 'short' });
+    const monthName = date.toLocaleDateString(browserLocale, { month: 'short' });
+    const dayNum = date.toLocaleDateString(browserLocale, { day: '2-digit' });
     const year = date.getFullYear();
-    const timeStr = date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+    const timeStr = date.toLocaleTimeString(browserLocale, { hour: '2-digit', minute: '2-digit', hour12: true });
     return `${dayName}, ${monthName} ${dayNum}, ${year} | ${timeStr}`;
 }
 
@@ -61,20 +64,22 @@ export default function AppSidebarLayout({ children }: AppLayoutProps) {
 
 function LayoutFrame({ children }: { children: React.ReactNode }) {
     const page = usePage();
+    const { t } = useTranslation();
+    const { direction, locale } = useAppLocale();
     const user = page.props.auth.user;
     const { state } = useSidebar();
     const isMobile = useIsMobile();
     const getInitials = useInitials();
     const { resolvedAppearance, updateAppearance } = useAppearance();
     const isDark = resolvedAppearance === 'dark';
-    const [currentTime, setCurrentTime] = useState<string>(() => formatHeaderDateTime(new Date()));
+    const [currentTime, setCurrentTime] = useState<string>(() => formatHeaderDateTime(new Date(), locale));
 
     useEffect(() => {
         const timer = setInterval(() => {
-            setCurrentTime(formatHeaderDateTime(new Date()));
+            setCurrentTime(formatHeaderDateTime(new Date(), locale));
         }, 15000);
         return () => clearInterval(timer);
-    }, []);
+    }, [locale]);
 
     const contentMargin = isMobile
         ? 0
@@ -117,7 +122,7 @@ function LayoutFrame({ children }: { children: React.ReactNode }) {
                         {/* Live status pill */}
                         <div className="hidden sm:flex items-center gap-1.5 rounded-full border border-success-border bg-success-soft px-2.5 py-1 text-xs font-semibold text-success-ink">
                             <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                            <span>Live</span>
+                            <span>{t('app.live')}</span>
                         </div>
 
                         {/* Date & time */}

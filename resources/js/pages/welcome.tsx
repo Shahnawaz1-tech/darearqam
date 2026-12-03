@@ -4,7 +4,7 @@ import { dashboard, login } from '@/routes';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type Lang = 'ur' | 'en' | 'ar';
+type Lang = 'ur' | 'en';
 
 interface ResultData {
     name: string;
@@ -401,7 +401,7 @@ export default function Welcome() {
     const [tab, setTab] = useState<'internal' | 'wifaq'>('internal');
 
     useEffect(() => {
-        try { const s = localStorage.getItem('locale') || localStorage.getItem('lang'); if (s === 'en' || s === 'ur' || s === 'ar') setLang(s); } catch { /* storage unavailable */ }
+        try { const s = localStorage.getItem('locale') || localStorage.getItem('lang'); if (s === 'en' || s === 'ur') setLang(s); else if (s === 'ar') setLang('en'); } catch { /* storage unavailable */ }
     }, []);
     useEffect(() => {
         const on = () => setScrolled(window.scrollY > 60);
@@ -409,13 +409,22 @@ export default function Welcome() {
         return () => window.removeEventListener('scroll', on);
     }, []);
 
-    const t: Copy = lang === 'ar' ? COPY.en : COPY[lang];
+    const t: Copy = COPY[lang];
     const ur = lang === 'ur';
-    const rtl = lang === 'ur' || lang === 'ar';
+    const rtl = lang === 'ur';
     const switchLang = () => {
-        const next: Lang = lang === 'en' ? 'ur' : lang === 'ur' ? 'ar' : 'en';
+        const next: Lang = lang === 'en' ? 'ur' : 'en';
         setLang(next);
         try { localStorage.setItem('lang', next); } catch { /* ignore */ }
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        void fetch('/locale', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': csrfToken,
+            },
+            body: JSON.stringify({ locale: next }),
+        }).finally(() => window.location.reload());
     };
 
     const hub = t.hub.filter((h) => `${h[0]} ${h[1]} ${h[3]}`.toLowerCase().includes(q.trim().toLowerCase()));
@@ -427,9 +436,7 @@ export default function Welcome() {
     // Nastaliq needs generous line-height or the glyphs collide.
     const bodyStyle = lang === 'ur'
         ? { fontFamily: "'Noto Nastaliq Urdu', serif", lineHeight: 2.1 }
-        : lang === 'ar'
-            ? { fontFamily: "'Noto Naskh Arabic', serif", lineHeight: 1.8 }
-            : { fontFamily: "'Inter', system-ui, sans-serif", lineHeight: 1.6 };
+        : { fontFamily: "'Inter', system-ui, sans-serif", lineHeight: 1.6 };
     const headLeading = rtl ? 'leading-[1.9]' : 'leading-tight';
 
     return (

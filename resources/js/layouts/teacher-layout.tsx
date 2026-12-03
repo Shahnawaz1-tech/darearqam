@@ -1,15 +1,15 @@
 import {
     createContext,
     useContext,
-    useEffect,
     useMemo,
     useState,
     type ReactNode,
 } from 'react';
 import AppLayout from '@/layouts/app-layout';
 import { TEACHER_COPY, type TeacherCopy } from '@/components/teacher/copy';
+import { useAppLocale } from '@/hooks/use-app-locale';
 
-type Lang = 'ur' | 'en' | 'ar';
+type Lang = 'ur' | 'en';
 type ShellContext = {
     lang: Lang;
     t: TeacherCopy;
@@ -26,20 +26,12 @@ export function useTeacherShell(): ShellContext {
 }
 
 export default function TeacherLayout({ children }: { children: ReactNode }) {
-    const [lang, setLang] = useState<Lang>('ur');
+    const { locale } = useAppLocale();
+    const lang: Lang = locale === 'ar' ? 'ur' : locale;
     const [search, setSearch] = useState('');
 
-    useEffect(() => {
-        try {
-            const saved = localStorage.getItem('lang');
-            if (saved === 'ur' || saved === 'en' || saved === 'ar') setLang(saved);
-        } catch {
-            /* local storage may be unavailable */
-        }
-    }, []);
-
     const context = useMemo(
-        () => ({ lang, t: lang === 'ar' ? TEACHER_COPY.en : TEACHER_COPY[lang], search, setSearch }),
+        () => ({ lang, t: TEACHER_COPY[lang], search, setSearch }),
         [lang, search],
     );
 

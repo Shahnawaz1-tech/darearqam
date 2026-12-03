@@ -46,9 +46,13 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import type { NavItem } from '@/types';
+import { useTranslation } from 'react-i18next';
+import { useAppLocale } from '@/hooks/use-app-locale';
 
 export function AppSidebar() {
     const page = usePage();
+    const { t } = useTranslation();
+    const { direction } = useAppLocale();
     const { tenancy } = page.props;
     const { isCurrentUrl } = useCurrentUrl();
     const isAdmin =
@@ -60,64 +64,64 @@ export function AppSidebar() {
         tenancy.current && ['staff', 'member'].includes(tenancy.current.role);
 
     const adminNavItems: NavItem[] = [
-        { title: 'Dashboard', href: '/admin/dashboard', icon: Home },
-        { title: 'Admission', href: '/admin/admission', icon: ClipboardCheck },
-        { title: 'Students', href: '/admin/students', icon: GraduationCap },
-        { title: 'Classes', href: '/admin/classes', icon: BookOpen },
-        { title: 'Teachers', href: '/admin/staff', icon: Users },
-        { title: 'Attendance', href: '/admin/attendance', icon: CalendarCheck },
-        { title: 'Fees', href: '/admin/fees', icon: Wallet },
-        { title: 'Notices', href: '/admin/notices', icon: Bell },
-        { title: 'Exams', href: '/admin/dashboard#exams', icon: FileText },
-        { title: 'Reports', href: '/admin/dashboard#reports', icon: BarChart3 },
-        { title: 'Settings', href: adminSettings.url(), icon: Settings },
+        { title: t('app.dashboard'), href: '/admin/dashboard', icon: Home },
+        { title: t('app.admission'), href: '/admin/admission', icon: ClipboardCheck },
+        { title: t('app.students'), href: '/admin/students', icon: GraduationCap },
+        { title: t('app.classes'), href: '/admin/classes', icon: BookOpen },
+        { title: t('app.teachers'), href: '/admin/staff', icon: Users },
+        { title: t('app.attendance'), href: '/admin/attendance', icon: CalendarCheck },
+        { title: t('app.fees'), href: '/admin/fees', icon: Wallet },
+        { title: t('app.notices'), href: '/admin/notices', icon: Bell },
+        { title: t('app.exams'), href: '/admin/dashboard#exams', icon: FileText },
+        { title: t('app.reports'), href: '/admin/dashboard#reports', icon: BarChart3 },
+        { title: t('app.settings'), href: adminSettings.url(), icon: Settings },
     ];
 
     const studentNavItems: NavItem[] = [
         {
-            title: 'Dashboard',
+            title: t('app.dashboard'),
             href: studentDashboard.url(),
             icon: LayoutDashboard,
         },
-        { title: 'My courses', href: studentCourses.url(), icon: BookOpen },
+        { title: t('app.myCourses'), href: studentCourses.url(), icon: BookOpen },
         {
-            title: 'Timetable',
+            title: t('app.timetable'),
             href: studentTimetable.url(),
             icon: CalendarDays,
         },
         {
-            title: 'Attendance',
+            title: t('app.attendance'),
             href: studentAttendance.url(),
             icon: CalendarCheck,
         },
-        { title: 'Homework', href: studentHomework.url(), icon: CheckSquare },
-        { title: 'Results', href: studentResults.url(), icon: GraduationCap },
-        { title: 'Fees', href: studentFees.url(), icon: Wallet },
-        { title: 'Notices', href: studentNotices.url(), icon: Bell },
-        { title: 'Profile', href: studentProfile.url(), icon: UserRound },
+        { title: t('app.homework'), href: studentHomework.url(), icon: CheckSquare },
+        { title: t('app.results'), href: studentResults.url(), icon: GraduationCap },
+        { title: t('app.fees'), href: studentFees.url(), icon: Wallet },
+        { title: t('app.notices'), href: studentNotices.url(), icon: Bell },
+        { title: t('app.profile'), href: studentProfile.url(), icon: UserRound },
     ];
 
     const accountantNavItems: NavItem[] = [
-        { title: 'Students', href: '/admin/students', icon: GraduationCap },
-        { title: 'Fees', href: '/admin/fees', icon: Wallet },
+        { title: t('app.students'), href: '/admin/students', icon: GraduationCap },
+        { title: t('app.fees'), href: '/admin/fees', icon: Wallet },
     ];
 
     const staffNavItems: NavItem[] = [
-        { title: 'Dashboard', href: '/staff/dashboard', icon: LayoutDashboard },
-        { title: 'My classes', href: '#classes', icon: BookOpen },
-        { title: 'Subjects', href: teacherSubjectsIndex.url(), icon: Library },
-        { title: 'Timetable', href: '#timetable', icon: CalendarDays },
-        { title: 'Class diary', href: '#class-diary', icon: ClipboardCheck },
+        { title: t('app.dashboard'), href: '/staff/dashboard', icon: LayoutDashboard },
+        { title: t('app.myClasses'), href: '#classes', icon: BookOpen },
+        { title: t('app.subjects'), href: teacherSubjectsIndex.url(), icon: Library },
+        { title: t('app.timetable'), href: '#timetable', icon: CalendarDays },
+        { title: t('app.classDiary'), href: '#class-diary', icon: ClipboardCheck },
         {
-            title: 'Leave requests',
+            title: t('app.leaveRequests'),
             href: '#leave-requests',
             icon: FileQuestion,
         },
-        { title: 'Messages', href: '#messages', icon: MessageCircle },
-        { title: 'Hifz log', href: '#hifz-log', icon: Moon },
-        { title: 'Library', href: '#library', icon: Library },
-        { title: 'Announcements', href: '#announcements', icon: Bell },
-        { title: 'Profile', href: '/settings/profile', icon: UserRound },
+        { title: t('app.messages'), href: '#messages', icon: MessageCircle },
+        { title: t('app.hifzLog'), href: '#hifz-log', icon: Moon },
+        { title: t('app.library'), href: '#library', icon: Library },
+        { title: t('app.announcements'), href: '#announcements', icon: Bell },
+        { title: t('app.profile'), href: '/settings/profile', icon: UserRound },
     ];
 
     const workspaceItems = isAdmin
@@ -152,9 +156,10 @@ export function AppSidebar() {
 
     return (
         <Sidebar
+            side={direction === 'rtl' ? 'right' : 'left'}
             collapsible="icon"
             variant="sidebar"
-            className="border-r border-[#1f2460]/60 !bg-[#181a48] !text-white [&_[data-sidebar=content]]:!bg-[#181a48] [&_[data-sidebar=footer]]:!border-white/10 [&_[data-sidebar=footer]]:!bg-[#181a48] [&_[data-sidebar=header]]:!bg-[#181a48] [&_[data-sidebar=menu-button]]:!text-white [&_[data-sidebar=menu-button]]:hover:!bg-white/8 [&_[data-sidebar=sidebar]]:!bg-[#181a48] [&_[data-sidebar=sidebar]]:!text-white"
+            className="border-inline-end border-[#1f2460]/60 !bg-[#181a48] !text-white [&_[data-sidebar=content]]:!bg-[#181a48] [&_[data-sidebar=footer]]:!border-white/10 [&_[data-sidebar=footer]]:!bg-[#181a48] [&_[data-sidebar=header]]:!bg-[#181a48] [&_[data-sidebar=menu-button]]:!text-white [&_[data-sidebar=menu-button]]:hover:!bg-white/8 [&_[data-sidebar=sidebar]]:!bg-[#181a48] [&_[data-sidebar=sidebar]]:!text-white"
         >
             {/* ── Logo / Brand ── */}
             <SidebarHeader className="border-b border-white/10 px-4 py-5">

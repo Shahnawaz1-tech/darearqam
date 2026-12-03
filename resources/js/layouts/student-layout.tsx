@@ -1,15 +1,15 @@
 import {
     createContext,
     useContext,
-    useEffect,
     useMemo,
     useState,
     type ReactNode,
 } from 'react';
 import AppLayout from '@/layouts/app-layout';
 import { COPY, type StudentCopy } from '@/components/student/copy';
+import { useAppLocale } from '@/hooks/use-app-locale';
 
-type Lang = 'ur' | 'en' | 'ar';
+type Lang = 'ur' | 'en';
 type ShellContextValue = {
     lang: Lang;
     t: StudentCopy;
@@ -27,31 +27,25 @@ export function useStudentShell(): ShellContextValue {
 }
 
 export default function StudentLayout({ children }: { children: ReactNode }) {
-    const [lang, setLang] = useState<Lang>('ur');
+    const { locale } = useAppLocale();
+    const lang: Lang = locale === 'ar' ? 'ur' : locale;
     const [search, setSearch] = useState('');
-
-    useEffect(() => {
-        try {
-            const saved = localStorage.getItem('lang');
-            if (saved === 'ur' || saved === 'en' || saved === 'ar') setLang(saved);
-        } catch {
-            /* local storage may be unavailable */
-        }
-    }, []);
 
     const context = useMemo(
         () => ({
             lang,
-            t: lang === 'ar' ? COPY.en : COPY[lang],
+            t: COPY[lang],
             search,
             setSearch,
             setLang: (value: Lang) => {
-                setLang(value);
-                try {
-                    localStorage.setItem('lang', value);
-                } catch {
-                    /* local storage may be unavailable */
-                }
+                fetch('/locale', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
+                    },
+                    body: JSON.stringify({ locale: value }),
+                }).finally(() => window.location.reload());
             },
         }),
         [lang, search],

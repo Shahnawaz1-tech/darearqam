@@ -10,6 +10,9 @@ type Row = {
     marks_obtained?: number | null; grade?: string | null; title?: string | null;
     due_date?: string | null; amount?: number | null; paid_amount?: number | null;
     category?: string | null; body?: string | null;
+    type?: string | null; surah?: string | null; sabaq_para?: string | null;
+    sabaq_revision?: string | null; remarks?: string | null;
+    published_at?: string | null;
 };
 
 type Profile = { fatherName: string | null; motherName: string | null; dateOfBirth: string | null; gender: string | null; address: string | null; phone: string | null };

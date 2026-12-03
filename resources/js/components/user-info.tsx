@@ -26,7 +26,7 @@ export function UserInfo({
             </Avatar>
             <div
                 className={cn(
-                    'grid min-w-0 flex-1 text-left text-sm leading-tight',
+                    'grid min-w-0 flex-1 text-start text-sm leading-tight',
                     collapsed && 'group-data-[collapsible=icon]:hidden',
                 )}
             >

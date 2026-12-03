@@ -10,9 +10,7 @@ void i18n.use(initReactI18next).init({
         ur: { translation: ur },
         ar: { translation: ar },
     },
-    lng: typeof window !== 'undefined'
-        ? (localStorage.getItem('locale') || 'en')
-        : 'en',
+    lng: 'en',
     fallbackLng: 'en',
     supportedLngs: ['en', 'ur', 'ar'],
     interpolation: { escapeValue: false },
