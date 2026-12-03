@@ -34,10 +34,12 @@ use App\Http\Controllers\Teacher\DashboardController as TeacherDashboardControll
 use App\Http\Controllers\Teacher\SubjectController as TeacherSubjectController;
 use App\Http\Controllers\TenantController;
 use App\Http\Controllers\WelcomeController;
+use App\Http\Controllers\LocaleController;
 use App\Http\Middleware\RequireTenantRole;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', WelcomeController::class)->name('home');
+Route::post('/locale', [LocaleController::class, 'update'])->name('locale.update');
 
 // Public form endpoints — no auth required
 Route::post('contact', ContactController::class)->middleware('throttle:10,1')->name('contact.send');

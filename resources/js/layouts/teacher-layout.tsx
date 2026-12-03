@@ -9,7 +9,7 @@ import {
 import AppLayout from '@/layouts/app-layout';
 import { TEACHER_COPY, type TeacherCopy } from '@/components/teacher/copy';
 
-type Lang = 'ur' | 'en';
+type Lang = 'ur' | 'en' | 'ar';
 type ShellContext = {
     lang: Lang;
     t: TeacherCopy;
@@ -32,14 +32,14 @@ export default function TeacherLayout({ children }: { children: ReactNode }) {
     useEffect(() => {
         try {
             const saved = localStorage.getItem('lang');
-            if (saved === 'ur' || saved === 'en') setLang(saved);
+            if (saved === 'ur' || saved === 'en' || saved === 'ar') setLang(saved);
         } catch {
             /* local storage may be unavailable */
         }
     }, []);
 
     const context = useMemo(
-        () => ({ lang, t: TEACHER_COPY[lang], search, setSearch }),
+        () => ({ lang, t: lang === 'ar' ? TEACHER_COPY.en : TEACHER_COPY[lang], search, setSearch }),
         [lang, search],
     );
 
@@ -49,10 +49,10 @@ export default function TeacherLayout({ children }: { children: ReactNode }) {
                 <div
                     className="min-h-[calc(100svh-64px)] bg-[var(--page)] text-slate-800"
                     lang={lang}
-                    dir={lang === 'ur' ? 'rtl' : 'ltr'}
+                    dir={lang === 'en' ? 'ltr' : 'rtl'}
                     style={{
                         fontFamily:
-                            lang === 'ur'
+                            lang !== 'en'
                                 ? "'Noto Nastaliq Urdu', serif"
                                 : "'Inter', system-ui, sans-serif",
                         lineHeight: lang === 'ur' ? 2.1 : 1.55,

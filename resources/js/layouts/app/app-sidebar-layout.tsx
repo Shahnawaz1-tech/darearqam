@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { UserMenuContent } from '@/components/user-menu-content';
 import type { AppLayoutProps } from '@/types';
+import { LanguageSwitcher } from '@/components/language-switcher';
 
 const pageTitles: [string, string][] = [
     ['/admin/dashboard', 'Overview'],
@@ -67,26 +68,6 @@ function LayoutFrame({ children }: { children: React.ReactNode }) {
     const { resolvedAppearance, updateAppearance } = useAppearance();
     const isDark = resolvedAppearance === 'dark';
     const [currentTime, setCurrentTime] = useState<string>(() => formatHeaderDateTime(new Date()));
-    const [workspaceLang, setWorkspaceLang] = useState<'en' | 'ur'>('en');
-
-    useEffect(() => {
-        const saved = localStorage.getItem('lang');
-        if (saved === 'ur' || saved === 'en') {
-            setWorkspaceLang(saved);
-        }
-    }, []);
-
-    useEffect(() => {
-        document.documentElement.lang = workspaceLang;
-        document.documentElement.dir = workspaceLang === 'ur' ? 'rtl' : 'ltr';
-    }, [workspaceLang]);
-
-    function toggleWorkspaceLang() {
-        const next = workspaceLang === 'en' ? 'ur' : 'en';
-        setWorkspaceLang(next);
-        localStorage.setItem('lang', next);
-        window.dispatchEvent(new CustomEvent('workspace-language', { detail: next }));
-    }
 
     useEffect(() => {
         const timer = setInterval(() => {
@@ -131,14 +112,7 @@ function LayoutFrame({ children }: { children: React.ReactNode }) {
                         </button>
 
                         {/* Language toggle */}
-                        <button
-                            type="button"
-                            onClick={toggleWorkspaceLang}
-                            aria-label={workspaceLang === 'en' ? 'Switch to Urdu' : 'Switch to English'}
-                            className="flex h-8 items-center rounded-xl border border-border bg-card px-2.5 text-xs font-bold text-foreground-tertiary shadow-sm transition hover:bg-page hover:border-border-strong"
-                        >
-                            {workspaceLang === 'en' ? 'اردو' : 'EN'}
-                        </button>
+                        <LanguageSwitcher />
 
                         {/* Live status pill */}
                         <div className="hidden sm:flex items-center gap-1.5 rounded-full border border-success-border bg-success-soft px-2.5 py-1 text-xs font-semibold text-success-ink">

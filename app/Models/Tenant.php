@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
     'contact_phone',
     'address',
     'timezone',
+    'default_locale',
 ])]
 class Tenant extends Model
 {

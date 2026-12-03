@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Tenant;
+use App\Support\LocaleManager;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -38,10 +39,17 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $tenantContext = app(TenantContext::class);
+        $locales = app(LocaleManager::class);
+        $locale = $locales->resolve($request);
 
         return [
             ...parent::share($request),
             'name' => config('app.name'),
+            'locale' => [
+                'current' => $locale,
+                'direction' => $locales->isRtl($locale) ? 'rtl' : 'ltr',
+                'supported' => LocaleManager::SUPPORTED,
+            ],
             'auth' => [
                 'user' => $request->user()?->makeVisible('phone'),
                 'is_platform_admin' => (bool) $request->user()?->isPlatformAdmin(),

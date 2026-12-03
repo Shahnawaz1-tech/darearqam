@@ -1,0 +1,10 @@
+{
+  "The :attribute field is required.": "The :attribute field is required.",
+  "The selected :attribute is invalid.": "The selected :attribute is invalid.",
+  "The :attribute must be accepted.": "The :attribute must be accepted.",
+  "Password changed successfully.": "Password changed successfully.",
+  "Student admitted successfully.": "Student admitted successfully.",
+  "Student admission details updated.": "Student admission details updated.",
+  "Login account updated.": "Login account updated.",
+  "Language updated successfully.": "Language updated successfully."
+}

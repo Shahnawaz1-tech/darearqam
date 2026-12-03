@@ -1,5 +1,5 @@
 /* ── Google Fonts: Inter + Noto Sans Arabic ─────────────────────── */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Noto+Sans+Arabic:wght@400;500;600;700;800&family=Noto+Nastaliq+Urdu:wght@400;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Instrument+Sans:wght@400;500;600;700&family=Noto+Naskh+Arabic:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;600;700&display=swap');
 
 @import 'tailwindcss';
 
@@ -29,7 +29,10 @@
         'Noto Color Emoji';
 
     --font-arabic:
-        'Noto Sans Arabic', 'Traditional Arabic', 'Arial Unicode MS', serif;
+        'Noto Naskh Arabic', 'Traditional Arabic', 'Arial Unicode MS', serif;
+
+    --font-urdu:
+        'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', serif;
 
     --radius-lg: var(--radius);
     --radius-md: calc(var(--radius) - 2px);

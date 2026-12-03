@@ -39,6 +39,7 @@ import { bulkPromote } from '@/actions/App/Http/Controllers/Admin/StudentEnrollm
 import { useSidebar } from '@/components/ui/sidebar';
 import { useIsMobile } from '@/hooks/use-mobile';
 import '../../../css/admission-form.css';
+import { useAppLocale } from '@/hooks/use-app-locale';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -250,7 +251,7 @@ function maskPhone(value: string): string {
     return digits.length <= 4 ? digits : `${digits.slice(0, 4)}-${digits.slice(4, 11)}`;
 }
 
-type AdmissionLang = 'en' | 'ur';
+type AdmissionLang = 'en' | 'ur' | 'ar';
 
 const admissionCopy = {
         ur: {
@@ -338,6 +339,49 @@ const admissionCopy = {
             cancel: 'Cancel',
             print: 'Print form',
             reset: 'Reset form',
+        },
+        ar: {
+            title: 'نموذج قبول الطالب',
+            titleEn: 'Student Admission Form',
+            bismillah: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
+            madrasa: 'مدرسة دار الأرقام',
+            academicYear: 'السنة الأكاديمية',
+            admissionNumber: 'رقم القبول',
+            admissionDate: 'تاريخ القبول',
+            section1: 'معلومات الطالب الشخصية',
+            section2: 'المعلومات الأكاديمية',
+            section3: 'معلومات ولي الأمر',
+            section4: 'معلومات السكن',
+            section5: 'المستندات المطلوبة',
+            section6: 'إقرار ولي الأمر',
+            section7: 'للاستخدام الإداري فقط',
+            studentName: 'اسم الطالب',
+            fatherName: 'اسم الأب',
+            dob: 'تاريخ الميلاد',
+            age: 'العمر',
+            gender: 'الجنس',
+            male: 'ذكر',
+            female: 'أنثى',
+            bform: 'رقم الهوية',
+            mark: 'علامة مميزة',
+            mobile: 'رقم جوال الأب',
+            requestedClass: 'الصف المطلوب',
+            department: 'القسم المطلوب',
+            previousSchool: 'المدرسة السابقة',
+            previousClass: 'الصف السابق',
+            qualification: 'المؤهل الأكاديمي',
+            address: 'عنوان المنزل الكامل',
+            city: 'المدينة / القرية',
+            district: 'المنطقة',
+            emergency: 'جهة اتصال الطوارئ',
+            portalTitle: 'تسجيل دخول البوابة',
+            studentPortal: 'تسجيل دخول الطالب',
+            studentPortalHelp: 'سيتم إرسال البريد الإلكتروني وكلمة المرور المؤقتة للطالب.',
+            studentEmail: 'بريد الطالب الإلكتروني',
+            save: 'حفظ القبول',
+            cancel: 'إلغاء',
+            print: 'طباعة النموذج',
+            reset: 'إعادة ضبط النموذج',
         },
     } as const;
 
@@ -861,26 +905,8 @@ export default function Students({
 }: Props) {
     const { url } = usePage();
     const admissionMode = new URL(url, typeof window === 'undefined' ? 'http://localhost' : window.location.origin).pathname === '/admin/admission';
-    const [admissionLang, setAdmissionLang] = useState<AdmissionLang>(() =>
-        typeof window !== 'undefined' && localStorage.getItem('lang') === 'ur' ? 'ur' : 'en',
-    );
-    useEffect(() => {
-        const syncLanguage = (event: Event) => {
-            const language = (event as CustomEvent<AdmissionLang>).detail;
-            if (language === 'en' || language === 'ur') setAdmissionLang(language);
-        };
-        const syncStorage = (event: StorageEvent) => {
-            if (event.key === 'lang' && (event.newValue === 'en' || event.newValue === 'ur')) {
-                setAdmissionLang(event.newValue);
-            }
-        };
-        window.addEventListener('workspace-language', syncLanguage);
-        window.addEventListener('storage', syncStorage);
-        return () => {
-            window.removeEventListener('workspace-language', syncLanguage);
-            window.removeEventListener('storage', syncStorage);
-        };
-    }, []);
+    const { locale } = useAppLocale();
+    const admissionLang: AdmissionLang = locale;
     const { state: sidebarState } = useSidebar();
     const isMobile = useIsMobile();
     // Dialog content is portaled to document.body, outside the sidebar CSS variable scope.
@@ -1408,7 +1434,7 @@ export default function Students({
                                 transform: 'none',
                             } : undefined}>
                             {!admissionMode && <DialogHeader className="shrink-0 flex-row items-center gap-3 space-y-0 border-b border-border px-4 py-4 pr-12 text-left sm:px-6"><span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand-ink"><UserPlus className="size-5" aria-hidden="true" /></span><div className="space-y-1"><DialogTitle className="text-foreground">{admissionStudent ? 'Edit Student Admission' : 'Add New Student'}</DialogTitle><DialogDescription>Enter the student&apos;s details and class placement.</DialogDescription></div></DialogHeader>}
-                            <form lang={admissionLang} dir={admissionLang === 'ur' ? 'rtl' : 'ltr'} className={admissionMode ? 'admission-form' : 'flex min-h-0 flex-1 flex-col overflow-hidden'} onSubmit={submitAdd} noValidate={admissionMode}>
+                            <form lang={admissionLang} dir={admissionLang === 'en' ? 'ltr' : 'rtl'} className={admissionMode ? 'admission-form' : 'flex min-h-0 flex-1 flex-col overflow-hidden'} onSubmit={submitAdd} noValidate={admissionMode}>
                                 <div className={admissionMode ? 'admission-sheet' : 'min-h-0 flex-1 overflow-y-auto overscroll-contain'}>
                                     {admissionMode && <div className="sr-only"><DialogTitle>{admissionCopy[admissionLang].title}</DialogTitle><DialogDescription>{admissionCopy[admissionLang].title}</DialogDescription></div>}
                                     {admissionMode && <header className="admission-hero"><img src="/madrasa-logo.png" alt={admissionCopy[admissionLang].madrasa} className="admission-logo" /><p className="admission-bismillah">{admissionCopy[admissionLang].bismillah}</p><h1>{admissionCopy[admissionLang].madrasa}</h1><h2>{admissionCopy[admissionLang].title}</h2></header>}

@@ -33,6 +33,9 @@ class BrandingController extends Controller
                 'contact_phone' => $tenant->contact_phone ?? '',
                 'address' => $tenant->address ?? '',
                 'timezone' => $tenant->timezone ?? 'Asia/Karachi',
+                'default_locale' => in_array($tenant->default_locale, ['en', 'ur', 'ar'], true)
+                    ? $tenant->default_locale
+                    : 'en',
             ],
         ]);
     }
@@ -51,6 +54,7 @@ class BrandingController extends Controller
             'contact_phone' => ['nullable', 'string', 'max:40'],
             'address' => ['nullable', 'string', 'max:500'],
             'timezone' => ['required', 'timezone'],
+            'default_locale' => ['required', 'string', 'size:2', 'in:en,ur,ar'],
         ]);
 
         $tenant->update($validated);

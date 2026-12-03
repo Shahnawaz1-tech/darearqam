@@ -34,6 +34,7 @@ interface WorkspaceSettings {
     contact_phone: string;
     address: string;
     timezone: string;
+    default_locale: 'en' | 'ur' | 'ar';
 }
 
 interface PageProps extends Record<string, unknown> {
@@ -542,6 +543,32 @@ export default function BrandingSettings() {
                                             determine local dates and schedules.
                                         </p>
                                         <InputError message={errors.timezone} />
+                                    </div>
+
+                                    <div className="max-w-xl space-y-2">
+                                        <Label htmlFor="default_locale">
+                                            Default workspace language
+                                        </Label>
+                                        <select
+                                            id="default_locale"
+                                            value={data.default_locale}
+                                            aria-invalid={Boolean(errors.default_locale)}
+                                            onChange={(event) =>
+                                                setData(
+                                                    'default_locale',
+                                                    event.target.value as 'en' | 'ur' | 'ar',
+                                                )
+                                            }
+                                            className="flex h-10 w-full appearance-none rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                                        >
+                                            <option value="en">English</option>
+                                            <option value="ur">Urdu / اردو</option>
+                                            <option value="ar">Arabic / العربية</option>
+                                        </select>
+                                        <p className="text-xs leading-5 text-muted-foreground">
+                                            Used for users who have not selected a personal language.
+                                        </p>
+                                        <InputError message={errors.default_locale} />
                                     </div>
                                 </section>
 

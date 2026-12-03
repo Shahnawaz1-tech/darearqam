@@ -1,0 +1,10 @@
+{
+  "The :attribute field is required.": ":attribute کی معلومات لازمی ہے۔",
+  "The selected :attribute is invalid.": "منتخب کردہ :attribute درست نہیں ہے۔",
+  "The :attribute must be accepted.": ":attribute قبول کرنا ضروری ہے۔",
+  "Password changed successfully.": "پاس ورڈ کامیابی سے تبدیل ہو گیا۔",
+  "Student admitted successfully.": "طالب علم داخلہ کامیابی سے محفوظ ہو گیا۔",
+  "Student admission details updated.": "طالب علم کے داخلہ کی معلومات تبدیل ہو گئی۔",
+  "Login account updated.": "لاگ اِن اکاؤنٹ تبدیل ہو گیا۔",
+  "Language updated successfully.": "زبان کامیابی سے تبدیل ہو گئی۔"
+}

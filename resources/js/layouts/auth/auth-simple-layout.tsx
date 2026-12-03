@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import AppLogoIcon from '@/components/app-logo-icon';
 import { home } from '@/routes';
 import type { AuthLayoutProps } from '@/types';
+import { LanguageSwitcher } from '@/components/language-switcher';
 
 export default function AuthSimpleLayout({
     children,
@@ -10,7 +11,10 @@ export default function AuthSimpleLayout({
     wide = false,
 }: AuthLayoutProps) {
     return (
-        <div className="flex min-h-svh items-center justify-center bg-[#f8f6e9] px-4 py-8 sm:px-6 dark:bg-zinc-950">
+        <div className="relative flex min-h-svh items-center justify-center bg-[#f8f6e9] px-4 py-8 sm:px-6 dark:bg-zinc-950">
+            <div className="absolute end-4 top-4">
+                <LanguageSwitcher />
+            </div>
             <div
                 className={`w-full ${wide ? 'max-w-[430px]' : 'max-w-[370px]'} overflow-hidden rounded-[26px] border border-[#e7e4d8] bg-white shadow-[0_24px_70px_rgba(33,70,53,0.14)] dark:border-zinc-800 dark:bg-zinc-900`}
             >
