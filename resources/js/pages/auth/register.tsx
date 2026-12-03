@@ -225,6 +225,6 @@ export default function Register() {
 
 Register.layout = {
     title: 'Create an account',
-    description: 'Register a parent account to stay connected with your child's learning.',
+    description: "Register a parent account to stay connected with your child's learning.",
     wide: true,
 };

@@ -465,7 +465,7 @@ const emptyForm: StudentFormData = {
     guardian_whatsapp: '',
     guardian_cnic: '',
     guardian_occupation: '',
-    create_student_account: '1',
+    create_student_account: '0',
     create_parent_account: '',
 };
 
@@ -1519,13 +1519,6 @@ export default function Students({
                                         </section>}
                                     </div>
                                 </div>
-                                {admissionMode && <section className="admission-portal-login">
-                                    <h3 className="font-semibold">{admissionCopy[admissionLang].portalTitle}</h3>
-                                    <div className="mt-3 space-y-3 text-sm">
-                                        <label className="flex items-start gap-3"><input type="checkbox" className="mt-1" checked={addData.create_student_account === '1'} onChange={(e) => handleAddField('create_student_account', e.target.checked ? '1' : '0')} /><span><span className="block font-medium">{admissionCopy[admissionLang].studentPortal}</span><span className="text-xs text-foreground-tertiary">{admissionCopy[admissionLang].studentPortalHelp}</span></span></label>
-                                        {addData.create_student_account === '1' && <div><label className="mb-1 block text-xs font-medium">{admissionCopy[admissionLang].studentEmail} <span className="text-red-500">*</span></label><Input type="email" required readOnly={Boolean(admissionStudent)} value={addData.email} onChange={(e) => handleAddField('email', e.target.value)} /><InputError message={addErrors.email} className="mt-1" /></div>}
-                                    </div>
-                                </section>}
                                 <DialogFooter className={admissionMode ? 'admission-form-footer gap-2 border-t border-border bg-muted px-6 py-4 sm:gap-2' : 'shrink-0 gap-2 border-t border-border bg-muted px-4 py-3 sm:flex-row sm:px-6 sm:py-4'}>
                                     <Button
                                         type="button"
