@@ -250,6 +250,97 @@ function maskPhone(value: string): string {
     return digits.length <= 4 ? digits : `${digits.slice(0, 4)}-${digits.slice(4, 11)}`;
 }
 
+type AdmissionLang = 'en' | 'ur';
+
+const admissionCopy = {
+        ur: {
+            title: 'طالب علم کا داخلہ فارم',
+            titleEn: 'Student Admission Form',
+            bismillah: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
+            madrasa: 'مدرسہ دارِ ارقم',
+            academicYear: 'تعلیمی سال',
+            admissionNumber: 'داخلہ نمبر',
+            admissionDate: 'داخلہ کی تاریخ',
+            section1: 'طالب علم کی ذاتی معلومات',
+            section2: 'تعلیمی معلومات',
+            section3: 'والدین / سرپرست کی معلومات',
+            section4: 'رہائشی معلومات',
+            section5: 'ضروری دستاویزات',
+            section6: 'والدین کا اقرار نامہ',
+            section7: 'صرف مدرسہ انتظامیہ کے لیے',
+            studentName: 'طالب علم کا نام',
+            fatherName: 'والد کا نام',
+            dob: 'تاریخ پیدائش',
+            age: 'عمر',
+            gender: 'جنس',
+            male: 'لڑکا',
+            female: 'لڑکی',
+            bform: 'ب فارم نمبر',
+            mark: 'شناختی نشان',
+            mobile: 'والد کا موبائل',
+            requestedClass: 'مطلوبہ کلاس',
+            department: 'مطلوبہ شعبہ',
+            previousSchool: 'سابقہ مدرسہ / اسکول',
+            previousClass: 'سابقہ جماعت',
+            qualification: 'تعلیمی قابلیت',
+            address: 'مکمل گھر کا پتہ',
+            city: 'شہر / گاؤں',
+            district: 'ضلع',
+            emergency: 'ہنگامی رابطہ',
+            portalTitle: 'پورٹل لاگ اِن',
+            studentPortal: 'Student portal login',
+            studentPortalHelp: 'Student کو email aur temporary password send ہوں گے.',
+            studentEmail: 'Student email',
+            save: 'داخلہ محفوظ کریں',
+            cancel: 'Cancel',
+            print: 'فارم پرنٹ کریں',
+            reset: 'فارم صاف کریں',
+        },
+        en: {
+            title: 'Student Admission Form',
+            titleEn: 'Student Admission Form',
+            bismillah: 'In the Name of Allah, the Most Merciful',
+            madrasa: 'Madrasa Dar-e-Arqam',
+            academicYear: 'Academic year',
+            admissionNumber: 'Admission number',
+            admissionDate: 'Admission date',
+            section1: 'Student personal information',
+            section2: 'Academic information',
+            section3: 'Parent / guardian information',
+            section4: 'Residential information',
+            section5: 'Required documents',
+            section6: 'Parent declaration',
+            section7: 'Administration use only',
+            studentName: 'Student name',
+            fatherName: "Father's name",
+            dob: 'Date of birth',
+            age: 'Age',
+            gender: 'Gender',
+            male: 'Male',
+            female: 'Female',
+            bform: 'B-Form number',
+            mark: 'Distinguishing mark',
+            mobile: "Father's mobile",
+            requestedClass: 'Requested class',
+            department: 'Requested department',
+            previousSchool: 'Previous school',
+            previousClass: 'Previous class',
+            qualification: 'Academic qualification',
+            address: 'Full home address',
+            city: 'City / village',
+            district: 'District',
+            emergency: 'Emergency contact',
+            portalTitle: 'Portal login',
+            studentPortal: 'Student portal login',
+            studentPortalHelp: "The student's email and temporary password will be sent by email.",
+            studentEmail: 'Student email',
+            save: 'Save admission',
+            cancel: 'Cancel',
+            print: 'Print form',
+            reset: 'Reset form',
+        },
+    } as const;
+
 const emptyForm: StudentFormData = {
     name: '',
     father_name: '',
@@ -579,6 +670,7 @@ function StudentFormFields({
     onPhotoSelect,
     admissionNumber,
     className = 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4',
+    lang = 'en',
 }: {
     data: StudentFormData;
     errors: FormErrors;
@@ -593,8 +685,10 @@ function StudentFormFields({
     onPhotoSelect?: (file: File | null) => void;
     admissionNumber?: string | null;
     className?: string;
+    lang?: AdmissionLang;
 }) {
     const selectedClass = classes.find((item) => String(item.id) === data.class_id);
+    const copy = admissionCopy[lang];
     const changeField = (key: keyof StudentFormData, value: string) => {
         onChange(key, value);
         if (key === 'class_id') {
@@ -646,95 +740,105 @@ function StudentFormFields({
     }, [photoFile]);
 
     const age = data.date_of_birth ? (() => { const [year, month, day] = data.date_of_birth.split('-').map(Number); const today = new Date(); let years = today.getFullYear() - year; let months = today.getMonth() + 1 - month; if (today.getDate() < day) months -= 1; if (months < 0) { years -= 1; months += 12; } return `${years} سال ${months} ماہ`; })() : '';
-    const checkboxes = [
-        ['has_two_photos', 'طالب علم کی دو تصاویر / Two student photographs'],
-        ['has_b_form_copy', 'ب فارم کی کاپی / B-Form copy'],
-        ['has_father_cnic_copy', 'والد کے شناختی کارڈ کی کاپی / Father CNIC copy'],
-        ['has_previous_certificate', 'سابقہ مدرسہ کا سرٹیفکیٹ / Previous school certificate'],
+    const checkboxes = lang === 'ur' ? [
+        ['has_two_photos', 'طالب علم کی دو تصاویر'],
+        ['has_b_form_copy', 'ب فارم کی کاپی'],
+        ['has_father_cnic_copy', 'والد کے شناختی کارڈ کی کاپی'],
+        ['has_previous_certificate', 'سابقہ مدرسہ کا سرٹیفکیٹ'],
+    ] as const : [
+        ['has_two_photos', 'Two student photographs'],
+        ['has_b_form_copy', 'B-Form copy'],
+        ['has_father_cnic_copy', 'Father CNIC copy'],
+        ['has_previous_certificate', 'Previous school certificate'],
     ] as const;
 
     return (
         <div className="space-y-6">
             <section className="admission-section">
-                <h3 className="mb-3 border-b border-border pb-2 font-semibold">1۔ طالب علم کی ذاتی معلومات <span className="text-sm font-normal text-foreground-tertiary">/ Student personal information</span></h3>
+                <h3 className="mb-3 border-b border-border pb-2 font-semibold">1۔ {copy.section1}</h3>
                 <div className={onPhotoSelect ? 'admission-top-split' : undefined}>
                 <div className={onPhotoSelect ? 'admission-grid' : className}>
-                    <div><label className="mb-1 block text-xs font-medium">طالب علم کا نام / Student name *</label><Input required placeholder="Student name" {...field('name')} /><InputError message={errors.name} className="mt-1" /></div>
-                    <div><label className="mb-1 block text-xs font-medium">والد کا نام / Father&apos;s name *</label><Input required {...field('father_name')} /><InputError message={errors.father_name} className="mt-1" /></div>
-                    <div><label className="mb-1 block text-xs font-medium">تاریخ پیدائش / Date of birth *</label><Input required type="date" {...field('date_of_birth')} /></div>
-                    <div><label className="mb-1 block text-xs font-medium">عمر / Age</label><Input readOnly value={age} placeholder="Calculated from date of birth" /></div>
-                    <div><span className="admission-label">جنس / Gender *</span><div className="admission-choices"><label className="admission-choice"><input required type="radio" name="admission-gender" checked={data.gender === 'male'} onChange={() => changeField('gender', 'male')} />لڑکا / Boy</label><label className="admission-choice"><input type="radio" name="admission-gender" checked={data.gender === 'female'} onChange={() => changeField('gender', 'female')} />لڑکی / Girl</label></div><InputError message={errors.gender} className="mt-1" /></div>
-                    <div><label className="mb-1 block text-xs font-medium">ب فارم نمبر / B-Form number</label><Input {...field('b_form')} /></div>
-                    <div><label className="mb-1 block text-xs font-medium">شناختی نشان / Distinguishing mark</label><Input {...field('distinguishing_mark')} /></div>
-                    <div><label className="mb-1 block text-xs font-medium">والد کا موبائل / Father&apos;s mobile</label><Input {...field('phone')} /></div>
+                    <div><label className="mb-1 block text-xs font-medium">{copy.studentName} *</label><Input required placeholder={copy.studentName} {...field('name')} /><InputError message={errors.name} className="mt-1" /></div>
+                    <div><label className="mb-1 block text-xs font-medium">{copy.fatherName} *</label><Input required {...field('father_name')} /><InputError message={errors.father_name} className="mt-1" /></div>
+                    <div><label className="mb-1 block text-xs font-medium">{copy.dob} *</label><Input required type="date" {...field('date_of_birth')} /></div>
+                    <div><label className="mb-1 block text-xs font-medium">{copy.age}</label><Input readOnly value={age} /></div>
+                    <div><span className="admission-label">{copy.gender} *</span><div className="admission-choices"><label className="admission-choice"><input required type="radio" name="admission-gender" checked={data.gender === 'male'} onChange={() => changeField('gender', 'male')} />{copy.male}</label><label className="admission-choice"><input type="radio" name="admission-gender" checked={data.gender === 'female'} onChange={() => changeField('gender', 'female')} />{copy.female}</label></div><InputError message={errors.gender} className="mt-1" /></div>
+                    <div><label className="mb-1 block text-xs font-medium">{copy.bform}</label><Input {...field('b_form')} /></div>
+                    <div><label className="mb-1 block text-xs font-medium">{copy.mark}</label><Input {...field('distinguishing_mark')} /></div>
+                    <div><label className="mb-1 block text-xs font-medium">{copy.mobile}</label><Input {...field('phone')} /></div>
                 </div>
-                {onPhotoSelect && <div className="admission-photo-wrap"><label htmlFor="student-photo" className="admission-photo" style={photoPreview ? { backgroundImage: `url(${photoPreview})` } : undefined}>{!photoPreview && <span>یہاں تصویر لگائیں<br />Place photo here</span>}</label><label className="admission-photo-link" htmlFor="student-photo">تصویر منتخب کریں / Choose photo</label><input id="student-photo" type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(event) => onPhotoSelect(event.target.files?.[0] ?? null)} /></div>}
+                {onPhotoSelect && <div className="admission-photo-wrap"><label htmlFor="student-photo" className="admission-photo" style={photoPreview ? { backgroundImage: `url(${photoPreview})` } : undefined}>{!photoPreview && <span>{lang === 'ur' ? 'یہاں تصویر لگائیں' : 'Place photo here'}</span>}</label><label className="admission-photo-link" htmlFor="student-photo">{lang === 'ur' ? 'تصویر منتخب کریں' : 'Choose photo'}</label><input id="student-photo" type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(event) => onPhotoSelect(event.target.files?.[0] ?? null)} /></div>}
                 </div>
             </section>
             <section className="admission-section">
-                <h3 className="mb-3 border-b border-border pb-2 font-semibold">2۔ تعلیمی معلومات <span className="text-sm font-normal text-foreground-tertiary">/ Academic information</span></h3>
+                <h3 className="mb-3 border-b border-border pb-2 font-semibold">2۔ {copy.section2}</h3>
                 <div className={className}>
-                    <div><label className="mb-1 block text-xs font-medium">مطلوبہ کلاس / Requested class</label><select className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm" {...field('requested_class')}><option value="">— Select / منتخب کریں —</option>{classes.map((c) => <option key={c.id} value={c.name} disabled={!c.is_active}>{c.name}{c.is_active ? '' : ' (Inactive)'}</option>)}</select></div>
-                    <div className="admission-full"><span className="admission-label">مطلوبہ شعبہ / Requested department</span><div className="admission-choices">{['ناظرہ قرآن / Nazra Quran','حفظ القرآن / Hifz-ul-Quran','تجوید و قرأت / Tajweed & Qiraat','درسِ نظامی / Dars-e-Nizami','دیگر / Other'].map((item) => <label className="admission-choice" key={item}><input type="radio" name="admission-program" checked={data.study_program === item} onChange={() => changeField('study_program', item)} />{item}</label>)}</div></div>
-                    {data.study_program.includes('Other') && <div><label className="mb-1 block text-xs font-medium">دیگر شعبہ / Other department</label><Input {...field('department')} /></div>}
-                    <div><label className="mb-1 block text-xs font-medium">سابقہ مدرسہ / اسکول / Previous school</label><Input {...field('previous_school')} /></div>
-                    <div><label className="mb-1 block text-xs font-medium">سابقہ جماعت / Previous class</label><Input {...field('previous_class')} /></div>
-                    <div><label className="mb-1 block text-xs font-medium">تعلیمی قابلیت / Academic qualification</label><Input {...field('academic_qualification')} /></div>
+                    <div><label className="mb-1 block text-xs font-medium">{copy.requestedClass}</label><select className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm" {...field('requested_class')}><option value="">— {lang === 'ur' ? 'منتخب کریں' : 'Select'} —</option>{classes.map((c) => <option key={c.id} value={c.name} disabled={!c.is_active}>{c.name}{c.is_active ? '' : (lang === 'ur' ? ' (غیر فعال)' : ' (Inactive)')}</option>)}</select></div>
+                    <div className="admission-full"><span className="admission-label">{copy.department}</span><div className="admission-choices">{(lang === 'ur'
+                        ? ['ناظرہ قرآن','حفظ القرآن','تجوید و قرأت','درسِ نظامی','دیگر']
+                        : ['Nazra Quran','Hifz-ul-Quran','Tajweed & Qiraat','Dars-e-Nizami','Other']
+                    ).map((item) => <label className="admission-choice" key={item}><input type="radio" name="admission-program" checked={data.study_program === item || (lang === 'ur' && data.study_program.startsWith(item))} onChange={() => changeField('study_program', item)} />{item}</label>)}</div></div>
+                    {data.study_program.includes(lang === 'ur' ? 'دیگر' : 'Other') && <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'دیگر شعبہ' : 'Other department'}</label><Input {...field('department')} /></div>}
+                    <div><label className="mb-1 block text-xs font-medium">{copy.previousSchool}</label><Input {...field('previous_school')} /></div>
+                    <div><label className="mb-1 block text-xs font-medium">{copy.previousClass}</label><Input {...field('previous_class')} /></div>
+                    <div><label className="mb-1 block text-xs font-medium">{copy.qualification}</label><Input {...field('academic_qualification')} /></div>
                 </div>
             </section>
             <section className="admission-section">
-                <h3 className="mb-3 border-b border-border pb-2 font-semibold">3۔ والدین / سرپرست کی معلومات <span className="text-sm font-normal text-foreground-tertiary">/ Parent or guardian information</span></h3>
+                <h3 className="mb-3 border-b border-border pb-2 font-semibold">3۔ {copy.section3}</h3>
                 <div className={className}>
-                    <div><label className="mb-1 block text-xs font-medium">والد کا مکمل نام / Father&apos;s full name *</label><Input required {...field('father_name')} /></div>
-                    <div><label className="mb-1 block text-xs font-medium">والد کا شناختی کارڈ / Father&apos;s CNIC</label><Input {...field('guardian_cnic')} /></div>
-                    <div><label className="mb-1 block text-xs font-medium">والد کا موبائل / Father&apos;s mobile *</label><Input required {...field('phone')} /></div>
-                    <div><label className="mb-1 block text-xs font-medium">والد کا پیشہ / Father&apos;s occupation</label><Input {...field('guardian_occupation')} /></div>
-                    <div><label className="mb-1 block text-xs font-medium">والدہ کا نام / Mother&apos;s name</label><Input {...field('mother_name')} /></div>
-                    <div><label className="mb-1 block text-xs font-medium">سرپرست کا نام / Guardian name</label><Input {...field('guardian_name')} /></div>
-                    <div><label className="mb-1 block text-xs font-medium">سرپرست سے رشتہ / Relationship</label><Input {...field('guardian_relationship')} /></div>
-                    <div><label className="mb-1 block text-xs font-medium">سرپرست کا رابطہ / Guardian contact</label><Input {...field('guardian_phone')} /></div>
-                    <div><label className="mb-1 block text-xs font-medium">ای میل / Email</label><Input type="email" {...field('guardian_email')} /></div>
+                    <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'والد کا مکمل نام' : "Father's full name"} *</label><Input required {...field('father_name')} /></div>
+                    <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'والد کا شناختی کارڈ' : "Father's CNIC"}</label><Input {...field('guardian_cnic')} /></div>
+                    <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'والد کا موبائل' : "Father's mobile"} *</label><Input required {...field('phone')} /></div>
+                    <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'والد کا پیشہ' : "Father's occupation"}</label><Input {...field('guardian_occupation')} /></div>
+                    <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'والدہ کا نام' : "Mother's name"}</label><Input {...field('mother_name')} /></div>
+                    <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'سرپرست کا نام' : 'Guardian name'}</label><Input {...field('guardian_name')} /></div>
+                    <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'سرپرست سے رشتہ' : 'Relationship'}</label><Input {...field('guardian_relationship')} /></div>
+                    <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'سرپرست کا رابطہ' : 'Guardian contact'}</label><Input {...field('guardian_phone')} /></div>
+                    <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'ای میل' : 'Email'}</label><Input type="email" {...field('guardian_email')} /></div>
                 </div>
             </section>
             <section className="admission-section">
-                <h3 className="mb-3 border-b border-border pb-2 font-semibold">4۔ رہائشی معلومات <span className="text-sm font-normal text-foreground-tertiary">/ Residential information</span></h3>
+                <h3 className="mb-3 border-b border-border pb-2 font-semibold">4۔ {copy.section4}</h3>
                 <div className={className}>
-                    <div className="sm:col-span-2"><label className="mb-1 block text-xs font-medium">مکمل گھر کا پتہ / Full home address *</label><textarea required className="min-h-20" value={data.address} onChange={(e) => changeField('address', e.target.value)} /></div>
-                    <div><label className="mb-1 block text-xs font-medium">شہر / گاؤں / City or village</label><Input {...field('city')} /></div>
-                    <div><label className="mb-1 block text-xs font-medium">ضلع / District</label><Input {...field('district')} /></div>
-                    <div><label className="mb-1 block text-xs font-medium">ہنگامی رابطہ / Emergency contact *</label><Input required {...field('emergency_contact')} /></div>
+                    <div className="sm:col-span-2"><label className="mb-1 block text-xs font-medium">{copy.address} *</label><textarea required className="min-h-20" value={data.address} onChange={(e) => changeField('address', e.target.value)} /></div>
+                    <div><label className="mb-1 block text-xs font-medium">{copy.city}</label><Input {...field('city')} /></div>
+                    <div><label className="mb-1 block text-xs font-medium">{copy.district}</label><Input {...field('district')} /></div>
+                    <div><label className="mb-1 block text-xs font-medium">{copy.emergency} *</label><Input required {...field('emergency_contact')} /></div>
                 </div>
             </section>
             <section className="admission-section">
-                <h3 className="mb-3 border-b border-border pb-2 font-semibold">5۔ ضروری دستاویزات <span className="text-sm font-normal text-foreground-tertiary">/ Required documents</span></h3>
+                <h3 className="mb-3 border-b border-border pb-2 font-semibold">5۔ {copy.section5}</h3>
                 <div className="admission-docs">{checkboxes.map(([key, label]) => <label key={key} className="admission-choice"><input type="checkbox" checked={data[key] === '1'} onChange={(e) => changeField(key, e.target.checked ? '1' : '0')} />{label}</label>)}</div>
             </section>
             <section className="admission-section">
-                <h3 className="mb-3 border-b border-border pb-2 font-semibold">6۔ والدین کا اقرار نامہ <span className="text-sm font-normal text-foreground-tertiary">/ Parent declaration</span></h3>
-                <p className="rounded-lg bg-muted p-3 text-sm leading-7" dir="auto">میں تصدیق کرتا/کرتی ہوں کہ اس فارم میں دی گئی تمام معلومات درست ہیں۔ میں مدرسہ دارِ ارقم کے قواعد و ضوابط کی پابندی کروں گا/گی اور اپنے بچے کی تعلیم، حاضری اور تربیت میں مدرسہ انتظامیہ کے ساتھ مکمل تعاون کروں گا/گی۔<br /><span className="text-foreground-tertiary">I confirm that the information provided is correct and agree to cooperate with the madrasa regarding my child&apos;s education, attendance, and conduct.</span></p>
+                <h3 className="mb-3 border-b border-border pb-2 font-semibold">6۔ {copy.section6}</h3>
+                <p className="rounded-lg bg-muted p-3 text-sm leading-7" dir="auto">{lang === 'ur'
+                    ? 'میں تصدیق کرتا/کرتی ہوں کہ اس فارم میں دی گئی تمام معلومات درست ہیں۔ میں مدرسہ دارِ ارقم کے قواعد و ضوابط کی پابندی کروں گا/گی اور اپنے بچے کی تعلیم، حاضری اور تربیت میں مدرسہ انتظامیہ کے ساتھ تعاون کروں گا/گی۔'
+                    : "I confirm that all information provided is correct. I agree to follow Madrasa Dar-e-Arqam's rules and cooperate regarding my child's education, attendance, and conduct."}</p>
                 <div className="mt-3 grid gap-4 sm:grid-cols-2">
-                    <label className="admission-choice"><input type="checkbox" required checked={data.parent_declaration_accepted === '1'} onChange={(e) => changeField('parent_declaration_accepted', e.target.checked ? '1' : '0')} />میں مندرجہ بالا اقرار نامہ سے متفق ہوں / I agree with the declaration</label>
-                    <div><label className="mb-1 block text-xs font-medium">والد / سرپرست کے دستخط (نام) / Parent signature (name)</label><Input {...field('parent_signature_name')} /></div>
-                    <div><label className="mb-1 block text-xs font-medium">اقرار نامہ کی تاریخ / Declaration date</label><Input type="date" {...field('declaration_date')} /></div>
+                    <label className="admission-choice"><input type="checkbox" required checked={data.parent_declaration_accepted === '1'} onChange={(e) => changeField('parent_declaration_accepted', e.target.checked ? '1' : '0')} />{lang === 'ur' ? 'میں مندرجہ بالا اقرار نامہ سے متفق ہوں' : 'I agree with the declaration'}</label>
+                    <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'والد / سرپرست کے دستخط (نام)' : 'Parent signature (name)'}</label><Input {...field('parent_signature_name')} /></div>
+                    <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'اقرار نامہ کی تاریخ' : 'Declaration date'}</label><Input type="date" {...field('declaration_date')} /></div>
                 </div>
             </section>
             <section className="admission-section admission-admin">
-                <h3 className="mb-3 border-b border-border pb-2 font-semibold">7۔ صرف مدرسہ انتظامیہ کے استعمال کے لیے <span className="text-sm font-normal text-foreground-tertiary">/ Administration use only</span></h3>
+                <h3 className="mb-3 border-b border-border pb-2 font-semibold">7۔ {copy.section7}</h3>
                 <div className={className}>
-                    <div className="admission-full"><span className="admission-label">داخلہ منظور کیا گیا / Admission approved?</span><div className="admission-choices"><label className="admission-choice"><input type="radio" name="admission-approved" checked={data.admission_approved === '1'} onChange={() => changeField('admission_approved', '1')} />ہاں / Yes</label><label className="admission-choice"><input type="radio" name="admission-approved" checked={data.admission_approved === '0'} onChange={() => changeField('admission_approved', '0')} />نہیں / No</label></div></div>
-                    <div><label className="mb-1 block text-xs font-medium">منظور شدہ کلاس / Approved class</label><select className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm" value={data.class_id} onChange={(e) => changeField('class_id', e.target.value)}><option value="">— Select / منتخب کریں —</option>{classes.map((c) => <option key={c.id} value={c.id} disabled={!c.is_active}>{c.name}{c.is_active ? '' : ' (Inactive)'}</option>)}</select><InputError message={errors.class_id} className="mt-1" /></div>
-                    <div><label className="mb-1 block text-xs font-medium">برانچ / Branch</label><select className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm" {...field('branch_id')}><option value="">Main / unassigned</option>{branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></div>
-                    <div><label className="mb-1 block text-xs font-medium">سیکشن / Section</label><select className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm" {...field('section_id')}><option value="">— Select / منتخب کریں —</option>{sections.filter((s) => s.class_id.toString() === data.class_id && (!s.branch_id || s.branch_id.toString() === data.branch_id)).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
-                    <div><label className="mb-1 block text-xs font-medium">مقرر کردہ استاد / Assigned teacher</label><select className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm" {...field('assigned_teacher_id')}><option value="">— Select / منتخب کریں —</option>{teachers.filter((t) => t.class_ids.includes(Number(data.class_id))).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></div>
-                    {selectedClass && <div className="sm:col-span-2"><span className="mb-1 block text-xs font-medium">مضامین / Subjects — {selectedClass.name}</span><div className="flex min-h-9 flex-wrap gap-2 rounded-md border border-input bg-subtle/40 px-3 py-2">{selectedClass.subjects.length ? selectedClass.subjects.map((subject) => <span key={subject.id} className="rounded-full bg-info-soft px-2.5 py-1 text-xs">{subject.name}</span>) : <span className="text-xs text-foreground-faint">No subjects assigned / مضامین مقرر نہیں</span>}</div></div>}
-                    <div><label className="mb-1 block text-xs font-medium">داخلہ نمبر / Admission number</label><Input readOnly value={admissionNumber || 'Will be generated on save'} /></div>
-                    <div><label className="mb-1 block text-xs font-medium">رول نمبر / Roll number</label><Input placeholder="Generated automatically" {...field('roll_number')} readOnly={rollNumberReadOnly} /><InputError message={errors.roll_number} className="mt-1" /></div>
-                    <div className="admission-full"><span className="admission-label">داخلہ کی حیثیت / Admission status</span><div className="admission-choices"><label className="admission-choice"><input type="radio" name="admission-status" checked={data.status === 'active'} onChange={() => changeField('status', 'active')} />منظور شدہ / Approved</label><label className="admission-choice"><input type="radio" name="admission-status" checked={data.status === 'pending_admission'} onChange={() => changeField('status', 'pending_admission')} />زیرِ غور / Under review</label><label className="admission-choice"><input type="radio" name="admission-status" checked={data.status === 'inactive'} onChange={() => changeField('status', 'inactive')} />مسترد / Rejected</label></div><InputError message={errors.status} className="mt-1" /></div>
-                    <div><label className="mb-1 block text-xs font-medium">تعلیمی سال / Academic year</label><Input readOnly value={selectedClass?.session ?? 'Select a class'} /></div>
-                    <div><label className="mb-1 block text-xs font-medium">ماہانہ فیس / Monthly fee</label><Input type="number" min="0" step="0.01" {...field('monthly_fee')} /></div>
-                    <div><label className="mb-1 block text-xs font-medium">منظوری دینے والے کے دستخط / Approved by (name)</label><Input {...field('admission_approved_by')} /></div>
-                    <div><span className="admission-label">مدرسہ کی مہر / Madrasa stamp</span><div className="admission-stamp">مہر / Stamp</div><label className="mt-1 flex items-center gap-2 text-xs"><input type="checkbox" checked={data.madrasa_stamp_present === '1'} onChange={(e) => changeField('madrasa_stamp_present', e.target.checked ? '1' : '0')} />مہر لگا دی گئی / Applied</label></div>
-                    <div><label className="mb-1 block text-xs font-medium">تعلیمی سیشن / Academic session</label><select className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm" disabled={Boolean(selectedClass?.academic_session_id)} {...field('academic_session_id')}><option value="">— Select session —</option>{academicSessions.map((session) => <option key={session.id} value={session.id}>{session.name}{session.is_current ? ' (Current)' : ''}</option>)}</select><InputError message={errors.academic_session_id} className="mt-1" /></div>
+                    <div className="admission-full"><span className="admission-label">{lang === 'ur' ? 'داخلہ منظور کیا گیا؟' : 'Admission approved?'}</span><div className="admission-choices"><label className="admission-choice"><input type="radio" name="admission-approved" checked={data.admission_approved === '1'} onChange={() => changeField('admission_approved', '1')} />{lang === 'ur' ? 'ہاں' : 'Yes'}</label><label className="admission-choice"><input type="radio" name="admission-approved" checked={data.admission_approved === '0'} onChange={() => changeField('admission_approved', '0')} />{lang === 'ur' ? 'نہیں' : 'No'}</label></div></div>
+                    <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'منظور شدہ کلاس' : 'Approved class'}</label><select className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm" value={data.class_id} onChange={(e) => changeField('class_id', e.target.value)}><option value="">— {lang === 'ur' ? 'منتخب کریں' : 'Select'} —</option>{classes.map((c) => <option key={c.id} value={c.id} disabled={!c.is_active}>{c.name}</option>)}</select><InputError message={errors.class_id} className="mt-1" /></div>
+                    <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'برانچ' : 'Branch'}</label><select className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm" {...field('branch_id')}><option value="">{lang === 'ur' ? 'مین / غیر مقرر' : 'Main / unassigned'}</option>{branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></div>
+                    <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'سیکشن' : 'Section'}</label><select className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm" {...field('section_id')}><option value="">— {lang === 'ur' ? 'منتخب کریں' : 'Select'} —</option>{sections.filter((s) => s.class_id.toString() === data.class_id && (!s.branch_id || s.branch_id.toString() === data.branch_id)).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
+                    <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'مقرر کردہ استاد' : 'Assigned teacher'}</label><select className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm" {...field('assigned_teacher_id')}><option value="">— {lang === 'ur' ? 'منتخب کریں' : 'Select'} —</option>{teachers.filter((t) => t.class_ids.includes(Number(data.class_id))).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></div>
+                    {selectedClass && <div className="sm:col-span-2"><span className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'مضامین' : 'Subjects'} — {selectedClass.name}</span><div className="flex min-h-9 flex-wrap gap-2 rounded-md border border-input bg-subtle/40 px-3 py-2">{selectedClass.subjects.length ? selectedClass.subjects.map((subject) => <span key={subject.id} className="rounded-full bg-info-soft px-2.5 py-1 text-xs">{subject.name}</span>) : <span className="text-xs text-foreground-faint">{lang === 'ur' ? 'مضامین مقرر نہیں' : 'No subjects assigned'}</span>}</div></div>}
+                    <div><label className="mb-1 block text-xs font-medium">{copy.admissionNumber}</label><Input readOnly value={admissionNumber || (lang === 'ur' ? 'محفوظ کرنے پر بنے گا' : 'Generated on save')} /></div>
+                    <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'رول نمبر' : 'Roll number'}</label><Input placeholder={lang === 'ur' ? 'خودکار' : 'Generated automatically'} {...field('roll_number')} readOnly={rollNumberReadOnly} /><InputError message={errors.roll_number} className="mt-1" /></div>
+                    <div className="admission-full"><span className="admission-label">{lang === 'ur' ? 'داخلہ کی حیثیت' : 'Admission status'}</span><div className="admission-choices"><label className="admission-choice"><input type="radio" name="admission-status" checked={data.status === 'active'} onChange={() => changeField('status', 'active')} />{lang === 'ur' ? 'منظور شدہ' : 'Approved'}</label><label className="admission-choice"><input type="radio" name="admission-status" checked={data.status === 'pending_admission'} onChange={() => changeField('status', 'pending_admission')} />{lang === 'ur' ? 'زیرِ غور' : 'Under review'}</label><label className="admission-choice"><input type="radio" name="admission-status" checked={data.status === 'inactive'} onChange={() => changeField('status', 'inactive')} />{lang === 'ur' ? 'مسترد' : 'Rejected'}</label></div><InputError message={errors.status} className="mt-1" /></div>
+                    <div><label className="mb-1 block text-xs font-medium">{copy.academicYear}</label><Input readOnly value={selectedClass?.session ?? (lang === 'ur' ? 'کلاس منتخب کریں' : 'Select a class')} /></div>
+                    <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'ماہانہ فیس' : 'Monthly fee'}</label><Input type="number" min="0" step="0.01" {...field('monthly_fee')} /></div>
+                    <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'منظوری دینے والے کا نام' : 'Approved by (name)'}</label><Input {...field('admission_approved_by')} /></div>
+                    <div><span className="admission-label">{lang === 'ur' ? 'مدرسہ کی مہر' : 'Madrasa stamp'}</span><div className="admission-stamp">{lang === 'ur' ? 'مہر' : 'Stamp'}</div><label className="mt-1 flex items-center gap-2 text-xs"><input type="checkbox" checked={data.madrasa_stamp_present === '1'} onChange={(e) => changeField('madrasa_stamp_present', e.target.checked ? '1' : '0')} />{lang === 'ur' ? 'مہر لگا دی گئی' : 'Stamp applied'}</label></div>
+                    <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'تعلیمی سیشن' : 'Academic session'}</label><select className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm" disabled={Boolean(selectedClass?.academic_session_id)} {...field('academic_session_id')}><option value="">— {lang === 'ur' ? 'سیشن منتخب کریں' : 'Select session'} —</option>{academicSessions.map((session) => <option key={session.id} value={session.id}>{session.name}{session.is_current ? (lang === 'ur' ? ' (موجودہ)' : ' (Current)') : ''}</option>)}</select><InputError message={errors.academic_session_id} className="mt-1" /></div>
                 </div>
             </section>
         </div>
@@ -757,6 +861,26 @@ export default function Students({
 }: Props) {
     const { url } = usePage();
     const admissionMode = new URL(url, typeof window === 'undefined' ? 'http://localhost' : window.location.origin).pathname === '/admin/admission';
+    const [admissionLang, setAdmissionLang] = useState<AdmissionLang>(() =>
+        typeof window !== 'undefined' && localStorage.getItem('lang') === 'ur' ? 'ur' : 'en',
+    );
+    useEffect(() => {
+        const syncLanguage = (event: Event) => {
+            const language = (event as CustomEvent<AdmissionLang>).detail;
+            if (language === 'en' || language === 'ur') setAdmissionLang(language);
+        };
+        const syncStorage = (event: StorageEvent) => {
+            if (event.key === 'lang' && (event.newValue === 'en' || event.newValue === 'ur')) {
+                setAdmissionLang(event.newValue);
+            }
+        };
+        window.addEventListener('workspace-language', syncLanguage);
+        window.addEventListener('storage', syncStorage);
+        return () => {
+            window.removeEventListener('workspace-language', syncLanguage);
+            window.removeEventListener('storage', syncStorage);
+        };
+    }, []);
     const { state: sidebarState } = useSidebar();
     const isMobile = useIsMobile();
     // Dialog content is portaled to document.body, outside the sidebar CSS variable scope.
@@ -1284,11 +1408,11 @@ export default function Students({
                                 transform: 'none',
                             } : undefined}>
                             {!admissionMode && <DialogHeader className="shrink-0 flex-row items-center gap-3 space-y-0 border-b border-border px-4 py-4 pr-12 text-left sm:px-6"><span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand-ink"><UserPlus className="size-5" aria-hidden="true" /></span><div className="space-y-1"><DialogTitle className="text-foreground">{admissionStudent ? 'Edit Student Admission' : 'Add New Student'}</DialogTitle><DialogDescription>Enter the student&apos;s details and class placement.</DialogDescription></div></DialogHeader>}
-                            <form className={admissionMode ? 'admission-form' : 'flex min-h-0 flex-1 flex-col overflow-hidden'} onSubmit={submitAdd} noValidate={admissionMode}>
+                            <form lang={admissionLang} dir={admissionLang === 'ur' ? 'rtl' : 'ltr'} className={admissionMode ? 'admission-form' : 'flex min-h-0 flex-1 flex-col overflow-hidden'} onSubmit={submitAdd} noValidate={admissionMode}>
                                 <div className={admissionMode ? 'admission-sheet' : 'min-h-0 flex-1 overflow-y-auto overscroll-contain'}>
-                                    {admissionMode && <div className="sr-only"><DialogTitle>طالب علم کا داخلہ فارم / Student Admission Form</DialogTitle><DialogDescription>Urdu and English student admission details</DialogDescription></div>}
-                                    {admissionMode && <header className="admission-hero"><img src="/madrasa-logo.png" alt="مدرسہ دارِ ارقم کا نشان" className="admission-logo" /><p className="admission-bismillah">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</p><h1>مدرسہ دارِ ارقم</h1><h2>طالب علم کا داخلہ فارم <small>Student Admission Form</small></h2></header>}
-                                    {admissionMode && <div className="admission-meta"><div><label>تعلیمی سال / Academic year</label><Input readOnly value={classes.find((item) => String(item.id) === addData.class_id)?.session ?? 'Approved class select ہونے پر دکھایا جائے گا'} /></div><div><label>داخلہ نمبر / Admission number</label><Input readOnly dir="ltr" value={admissionStudent?.admission_number ?? 'Save کرنے پر خودکار بنے گا'} /></div><div><label>داخلہ کی تاریخ / Admission date</label><Input required type="date" value={addData.admission_date} onChange={(event) => handleAddField('admission_date', event.target.value)} /><InputError message={addErrors.admission_date} /></div></div>}
+                                    {admissionMode && <div className="sr-only"><DialogTitle>{admissionCopy[admissionLang].title}</DialogTitle><DialogDescription>{admissionCopy[admissionLang].title}</DialogDescription></div>}
+                                    {admissionMode && <header className="admission-hero"><img src="/madrasa-logo.png" alt={admissionCopy[admissionLang].madrasa} className="admission-logo" /><p className="admission-bismillah">{admissionCopy[admissionLang].bismillah}</p><h1>{admissionCopy[admissionLang].madrasa}</h1><h2>{admissionCopy[admissionLang].title}</h2></header>}
+                                    {admissionMode && <div className="admission-meta"><div><label>{admissionCopy[admissionLang].academicYear}</label><Input readOnly value={classes.find((item) => String(item.id) === addData.class_id)?.session ?? (admissionLang === 'ur' ? 'منظور شدہ کلاس منتخب ہونے پر دکھایا جائے گا' : 'Select an approved class')} /></div><div><label>{admissionCopy[admissionLang].admissionNumber}</label><Input readOnly dir="ltr" value={admissionStudent?.admission_number ?? (admissionLang === 'ur' ? 'محفوظ کرنے پر خودکار بنے گا' : 'Generated when saved')} /></div><div><label>{admissionCopy[admissionLang].admissionDate}</label><Input required type="date" value={addData.admission_date} onChange={(event) => handleAddField('admission_date', event.target.value)} /><InputError message={addErrors.admission_date} /></div></div>}
                                     <div className={admissionMode ? 'admission-body' : 'space-y-5 px-4 py-4 sm:px-6 sm:py-5'}>
                                         {admissionMode ? (
                                             <StudentFormFields
@@ -1305,6 +1429,7 @@ export default function Students({
                                                 onPhotoSelect={setAddPhoto}
                                                 admissionNumber={admissionStudent?.admission_number}
                                                 className="admission-grid"
+                                                lang={admissionLang}
                                             />
                                         ) : (
                                             <QuickStudentFormFields
@@ -1317,7 +1442,7 @@ export default function Students({
                                                 onChange={handleAddField}
                                             />
                                         )}
-                                        {admissionMode && <><div className="admission-actions"><button type="button" className="admission-print" onClick={() => window.print()}>🖨 فارم پرنٹ کریں / Print form</button><button type="button" onClick={resetAdmissionForm}>↺ فارم صاف کریں / Reset form</button></div><p className="admission-footer">مدرسہ دارِ ارقم · رَّبِّ زِدْنِي عِلْمًا</p></>}
+                                        {admissionMode && <><div className="admission-actions"><button type="button" className="admission-print" onClick={() => window.print()}>🖨 {admissionCopy[admissionLang].print}</button><button type="button" onClick={resetAdmissionForm}>↺ {admissionCopy[admissionLang].reset}</button></div><p className="admission-footer">{admissionCopy[admissionLang].madrasa} · رَّبِّ زِدْنِي عِلْمًا</p></>}
                                         {!admissionMode && <section className="rounded-xl border border-border bg-muted/40 p-4 sm:p-5">
                                             <div>
                                                 <h3 className="font-semibold text-foreground">Portal access</h3>
@@ -1336,10 +1461,10 @@ export default function Students({
                                     </div>
                                 </div>
                                 {admissionMode && <section className="admission-portal-login">
-                                    <h3 className="font-semibold">پورٹل لاگ اِن / Portal logins</h3>
+                                    <h3 className="font-semibold">{admissionCopy[admissionLang].portalTitle}</h3>
                                     <div className="mt-3 space-y-3 text-sm">
-                                        <label className="flex items-start gap-3"><input type="checkbox" className="mt-1" checked={addData.create_student_account === '1'} onChange={(e) => handleAddField('create_student_account', e.target.checked ? '1' : '0')} /><span><span className="block font-medium">Student portal login</span><span className="text-xs text-foreground-tertiary">Student ko email aur temporary password send honge.</span></span></label>
-                                        {addData.create_student_account === '1' && <div><label className="mb-1 block text-xs font-medium">Student email <span className="text-red-500">*</span></label><Input type="email" required readOnly={Boolean(admissionStudent)} value={addData.email} onChange={(e) => handleAddField('email', e.target.value)} /><InputError message={addErrors.email} className="mt-1" /></div>}
+                                        <label className="flex items-start gap-3"><input type="checkbox" className="mt-1" checked={addData.create_student_account === '1'} onChange={(e) => handleAddField('create_student_account', e.target.checked ? '1' : '0')} /><span><span className="block font-medium">{admissionCopy[admissionLang].studentPortal}</span><span className="text-xs text-foreground-tertiary">{admissionCopy[admissionLang].studentPortalHelp}</span></span></label>
+                                        {addData.create_student_account === '1' && <div><label className="mb-1 block text-xs font-medium">{admissionCopy[admissionLang].studentEmail} <span className="text-red-500">*</span></label><Input type="email" required readOnly={Boolean(admissionStudent)} value={addData.email} onChange={(e) => handleAddField('email', e.target.value)} /><InputError message={addErrors.email} className="mt-1" /></div>}
                                     </div>
                                 </section>}
                                 <DialogFooter className={admissionMode ? 'admission-form-footer gap-2 border-t border-border bg-muted px-6 py-4 sm:gap-2' : 'shrink-0 gap-2 border-t border-border bg-muted px-4 py-3 sm:flex-row sm:px-6 sm:py-4'}>
@@ -1350,7 +1475,7 @@ export default function Students({
                                         disabled={addProcessing}
                                         className={admissionMode ? undefined : 'w-full sm:w-auto'}
                                     >
-                                        Cancel
+                                        {admissionCopy[admissionLang].cancel}
                                     </Button>
                                     <Button
                                         type="submit"
@@ -1368,7 +1493,11 @@ export default function Students({
                                                 aria-hidden="true"
                                             />
                                         )}
-                                        {addProcessing ? 'محفوظ ہو رہا ہے… / Saving…' : admissionMode ? 'داخلہ محفوظ کریں / Save admission' : admissionStudent ? 'Save Changes' : 'Save Student'}
+                                        {addProcessing
+                                            ? (admissionLang === 'ur' ? 'محفوظ ہو رہا ہے…' : 'Saving…')
+                                            : admissionMode
+                                                ? admissionCopy[admissionLang].save
+                                                : admissionStudent ? 'Save Changes' : 'Save Student'}
                                     </Button>
                                 </DialogFooter>
                             </form>
@@ -1776,6 +1905,7 @@ export default function Students({
                                                                             onChange={
                                                                                 handleEditField
                                                                             }
+                                                                            lang={admissionLang}
                                                                         />
                                                                         <div className="mt-4 flex gap-3">
                                                                             <Button

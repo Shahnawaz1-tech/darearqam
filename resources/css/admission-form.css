@@ -15,6 +15,12 @@
     line-height: 2.15;
 }
 
+.admission-form[dir='ltr'] {
+    direction: ltr;
+    font-family: 'Inter', system-ui, sans-serif;
+    line-height: 1.55;
+}
+
 .admission-sheet {
     width: 100%;
     max-width: none;

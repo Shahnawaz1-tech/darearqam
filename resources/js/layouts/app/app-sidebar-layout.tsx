@@ -85,6 +85,7 @@ function LayoutFrame({ children }: { children: React.ReactNode }) {
         const next = workspaceLang === 'en' ? 'ur' : 'en';
         setWorkspaceLang(next);
         localStorage.setItem('lang', next);
+        window.dispatchEvent(new CustomEvent('workspace-language', { detail: next }));
     }
 
     useEffect(() => {
