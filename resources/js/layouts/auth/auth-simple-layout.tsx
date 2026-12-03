@@ -1,7 +1,6 @@
 import { Link } from '@inertiajs/react';
-import AppLogoIcon from '@/components/app-logo-icon';
-import { home } from '@/routes';
 import type { AuthLayoutProps } from '@/types';
+import { home } from '@/routes';
 import { LanguageSwitcher } from '@/components/language-switcher';
 
 export default function AuthSimpleLayout({
@@ -11,67 +10,152 @@ export default function AuthSimpleLayout({
     wide = false,
 }: AuthLayoutProps) {
     return (
-        <div className="relative flex min-h-svh items-center justify-center bg-[#f8f6e9] px-4 py-8 sm:px-6 dark:bg-zinc-950">
-            <div className="absolute end-4 top-4">
+        <div
+            className="relative flex min-h-svh items-center justify-center overflow-x-hidden px-4 py-8"
+            style={{
+                background:
+                    'radial-gradient(900px 500px at 50% -10%, #0d4a37, transparent 70%), #06231b',
+            }}
+        >
+            {/* Geometric SVG background pattern */}
+            <svg
+                aria-hidden="true"
+                className="pointer-events-none fixed inset-0 h-full w-full opacity-55"
+                xmlns="http://www.w3.org/2000/svg"
+            >
+                <defs>
+                    <pattern
+                        id="auth-pattern"
+                        width="80"
+                        height="80"
+                        patternUnits="userSpaceOnUse"
+                    >
+                        <g
+                            fill="none"
+                            stroke="#c9993a"
+                            strokeOpacity="0.16"
+                            strokeWidth="1.2"
+                        >
+                            <rect x="18" y="18" width="44" height="44" />
+                            <rect
+                                x="18"
+                                y="18"
+                                width="44"
+                                height="44"
+                                transform="rotate(45 40 40)"
+                            />
+                            <circle cx="40" cy="40" r="7" />
+                        </g>
+                    </pattern>
+                </defs>
+                <rect width="100%" height="100%" fill="url(#auth-pattern)" />
+            </svg>
+
+            <div className="absolute end-4 top-4 z-10">
                 <LanguageSwitcher />
             </div>
+
+            {/* Arch card */}
             <div
-                className={`w-full ${wide ? 'max-w-[430px]' : 'max-w-[370px]'} overflow-hidden rounded-[26px] border border-[#e7e4d8] bg-white shadow-[0_24px_70px_rgba(33,70,53,0.14)] dark:border-zinc-800 dark:bg-zinc-900`}
+                className={`relative z-10 w-full ${wide ? 'max-w-[430px]' : 'max-w-[400px]'}`}
+                style={{
+                    background: '#f5f9f6',
+                    borderRadius: '200px 200px 24px 24px',
+                    padding: wide ? '56px 36px 30px' : '56px 36px 30px',
+                    boxShadow:
+                        '0 0 0 2px #c9993a, 0 0 0 9px #06231b, 0 0 0 10.5px color-mix(in srgb, #c9993a 60%, transparent), 0 40px 80px -20px rgba(0,0,0,.6)',
+                }}
             >
-                <header
-                    className={`relative flex items-center justify-center overflow-hidden bg-[#176d4f] px-6 text-white ${wide ? 'h-[178px]' : 'h-40'}`}
-                >
-                    <div
-                        aria-hidden="true"
-                        className="absolute inset-0"
-                        style={{
-                            backgroundImage:
-                                'linear-gradient(135deg, rgba(255,255,255,.07) 25%, transparent 25%), linear-gradient(225deg, rgba(255,255,255,.07) 25%, transparent 25%), linear-gradient(45deg, rgba(255,255,255,.07) 25%, transparent 25%), linear-gradient(315deg, rgba(255,255,255,.07) 25%, #176d4f 25%)',
-                            backgroundPosition: '10px 0, 10px 0, 0 0, 0 0',
-                            backgroundSize: '20px 20px',
-                        }}
-                    />
+                {/* Crest + Arabic header */}
+                <div className="mb-6 text-center">
                     <Link
                         href={home()}
                         aria-label="Dar-e-Arqam Gurguri home"
-                        className="relative z-10 flex flex-col items-center gap-1"
+                        className="inline-flex flex-col items-center gap-1 no-underline"
                     >
-                        <span className="mb-1 flex size-16 items-center justify-center overflow-hidden rounded-2xl bg-[#f7f4e8] p-1 shadow-md ring-1 ring-white/40">
-                            <AppLogoIcon className="size-full object-contain" />
-                        </span>
-                        <span className="text-xl font-bold tracking-[0.12em]">
-                            DAR-E-ARQAM
-                        </span>
-                        <span className="text-[10px] font-semibold tracking-[0.3em] text-white/90">
-                            GURGURI
-                        </span>
+                        <div
+                            className="mb-1 grid place-items-center rounded-full"
+                            style={{
+                                width: 60,
+                                height: 60,
+                                background:
+                                    'radial-gradient(circle at 30% 25%, #f0d589, #c9993a)',
+                            }}
+                        >
+                            <svg viewBox="0 0 40 40" width="32" height="32">
+                                <path
+                                    fill="#06231b"
+                                    d="M20 3l4.2 8.3 9.3-1.2-1.2 9.3L40 20l-7.7.9 1.2 9.3-9.3-1.2L20 37l-4.2-7.9-9.3 1.2 1.2-9.3L0 20l7.7-.9-1.2-9.3 9.3 1.2z"
+                                />
+                                <circle cx="20" cy="20" r="6" fill="#f0d589" />
+                            </svg>
+                        </div>
+                        <div
+                            lang="ar"
+                            dir="rtl"
+                            style={{
+                                fontFamily: 'Amiri, "Noto Naskh Arabic", serif',
+                                fontSize: 42,
+                                lineHeight: 1.3,
+                                color: '#0f6b4b',
+                            }}
+                        >
+                            دار الأرقم
+                        </div>
+                        <div
+                            style={{
+                                fontSize: 13,
+                                fontWeight: 600,
+                                color: '#5f7468',
+                                letterSpacing: '0.04em',
+                            }}
+                        >
+                            Madrasa Dar-e-Arqam, Gurguri
+                        </div>
                     </Link>
-                    <div
-                        aria-hidden="true"
-                        className="absolute -bottom-5 left-[-10%] h-10 w-[120%] rounded-[50%] bg-white dark:bg-zinc-900"
-                    />
-                </header>
+                </div>
 
-                <main className={`px-6 pb-5 sm:px-7 ${wide ? 'pt-3' : 'pt-2'}`}>
-                    <div
-                        className={`text-center ${wide ? 'mb-6 space-y-2' : 'mb-3 space-y-1'}`}
-                    >
-                        <h1 className="text-2xl font-semibold tracking-tight text-[#252a27] dark:text-white">
-                            {title}
-                        </h1>
-                        <p className="text-sm text-[#747b76] dark:text-zinc-400">
-                            {description}
-                        </p>
-                    </div>
-                    {children}
-                </main>
-
-                <footer
-                    className={`border-t border-[#eeece3] bg-[#fbfaf4] px-4 text-center text-xs text-[#737a75] dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400 ${wide ? 'py-[15px]' : 'py-3'}`}
+                <h1
+                    className="text-center font-bold"
+                    style={{ fontSize: 22, margin: '0 0 4px', color: '#12241c' }}
                 >
-                    Madrasa Dar-e-Arqam · {new Date().getFullYear()}
-                </footer>
+                    {title}
+                </h1>
+                <p
+                    className="text-center"
+                    style={{ fontSize: 14, color: '#5f7468', margin: '0 0 24px' }}
+                >
+                    {description}
+                </p>
+
+                {children}
+
+                <p
+                    className="mt-4 border-t pt-3 text-center"
+                    style={{
+                        fontSize: 12,
+                        color: '#5f7468',
+                        borderColor: '#c9d6ce',
+                    }}
+                >
+                    © {new Date().getFullYear()} Madrasa Dar-e-Arqam
+                </p>
             </div>
+
+            {/* Google Fonts for Amiri */}
+            <link
+                rel="preconnect"
+                href="https://fonts.googleapis.com"
+            />
+            <link
+                rel="preconnect"
+                href="https://fonts.gstatic.com"
+                crossOrigin=""
+            />
+            <link
+                href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&display=swap"
+                rel="stylesheet"
+            />
         </div>
     );
 }
