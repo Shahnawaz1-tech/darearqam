@@ -232,6 +232,24 @@ function generateRollNumber(): string {
     return `R-${String(value[0] % 100_000_000).padStart(8, '0')}`;
 }
 
+function formatDigits(value: string, pattern: number[]): string {
+    const digits = value.replace(/\D/g, '');
+    let offset = 0;
+    return pattern.map((length) => {
+        const part = digits.slice(offset, offset + length);
+        offset += length;
+        return part;
+    }).filter(Boolean).join('-');
+}
+
+function maskPhone(value: string): string {
+    const digits = value.replace(/\D/g, '').slice(0, 12);
+    if (digits.startsWith('92')) {
+        return `+${digits.slice(0, 2)}${digits.length > 2 ? '-' : ''}${digits.slice(2, 5)}${digits.length > 5 ? '-' : ''}${digits.slice(5)}`;
+    }
+    return digits.length <= 4 ? digits : `${digits.slice(0, 4)}-${digits.slice(4, 11)}`;
+}
+
 const emptyForm: StudentFormData = {
     name: '',
     father_name: '',
@@ -595,7 +613,26 @@ function StudentFormFields({
         value: data[key],
         onChange: (
             e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
-        ) => changeField(key, e.target.value),
+        ) => {
+            if (['phone', 'guardian_phone', 'guardian_whatsapp', 'emergency_contact'].includes(key)) {
+                changeField(key, maskPhone(e.target.value));
+                return;
+            }
+            if (key === 'b_form' || key === 'guardian_cnic') {
+                changeField(key, formatDigits(e.target.value, [5, 7, 1]));
+                return;
+            }
+            changeField(key, e.target.value);
+        },
+        ...( ['phone', 'guardian_phone', 'guardian_whatsapp', 'emergency_contact'].includes(key)
+            ? { inputMode: 'tel', maxLength: 13, pattern: '(?:\\+92|0)3\\d{2}-?\\d{7}' }
+            : {}),
+        ...(key === 'b_form' || key === 'guardian_cnic'
+            ? { inputMode: 'numeric', maxLength: 15, pattern: '\\d{5}-\\d{7}-\\d' }
+            : {}),
+        ...(key === 'guardian_email' || key === 'email'
+            ? { maxLength: key === 'guardian_email' ? 150 : 150 }
+            : {}),
     });
     const [photoPreview, setPhotoPreview] = useState<string | null>(null);
     useEffect(() => {
@@ -1287,7 +1324,7 @@ export default function Students({
                                                 <p className="text-sm text-muted-foreground">Optional sign-in accounts for the student and parent.</p>
                                             </div>
                                             <div className="mt-3 space-y-4 text-sm">
-                                                <label className="flex items-start gap-3"><input type="checkbox" className="mt-1" checked={addData.create_student_account === '1'} onChange={(e) => handleAddField('create_student_account', e.target.checked ? '1' : '0')} /><span><span className="block font-medium">Create student portal login</span><span className="text-xs text-foreground-tertiary">A secure password setup link will be sent to the student&apos;s email.</span></span></label>
+                                                <label className="flex items-start gap-3"><input type="checkbox" className="mt-1" checked={addData.create_student_account === '1'} onChange={(e) => handleAddField('create_student_account', e.target.checked ? '1' : '0')} /><span><span className="block font-medium">Create student portal login</span><span className="text-xs text-foreground-tertiary">The student&apos;s email and temporary password will be sent by email.</span></span></label>
                                                 {addData.create_student_account === '1' && <div><label className="mb-1.5 block text-sm font-medium">Student email <span className="text-destructive">*</span></label><Input type="email" required readOnly={Boolean(admissionStudent)} value={addData.email} onChange={(e) => handleAddField('email', e.target.value)} /><InputError message={addErrors.email} className="mt-1" /></div>}
                                                 <div className="space-y-3">
                                                     <label className="flex items-start gap-3"><input type="checkbox" className="mt-1" checked={addData.create_parent_account === '1'} onChange={(e) => handleAddField('create_parent_account', e.target.checked ? '1' : '0')} /><span><span className="block font-medium">Create parent login</span><span className="text-xs text-foreground-tertiary">A unique guardian email is required. Existing parent accounts can be linked.</span></span></label>
@@ -1301,10 +1338,8 @@ export default function Students({
                                 {admissionMode && <section className="admission-portal-login">
                                     <h3 className="font-semibold">پورٹل لاگ اِن / Portal logins</h3>
                                     <div className="mt-3 space-y-3 text-sm">
-                                        <label className="flex items-start gap-3"><input type="checkbox" className="mt-1" checked={addData.create_student_account === '1'} onChange={(e) => handleAddField('create_student_account', e.target.checked ? '1' : '0')} /><span><span className="block font-medium">Create student portal login</span><span className="text-xs text-foreground-tertiary">A secure password setup link will be sent to the student&apos;s email.</span></span></label>
+                                        <label className="flex items-start gap-3"><input type="checkbox" className="mt-1" checked={addData.create_student_account === '1'} onChange={(e) => handleAddField('create_student_account', e.target.checked ? '1' : '0')} /><span><span className="block font-medium">Student portal login</span><span className="text-xs text-foreground-tertiary">Student ko email aur temporary password send honge.</span></span></label>
                                         {addData.create_student_account === '1' && <div><label className="mb-1 block text-xs font-medium">Student email <span className="text-red-500">*</span></label><Input type="email" required readOnly={Boolean(admissionStudent)} value={addData.email} onChange={(e) => handleAddField('email', e.target.value)} /><InputError message={addErrors.email} className="mt-1" /></div>}
-                                        <label className="flex items-start gap-3"><input type="checkbox" className="mt-1" checked={addData.create_parent_account === '1'} onChange={(e) => handleAddField('create_parent_account', e.target.checked ? '1' : '0')} /><span><span className="block font-medium">Create parent login</span><span className="text-xs text-foreground-tertiary">Requires a unique guardian email. Existing parent logins are linked.</span></span></label>
-                                        <InputError message={addErrors.create_parent_account} />
                                     </div>
                                 </section>}
                                 <DialogFooter className={admissionMode ? 'admission-form-footer gap-2 border-t border-border bg-muted px-6 py-4 sm:gap-2' : 'shrink-0 gap-2 border-t border-border bg-muted px-4 py-3 sm:flex-row sm:px-6 sm:py-4'}>
@@ -1343,11 +1378,11 @@ export default function Students({
 
                 <Dialog open={credentialFlash !== null} onOpenChange={(open) => !open && setCredentialFlash(null)}>
                     <DialogContent className="rounded-2xl border-border bg-card sm:max-w-lg">
-                        <DialogHeader><DialogTitle>Portal setup email</DialogTitle><DialogDescription>The account holder can create a password using the secure link sent by email.</DialogDescription></DialogHeader>
+                        <DialogHeader><DialogTitle>Portal credentials email</DialogTitle><DialogDescription>The account holder receives the email address and temporary password.</DialogDescription></DialogHeader>
                         <div className="space-y-3">
                             <p className="text-sm">Admission completed for <strong>{credentialFlash?.student}</strong>.</p>
-                            {credentialFlash?.emails.map((email) => <div key={email} className="rounded-lg border border-border p-4 text-sm"><p className="font-semibold">Portal setup email sent</p><p className="mt-2">A secure password setup link was sent to <code>{email}</code>. The student can use that email to sign in after setting a password.</p></div>)}
-                            {credentialFlash?.failed.map((email) => <div key={email} className="rounded-lg border border-amber-300 p-4 text-sm"><p className="font-semibold">Email not sent</p><p className="mt-2">We could not send the password setup link to <code>{email}</code>. Check the mail settings, then use Forgot password to retry.</p></div>)}
+                            {credentialFlash?.emails.map((email) => <div key={email} className="rounded-lg border border-border p-4 text-sm"><p className="font-semibold">Portal credentials email sent</p><p className="mt-2">The email address and temporary password were sent to <code>{email}</code>. The account holder must change the password after first login.</p></div>)}
+                            {credentialFlash?.failed.map((email) => <div key={email} className="rounded-lg border border-amber-300 p-4 text-sm"><p className="font-semibold">Email not sent</p><p className="mt-2">We could not send the portal credentials to <code>{email}</code>. Check SMTP mail settings and resend or use account reset.</p></div>)}
                         </div>
                         <DialogFooter><Button type="button" onClick={() => setCredentialFlash(null)}>Done</Button></DialogFooter>
                     </DialogContent>

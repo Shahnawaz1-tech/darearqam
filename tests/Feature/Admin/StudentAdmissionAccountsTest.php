@@ -5,8 +5,10 @@ use App\Models\StudentGuardian;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Tenancy\TenantContext;
+use App\Mail\AdmissionPortalCredentials;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Inertia\Testing\AssertableInertia as Assert;
 
 function admissionPortalTenant(User $admin): Tenant
@@ -25,6 +27,7 @@ function portalAdmissionPayload(array $overrides = []): array
             'father_name' => 'Parent Name',
             'gender' => 'female',
             'status' => 'active',
+            'email' => 'amina.student@example.test',
             'guardian_name' => 'Parent Name',
             'guardian_relationship' => 'Father',
             'guardian_email' => 'parent@example.test',
@@ -35,6 +38,7 @@ function portalAdmissionPayload(array $overrides = []): array
 test('admission can atomically create student and parent logins with linked guardian records', function () {
     $admin = User::factory()->create();
     $tenant = admissionPortalTenant($admin);
+    Mail::fake();
 
     $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])->post(route('admin.students.store'), portalAdmissionPayload([
         'create_student_account' => '1',
@@ -53,6 +57,8 @@ test('admission can atomically create student and parent logins with linked guar
         ->and($student->guardians()->where('user_id', $parent->id)->exists())->toBeTrue()
         ->and($tenant->users()->whereKey($student->user_id)->firstOrFail()->pivot->role)->toBe(Tenant::ROLE_STUDENT)
         ->and($tenant->users()->whereKey($parent->id)->firstOrFail()->pivot->role)->toBe(Tenant::ROLE_PARENT);
+
+    Mail::assertSent(AdmissionPortalCredentials::class, 1);
 });
 
 test('existing parent account can be linked to more than one child without duplication', function () {

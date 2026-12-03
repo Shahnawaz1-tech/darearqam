@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Actions\Students\GenerateAdmissionNumber;
+use App\Mail\AdmissionPortalCredentials;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreStudentRequest;
 use App\Http\Requests\Admin\UpdateStudentRequest;
@@ -29,6 +30,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -453,7 +455,6 @@ class StudentController extends Controller
                             'must_change_password' => true,
                         ])->save();
                         $tenant->users()->attach($parentUser->id, ['role' => Tenant::ROLE_PARENT]);
-                        $accountsToNotify[] = $guardianEmail;
                     }
                 }
 
@@ -493,7 +494,11 @@ class StudentController extends Controller
                     ])->save();
                     $tenant->users()->attach($studentUser->id, ['role' => Tenant::ROLE_STUDENT]);
                     $student->update(['user_id' => $studentUser->id]);
-                    $accountsToNotify[] = $username;
+                    $accountsToNotify[$username] = [
+                        'password' => $plainPassword,
+                        'role' => 'student',
+                        'name' => $studentUser->name,
+                    ];
                 }
 
                 StudentActivityLog::create([
@@ -514,15 +519,17 @@ class StudentController extends Controller
         $sentTo = [];
         $failedTo = [];
         if (config('mail.default') === 'log') {
-            $failedTo = array_values(array_unique($accountsToNotify));
+            $failedTo = array_keys($accountsToNotify);
         } else {
-            foreach (array_unique($accountsToNotify) as $accountEmail) {
+            foreach ($accountsToNotify as $accountEmail => $credentials) {
                 try {
-                    if (Password::sendResetLink(['email' => $accountEmail]) === Password::RESET_LINK_SENT) {
-                        $sentTo[] = $accountEmail;
-                    } else {
-                        $failedTo[] = $accountEmail;
-                    }
+                    Mail::to($accountEmail)->send(new AdmissionPortalCredentials(
+                        $credentials['name'],
+                        $accountEmail,
+                        $credentials['password'],
+                        $credentials['role'],
+                    ));
+                    $sentTo[] = $accountEmail;
                 } catch (Throwable) {
                     $failedTo[] = $accountEmail;
                 }
