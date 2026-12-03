@@ -299,16 +299,7 @@ export default function AdminDashboard({
                             </p>
                         </div>
 
-                        {/* Add Student CTA */}
-                        <div className="shrink-0 flex flex-col items-center gap-1 ml-4">
-                            <Link
-                                href="/admin/students?action=create"
-                                className="inline-flex items-center gap-2 rounded-xl bg-[#F4B400] px-5 py-3 text-sm font-black text-slate-900 shadow-lg shadow-amber-400/40 transition-all hover:bg-amber-400 hover:-translate-y-0.5"
-                            >
-                                <Plus className="size-4 stroke-[2.5]" />
-                                {t('app.addStudent')}
-                            </Link>
-                        </div>
+
                     </div>
                 </div>
 
