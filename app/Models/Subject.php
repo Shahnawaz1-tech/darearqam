@@ -55,6 +55,12 @@ class Subject extends Model
             ->withTimestamps();
     }
 
+    public function students(): BelongsToMany
+    {
+        return $this->belongsToMany(Student::class, 'student_subject', 'subject_id', 'student_id')
+            ->withTimestamps();
+    }
+
     public function teachers(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'teacher_subject', 'subject_id', 'teacher_id')

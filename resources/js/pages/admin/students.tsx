@@ -200,6 +200,11 @@ interface StudentFormData {
     guardian_occupation: string;
     create_student_account: string;
     create_parent_account: string;
+    subject_ids: string[];
+    previous_session: string;
+    previous_registration_number: string;
+    date_of_leaving: string;
+    leaving_reason: string;
 }
 
 interface FormErrors {
@@ -467,6 +472,11 @@ const emptyForm: StudentFormData = {
     guardian_occupation: '',
     create_student_account: '0',
     create_parent_account: '',
+    subject_ids: [],
+    previous_session: '',
+    previous_registration_number: '',
+    date_of_leaving: '',
+    leaving_reason: '',
 };
 
 /** Rotating accent per class card. Theme tokens only, so both modes stay readable. */
@@ -545,7 +555,7 @@ function QuickStudentFormFields({
     branches: BranchOption[];
     sections: SectionOption[];
     teachers: TeacherOption[];
-    onChange: (key: keyof StudentFormData, value: string) => void;
+    onChange: (key: keyof StudentFormData, value: string | string[]) => void;
 }) {
     const selectedClass = classes.find((item) => String(item.id) === data.class_id);
     const eligibleSections = sections.filter(
@@ -755,7 +765,7 @@ function StudentFormFields({
     branches: BranchOption[];
     sections: SectionOption[];
     teachers: TeacherOption[];
-    onChange: (key: keyof StudentFormData, value: string) => void;
+    onChange: (key: keyof StudentFormData, value: string | string[]) => void;
     rollNumberReadOnly?: boolean;
     photoFile?: File | null;
     onPhotoSelect?: (file: File | null) => void;
@@ -765,7 +775,7 @@ function StudentFormFields({
 }) {
     const selectedClass = classes.find((item) => String(item.id) === data.class_id);
     const copy = admissionCopy[lang];
-    const changeField = (key: keyof StudentFormData, value: string) => {
+    const changeField = (key: keyof StudentFormData, value: string | string[]) => {
         onChange(key, value);
         if (key === 'class_id') {
             const selected = classes.find((item) => String(item.id) === value);
@@ -773,6 +783,7 @@ function StudentFormFields({
             onChange('academic_session_id', selected?.academic_session_id ? String(selected.academic_session_id) : '');
             onChange('session', selected?.session ?? '');
             onChange('section_id', eligibleSections.length === 1 ? String(eligibleSections[0].id) : '');
+            onChange('subject_ids', []);
         }
         if (key === 'branch_id') {
             const eligibleSections = sections.filter((section) => String(section.class_id) === data.class_id && (!section.branch_id || String(section.branch_id) === value));
@@ -858,6 +869,10 @@ function StudentFormFields({
                     <div><label className="mb-1 block text-xs font-medium">{copy.previousSchool}</label><Input {...field('previous_school')} /></div>
                     <div><label className="mb-1 block text-xs font-medium">{copy.previousClass}</label><Input {...field('previous_class')} /></div>
                     <div><label className="mb-1 block text-xs font-medium">{copy.qualification}</label><Input {...field('academic_qualification')} /></div>
+                    <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'سابقہ سیشن' : 'Previous session'}</label><Input {...field('previous_session')} /></div>
+                    <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'سابقہ رجسٹریشن نمبر' : 'Previous registration number'}</label><Input {...field('previous_registration_number')} /></div>
+                    <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'چھوڑنے کی تاریخ' : 'Date of leaving'}</label><Input type="date" {...field('date_of_leaving')} /></div>
+                    <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'چھوڑنے کی وجہ' : 'Reason for leaving'}</label><Input {...field('leaving_reason')} /></div>
                 </div>
             </section>
             <section className="admission-section">
@@ -906,7 +921,15 @@ function StudentFormFields({
                     <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'برانچ' : 'Branch'}</label><select className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm" {...field('branch_id')}><option value="">{lang === 'ur' ? 'مین / غیر مقرر' : 'Main / unassigned'}</option>{branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></div>
                     <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'سیکشن' : 'Section'}</label><select className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm" {...field('section_id')}><option value="">— {lang === 'ur' ? 'منتخب کریں' : 'Select'} —</option>{sections.filter((s) => s.class_id.toString() === data.class_id && (!s.branch_id || s.branch_id.toString() === data.branch_id)).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
                     <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'مقرر کردہ استاد' : 'Assigned teacher'}</label><select className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm" {...field('assigned_teacher_id')}><option value="">— {lang === 'ur' ? 'منتخب کریں' : 'Select'} —</option>{teachers.filter((t) => t.class_ids.includes(Number(data.class_id))).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></div>
-                    {selectedClass && <div className="sm:col-span-2"><span className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'مضامین' : 'Subjects'} — {selectedClass.name}</span><div className="flex min-h-9 flex-wrap gap-2 rounded-md border border-input bg-subtle/40 px-3 py-2">{selectedClass.subjects.length ? selectedClass.subjects.map((subject) => <span key={subject.id} className="rounded-full bg-info-soft px-2.5 py-1 text-xs">{subject.name}</span>) : <span className="text-xs text-foreground-faint">{lang === 'ur' ? 'مضامین مقرر نہیں' : 'No subjects assigned'}</span>}</div></div>}
+                    {selectedClass && <div className="sm:col-span-2"><span className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'مضامین' : 'Subjects'} — {selectedClass.name}</span><div className="flex min-h-9 flex-wrap gap-2 rounded-md border border-input bg-subtle/40 px-3 py-2">{selectedClass.subjects.length ? selectedClass.subjects.map((subject) => {
+                        const checked = data.subject_ids.includes(String(subject.id));
+                        return <label key={subject.id} className="admission-choice"><input type="checkbox" checked={checked} onChange={(event) => {
+                            const next = event.target.checked
+                                ? [...data.subject_ids, String(subject.id)]
+                                : data.subject_ids.filter((id) => id !== String(subject.id));
+                            changeField('subject_ids', next);
+                        }} />{subject.name}</label>;
+                    }) : <span className="text-xs text-foreground-faint">{lang === 'ur' ? 'مضامین مقرر نہیں' : 'No subjects assigned'}</span>}</div></div>}
                     <div><label className="mb-1 block text-xs font-medium">{copy.admissionNumber}</label><Input readOnly value={admissionNumber || (lang === 'ur' ? 'محفوظ کرنے پر بنے گا' : 'Generated on save')} /></div>
                     <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'رول نمبر' : 'Roll number'}</label><Input placeholder={lang === 'ur' ? 'خودکار' : 'Generated automatically'} {...field('roll_number')} readOnly={rollNumberReadOnly} /><InputError message={errors.roll_number} className="mt-1" /></div>
                     <div className="admission-full"><span className="admission-label">{lang === 'ur' ? 'داخلہ کی حیثیت' : 'Admission status'}</span><div className="admission-choices"><label className="admission-choice"><input type="radio" name="admission-status" checked={data.status === 'active'} onChange={() => changeField('status', 'active')} />{lang === 'ur' ? 'منظور شدہ' : 'Approved'}</label><label className="admission-choice"><input type="radio" name="admission-status" checked={data.status === 'pending_admission'} onChange={() => changeField('status', 'pending_admission')} />{lang === 'ur' ? 'زیرِ غور' : 'Under review'}</label><label className="admission-choice"><input type="radio" name="admission-status" checked={data.status === 'inactive'} onChange={() => changeField('status', 'inactive')} />{lang === 'ur' ? 'مسترد' : 'Rejected'}</label></div><InputError message={errors.status} className="mt-1" /></div>
@@ -1140,7 +1163,7 @@ export default function Students({
         setAddErrors({});
     }
 
-    function handleAddField(key: keyof StudentFormData, value: string) {
+    function handleAddField(key: keyof StudentFormData, value: string | string[]) {
         setAddData((prev) => ({ ...prev, [key]: value }));
     }
 
@@ -1148,7 +1171,13 @@ export default function Students({
         e.preventDefault();
         setAddProcessing(true);
         const payload = new FormData();
-        Object.entries(addData).forEach(([key, value]) => payload.append(key, value));
+        Object.entries(addData).forEach(([key, value]) => {
+            if (Array.isArray(value)) {
+                value.forEach((item) => payload.append(`${key}[]`, item));
+            } else {
+                payload.append(key, value);
+            }
+        });
         if (admissionMode) payload.append('admission_mode', '1');
         if (addPhoto) payload.append('photo', addPhoto);
         if (admissionStudent) payload.append('_method', 'patch');
@@ -1175,7 +1204,7 @@ export default function Students({
         setEditErrors({});
     }
 
-    function handleEditField(key: keyof StudentFormData, value: string) {
+    function handleEditField(key: keyof StudentFormData, value: string | string[]) {
         setEditData((prev) => ({ ...prev, [key]: value }));
     }
 

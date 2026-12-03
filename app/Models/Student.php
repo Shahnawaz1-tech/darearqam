@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
@@ -32,6 +33,7 @@ class Student extends Model
         'address', 'photo', 'b_form', 'status', 'admission_date', 'session',
         'admission_number', 'first_name', 'last_name', 'email', 'blood_group',
         'nationality', 'religion', 'city', 'province', 'country', 'mother_name',
+        'previous_session', 'previous_registration_number', 'date_of_leaving', 'leaving_reason',
         'guardian_name', 'guardian_relationship', 'guardian_phone', 'guardian_email',
         'guardian_address', 'emergency_contact', 'academic_year', 'department',
         'study_program', 'enrollment_type', 'previous_school', 'previous_class',
@@ -54,6 +56,7 @@ class Student extends Model
         'madrasa_stamp_present' => 'boolean',
         'admission_approved' => 'boolean',
         'declaration_date' => 'date',
+        'date_of_leaving' => 'date',
         'monthly_fee' => 'decimal:2',
     ];
 
@@ -122,6 +125,13 @@ class Student extends Model
     public function academicSession(): BelongsTo
     {
         return $this->belongsTo(AcademicSession::class, 'academic_session_id');
+    }
+
+    /** @return BelongsToMany<Subject, $this> */
+    public function subjects(): BelongsToMany
+    {
+        return $this->belongsToMany(Subject::class, 'student_subject', 'student_id', 'subject_id')
+            ->withTimestamps();
     }
 
     public function statusHistories(): HasMany

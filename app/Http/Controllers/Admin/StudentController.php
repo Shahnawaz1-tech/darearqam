@@ -247,7 +247,7 @@ class StudentController extends Controller
 
         $admissionStudent = null;
         if (! empty($filters['student_id'])) {
-            $record = Student::query()->with(['user', 'guardians'])->findOrFail($filters['student_id']);
+            $record = Student::query()->with(['user', 'guardians', 'subjects:id'])->findOrFail($filters['student_id']);
             Gate::authorize('update', $record);
             $guardian = $record->guardians->firstWhere('is_primary', true) ?? $record->guardians->first();
             $admissionStudent = [
@@ -302,6 +302,11 @@ class StudentController extends Controller
                 'guardian_occupation' => $guardian?->occupation ?? '',
                 'create_student_account' => $record->user ? '1' : '0',
                 'create_parent_account' => '',
+                'subject_ids' => $record->subjects->pluck('id')->map(fn ($id) => (string) $id)->all(),
+                'previous_session' => $record->previous_session ?? '',
+                'previous_registration_number' => $record->previous_registration_number ?? '',
+                'date_of_leaving' => $record->date_of_leaving?->toDateString() ?? '',
+                'leaving_reason' => $record->leaving_reason ?? '',
             ];
         }
 
@@ -389,6 +394,7 @@ class StudentController extends Controller
                 $studentData = collect($validated)->except([
                     'guardian_whatsapp', 'guardian_cnic', 'guardian_occupation',
                     'create_student_account', 'create_parent_account', 'existing_parent_email',
+                    'subject_ids',
                 ])->all();
                 $studentData['roll_number'] = $this->uniqueRollNumber($tenant, $validated['roll_number'] ?? null);
                 $student = Student::create([
@@ -423,6 +429,30 @@ class StudentController extends Controller
                         'status' => 'active',
                         'created_by' => $request->user()->id,
                     ]);
+                }
+
+                $subjectIds = collect($validated['subject_ids'] ?? [])
+                    ->map(fn ($id) => (int) $id)
+                    ->filter();
+                if ($subjectIds->isNotEmpty()) {
+                    $validSubjectIds = $subjectIds
+                        ->filter(fn ($subjectId) => DB::table('class_subject')
+                            ->where('tenant_id', $tenant->id)
+                            ->where('class_id', $student->class_id)
+                            ->where('subject_id', $subjectId)
+                            ->exists())
+                        ->unique()
+                        ->values();
+                    DB::table('student_subject')->where('tenant_id', $tenant->id)->where('student_id', $student->id)->delete();
+                    foreach ($validSubjectIds as $subjectId) {
+                        DB::table('student_subject')->insert([
+                            'tenant_id' => $tenant->id,
+                            'student_id' => $student->id,
+                            'subject_id' => $subjectId,
+                            'created_at' => now(),
+                            'updated_at' => now(),
+                        ]);
+                    }
                 }
 
                 $parentUser = null;
@@ -581,6 +611,7 @@ class StudentController extends Controller
                     'guardian_whatsapp', 'guardian_cnic', 'guardian_occupation', 'guardian_name',
                     'guardian_relationship', 'guardian_phone', 'guardian_email', 'guardian_address',
                     'emergency_contact', 'create_student_account', 'create_parent_account', 'existing_parent_email',
+                    'subject_ids',
                 ])->all();
                 $student->update([
                     ...$studentData,
@@ -656,6 +687,28 @@ class StudentController extends Controller
                         'started_at' => $startedAt,
                         'status' => 'active',
                         'created_by' => $request->user()->id,
+                    ]);
+                }
+
+                $subjectIds = collect($validated['subject_ids'] ?? [])
+                    ->map(fn ($id) => (int) $id)
+                    ->filter();
+                $validSubjectIds = $subjectIds
+                    ->filter(fn ($subjectId) => DB::table('class_subject')
+                        ->where('tenant_id', $student->tenant_id)
+                        ->where('class_id', $student->class_id)
+                        ->where('subject_id', $subjectId)
+                        ->exists())
+                    ->unique()
+                    ->values();
+                DB::table('student_subject')->where('tenant_id', $student->tenant_id)->where('student_id', $student->id)->delete();
+                foreach ($validSubjectIds as $subjectId) {
+                    DB::table('student_subject')->insert([
+                        'tenant_id' => $student->tenant_id,
+                        'student_id' => $student->id,
+                        'subject_id' => $subjectId,
+                        'created_at' => now(),
+                        'updated_at' => now(),
                     ]);
                 }
 
