@@ -15,13 +15,17 @@ class EnsureActiveAccount
         $accountIsDisabled = $user !== null
             && array_key_exists('is_active', $user->getAttributes())
             && $user->is_active === false;
+        $accountIsUnapproved = $user !== null
+            && in_array($user->registration_status, ['pending', 'rejected', 'suspended'], true);
 
-        if ($accountIsDisabled && ! $request->routeIs('logout')) {
+        if (($accountIsDisabled || $accountIsUnapproved) && ! $request->routeIs('logout')) {
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
-            return redirect()->route('login')->withErrors(['email' => 'This account is disabled.']);
+            return redirect()->route('login')->withErrors(['email' => $user?->registration_status === 'pending'
+                ? 'Your registration is awaiting administrator approval.'
+                : 'This account is disabled.']);
         }
 
         return $next($request);

@@ -44,6 +44,26 @@ php artisan serve --host=127.0.0.1 --port=8000
 npm run dev
 ```
 
+### Email delivery
+
+Set `MAIL_MAILER=smtp` and configure `MAIL_SCHEME`, `MAIL_HOST`, `MAIL_PORT`,
+`MAIL_USERNAME`, `MAIL_PASSWORD`, and `MAIL_FROM_ADDRESS` in `.env` using your
+provider's SMTP settings and a sender address authorized by that provider. The
+Mailtrap sandbox is for testing and sends only to its test inbox, not to users'
+normal inboxes. After changing mail settings, clear cached configuration with
+`php artisan config:clear`.
+
+User approval notifications use the database queue. Keep a worker running in a
+second development terminal so queued notifications are delivered:
+
+```powershell
+php artisan queue:work --tries=3
+```
+
+In production, run the worker under a process manager such as Supervisor and
+restart it after deployments or configuration changes. Check failed messages
+with `php artisan queue:failed`; retry them with `php artisan queue:retry all`.
+
 Before testing the production build locally, stop `npm run dev` and remove the generated
 development marker:
 
@@ -75,6 +95,9 @@ npm run build
 php artisan migrate --force
 php artisan optimize
 ```
+
+Because `QUEUE_CONNECTION=database` is used, keep `php artisan queue:work
+--tries=3` running under a process manager in production as well.
 
 Configure the web server document root to `public/`, enable HTTPS, and schedule
 `php artisan schedule:run` at one-minute intervals if scheduled tasks are used.

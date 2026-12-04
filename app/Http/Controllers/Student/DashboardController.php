@@ -9,6 +9,7 @@ use App\Models\StudentHifzMonthlySummary;
 use App\Models\Subject;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\StudentAccountProvisioner;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -20,6 +21,8 @@ use Inertia\Response;
 
 class DashboardController extends Controller
 {
+    public function __construct(private StudentAccountProvisioner $studentAccounts) {}
+
     public function __invoke(Request $request, TenantContext $context): Response
     {
         return $this->renderPage($request, $context);
@@ -68,8 +71,14 @@ class DashboardController extends Controller
         $tenant = $context->current();
         abort_unless($tenant instanceof Tenant, 403);
 
-        $student = Student::query()->where('user_id', $request->user()->id)->first();
-        abort_unless($student !== null, 403);
+        $student = $this->studentAccounts->ensureStudentRecord($request->user(), $tenant, $context);
+
+        if ($student->status === 'pending_admission') {
+            return Inertia::render('student/pending-admission', [
+                'studentName' => $student->name,
+                'schoolName' => $tenant->name,
+            ]);
+        }
 
         $props = $this->normalizeDashboardPayload($this->dashboardData(
             $student,

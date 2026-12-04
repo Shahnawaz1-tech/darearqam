@@ -59,6 +59,7 @@ class HandleInertiaRequests extends Middleware
                 'contact_error'   => $request->session()->get('contact_error'),
                 'result_data'     => $request->session()->get('result_data'),
                 'result_error'    => $request->session()->get('result_error'),
+                'registration_verified' => $request->session()->get('registration_verified'),
                 'wifaq_data'      => $request->session()->get('wifaq_data'),
                 'wifaq_error'     => $request->session()->get('wifaq_error'),
             ],

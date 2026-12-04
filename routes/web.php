@@ -1,6 +1,10 @@
 <?php
 
 use App\Http\Controllers\Admin\AttendanceController;
+use App\Http\Controllers\Admin\UserApprovalController;
+use App\Http\Controllers\Admin\UserManagementController;
+use App\Http\Controllers\Auth\RegistrationSuccessController;
+use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Admin\AcademicSessionController;
 use App\Http\Controllers\Admin\BrandingController;
 use App\Http\Controllers\Admin\ClassController;
@@ -36,9 +40,14 @@ use App\Http\Controllers\TenantController;
 use App\Http\Controllers\WelcomeController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Middleware\RequireTenantRole;
+use App\Http\Middleware\ValidateEmailVerificationSignature;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', WelcomeController::class)->name('home');
+Route::get('registration/success', RegistrationSuccessController::class)->name('registration.success');
+Route::get('email/verify/{id}/{hash}', EmailVerificationController::class)
+    ->middleware([ValidateEmailVerificationSignature::class, 'throttle:6,1'])
+    ->name('verification.verify');
 Route::post('/locale', [LocaleController::class, 'update'])->name('locale.update');
 
 // Public form endpoints — no auth required
@@ -60,6 +69,13 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureActiveAccount::class, 'ver
         // Admin stats dashboard
         Route::get('admin/dashboard', DashboardStatsController::class)
             ->name('admin.dashboard');
+        Route::get('admin/user-approvals', [UserApprovalController::class, 'index'])->name('admin.user-approvals.index');
+        Route::get('admin/user-approvals/{user}', [UserApprovalController::class, 'show'])->name('admin.user-approvals.show');
+        Route::patch('admin/user-approvals/{user}', [UserApprovalController::class, 'update'])->name('admin.user-approvals.update');
+        Route::get('admin/users', [UserManagementController::class, 'index'])->name('admin.users.index');
+        Route::post('admin/users', [UserManagementController::class, 'store'])->name('admin.users.store');
+        Route::patch('admin/users/{user}', [UserManagementController::class, 'update'])->name('admin.users.update');
+        Route::delete('admin/users/{user}', [UserManagementController::class, 'destroy'])->name('admin.users.destroy');
         Route::get('admin/settings', [BrandingController::class, 'edit'])
             ->name('admin.settings.edit');
         Route::patch('admin/settings', [BrandingController::class, 'update'])

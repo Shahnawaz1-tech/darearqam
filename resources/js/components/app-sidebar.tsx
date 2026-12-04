@@ -69,6 +69,7 @@ export function AppSidebar() {
         { title: t('app.students'), href: '/admin/students', icon: GraduationCap },
         { title: t('app.classes'), href: '/admin/classes', icon: BookOpen },
         { title: t('app.teachers'), href: '/admin/staff', icon: Users },
+        { title: 'Users', href: '/admin/users', icon: Users },
         { title: t('app.attendance'), href: '/admin/attendance', icon: CalendarCheck },
         { title: t('app.fees'), href: '/admin/fees', icon: Wallet },
         { title: t('app.notices'), href: '/admin/notices', icon: Bell },

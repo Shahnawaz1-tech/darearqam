@@ -125,7 +125,9 @@ function PwField({
     );
 }
 
-export default function Register() {
+type Props = { tenants: { id: number; name: string }[] };
+
+export default function Register({ tenants }: Props) {
     return (
         <>
             <Head title="Create an account" />
@@ -137,10 +139,29 @@ export default function Register() {
             >
                 {({ errors, processing }) => (
                     <>
+                        <div className="relative mb-5">
+                            <label htmlFor="account_type" className="mb-2 block text-sm font-semibold text-[#344b3e]">Account type</label>
+                            <select id="account_type" name="account_type" required className="w-full rounded-xl border border-[#c9d6ce] bg-[#f5f9f6] px-3 py-3 text-[#12241c]">
+                                <option value="">Choose an account type</option>
+                                <option value="student">Student</option>
+                                <option value="parent">Parent</option>
+                                <option value="teacher">Teacher</option>
+                                <option value="staff">Staff</option>
+                            </select>
+                            {errors.account_type && <p className="mt-1 text-xs text-red-700">{errors.account_type}</p>}
+                        </div>
+                        <div className="relative mb-5">
+                            <label htmlFor="tenant_id" className="mb-2 block text-sm font-semibold text-[#344b3e]">School / madrasa</label>
+                            <select id="tenant_id" name="tenant_id" required disabled={tenants.length === 0} className="w-full rounded-xl border border-[#c9d6ce] bg-[#f5f9f6] px-3 py-3 text-[#12241c]">
+                                <option value="">{tenants.length ? 'Choose your school' : 'Online registration is not available yet'}</option>
+                                {tenants.map((tenant) => <option key={tenant.id} value={tenant.id}>{tenant.name}</option>)}
+                            </select>
+                            {errors.tenant_id && <p className="mt-1 text-xs text-red-700">{errors.tenant_id}</p>}
+                        </div>
                         <FloatingField
                             id="name"
                             name="name"
-                            label="Parent / guardian name"
+                            label="Full name"
                             autoComplete="name"
                             maxLength={255}
                             required
@@ -191,7 +212,7 @@ export default function Register() {
 
                         <button
                             type="submit"
-                            disabled={processing}
+                            disabled={processing || tenants.length === 0}
                             tabIndex={6}
                             className="mt-2 flex h-[54px] w-full cursor-pointer items-center justify-center gap-2.5 rounded-full border-0 text-base font-bold text-white transition-[filter,transform] hover:brightness-110 active:scale-[.99] disabled:cursor-progress disabled:opacity-85"
                             style={{
@@ -214,7 +235,7 @@ export default function Register() {
                         </p>
 
                         <p className="mt-3 px-2 text-center text-xs leading-relaxed text-[#5f7468]">
-                            Parent accounts are reviewed and linked to students by the madrasa office.
+                            Your account remains pending until the selected school administrator reviews it.
                         </p>
                     </>
                 )}
