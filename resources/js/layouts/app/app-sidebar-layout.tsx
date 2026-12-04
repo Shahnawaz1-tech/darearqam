@@ -19,6 +19,9 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { UserMenuContent } from '@/components/user-menu-content';
 import type { AppLayoutProps } from '@/types';
+import { LanguageSwitcher } from '@/components/language-switcher';
+import { useAppLocale } from '@/hooks/use-app-locale';
+import { useTranslation } from 'react-i18next';
 
 function formatHeaderDateTime(date: Date, locale: string): string {
     return new Intl.DateTimeFormat(locale === 'ur' ? 'ur-PK' : 'en-US', {
@@ -42,6 +45,8 @@ export default function AppSidebarLayout({ children }: AppLayoutProps) {
 
 function LayoutFrame({ children }: { children: React.ReactNode }) {
     const page = usePage();
+    const { t } = useTranslation();
+    const { direction, locale } = useAppLocale();
     const user = page.props.auth.user;
     const { state } = useSidebar();
     const isMobile = useIsMobile();
@@ -55,7 +60,7 @@ function LayoutFrame({ children }: { children: React.ReactNode }) {
     useEffect(() => {
         const timer = setInterval(() => setNow(new Date()), 15000);
         return () => clearInterval(timer);
-    }, []);
+    }, [locale]);
 
     const contentMargin = isMobile
         ? 0

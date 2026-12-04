@@ -39,10 +39,17 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $tenantContext = app(TenantContext::class);
+        $locales = app(LocaleManager::class);
+        $locale = $locales->resolve($request);
 
         return [
             ...parent::share($request),
             'name' => config('app.name'),
+            'locale' => [
+                'current' => $locale,
+                'direction' => $locales->isRtl($locale) ? 'rtl' : 'ltr',
+                'supported' => LocaleManager::SUPPORTED,
+            ],
             'auth' => [
                 'user' => $request->user()?->makeVisible('phone'),
                 'is_platform_admin' => (bool) $request->user()?->isPlatformAdmin(),
@@ -54,6 +61,7 @@ class HandleInertiaRequests extends Middleware
                 'contact_error'   => $request->session()->get('contact_error'),
                 'result_data'     => $request->session()->get('result_data'),
                 'result_error'    => $request->session()->get('result_error'),
+                'registration_verified' => $request->session()->get('registration_verified'),
                 'wifaq_data'      => $request->session()->get('wifaq_data'),
                 'wifaq_error'     => $request->session()->get('wifaq_error'),
             ],

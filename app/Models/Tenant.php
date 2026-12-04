@@ -10,7 +10,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * @property string|null $logo_path
  * @property-read TenantMembership $pivot
  */
-#[Fillable(['name', 'logo_path'])]
+#[Fillable([
+    'name',
+    'logo_path',
+    'tagline',
+    'contact_email',
+    'contact_phone',
+    'address',
+    'timezone',
+    'default_locale',
+])]
 class Tenant extends Model
 {
     public const ROLE_OWNER = 'owner';
