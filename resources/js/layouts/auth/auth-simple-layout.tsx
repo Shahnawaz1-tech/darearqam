@@ -6,8 +6,6 @@ import { LOCALES, useI18n } from '@/lib/i18n';
 import type { TranslationKey } from '@/lib/i18n';
 import { home } from '@/routes';
 import type { AuthLayoutProps } from '@/types';
-import { home } from '@/routes';
-import { LanguageSwitcher } from '@/components/language-switcher';
 
 /** Shared field styling for the auth forms (token based, works in both themes). */
 export const authInputClass =
@@ -135,21 +133,6 @@ export default function AuthSimpleLayout({ children, title = '', description = '
                     </div>
                 </main>
             </div>
-
-            {/* Google Fonts for Amiri */}
-            <link
-                rel="preconnect"
-                href="https://fonts.googleapis.com"
-            />
-            <link
-                rel="preconnect"
-                href="https://fonts.gstatic.com"
-                crossOrigin=""
-            />
-            <link
-                href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&display=swap"
-                rel="stylesheet"
-            />
         </div>
     );
 }

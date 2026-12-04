@@ -11,7 +11,6 @@ class GenerateAdmissionNumber
     public function handle(Tenant $tenant, ?string $academicYear = null): string
     {
         return DB::transaction(function () use ($tenant, $academicYear): string {
-            Tenant::whereKey($tenant->id)->lockForUpdate()->firstOrFail();
             $year = $academicYear
                 ? preg_replace('/[^0-9]/', '', substr($academicYear, 0, 4))
                 : now()->format('Y');

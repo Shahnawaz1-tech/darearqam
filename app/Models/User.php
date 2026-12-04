@@ -21,9 +21,6 @@ use Illuminate\Support\Facades\Storage;
  * @property string $email
  * @property string|null $phone
  * @property bool $is_parent_account
- * @property string $registration_status
- * @property string|null $registration_role
- * @property int|null $registration_tenant_id
  * @property Carbon|null $email_verified_at
  * @property string $password
  * @property string|null $two_factor_secret
@@ -39,13 +36,6 @@ use Illuminate\Support\Facades\Storage;
     'password',
     'phone',
     'is_parent_account',
-    'is_active',
-    'must_change_password',
-    'registration_tenant_id',
-    'approved_by',
-    'rejected_by',
-    'rejection_reason',
-    'suspension_reason',
     'avatar_path',
     'two_factor_secret',
     'two_factor_recovery_codes',
@@ -151,10 +141,6 @@ class User extends Authenticatable implements MustVerifyEmail
         return [
             'email_verified_at' => 'datetime',
             'is_parent_account' => 'boolean',
-            'is_active' => 'boolean',
-            'approved_at' => 'datetime',
-            'rejected_at' => 'datetime',
-            'must_change_password' => 'boolean',
             'password' => 'hashed',
         ];
     }

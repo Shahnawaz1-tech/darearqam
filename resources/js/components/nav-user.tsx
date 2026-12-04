@@ -14,10 +14,8 @@ import {
 import { UserInfo } from '@/components/user-info';
 import { UserMenuContent } from '@/components/user-menu-content';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { useTranslation } from 'react-i18next';
 
 export function NavUser() {
-    const { t } = useTranslation();
     const { auth } = usePage().props;
     const { state } = useSidebar();
     const isMobile = useIsMobile();
@@ -33,7 +31,7 @@ export function NavUser() {
                     <DropdownMenuTrigger asChild>
                         <SidebarMenuButton
                             size="lg"
-                            aria-label={t('app.profile')}
+                            aria-label="Open account menu"
                             className="group h-12 border border-transparent text-sidebar-accent-foreground transition-colors hover:border-sidebar-border/70 hover:bg-sidebar-accent data-[state=open]:border-sidebar-border/70 data-[state=open]:bg-sidebar-accent"
                             data-test="sidebar-menu-button"
                         >
@@ -42,7 +40,7 @@ export function NavUser() {
                                 showEmail
                                 collapsed={state === 'collapsed'}
                             />
-                            <ChevronsUpDown className="ms-auto size-4 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden" />
+                            <ChevronsUpDown className="ml-auto size-4 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden" />
                         </SidebarMenuButton>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent

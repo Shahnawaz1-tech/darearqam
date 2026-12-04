@@ -1,42 +1,14 @@
-/* ── Google Fonts: Inter + Noto Sans Arabic ─────────────────────── */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Instrument+Sans:wght@400;500;600;700&family=Noto+Naskh+Arabic:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;600;700&display=swap');
-
 @import 'tailwindcss';
 
 @import 'tw-animate-css';
+
+/* ── Google Fonts: Inter + Noto Sans Arabic ─────────────────────── */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Noto+Sans+Arabic:wght@400;500;600;700;800&display=swap');
 
 @source '../views';
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 
 @custom-variant dark (&:is(.dark *));
-
-html[lang='ur'] body,
-html[lang='ur'] [dir='rtl'],
-html[lang='ur'] .admission-form {
-    font-family: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', serif;
-}
-
-html[lang='ur'] [dir='rtl'] {
-    line-height: 1.95;
-}
-
-html[lang='ar'] body,
-html[lang='ar'] [dir='rtl'] {
-    font-family: 'Noto Naskh Arabic', 'Traditional Arabic', serif;
-}
-
-[dir='rtl'] {
-    text-align: right;
-}
-
-[dir='rtl'] table th,
-[dir='rtl'] table td {
-    text-align: right;
-}
-
-[dir='rtl'] [data-sidebar='menu-button'] {
-    text-align: right;
-}
 
 /*
  * ─────────────────────────────────────────────────────────────────
@@ -57,10 +29,7 @@ html[lang='ar'] [dir='rtl'] {
         'Noto Color Emoji';
 
     --font-arabic:
-        'Noto Naskh Arabic', 'Traditional Arabic', 'Arial Unicode MS', serif;
-
-    --font-urdu:
-        'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', serif;
+        'Noto Sans Arabic', 'Traditional Arabic', 'Arial Unicode MS', serif;
 
     --radius-lg: var(--radius);
     --radius-md: calc(var(--radius) - 2px);

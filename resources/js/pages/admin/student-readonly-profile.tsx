@@ -1,7 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, UserRound } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { index as studentsIndex } from '@/routes/admin/students';
+import { index as studentsIndex } from '@/actions/App/Http/Controllers/Admin/StudentController';
 
 type Props = Record<string, unknown> & {
     student: {

@@ -32,31 +32,6 @@ test('users can not authenticate with invalid password', function () {
     $this->assertGuest();
 });
 
-test('pending registrations cannot authenticate and receive an approval message', function () {
-    $user = User::factory()->create(['registration_status' => 'pending']);
-
-    $this->post(route('login.store'), [
-        'email' => $user->email,
-        'password' => 'password',
-    ])->assertSessionHasErrors(['email' => 'Your registration is awaiting administrator approval.']);
-
-    $this->assertGuest();
-});
-
-test('suspended and rejected users cannot authenticate', function (string $status) {
-    $user = User::factory()->create(['registration_status' => $status]);
-
-    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password']);
-
-    $this->assertGuest();
-})->with(['rejected', 'suspended']);
-
-test('inactive accounts cannot authenticate', function () {
-    $user = User::factory()->create(['is_active' => false]);
-    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password']);
-    $this->assertGuest();
-});
-
 test('users can logout', function () {
     $user = User::factory()->create();
 

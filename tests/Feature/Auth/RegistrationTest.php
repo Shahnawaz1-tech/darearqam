@@ -1,55 +1,112 @@
 <?php
 
-use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 
-test('registration screen offers available schools', function () {
-    Tenant::create(['name' => 'Dar-e-Arqam']);
+test('registration screen can be rendered', function () {
     $this->get(route('register'))
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('auth/register')->has('tenants', 1));
+        ->assertInertia(fn (Assert $page) => $page->component('auth/register'));
 });
 
-test('public registration creates a pending account without authenticating or assigning membership', function () {
+test('parents can register without being assigned to a tenant', function () {
     Notification::fake();
-    $tenant = Tenant::create(['name' => 'Dar-e-Arqam']);
 
     $this->post(route('register.store'), [
-        'name' => 'Ayesha Khan', 'email' => 'PARENT@EXAMPLE.COM', 'phone' => '03001234567',
-        'account_type' => 'parent', 'tenant_id' => $tenant->id,
-        'password' => 'Strong!Pass123', 'password_confirmation' => 'Strong!Pass123',
-        'role' => 'owner', 'is_active' => true,
-    ])->assertRedirect(route('registration.success', absolute: false));
+        'name' => 'Ayesha Khan',
+        'email' => 'PARENT@EXAMPLE.COM',
+        'phone' => '03001234567',
+        'password' => 'password',
+        'password_confirmation' => 'password',
+        'is_parent_account' => false,
+    ])->assertRedirect(route('dashboard', absolute: false));
 
     $user = User::query()->where('email', 'parent@example.com')->firstOrFail();
-    $this->assertGuest();
-    expect($user->registration_status)->toBe('pending')
-        ->and($user->registration_role)->toBe('parent')
-        ->and($user->registration_tenant_id)->toBe($tenant->id)
+
+    $this->assertAuthenticatedAs($user);
+    $this->assertModelExists($user);
+    expect($user->phone)->toBe('03001234567')
         ->and($user->is_parent_account)->toBeTrue()
-        ->and(Hash::check('Strong!Pass123', $user->password))->toBeTrue()
-        ->and($user->tenants()->exists())->toBeFalse();
+        ->and(Hash::check('password', $user->password))->toBeTrue()
+        ->and($user->tenants()->exists())->toBeFalse()
+        ->and($user->toArray())->not->toHaveKey('phone')
+        ->and($user->toArray())->not->toHaveKey('is_parent_account');
+
     Notification::assertSentTo($user, VerifyEmail::class);
-    $this->assertDatabaseHas('user_approval_logs', ['user_id' => $user->id, 'action' => 'submitted', 'new_status' => 'pending']);
 });
 
-test('registration rejects privileged or unsupported roles', function () {
-    $tenant = Tenant::create(['name' => 'Dar-e-Arqam']);
-    $this->from(route('register'))->post(route('register.store'), [
-        'name' => 'User', 'email' => 'user@example.com', 'tenant_id' => $tenant->id,
-        'account_type' => 'owner', 'password' => 'Strong!Pass123', 'password_confirmation' => 'Strong!Pass123',
-    ])->assertSessionHasErrors('account_type');
+test('phone number is optional during parent registration', function () {
+    Notification::fake();
+
+    $this->post(route('register.store'), [
+        'name' => 'Ayesha Khan',
+        'email' => 'parent@example.com',
+        'password' => 'password',
+        'password_confirmation' => 'password',
+    ])->assertRedirect(route('dashboard', absolute: false));
+
+    $user = User::query()->where('email', 'parent@example.com')->firstOrFail();
+
+    expect($user->phone)->toBeNull();
+});
+
+test('registration requires a name email and confirmed password', function () {
+    $this->from(route('register'))
+        ->post(route('register.store'))
+        ->assertSessionHasErrors([
+            'name' => 'The name field is required.',
+            'email' => 'The email field is required.',
+            'password' => 'The password field is required.',
+        ]);
+
     $this->assertDatabaseCount('users', 0);
 });
 
-test('registration requires a valid tenant and confirmed password', function () {
-    $this->from(route('register'))->post(route('register.store'), [
-        'name' => 'User', 'email' => 'user@example.com', 'account_type' => 'student',
-        'tenant_id' => 999, 'password' => 'Strong!Pass123', 'password_confirmation' => 'different',
-    ])->assertSessionHasErrors(['tenant_id', 'password']);
+test('registration rejects an email address already in use', function () {
+    User::factory()->create(['email' => 'parent@example.com']);
+
+    $this->from(route('register'))
+        ->post(route('register.store'), [
+            'name' => 'Ayesha Khan',
+            'email' => 'parent@example.com',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+        ])
+        ->assertSessionHasErrors([
+            'email' => 'The email has already been taken.',
+        ]);
+});
+
+test('registration rejects mismatched password confirmation', function () {
+    $this->from(route('register'))
+        ->post(route('register.store'), [
+            'name' => 'Ayesha Khan',
+            'email' => 'parent@example.com',
+            'password' => 'password',
+            'password_confirmation' => 'different-password',
+        ])
+        ->assertSessionHasErrors([
+            'password' => 'The password field confirmation does not match.',
+        ]);
+
+    $this->assertDatabaseCount('users', 0);
+});
+
+test('registration rejects an overlong phone number', function () {
+    $this->from(route('register'))
+        ->post(route('register.store'), [
+            'name' => 'Ayesha Khan',
+            'email' => 'parent@example.com',
+            'phone' => str_repeat('1', 33),
+            'password' => 'password',
+            'password_confirmation' => 'password',
+        ])
+        ->assertSessionHasErrors([
+            'phone' => 'The phone field must not be greater than 32 characters.',
+        ]);
+
     $this->assertDatabaseCount('users', 0);
 });

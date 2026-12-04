@@ -23,7 +23,6 @@ import {
     DialogContent,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { useTranslation } from 'react-i18next';
 import { Badge } from '@/components/ui/badge';
 
 interface SearchResultItem {
@@ -50,17 +49,16 @@ interface SearchResponse {
 }
 
 const CATEGORY_TABS = [
-    { key: 'all', labelKey: 'app.all' },
-    { key: 'students', labelKey: 'app.students' },
-    { key: 'staff', labelKey: 'app.teachers' },
-    { key: 'classes', labelKey: 'app.classes' },
-    { key: 'fees', labelKey: 'app.fees' },
-    { key: 'notices', labelKey: 'app.notices' },
-    { key: 'actions', labelKey: 'app.actions' },
+    { key: 'all', label: 'All' },
+    { key: 'students', label: 'Students' },
+    { key: 'staff', label: 'Teachers' },
+    { key: 'classes', label: 'Classes' },
+    { key: 'fees', label: 'Fees' },
+    { key: 'notices', label: 'Notices' },
+    { key: 'actions', label: 'Actions' },
 ] as const;
 
 export function AdminHeaderSearch() {
-    const { t } = useTranslation();
     const [isOpen, setIsOpen] = useState(false);
     const [query, setQuery] = useState('');
     const [activeTab, setActiveTab] = useState<string>('all');
@@ -221,9 +219,9 @@ export function AdminHeaderSearch() {
             >
                 <Search className="size-4 shrink-0 text-foreground-faint transition-transform duration-200 group-hover:scale-110 group-hover:text-foreground-tertiary" />
                 <span className="truncate text-xs font-normal text-foreground-faint group-hover:text-foreground-tertiary">
-                    {t('app.searchPlaceholder')}
+                    Search students, classes...
                 </span>
-                <kbd className="ms-auto hidden items-center gap-0.5 rounded-md border border-border bg-card px-1.5 py-0.5 text-[10px] font-semibold text-foreground-faint shadow-2xs sm:flex">
+                <kbd className="ml-auto hidden items-center gap-0.5 rounded-md border border-border bg-card px-1.5 py-0.5 text-[10px] font-semibold text-foreground-faint shadow-2xs sm:flex">
                     <Command className="size-2.5" /> K
                 </kbd>
             </button>
@@ -235,13 +233,13 @@ export function AdminHeaderSearch() {
 
                     {/* Search Input Bar */}
                     <div className="relative flex items-center border-b border-border/80 px-4 py-3">
-                        <Search className="me-3 size-5 shrink-0 text-iris-ink" />
+                        <Search className="mr-3 size-5 shrink-0 text-iris-ink" />
                         <input
                             ref={inputRef}
                             value={query}
                             onChange={(e) => setQuery(e.target.value)}
                             onKeyDown={handleInputKeyDown}
-                            placeholder={t('app.searchPlaceholder')}
+                            placeholder="Type to search students, staff, classes, fees, notices..."
                             className="h-10 w-full bg-transparent text-sm text-foreground placeholder-foreground-faint focus:outline-none"
                         />
                         {query && (
@@ -271,7 +269,7 @@ export function AdminHeaderSearch() {
                                         : 'text-foreground-tertiary hover:bg-subtle-strong/70 hover:text-foreground'
                                 }`}
                             >
-                                {t(tab.labelKey)}
+                                {tab.label}
                             </button>
                         ))}
                     </div>

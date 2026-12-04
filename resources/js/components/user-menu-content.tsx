@@ -13,14 +13,12 @@ import { edit } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
 import { edit as editAppearance } from '@/routes/appearance';
 import type { User } from '@/types';
-import { useTranslation } from 'react-i18next';
 
 type Props = {
     user: User;
 };
 
 export function UserMenuContent({ user }: Props) {
-    const { t } = useTranslation();
     const cleanup = useMobileNavigation();
     const { tenancy } = usePage<{ tenancy: { current?: { role: string } } }>().props;
     const isStudent = tenancy.current?.role === 'student';
@@ -48,7 +46,7 @@ export function UserMenuContent({ user }: Props) {
                         onClick={cleanup}
                     >
                         <UserRound className="mr-2" />
-                        {t('app.profile')}
+                        My profile
                     </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
@@ -59,7 +57,7 @@ export function UserMenuContent({ user }: Props) {
                         onClick={cleanup}
                     >
                         <ShieldCheck className="mr-2" />
-                        {t('app.security')}
+                        Security
                     </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
@@ -70,7 +68,7 @@ export function UserMenuContent({ user }: Props) {
                         onClick={cleanup}
                     >
                         <Palette className="mr-2" />
-                        {t('app.appearance')}
+                        Appearance
                     </Link>
                 </DropdownMenuItem>
             </DropdownMenuGroup>
@@ -84,7 +82,7 @@ export function UserMenuContent({ user }: Props) {
                     data-test="logout-button"
                 >
                     <LogOut className="mr-2" />
-                    {t('app.logout')}
+                    Log out
                 </Link>
             </DropdownMenuItem>
         </>

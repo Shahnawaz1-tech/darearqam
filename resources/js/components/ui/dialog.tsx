@@ -47,12 +47,11 @@ function DialogOverlay({
 function DialogContent({
   className,
   children,
-  hideOverlay = false,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Content> & { hideOverlay?: boolean }) {
+}: React.ComponentProps<typeof DialogPrimitive.Content>) {
   return (
     <DialogPortal data-slot="dialog-portal">
-      {!hideOverlay && <DialogOverlay />}
+      <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(

@@ -14,7 +14,6 @@ use App\Models\Branch;
 use App\Models\StudentSection;
 use App\Models\StudentFeePayment;
 use App\Models\User;
-use App\Services\AttendanceService;
 use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\Request;
@@ -24,7 +23,7 @@ use Inertia\Response;
 
 class DashboardStatsController extends Controller
 {
-    public function __invoke(Request $request, TenantContext $tenantContext, AttendanceService $attendanceService): Response
+    public function __invoke(Request $request, TenantContext $tenantContext): Response
     {
         $tenant = $tenantContext->current();
         abort_unless($tenant !== null, 403);
