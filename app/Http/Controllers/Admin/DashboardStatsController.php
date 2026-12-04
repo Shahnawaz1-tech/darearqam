@@ -181,19 +181,37 @@ class DashboardStatsController extends Controller
             ])->values()->all();
 
         // ── Attendance trend (last 7 days) ───────────────────────────────
+        // One grouped query instead of two per day (was 14 queries).
+        $trendStart = Carbon::today()->subDays(6);
+        $trendRows = Attendance::query()
+            ->whereDate('date', '>=', $trendStart)
+            ->whereDate('date', '<=', $today)
+            ->whereHas('student', fn ($q) => app(StudentAccess::class)->scope($q, $request->user()))
+            ->selectRaw("date(date) as day, count(*) as total, sum(case when status in ('present', 'late') then 1 else 0 end) as present")
+            ->groupBy('day')
+            ->get()
+            ->keyBy('day');
         $trend = collect(range(6, 0))
-            ->map(function (int $daysAgo) use ($tenant): array {
+            ->map(function (int $daysAgo) use ($trendRows): array {
                 $day = Carbon::today()->subDays($daysAgo);
-                $records = Attendance::whereDate('date', $day)
-                    ->whereHas('student', fn ($q) => app(StudentAccess::class)->scope($q, request()->user()));
-                $total = (clone $records)->count();
-                $present = (clone $records)->whereIn('status', ['present', 'late'])->count();
+                $row = $trendRows->get($day->toDateString());
+                $total = (int) ($row->total ?? 0);
 
                 return [
                     'day' => $day->format('D'),
-                    'rate' => $total > 0 ? round(($present / $total) * 100, 1) : 0,
+                    'date' => $day->toDateString(),
+                    'total' => $total,
+                    'rate' => $total > 0 ? round(((int) $row->present / $total) * 100, 1) : 0,
                 ];
             })->values()->all();
+
+        // Real growth: admissions this month vs. last month.
+        $monthStart = $today->copy()->startOfMonth();
+        $admittedThisMonth = (clone $studentQuery)->where('created_at', '>=', $monthStart)->count();
+        $admittedLastMonth = (clone $studentQuery)
+            ->where('created_at', '>=', $monthStart->copy()->subMonth())
+            ->where('created_at', '<', $monthStart)
+            ->count();
 
         return Inertia::render('admin/dashboard', [
             'tenantName' => $tenant->name,
@@ -208,17 +226,23 @@ class DashboardStatsController extends Controller
                 'pendingStudents' => $pendingStudents,
                 'inactiveStudents' => $inactiveStudents,
                 'totalClasses' => $classes->count(),
-                'totalTeachers' => $tenant->users()->wherePivotIn('role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])->count(),
+                'totalTeachers' => $tenant->users()
+                    ->wherePivotIn('role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])
+                    ->when($request->user()->isBranchAdmin(), fn ($q) => $q->where('users.branch_id', app(StudentAccess::class)->authorizedBranchId($request->user()) ?? 0))
+                    ->count(),
                 'totalSections' => \Illuminate\Support\Facades\Schema::hasTable('student_sections')
                     ? \App\Models\StudentSection::query()->when($request->user()->isBranchAdmin(), fn ($q) => $q->where('branch_id', app(StudentAccess::class)->authorizedBranchId($request->user()) ?? 0))->count()
                     : 0,
                 'totalBranches' => \Illuminate\Support\Facades\Schema::hasTable('branches')
                     ? Branch::where('tenant_id', $tenant->id)->when($request->user()->isBranchAdmin(), fn ($q) => $q->whereKey(app(StudentAccess::class)->authorizedBranchId($request->user()) ?? 0))->count()
                     : 0,
-                'studentGrowth' => 0,
+                'admittedThisMonth' => $admittedThisMonth,
+                'admittedLastMonth' => $admittedLastMonth,
+                'studentGrowth' => $admittedLastMonth > 0
+                    ? round((($admittedThisMonth - $admittedLastMonth) / $admittedLastMonth) * 100, 1)
+                    : null,
                 'activeGrowth' => $totalStudents > 0 ? round(($activeStudents / $totalStudents) * 100, 1) : 0,
                 'inactiveGrowth' => $totalStudents > 0 ? round(($inactiveStudents / $totalStudents) * 100, 1) : 0,
-                'classGrowth' => 0,
                 'presentToday' => $presentToday,
                 'absentToday' => $absentToday,
                 'lateToday' => $lateToday,

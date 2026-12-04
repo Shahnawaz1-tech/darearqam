@@ -13,7 +13,7 @@ import {
     UsersRound,
     X,
 } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -458,6 +458,18 @@ export default function Students({
         setAddErrors({});
         setShowAdd(true);
     }
+
+    // Deep link from the dashboard: /admin/students?action=create opens the modal
+    // once, then drops the flag so a refresh or back-navigation doesn't reopen it.
+    useEffect(() => {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('action') !== 'create') return;
+        params.delete('action');
+        const query = params.toString();
+        window.history.replaceState(window.history.state, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
+        openAdd();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     function closeAdd() {
         setShowAdd(false);

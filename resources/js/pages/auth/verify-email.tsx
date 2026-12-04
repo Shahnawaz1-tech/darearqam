@@ -1,37 +1,37 @@
-// Components
-import { Form, Head } from '@inertiajs/react';
-import TextLink from '@/components/text-link';
+import { Form, Head, Link } from '@inertiajs/react';
+import { MailCheck } from 'lucide-react';
+import { AuthStatus } from '@/components/auth/auth-status';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { useI18n } from '@/lib/i18n';
 import { logout } from '@/routes';
 import { send } from '@/routes/verification';
 
 export default function VerifyEmail({ status }: { status?: string }) {
+    const { t } = useI18n();
+
     return (
         <>
-            <Head title="Email verification" />
+            <Head title={t('auth.verify.title')} />
 
-            {status === 'verification-link-sent' && (
-                <div className="mb-4 text-center text-sm font-medium text-green-600">
-                    A new verification link has been sent to the email address
-                    you provided during registration.
-                </div>
-            )}
+            <AuthStatus>{status === 'verification-link-sent' ? t('auth.verifySent') : null}</AuthStatus>
 
-            <Form {...send.form()} className="space-y-6 text-center">
+            <div className="mb-6 flex justify-center">
+                <span className="flex size-14 items-center justify-center rounded-2xl bg-success-soft text-success-ink">
+                    <MailCheck className="size-7" aria-hidden />
+                </span>
+            </div>
+
+            <Form {...send.form()} className="grid gap-3">
                 {({ processing }) => (
                     <>
-                        <Button disabled={processing} variant="secondary">
+                        <Button disabled={processing} aria-busy={processing} className="h-11 w-full rounded-xl bg-brand font-semibold text-brand-foreground shadow-md hover:bg-brand-hover">
                             {processing && <Spinner />}
-                            Resend verification email
+                            {processing ? t('auth.sending') : t('auth.resend')}
                         </Button>
-
-                        <TextLink
-                            href={logout()}
-                            className="mx-auto block text-sm"
-                        >
-                            Log out
-                        </TextLink>
+                        <Link href={logout()} method="post" as="button" className="h-10 w-full rounded-xl text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
+                            {t('auth.logout')}
+                        </Link>
                     </>
                 )}
             </Form>
@@ -40,7 +40,6 @@ export default function VerifyEmail({ status }: { status?: string }) {
 }
 
 VerifyEmail.layout = {
-    title: 'Email verification',
-    description:
-        'Please verify your email address by clicking on the link we just emailed to you.',
+    title: 'auth.verify.title',
+    description: 'auth.verify.description',
 };

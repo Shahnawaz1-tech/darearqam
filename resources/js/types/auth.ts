@@ -10,6 +10,24 @@ export type User = {
     [key: string]: unknown;
 };
 
+/** Navigation capabilities shared by App\Support\NavigationPermissions. */
+export type Permission =
+    | 'admin.dashboard'
+    | 'students.view'
+    | 'classes.view'
+    | 'staff.view'
+    | 'attendance.view'
+    | 'fees.view'
+    | 'notices.manage'
+    | 'branding.update'
+    | 'search.use'
+    | 'notifications.view'
+    | 'staff.dashboard'
+    | 'student.portal'
+    | 'parent.dashboard';
+
 export type Auth = {
     user: User;
+    is_platform_admin?: boolean;
+    can: Partial<Record<Permission, boolean>>;
 };

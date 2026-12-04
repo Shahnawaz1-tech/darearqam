@@ -10,7 +10,8 @@ import { usePage } from '@inertiajs/react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useInitials } from '@/hooks/use-initials';
 import { useAppearance } from '@/hooks/use-appearance';
-import { Moon, Sun } from 'lucide-react';
+import { Languages, Moon, Sun } from 'lucide-react';
+import { useI18n } from '@/lib/i18n';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -19,33 +20,16 @@ import {
 import { UserMenuContent } from '@/components/user-menu-content';
 import type { AppLayoutProps } from '@/types';
 
-const pageTitles: [string, string][] = [
-    ['/admin/dashboard', 'Overview'],
-    ['/admin/students', 'Students'],
-    ['/admin/classes', 'Classes'],
-    ['/admin/staff', 'Teachers'],
-    ['/admin/attendance', 'Attendance'],
-    ['/admin/fees', 'Fees'],
-    ['/admin/notices', 'Notices'],
-    ['/student/courses', 'My Courses'],
-    ['/student/timetable', 'Timetable'],
-    ['/student/attendance', 'Attendance'],
-    ['/student/homework', 'Homework'],
-    ['/student/results', 'Results'],
-    ['/student/fees', 'Fees'],
-    ['/student/notices', 'Notices'],
-    ['/student/dashboard', 'Student Dashboard'],
-    ['/student/profile', 'Student Profile'],
-    ['/staff/dashboard', 'Staff Dashboard'],
-];
-
-function formatHeaderDateTime(date: Date): string {
-    const dayName = date.toLocaleDateString('en-US', { weekday: 'short' });
-    const monthName = date.toLocaleDateString('en-US', { month: 'short' });
-    const dayNum = date.toLocaleDateString('en-US', { day: '2-digit' });
-    const year = date.getFullYear();
-    const timeStr = date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
-    return `${dayName}, ${monthName} ${dayNum}, ${year} | ${timeStr}`;
+function formatHeaderDateTime(date: Date, locale: string): string {
+    return new Intl.DateTimeFormat(locale === 'ur' ? 'ur-PK' : 'en-US', {
+        weekday: 'short',
+        month: 'short',
+        day: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        numberingSystem: 'latn',
+    }).format(date);
 }
 
 export default function AppSidebarLayout({ children }: AppLayoutProps) {
@@ -64,31 +48,12 @@ function LayoutFrame({ children }: { children: React.ReactNode }) {
     const getInitials = useInitials();
     const { resolvedAppearance, updateAppearance } = useAppearance();
     const isDark = resolvedAppearance === 'dark';
-    const [currentTime, setCurrentTime] = useState<string>(() => formatHeaderDateTime(new Date()));
-    const [workspaceLang, setWorkspaceLang] = useState<'en' | 'ur'>('en');
+    const can = page.props.auth.can ?? {};
+    const { t, locale, setLocale } = useI18n();
+    const [now, setNow] = useState(() => new Date());
 
     useEffect(() => {
-        const saved = localStorage.getItem('lang');
-        if (saved === 'ur' || saved === 'en') {
-            setWorkspaceLang(saved);
-        }
-    }, []);
-
-    useEffect(() => {
-        document.documentElement.lang = workspaceLang;
-        document.documentElement.dir = workspaceLang === 'ur' ? 'rtl' : 'ltr';
-    }, [workspaceLang]);
-
-    function toggleWorkspaceLang() {
-        const next = workspaceLang === 'en' ? 'ur' : 'en';
-        setWorkspaceLang(next);
-        localStorage.setItem('lang', next);
-    }
-
-    useEffect(() => {
-        const timer = setInterval(() => {
-            setCurrentTime(formatHeaderDateTime(new Date()));
-        }, 15000);
+        const timer = setInterval(() => setNow(new Date()), 15000);
         return () => clearInterval(timer);
     }, []);
 
@@ -111,7 +76,7 @@ function LayoutFrame({ children }: { children: React.ReactNode }) {
                     {/* Left: Sidebar Toggle + Search Input */}
                     <div className="flex min-w-0 items-center gap-3">
                         <SidebarTrigger className="size-9 shrink-0 rounded-xl border border-border bg-card text-muted-foreground shadow-sm transition-all hover:bg-page hover:text-foreground hover:border-border-strong" />
-                        <AdminHeaderSearch />
+                        {can['search.use'] && <AdminHeaderSearch />}
                     </div>
 
                     {/* Right: controls */}
@@ -120,8 +85,8 @@ function LayoutFrame({ children }: { children: React.ReactNode }) {
                         <button
                             type="button"
                             onClick={() => updateAppearance(isDark ? 'light' : 'dark')}
-                            aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-                            title={isDark ? 'Light mode' : 'Dark mode'}
+                            aria-label={isDark ? t('header.toLight') : t('header.toDark')}
+                            title={isDark ? t('header.toLight') : t('header.toDark')}
                             className="flex size-8 items-center justify-center rounded-xl border border-border bg-card text-foreground-tertiary shadow-sm transition hover:bg-page hover:border-border-strong hover:text-foreground"
                         >
                             {isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
@@ -130,26 +95,22 @@ function LayoutFrame({ children }: { children: React.ReactNode }) {
                         {/* Language toggle */}
                         <button
                             type="button"
-                            onClick={toggleWorkspaceLang}
-                            aria-label={workspaceLang === 'en' ? 'Switch to Urdu' : 'Switch to English'}
-                            className="flex h-8 items-center rounded-xl border border-border bg-card px-2.5 text-xs font-bold text-foreground-tertiary shadow-sm transition hover:bg-page hover:border-border-strong"
+                            onClick={() => setLocale(locale === 'en' ? 'ur' : 'en')}
+                            aria-label={`${t('header.language')}: ${locale === 'en' ? 'اردو' : 'English'}`}
+                            title={t('header.language')}
+                            className="flex h-8 items-center gap-1.5 rounded-xl border border-border bg-card px-2.5 text-xs font-bold text-foreground-tertiary shadow-sm transition hover:bg-page hover:border-border-strong"
                         >
-                            {workspaceLang === 'en' ? 'اردو' : 'EN'}
+                            <Languages className="size-3.5" aria-hidden />
+                            {locale === 'en' ? 'اردو' : 'EN'}
                         </button>
-
-                        {/* Live status pill */}
-                        <div className="hidden sm:flex items-center gap-1.5 rounded-full border border-success-border bg-success-soft px-2.5 py-1 text-xs font-semibold text-success-ink">
-                            <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                            <span>Live</span>
-                        </div>
 
                         {/* Date & time */}
                         <div className="hidden text-xs font-medium text-foreground-faint xl:block">
-                            {currentTime}
+                            {formatHeaderDateTime(now, locale)}
                         </div>
 
                         {/* Notifications */}
-                        <AdminHeaderNotifications />
+                        {can['notifications.view'] && <AdminHeaderNotifications />}
 
                         {/* Avatar */}
                         {user && (
@@ -157,7 +118,7 @@ function LayoutFrame({ children }: { children: React.ReactNode }) {
                                 <DropdownMenuTrigger asChild>
                                     <button
                                         type="button"
-                                        aria-label={`Profile menu for ${user.name}`}
+                                        aria-label={`${t('header.profileMenu')}: ${user.name}`}
                                         className="relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-border bg-subtle p-0 shadow-sm transition-all hover:border-[#16A66A]/40 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#16A66A]"
                                     >
                                         <Avatar className="size-full">

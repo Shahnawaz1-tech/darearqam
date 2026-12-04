@@ -1,78 +1,67 @@
 import { Link } from '@inertiajs/react';
+import type { LucideIcon } from 'lucide-react';
+import { Palette, ShieldCheck, UserRound } from 'lucide-react';
 import type { PropsWithChildren } from 'react';
-import Heading from '@/components/heading';
-import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
 import { useCurrentUrl } from '@/hooks/use-current-url';
+import type { TranslationKey } from '@/lib/i18n';
+import { useI18n } from '@/lib/i18n';
 import { cn, toUrl } from '@/lib/utils';
 import { edit as editAppearance } from '@/routes/appearance';
 import { edit } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
 import type { NavItem } from '@/types';
 
-const sidebarNavItems: NavItem[] = [
-    {
-        title: 'Profile',
-        href: edit(),
-        icon: null,
-    },
-    {
-        title: 'Security',
-        href: editSecurity(),
-        icon: null,
-    },
-    {
-        title: 'Appearance',
-        href: editAppearance(),
-        icon: null,
-    },
+const tabs: { key: TranslationKey; href: NavItem['href']; icon: LucideIcon }[] = [
+    { key: 'settings.tab.profile', href: edit(), icon: UserRound },
+    { key: 'settings.tab.security', href: editSecurity(), icon: ShieldCheck },
+    { key: 'settings.tab.appearance', href: editAppearance(), icon: Palette },
 ];
 
 export default function SettingsLayout({ children }: PropsWithChildren) {
     const { isCurrentOrParentUrl } = useCurrentUrl();
+    const { t, dir } = useI18n();
 
     return (
-        <div className="px-4 py-6">
-            <Heading
-                title="Settings"
-                description="Manage your profile and account settings"
-            />
+        <div dir={dir} className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">
+            <header className="mb-6 space-y-1 text-start">
+                <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
+                    {t('settings.title')}
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                    {t('settings.description')}
+                </p>
+            </header>
 
-            <div className="flex flex-col lg:flex-row lg:space-x-12">
-                <aside className="w-full max-w-xl lg:w-48">
-                    <nav
-                        className="flex flex-col space-y-1 space-x-0"
-                        aria-label="Settings"
-                    >
-                        {sidebarNavItems.map((item, index) => (
-                            <Button
-                                key={`${toUrl(item.href)}-${index}`}
-                                size="sm"
-                                variant="ghost"
-                                asChild
-                                className={cn('w-full justify-start', {
-                                    'bg-muted': isCurrentOrParentUrl(item.href),
-                                })}
-                            >
-                                <Link href={item.href}>
-                                    {item.icon && (
-                                        <item.icon className="h-4 w-4" />
+            <nav
+                aria-label={t('settings.title')}
+                className="-mx-4 mb-8 overflow-x-auto border-b border-border px-4 sm:mx-0 sm:px-0"
+            >
+                <ul className="flex min-w-max gap-1">
+                    {tabs.map(({ key, href, icon: Icon }) => {
+                        const active = isCurrentOrParentUrl(href);
+                        return (
+                            <li key={toUrl(href)}>
+                                <Link
+                                    href={href}
+                                    prefetch
+                                    aria-current={active ? 'page' : undefined}
+                                    className={cn(
+                                        '-mb-px flex items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-colors sm:px-4',
+                                        active
+                                            ? 'border-primary text-foreground'
+                                            : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground',
                                     )}
-                                    {item.title}
+                                >
+                                    <Icon className="size-4 shrink-0" />
+                                    {t(key)}
                                 </Link>
-                            </Button>
-                        ))}
-                    </nav>
-                </aside>
+                            </li>
+                        );
+                    })}
+                </ul>
+            </nav>
 
-                <Separator className="my-6 lg:hidden" />
-
-                <div className="flex-1 md:max-w-2xl">
-                    <section className="max-w-xl space-y-12">
-                        {children}
-                    </section>
-                </div>
-            </div>
+            <section className="w-full text-start">{children}</section>
         </div>
     );
 }

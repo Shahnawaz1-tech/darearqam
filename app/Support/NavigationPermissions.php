@@ -1,0 +1,51 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\MadrasaClass;
+use App\Models\Tenant;
+use App\Models\User;
+use App\Tenancy\TenantContext;
+use Illuminate\Support\Facades\Gate;
+
+/**
+ * Capabilities shared with the frontend so navigation only shows what the user
+ * can open. Derived from the same role gates the routes enforce (see
+ * routes/web.php RequireTenantRole groups) and the model policies.
+ *
+ * This is for UX only. Every route still authorizes on the backend.
+ */
+class NavigationPermissions
+{
+    private const ADMIN_ROLES = [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN];
+
+    private const FINANCE_ROLES = [...self::ADMIN_ROLES, Tenant::ROLE_ACCOUNTANT];
+
+    /** @return array<string, bool> */
+    public function for(?User $user): array
+    {
+        $role = app(TenantContext::class)->current()?->pivot?->role;
+
+        if ($user === null || $role === null) {
+            return [];
+        }
+
+        $isAdminRole = in_array($role, self::ADMIN_ROLES, true);
+
+        return [
+            'admin.dashboard' => $isAdminRole,
+            'students.view' => in_array($role, self::FINANCE_ROLES, true),
+            'classes.view' => $isAdminRole && Gate::forUser($user)->allows('viewAny', MadrasaClass::class),
+            'staff.view' => $isAdminRole && Gate::forUser($user)->allows('viewAny', User::class),
+            'attendance.view' => $isAdminRole,
+            'fees.view' => in_array($role, self::FINANCE_ROLES, true),
+            'notices.manage' => $isAdminRole,
+            'branding.update' => $isAdminRole && Gate::forUser($user)->allows('update', Tenant::class),
+            'search.use' => $isAdminRole,
+            'notifications.view' => $isAdminRole,
+            'staff.dashboard' => in_array($role, [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER], true),
+            'student.portal' => $role === Tenant::ROLE_STUDENT,
+            'parent.dashboard' => $role === Tenant::ROLE_PARENT,
+        ];
+    }
+}

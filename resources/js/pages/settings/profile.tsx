@@ -219,7 +219,7 @@ export default function Profile({
                                         {getInitials(user.name)}
                                     </AvatarFallback>
                                 </Avatar>
-                                <span className="absolute bottom-0 right-0 size-4.5 rounded-full bg-emerald-400 ring-2 ring-violet-700" title="Online" />
+                                <span className="absolute bottom-0 end-0 size-4.5 rounded-full bg-emerald-400 ring-2 ring-violet-700" title="Online" />
                             </div>
 
                             <div>
@@ -435,7 +435,7 @@ export default function Profile({
                         </div>
 
                         {/* Save Button */}
-                        <div className="pt-2 flex items-center justify-between border-t border-border-subtle">
+                        <div className="flex flex-col-reverse gap-3 border-t border-border-subtle pt-4 sm:flex-row sm:items-center sm:justify-between">
                             <p className="text-[11px] text-foreground-faint">
                                 Changes will be immediately reflected across your Madrasa workspace.
                             </p>
@@ -443,7 +443,7 @@ export default function Profile({
                             <Button
                                 type="submit"
                                 disabled={processing}
-                                className="rounded-xl bg-iris hover:bg-iris-hover text-white px-5 py-2 text-xs font-bold shadow-md shadow-[#5b4bf7]/30 transition-all"
+                                className="w-full sm:w-auto rounded-xl bg-iris hover:bg-iris-hover text-white px-5 py-2 text-xs font-bold shadow-md shadow-[#5b4bf7]/30 transition-all"
                             >
                                 {processing ? 'Saving...' : 'Save Changes'}
                             </Button>
@@ -479,7 +479,7 @@ export default function Profile({
                                 className="inline-flex items-center gap-1 text-xs font-bold text-iris-ink hover:underline"
                             >
                                 <span>Open Dashboard</span>
-                                <ArrowRight className="size-3" />
+                                <ArrowRight className="size-3 rtl:rotate-180" />
                             </Link>
                         </div>
                     </div>
@@ -523,7 +523,7 @@ export default function Profile({
                                 className="inline-flex items-center gap-1 text-xs font-bold text-iris-ink hover:underline"
                             >
                                 <span>Security Settings</span>
-                                <ArrowRight className="size-3" />
+                                <ArrowRight className="size-3 rtl:rotate-180" />
                             </Link>
                         </div>
                     </div>
@@ -545,7 +545,7 @@ export default function Profile({
 
                     <div className="divide-y divide-border-subtle">
                         {/* Pref 1: Email Alerts */}
-                        <div className="flex items-center justify-between py-3">
+                        <div className="flex items-center justify-between gap-4 py-3">
                             <div>
                                 <p className="text-xs font-bold text-foreground">
                                     Email Fee & Overdue Alerts
@@ -563,14 +563,14 @@ export default function Profile({
                             >
                                 <span
                                     className={`pointer-events-none inline-block size-5 transform rounded-full bg-card shadow-sm ring-0 transition duration-200 ease-in-out mt-0.5 ${
-                                        emailAlerts ? 'translate-x-5.5' : 'translate-x-0.5'
+                                        emailAlerts ? 'translate-x-5.5 rtl:-translate-x-5.5' : 'translate-x-0.5 rtl:-translate-x-0.5'
                                     }`}
                                 />
                             </button>
                         </div>
 
                         {/* Pref 2: Attendance Alerts */}
-                        <div className="flex items-center justify-between py-3">
+                        <div className="flex items-center justify-between gap-4 py-3">
                             <div>
                                 <p className="text-xs font-bold text-foreground">
                                     Daily Attendance Status Alerts
@@ -588,14 +588,14 @@ export default function Profile({
                             >
                                 <span
                                     className={`pointer-events-none inline-block size-5 transform rounded-full bg-card shadow-sm ring-0 transition duration-200 ease-in-out mt-0.5 ${
-                                        attendanceAlerts ? 'translate-x-5.5' : 'translate-x-0.5'
+                                        attendanceAlerts ? 'translate-x-5.5 rtl:-translate-x-5.5' : 'translate-x-0.5 rtl:-translate-x-0.5'
                                     }`}
                                 />
                             </button>
                         </div>
 
                         {/* Pref 3: Notice Announcements */}
-                        <div className="flex items-center justify-between py-3">
+                        <div className="flex items-center justify-between gap-4 py-3">
                             <div>
                                 <p className="text-xs font-bold text-foreground">
                                     Madrasa Notice Board Broadcasts
@@ -613,14 +613,14 @@ export default function Profile({
                             >
                                 <span
                                     className={`pointer-events-none inline-block size-5 transform rounded-full bg-card shadow-sm ring-0 transition duration-200 ease-in-out mt-0.5 ${
-                                        noticeAlerts ? 'translate-x-5.5' : 'translate-x-0.5'
+                                        noticeAlerts ? 'translate-x-5.5 rtl:-translate-x-5.5' : 'translate-x-0.5 rtl:-translate-x-0.5'
                                     }`}
                                 />
                             </button>
                         </div>
 
                         {/* Pref 4: Audio Chimes */}
-                        <div className="flex items-center justify-between py-3">
+                        <div className="flex items-center justify-between gap-4 py-3">
                             <div>
                                 <p className="text-xs font-bold text-foreground">
                                     Real-time Notification Sound (Audio Chime)
@@ -638,7 +638,7 @@ export default function Profile({
                             >
                                 <span
                                     className={`pointer-events-none inline-block size-5 transform rounded-full bg-card shadow-sm ring-0 transition duration-200 ease-in-out mt-0.5 ${
-                                        soundEnabled ? 'translate-x-5.5' : 'translate-x-0.5'
+                                        soundEnabled ? 'translate-x-5.5 rtl:-translate-x-5.5' : 'translate-x-0.5 rtl:-translate-x-0.5'
                                     }`}
                                 />
                             </button>
