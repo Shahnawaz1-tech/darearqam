@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { StatCard } from '@/components/admin/stat-card';
 import { useI18n } from '@/lib/i18n';
+import { useTranslation } from 'react-i18next';
 
 /* ─── Types ─────────────────────────────────────────────────────── */
 interface StudentRow {
@@ -122,7 +123,7 @@ export default function AdminDashboard({
     const [selectedStatus, setSelectedStatus] = useState('all');
     const [academicYear, setAcademicYear] = useState(filters.academic_year ?? '');
     const [dashboardClass, setDashboardClass] = useState(filters.class_id ?? '');
-    const { t, n, locale } = useI18n();
+    const { n, locale } = useI18n();
 
     const filteredStudents = students.filter((s) => {
         const q = searchStudent.toLowerCase();
@@ -452,12 +453,12 @@ export default function AdminDashboard({
                     >
                         <div className="flex items-center gap-3.5">
                             <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-iris-soft text-[#8b5cf6]">
-                                <UsersRound className="size-6" />
+                                <Users className="size-6" />
                             </div>
                             <div>
-                                <p className="text-xs font-semibold text-muted-foreground">{t('dashboard.teachersPresent')}</p>
-                                <h3 className="text-2xl font-black text-foreground mt-0.5">{stats.staffPresentToday}</h3>
-                                <p className="mt-0.5 text-xs font-medium text-iris-ink">of {stats.activeTeachers} teachers</p>
+                                <p className="text-xs font-semibold text-muted-foreground">{t('dashboard.teachers')}</p>
+                                <h3 className="text-2xl font-black text-foreground mt-0.5">{stats.totalTeachers}</h3>
+                                <p className="mt-0.5 text-xs font-medium text-iris-ink">{t('dashboard.total')}</p>
                             </div>
                         </div>
                         <div className="absolute bottom-0 left-0 h-1 w-full bg-gradient-to-r from-violet-400 to-violet-600 opacity-60" />
@@ -474,7 +475,7 @@ export default function AdminDashboard({
                             </div>
                             <div>
                                 <p className="text-xs font-semibold text-muted-foreground">{t('dashboard.overallAttendance')}</p>
-                                <h3 className="text-2xl font-black text-foreground mt-0.5">{stats.overallAttendancePct}%</h3>
+                                <h3 className="text-2xl font-black text-foreground mt-0.5">{attendanceRate === null ? '—' : `${attendanceRate}%`}</h3>
                                 <p className="mt-0.5 text-xs font-medium text-warning-ink">{t('dashboard.todayRate')}</p>
                             </div>
                         </div>

@@ -76,6 +76,7 @@ const GROUPS: NavGroup[] = [
         label: 'nav.group.people',
         items: [
             { key: 'staff', label: 'nav.teachers', href: '/admin/staff', icon: Users, requires: ['staff.view'] },
+            { key: 'users', label: 'nav.users', href: '/admin/users', icon: Users, requires: ['users.manage'] },
         ],
     },
     {

@@ -19,7 +19,7 @@ class UserApprovalController
     public function index(Request $request, TenantContext $context): Response
     {
         $tenant = $context->current();
-        abort_unless($tenant instanceof Tenant && in_array($tenant->pivot->role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN], true), 403);
+        abort_unless($tenant instanceof Tenant && in_array($tenant->pivot->role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN, Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER], true), 403);
 
         $query = User::query()->where('registration_tenant_id', $tenant->id)
             ->whereIn('registration_status', ['pending', 'approved', 'rejected', 'suspended']);
@@ -136,7 +136,7 @@ class UserApprovalController
     private function authorizeTenant(Request $request, User $user, TenantContext $context): void
     {
         $tenant = $context->current();
-        abort_unless($tenant instanceof Tenant && in_array($tenant->pivot->role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN], true), 403);
+        abort_unless($tenant instanceof Tenant && in_array($tenant->pivot->role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN, Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER], true), 403);
         abort_unless((int) $user->registration_tenant_id === (int) $tenant->id, 404);
     }
 }

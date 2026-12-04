@@ -30,6 +30,7 @@ test('navigation capabilities follow the tenant role', function () {
 
     expect($can['admin.dashboard'])->toBeTrue()
         ->and($can['fees.view'])->toBeTrue()
+        ->and($can['users.manage'])->toBeTrue()
         ->and($can['search.use'])->toBeTrue()
         ->and($can['student.portal'])->toBeFalse();
 
@@ -42,6 +43,14 @@ test('navigation capabilities follow the tenant role', function () {
         ->and($can['search.use'])->toBeFalse()
         ->and($can['notifications.view'])->toBeFalse()
         ->and($can['branding.update'])->toBeFalse();
+
+    [$teacher] = tenantWith(Tenant::ROLE_STAFF);
+    $can = app(NavigationPermissions::class)->for($teacher);
+    expect($can['users.manage'])->toBeTrue()
+        ->and($can['admin.dashboard'])->toBeFalse();
+
+    [$student] = tenantWith(Tenant::ROLE_STUDENT);
+    expect(app(NavigationPermissions::class)->for($student)['users.manage'])->toBeFalse();
 });
 
 test('navigation capabilities are empty for guests', function () {

@@ -60,6 +60,17 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureActiveAccount::class, 'ver
     Route::get('student-files/students/{student}/photo', [PrivateStudentFileController::class, 'photo'])
         ->name('student-files.students.photo');
 
+    // Teachers may manage registrations and user accounts in their own tenant.
+    Route::middleware(RequireTenantRole::class.':owner,admin,branch_admin,staff,member')->group(function (): void {
+        Route::get('admin/user-approvals', [UserApprovalController::class, 'index'])->name('admin.user-approvals.index');
+        Route::get('admin/user-approvals/{user}', [UserApprovalController::class, 'show'])->name('admin.user-approvals.show');
+        Route::patch('admin/user-approvals/{user}', [UserApprovalController::class, 'update'])->name('admin.user-approvals.update');
+        Route::get('admin/users', [UserManagementController::class, 'index'])->name('admin.users.index');
+        Route::post('admin/users', [UserManagementController::class, 'store'])->name('admin.users.store');
+        Route::patch('admin/users/{user}', [UserManagementController::class, 'update'])->name('admin.users.update');
+        Route::delete('admin/users/{user}', [UserManagementController::class, 'destroy'])->name('admin.users.destroy');
+    });
+
     // ── Admin-only module routes ──────────────────────────────────────────
     Route::middleware(RequireTenantRole::class.':owner,admin,branch_admin')->group(function () {
         Route::get('clear', ClearApplicationCachesController::class)
@@ -69,13 +80,6 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureActiveAccount::class, 'ver
         // Admin stats dashboard
         Route::get('admin/dashboard', DashboardStatsController::class)
             ->name('admin.dashboard');
-        Route::get('admin/user-approvals', [UserApprovalController::class, 'index'])->name('admin.user-approvals.index');
-        Route::get('admin/user-approvals/{user}', [UserApprovalController::class, 'show'])->name('admin.user-approvals.show');
-        Route::patch('admin/user-approvals/{user}', [UserApprovalController::class, 'update'])->name('admin.user-approvals.update');
-        Route::get('admin/users', [UserManagementController::class, 'index'])->name('admin.users.index');
-        Route::post('admin/users', [UserManagementController::class, 'store'])->name('admin.users.store');
-        Route::patch('admin/users/{user}', [UserManagementController::class, 'update'])->name('admin.users.update');
-        Route::delete('admin/users/{user}', [UserManagementController::class, 'destroy'])->name('admin.users.destroy');
         Route::get('admin/settings', [BrandingController::class, 'edit'])
             ->name('admin.settings.edit');
         Route::patch('admin/settings', [BrandingController::class, 'update'])

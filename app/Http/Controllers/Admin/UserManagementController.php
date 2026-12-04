@@ -191,7 +191,7 @@ class UserManagementController
     private function adminTenant(TenantContext $context): Tenant
     {
         $tenant = $context->current();
-        abort_unless($tenant instanceof Tenant && in_array($tenant->pivot->role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN], true), 403);
+        abort_unless($tenant instanceof Tenant && in_array($tenant->pivot->role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN, Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER], true), 403);
 
         return $tenant;
     }

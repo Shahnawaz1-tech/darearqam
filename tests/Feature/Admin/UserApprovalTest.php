@@ -33,6 +33,22 @@ test('authorized tenant admin approves a pending registration and records the de
     ]);
 });
 
+test('teacher can review registrations for their own tenant', function () {
+    [$tenant, , $user] = userApprovalContext();
+    $teacher = User::factory()->create();
+    $tenant->users()->attach($teacher->id, ['role' => Tenant::ROLE_STAFF]);
+
+    $this->actingAs($teacher)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.user-approvals.index'))
+        ->assertOk();
+
+    $this->actingAs($teacher)->withSession(['current_tenant_id' => $tenant->id])
+        ->patch(route('admin.user-approvals.update', $user), ['action' => 'approve'])
+        ->assertRedirect(route('admin.users.index', absolute: false));
+
+    $this->assertDatabaseHas('users', ['id' => $user->id, 'registration_status' => 'approved']);
+});
+
 test('approving a student request provisions an admission profile so the student portal does not 403', function () {
     $tenant = Tenant::create(['name' => 'Dar-e-Arqam']);
     $admin = User::factory()->create();

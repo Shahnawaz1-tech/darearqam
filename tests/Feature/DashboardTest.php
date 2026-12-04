@@ -79,7 +79,7 @@ test('users cannot open dashboards for another tenant role', function (
 test('role dashboards render the appropriate workspace', function (
     string $role,
     string $dashboardRoute,
-    string $title,
+    string $component,
 ) {
     $user = User::factory()->create();
     $tenant = Tenant::create(['name' => 'Dar e Arqam']);
@@ -88,11 +88,9 @@ test('role dashboards render the appropriate workspace', function (
     $this->actingAs($user)
         ->withSession(['current_tenant_id' => $tenant->id])
         ->get(route($dashboardRoute))
-        ->assertInertia(fn ($page) => $page
-            ->component('role-dashboard')
-            ->where('title', $title));
+        ->assertInertia(fn ($page) => $page->component($component));
 })->with([
-    'staff workspace' => [Tenant::ROLE_STAFF, 'staff.dashboard', 'Staff dashboard'],
-    'student workspace' => [Tenant::ROLE_STUDENT, 'student.dashboard', 'Student dashboard'],
-    'parent workspace' => [Tenant::ROLE_PARENT, 'parent.dashboard', 'Parent dashboard'],
+    'staff workspace' => [Tenant::ROLE_STAFF, 'staff.dashboard', 'teacher/dashboard'],
+    'student workspace' => [Tenant::ROLE_STUDENT, 'student.dashboard', 'student/pending-admission'],
+    'parent workspace' => [Tenant::ROLE_PARENT, 'parent.dashboard', 'parent/dashboard'],
 ]);

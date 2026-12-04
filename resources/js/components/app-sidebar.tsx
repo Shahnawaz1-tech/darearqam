@@ -45,7 +45,6 @@ export function AppSidebar() {
 
     return (
         <Sidebar
-            side={direction === 'rtl' ? 'right' : 'left'}
             collapsible="icon"
             variant="sidebar"
             side={isRtl ? 'right' : 'left'}

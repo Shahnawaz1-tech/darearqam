@@ -42,6 +42,34 @@ test('admin can create an approved tenant account with forced password change', 
     $this->assertDatabaseHas('tenant_user', ['tenant_id' => $tenant->id, 'user_id' => $user->id, 'role' => Tenant::ROLE_STAFF]);
 });
 
+test('teacher can manage users inside their tenant', function () {
+    [$tenant] = userManagementContext();
+    $teacher = User::factory()->create();
+    $tenant->users()->attach($teacher->id, ['role' => Tenant::ROLE_STAFF]);
+
+    $this->actingAs($teacher)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.users.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('admin/users'));
+
+    $this->actingAs($teacher)->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('admin.users.store'), [
+            'name' => 'Teacher Created Student',
+            'email' => 'teacher-created-student@example.com',
+            'role' => Tenant::ROLE_STUDENT,
+            'password' => 'Strong!Pass123',
+            'password_confirmation' => 'Strong!Pass123',
+        ])
+        ->assertRedirect(route('admin.users.index', absolute: false));
+
+    $created = User::query()->where('email', 'teacher-created-student@example.com')->firstOrFail();
+    $this->assertDatabaseHas('tenant_user', [
+        'tenant_id' => $tenant->id,
+        'user_id' => $created->id,
+        'role' => Tenant::ROLE_STUDENT,
+    ]);
+});
+
 test('admin can update a tenant member role and remove only the current school membership', function () {
     [$tenant, $admin] = userManagementContext();
     $otherTenant = Tenant::create(['name' => 'Other School']);

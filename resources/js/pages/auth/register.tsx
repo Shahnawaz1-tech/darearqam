@@ -1,12 +1,21 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { useState } from 'react';
+import InputError from '@/components/input-error';
+import PasswordInput from '@/components/password-input';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { authInputClass } from '@/layouts/auth/auth-simple-layout';
 import { useI18n } from '@/lib/i18n';
 import { login } from '@/routes';
 import { store } from '@/routes/register';
 
-export default function Register() {
+type Props = {
+    tenants: { id: number; name: string }[];
+    passwordRules: string;
+};
+
+export default function Register({ tenants, passwordRules }: Props) {
     const { t } = useI18n();
 
     return (
@@ -17,7 +26,28 @@ export default function Register() {
                 {({ errors, processing }) => (
                     <>
                         <div className="grid gap-1.5">
-                            <Label htmlFor="name">{t('auth.parentName')}</Label>
+                            <Label htmlFor="account_type">{t('auth.accountType')}</Label>
+                            <select id="account_type" name="account_type" required defaultValue="" aria-invalid={!!errors.account_type} className={authInputClass}>
+                                <option value="" disabled>{t('auth.chooseAccountType')}</option>
+                                <option value="student">{t('auth.roleStudent')}</option>
+                                <option value="parent">{t('auth.roleParent')}</option>
+                                <option value="teacher">{t('auth.roleTeacher')}</option>
+                                <option value="staff">{t('auth.roleStaff')}</option>
+                            </select>
+                            <InputError message={errors.account_type} />
+                        </div>
+
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="tenant_id">{t('auth.school')}</Label>
+                            <select id="tenant_id" name="tenant_id" required defaultValue="" disabled={tenants.length === 0} aria-invalid={!!errors.tenant_id} className={authInputClass}>
+                                <option value="" disabled>{tenants.length ? t('auth.chooseSchool') : t('auth.noSchools')}</option>
+                                {tenants.map((tenant) => <option key={tenant.id} value={tenant.id}>{tenant.name}</option>)}
+                            </select>
+                            <InputError message={errors.tenant_id} />
+                        </div>
+
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="name">{t('auth.name')}</Label>
                             <Input id="name" name="name" autoComplete="name" autoFocus required maxLength={255} placeholder={t('auth.namePlaceholder')} aria-invalid={!!errors.name} className={authInputClass} />
                             <InputError message={errors.name} />
                         </div>
@@ -47,9 +77,11 @@ export default function Register() {
                             <InputError message={errors.password_confirmation} />
                         </div>
 
+                        <p className="text-xs text-muted-foreground">{passwordRules}</p>
+
                         <Button
                             type="submit"
-                            disabled={processing}
+                            disabled={processing || tenants.length === 0}
                             aria-busy={processing}
                             data-test="register-user-button"
                             className="mt-1 h-11 w-full rounded-xl bg-brand font-semibold text-brand-foreground shadow-md hover:bg-brand-hover"

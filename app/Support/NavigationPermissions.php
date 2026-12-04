@@ -37,6 +37,7 @@ class NavigationPermissions
             'students.view' => in_array($role, self::FINANCE_ROLES, true),
             'classes.view' => $isAdminRole && Gate::forUser($user)->allows('viewAny', MadrasaClass::class),
             'staff.view' => $isAdminRole && Gate::forUser($user)->allows('viewAny', User::class),
+            'users.manage' => in_array($role, [...self::ADMIN_ROLES, Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER], true),
             'attendance.view' => $isAdminRole,
             'fees.view' => in_array($role, self::FINANCE_ROLES, true),
             'notices.manage' => $isAdminRole,

@@ -21,6 +21,17 @@ test('users can authenticate using the login screen', function () {
     $response->assertRedirect(route('dashboard', absolute: false));
 });
 
+test('login always resolves the account role instead of returning to an old admin URL', function () {
+    $user = User::factory()->create();
+
+    $this->withSession(['url.intended' => route('admin.dashboard', absolute: false)])
+        ->post(route('login.store'), [
+            'email' => $user->email,
+            'password' => 'password',
+        ])
+        ->assertRedirect(route('dashboard', absolute: false));
+});
+
 test('users can not authenticate with invalid password', function () {
     $user = User::factory()->create();
 

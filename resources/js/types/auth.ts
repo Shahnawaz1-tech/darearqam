@@ -16,6 +16,7 @@ export type Permission =
     | 'students.view'
     | 'classes.view'
     | 'staff.view'
+    | 'users.manage'
     | 'attendance.view'
     | 'fees.view'
     | 'notices.manage'
