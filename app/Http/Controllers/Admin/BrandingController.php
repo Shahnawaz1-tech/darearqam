@@ -26,7 +26,40 @@ class BrandingController extends Controller
         return Inertia::render('admin/settings/branding', [
             'tenantName' => $tenant->name,
             'hasCustomLogo' => $tenant->logo_path !== null,
+            'settings' => [
+                'name' => $tenant->name,
+                'tagline' => $tenant->tagline ?? '',
+                'contact_email' => $tenant->contact_email ?? '',
+                'contact_phone' => $tenant->contact_phone ?? '',
+                'address' => $tenant->address ?? '',
+                'timezone' => $tenant->timezone ?? 'Asia/Karachi',
+                'default_locale' => in_array($tenant->default_locale, ['en', 'ur', 'ar'], true)
+                    ? $tenant->default_locale
+                    : 'en',
+            ],
         ]);
+    }
+
+    public function update(Request $request, TenantContext $tenantContext): RedirectResponse
+    {
+        Gate::authorize('update', Tenant::class);
+
+        $tenant = $tenantContext->current();
+        abort_unless($tenant !== null, 403);
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'tagline' => ['nullable', 'string', 'max:180'],
+            'contact_email' => ['nullable', 'email', 'max:255'],
+            'contact_phone' => ['nullable', 'string', 'max:40'],
+            'address' => ['nullable', 'string', 'max:500'],
+            'timezone' => ['required', 'timezone'],
+            'default_locale' => ['required', 'string', 'size:2', 'in:en,ur,ar'],
+        ]);
+
+        $tenant->update($validated);
+
+        return back();
     }
 
     public function updateLogo(Request $request, TenantContext $tenantContext): RedirectResponse

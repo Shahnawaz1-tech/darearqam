@@ -13,13 +13,13 @@ import {
 } from 'lucide-react';
 import {
     AttendanceGauge,
-    CourseGrid,
     ExamHistory,
     ExamResult,
     FeeWidget,
     HomeworkList,
     Notices,
     SectionTitle,
+    SubjectGrid,
     WeeklyTimetable,
 } from '@/components/student/dashboard-widgets';
 import type { StudentCopy } from '@/components/student/copy';
@@ -66,8 +66,8 @@ export default function StudentSectionPage(
     const matches = (values: (string | null | undefined)[]) =>
         !query ||
         values.some((value) => value?.toLocaleLowerCase().includes(query));
-    const filteredCourses = props.courses.filter((item) =>
-        matches([item.title, item.teacher, ...item.tags]),
+    const filteredSubjects = props.subjects.filter((item) =>
+        matches([item.name, item.code, item.description, item.teacher]),
     );
     const filteredHomework = props.homework.filter((item) =>
         matches([item.title, item.description, item.course, item.status]),
@@ -86,8 +86,10 @@ export default function StudentSectionPage(
         {
             only: [
                 'student',
+                'currentDarja',
                 'kpis',
                 'courses',
+                'subjects',
                 'upcoming',
                 'timetable',
                 'homework',
@@ -105,7 +107,13 @@ export default function StudentSectionPage(
     function renderSection() {
         switch (props.section) {
             case 'courses':
-                return <CourseGrid items={filteredCourses} t={t} />;
+                return (
+                    <SubjectGrid
+                        items={filteredSubjects}
+                        className={props.currentDarja?.name ?? ''}
+                        t={t}
+                    />
+                );
             case 'timetable':
                 return (
                     <WeeklyTimetable
@@ -167,8 +175,12 @@ export default function StudentSectionPage(
                             <div>
                                 <p className="text-sm font-medium text-violet-100">
                                     {props.student.name}
-                                    {props.student.class
-                                        ? ` · ${props.student.class}`
+                                    {(
+                                        props.section === 'courses'
+                                            ? props.currentDarja?.name
+                                            : props.student.class
+                                    )
+                                        ? ` · ${props.section === 'courses' ? props.currentDarja?.name : props.student.class}`
                                         : ''}
                                 </p>
                                 <h1 className="mt-1 text-xl font-bold sm:text-2xl">

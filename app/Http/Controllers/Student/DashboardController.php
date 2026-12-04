@@ -6,7 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Student;
 use App\Models\StudentHifzEnrollment;
 use App\Models\StudentHifzMonthlySummary;
+use App\Models\Subject;
 use App\Models\Tenant;
+use App\Models\User;
+use App\Services\StudentAccountProvisioner;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -18,6 +21,8 @@ use Inertia\Response;
 
 class DashboardController extends Controller
 {
+    public function __construct(private StudentAccountProvisioner $studentAccounts) {}
+
     public function __invoke(Request $request, TenantContext $context): Response
     {
         return $this->renderPage($request, $context);
@@ -66,10 +71,20 @@ class DashboardController extends Controller
         $tenant = $context->current();
         abort_unless($tenant instanceof Tenant, 403);
 
-        $student = Student::query()->where('user_id', $request->user()->id)->first();
-        abort_unless($student !== null, 403);
+        $student = $this->studentAccounts->ensureStudentRecord($request->user(), $tenant, $context);
 
-        $props = $this->normalizeDashboardPayload($this->dashboardData($student, $tenant));
+        if ($student->status === 'pending_admission') {
+            return Inertia::render('student/pending-admission', [
+                'studentName' => $student->name,
+                'schoolName' => $tenant->name,
+            ]);
+        }
+
+        $props = $this->normalizeDashboardPayload($this->dashboardData(
+            $student,
+            $tenant,
+            $section === 'courses',
+        ));
 
         return Inertia::render(
             $section === null ? 'student/dashboard' : 'student/section',
@@ -78,7 +93,7 @@ class DashboardController extends Controller
     }
 
     /** @return array<string, mixed> */
-    private function dashboardData(Student $student, Tenant $tenant): array
+    private function dashboardData(Student $student, Tenant $tenant, bool $includeSubjects = false): array
     {
         $tenantId = (int) $tenant->id;
         $studentId = (int) $student->id;
@@ -98,6 +113,44 @@ class DashboardController extends Controller
             ->orderBy('c.title')->limit(8)->get()
             : collect();
         $courseIds = $courses->pluck('id')->all();
+
+        $currentEnrollment = $includeSubjects
+            ? $student->enrollments()
+                ->where('status', 'active')
+                ->with('class:id,name,type')
+                ->orderByDesc('started_at')
+                ->orderByDesc('id')
+                ->first()
+            : null;
+        $currentDarja = $currentEnrollment?->class;
+        $subjects = $includeSubjects && $currentDarja !== null
+            ? Subject::query()
+                ->active()
+                ->where('class_id', $currentDarja->id)
+                ->with([
+                    'teacher' => fn ($query) => $query->whereHas(
+                        'tenants',
+                        fn ($tenantQuery) => $tenantQuery->where('tenants.id', $tenantId),
+                    ),
+                ])
+                ->orderBy('name')
+                ->get(['id', 'class_id', 'name', 'code', 'description', 'teacher_id', 'is_active', 'total_marks', 'passing_marks'])
+                ->map(function (Subject $subject): array {
+                    $teacher = $subject->getRelation('teacher');
+
+                    return [
+                        'id' => (int) $subject->id,
+                        'name' => $subject->name,
+                        'code' => $subject->code ?? '',
+                        'description' => $subject->description ?? '',
+                        'status' => $subject->is_active ? 'active' : 'inactive',
+                        'totalMarks' => (int) $subject->total_marks,
+                        'passingMarks' => (int) $subject->passing_marks,
+                        'teacher' => $teacher instanceof User ? $teacher->name : '',
+                    ];
+                })
+                ->values()
+            : collect();
 
         $upcoming = $classId ? DB::table('timetable_slots as s')
             ->leftJoin('courses as c', 'c.id', '=', 's.course_id')
@@ -343,8 +396,14 @@ class DashboardController extends Controller
                 'academicYear' => $student->academic_year ?? $student->session,
                 'photo' => $student->photo ? route('student-files.students.photo', $student) : null,
             ],
+            'currentDarja' => $currentDarja === null ? null : [
+                'id' => (int) $currentDarja->id,
+                'name' => $currentDarja->name,
+                'academicYear' => $currentEnrollment->academic_year,
+            ],
             'kpis' => $stats,
             'courses' => $courses->map(fn ($course): array => ['id' => (int) $course->id, 'title' => $course->title, 'teacher' => $course->teacher ?? '', 'progress' => (int) ($course->percent ?? 0), 'tags' => is_string($course->tags) ? json_decode($course->tags, true) ?: [] : ($course->tags ?? []), 'cover' => $course->cover_path ? Storage::disk('public')->url($course->cover_path) : null])->values(),
+            'subjects' => $subjects,
             'upcoming' => $upcoming,
             'timetable' => $weeklyTimetable,
             'homework' => $homework,

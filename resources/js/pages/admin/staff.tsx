@@ -8,6 +8,7 @@ type StaffMember = {
     email: string;
     role: 'staff' | 'member';
     class_ids: number[];
+    subject_ids: number[];
 };
 
 type ClassOption = {
@@ -20,24 +21,31 @@ type ClassOption = {
 type Props = {
     staff: StaffMember[];
     classes: ClassOption[];
+    subjects: SubjectOption[];
 };
 
-export default function StaffPage({ staff, classes }: Props) {
+type SubjectOption = {
+    id: number;
+    name: string;
+    class_id: number;
+};
+
+export default function StaffPage({ staff, classes, subjects }: Props) {
     const [editing, setEditing] = useState<StaffMember | null>(null);
     const [creating, setCreating] = useState(false);
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
-    const [password, setPassword] = useState('');
     const [role, setRole] = useState<'staff' | 'member'>('staff');
     const [classIds, setClassIds] = useState<number[]>([]);
+    const [subjectIds, setSubjectIds] = useState<number[]>([]);
 
     const openCreate = () => {
         setEditing(null);
         setName('');
         setEmail('');
-        setPassword('');
         setRole('staff');
         setClassIds([]);
+        setSubjectIds([]);
         setCreating(true);
     };
 
@@ -48,6 +56,7 @@ export default function StaffPage({ staff, classes }: Props) {
         setEmail(member.email);
         setRole(member.role);
         setClassIds(member.class_ids);
+        setSubjectIds(member.subject_ids ?? []);
     };
 
     const toggleClass = (classId: number) => {
@@ -56,12 +65,18 @@ export default function StaffPage({ staff, classes }: Props) {
             : [...current, classId]);
     };
 
+    const toggleSubject = (subjectId: number) => {
+        setSubjectIds((current) => current.includes(subjectId)
+            ? current.filter((id) => id !== subjectId)
+            : [...current, subjectId]);
+    };
+
     const submit = (event: React.FormEvent) => {
         event.preventDefault();
         if (editing) {
-            router.patch(`/admin/staff/${editing.id}`, { name, email, role, class_ids: classIds });
+            router.patch(`/admin/staff/${editing.id}`, { name, email, role, class_ids: classIds, subject_ids: subjectIds });
         } else {
-            router.post('/admin/staff', { name, email, password, class_ids: classIds });
+            router.post('/admin/staff', { name, email, class_ids: classIds, subject_ids: subjectIds });
         }
         setCreating(false);
         setEditing(null);
@@ -95,9 +110,7 @@ export default function StaffPage({ staff, classes }: Props) {
                                 <label className="text-xs font-medium text-foreground-tertiary">Email
                                     <input required type="email" value={email} onChange={(event) => setEmail(event.target.value)} className="mt-1 h-10 w-full rounded-md border px-3 text-sm" />
                                 </label>
-                                {creating && <label className="text-xs font-medium text-foreground-tertiary">Password
-                                    <input required type="password" minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} className="mt-1 h-10 w-full rounded-md border px-3 text-sm" />
-                                </label>}
+                                {creating && <p className="text-xs text-foreground-tertiary md:col-span-2">The teacher will receive a secure password setup link at this email address.</p>}
                                 <label className="text-xs font-medium text-foreground-tertiary">Role
                                     <select value={role} onChange={(event) => setRole(event.target.value as 'staff' | 'member')} className="mt-1 h-10 w-full rounded-md border px-3 text-sm">
                                         <option value="staff">Staff / Teacher</option>
@@ -114,6 +127,19 @@ export default function StaffPage({ staff, classes }: Props) {
                                             {item.name}
                                         </label>
                                     ))}
+                                </div>
+                            </fieldset>
+                            <fieldset className="mt-4">
+                                <legend className="mb-2 text-xs font-semibold text-foreground-tertiary">Assigned subjects</legend>
+                                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                                    {subjects
+                                        .filter((subject) => classIds.length === 0 || classIds.includes(subject.class_id))
+                                        .map((subject) => (
+                                            <label key={subject.id} className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm text-foreground-secondary">
+                                                <input type="checkbox" checked={subjectIds.includes(subject.id)} onChange={() => toggleSubject(subject.id)} />
+                                                {subject.name}
+                                            </label>
+                                        ))}
                                 </div>
                             </fieldset>
                             <button type="submit" className="mt-5 rounded-lg bg-violet-700 px-4 py-2 text-sm font-semibold text-white">Save assignments</button>

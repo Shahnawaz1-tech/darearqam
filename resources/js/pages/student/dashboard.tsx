@@ -68,6 +68,21 @@ export type Props = Record<string, unknown> & {
         tags: string[];
         cover: string | null;
     }[];
+    currentDarja: {
+        id: number;
+        name: string;
+        academicYear: string | null;
+    } | null;
+    subjects: {
+        id: number;
+        name: string;
+        code: string;
+        description: string;
+        status: string;
+        totalMarks: number;
+        passingMarks: number;
+        teacher: string;
+    }[];
     upcoming: {
         id: number;
         subject: string;

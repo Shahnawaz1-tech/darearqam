@@ -401,7 +401,7 @@ export default function Welcome() {
     const [tab, setTab] = useState<'internal' | 'wifaq'>('internal');
 
     useEffect(() => {
-        try { const s = localStorage.getItem('lang'); if (s === 'en' || s === 'ur') setLang(s); } catch { /* storage unavailable */ }
+        try { const s = localStorage.getItem('locale') || localStorage.getItem('lang'); if (s === 'en' || s === 'ur') setLang(s); else if (s === 'ar') setLang('en'); } catch { /* storage unavailable */ }
     }, []);
     useEffect(() => {
         const on = () => setScrolled(window.scrollY > 60);
@@ -411,10 +411,20 @@ export default function Welcome() {
 
     const t: Copy = COPY[lang];
     const ur = lang === 'ur';
+    const rtl = lang === 'ur';
     const switchLang = () => {
-        const next: Lang = ur ? 'en' : 'ur';
+        const next: Lang = lang === 'en' ? 'ur' : 'en';
         setLang(next);
         try { localStorage.setItem('lang', next); } catch { /* ignore */ }
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        void fetch('/locale', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': csrfToken,
+            },
+            body: JSON.stringify({ locale: next }),
+        }).finally(() => window.location.reload());
     };
 
     const hub = t.hub.filter((h) => `${h[0]} ${h[1]} ${h[3]}`.toLowerCase().includes(q.trim().toLowerCase()));
@@ -424,10 +434,10 @@ export default function Welcome() {
     const dateLabel = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(ur ? 'ur-PK' : 'en-GB', { day: 'numeric', month: 'short' }) : '');
 
     // Nastaliq needs generous line-height or the glyphs collide.
-    const bodyStyle = ur
+    const bodyStyle = lang === 'ur'
         ? { fontFamily: "'Noto Nastaliq Urdu', serif", lineHeight: 2.1 }
         : { fontFamily: "'Inter', system-ui, sans-serif", lineHeight: 1.6 };
-    const headLeading = ur ? 'leading-[1.9]' : 'leading-tight';
+    const headLeading = rtl ? 'leading-[1.9]' : 'leading-tight';
 
     return (
         <>
@@ -439,7 +449,7 @@ export default function Welcome() {
                 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;500;600;700&display=swap" rel="stylesheet" />
             </Head>
 
-            <div lang={lang} dir={ur ? 'rtl' : 'ltr'} style={bodyStyle} className="min-h-screen overflow-x-hidden bg-[#fbfaf6] text-[#173b30]">
+            <div lang={lang} dir={rtl ? 'rtl' : 'ltr'} style={bodyStyle} className="min-h-screen overflow-x-hidden bg-[#fbfaf6] text-[#173b30]">
                 {/* top bar */}
                 <div className="hidden bg-[#0f3d2e] px-4 py-1 text-xs text-white/80 md:block">
                     <div className="mx-auto flex max-w-7xl justify-between" dir="ltr">

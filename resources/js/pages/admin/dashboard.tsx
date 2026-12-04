@@ -67,6 +67,8 @@ interface Stats {
 interface Props extends Record<string, unknown> {
     tenantName: string;
     userName: string;
+    todayDate: string;
+    todayLabel: string;
     stats: Stats;
     students: StudentRow[];
     activities: ActivityItem[];
@@ -77,25 +79,26 @@ interface Props extends Record<string, unknown> {
 
 /* ─── Helpers ───────────────────────────────────────────────────── */
 function StatusBadge({ status }: { status: string }) {
+    const { t } = useTranslation();
     const s = status.toLowerCase();
     if (s === 'active')
         return (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-success-soft px-2.5 py-0.5 text-[11px] font-bold text-success-ink ring-1 ring-success-border">
                 <span className="size-1.5 rounded-full bg-emerald-500" />
-                Active
+                {t(`dashboard.${s === 'active' ? 'active' : s === 'inactive' ? 'inactive' : 'pending'}`)}
             </span>
         );
     if (s === 'inactive')
         return (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-danger-soft px-2.5 py-0.5 text-[11px] font-bold text-danger-ink ring-1 ring-danger-border">
                 <span className="size-1.5 rounded-full bg-rose-500" />
-                Inactive
+                {t('dashboard.inactive')}
             </span>
         );
     return (
         <span className="inline-flex items-center gap-1.5 rounded-full bg-warning-soft px-2.5 py-0.5 text-[11px] font-bold text-warning-ink ring-1 ring-warning-border">
             <span className="size-1.5 rounded-full bg-amber-500" />
-            Pending
+            {t('dashboard.pending')}
         </span>
     );
 }
@@ -105,12 +108,15 @@ export default function AdminDashboard({
     tenantName,
     userName,
     stats,
+    todayDate = '',
+    todayLabel = '',
     students = [],
     activities = [],
     attendanceTrend = [],
     classes = [],
     filters = {},
 }: Props) {
+    const { t } = useTranslation();
     const [searchStudent, setSearchStudent] = useState('');
     const [selectedClass, setSelectedClass] = useState('all');
     const [selectedStatus, setSelectedStatus] = useState('all');
@@ -400,6 +406,83 @@ export default function AdminDashboard({
                 </div>
 
                 {/* ════════════════════════════════════════════════════
+                    ATTENDANCE KPI ROW — 4 cards (new)
+                ════════════════════════════════════════════════════ */}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    {/* Card A — Students Present Today */}
+                    <Link
+                        href={`/admin/attendance?date=${todayDate}&view=students`}
+                        className="relative overflow-hidden rounded-2xl border border-border/80 bg-card p-5 shadow-xs transition-all hover:shadow-md hover:-translate-y-0.5 block"
+                    >
+                        <div className="flex items-center gap-3.5">
+                            <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-success-soft text-[#10b981]">
+                                <UserCheck className="size-6" />
+                            </div>
+                            <div>
+                                <p className="text-xs font-semibold text-muted-foreground">{t('dashboard.presentToday')}</p>
+                                <h3 className="text-2xl font-black text-foreground mt-0.5">{stats.presentToday}</h3>
+                                <p className="mt-0.5 text-xs font-medium text-success-ink">Today · {todayLabel?.split(',')[0]}</p>
+                            </div>
+                        </div>
+                        <div className="absolute bottom-0 left-0 h-1 w-full bg-gradient-to-r from-emerald-400 to-emerald-600 opacity-60" />
+                    </Link>
+
+                    {/* Card B — Students Absent Today */}
+                    <Link
+                        href={`/admin/attendance?date=${todayDate}&view=students`}
+                        className="relative overflow-hidden rounded-2xl border border-border/80 bg-card p-5 shadow-xs transition-all hover:shadow-md hover:-translate-y-0.5 block"
+                    >
+                        <div className="flex items-center gap-3.5">
+                            <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-danger-soft text-[#f43f5e]">
+                                <CalendarX className="size-6" />
+                            </div>
+                            <div>
+                                <p className="text-xs font-semibold text-muted-foreground">{t('dashboard.absentToday')}</p>
+                                <h3 className="text-2xl font-black text-foreground mt-0.5">{stats.absentToday}</h3>
+                                <p className="mt-0.5 text-xs font-medium text-danger-ink">Today · {todayLabel?.split(',')[0]}</p>
+                            </div>
+                        </div>
+                        <div className="absolute bottom-0 left-0 h-1 w-full bg-gradient-to-r from-rose-400 to-rose-600 opacity-60" />
+                    </Link>
+
+                    {/* Card C — Teachers Present Today */}
+                    <Link
+                        href={`/admin/attendance?date=${todayDate}&view=staff&role=staff`}
+                        className="relative overflow-hidden rounded-2xl border border-border/80 bg-card p-5 shadow-xs transition-all hover:shadow-md hover:-translate-y-0.5 block"
+                    >
+                        <div className="flex items-center gap-3.5">
+                            <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-iris-soft text-[#8b5cf6]">
+                                <UsersRound className="size-6" />
+                            </div>
+                            <div>
+                                <p className="text-xs font-semibold text-muted-foreground">{t('dashboard.teachersPresent')}</p>
+                                <h3 className="text-2xl font-black text-foreground mt-0.5">{stats.staffPresentToday}</h3>
+                                <p className="mt-0.5 text-xs font-medium text-iris-ink">of {stats.activeTeachers} teachers</p>
+                            </div>
+                        </div>
+                        <div className="absolute bottom-0 left-0 h-1 w-full bg-gradient-to-r from-violet-400 to-violet-600 opacity-60" />
+                    </Link>
+
+                    {/* Card D — Overall Attendance % */}
+                    <Link
+                        href={`/admin/attendance?date=${todayDate}`}
+                        className="relative overflow-hidden rounded-2xl border border-border/80 bg-card p-5 shadow-xs transition-all hover:shadow-md hover:-translate-y-0.5 block"
+                    >
+                        <div className="flex items-center gap-3.5">
+                            <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-warning-soft text-[#f59e0b]">
+                                <CalendarCheck className="size-6" />
+                            </div>
+                            <div>
+                                <p className="text-xs font-semibold text-muted-foreground">{t('dashboard.overallAttendance')}</p>
+                                <h3 className="text-2xl font-black text-foreground mt-0.5">{stats.overallAttendancePct}%</h3>
+                                <p className="mt-0.5 text-xs font-medium text-warning-ink">{t('dashboard.todayRate')}</p>
+                            </div>
+                        </div>
+                        <div className="absolute bottom-0 left-0 h-1 w-full bg-gradient-to-r from-amber-400 to-amber-600 opacity-60" />
+                    </Link>
+                </div>
+
+                {/* ════════════════════════════════════════════════════
                     ANALYTICS ROW (3-cols)
                 ════════════════════════════════════════════════════ */}
                 <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
@@ -621,9 +704,9 @@ export default function AdminDashboard({
                                 <div className="flex size-8 items-center justify-center rounded-lg bg-iris-soft text-iris-ink">
                                     <Users className="size-4.5" />
                                 </div>
-                                <h3 className="text-base font-bold text-foreground">Students List</h3>
+                                <h3 className="text-base font-bold text-foreground">{t('dashboard.studentsList')}</h3>
                                 <span className="rounded-full bg-iris-soft px-2.5 py-0.5 text-xs font-bold text-iris-ink">
-                                    {stats.totalStudents} Records
+                                    {stats.totalStudents} {t('dashboard.records')}
                                 </span>
                             </div>
 
@@ -648,7 +731,7 @@ export default function AdminDashboard({
                                     }}
                                     className="h-8.5 rounded-xl border border-border bg-muted/70 px-2.5 text-xs font-medium text-foreground-secondary focus:outline-none focus:ring-1 focus:ring-iris"
                                 >
-                                    <option value="all">All Classes</option>
+                                    <option value="all">{t('dashboard.allClasses')}</option>
                                     {classes.map((c) => (
                                         <option key={c.id} value={String(c.id)}>{c.name}</option>
                                     ))}
@@ -658,19 +741,19 @@ export default function AdminDashboard({
                                     onChange={(e) => setSelectedStatus(e.target.value)}
                                     className="h-8.5 rounded-xl border border-border bg-muted/70 px-2.5 text-xs font-medium text-foreground-secondary focus:outline-none focus:ring-1 focus:ring-iris"
                                 >
-                                    <option value="all">All Statuses</option>
-                                    <option value="active">Active</option>
-                                    <option value="pending_admission">Pending</option>
-                                    <option value="inactive">Inactive</option>
+                                    <option value="all">{t('dashboard.allStatuses')}</option>
+                                    <option value="active">{t('dashboard.active')}</option>
+                                    <option value="pending_admission">{t('dashboard.pending')}</option>
+                                    <option value="inactive">{t('dashboard.inactive')}</option>
                                 </select>
                                 {/* Search */}
                                 <div className="relative">
-                                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-foreground-faint" />
+                                    <Search className="absolute start-2.5 top-1/2 -translate-y-1/2 size-3.5 text-foreground-faint" />
                                     <input
                                         type="text"
                                         value={searchStudent}
                                         onChange={(e) => setSearchStudent(e.target.value)}
-                                        placeholder="Search students..."
+                                        placeholder={t('dashboard.searchStudents')}
                                         className="h-8.5 w-36 sm:w-44 rounded-xl border border-border bg-muted/70 pl-8 pr-3 text-xs text-foreground-secondary placeholder-foreground-faint focus:bg-card focus:outline-none focus:ring-1 focus:ring-iris"
                                     />
                                 </div>
@@ -680,7 +763,7 @@ export default function AdminDashboard({
                                     className="flex h-8.5 items-center gap-1 rounded-xl border border-border bg-muted/70 px-2.5 text-xs font-semibold text-foreground-secondary hover:bg-subtle transition-colors"
                                 >
                                     <Filter className="size-3.5 text-muted-foreground" />
-                                    <span className="hidden sm:inline">Filter</span>
+                                    <span className="hidden sm:inline">{t('dashboard.filter')}</span>
                                 </button>
                                 <button
                                     type="button"
@@ -704,8 +787,8 @@ export default function AdminDashboard({
                                 <thead>
                                     <tr className="border-b border-border-subtle text-[11px] font-bold text-foreground-faint uppercase tracking-wider">
                                         <th className="py-3 px-3">#</th>
-                                        <th className="py-3 px-3">Student Name</th>
-                                        <th className="py-3 px-3">Father Name</th>
+                                        <th className="py-3 px-3">{t('dashboard.studentName')}</th>
+                                        <th className="py-3 px-3">{t('dashboard.fatherName')}</th>
                                         <th className="py-3 px-3">Class</th>
                                         <th className="py-3 px-3">Roll No.</th>
                                         <th className="py-3 px-3">Admission Date</th>
@@ -840,7 +923,7 @@ export default function AdminDashboard({
                             className="flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-iris to-indigo-600 py-3.5 text-sm font-bold text-white shadow-md shadow-indigo-500/20 transition-all hover:-translate-y-0.5 hover:shadow-indigo-500/30"
                         >
                             <UserPlus className="size-4.5" />
-                            Enroll New Student
+                            {t('dashboard.enrollNew')}
                         </Link>
                     </div>
                 </div>

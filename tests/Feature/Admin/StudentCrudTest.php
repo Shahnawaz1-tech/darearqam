@@ -145,3 +145,59 @@ test('student admission cannot assign a teacher from another tenant', function (
         ])
         ->assertSessionHasErrors('assigned_teacher_id');
 });
+
+test('student admission rejects duplicate b-form and invalid section combinations', function () {
+    $admin = User::factory()->create();
+    $tenant = createStudentCrudTenant($admin);
+    $session = \App\Models\AcademicSession::create([
+        'name' => '2026-27',
+        'code' => '2026-27',
+        'is_active' => true,
+        'is_current' => true,
+    ]);
+    $classA = MadrasaClass::create([
+        'name' => 'Hifz',
+        'type' => 'hifz',
+        'session' => '2026-27',
+        'academic_session_id' => $session->id,
+        'is_active' => true,
+    ]);
+    $classB = MadrasaClass::create([
+        'name' => 'Nazra',
+        'type' => 'nazra',
+        'session' => '2026-27',
+        'academic_session_id' => $session->id,
+        'is_active' => true,
+    ]);
+    $sectionA = \App\Models\StudentSection::create([
+        'name' => 'A',
+        'class_id' => $classA->id,
+        'is_active' => true,
+    ]);
+    \App\Models\Student::create([
+        'name' => 'Existing Student',
+        'gender' => 'male',
+        'status' => 'active',
+        'b_form' => '12345-1234567-1',
+    ]);
+
+    $this->actingAs($admin)
+        ->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('admin.students.store'), [
+            'name' => 'Duplicate Student',
+            'father_name' => 'Father',
+            'gender' => 'male',
+            'status' => 'active',
+            'admission_mode' => '1',
+            'b_form' => '12345-1234567-1',
+            'class_id' => $classB->id,
+            'academic_session_id' => $session->id,
+            'section_id' => $sectionA->id,
+            'phone' => '03001234567',
+            'address' => 'Test address',
+            'date_of_birth' => '2015-01-01',
+            'emergency_contact' => '03007654321',
+            'parent_declaration_accepted' => '1',
+        ])
+        ->assertSessionHasErrors(['b_form', 'section_id']);
+});
