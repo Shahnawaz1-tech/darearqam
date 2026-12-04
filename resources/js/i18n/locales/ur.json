@@ -73,6 +73,7 @@
     "dash.lateToday": "{n} تاخیر سے",
     "dash.attendanceRate": "حاضری کی شرح {n}%",
     "dash.notMarked": "ابھی حاضری درج نہیں ہوئی",
+    "dash.staffPresent": "آج {n} حاضر",
     "dash.ofDue": "اس ماہ کے {n} میں سے",
     "dash.overdueHint": "آخری تاریخ گزر چکی",
     "dash.sections": "{n} سیکشن",

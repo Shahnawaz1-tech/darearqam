@@ -20,9 +20,11 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
+        // `lang` is written by the frontend (lib/i18n.ts), so it must stay unencrypted.
+        $middleware->encryptCookies(except: ['appearance', 'sidebar_state', 'lang']);
 
         $middleware->web(append: [
+            SetLocale::class,
             HandleAppearance::class,
             SetTenantContext::class,
             SetLocale::class,

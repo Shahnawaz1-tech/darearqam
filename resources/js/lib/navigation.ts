@@ -4,8 +4,10 @@ import {
     CalendarCheck,
     CalendarDays,
     CheckSquare,
+    ClipboardCheck,
     GraduationCap,
     LayoutDashboard,
+    Library,
     MessageCircle,
     Palette,
     UserRound,
@@ -56,6 +58,7 @@ const GROUPS: NavGroup[] = [
         key: 'academics',
         label: 'nav.group.academics',
         items: [
+            { key: 'admission', label: 'nav.admission', href: '/admin/admission', icon: ClipboardCheck, requires: ['students.view'] },
             { key: 'students', label: 'nav.students', href: '/admin/students', icon: GraduationCap, requires: ['students.view'] },
             { key: 'classes', label: 'nav.classes', href: '/admin/classes', icon: BookOpen, requires: ['classes.view'] },
             { key: 'attendance', label: 'nav.attendance', href: '/admin/attendance', icon: CalendarCheck, requires: ['attendance.view'] },
@@ -67,6 +70,7 @@ const GROUPS: NavGroup[] = [
             { key: 'results', label: 'nav.results', href: '/student/results', icon: GraduationCap, requires: ['student.portal'] },
             // Teacher portal: sections that exist on the staff dashboard
             { key: 'my-classes', label: 'nav.myClasses', href: '/staff/dashboard#classes', icon: BookOpen, requires: ['staff.dashboard'] },
+            { key: 'teacher-subjects', label: 'nav.subjects', href: '/teacher/subjects', icon: Library, requires: ['staff.dashboard'] },
             { key: 'staff-timetable', label: 'nav.timetable', href: '/staff/dashboard#timetable', icon: CalendarDays, requires: ['staff.dashboard'] },
             { key: 'staff-messages', label: 'nav.messages', href: '/staff/dashboard#messages', icon: MessageCircle, requires: ['staff.dashboard'] },
         ],
@@ -76,7 +80,9 @@ const GROUPS: NavGroup[] = [
         label: 'nav.group.people',
         items: [
             { key: 'staff', label: 'nav.teachers', href: '/admin/staff', icon: Users, requires: ['staff.view'] },
-            { key: 'users', label: 'nav.users', href: '/admin/users', icon: Users, requires: ['users.manage'] },
+            // "Users" (UserManagementController) is hidden until its admin.users.* routes
+            // are registered again in routes/web.php; the link would 404 today.
+            // { key: 'users', label: 'nav.users', href: '/admin/users', icon: Users, requires: ['users.manage'] },
         ],
     },
     {

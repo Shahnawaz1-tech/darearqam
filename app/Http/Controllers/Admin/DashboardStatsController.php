@@ -7,6 +7,7 @@ use App\Models\Attendance;
 use App\Models\Fee;
 use App\Models\MadrasaClass;
 use App\Models\Notice;
+use App\Models\StaffAttendance;
 use App\Models\Student;
 use App\Models\Tenant;
 use App\Models\Exam;
@@ -88,6 +89,19 @@ class DashboardStatsController extends Controller
         $presentToday = (int) ($todayAttendance['present'] ?? 0);
         $absentToday = (int) ($todayAttendance['absent'] ?? 0);
         $lateToday = (int) ($todayAttendance['late'] ?? 0);
+
+        // ── Staff attendance today (teachers & staff, branch-scoped) ─────
+        $teacherIds = $tenant->users()
+            ->wherePivotIn('role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])
+            ->when($request->user()->isBranchAdmin(), fn ($q) => $q->where('users.branch_id', app(StudentAccess::class)->authorizedBranchId($request->user()) ?? 0))
+            ->pluck('users.id');
+        $staffToday = StaffAttendance::whereDate('date', $today)
+            ->whereIn('user_id', $teacherIds)
+            ->selectRaw('status, count(*) as cnt')
+            ->groupBy('status')
+            ->pluck('cnt', 'status');
+        $staffMarkedToday = (int) $staffToday->sum();
+        $staffPresentToday = (int) ($staffToday['present'] ?? 0) + (int) ($staffToday['late'] ?? 0);
 
         // ── Fees this month ──────────────────────────────────────────────
         $feeSummary = Fee::where('month', $thisMonth)
@@ -227,10 +241,9 @@ class DashboardStatsController extends Controller
                 'pendingStudents' => $pendingStudents,
                 'inactiveStudents' => $inactiveStudents,
                 'totalClasses' => $classes->count(),
-                'totalTeachers' => $tenant->users()
-                    ->wherePivotIn('role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])
-                    ->when($request->user()->isBranchAdmin(), fn ($q) => $q->where('users.branch_id', app(StudentAccess::class)->authorizedBranchId($request->user()) ?? 0))
-                    ->count(),
+                'totalTeachers' => $teacherIds->count(),
+                // Teachers & staff present today; null until someone is marked.
+                'staffPresentToday' => $staffMarkedToday > 0 ? $staffPresentToday : null,
                 'totalSections' => \Illuminate\Support\Facades\Schema::hasTable('student_sections')
                     ? \App\Models\StudentSection::query()->when($request->user()->isBranchAdmin(), fn ($q) => $q->where('branch_id', app(StudentAccess::class)->authorizedBranchId($request->user()) ?? 0))->count()
                     : 0,

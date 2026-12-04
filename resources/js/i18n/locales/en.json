@@ -73,6 +73,7 @@
     "dash.lateToday": "{n} late",
     "dash.attendanceRate": "{n}% attendance rate",
     "dash.notMarked": "Attendance not marked yet",
+    "dash.staffPresent": "{n} present today",
     "dash.ofDue": "of {n} due this month",
     "dash.overdueHint": "past due date",
     "dash.sections": "{n} sections",

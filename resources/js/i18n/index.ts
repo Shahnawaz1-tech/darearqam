@@ -35,7 +35,9 @@ void i18n.use(initReactI18next).init({
     lng: 'en',
     fallbackLng: 'en',
     keySeparator: false,
-    interpolation: { escapeValue: false },
+    // The locale files use single-brace placeholders ("{n} records"), not
+    // i18next's default "{{n}}", so match that or values render literally.
+    interpolation: { escapeValue: false, prefix: '{', suffix: '}' },
     returnEmptyString: false,
 });
 

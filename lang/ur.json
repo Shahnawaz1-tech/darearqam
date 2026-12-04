@@ -15,5 +15,8 @@
     "Open attendance": "حاضری کھولیں",
     "Review and approve new admissions.": "نئے داخلوں کا جائزہ لے کر منظوری دیں۔",
     "Review": "جائزہ لیں",
-    "Read notice": "اعلان پڑھیں"
+    "Read notice": "اعلان پڑھیں",
+    ":count fee record is overdue|:count fee records are overdue": ":count فیس ریکارڈ کی ادائیگی واجب الادا ہے|:count فیس ریکارڈز کی ادائیگی واجب الادا ہے",
+    ":count class has no attendance today|:count classes have no attendance today": ":count کلاس کی آج حاضری نہیں لگی|:count کلاسوں کی آج حاضری نہیں لگی",
+    ":count admission is pending|:count admissions are pending": ":count داخلہ زیرِ التوا ہے|:count داخلے زیرِ التوا ہیں"
 }
