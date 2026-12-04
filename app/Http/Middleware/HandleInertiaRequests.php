@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Tenant;
+use App\Support\LocaleManager;
 use App\Support\NavigationPermissions;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\Request;
