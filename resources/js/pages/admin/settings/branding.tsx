@@ -502,6 +502,38 @@ export default function BrandingSettings() {
                                     </div>
 
                                     <div className="max-w-xl space-y-2">
+                                        <Label htmlFor="default_locale">
+                                            Madrasa default language
+                                        </Label>
+                                        <select
+                                            id="default_locale"
+                                            value={data.default_locale}
+                                            aria-invalid={Boolean(
+                                                errors.default_locale,
+                                            )}
+                                            onChange={(event) => {
+                                                const locale =
+                                                    event.target.value;
+                                                if (
+                                                    locale === 'en' ||
+                                                    locale === 'ur' ||
+                                                    locale === 'ar'
+                                                ) {
+                                                    setData(
+                                                        'default_locale',
+                                                        locale,
+                                                    );
+                                                }
+                                            }}
+                                            className="flex h-10 w-full appearance-none rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20"
+                                        >
+                                            <option value="en">English</option>
+                                            <option value="ur">اردو</option>
+                                            <option value="ar">العربية</option>
+                                        </select>
+                                        <InputError message={errors.default_locale} />
+                                    </div>
+                                    <div className="max-w-xl space-y-2">
                                         <Label htmlFor="timezone">
                                             Workspace time zone
                                         </Label>
@@ -543,32 +575,6 @@ export default function BrandingSettings() {
                                             determine local dates and schedules.
                                         </p>
                                         <InputError message={errors.timezone} />
-                                    </div>
-
-                                    <div className="max-w-xl space-y-2">
-                                        <Label htmlFor="default_locale">
-                                            Default workspace language
-                                        </Label>
-                                        <select
-                                            id="default_locale"
-                                            value={data.default_locale}
-                                            aria-invalid={Boolean(errors.default_locale)}
-                                            onChange={(event) =>
-                                                setData(
-                                                    'default_locale',
-                                                    event.target.value as 'en' | 'ur' | 'ar',
-                                                )
-                                            }
-                                            className="flex h-10 w-full appearance-none rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-                                        >
-                                            <option value="en">English</option>
-                                            <option value="ur">Urdu / اردو</option>
-                                            <option value="ar">Arabic / العربية</option>
-                                        </select>
-                                        <p className="text-xs leading-5 text-muted-foreground">
-                                            Used for users who have not selected a personal language.
-                                        </p>
-                                        <InputError message={errors.default_locale} />
                                     </div>
                                 </section>
 

@@ -3,25 +3,25 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\MadrasaClass;
 use App\Models\AcademicSession;
 use App\Models\Student;
 use App\Models\StudentActivityLog;
 use App\Models\StudentEnrollment;
 use App\Models\StudentSection;
 use App\Models\StudentStatusHistory;
+use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 class StudentEnrollmentController extends Controller
 {
     public function promote(Request $request, Student $student): RedirectResponse
     {
         Gate::authorize('manageAcademic', $student);
-        $tenantId = app(\App\Tenancy\TenantContext::class)->current()?->id;
+        $tenantId = app(TenantContext::class)->current()?->id;
         $validated = $request->validate([
             'class_id' => ['required', 'integer', Rule::exists('classes', 'id')->where('tenant_id', $tenantId)],
             'section_id' => ['nullable', 'integer', Rule::exists('student_sections', 'id')->where('tenant_id', $tenantId)],
@@ -70,13 +70,13 @@ class StudentEnrollmentController extends Controller
             $this->activity($student, $request->user()->id, 'student_promoted', 'Student promoted to a new class');
         });
 
-        return back()->with('success', 'Student promoted successfully.');
+        return back()->with('success', __('Student promoted successfully.'));
     }
 
     public function transfer(Request $request, Student $student): RedirectResponse
     {
         Gate::authorize('manageAcademic', $student);
-        $tenantId = app(\App\Tenancy\TenantContext::class)->current()?->id;
+        $tenantId = app(TenantContext::class)->current()?->id;
         $validated = $request->validate([
             'class_id' => ['required', 'integer', Rule::exists('classes', 'id')->where('tenant_id', $tenantId)],
             'section_id' => ['nullable', 'integer', Rule::exists('student_sections', 'id')->where('tenant_id', $tenantId)],
@@ -126,13 +126,13 @@ class StudentEnrollmentController extends Controller
             $this->activity($student, $request->user()->id, 'student_transferred', 'Student transferred to another class');
         });
 
-        return back()->with('success', 'Student transferred successfully.');
+        return back()->with('success', __('Student transferred successfully.'));
     }
 
     public function reAdmit(Request $request, Student $student): RedirectResponse
     {
         Gate::authorize('manageAcademic', $student);
-        $tenantId = app(\App\Tenancy\TenantContext::class)->current()?->id;
+        $tenantId = app(TenantContext::class)->current()?->id;
         $validated = $request->validate([
             'class_id' => ['required', 'integer', Rule::exists('classes', 'id')->where('tenant_id', $tenantId)],
             'section_id' => ['nullable', 'integer', Rule::exists('student_sections', 'id')->where('tenant_id', $tenantId)],
@@ -182,12 +182,12 @@ class StudentEnrollmentController extends Controller
             $this->activity($student, $request->user()->id, 'student_readmitted', 'Student re-admitted');
         });
 
-        return back()->with('success', 'Student re-admitted successfully.');
+        return back()->with('success', __('Student re-admitted successfully.'));
     }
 
     public function bulkPromote(Request $request): RedirectResponse
     {
-        $tenantId = app(\App\Tenancy\TenantContext::class)->current()?->id;
+        $tenantId = app(TenantContext::class)->current()?->id;
         $validated = $request->validate([
             'student_ids' => ['required', 'array', 'min:1'],
             'student_ids.*' => ['integer', 'distinct', Rule::exists('students', 'id')->where('tenant_id', $tenantId)],

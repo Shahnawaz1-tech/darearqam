@@ -29,18 +29,17 @@ import { toast } from 'sonner';
 import { EmptyState } from '@/components/ui/empty-state';
 import {
     destroy,
+    index,
     restore,
     store,
     update,
 } from '@/actions/App/Http/Controllers/Admin/StudentController';
-import { index } from '@/routes/admin/students';
 import { show } from '@/actions/App/Http/Controllers/Admin/StudentProfileController';
 import { bulkPromote } from '@/actions/App/Http/Controllers/Admin/StudentEnrollmentController';
 import { useSidebar } from '@/components/ui/sidebar';
 import { useIsMobile } from '@/hooks/use-mobile';
-import '../../../css/admission-form.css';
 import { useAppLocale } from '@/hooks/use-app-locale';
-import { useTranslation } from 'react-i18next';
+import '../../../css/admission-form.css';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -200,12 +199,17 @@ interface StudentFormData {
     guardian_occupation: string;
     create_student_account: string;
     create_parent_account: string;
-    subject_ids: string[];
-    previous_session: string;
-    previous_registration_number: string;
-    date_of_leaving: string;
-    leaving_reason: string;
 }
+
+type StudentSelectField =
+    | 'gender'
+    | 'class_id'
+    | 'section_id'
+    | 'branch_id'
+    | 'assigned_teacher_id'
+    | 'status'
+    | 'requested_class'
+    | 'academic_session_id';
 
 interface FormErrors {
     [key: string]: string | undefined;
@@ -221,37 +225,6 @@ interface FormErrors {
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
-
-function localizeClassName(name: string, locale: 'en' | 'ur' | 'ar'): string {
-    const normalized = name.trim().toLowerCase();
-    const labels: Record<'en' | 'ur' | 'ar', Record<string, string>> = {
-        en: {
-            nazra: 'Nazra Quran',
-            'nazra quran': 'Nazra Quran',
-            hifz: 'Hifz-ul-Quran',
-            'hifz-ul-quran': 'Hifz-ul-Quran',
-            tajweed: 'Tajweed',
-            'dars-e-nizami': 'Dars-e-Nizami',
-        },
-        ur: {
-            nazra: 'ناظرہ قرآن',
-            'nazra quran': 'ناظرہ قرآن',
-            hifz: 'حفظ القرآن',
-            'hifz-ul-quran': 'حفظ القرآن',
-            tajweed: 'تجوید',
-            'dars-e-nizami': 'درس نظامی',
-        },
-        ar: {
-            nazra: 'نظر القرأن',
-            'nazra quran': 'نظر القرأن',
-            hifz: 'حفظ القرأن',
-            'hifz-ul-quran': 'حفظ القرأن',
-            tajweed: 'التجويد',
-            'dars-e-nizami': 'درس النظامي',
-        },
-    };
-    return labels[locale][normalized] ?? name;
-}
 
 const statusBadge: Record<string, string> = {
     active: 'bg-success-soft text-success-ink',
@@ -381,15 +354,15 @@ const admissionCopy = {
             title: 'نموذج قبول الطالب',
             titleEn: 'Student Admission Form',
             bismillah: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
-            madrasa: 'مدرسة دار الأرقام',
-            academicYear: 'السنة الأكاديمية',
+            madrasa: 'مدرسة دار الأرقم',
+            academicYear: 'السنة الدراسية',
             admissionNumber: 'رقم القبول',
             admissionDate: 'تاريخ القبول',
-            section1: 'معلومات الطالب الشخصية',
+            section1: 'المعلومات الشخصية للطالب',
             section2: 'المعلومات الأكاديمية',
             section3: 'معلومات ولي الأمر',
             section4: 'معلومات السكن',
-            section5: 'المستندات المطلوبة',
+            section5: 'الوثائق المطلوبة',
             section6: 'إقرار ولي الأمر',
             section7: 'للاستخدام الإداري فقط',
             studentName: 'اسم الطالب',
@@ -399,21 +372,21 @@ const admissionCopy = {
             gender: 'الجنس',
             male: 'ذكر',
             female: 'أنثى',
-            bform: 'رقم الهوية',
+            bform: 'رقم نموذج الأسرة',
             mark: 'علامة مميزة',
-            mobile: 'رقم جوال الأب',
+            mobile: 'هاتف الأب',
             requestedClass: 'الصف المطلوب',
             department: 'القسم المطلوب',
             previousSchool: 'المدرسة السابقة',
             previousClass: 'الصف السابق',
-            qualification: 'المؤهل الأكاديمي',
+            qualification: 'المؤهل الدراسي',
             address: 'عنوان المنزل الكامل',
             city: 'المدينة / القرية',
             district: 'المنطقة',
-            emergency: 'جهة اتصال الطوارئ',
+            emergency: 'جهة اتصال للطوارئ',
             portalTitle: 'تسجيل دخول البوابة',
-            studentPortal: 'تسجيل دخول الطالب',
-            studentPortalHelp: 'سيتم إرسال البريد الإلكتروني وكلمة المرور المؤقتة للطالب.',
+            studentPortal: 'دخول بوابة الطالب',
+            studentPortalHelp: 'سيتم إرسال بريد الطالب وكلمة المرور المؤقتة عبر البريد الإلكتروني.',
             studentEmail: 'بريد الطالب الإلكتروني',
             save: 'حفظ القبول',
             cancel: 'إلغاء',
@@ -470,13 +443,8 @@ const emptyForm: StudentFormData = {
     guardian_whatsapp: '',
     guardian_cnic: '',
     guardian_occupation: '',
-    create_student_account: '0',
+    create_student_account: '1',
     create_parent_account: '',
-    subject_ids: [],
-    previous_session: '',
-    previous_registration_number: '',
-    date_of_leaving: '',
-    leaving_reason: '',
 };
 
 /** Rotating accent per class card. Theme tokens only, so both modes stay readable. */
@@ -555,7 +523,7 @@ function QuickStudentFormFields({
     branches: BranchOption[];
     sections: SectionOption[];
     teachers: TeacherOption[];
-    onChange: (key: keyof StudentFormData, value: string | string[]) => void;
+    onChange: (key: keyof StudentFormData, value: string) => void;
 }) {
     const selectedClass = classes.find((item) => String(item.id) === data.class_id);
     const eligibleSections = sections.filter(
@@ -765,7 +733,7 @@ function StudentFormFields({
     branches: BranchOption[];
     sections: SectionOption[];
     teachers: TeacherOption[];
-    onChange: (key: keyof StudentFormData, value: string | string[]) => void;
+    onChange: (key: keyof StudentFormData, value: string) => void;
     rollNumberReadOnly?: boolean;
     photoFile?: File | null;
     onPhotoSelect?: (file: File | null) => void;
@@ -775,7 +743,7 @@ function StudentFormFields({
 }) {
     const selectedClass = classes.find((item) => String(item.id) === data.class_id);
     const copy = admissionCopy[lang];
-    const changeField = (key: keyof StudentFormData, value: string | string[]) => {
+    const changeField = (key: keyof StudentFormData, value: string) => {
         onChange(key, value);
         if (key === 'class_id') {
             const selected = classes.find((item) => String(item.id) === value);
@@ -783,18 +751,26 @@ function StudentFormFields({
             onChange('academic_session_id', selected?.academic_session_id ? String(selected.academic_session_id) : '');
             onChange('session', selected?.session ?? '');
             onChange('section_id', eligibleSections.length === 1 ? String(eligibleSections[0].id) : '');
-            onChange('subject_ids', []);
         }
         if (key === 'branch_id') {
             const eligibleSections = sections.filter((section) => String(section.class_id) === data.class_id && (!section.branch_id || String(section.branch_id) === value));
             onChange('section_id', eligibleSections.length === 1 ? String(eligibleSections[0].id) : '');
         }
     };
-    const field = (key: keyof StudentFormData) => ({
-        value: data[key],
-        onChange: (
-            e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
-        ) => {
+    function field(
+        key: StudentSelectField,
+    ): React.SelectHTMLAttributes<HTMLSelectElement> & { value: string };
+    function field(
+        key: keyof StudentFormData,
+    ): React.InputHTMLAttributes<HTMLInputElement> & { value: string };
+    function field(key: keyof StudentFormData):
+        | (React.SelectHTMLAttributes<HTMLSelectElement> & { value: string })
+        | (React.InputHTMLAttributes<HTMLInputElement> & { value: string }) {
+        return {
+            value: data[key],
+            onChange: (
+                e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
+            ) => {
             if (['phone', 'guardian_phone', 'guardian_whatsapp', 'emergency_contact'].includes(key)) {
                 changeField(key, maskPhone(e.target.value));
                 return;
@@ -804,17 +780,18 @@ function StudentFormFields({
                 return;
             }
             changeField(key, e.target.value);
-        },
-        ...( ['phone', 'guardian_phone', 'guardian_whatsapp', 'emergency_contact'].includes(key)
-            ? { inputMode: 'tel' as const, maxLength: 13, pattern: '(?:\\+92|0)3\\d{2}-?\\d{7}' }
-            : {}),
-        ...(key === 'b_form' || key === 'guardian_cnic'
-            ? { inputMode: 'numeric' as const, maxLength: 15, pattern: '\\d{5}-\\d{7}-\\d' }
-            : {}),
-        ...(key === 'guardian_email' || key === 'email'
-            ? { maxLength: key === 'guardian_email' ? 150 : 150 }
-            : {}),
-    });
+            },
+            ...(['phone', 'guardian_phone', 'guardian_whatsapp', 'emergency_contact'].includes(key)
+                ? { inputMode: 'tel' as const, maxLength: 13, pattern: '(?:\\+92|0)3\\d{2}-?\\d{7}' }
+                : {}),
+            ...(key === 'b_form' || key === 'guardian_cnic'
+                ? { inputMode: 'numeric' as const, maxLength: 15, pattern: '\\d{5}-\\d{7}-\\d' }
+                : {}),
+            ...(key === 'guardian_email' || key === 'email'
+                ? { maxLength: 150 }
+                : {}),
+        };
+    }
     const [photoPreview, setPhotoPreview] = useState<string | null>(null);
     useEffect(() => {
         if (!photoFile) {
@@ -827,17 +804,26 @@ function StudentFormFields({
     }, [photoFile]);
 
     const age = data.date_of_birth ? (() => { const [year, month, day] = data.date_of_birth.split('-').map(Number); const today = new Date(); let years = today.getFullYear() - year; let months = today.getMonth() + 1 - month; if (today.getDate() < day) months -= 1; if (months < 0) { years -= 1; months += 12; } return `${years} سال ${months} ماہ`; })() : '';
-    const checkboxes = lang === 'ur' ? [
-        ['has_two_photos', 'طالب علم کی دو تصاویر'],
-        ['has_b_form_copy', 'ب فارم کی کاپی'],
-        ['has_father_cnic_copy', 'والد کے شناختی کارڈ کی کاپی'],
-        ['has_previous_certificate', 'سابقہ مدرسہ کا سرٹیفکیٹ'],
-    ] as const : [
-        ['has_two_photos', 'Two student photographs'],
-        ['has_b_form_copy', 'B-Form copy'],
-        ['has_father_cnic_copy', 'Father CNIC copy'],
-        ['has_previous_certificate', 'Previous school certificate'],
-    ] as const;
+    const checkboxes = lang === 'ur'
+        ? [
+              ['has_two_photos', 'طالب علم کی دو تصاویر'],
+              ['has_b_form_copy', 'ب فارم کی کاپی'],
+              ['has_father_cnic_copy', 'والد کے شناختی کارڈ کی کاپی'],
+              ['has_previous_certificate', 'سابقہ مدرسہ کا سرٹیفکیٹ'],
+          ] as const
+        : lang === 'ar'
+          ? [
+                ['has_two_photos', 'صورتان للطالب'],
+                ['has_b_form_copy', 'نسخة من نموذج الأسرة'],
+                ['has_father_cnic_copy', 'نسخة من هوية الأب'],
+                ['has_previous_certificate', 'شهادة المدرسة السابقة'],
+            ] as const
+          : [
+                ['has_two_photos', 'Two student photographs'],
+                ['has_b_form_copy', 'B-Form copy'],
+                ['has_father_cnic_copy', 'Father CNIC copy'],
+                ['has_previous_certificate', 'Previous school certificate'],
+            ] as const;
 
     return (
         <div className="space-y-6">
@@ -860,7 +846,7 @@ function StudentFormFields({
             <section className="admission-section">
                 <h3 className="mb-3 border-b border-border pb-2 font-semibold">2۔ {copy.section2}</h3>
                 <div className={className}>
-                    <div><label className="mb-1 block text-xs font-medium">{copy.requestedClass}</label><select className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm" {...field('requested_class')}><option value="">— {lang === 'ur' ? 'منتخب کریں' : 'Select'} —</option>                    {classes.map((c) => <option key={c.id} value={c.name} disabled={!c.is_active}>{localizeClassName(c.name, lang)}{c.is_active ? '' : (lang === 'ur' ? ' (غیر فعال)' : lang === 'ar' ? ' (غير نشط)' : ' (Inactive)')}</option>)}</select></div>
+                    <div><label className="mb-1 block text-xs font-medium">{copy.requestedClass}</label><select className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm" {...field('requested_class')}><option value="">— {lang === 'ur' ? 'منتخب کریں' : 'Select'} —</option>{classes.map((c) => <option key={c.id} value={c.name} disabled={!c.is_active}>{c.name}{c.is_active ? '' : (lang === 'ur' ? ' (غیر فعال)' : ' (Inactive)')}</option>)}</select></div>
                     <div className="admission-full"><span className="admission-label">{copy.department}</span><div className="admission-choices">{(lang === 'ur'
                         ? ['ناظرہ قرآن','حفظ القرآن','تجوید و قرأت','درسِ نظامی','دیگر']
                         : ['Nazra Quran','Hifz-ul-Quran','Tajweed & Qiraat','Dars-e-Nizami','Other']
@@ -869,10 +855,6 @@ function StudentFormFields({
                     <div><label className="mb-1 block text-xs font-medium">{copy.previousSchool}</label><Input {...field('previous_school')} /></div>
                     <div><label className="mb-1 block text-xs font-medium">{copy.previousClass}</label><Input {...field('previous_class')} /></div>
                     <div><label className="mb-1 block text-xs font-medium">{copy.qualification}</label><Input {...field('academic_qualification')} /></div>
-                    <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'سابقہ سیشن' : 'Previous session'}</label><Input {...field('previous_session')} /></div>
-                    <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'سابقہ رجسٹریشن نمبر' : 'Previous registration number'}</label><Input {...field('previous_registration_number')} /></div>
-                    <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'چھوڑنے کی تاریخ' : 'Date of leaving'}</label><Input type="date" {...field('date_of_leaving')} /></div>
-                    <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'چھوڑنے کی وجہ' : 'Reason for leaving'}</label><Input {...field('leaving_reason')} /></div>
                 </div>
             </section>
             <section className="admission-section">
@@ -917,19 +899,11 @@ function StudentFormFields({
                 <h3 className="mb-3 border-b border-border pb-2 font-semibold">7۔ {copy.section7}</h3>
                 <div className={className}>
                     <div className="admission-full"><span className="admission-label">{lang === 'ur' ? 'داخلہ منظور کیا گیا؟' : 'Admission approved?'}</span><div className="admission-choices"><label className="admission-choice"><input type="radio" name="admission-approved" checked={data.admission_approved === '1'} onChange={() => changeField('admission_approved', '1')} />{lang === 'ur' ? 'ہاں' : 'Yes'}</label><label className="admission-choice"><input type="radio" name="admission-approved" checked={data.admission_approved === '0'} onChange={() => changeField('admission_approved', '0')} />{lang === 'ur' ? 'نہیں' : 'No'}</label></div></div>
-                    <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'منظور شدہ کلاس' : 'Approved class'}</label><select className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm" value={data.class_id} onChange={(e) => changeField('class_id', e.target.value)}><option value="">— {lang === 'ur' ? 'منتخب کریں' : 'Select'} —</option>                    {classes.map((c) => <option key={c.id} value={c.id} disabled={!c.is_active}>{localizeClassName(c.name, lang)}</option>)}</select><InputError message={errors.class_id} className="mt-1" /></div>
+                    <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'منظور شدہ کلاس' : 'Approved class'}</label><select className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm" value={data.class_id} onChange={(e) => changeField('class_id', e.target.value)}><option value="">— {lang === 'ur' ? 'منتخب کریں' : 'Select'} —</option>{classes.map((c) => <option key={c.id} value={c.id} disabled={!c.is_active}>{c.name}</option>)}</select><InputError message={errors.class_id} className="mt-1" /></div>
                     <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'برانچ' : 'Branch'}</label><select className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm" {...field('branch_id')}><option value="">{lang === 'ur' ? 'مین / غیر مقرر' : 'Main / unassigned'}</option>{branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></div>
                     <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'سیکشن' : 'Section'}</label><select className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm" {...field('section_id')}><option value="">— {lang === 'ur' ? 'منتخب کریں' : 'Select'} —</option>{sections.filter((s) => s.class_id.toString() === data.class_id && (!s.branch_id || s.branch_id.toString() === data.branch_id)).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
                     <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'مقرر کردہ استاد' : 'Assigned teacher'}</label><select className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm" {...field('assigned_teacher_id')}><option value="">— {lang === 'ur' ? 'منتخب کریں' : 'Select'} —</option>{teachers.filter((t) => t.class_ids.includes(Number(data.class_id))).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></div>
-                    {selectedClass && <div className="sm:col-span-2"><span className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'مضامین' : 'Subjects'} — {selectedClass.name}</span><div className="flex min-h-9 flex-wrap gap-2 rounded-md border border-input bg-subtle/40 px-3 py-2">{selectedClass.subjects.length ? selectedClass.subjects.map((subject) => {
-                        const checked = data.subject_ids.includes(String(subject.id));
-                        return <label key={subject.id} className="admission-choice"><input type="checkbox" checked={checked} onChange={(event) => {
-                            const next = event.target.checked
-                                ? [...data.subject_ids, String(subject.id)]
-                                : data.subject_ids.filter((id) => id !== String(subject.id));
-                            changeField('subject_ids', next);
-                        }} />{subject.name}</label>;
-                    }) : <span className="text-xs text-foreground-faint">{lang === 'ur' ? 'مضامین مقرر نہیں' : 'No subjects assigned'}</span>}</div></div>}
+                    {selectedClass && <div className="sm:col-span-2"><span className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'مضامین' : 'Subjects'} — {selectedClass.name}</span><div className="flex min-h-9 flex-wrap gap-2 rounded-md border border-input bg-subtle/40 px-3 py-2">{selectedClass.subjects.length ? selectedClass.subjects.map((subject) => <span key={subject.id} className="rounded-full bg-info-soft px-2.5 py-1 text-xs">{subject.name}</span>) : <span className="text-xs text-foreground-faint">{lang === 'ur' ? 'مضامین مقرر نہیں' : 'No subjects assigned'}</span>}</div></div>}
                     <div><label className="mb-1 block text-xs font-medium">{copy.admissionNumber}</label><Input readOnly value={admissionNumber || (lang === 'ur' ? 'محفوظ کرنے پر بنے گا' : 'Generated on save')} /></div>
                     <div><label className="mb-1 block text-xs font-medium">{lang === 'ur' ? 'رول نمبر' : 'Roll number'}</label><Input placeholder={lang === 'ur' ? 'خودکار' : 'Generated automatically'} {...field('roll_number')} readOnly={rollNumberReadOnly} /><InputError message={errors.roll_number} className="mt-1" /></div>
                     <div className="admission-full"><span className="admission-label">{lang === 'ur' ? 'داخلہ کی حیثیت' : 'Admission status'}</span><div className="admission-choices"><label className="admission-choice"><input type="radio" name="admission-status" checked={data.status === 'active'} onChange={() => changeField('status', 'active')} />{lang === 'ur' ? 'منظور شدہ' : 'Approved'}</label><label className="admission-choice"><input type="radio" name="admission-status" checked={data.status === 'pending_admission'} onChange={() => changeField('status', 'pending_admission')} />{lang === 'ur' ? 'زیرِ غور' : 'Under review'}</label><label className="admission-choice"><input type="radio" name="admission-status" checked={data.status === 'inactive'} onChange={() => changeField('status', 'inactive')} />{lang === 'ur' ? 'مسترد' : 'Rejected'}</label></div><InputError message={errors.status} className="mt-1" /></div>
@@ -959,9 +933,8 @@ export default function Students({
     admissionStudent,
 }: Props) {
     const { url } = usePage();
-    const { t } = useTranslation();
     const admissionMode = new URL(url, typeof window === 'undefined' ? 'http://localhost' : window.location.origin).pathname === '/admin/admission';
-    const { locale, direction } = useAppLocale();
+    const { locale } = useAppLocale();
     const admissionLang: AdmissionLang = locale;
     const { state: sidebarState } = useSidebar();
     const isMobile = useIsMobile();
@@ -1029,7 +1002,7 @@ export default function Students({
         Object.entries(params).forEach(([k, v]) => {
             if (v !== undefined && v !== '') clean[k] = v;
         });
-        router.get(index.url(), clean, { preserveState: true, replace: true });
+        router.get(index['/admin/students'].url(), clean, { preserveState: true, replace: true });
     }
 
     function handleSearchChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -1065,7 +1038,7 @@ export default function Students({
         setSessionId('');
         setStatus('');
         setTrashed('0');
-        router.get(index.url(), {}, { preserveState: true, replace: true });
+        router.get(index['/admin/students'].url(), {}, { preserveState: true, replace: true });
     }
 
     function toggleSelected(id: number) {
@@ -1147,18 +1120,6 @@ export default function Students({
         setShowAdd(true);
     }
 
-    // Deep link from the dashboard: /admin/students?action=create opens the modal
-    // once, then drops the flag so a refresh or back-navigation doesn't reopen it.
-    useEffect(() => {
-        const params = new URLSearchParams(window.location.search);
-        if (params.get('action') !== 'create') return;
-        params.delete('action');
-        const query = params.toString();
-        window.history.replaceState(window.history.state, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
-        openAdd();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
-
     function closeAdd() {
         setShowAdd(false);
         setAddData(emptyForm);
@@ -1175,7 +1136,7 @@ export default function Students({
         setAddErrors({});
     }
 
-    function handleAddField(key: keyof StudentFormData, value: string | string[]) {
+    function handleAddField(key: keyof StudentFormData, value: string) {
         setAddData((prev) => ({ ...prev, [key]: value }));
     }
 
@@ -1183,13 +1144,7 @@ export default function Students({
         e.preventDefault();
         setAddProcessing(true);
         const payload = new FormData();
-        Object.entries(addData).forEach(([key, value]) => {
-            if (Array.isArray(value)) {
-                value.forEach((item) => payload.append(`${key}[]`, item));
-            } else {
-                payload.append(key, value);
-            }
-        });
+        Object.entries(addData).forEach(([key, value]) => payload.append(key, value));
         if (admissionMode) payload.append('admission_mode', '1');
         if (addPhoto) payload.append('photo', addPhoto);
         if (admissionStudent) payload.append('_method', 'patch');
@@ -1216,7 +1171,7 @@ export default function Students({
         setEditErrors({});
     }
 
-    function handleEditField(key: keyof StudentFormData, value: string | string[]) {
+    function handleEditField(key: keyof StudentFormData, value: string) {
         setEditData((prev) => ({ ...prev, [key]: value }));
     }
 
@@ -1270,18 +1225,18 @@ export default function Students({
 
     return (
         <>
-            <Head title={url.split('?')[0] === '/admin/admission' ? (locale === 'ur' ? 'داخلہ' : locale === 'ar' ? 'القبول' : 'Admission') : t('students.title')} />
-            <main lang={locale} dir={direction} className="flex min-h-[calc(100svh-72px)] flex-col gap-5 bg-page p-3 sm:p-5 lg:p-7">
+            <Head title={url.split('?')[0] === '/admin/admission' ? 'Admission' : 'Students'} />
+            <main className="flex min-h-[calc(100svh-72px)] flex-col gap-5 bg-page p-3 sm:p-5 lg:p-7">
                 {/* ── Page header ──────────────────────────────────────────── */}
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                         <h1 className="text-xl font-semibold text-brand-ink sm:text-2xl">
-                            {t('students.title')}
+                            Students
                         </h1>
                         <div className="flex items-center gap-2 rounded-full bg-brand/10 px-3 py-1 text-sm font-semibold text-brand-ink">
                             <span>{overview.total_students}</span>
                             <span className="text-xs font-medium text-brand-ink/70">
-                                · {overview.active_students} {t('students.active')}
+                                · {overview.active_students} active
                             </span>
                         </div>
                     </div>
@@ -1292,7 +1247,7 @@ export default function Students({
                                 variant="outline"
                                 onClick={bulkPromoteSelected}
                             >
-                                {t('students.promote')} ({selectedIds.length})
+                                Promote {selectedIds.length} selected
                             </Button>
                         )}
                         {canManageStudents && (
@@ -1305,7 +1260,7 @@ export default function Students({
                                     className="size-4"
                                     aria-hidden="true"
                                 />
-                                {t('students.add')}
+                                Add Student
                             </Button>
                         )}
                     </div>
@@ -1316,14 +1271,14 @@ export default function Students({
                     <div className="flex flex-wrap items-end justify-between gap-2">
                         <div>
                             <h2 className="text-sm font-semibold text-brand-ink">
-                                {t('students.browseByClass')}
+                                Browse by class
                             </h2>
                             <p className="text-xs text-muted-foreground">
-                                {t('students.chooseClass')}
+                                Choose a class to narrow the student list.
                             </p>
                         </div>
                         <span className="text-xs text-muted-foreground">
-                            {classes.length} {t('students.classes')}
+                            {classes.length} classes
                         </span>
                     </div>
 
@@ -1333,7 +1288,7 @@ export default function Students({
                             type="button"
                             aria-pressed={!classId}
                             onClick={() => selectClass('')}
-                            className={`group relative col-span-2 overflow-hidden rounded-2xl bg-gradient-to-br from-brand to-brand-hover p-4 text-start text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+                            className={`group relative col-span-2 overflow-hidden rounded-2xl bg-gradient-to-br from-brand to-brand-hover p-4 text-left text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
                                 !classId
                                     ? 'ring-2 ring-brand ring-offset-2 ring-offset-page'
                                     : ''
@@ -1357,10 +1312,10 @@ export default function Students({
                                     </span>
                                     <div>
                                         <p className="text-sm font-semibold">
-                                            {t('students.allClasses')}
+                                            All Classes
                                         </p>
                                         <p className="text-xs text-white/75">
-                                            {classes.length} {t('students.classes')}
+                                            {classes.length} classes
                                         </p>
                                     </div>
                                 </div>
@@ -1370,7 +1325,7 @@ export default function Students({
                                             className="size-3"
                                             aria-hidden="true"
                                         />
-                                        {t('students.viewing')}
+                                        Viewing
                                     </span>
                                 )}
                             </div>
@@ -1380,15 +1335,15 @@ export default function Students({
                                         {overview.total_students}
                                     </p>
                                     <p className="mt-1 text-xs text-white/75">
-                                        {t('students.totalStudents')}
+                                        total students
                                     </p>
                                 </div>
-                                <div className="text-end">
+                                <div className="text-right">
                                     <p className="text-lg leading-none font-semibold">
                                         {overview.active_students}
                                     </p>
                                     <p className="mt-1 text-xs text-white/75">
-                                        {t('students.active')}
+                                        active
                                     </p>
                                 </div>
                             </div>
@@ -1423,7 +1378,7 @@ export default function Students({
                                     onClick={() =>
                                         selectClass(String(classOption.id))
                                     }
-                                    className={`group relative flex flex-col rounded-2xl border bg-card p-3.5 text-start shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+                                    className={`group relative flex flex-col rounded-2xl border bg-card p-3.5 text-left shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
                                         selected
                                             ? 'border-brand ring-2 ring-brand/30'
                                             : 'border-border hover:border-brand/40'
@@ -1448,20 +1403,20 @@ export default function Students({
                                         ) : (
                                             !classOption.is_active && (
                                                 <span className="rounded-full bg-subtle px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
-                                                    {t('students.inactive')}
+                                                    Inactive
                                                 </span>
                                             )
                                         )}
                                     </div>
                                     <p className="mt-3 line-clamp-1 text-sm font-semibold text-foreground">
-                                        <bdi>{localizeClassName(classOption.name, admissionLang)}</bdi>
+                                        <bdi>{classOption.name}</bdi>
                                     </p>
                                     <div className="mt-1 flex items-baseline gap-1.5">
                                         <span className="text-2xl leading-none font-bold text-foreground">
                                             {classOption.students_count}
                                         </span>
                                         <span className="text-xs text-muted-foreground">
-                                            {t('students.title')}
+                                            students
                                         </span>
                                     </div>
                                     <div className="mt-auto pt-3">
@@ -1473,7 +1428,7 @@ export default function Students({
                                         </div>
                                         <p className="mt-1.5 text-[11px] text-muted-foreground">
                                             {classOption.active_students_count}{' '}
-                                            {t('students.active')} · {activePct}%
+                                            active · {activePct}%
                                         </p>
                                     </div>
                                 </button>
@@ -1499,8 +1454,8 @@ export default function Students({
                             hideOverlay={admissionMode}
                             style={admissionMode ? {
                                 top: '62px',
-                                left: locale === 'en' ? admissionLeft : '0',
-                                right: locale === 'en' ? 'auto' : (isMobile ? '0' : admissionLeft),
+                                left: admissionLeft,
+                                right: 'auto',
                                 bottom: 'auto',
                                 width: isMobile ? '100vw' : `calc(100vw - ${admissionLeft})`,
                                 height: 'calc(100dvh - 62px)',
@@ -1560,6 +1515,13 @@ export default function Students({
                                         </section>}
                                     </div>
                                 </div>
+                                {admissionMode && <section className="admission-portal-login">
+                                    <h3 className="font-semibold">{admissionCopy[admissionLang].portalTitle}</h3>
+                                    <div className="mt-3 space-y-3 text-sm">
+                                        <label className="flex items-start gap-3"><input type="checkbox" className="mt-1" checked={addData.create_student_account === '1'} onChange={(e) => handleAddField('create_student_account', e.target.checked ? '1' : '0')} /><span><span className="block font-medium">{admissionCopy[admissionLang].studentPortal}</span><span className="text-xs text-foreground-tertiary">{admissionCopy[admissionLang].studentPortalHelp}</span></span></label>
+                                        {addData.create_student_account === '1' && <div><label className="mb-1 block text-xs font-medium">{admissionCopy[admissionLang].studentEmail} <span className="text-red-500">*</span></label><Input type="email" required readOnly={Boolean(admissionStudent)} value={addData.email} onChange={(e) => handleAddField('email', e.target.value)} /><InputError message={addErrors.email} className="mt-1" /></div>}
+                                    </div>
+                                </section>}
                                 <DialogFooter className={admissionMode ? 'admission-form-footer gap-2 border-t border-border bg-muted px-6 py-4 sm:gap-2' : 'shrink-0 gap-2 border-t border-border bg-muted px-4 py-3 sm:flex-row sm:px-6 sm:py-4'}>
                                     <Button
                                         type="button"
@@ -1615,16 +1577,16 @@ export default function Students({
                     {/* Search */}
                     <div className="relative min-w-48 flex-1">
                         <Search
-                            className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-foreground-faint"
+                            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-foreground-faint"
                             aria-hidden="true"
                         />
                         <Input
                             type="search"
-                            placeholder={t('students.searchPlaceholder')}
+                            placeholder="Search name, roll no. or father"
                             value={search}
                             onChange={handleSearchChange}
                             onKeyDown={handleSearchKey}
-                            className="ps-9"
+                            className="pl-9"
                         />
                     </div>
 
@@ -1632,46 +1594,46 @@ export default function Students({
                     <select
                         value={classId}
                         onChange={handleClassChange}
-                        aria-label={t('students.browseByClass')}
+                        aria-label="Filter by class"
                         className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs"
                     >
-                        <option value="">{t('students.allClasses')}</option>
+                        <option value="">All Classes</option>
                         {classes.map((c) => (
                             <option key={c.id} value={c.id}>
-                                {localizeClassName(c.name, admissionLang)}
+                                {c.name}
                                 {c.is_active ? '' : ' (Inactive)'}
                             </option>
                         ))}
                     </select>
 
-                    <select value={sectionId} onChange={(event) => { setSectionId(event.target.value); applyFilters({ section_id: event.target.value || undefined }); }} aria-label={t('students.allSections')} className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs">
-                        <option value="">{t('students.allSections')}</option>{sections.filter((section) => !classId || section.class_id.toString() === classId).map((section) => <option key={section.id} value={section.id}>{section.name}</option>)}
+                    <select value={sectionId} onChange={(event) => { setSectionId(event.target.value); applyFilters({ section_id: event.target.value || undefined }); }} aria-label="Filter by section" className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs">
+                        <option value="">All Sections</option>{sections.filter((section) => !classId || section.class_id.toString() === classId).map((section) => <option key={section.id} value={section.id}>{section.name}</option>)}
                     </select>
-                    <select value={sessionId} onChange={(event) => { setSessionId(event.target.value); applyFilters({ academic_session_id: event.target.value || undefined }); }} aria-label={t('students.allSessions')} className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs">
-                        <option value="">{t('students.allSessions')}</option>{academicSessions.map((session) => <option key={session.id} value={session.id}>{session.name}</option>)}
+                    <select value={sessionId} onChange={(event) => { setSessionId(event.target.value); applyFilters({ academic_session_id: event.target.value || undefined }); }} aria-label="Filter by academic session" className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs">
+                        <option value="">All Sessions</option>{academicSessions.map((session) => <option key={session.id} value={session.id}>{session.name}</option>)}
                     </select>
-                    <select value={branchId} onChange={(event) => { setBranchId(event.target.value); applyFilters({ branch_id: event.target.value || undefined }); }} aria-label={t('students.allBranches')} className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs">
-                        <option value="">{t('students.allBranches')}</option>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+                    <select value={branchId} onChange={(event) => { setBranchId(event.target.value); applyFilters({ branch_id: event.target.value || undefined }); }} aria-label="Filter by branch" className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs">
+                        <option value="">All Branches</option>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
                     </select>
 
                     {/* Status filter */}
                     <select
                         value={status}
                         onChange={handleStatusChange}
-                        aria-label={t('students.status')}
+                        aria-label="Filter by status"
                         className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs"
                     >
-                        <option value="">{t('students.allStatuses')}</option>
-                        <option value="active">{t('students.statusActive')}</option>
+                        <option value="">All Statuses</option>
+                        <option value="active">Active</option>
                         <option value="pending_admission">
-                            {t('students.statusPending')}
+                            Pending Admission
                         </option>
-                        <option value="inactive">{t('students.statusInactive')}</option>
-                        <option value="suspended">{t('students.statusSuspended')}</option>
-                        <option value="transferred">{t('students.statusTransferred')}</option>
-                        <option value="graduated">{t('students.statusGraduated')}</option>
-                        <option value="dropped">{t('students.statusDropped')}</option>
-                        <option value="withdrawn">{t('students.statusWithdrawn')}</option>
+                        <option value="inactive">Inactive</option>
+                        <option value="suspended">Suspended</option>
+                        <option value="transferred">Transferred</option>
+                        <option value="graduated">Graduated</option>
+                        <option value="dropped">Dropped</option>
+                        <option value="withdrawn">Withdrawn</option>
                     </select>
 
                     <label className="flex h-9 items-center gap-2 rounded-md border border-input px-3 text-sm">
@@ -1686,7 +1648,7 @@ export default function Students({
                                 });
                             }}
                         />
-                        {t('students.archived')}
+                        Archived
                     </label>
 
                     {/* Clear filters */}
@@ -1699,7 +1661,7 @@ export default function Students({
                             className="h-9"
                         >
                             <X className="size-4" aria-hidden="true" />
-                            {t('students.clear')}
+                            Clear
                         </Button>
                     )}
 
@@ -1711,7 +1673,7 @@ export default function Students({
                         className="h-9 bg-brand text-white hover:bg-brand-hover"
                     >
                         <Search className="size-4" aria-hidden="true" />
-                        {t('students.search')}
+                        Search
                     </Button>
                 </div>
 
@@ -1720,10 +1682,11 @@ export default function Students({
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle px-5 py-3.5">
                         <div>
                             <h2 className="text-sm font-semibold text-brand-ink">
-                                {t('students.records')}
+                                Student records
                             </h2>
                             <p className="text-xs text-muted-foreground">
-                                {t('students.showing')} {students.data.length} / {students.total} {t('students.matchingStudents')}
+                                Showing {students.data.length} of{' '}
+                                {students.total} matching students
                             </p>
                         </div>
                         {classId && (
@@ -1731,28 +1694,28 @@ export default function Students({
                                 {classes.find(
                                     (classOption) =>
                                         String(classOption.id) === classId,
-                                )?.name ?? t('students.selectedClass')}
+                                )?.name ?? 'Selected class'}
                             </span>
                         )}
                     </div>
                     <div className="overflow-x-auto">
                         <table className="w-full text-sm">
                             <thead>
-                                <tr className="border-b border-border-subtle bg-muted text-start text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                <tr className="border-b border-border-subtle bg-muted text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                                     <th className="w-10 px-3 py-3">
-                                        <span className="sr-only">{t('students.select')}</span>
+                                        <span className="sr-only">Select</span>
                                     </th>
-                                    <th className="px-5 py-3">{t('students.roll')}</th>
-                                    <th className="px-4 py-3">{t('students.name')}</th>
+                                    <th className="px-5 py-3">Roll #</th>
+                                    <th className="px-4 py-3">Name</th>
                                     <th className="hidden px-4 py-3 md:table-cell">
-                                        {t('students.father')}
+                                        Father
                                     </th>
-                                    <th className="px-4 py-3">{t('students.status')}</th>
+                                    <th className="px-4 py-3">Status</th>
                                     <th className="hidden px-4 py-3 lg:table-cell">
-                                        {t('students.admitted')}
+                                        Admitted
                                     </th>
-                                    <th className="px-4 py-3 text-end">
-                                        {t('students.actions')}
+                                    <th className="px-4 py-3 text-right">
+                                        Actions
                                     </th>
                                 </tr>
                             </thead>
@@ -1762,11 +1725,11 @@ export default function Students({
                                         <td colSpan={7} className="px-5 py-6">
                                             <EmptyState
                                                 icon={UsersRound}
-                                                title={t('students.noStudents')}
+                                                title="No students found"
                                                 description={
                                                     hasFilters
-                                                        ? t('students.tryFilters')
-                                                        : t('students.addFirst')
+                                                        ? 'Try clearing the active filters or add a new student.'
+                                                        : 'Add your first student to start managing admissions.'
                                                 }
                                                 action={
                                                     hasFilters ? (
@@ -1778,7 +1741,7 @@ export default function Students({
                                                                 clearFilters
                                                             }
                                                         >
-                                                            {t('students.clearFilters')}
+                                                            Clear filters
                                                         </Button>
                                                     ) : undefined
                                                 }
@@ -1794,22 +1757,18 @@ export default function Students({
                                                 <th
                                                     scope="rowgroup"
                                                     colSpan={7}
-                                                    className="border-y border-brand/10 px-5 py-2.5 text-start"
+                                                    className="border-y border-brand/10 px-5 py-2.5 text-left"
                                                 >
                                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                                         <span className="font-semibold text-brand-ink">
-                                                            {localizeClassName(group.name, admissionLang)}
+                                                            {group.name}
                                                         </span>
                                                         <span className="text-xs font-medium text-muted-foreground">
                                                             {
                                                                 group.students
                                                                     .length
                                                             }{' '}
-                                                            {admissionLang === 'ur'
-                                                                ? 'اس صفحے پر'
-                                                                : admissionLang === 'ar'
-                                                                    ? 'في هذه الصفحة'
-                                                                    : 'shown on this page'}
+                                                            shown on this page
                                                         </span>
                                                     </div>
                                                 </th>
@@ -1853,7 +1812,8 @@ export default function Students({
                                                                 {student.name}
                                                             </Link>
                                                             <div className="mt-1 flex flex-wrap gap-1.5 text-[10px] font-medium">
-                                                                <span className={`rounded-full px-2 py-0.5 ${student.student_login?.active ? 'bg-success-soft text-success-ink' : 'bg-subtle text-foreground-tertiary'}`}>{admissionLang === 'ur' ? 'طالب علم لاگ اِن' : admissionLang === 'ar' ? 'تسجيل طالب' : 'Student login'} {student.student_login ? (student.student_login.active ? (admissionLang === 'ur' ? 'فعال' : admissionLang === 'ar' ? 'نشط' : 'active') : (admissionLang === 'ur' ? 'غیر فعال' : admissionLang === 'ar' ? 'غير نشط' : 'disabled')) : (admissionLang === 'ur' ? 'بنایا نہیں گیا' : admissionLang === 'ar' ? 'غير منشأ' : 'not created')}</span>
+                                                                <span className={`rounded-full px-2 py-0.5 ${student.student_login?.active ? 'bg-success-soft text-success-ink' : 'bg-subtle text-foreground-tertiary'}`}>Student login {student.student_login ? (student.student_login.active ? 'active' : 'disabled') : 'not created'}</span>
+                                                                <span className={`rounded-full px-2 py-0.5 ${student.parent_login?.active ? 'bg-success-soft text-success-ink' : 'bg-subtle text-foreground-tertiary'}`}>Parent login {student.parent_login ? (student.parent_login.active ? 'active' : 'disabled') : 'not created'}</span>
                                                             </div>
                                                         </td>
                                                         <td className="hidden px-4 py-3 text-muted-foreground md:table-cell">
@@ -1864,11 +1824,7 @@ export default function Students({
                                                             <span
                                                                 className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${statusBadge[student.status] ?? 'bg-subtle text-foreground-tertiary'}`}
                                                             >
-                                                                {admissionLang === 'ur'
-                                                                    ? ({ active: 'فعال', pending_admission: 'داخلہ زیر التواء', inactive: 'غیر فعال', suspended: 'معطل', transferred: 'منتقل', graduated: 'فارغ', dropped: 'ترک شدہ', withdrawn: 'منقطع' } as Record<string, string>)[student.status] ?? student.status
-                                                                    : admissionLang === 'ar'
-                                                                        ? ({ active: 'نشط', pending_admission: 'القبول قيد الانتظار', inactive: 'غير نشط', suspended: 'موقوف', transferred: 'منقول', graduated: 'متخرج', dropped: 'منسحب', withdrawn: 'متوقف' } as Record<string, string>)[student.status] ?? student.status
-                                                                        : student.status}
+                                                                {student.status}
                                                             </span>
                                                         </td>
                                                         <td className="hidden px-4 py-3 text-muted-foreground lg:table-cell">
@@ -1880,7 +1836,8 @@ export default function Students({
                                                             <div className="flex items-center justify-end gap-2">
                                                                 {canManageStudents && (
                                                                     <>
-                                                                        {student.student_login && <><Button type="button" size="sm" variant="outline" onClick={() => accountAction(student, 'student', 'reset')}>{admissionLang === 'ur' ? 'طالب علم کو پاس ورڈ لنک بھیجیں' : admissionLang === 'ar' ? 'إرسال رابط كلمة مرور الطالب' : 'Email student password link'}</Button><Button type="button" size="sm" variant="ghost" onClick={() => accountAction(student, 'student', student.student_login?.active ? 'disable' : 'enable')}>{admissionLang === 'ur' ? (student.student_login.active ? 'غیر فعال کریں' : 'فعال کریں') : admissionLang === 'ar' ? (student.student_login.active ? 'تعطيل' : 'تفعيل') : (student.student_login.active ? 'Disable' : 'Enable')}</Button></>}
+                                                                        {student.student_login && <><Button type="button" size="sm" variant="outline" onClick={() => accountAction(student, 'student', 'reset')}>Email student password link</Button><Button type="button" size="sm" variant="ghost" onClick={() => accountAction(student, 'student', student.student_login?.active ? 'disable' : 'enable')}>{student.student_login.active ? 'Disable' : 'Enable'}</Button></>}
+                                                                        {student.parent_login && <><Button type="button" size="sm" variant="outline" onClick={() => accountAction(student, 'parent', 'reset')}>Email parent password link</Button><Button type="button" size="sm" variant="ghost" onClick={() => accountAction(student, 'parent', student.parent_login?.active ? 'disable' : 'enable')}>{student.parent_login.active ? 'Disable' : 'Enable'}</Button></>}
                                                                         {editingId ===
                                                                         student.id ? (
                                                                             <Button
@@ -1895,7 +1852,7 @@ export default function Students({
                                                                                     className="size-3.5"
                                                                                     aria-hidden="true"
                                                                                 />
-                                                                                {t('app.cancel')}
+                                                                                Cancel
                                                                             </Button>
                                                                         ) : (
                                                                             <Button
@@ -1912,7 +1869,7 @@ export default function Students({
                                                                                     className="size-3.5"
                                                                                     aria-hidden="true"
                                                                                 />
-                                                                                {t('app.edit')}
+                                                                                Edit
                                                                             </Button>
                                                                         )}
                                                                         {student.deleted_at ? (
@@ -1926,7 +1883,7 @@ export default function Students({
                                                                                     )
                                                                                 }
                                                                             >
-                                                                                {admissionLang === 'ur' ? 'بحال کریں' : admissionLang === 'ar' ? 'استعادة' : 'Restore'}
+                                                                                Restore
                                                                             </Button>
                                                                         ) : (
                                                                             <Button
@@ -1946,7 +1903,7 @@ export default function Students({
                                                                                     aria-hidden="true"
                                                                                 />
                                                                                 <span className="sr-only">
-                                                                                    {admissionLang === 'ur' ? 'محفوظ' : admissionLang === 'ar' ? 'أرشفة' : 'Archive'}{' '}
+                                                                                    Archive{' '}
                                                                                     {
                                                                                         student.name
                                                                                     }

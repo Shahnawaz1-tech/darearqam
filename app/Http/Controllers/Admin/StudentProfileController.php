@@ -4,12 +4,12 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\MadrasaClass;
+use App\Models\Student;
 use App\Models\StudentActivityLog;
 use App\Models\StudentAttendanceHistory;
-use App\Models\Student;
 use App\Models\StudentDocument;
-use App\Models\StudentFeeInvoice;
 use App\Models\StudentExamSummary;
+use App\Models\StudentFeeInvoice;
 use App\Models\StudentHifzMonthlySummary;
 use App\Models\StudentSection;
 use App\Support\SafeOriginalFilename;
@@ -302,7 +302,7 @@ class StudentProfileController extends Controller
             throw $exception;
         }
 
-        return back()->with('success', 'Document uploaded successfully.');
+        return back()->with('success', __('Document uploaded successfully.'));
     }
 
     public function destroyDocument(Student $student, StudentDocument $document): RedirectResponse

@@ -1,7 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, UserRound } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { index as studentsIndex } from '@/routes/admin/students';
+import { index as studentsIndex } from '@/actions/App/Http/Controllers/Admin/StudentController';
 
 type Props = Record<string, unknown> & {
     student: {
@@ -32,7 +32,7 @@ export default function StudentReadonlyProfile({ student, guardians }: Props) {
             <Head title={`${student.name} · Student`} />
             <main className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-6">
                 <Link
-                    href={studentsIndex.url()}
+                    href={studentsIndex['/admin/students'].url()}
                     className="inline-flex items-center gap-2 text-sm font-medium text-foreground-tertiary hover:text-foreground"
                 >
                     <ArrowLeft className="size-4" /> Back to students

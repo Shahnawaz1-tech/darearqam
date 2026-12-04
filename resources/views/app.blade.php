@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" dir="{{ app()->getLocale() === 'ur' ? 'rtl' : 'ltr' }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" dir="{{ in_array(app()->getLocale(), ['ur', 'ar'], true) ? 'rtl' : 'ltr' }}">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -13,12 +13,6 @@
                     var dark = mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
                     document.documentElement.classList.toggle('dark', dark);
                     document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
-                    // Same for language direction, so Urdu pages never flash left-to-right.
-                    var lang = localStorage.getItem('lang');
-                    if (lang === 'ur' || lang === 'en') {
-                        document.documentElement.lang = lang;
-                        document.documentElement.dir = lang === 'ur' ? 'rtl' : 'ltr';
-                    }
                 } catch (e) {}
             })();
         </script>

@@ -14,7 +14,7 @@ import type { Auth } from '@/types';
 export default function StudentProfile() {
     const { auth } = usePage<{ auth: Auth }>().props;
     const { lang, t } = useStudentShell();
-    const DirectionIcon = lang === 'ur' ? ArrowRight : ArrowLeft;
+    const DirectionIcon = lang !== 'en' ? ArrowRight : ArrowLeft;
     const initials = auth.user.name.trim().split(/\s+/).slice(0, 2).map((part) => part[0] ?? '').join('').toUpperCase();
 
     return (

@@ -7,11 +7,10 @@ import {
 } from 'react';
 import AppLayout from '@/layouts/app-layout';
 import { TEACHER_COPY, type TeacherCopy } from '@/components/teacher/copy';
-import { useAppLocale } from '@/hooks/use-app-locale';
+import { useAppLocale, type AppLocale } from '@/hooks/use-app-locale';
 
-type Lang = 'ur' | 'en';
 type ShellContext = {
-    lang: Lang;
+    lang: AppLocale;
     t: TeacherCopy;
     search: string;
     setSearch: (value: string) => void;
@@ -26,12 +25,16 @@ export function useTeacherShell(): ShellContext {
 }
 
 export default function TeacherLayout({ children }: { children: ReactNode }) {
-    const { locale } = useAppLocale();
-    const lang: Lang = locale === 'ar' ? 'ur' : locale;
+    const { locale: lang } = useAppLocale();
     const [search, setSearch] = useState('');
 
     const context = useMemo(
-        () => ({ lang, t: TEACHER_COPY[lang], search, setSearch }),
+        () => ({
+            lang,
+            t: TEACHER_COPY[lang === 'ur' ? 'ur' : 'en'],
+            search,
+            setSearch,
+        }),
         [lang, search],
     );
 
@@ -44,10 +47,12 @@ export default function TeacherLayout({ children }: { children: ReactNode }) {
                     dir={lang === 'en' ? 'ltr' : 'rtl'}
                     style={{
                         fontFamily:
-                            lang !== 'en'
+                            lang === 'ur'
                                 ? "'Noto Nastaliq Urdu', serif"
-                                : "'Inter', system-ui, sans-serif",
-                        lineHeight: lang === 'ur' ? 2.1 : 1.55,
+                                : lang === 'ar'
+                                  ? "'Noto Naskh Arabic', serif"
+                                  : "'Instrument Sans', system-ui, sans-serif",
+                        lineHeight: lang === 'en' ? 1.55 : 2.1,
                     }}
                 >
                     {children}

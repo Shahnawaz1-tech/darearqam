@@ -1,17 +1,22 @@
 import { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import {
-    AlertTriangle,
+    ArrowDown,
     ArrowRight,
+    ArrowUp,
     BarChart3,
     Bell,
     BookOpen,
     CalendarCheck,
     CalendarX,
+    Check,
+    ChevronDown,
+    Clock,
     Download,
     Filter,
     GraduationCap,
     MoreHorizontal,
+    Pause,
     Plus,
     Search,
     Settings,
@@ -19,12 +24,9 @@ import {
     UserPlus,
     UserRound,
     Users,
-    Wallet,
+    UsersRound,
     Zap,
 } from 'lucide-react';
-import { StatCard } from '@/components/admin/stat-card';
-import { useI18n } from '@/lib/i18n';
-import { useTranslation } from 'react-i18next';
 
 /* ─── Types ─────────────────────────────────────────────────────── */
 interface StudentRow {
@@ -51,19 +53,18 @@ interface Stats {
     pendingStudents?: number;
     totalClasses: number;
     totalTeachers: number;
-    totalSections: number;
-    totalBranches: number;
-    admittedThisMonth: number;
-    admittedLastMonth: number;
-    /** % change in admissions vs last month; null when last month had none. */
-    studentGrowth: number | null;
+    activeTeachers: number;
+    activeStaff: number;
+    studentGrowth: number;
+    activeGrowth: number;
+    inactiveGrowth: number;
+    classGrowth: number;
     presentToday: number;
     absentToday: number;
     lateToday: number;
-    feeTotal: number;
-    feeCollected: number;
-    feePending: number;
-    overdueCount: number;
+    staffPresentToday: number;
+    staffAbsentToday: number;
+    overallAttendancePct: number;
 }
 interface Props extends Record<string, unknown> {
     tenantName: string;
@@ -73,41 +74,38 @@ interface Props extends Record<string, unknown> {
     stats: Stats;
     students: StudentRow[];
     activities: ActivityItem[];
-    attendanceTrend: { day: string; date: string; total: number; rate: number }[];
+    attendanceTrend: { day: string; rate: number }[];
     classes: { id: number; name: string }[];
     filters: { academic_year?: string; class_id?: string };
 }
 
 /* ─── Helpers ───────────────────────────────────────────────────── */
 function StatusBadge({ status }: { status: string }) {
-    const { t } = useTranslation();
     const s = status.toLowerCase();
     if (s === 'active')
         return (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-success-soft px-2.5 py-0.5 text-[11px] font-bold text-success-ink ring-1 ring-success-border">
                 <span className="size-1.5 rounded-full bg-emerald-500" />
-                {t(`dashboard.${s === 'active' ? 'active' : s === 'inactive' ? 'inactive' : 'pending'}`)}
+                Active
             </span>
         );
     if (s === 'inactive')
         return (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-danger-soft px-2.5 py-0.5 text-[11px] font-bold text-danger-ink ring-1 ring-danger-border">
                 <span className="size-1.5 rounded-full bg-rose-500" />
-                {t('dashboard.inactive')}
+                Inactive
             </span>
         );
     return (
         <span className="inline-flex items-center gap-1.5 rounded-full bg-warning-soft px-2.5 py-0.5 text-[11px] font-bold text-warning-ink ring-1 ring-warning-border">
             <span className="size-1.5 rounded-full bg-amber-500" />
-            {t('dashboard.pending')}
+            Pending
         </span>
     );
 }
 
 /* ─── Main Component ─────────────────────────────────────────────── */
 export default function AdminDashboard({
-    tenantName,
-    userName,
     stats,
     todayDate = '',
     todayLabel = '',
@@ -117,13 +115,11 @@ export default function AdminDashboard({
     classes = [],
     filters = {},
 }: Props) {
-    const { t } = useTranslation();
     const [searchStudent, setSearchStudent] = useState('');
     const [selectedClass, setSelectedClass] = useState('all');
     const [selectedStatus, setSelectedStatus] = useState('all');
     const [academicYear, setAcademicYear] = useState(filters.academic_year ?? '');
     const [dashboardClass, setDashboardClass] = useState(filters.class_id ?? '');
-    const { n, locale } = useI18n();
 
     const filteredStudents = students.filter((s) => {
         const q = searchStudent.toLowerCase();
@@ -150,38 +146,35 @@ export default function AdminDashboard({
         );
     }
 
-    /* Attendance chart: real records only. Days with no attendance marked are
-       shown as gaps, not as 0%, so the line never invents a value. */
-    const trendData = attendanceTrend;
-    const recordedDays = trendData.filter((d) => d.total > 0);
-    const hasTrend = recordedDays.length > 0;
-    const peak = recordedDays.reduce(
+    /* Attendance chart data */
+    const trendData =
+        attendanceTrend.length > 0
+            ? attendanceTrend
+            : [
+                  { day: 'Sat', rate: 45 },
+                  { day: 'Sun', rate: 58 },
+                  { day: 'Mon', rate: 60 },
+                  { day: 'Tue', rate: 72 },
+                  { day: 'Wed', rate: 81 },
+                  { day: 'Thu', rate: 95 },
+                  { day: 'Fri', rate: 82 },
+              ];
+
+    const peak = trendData.reduce(
         (h, p) => (p.rate > h.rate ? p : h),
-        recordedDays[0] ?? { day: '—', date: '', total: 0, rate: 0 },
+        trendData[0] ?? { day: '—', rate: 0 },
     );
 
+    /* SVG points for attendance line */
     const W = 300; const H = 110;
-    const stepX = trendData.length > 1 ? (W - 20) / (trendData.length - 1) : 0;
     const svgPts = trendData.map((pt, i) => ({
         ...pt,
-        x: trendData.length > 1 ? i * stepX + 10 : W / 2,
+        x: (i / (trendData.length - 1)) * (W - 20) + 10,
         y: H - (pt.rate / 100) * (H - 10) - 5,
-    })).filter((p) => p.total > 0);
+    }));
     const linePath = svgPts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x},${p.y}`).join(' ');
-    const areaPath = svgPts.length > 1
-        ? `${linePath} L${svgPts[svgPts.length - 1].x},${H} L${svgPts[0].x},${H} Z`
-        : '';
-    const peakPt = svgPts.find((p) => p.date === peak.date);
-    const dayLabel = (date: string, fallback: string) =>
-        date
-            ? new Intl.DateTimeFormat(locale === 'ur' ? 'ur-PK' : 'en-US', { weekday: 'short' }).format(new Date(`${date}T00:00:00`))
-            : fallback;
-
-    /* KPI figures (all from the server) */
-    const markedToday = stats.presentToday + stats.absentToday + stats.lateToday;
-    const attendanceRate = markedToday > 0 ? Math.round(((stats.presentToday + stats.lateToday) / markedToday) * 100) : null;
-    const feeProgress = stats.feeTotal > 0 ? Math.round((stats.feeCollected / stats.feeTotal) * 100) : null;
-    const growth = stats.studentGrowth;
+    const areaPath = `${linePath} L${svgPts[svgPts.length - 1].x},${H} L${svgPts[0].x},${H} Z`;
+    const peakPt = svgPts.reduce((h, p) => (p.rate > h.rate ? p : h), svgPts[0]);
 
     /* Donut */
     const C = 238.76;
@@ -195,7 +188,7 @@ export default function AdminDashboard({
 
     return (
         <>
-            <Head title={t('dash.title')} />
+            <Head title="Admin Dashboard — Madrasa Dar-e-Arqam" />
 
             {/* ═══════════════════════════════════════════════════════
                 PAGE WRAPPER
@@ -213,7 +206,7 @@ export default function AdminDashboard({
                     <div className="absolute left-0 inset-y-0 w-56 bg-gradient-to-r from-[#f0e8c8]/80 to-transparent" />
 
                     {/* ── Quran / book illustration (left) ── */}
-                    <div className="pointer-events-none absolute hidden sm:block left-2 top-1/2 -translate-y-1/2 w-44 h-32 opacity-90">
+                    <div className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 w-44 h-32 opacity-90">
                         <svg viewBox="0 0 180 130" className="w-full h-full">
                             {/* Book pages */}
                             <ellipse cx="90" cy="115" rx="75" ry="8" fill="#c8a96e" opacity="0.4"/>
@@ -237,7 +230,7 @@ export default function AdminDashboard({
                     </div>
 
                     {/* ── Mosque / building illustration (right) ── */}
-                    <div className="pointer-events-none absolute hidden md:block right-0 inset-y-0 w-72 overflow-hidden">
+                    <div className="pointer-events-none absolute right-0 inset-y-0 w-72 overflow-hidden">
                         {/* Sky gradient */}
                         <div className="absolute inset-0 bg-gradient-to-l from-[#c5dff0] to-transparent" />
                         {/* Green lawn */}
@@ -284,12 +277,12 @@ export default function AdminDashboard({
 
                         {/* Center text */}
                         <div className="flex-1 px-4">
-                            <p className="text-sm font-bold text-slate-700 mb-0.5">{t('dash.welcome')}, {userName} 👋</p>
+                            <p className="text-sm font-bold text-slate-700 mb-0.5">Welcome back! 👋</p>
                             <h1 className="text-2xl sm:text-3xl font-black text-slate-900 leading-tight">
-                                {tenantName || t('brand.name')}
+                                Madrasa Dar-e-Arqam
                             </h1>
                             <p className="mt-1 text-sm font-semibold text-slate-600">
-                                {t('brand.tagline')}
+                                Educating Today... Leading Tomorrow
                             </p>
                         </div>
 
@@ -310,100 +303,144 @@ export default function AdminDashboard({
                                 className="inline-flex items-center gap-2 rounded-xl bg-[#F4B400] px-5 py-3 text-sm font-black text-slate-900 shadow-lg shadow-amber-400/40 transition-all hover:bg-amber-400 hover:-translate-y-0.5"
                             >
                                 <Plus className="size-4 stroke-[2.5]" />
-                                {t('dash.addStudent')}
+                                Add Student
                             </Link>
                         </div>
                     </div>
                 </div>
 
                 {/* ════════════════════════════════════════════════════
-                    KPI CARDS — every figure comes from DashboardStatsController
+                    KPI CARDS
                 ════════════════════════════════════════════════════ */}
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                    <StatCard
-                        label={t('dash.totalStudents')}
-                        value={n(stats.totalStudents)}
-                        icon={Users}
-                        tone="info"
-                        href="/admin/students"
-                        hint={
-                            <>
-                                {t('dash.newThisMonth', { n: n(stats.admittedThisMonth) })}
-                                {growth !== null && (
-                                    <span className={growth >= 0 ? 'text-success-ink' : 'text-danger-ink'}>
-                                        {' · '}{t('dash.vsLastMonth', { sign: growth >= 0 ? '+' : '−', n: Math.abs(growth) })}
-                                    </span>
-                                )}
-                            </>
-                        }
-                    />
-                    <StatCard
-                        label={t('dash.activeStudents')}
-                        value={n(stats.activeStudents)}
-                        icon={UserCheck}
-                        tone="success"
-                        progress={stats.totalStudents > 0 ? (stats.activeStudents / stats.totalStudents) * 100 : null}
-                        hint={
-                            stats.pendingStudents
-                                ? t('dash.pending', { n: n(stats.pendingStudents) })
-                                : t('dash.ofTotal', { n: stats.totalStudents > 0 ? Math.round((stats.activeStudents / stats.totalStudents) * 100) : 0 })
-                        }
-                        href={stats.pendingStudents ? '/admin/students?status=pending_admission' : '/admin/students?status=active'}
-                    />
-                    <StatCard
-                        label={t('dash.teachers')}
-                        value={n(stats.totalTeachers)}
-                        icon={GraduationCap}
-                        tone="iris"
-                        href="/admin/staff"
-                        hint={stats.totalBranches > 1 ? t('dash.branches', { n: n(stats.totalBranches) }) : undefined}
-                    />
-                    <StatCard
-                        label={t('dash.classes')}
-                        value={n(stats.totalClasses)}
-                        icon={BookOpen}
-                        tone="brand"
-                        href="/admin/classes"
-                        hint={stats.totalSections > 0 ? t('dash.sections', { n: n(stats.totalSections) }) : undefined}
-                    />
-                    <StatCard
-                        label={t('dash.presentToday')}
-                        value={n(stats.presentToday)}
-                        icon={CalendarCheck}
-                        tone="success"
-                        href="/admin/attendance"
-                        progress={attendanceRate}
-                        hint={
-                            attendanceRate === null
-                                ? t('dash.notMarked')
-                                : `${t('dash.attendanceRate', { n: attendanceRate })}${stats.lateToday ? ` · ${t('dash.lateToday', { n: n(stats.lateToday) })}` : ''}`
-                        }
-                    />
-                    <StatCard
-                        label={t('dash.absentToday')}
-                        value={n(stats.absentToday)}
-                        icon={CalendarX}
-                        tone="danger"
-                        href="/admin/attendance"
-                        hint={attendanceRate === null ? t('dash.notMarked') : undefined}
-                    />
-                    <StatCard
-                        label={t('dash.feesCollected')}
-                        value={`Rs ${n(stats.feeCollected)}`}
-                        icon={Wallet}
-                        tone="warning"
-                        href="/admin/fees"
-                        progress={feeProgress}
-                        hint={stats.feeTotal > 0 ? t('dash.ofDue', { n: `Rs ${n(stats.feeTotal)}` }) : undefined}
-                    />
-                    <StatCard
-                        label={t('dash.overdueFees')}
-                        value={n(stats.overdueCount)}
-                        icon={AlertTriangle}
-                        tone="danger"
-                        href="/admin/fees"
-                        hint={t('dash.overdueHint')}
-                    />
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+
+                    {/* Card 1 — Total Students */}
+                    <div className="relative overflow-hidden rounded-2xl border border-border/80 bg-card p-5 shadow-xs transition-all hover:shadow-md">
+                        <div className="flex items-start justify-between">
+                            <div className="flex items-center gap-3.5">
+                                <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-info-soft text-[#3b82f6]">
+                                    <Users className="size-6" />
+                                </div>
+                                <div>
+                                    <p className="text-xs font-semibold text-muted-foreground">Total Students</p>
+                                    <h3 className="text-2xl font-black text-foreground mt-0.5">{stats.totalStudents}</h3>
+                                    <p className={`mt-0.5 flex items-center text-xs font-bold ${stats.studentGrowth >= 0 ? 'text-success-ink' : 'text-rose-500'}`}>
+                                        {stats.studentGrowth >= 0
+                                            ? <ArrowUp className="size-3 mr-0.5 stroke-[2.5]" />
+                                            : <ArrowDown className="size-3 mr-0.5 stroke-[2.5]" />}
+                                        {Math.abs(stats.studentGrowth)}%
+                                    </p>
+                                </div>
+                            </div>
+                            <div className="w-20 h-10 mt-2">
+                                <svg viewBox="0 0 100 40" className="w-full h-full overflow-visible">
+                                    <defs>
+                                        <linearGradient id="bw1" x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.3" />
+                                            <stop offset="100%" stopColor="#3b82f6" stopOpacity="0" />
+                                        </linearGradient>
+                                    </defs>
+                                    <path d="M0,30 Q25,35 45,20 T75,25 T100,5" fill="none" stroke="#3b82f6" strokeWidth="2.5" strokeLinecap="round" />
+                                    <path d="M0,30 Q25,35 45,20 T75,25 T100,5 L100,40 L0,40 Z" fill="url(#bw1)" />
+                                </svg>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Card 2 — Active Students */}
+                    <div className="relative overflow-hidden rounded-2xl border border-border/80 bg-card p-5 shadow-xs transition-all hover:shadow-md">
+                        <div className="flex items-start justify-between">
+                            <div className="flex items-center gap-3.5">
+                                <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-success-soft text-[#10b981]">
+                                    <Check className="size-6 stroke-[2.5]" />
+                                </div>
+                                <div>
+                                    <p className="text-xs font-semibold text-muted-foreground">Active Students</p>
+                                    <h3 className="text-2xl font-black text-foreground mt-0.5">{stats.activeStudents}</h3>
+                                    <p className="mt-0.5 flex items-center text-xs font-bold text-success-ink">
+                                        <ArrowUp className="size-3 mr-0.5 stroke-[2.5]" />
+                                        {stats.activeGrowth}%
+                                    </p>
+                                </div>
+                            </div>
+                            <div className="w-20 h-10 mt-2">
+                                <svg viewBox="0 0 100 40" className="w-full h-full overflow-visible">
+                                    <defs>
+                                        <linearGradient id="bw2" x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="0%" stopColor="#10b981" stopOpacity="0.3" />
+                                            <stop offset="100%" stopColor="#10b981" stopOpacity="0" />
+                                        </linearGradient>
+                                    </defs>
+                                    <path d="M0,35 Q30,30 50,22 T80,15 T100,8" fill="none" stroke="#10b981" strokeWidth="2.5" strokeLinecap="round" />
+                                    <path d="M0,35 Q30,30 50,22 T80,15 T100,8 L100,40 L0,40 Z" fill="url(#bw2)" />
+                                </svg>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Card 3 — Inactive Students */}
+                    <div className="relative overflow-hidden rounded-2xl border border-border/80 bg-card p-5 shadow-xs transition-all hover:shadow-md">
+                        <div className="flex items-start justify-between">
+                            <div className="flex items-center gap-3.5">
+                                <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-danger-soft text-[#f43f5e]">
+                                    <Pause className="size-6 fill-current stroke-[1.5]" />
+                                </div>
+                                <div>
+                                    <p className="text-xs font-semibold text-muted-foreground">Inactive Students</p>
+                                    <h3 className="text-2xl font-black text-foreground mt-0.5">{stats.inactiveStudents}</h3>
+                                    <p className="mt-0.5 flex items-center text-xs font-bold text-rose-500">
+                                        <ArrowDown className="size-3 mr-0.5 stroke-[2.5]" />
+                                        {Math.abs(stats.inactiveGrowth)}%
+                                    </p>
+                                </div>
+                            </div>
+                            <div className="w-20 h-10 mt-2">
+                                <svg viewBox="0 0 100 40" className="w-full h-full overflow-visible">
+                                    <defs>
+                                        <linearGradient id="bw3" x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="0%" stopColor="#f43f5e" stopOpacity="0.3" />
+                                            <stop offset="100%" stopColor="#f43f5e" stopOpacity="0" />
+                                        </linearGradient>
+                                    </defs>
+                                    <path d="M0,20 Q30,15 50,30 T80,25 T100,32" fill="none" stroke="#f43f5e" strokeWidth="2.5" strokeLinecap="round" />
+                                    <path d="M0,20 Q30,15 50,30 T80,25 T100,32 L100,40 L0,40 Z" fill="url(#bw3)" />
+                                </svg>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Card 4 — Total Classes */}
+                    <div className="relative overflow-hidden rounded-2xl border border-border/80 bg-card p-5 shadow-xs transition-all hover:shadow-md">
+                        <div className="flex items-start justify-between">
+                            <div className="flex items-center gap-3.5">
+                                <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-iris-soft text-[#8b5cf6]">
+                                    <BookOpen className="size-6" />
+                                </div>
+                                <div>
+                                    <p className="text-xs font-semibold text-muted-foreground">Total Classes</p>
+                                    <h3 className="text-2xl font-black text-foreground mt-0.5">{stats.totalClasses}</h3>
+                                    <p className={`mt-0.5 flex items-center text-xs font-bold ${stats.classGrowth >= 0 ? 'text-success-ink' : 'text-rose-500'}`}>
+                                        {stats.classGrowth >= 0
+                                            ? <ArrowUp className="size-3 mr-0.5 stroke-[2.5]" />
+                                            : <ArrowDown className="size-3 mr-0.5 stroke-[2.5]" />}
+                                        {Math.abs(stats.classGrowth)}%
+                                    </p>
+                                </div>
+                            </div>
+                            <div className="w-20 h-10 mt-2">
+                                <svg viewBox="0 0 100 40" className="w-full h-full overflow-visible">
+                                    <defs>
+                                        <linearGradient id="bw4" x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="0%" stopColor="#8b5cf6" stopOpacity="0.3" />
+                                            <stop offset="100%" stopColor="#8b5cf6" stopOpacity="0" />
+                                        </linearGradient>
+                                    </defs>
+                                    <path d="M0,28 Q20,32 40,24 T70,26 T100,12" fill="none" stroke="#8b5cf6" strokeWidth="2.5" strokeLinecap="round" />
+                                    <path d="M0,28 Q20,32 40,24 T70,26 T100,12 L100,40 L0,40 Z" fill="url(#bw4)" />
+                                </svg>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 {/* ════════════════════════════════════════════════════
@@ -420,7 +457,7 @@ export default function AdminDashboard({
                                 <UserCheck className="size-6" />
                             </div>
                             <div>
-                                <p className="text-xs font-semibold text-muted-foreground">{t('dashboard.presentToday')}</p>
+                                <p className="text-xs font-semibold text-muted-foreground">Students Present Today</p>
                                 <h3 className="text-2xl font-black text-foreground mt-0.5">{stats.presentToday}</h3>
                                 <p className="mt-0.5 text-xs font-medium text-success-ink">Today · {todayLabel?.split(',')[0]}</p>
                             </div>
@@ -438,7 +475,7 @@ export default function AdminDashboard({
                                 <CalendarX className="size-6" />
                             </div>
                             <div>
-                                <p className="text-xs font-semibold text-muted-foreground">{t('dashboard.absentToday')}</p>
+                                <p className="text-xs font-semibold text-muted-foreground">Students Absent Today</p>
                                 <h3 className="text-2xl font-black text-foreground mt-0.5">{stats.absentToday}</h3>
                                 <p className="mt-0.5 text-xs font-medium text-danger-ink">Today · {todayLabel?.split(',')[0]}</p>
                             </div>
@@ -453,12 +490,12 @@ export default function AdminDashboard({
                     >
                         <div className="flex items-center gap-3.5">
                             <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-iris-soft text-[#8b5cf6]">
-                                <Users className="size-6" />
+                                <UsersRound className="size-6" />
                             </div>
                             <div>
-                                <p className="text-xs font-semibold text-muted-foreground">{t('dashboard.teachers')}</p>
-                                <h3 className="text-2xl font-black text-foreground mt-0.5">{stats.totalTeachers}</h3>
-                                <p className="mt-0.5 text-xs font-medium text-iris-ink">{t('dashboard.total')}</p>
+                                <p className="text-xs font-semibold text-muted-foreground">Teachers Present Today</p>
+                                <h3 className="text-2xl font-black text-foreground mt-0.5">{stats.staffPresentToday}</h3>
+                                <p className="mt-0.5 text-xs font-medium text-iris-ink">of {stats.activeTeachers} teachers</p>
                             </div>
                         </div>
                         <div className="absolute bottom-0 left-0 h-1 w-full bg-gradient-to-r from-violet-400 to-violet-600 opacity-60" />
@@ -474,9 +511,9 @@ export default function AdminDashboard({
                                 <CalendarCheck className="size-6" />
                             </div>
                             <div>
-                                <p className="text-xs font-semibold text-muted-foreground">{t('dashboard.overallAttendance')}</p>
-                                <h3 className="text-2xl font-black text-foreground mt-0.5">{attendanceRate === null ? '—' : `${attendanceRate}%`}</h3>
-                                <p className="mt-0.5 text-xs font-medium text-warning-ink">{t('dashboard.todayRate')}</p>
+                                <p className="text-xs font-semibold text-muted-foreground">Overall Attendance</p>
+                                <h3 className="text-2xl font-black text-foreground mt-0.5">{stats.overallAttendancePct}%</h3>
+                                <p className="mt-0.5 text-xs font-medium text-warning-ink">Today's rate</p>
                             </div>
                         </div>
                         <div className="absolute bottom-0 left-0 h-1 w-full bg-gradient-to-r from-amber-400 to-amber-600 opacity-60" />
@@ -493,7 +530,11 @@ export default function AdminDashboard({
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
                                 <BarChart3 className="size-4.5 text-iris-ink" />
-                                <h3 className="text-sm font-bold text-foreground">{t('dash.studentsOverview')}</h3>
+                                <h3 className="text-sm font-bold text-foreground">Students Overview</h3>
+                            </div>
+                            <div className="flex items-center gap-1 rounded-lg border border-border bg-muted/70 px-2.5 py-1 text-xs font-medium text-foreground-tertiary cursor-pointer hover:bg-subtle">
+                                <span>This Month</span>
+                                <ChevronDown className="size-3.5 text-foreground-faint" />
                             </div>
                         </div>
 
@@ -502,7 +543,7 @@ export default function AdminDashboard({
                             <div className="relative flex size-36 shrink-0 items-center justify-center">
                                 <svg viewBox="0 0 100 100" className="size-full -rotate-90 drop-shadow-sm">
                                     {/* track */}
-                                    <circle cx="50" cy="50" r="38" stroke="var(--color-subtle)" strokeWidth="12" fill="transparent" />
+                                    <circle cx="50" cy="50" r="38" stroke="#f1f5f9" strokeWidth="12" fill="transparent" />
                                     {/* active arc – blue like image */}
                                     <circle
                                         cx="50" cy="50" r="38"
@@ -526,7 +567,7 @@ export default function AdminDashboard({
                                 </svg>
                                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
                                     <span className="text-2xl font-black text-foreground leading-none">{stats.totalStudents}</span>
-                                    <span className="text-[11px] font-semibold text-foreground-faint mt-0.5">{t('dash.total')}</span>
+                                    <span className="text-[11px] font-semibold text-foreground-faint mt-0.5">Total</span>
                                 </div>
                             </div>
 
@@ -535,7 +576,7 @@ export default function AdminDashboard({
                                 <div className="flex items-center justify-between sm:justify-start gap-4">
                                     <div className="flex items-center gap-2">
                                         <span className="size-2.5 rounded-full bg-[#3b82f6]" />
-                                        <span className="text-xs font-semibold text-foreground-secondary">{t('dash.active')}</span>
+                                        <span className="text-xs font-semibold text-foreground-secondary">Active</span>
                                     </div>
                                     <span className="text-xs font-bold text-foreground">{stats.activeStudents}</span>
                                     <span className="text-xs font-medium text-foreground-faint">{activePct}%</span>
@@ -543,7 +584,7 @@ export default function AdminDashboard({
                                 <div className="flex items-center justify-between sm:justify-start gap-4">
                                     <div className="flex items-center gap-2">
                                         <span className="size-2.5 rounded-full bg-[#a855f7]" />
-                                        <span className="text-xs font-semibold text-foreground-secondary">{t('dash.inactive')}</span>
+                                        <span className="text-xs font-semibold text-foreground-secondary">Inactive</span>
                                     </div>
                                     <span className="text-xs font-bold text-foreground">{stats.inactiveStudents}</span>
                                     <span className="text-xs font-medium text-foreground-faint">{inactivePct}%</span>
@@ -557,24 +598,18 @@ export default function AdminDashboard({
                         <div className="flex items-center justify-between mb-1">
                             <div className="flex items-center gap-2">
                                 <CalendarCheck className="size-4.5 text-iris-ink" />
-                                <h3 className="text-sm font-bold text-foreground">{t('dash.attendanceTrend')}</h3>
+                                <h3 className="text-sm font-bold text-foreground">Attendance Rate</h3>
                             </div>
-                            {hasTrend && (
-                                <span className="text-[11px] font-medium text-foreground-faint">
-                                    {t('dash.recorded', { n: n(recordedDays.reduce((sum, d) => sum + d.total, 0)) })}
-                                </span>
-                            )}
+                            {/* Week / Month / Year toggle — matches image */}
+                            <div className="flex overflow-hidden rounded-lg border border-border text-xs font-semibold">
+                                <button type="button" className="px-2.5 py-1 bg-iris text-white">Week</button>
+                                <button type="button" className="px-2.5 py-1 bg-card text-muted-foreground hover:bg-muted border-l border-border">Month</button>
+                                <button type="button" className="px-2.5 py-1 bg-card text-muted-foreground hover:bg-muted border-l border-border">Year</button>
+                            </div>
                         </div>
 
-                        {!hasTrend ? (
-                            <div className="my-3 flex h-48 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border text-center">
-                                <CalendarCheck className="size-6 text-foreground-faint" />
-                                <p className="max-w-52 text-xs text-muted-foreground">{t('dash.noAttendance')}</p>
-                            </div>
-                        ) : (
-                        <>
                         {/* Chart */}
-                        <div dir="ltr" className="my-3 relative h-48 w-full pt-4">
+                        <div className="my-3 relative h-48 w-full pt-4">
                             {/* Peak tooltip */}
                             {peakPt && (
                                 <div
@@ -609,14 +644,14 @@ export default function AdminDashboard({
                                             <stop offset="100%" stopColor="#3b82f6" stopOpacity="0" />
                                         </linearGradient>
                                     </defs>
-                                    {areaPath && <path d={areaPath} fill="url(#attArea)" />}
+                                    <path d={areaPath} fill="url(#attArea)" />
                                     <path d={linePath} fill="none" stroke="#3b82f6" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
                                     {svgPts.map((pt, i) => (
                                         <circle
                                             key={i}
                                             cx={pt.x} cy={pt.y}
-                                            r={pt.date === peak.date ? 5 : 4}
-                                            fill={pt.date === peak.date ? '#181a48' : '#3b82f6'}
+                                            r={pt.rate === peak.rate ? 5 : 4}
+                                            fill={pt.rate === peak.rate ? '#181a48' : '#3b82f6'}
                                             stroke="white"
                                             strokeWidth="2"
                                         />
@@ -625,16 +660,12 @@ export default function AdminDashboard({
                             </div>
                         </div>
 
-                        {/* X-axis labels (forced LTR so the time axis reads left→right in Urdu too) */}
-                        <div dir="ltr" className="flex justify-between pl-10 pr-2 pt-1 text-[11px] font-semibold text-muted-foreground">
+                        {/* X-axis labels */}
+                        <div className="flex justify-between pl-10 pr-2 pt-1 text-[11px] font-semibold text-muted-foreground">
                             {trendData.map((pt) => (
-                                <span key={pt.date || pt.day} className={pt.total > 0 ? '' : 'opacity-50'} title={pt.total > 0 ? `${pt.rate}%` : t('dash.notMarked')}>
-                                    {dayLabel(pt.date, pt.day)}
-                                </span>
+                                <span key={pt.day}>{pt.day}</span>
                             ))}
                         </div>
-                        </>
-                        )}
                     </div>
 
                     {/* ── Col 3: Recent Activities ── */}
@@ -642,20 +673,20 @@ export default function AdminDashboard({
                         <div className="flex items-center justify-between border-b border-border-subtle pb-3 mb-3">
                             <div className="flex items-center gap-2">
                                 <BarChart3 className="size-4 text-iris-ink" />
-                                <h3 className="text-sm font-bold text-foreground">{t('dash.recentActivity')}</h3>
+                                <h3 className="text-sm font-bold text-foreground">Recent Activities</h3>
                             </div>
                             <Link
                                 href="/admin/notices"
                                 className="flex items-center gap-1 text-xs font-bold text-iris-ink hover:text-iris-ink transition-colors"
                             >
-                                {t('dash.viewAll')}
-                                <ArrowRight className="size-3.5 rtl:rotate-180" />
+                                View All
+                                <ArrowRight className="size-3.5" />
                             </Link>
                         </div>
 
                         <div className="divide-y divide-border-subtle flex-1">
                             {activities.length === 0 && (
-                                <p className="py-6 text-center text-xs text-foreground-faint">{t('dash.noActivity')}</p>
+                                <p className="py-6 text-center text-xs text-foreground-faint">No recent activities</p>
                             )}
                             {activities.map((act) => (
                                 <div key={act.id} className="flex items-center justify-between py-2.5">
@@ -672,7 +703,7 @@ export default function AdminDashboard({
                                         )}
                                         {act.type === 'fee' && (
                                             <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-warning-soft text-warning-ink font-bold text-xs">
-                                                Rs
+                                                ₹
                                             </div>
                                         )}
                                         {act.type === 'notice' && (
@@ -705,9 +736,9 @@ export default function AdminDashboard({
                                 <div className="flex size-8 items-center justify-center rounded-lg bg-iris-soft text-iris-ink">
                                     <Users className="size-4.5" />
                                 </div>
-                                <h3 className="text-base font-bold text-foreground">{t('dashboard.studentsList')}</h3>
+                                <h3 className="text-base font-bold text-foreground">Students List</h3>
                                 <span className="rounded-full bg-iris-soft px-2.5 py-0.5 text-xs font-bold text-iris-ink">
-                                    {stats.totalStudents} {t('dashboard.records')}
+                                    {stats.totalStudents} Records
                                 </span>
                             </div>
 
@@ -732,7 +763,7 @@ export default function AdminDashboard({
                                     }}
                                     className="h-8.5 rounded-xl border border-border bg-muted/70 px-2.5 text-xs font-medium text-foreground-secondary focus:outline-none focus:ring-1 focus:ring-iris"
                                 >
-                                    <option value="all">{t('dashboard.allClasses')}</option>
+                                    <option value="all">All Classes</option>
                                     {classes.map((c) => (
                                         <option key={c.id} value={String(c.id)}>{c.name}</option>
                                     ))}
@@ -742,19 +773,19 @@ export default function AdminDashboard({
                                     onChange={(e) => setSelectedStatus(e.target.value)}
                                     className="h-8.5 rounded-xl border border-border bg-muted/70 px-2.5 text-xs font-medium text-foreground-secondary focus:outline-none focus:ring-1 focus:ring-iris"
                                 >
-                                    <option value="all">{t('dashboard.allStatuses')}</option>
-                                    <option value="active">{t('dashboard.active')}</option>
-                                    <option value="pending_admission">{t('dashboard.pending')}</option>
-                                    <option value="inactive">{t('dashboard.inactive')}</option>
+                                    <option value="all">All Statuses</option>
+                                    <option value="active">Active</option>
+                                    <option value="pending_admission">Pending</option>
+                                    <option value="inactive">Inactive</option>
                                 </select>
                                 {/* Search */}
                                 <div className="relative">
-                                    <Search className="absolute start-2.5 top-1/2 -translate-y-1/2 size-3.5 text-foreground-faint" />
+                                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-foreground-faint" />
                                     <input
                                         type="text"
                                         value={searchStudent}
                                         onChange={(e) => setSearchStudent(e.target.value)}
-                                        placeholder={t('dashboard.searchStudents')}
+                                        placeholder="Search students..."
                                         className="h-8.5 w-36 sm:w-44 rounded-xl border border-border bg-muted/70 pl-8 pr-3 text-xs text-foreground-secondary placeholder-foreground-faint focus:bg-card focus:outline-none focus:ring-1 focus:ring-iris"
                                     />
                                 </div>
@@ -764,7 +795,7 @@ export default function AdminDashboard({
                                     className="flex h-8.5 items-center gap-1 rounded-xl border border-border bg-muted/70 px-2.5 text-xs font-semibold text-foreground-secondary hover:bg-subtle transition-colors"
                                 >
                                     <Filter className="size-3.5 text-muted-foreground" />
-                                    <span className="hidden sm:inline">{t('dashboard.filter')}</span>
+                                    <span className="hidden sm:inline">Filter</span>
                                 </button>
                                 <button
                                     type="button"
@@ -788,8 +819,8 @@ export default function AdminDashboard({
                                 <thead>
                                     <tr className="border-b border-border-subtle text-[11px] font-bold text-foreground-faint uppercase tracking-wider">
                                         <th className="py-3 px-3">#</th>
-                                        <th className="py-3 px-3">{t('dashboard.studentName')}</th>
-                                        <th className="py-3 px-3">{t('dashboard.fatherName')}</th>
+                                        <th className="py-3 px-3">Student Name</th>
+                                        <th className="py-3 px-3">Father Name</th>
                                         <th className="py-3 px-3">Class</th>
                                         <th className="py-3 px-3">Roll No.</th>
                                         <th className="py-3 px-3">Admission Date</th>
@@ -866,11 +897,11 @@ export default function AdminDashboard({
                                 </h4>
                             </div>
                             <Link
-                                href="/admin/attendance"
+                                href="/admin/dashboard#reports"
                                 className="relative mt-4 inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/15 px-3.5 py-2 text-xs font-bold text-white backdrop-blur-sm transition hover:bg-white/25"
                             >
-                                {t('nav.attendance')}
-                                <ArrowRight className="size-3 rtl:rotate-180" />
+                                View Reports
+                                <ArrowRight className="size-3" />
                             </Link>
                         </div>
 
@@ -879,7 +910,7 @@ export default function AdminDashboard({
                             <div className="flex items-center gap-2 mb-3.5">
                                 <Zap className="size-4 text-amber-500 fill-current" />
                                 <h4 className="text-xs font-black text-foreground uppercase tracking-wider">
-                                    {t('dash.quickLinks')}
+                                    Quick Links
                                 </h4>
                             </div>
                             <div className="grid grid-cols-2 gap-2.5">
@@ -889,15 +920,15 @@ export default function AdminDashboard({
                                     className="flex flex-col items-center justify-center rounded-xl bg-success-soft p-3 text-center transition-all hover:bg-success-soft group"
                                 >
                                     <CalendarCheck className="size-5 text-[#10b981] transition-transform group-hover:scale-110" />
-                                    <span className="mt-1.5 text-[11px] font-bold text-foreground-secondary">{t('nav.attendance')}</span>
+                                    <span className="mt-1.5 text-[11px] font-bold text-foreground-secondary">Attendance</span>
                                 </Link>
-                                {/* Fees */}
+                                {/* Reports */}
                                 <Link
-                                    href="/admin/fees"
+                                    href="/admin/dashboard#reports"
                                     className="flex flex-col items-center justify-center rounded-xl bg-info-soft p-3 text-center transition-all hover:bg-info-soft group"
                                 >
-                                    <Wallet className="size-5 text-[#3b82f6] transition-transform group-hover:scale-110" />
-                                    <span className="mt-1.5 text-[11px] font-bold text-foreground-secondary">{t('nav.fees')}</span>
+                                    <BarChart3 className="size-5 text-[#3b82f6] transition-transform group-hover:scale-110" />
+                                    <span className="mt-1.5 text-[11px] font-bold text-foreground-secondary">Reports</span>
                                 </Link>
                                 {/* Notices */}
                                 <Link
@@ -905,7 +936,7 @@ export default function AdminDashboard({
                                     className="flex flex-col items-center justify-center rounded-xl bg-warning-soft p-3 text-center transition-all hover:bg-warning-soft group"
                                 >
                                     <Bell className="size-5 text-[#f97316] transition-transform group-hover:scale-110" />
-                                    <span className="mt-1.5 text-[11px] font-bold text-foreground-secondary">{t('nav.notices')}</span>
+                                    <span className="mt-1.5 text-[11px] font-bold text-foreground-secondary">Notices</span>
                                 </Link>
                                 {/* Settings */}
                                 <Link
@@ -913,7 +944,7 @@ export default function AdminDashboard({
                                     className="flex flex-col items-center justify-center rounded-xl bg-iris-soft p-3 text-center transition-all hover:bg-iris-soft group"
                                 >
                                     <Settings className="size-5 text-[#8b5cf6] transition-transform group-hover:scale-110" />
-                                    <span className="mt-1.5 text-[11px] font-bold text-foreground-secondary">{t('nav.profile')}</span>
+                                    <span className="mt-1.5 text-[11px] font-bold text-foreground-secondary">Settings</span>
                                 </Link>
                             </div>
                         </div>
@@ -924,7 +955,7 @@ export default function AdminDashboard({
                             className="flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-iris to-indigo-600 py-3.5 text-sm font-bold text-white shadow-md shadow-indigo-500/20 transition-all hover:-translate-y-0.5 hover:shadow-indigo-500/30"
                         >
                             <UserPlus className="size-4.5" />
-                            {t('dashboard.enrollNew')}
+                            Enroll New Student
                         </Link>
                     </div>
                 </div>

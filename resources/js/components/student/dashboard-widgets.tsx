@@ -494,7 +494,7 @@ export function WeeklyTimetable({
     t,
 }: {
     items: WeeklySlot[];
-    lang: 'ur' | 'en';
+    lang: 'ur' | 'en' | 'ar';
     t: StudentCopy;
 }) {
     if (!items.length)
@@ -504,7 +504,7 @@ export function WeeklyTimetable({
             </p>
         );
 
-    const locale = lang === 'ur' ? 'ur-PK' : 'en-PK';
+    const locale = lang === 'ur' ? 'ur-PK' : lang === 'ar' ? 'ar-SA' : 'en-PK';
     const days = new Map<number, typeof items>();
 
     for (const item of items) {
@@ -1422,7 +1422,7 @@ export function ExamHistory({
         grade: string;
         examId: number;
     }[];
-    lang: 'ur' | 'en';
+    lang: 'ur' | 'en' | 'ar';
     t: StudentCopy;
 }) {
     if (!items.length)
@@ -1459,7 +1459,11 @@ export function ExamHistory({
                             <td className="px-3 py-3 text-slate-500">
                                 {dateText(
                                     item.date,
-                                    lang === 'ur' ? 'ur-PK' : 'en-PK',
+                                    lang === 'ur'
+                                        ? 'ur-PK'
+                                        : lang === 'ar'
+                                          ? 'ar-SA'
+                                          : 'en-PK',
                                 )}
                             </td>
                             <td className="px-3 py-3 text-slate-700" dir="ltr">

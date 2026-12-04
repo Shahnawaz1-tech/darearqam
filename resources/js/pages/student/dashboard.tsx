@@ -246,7 +246,7 @@ export type Props = Record<string, unknown> & {
 };
 
 export default function StudentDashboard(props: Props) {
-    const { t, search, setSearch, lang, setLang } = useStudentShell();
+    const { t, search, setSearch, lang } = useStudentShell();
     const page = usePage<Props>();
     usePoll(
         30000,
@@ -309,7 +309,7 @@ export default function StudentDashboard(props: Props) {
         [Wallet, t.feesNav, fees.url()],
         [Bell, t.noticesNav, noticesRoute.url()],
     ] as const;
-    const DirectionIcon = lang === 'ur' ? ArrowLeft : ArrowRight;
+    const DirectionIcon = lang !== 'en' ? ArrowLeft : ArrowRight;
 
     return (
         <>
@@ -351,15 +351,6 @@ export default function StudentDashboard(props: Props) {
                             />
                         </label>
                         <div className="flex flex-wrap items-center gap-2">
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    setLang(lang === 'ur' ? 'en' : 'ur')
-                                }
-                                className="h-9 rounded-full border border-[var(--student-border)] bg-white px-3 text-xs font-semibold text-[var(--brand)] shadow-sm transition hover:bg-[var(--brand-soft)]"
-                            >
-                                {lang === 'ur' ? 'English' : 'اردو'}
-                            </button>
                             {shortcutItems.map(([Icon, label, href], i) => (
                                 <a
                                     key={href}

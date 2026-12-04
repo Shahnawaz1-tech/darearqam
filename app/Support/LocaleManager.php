@@ -2,52 +2,51 @@
 
 namespace App\Support;
 
+use App\Models\Tenant;
 use App\Models\User;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\Request;
 
-class LocaleManager
+final class LocaleManager
 {
-    public const SUPPORTED = ['en', 'ur', 'ar'];
+    /**
+     * @var array<string, array{label: string, native: string, direction: 'ltr'|'rtl'}>
+     */
+    public const LOCALES = [
+        'en' => ['label' => 'English', 'native' => 'English', 'direction' => 'ltr'],
+        'ur' => ['label' => 'Urdu', 'native' => 'اردو', 'direction' => 'rtl'],
+        'ar' => ['label' => 'Arabic', 'native' => 'العربية', 'direction' => 'rtl'],
+    ];
 
-    public function resolve(Request $request): string
+    /** @phpstan-assert-if-true string $locale */
+    public static function isSupported(mixed $locale): bool
+    {
+        return is_string($locale) && array_key_exists($locale, self::LOCALES);
+    }
+
+    public static function direction(string $locale): string
+    {
+        return self::LOCALES[$locale]['direction'];
+    }
+
+    public function resolve(Request $request, TenantContext $tenantContext): string
     {
         $user = $request->user();
-        if ($user instanceof User && in_array((string) $user->locale, self::SUPPORTED, true)) {
-            return (string) $user->locale;
+        if (! $user) {
+            $guestLocale = $request->session()->get('locale');
+
+            return self::isSupported($guestLocale) ? $guestLocale : 'en';
         }
 
-        if (! $user instanceof User) {
-            $sessionLocale = (string) $request->session()->get('locale', '');
-            if (in_array($sessionLocale, self::SUPPORTED, true)) {
-                return $sessionLocale;
-            }
+        if ($user instanceof User && self::isSupported($user->locale)) {
+            return $user->locale;
         }
 
-        $tenant = app(TenantContext::class)->current();
-        if ($tenant !== null && in_array((string) $tenant->default_locale, self::SUPPORTED, true)) {
-            return (string) $tenant->default_locale;
+        $tenant = $tenantContext->current();
+        if ($tenant instanceof Tenant && self::isSupported($tenant->default_locale)) {
+            return $tenant->default_locale;
         }
 
         return 'en';
-    }
-
-    public function isRtl(string $locale): bool
-    {
-        return in_array($locale, ['ur', 'ar'], true);
-    }
-
-    public function set(Request $request, string $locale): void
-    {
-        abort_unless(in_array($locale, self::SUPPORTED, true), 422, 'Unsupported locale.');
-
-        $request->session()->put('locale', $locale);
-
-        $user = $request->user();
-        if ($user instanceof User) {
-            $user->forceFill(['locale' => $locale])->save();
-        }
-
-        app()->setLocale($locale);
     }
 }

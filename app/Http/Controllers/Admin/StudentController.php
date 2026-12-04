@@ -3,35 +3,35 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Actions\Students\GenerateAdmissionNumber;
-use App\Mail\AdmissionPortalCredentials;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreStudentRequest;
 use App\Http\Requests\Admin\UpdateStudentRequest;
-use App\Models\MadrasaClass;
+use App\Mail\AdmissionPortalCredentials;
 use App\Models\AcademicSession;
+use App\Models\Branch;
+use App\Models\MadrasaClass;
 use App\Models\Student;
 use App\Models\StudentActivityLog;
 use App\Models\StudentEnrollment;
-use App\Models\StudentStatusHistory;
 use App\Models\StudentGuardian;
+use App\Models\StudentSection;
+use App\Models\StudentStatusHistory;
+use App\Models\Subject;
 use App\Models\Tenant;
 use App\Models\User;
-use App\Models\Branch;
-use App\Models\StudentSection;
-use App\Models\Subject;
 use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Password;
-use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Str;
 use Throwable;
 
 class StudentController extends Controller
@@ -74,12 +74,13 @@ class StudentController extends Controller
                 'emails' => $emailSent ? [$user->email] : [],
                 'failed' => $emailSent ? [] : [$user->email],
             ]);
+
             return back()->with($emailSent ? 'success' : 'warning', $emailSent
                 ? 'A secure password reset link was emailed to '.$user->email.'.'
                 : 'Password reset email was not delivered. Configure SMTP mail settings, then retry.');
         }
 
-        return back()->with('success', 'Login account updated.');
+        return back()->with('success', __('Login account updated.'));
     }
 
     public function index(Request $request): Response
@@ -179,15 +180,15 @@ class StudentController extends Controller
             ->paginate(25)
             ->withQueryString()
             ->through(fn ($s) => [
-                'id'          => $s->id,
-                'name'        => $s->name,
+                'id' => $s->id,
+                'name' => $s->name,
                 'admission_number' => $s->admission_number,
                 'father_name' => $s->father_name,
                 'roll_number' => $s->roll_number,
-                'status'      => $s->status,
-                'gender'      => $s->gender,
+                'status' => $s->status,
+                'gender' => $s->gender,
                 'academic_year' => $s->academic_year,
-                'class'       => $s->class ? ['id' => $s->class->id, 'name' => $s->class->name] : null,
+                'class' => $s->class ? ['id' => $s->class->id, 'name' => $s->class->name] : null,
                 'admitted_at' => $s->admission_date?->toDateString(),
                 'deleted_at' => $s->deleted_at?->toIso8601String(),
                 'section' => $s->section?->name,
@@ -211,14 +212,14 @@ class StudentController extends Controller
                 $matchingSession = $class->academicSession ?? $academicSessions->first(fn (AcademicSession $session) => $session->name === $class->session || $session->code === $class->session);
 
                 return [
-                'id' => $class->id,
-                'name' => $class->name,
-                'is_active' => $class->is_active,
-                'students_count' => $class->students_count,
-                'active_students_count' => $class->active_students_count,
-                'academic_session_id' => $matchingSession?->id,
-                'session' => $matchingSession?->name ?? $class->session,
-                'subjects' => $class->assignedSubjects->map(fn (Subject $subject) => ['id' => $subject->id, 'name' => $subject->name])->values(),
+                    'id' => $class->id,
+                    'name' => $class->name,
+                    'is_active' => $class->is_active,
+                    'students_count' => $class->students_count,
+                    'active_students_count' => $class->active_students_count,
+                    'academic_session_id' => $matchingSession?->id,
+                    'session' => $matchingSession?->name ?? $class->session,
+                    'subjects' => $class->assignedSubjects->map(fn (Subject $subject) => ['id' => $subject->id, 'name' => $subject->name])->values(),
                 ];
             })
             ->values();
@@ -570,10 +571,10 @@ class StudentController extends Controller
         }
 
         if ($request->boolean('admission_mode')) {
-            return to_route('admin.students.index')->with('success', 'Student admitted successfully.');
+            return to_route('admin.students.index')->with('success', __('Student admitted successfully.'));
         }
 
-        return back()->with('success', 'Student admitted successfully.');
+        return back()->with('success', __('Student admitted successfully.'));
     }
 
     public function update(UpdateStudentRequest $request, Student $student): RedirectResponse
@@ -733,7 +734,7 @@ class StudentController extends Controller
         }
 
         if ($request->boolean('admission_mode')) {
-            return to_route('admin.students.index')->with('success', 'Student admission details updated.');
+            return to_route('admin.students.index')->with('success', __('Student admission details updated.'));
         }
 
         return back()->with('success', 'Student updated.');
@@ -749,6 +750,7 @@ class StudentController extends Controller
             'description' => 'Student record was archived',
         ]);
         $student->delete();
+
         return back()->with('success', 'Student removed.');
     }
 

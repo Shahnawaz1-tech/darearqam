@@ -3,23 +3,24 @@
 namespace App\Http\Controllers;
 
 use App\Support\LocaleManager;
-use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 class LocaleController extends Controller
 {
-    public function update(Request $request, LocaleManager $locales): JsonResponse
+    public function update(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'locale' => ['required', 'string', 'size:2', Rule::in(LocaleManager::SUPPORTED)],
+            'locale' => ['required', 'string', Rule::in(array_keys(LocaleManager::LOCALES))],
         ]);
 
-        $locales->set($request, $validated['locale']);
+        if ($request->user()) {
+            $request->user()->forceFill(['locale' => $validated['locale']])->save();
+        }
 
-        return response()->json([
-            'locale' => $validated['locale'],
-            'direction' => $locales->isRtl($validated['locale']) ? 'rtl' : 'ltr',
-        ]);
+        $request->session()->put('locale', $validated['locale']);
+
+        return redirect()->back();
     }
 }

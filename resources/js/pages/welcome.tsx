@@ -1,6 +1,8 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { dashboard, login } from '@/routes';
+import LanguageSwitcher from '@/components/language-switcher';
+import { useAppLocale } from '@/hooks/use-app-locale';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -393,16 +395,14 @@ function ContactForm({ t, flash }: { t: Copy; flash: PageProps['flash'] }) {
 export default function Welcome() {
     const { auth, flash = {}, stats, notices, positionHolders, gallery } = usePage<PageProps>().props;
 
-    const [lang, setLang] = useState<Lang>('ur');
+    const { locale, direction } = useAppLocale();
+    const lang: Lang = locale === 'ur' ? 'ur' : 'en';
     const [navOpen, setNavOpen] = useState(false);
     const [scrolled, setScrolled] = useState(false);
     const [q, setQ] = useState('');
     const [galFilter, setGalFilter] = useState('all');
     const [tab, setTab] = useState<'internal' | 'wifaq'>('internal');
 
-    useEffect(() => {
-        try { const s = localStorage.getItem('locale') || localStorage.getItem('lang'); if (s === 'en' || s === 'ur') setLang(s); else if (s === 'ar') setLang('en'); } catch { /* storage unavailable */ }
-    }, []);
     useEffect(() => {
         const on = () => setScrolled(window.scrollY > 60);
         window.addEventListener('scroll', on, { passive: true });
@@ -411,33 +411,19 @@ export default function Welcome() {
 
     const t: Copy = COPY[lang];
     const ur = lang === 'ur';
-    const rtl = lang === 'ur';
-    const switchLang = () => {
-        const next: Lang = lang === 'en' ? 'ur' : 'en';
-        setLang(next);
-        try { localStorage.setItem('lang', next); } catch { /* ignore */ }
-        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-        void fetch('/locale', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': csrfToken,
-            },
-            body: JSON.stringify({ locale: next }),
-        }).finally(() => window.location.reload());
-    };
-
     const hub = t.hub.filter((h) => `${h[0]} ${h[1]} ${h[3]}`.toLowerCase().includes(q.trim().toLowerCase()));
     const gal = galFilter === 'all' ? gallery : gallery.filter((g) => g.category === galFilter);
     const featured = positionHolders.find((p) => p.featured) ?? positionHolders[0];
     const others = positionHolders.filter((p) => p !== featured);
-    const dateLabel = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(ur ? 'ur-PK' : 'en-GB', { day: 'numeric', month: 'short' }) : '');
+    const dateLabel = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(locale === 'ur' ? 'ur-PK' : locale === 'ar' ? 'ar-SA' : 'en-GB', { day: 'numeric', month: 'short' }) : '');
 
     // Nastaliq needs generous line-height or the glyphs collide.
-    const bodyStyle = lang === 'ur'
+    const bodyStyle = ur
         ? { fontFamily: "'Noto Nastaliq Urdu', serif", lineHeight: 2.1 }
-        : { fontFamily: "'Inter', system-ui, sans-serif", lineHeight: 1.6 };
-    const headLeading = rtl ? 'leading-[1.9]' : 'leading-tight';
+        : locale === 'ar'
+          ? { fontFamily: "'Noto Naskh Arabic', serif", lineHeight: 1.8 }
+          : { fontFamily: "'Instrument Sans', system-ui, sans-serif", lineHeight: 1.6 };
+    const headLeading = ur ? 'leading-[1.9]' : 'leading-tight';
 
     return (
         <>
@@ -449,7 +435,7 @@ export default function Welcome() {
                 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;500;600;700&display=swap" rel="stylesheet" />
             </Head>
 
-            <div lang={lang} dir={rtl ? 'rtl' : 'ltr'} style={bodyStyle} className="min-h-screen overflow-x-hidden bg-[#fbfaf6] text-[#173b30]">
+            <div lang={locale} dir={direction} style={bodyStyle} className="min-h-screen overflow-x-hidden bg-[#fbfaf6] text-[#173b30]">
                 {/* top bar */}
                 <div className="hidden bg-[#0f3d2e] px-4 py-1 text-xs text-white/80 md:block">
                     <div className="mx-auto flex max-w-7xl justify-between" dir="ltr">
@@ -472,7 +458,7 @@ export default function Welcome() {
                             {t.nav.map(([l, h]) => <a key={h} href={h} className="py-1 transition hover:text-[#0f3d2e]">{l}</a>)}
                         </div>
                         <div className="flex items-center gap-2">
-                            <button type="button" onClick={switchLang} className="rounded-full border border-[#d6dfd7] px-4 py-1.5 text-sm font-semibold text-[#285845] hover:bg-[#f1f5ef]">{t.toggle}</button>
+                            <LanguageSwitcher />
                             {auth?.user
                                 ? <Link href={dashboard()} className="hidden rounded-full bg-[#0f3d2e] px-5 py-2 text-sm font-semibold text-white sm:inline-flex">{t.dash}</Link>
                                 : <Link href={login()} className="hidden rounded-full bg-[#0f3d2e] px-5 py-2 text-sm font-semibold text-white hover:bg-[#1d5140] sm:inline-flex">{t.portal}</Link>}

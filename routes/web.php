@@ -1,75 +1,58 @@
 <?php
 
-use App\Http\Controllers\Admin\AttendanceController;
-use App\Http\Controllers\Admin\UserApprovalController;
-use App\Http\Controllers\Admin\UserManagementController;
-use App\Http\Controllers\Auth\RegistrationSuccessController;
-use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Admin\AcademicSessionController;
+use App\Http\Controllers\Admin\AttendanceController;
 use App\Http\Controllers\Admin\BrandingController;
 use App\Http\Controllers\Admin\ClassController;
-use App\Http\Controllers\Admin\SubjectController;
 use App\Http\Controllers\Admin\ClearApplicationCachesController;
 use App\Http\Controllers\Admin\DashboardStatsController;
+use App\Http\Controllers\Admin\ExamController;
 use App\Http\Controllers\Admin\FeeController;
 use App\Http\Controllers\Admin\GlobalSearchController;
+use App\Http\Controllers\Admin\HifzController;
 use App\Http\Controllers\Admin\NoticeController;
 use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\Admin\StaffAttendanceController;
 use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Admin\StudentController;
-use App\Http\Controllers\Admin\StudentSectionController;
-use App\Http\Controllers\Admin\StudentProfileController;
 use App\Http\Controllers\Admin\StudentEnrollmentController;
-use App\Http\Controllers\Admin\ExamController;
-use App\Http\Controllers\Admin\HifzController;
+use App\Http\Controllers\Admin\StudentProfileController;
+use App\Http\Controllers\Admin\StudentSectionController;
+use App\Http\Controllers\Admin\SubjectController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\ParentPortalController;
 use App\Http\Controllers\ResultController;
-use App\Http\Controllers\RoleDashboardController;
 use App\Http\Controllers\Settings\ProfileController as SettingsProfileController;
 use App\Http\Controllers\Student\DashboardController as StudentDashboardController;
+use App\Http\Controllers\Student\PrivateStudentFileController;
 use App\Http\Controllers\Student\StudentActionController;
 use App\Http\Controllers\Student\StudentDocumentController;
-use App\Http\Controllers\Student\PrivateStudentFileController;
 use App\Http\Controllers\Teacher\ActionController as TeacherActionController;
 use App\Http\Controllers\Teacher\DashboardController as TeacherDashboardController;
 use App\Http\Controllers\Teacher\SubjectController as TeacherSubjectController;
 use App\Http\Controllers\TenantController;
 use App\Http\Controllers\WelcomeController;
-use App\Http\Controllers\LocaleController;
+use App\Http\Middleware\EnsureActiveAccount;
+use App\Http\Middleware\RequirePasswordChange;
 use App\Http\Middleware\RequireTenantRole;
-use App\Http\Middleware\ValidateEmailVerificationSignature;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', WelcomeController::class)->name('home');
-Route::get('registration/success', RegistrationSuccessController::class)->name('registration.success');
-Route::get('email/verify/{id}/{hash}', EmailVerificationController::class)
-    ->middleware([ValidateEmailVerificationSignature::class, 'throttle:6,1'])
-    ->name('verification.verify');
-Route::post('/locale', [LocaleController::class, 'update'])->name('locale.update');
 
 // Public form endpoints — no auth required
 Route::post('contact', ContactController::class)->middleware('throttle:10,1')->name('contact.send');
 Route::post('results/internal', [ResultController::class, 'internal'])->middleware('throttle:10,1')->name('results.internal');
 Route::post('results/wifaq', [ResultController::class, 'wifaq'])->middleware('throttle:10,1')->name('results.wifaq');
+Route::post('locale', [LocaleController::class, 'update'])
+    ->middleware('throttle:30,1')
+    ->name('locale.update');
 
-Route::middleware(['auth', \App\Http\Middleware\EnsureActiveAccount::class, 'verified', \App\Http\Middleware\RequirePasswordChange::class])->group(function () {
+Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswordChange::class])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
     Route::get('student-files/students/{student}/photo', [PrivateStudentFileController::class, 'photo'])
         ->name('student-files.students.photo');
-
-    // Teachers may manage registrations and user accounts in their own tenant.
-    Route::middleware(RequireTenantRole::class.':owner,admin,branch_admin,staff,member')->group(function (): void {
-        Route::get('admin/user-approvals', [UserApprovalController::class, 'index'])->name('admin.user-approvals.index');
-        Route::get('admin/user-approvals/{user}', [UserApprovalController::class, 'show'])->name('admin.user-approvals.show');
-        Route::patch('admin/user-approvals/{user}', [UserApprovalController::class, 'update'])->name('admin.user-approvals.update');
-        Route::get('admin/users', [UserManagementController::class, 'index'])->name('admin.users.index');
-        Route::post('admin/users', [UserManagementController::class, 'store'])->name('admin.users.store');
-        Route::patch('admin/users/{user}', [UserManagementController::class, 'update'])->name('admin.users.update');
-        Route::delete('admin/users/{user}', [UserManagementController::class, 'destroy'])->name('admin.users.destroy');
-    });
 
     // ── Admin-only module routes ──────────────────────────────────────────
     Route::middleware(RequireTenantRole::class.':owner,admin,branch_admin')->group(function () {

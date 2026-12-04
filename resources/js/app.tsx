@@ -2,14 +2,13 @@ import { createInertiaApp } from '@inertiajs/react';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
-import { initializeLocale } from '@/lib/i18n';
+import i18n from '@/i18n';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import StudentLayout from '@/layouts/student-layout';
 import TeacherLayout from '@/layouts/teacher-layout';
 import { I18nextProvider } from 'react-i18next';
-import i18n from '@/i18n';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
@@ -49,6 +48,3 @@ void createInertiaApp({
 
 // This will set light / dark mode on load...
 initializeTheme();
-
-// Restore the saved language (sets <html lang/dir> and the server locale cookie).
-initializeLocale();

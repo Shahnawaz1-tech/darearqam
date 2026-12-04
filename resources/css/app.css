@@ -1,5 +1,5 @@
-/* ── Google Fonts: Inter + Noto Sans Arabic ─────────────────────── */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Instrument+Sans:wght@400;500;600;700&family=Noto+Naskh+Arabic:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;600;700&display=swap');
+/* ── Google Fonts: Instrument Sans + Noto Naskh Arabic + Nastaliq Urdu ── */
+@import url('https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700;800&family=Noto+Naskh+Arabic:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;600;700&display=swap');
 
 @import 'tailwindcss';
 
@@ -9,34 +9,6 @@
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 
 @custom-variant dark (&:is(.dark *));
-
-html[lang='ur'] body,
-html[lang='ur'] [dir='rtl'],
-html[lang='ur'] .admission-form {
-    font-family: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', serif;
-}
-
-html[lang='ur'] [dir='rtl'] {
-    line-height: 1.95;
-}
-
-html[lang='ar'] body,
-html[lang='ar'] [dir='rtl'] {
-    font-family: 'Noto Naskh Arabic', 'Traditional Arabic', serif;
-}
-
-[dir='rtl'] {
-    text-align: right;
-}
-
-[dir='rtl'] table th,
-[dir='rtl'] table td {
-    text-align: right;
-}
-
-[dir='rtl'] [data-sidebar='menu-button'] {
-    text-align: right;
-}
 
 /*
  * ─────────────────────────────────────────────────────────────────
@@ -52,15 +24,12 @@ html[lang='ar'] [dir='rtl'] {
  */
 @theme {
     --font-sans:
-        'Inter', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif,
+        'Instrument Sans', ui-sans-serif, system-ui, sans-serif,
         'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
         'Noto Color Emoji';
 
     --font-arabic:
         'Noto Naskh Arabic', 'Traditional Arabic', 'Arial Unicode MS', serif;
-
-    --font-urdu:
-        'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', serif;
 
     --radius-lg: var(--radius);
     --radius-md: calc(var(--radius) - 2px);
@@ -145,6 +114,16 @@ html[lang='ar'] [dir='rtl'] {
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-ring: var(--sidebar-ring);
+}
+
+html[lang='ur'] body {
+    font-family: 'Noto Nastaliq Urdu', serif;
+    line-height: 2.1;
+}
+
+html[lang='ar'] body {
+    font-family: 'Noto Naskh Arabic', serif;
+    line-height: 1.8;
 }
 
 /* ── Light theme (default) ─────────────────────────────────────── */
@@ -374,7 +353,7 @@ html[lang='ar'] [dir='rtl'] {
 /* ── Utility: Arabic / Urdu font ──────────────────────────────── */
 @layer utilities {
     .font-arabic {
-        font-family: var(--font-arabic, 'Noto Sans Arabic', 'Traditional Arabic', serif);
+        font-family: var(--font-arabic, 'Noto Naskh Arabic', 'Traditional Arabic', serif);
         direction: rtl;
         unicode-bidi: embed;
     }

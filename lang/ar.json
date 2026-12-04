@@ -1,10 +1,19 @@
 {
-  "The :attribute field is required.": "حقل :attribute مطلوب.",
-  "The selected :attribute is invalid.": "القيمة المحددة لـ :attribute غير صالحة.",
-  "The :attribute must be accepted.": "يجب قبول حقل :attribute.",
-  "Password changed successfully.": "تم تغيير كلمة المرور بنجاح.",
-  "Student admitted successfully.": "تم قبول الطالب بنجاح.",
-  "Student admission details updated.": "تم تحديث بيانات قبول الطالب.",
-  "Login account updated.": "تم تحديث حساب تسجيل الدخول.",
-  "Language updated successfully.": "تم تحديث اللغة بنجاح."
+    "Password updated.": "تم تحديث كلمة المرور.",
+    "Profile updated.": "تم تحديث الملف الشخصي.",
+    "Student admitted successfully.": "تم قبول الطالب بنجاح.",
+    "Student admission details updated.": "تم تحديث بيانات قبول الطالب.",
+    "Login account updated.": "تم تحديث حساب تسجيل الدخول.",
+    "Document uploaded successfully.": "تم رفع المستند بنجاح.",
+    "Student promoted successfully.": "تم ترقية الطالب بنجاح.",
+    "Student transferred successfully.": "تم نقل الطالب بنجاح.",
+    "Student re-admitted successfully.": "تم إعادة قبول الطالب بنجاح.",
+    "Language updated successfully.": "تم تحديث اللغة بنجاح.",
+    "Follow up on unpaid fees past their due date.": "تابع الرسوم غير المدفوعة بعد موعد استحقاقها.",
+    "View fees": "عرض الرسوم",
+    "Mark today's attendance so reports stay accurate.": "سجل حضور اليوم لضمان دقة التقارير.",
+    "Open attendance": "فتح الحضور",
+    "Review and approve new admissions.": "راجع طلبات القبول الجديدة ووافق عليها.",
+    "Review": "مراجعة",
+    "Read notice": "قراءة الإعلان"
 }

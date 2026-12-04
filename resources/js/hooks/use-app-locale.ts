@@ -1,31 +1,22 @@
 import { useEffect } from 'react';
-import { useTranslation } from 'react-i18next';
 import { usePage } from '@inertiajs/react';
+import i18n from '@/i18n';
 
 export type AppLocale = 'en' | 'ur' | 'ar';
 
-interface LocaleProps extends Record<string, unknown> {
-    locale?: {
-        current: AppLocale;
-        direction: 'ltr' | 'rtl';
-        supported: AppLocale[];
-    };
+interface LocalePageProps extends Record<string, unknown> {
+    locale: AppLocale;
+    direction: 'ltr' | 'rtl';
 }
 
-export function useAppLocale() {
-    const { i18n } = useTranslation();
-    const page = usePage<LocaleProps>();
-    const locale = page.props.locale?.current ?? 'en';
-    const direction = page.props.locale?.direction ?? (locale === 'en' ? 'ltr' : 'rtl');
+export function useAppLocale(): LocalePageProps {
+    const { locale, direction } = usePage<LocalePageProps>().props;
 
     useEffect(() => {
-        void i18n.changeLanguage(locale);
         document.documentElement.lang = locale;
         document.documentElement.dir = direction;
-        localStorage.setItem('locale', locale);
-        localStorage.setItem('lang', locale);
-        document.documentElement.dataset.locale = locale;
-    }, [direction, i18n, locale]);
+        void i18n.changeLanguage(locale);
+    }, [direction, locale]);
 
-    return { locale, direction, supportedLocales: page.props.locale?.supported ?? ['en', 'ur', 'ar'] };
+    return { locale, direction };
 }

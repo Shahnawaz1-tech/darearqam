@@ -7,15 +7,14 @@ import {
 } from 'react';
 import AppLayout from '@/layouts/app-layout';
 import { COPY, type StudentCopy } from '@/components/student/copy';
-import { useAppLocale } from '@/hooks/use-app-locale';
+import { useAppLocale, type AppLocale } from '@/hooks/use-app-locale';
 
-type Lang = 'ur' | 'en';
+type Lang = AppLocale;
 type ShellContextValue = {
     lang: Lang;
     t: StudentCopy;
     search: string;
     setSearch: (value: string) => void;
-    setLang: (value: Lang) => void;
 };
 const StudentShellContext = createContext<ShellContextValue | null>(null);
 
@@ -27,26 +26,15 @@ export function useStudentShell(): ShellContextValue {
 }
 
 export default function StudentLayout({ children }: { children: ReactNode }) {
-    const { locale } = useAppLocale();
-    const lang: Lang = locale === 'ar' ? 'ur' : locale;
+    const { locale: lang } = useAppLocale();
     const [search, setSearch] = useState('');
 
     const context = useMemo(
         () => ({
             lang,
-            t: COPY[lang],
+            t: COPY[lang === 'ur' ? 'ur' : 'en'],
             search,
             setSearch,
-            setLang: (value: Lang) => {
-                fetch('/locale', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
-                    },
-                    body: JSON.stringify({ locale: value }),
-                }).finally(() => window.location.reload());
-            },
         }),
         [lang, search],
     );
@@ -60,10 +48,12 @@ export default function StudentLayout({ children }: { children: ReactNode }) {
                     dir={lang === 'en' ? 'ltr' : 'rtl'}
                     style={{
                         fontFamily:
-                            lang !== 'en'
+                            lang === 'ur'
                                 ? "'Noto Nastaliq Urdu', serif"
-                                : "'Inter', system-ui, sans-serif",
-                        lineHeight: lang === 'ur' ? 2.1 : 1.55,
+                                : lang === 'ar'
+                                  ? "'Noto Naskh Arabic', serif"
+                                  : "'Instrument Sans', system-ui, sans-serif",
+                        lineHeight: lang === 'en' ? 1.55 : 2.1,
                     }}
                 >
                     {children}

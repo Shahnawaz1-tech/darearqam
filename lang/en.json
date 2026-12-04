@@ -1,10 +1,19 @@
 {
-  "The :attribute field is required.": "The :attribute field is required.",
-  "The selected :attribute is invalid.": "The selected :attribute is invalid.",
-  "The :attribute must be accepted.": "The :attribute must be accepted.",
-  "Password changed successfully.": "Password changed successfully.",
-  "Student admitted successfully.": "Student admitted successfully.",
-  "Student admission details updated.": "Student admission details updated.",
-  "Login account updated.": "Login account updated.",
-  "Language updated successfully.": "Language updated successfully."
+    "Password updated.": "Password updated.",
+    "Profile updated.": "Profile updated.",
+    "Student admitted successfully.": "Student admitted successfully.",
+    "Student admission details updated.": "Student admission details updated.",
+    "Login account updated.": "Login account updated.",
+    "Document uploaded successfully.": "Document uploaded successfully.",
+    "Student promoted successfully.": "Student promoted successfully.",
+    "Student transferred successfully.": "Student transferred successfully.",
+    "Student re-admitted successfully.": "Student re-admitted successfully.",
+    "Language updated successfully.": "Language updated successfully.",
+    "Follow up on unpaid fees past their due date.": "Follow up on unpaid fees past their due date.",
+    "View fees": "View fees",
+    "Mark today's attendance so reports stay accurate.": "Mark today's attendance so reports stay accurate.",
+    "Open attendance": "Open attendance",
+    "Review and approve new admissions.": "Review and approve new admissions.",
+    "Review": "Review",
+    "Read notice": "Read notice"
 }

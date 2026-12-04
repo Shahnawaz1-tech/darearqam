@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /**
  * @property string|null $logo_path
+ * @property string|null $default_locale
  * @property-read TenantMembership $pivot
  */
 #[Fillable([
