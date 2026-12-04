@@ -3,24 +3,28 @@ import { Monitor, Moon, Sun } from 'lucide-react';
 import type { HTMLAttributes } from 'react';
 import type { Appearance } from '@/hooks/use-appearance';
 import { useAppearance } from '@/hooks/use-appearance';
+import type { TranslationKey } from '@/lib/i18n';
+import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+
+const tabs: { value: Appearance; icon: LucideIcon; label: TranslationKey }[] = [
+    { value: 'light', icon: Sun, label: 'settings.appearance.light' },
+    { value: 'dark', icon: Moon, label: 'settings.appearance.dark' },
+    { value: 'system', icon: Monitor, label: 'settings.appearance.system' },
+];
 
 export default function AppearanceToggleTab({
     className = '',
     ...props
 }: HTMLAttributes<HTMLDivElement>) {
     const { appearance, updateAppearance } = useAppearance();
-
-    const tabs: { value: Appearance; icon: LucideIcon; label: string }[] = [
-        { value: 'light', icon: Sun, label: 'Light' },
-        { value: 'dark', icon: Moon, label: 'Dark' },
-        { value: 'system', icon: Monitor, label: 'System' },
-    ];
+    const { t } = useI18n();
 
     return (
         <div
+            role="radiogroup"
             className={cn(
-                'inline-flex gap-1 rounded-lg bg-subtle p-1',
+                'inline-grid grid-cols-3 gap-1 rounded-lg bg-muted p-1',
                 className,
             )}
             {...props}
@@ -28,16 +32,19 @@ export default function AppearanceToggleTab({
             {tabs.map(({ value, icon: Icon, label }) => (
                 <button
                     key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={appearance === value}
                     onClick={() => updateAppearance(value)}
                     className={cn(
-                        'flex items-center rounded-md px-3.5 py-1.5 transition-colors',
+                        'flex items-center justify-center gap-1.5 rounded-md px-3.5 py-1.5 text-sm transition-colors',
                         appearance === value
-                            ? 'bg-card shadow-xs'
-                            : 'text-muted-foreground hover:bg-subtle-strong/60 hover:text-black',
+                            ? 'bg-card text-foreground shadow-xs'
+                            : 'text-muted-foreground hover:bg-background/60 hover:text-foreground',
                     )}
                 >
-                    <Icon className="-ml-1 h-4 w-4" />
-                    <span className="ml-1.5 text-sm">{label}</span>
+                    <Icon className="size-4 shrink-0" />
+                    <span>{t(label)}</span>
                 </button>
             ))}
         </div>

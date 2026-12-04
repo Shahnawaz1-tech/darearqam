@@ -7,8 +7,8 @@ use App\Models\Fee;
 use App\Models\MadrasaClass;
 use App\Models\Notice;
 use App\Models\Student;
+use App\Models\Tenant;
 use App\Support\StudentAccess;
-use App\Models\User;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -149,11 +149,28 @@ class GlobalSearchController extends Controller
         // 2. Staff / Teachers Search
         if ($category === 'all' || $category === 'staff') {
             $tenant = $tenantContext->current();
-            $staffQuery = $tenant
-                ? $tenant->users()
-                : User::query();
+            abort_if($tenant === null, 403);
+            $user = $request->user();
 
-            $results['staff'] = $staffQuery
+            // Only staff-type members are searchable here: students and parents
+            // (and their phone numbers) must never surface in admin staff search.
+            // Branch admins are confined to members of their own branch.
+            $results['staff'] = $tenant->users()
+                ->wherePivotIn('role', [
+                    Tenant::ROLE_OWNER,
+                    Tenant::ROLE_ADMIN,
+                    Tenant::ROLE_BRANCH_ADMIN,
+                    Tenant::ROLE_ACCOUNTANT,
+                    Tenant::ROLE_STAFF,
+                    Tenant::ROLE_MEMBER,
+                ])
+                ->when(
+                    ! $user->isMadrasaAdmin(),
+                    fn ($query) => $query->where(
+                        'users.branch_id',
+                        app(StudentAccess::class)->authorizedBranchId($user) ?? 0,
+                    ),
+                )
                 ->where(function ($query) use ($q) {
                     $query->where('name', 'like', "%{$q}%")
                         ->orWhere('email', 'like', "%{$q}%")
@@ -197,6 +214,8 @@ class GlobalSearchController extends Controller
         if ($category === 'all' || $category === 'fees') {
             $results['fees'] = Fee::query()
                 ->with('student:id,name,roll_number')
+                // Branch admins / accountants only see fees of students they may view.
+                ->whereHas('student', fn ($sq) => app(StudentAccess::class)->scope($sq, $request->user()))
                 ->where(function ($query) use ($q) {
                     $query->where('month', 'like', "%{$q}%")
                         ->orWhere('status', 'like', "%{$q}%")

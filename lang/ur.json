@@ -1,10 +1,12 @@
 {
-  "The :attribute field is required.": ":attribute کی معلومات لازمی ہے۔",
-  "The selected :attribute is invalid.": "منتخب کردہ :attribute درست نہیں ہے۔",
-  "The :attribute must be accepted.": ":attribute قبول کرنا ضروری ہے۔",
-  "Password changed successfully.": "پاس ورڈ کامیابی سے تبدیل ہو گیا۔",
-  "Student admitted successfully.": "طالب علم داخلہ کامیابی سے محفوظ ہو گیا۔",
-  "Student admission details updated.": "طالب علم کے داخلہ کی معلومات تبدیل ہو گئی۔",
-  "Login account updated.": "لاگ اِن اکاؤنٹ تبدیل ہو گیا۔",
-  "Language updated successfully.": "زبان کامیابی سے تبدیل ہو گئی۔"
+    ":count fee record is overdue|:count fee records are overdue": ":count فیس ریکارڈ کی ادائیگی واجب الادا ہے|:count فیس ریکارڈز کی ادائیگی واجب الادا ہے",
+    ":count class has no attendance today|:count classes have no attendance today": ":count کلاس کی آج حاضری نہیں لگی|:count کلاسوں کی آج حاضری نہیں لگی",
+    ":count admission is pending|:count admissions are pending": ":count داخلہ زیرِ التوا ہے|:count داخلے زیرِ التوا ہیں",
+    "Follow up on unpaid fees past their due date.": "مقررہ تاریخ گزرنے والی غیر ادا شدہ فیسوں پر کارروائی کریں۔",
+    "View fees": "فیس دیکھیں",
+    "Mark today's attendance so reports stay accurate.": "آج کی حاضری لگائیں تاکہ رپورٹس درست رہیں۔",
+    "Open attendance": "حاضری کھولیں",
+    "Review and approve new admissions.": "نئے داخلوں کا جائزہ لے کر منظوری دیں۔",
+    "Review": "جائزہ لیں",
+    "Read notice": "اعلان پڑھیں"
 }

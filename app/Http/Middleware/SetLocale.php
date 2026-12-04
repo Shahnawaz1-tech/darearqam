@@ -7,14 +7,22 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
+/**
+ * Applies the UI language chosen in the frontend (the plain `lang` cookie written
+ * by resources/js/lib/i18n.ts) so validation errors, auth messages and server
+ * generated notifications come back in the same language as the interface.
+ */
 class SetLocale
 {
-    public function __construct(private LocaleManager $locales) {}
+    public const SUPPORTED = ['en', 'ur'];
 
     public function handle(Request $request, Closure $next): Response
     {
-        $locale = $this->locales->resolve($request);
-        app()->setLocale($locale);
+        $locale = $request->cookie('lang');
+
+        if (is_string($locale) && in_array($locale, self::SUPPORTED, true)) {
+            app()->setLocale($locale);
+        }
 
         return $next($request);
     }

@@ -1,145 +1,139 @@
 import { Link } from '@inertiajs/react';
+import { BookOpenCheck, CalendarCheck, Languages, Moon, ShieldCheck, Sun, Users, Wallet } from 'lucide-react';
+import AppLogoIcon from '@/components/app-logo-icon';
+import { useAppearance } from '@/hooks/use-appearance';
+import { LOCALES, useI18n } from '@/lib/i18n';
+import type { TranslationKey } from '@/lib/i18n';
+import { home } from '@/routes';
 import type { AuthLayoutProps } from '@/types';
 import { home } from '@/routes';
 import { LanguageSwitcher } from '@/components/language-switcher';
 
-export default function AuthSimpleLayout({
-    children,
-    title,
-    description,
-    wide = false,
-}: AuthLayoutProps) {
+/** Shared field styling for the auth forms (token based, works in both themes). */
+export const authInputClass =
+    'h-11 rounded-xl border-border bg-card text-foreground placeholder:text-foreground-faint focus-visible:border-brand focus-visible:ring-brand/20 dark:bg-muted';
+
+const FEATURES: { icon: typeof Users; key: TranslationKey }[] = [
+    { icon: Users, key: 'auth.feature.students' },
+    { icon: CalendarCheck, key: 'auth.feature.attendance' },
+    { icon: Wallet, key: 'auth.feature.fees' },
+    { icon: ShieldCheck, key: 'auth.feature.secure' },
+];
+
+/**
+ * Split auth layout: brand panel (desktop) + form card.
+ * Page titles may be translation keys (e.g. "auth.login.title"); plain strings
+ * are shown as-is so existing callers keep working.
+ */
+export default function AuthSimpleLayout({ children, title = '', description = '', wide = false }: AuthLayoutProps) {
+    const { t, locale, setLocale } = useI18n();
+    const { resolvedAppearance, updateAppearance } = useAppearance();
+    const isDark = resolvedAppearance === 'dark';
+    const label = (value: string) => (value.startsWith('auth.') ? t(value as TranslationKey) : value);
+
     return (
-        <div
-            className="relative flex min-h-svh items-center justify-center overflow-x-hidden px-4 py-8"
-            style={{
-                background:
-                    'radial-gradient(900px 500px at 50% -10%, #0d4a37, transparent 70%), #06231b',
-            }}
-        >
-            {/* Geometric SVG background pattern */}
-            <svg
-                aria-hidden="true"
-                className="pointer-events-none fixed inset-0 h-full w-full opacity-55"
-                xmlns="http://www.w3.org/2000/svg"
-            >
-                <defs>
-                    <pattern
-                        id="auth-pattern"
-                        width="80"
-                        height="80"
-                        patternUnits="userSpaceOnUse"
-                    >
-                        <g
-                            fill="none"
-                            stroke="#c9993a"
-                            strokeOpacity="0.16"
-                            strokeWidth="1.2"
-                        >
-                            <rect x="18" y="18" width="44" height="44" />
-                            <rect
-                                x="18"
-                                y="18"
-                                width="44"
-                                height="44"
-                                transform="rotate(45 40 40)"
-                            />
-                            <circle cx="40" cy="40" r="7" />
-                        </g>
-                    </pattern>
-                </defs>
-                <rect width="100%" height="100%" fill="url(#auth-pattern)" />
-            </svg>
+        <div className="flex min-h-svh bg-page text-foreground">
+            {/* ── Brand panel ── */}
+            <aside className="relative hidden w-[44%] max-w-xl flex-col justify-between overflow-hidden bg-[#123d30] p-10 text-white lg:flex">
+                <div
+                    aria-hidden="true"
+                    className="absolute inset-0 opacity-[0.07]"
+                    style={{
+                        backgroundImage:
+                            'linear-gradient(135deg, #fff 25%, transparent 25%), linear-gradient(225deg, #fff 25%, transparent 25%), linear-gradient(45deg, #fff 25%, transparent 25%), linear-gradient(315deg, #fff 25%, transparent 25%)',
+                        backgroundPosition: '14px 0, 14px 0, 0 0, 0 0',
+                        backgroundSize: '28px 28px',
+                    }}
+                />
+                <div aria-hidden="true" className="absolute -end-24 -bottom-24 size-80 rounded-full bg-emerald-400/10 blur-2xl" />
 
-            <div className="absolute end-4 top-4 z-10">
-                <LanguageSwitcher />
-            </div>
+                <Link href={home()} className="relative flex items-center gap-3">
+                    <span className="flex size-12 items-center justify-center overflow-hidden rounded-2xl bg-[#f7f4e8] p-1 shadow-md ring-1 ring-white/30">
+                        <AppLogoIcon className="size-full object-contain" />
+                    </span>
+                    <span>
+                        <span className="block text-base font-bold tracking-wide">{t('brand.name')}</span>
+                        <span className="block text-xs font-medium text-emerald-100/80">{t('brand.place')}</span>
+                    </span>
+                </Link>
 
-            {/* Arch card */}
-            <div
-                className={`relative z-10 w-full ${wide ? 'max-w-[430px]' : 'max-w-[400px]'}`}
-                style={{
-                    background: '#f5f9f6',
-                    borderRadius: '200px 200px 24px 24px',
-                    padding: wide ? '56px 36px 30px' : '56px 36px 30px',
-                    boxShadow:
-                        '0 0 0 2px #c9993a, 0 0 0 9px #06231b, 0 0 0 10.5px color-mix(in srgb, #c9993a 60%, transparent), 0 40px 80px -20px rgba(0,0,0,.6)',
-                }}
-            >
-                {/* Crest + Arabic header */}
-                <div className="mb-6 text-center">
-                    <Link
-                        href={home()}
-                        aria-label="Dar-e-Arqam Gurguri home"
-                        className="inline-flex flex-col items-center gap-1 no-underline"
-                    >
-                        <div
-                            className="mb-1 grid place-items-center rounded-full"
-                            style={{
-                                width: 60,
-                                height: 60,
-                                background:
-                                    'radial-gradient(circle at 30% 25%, #f0d589, #c9993a)',
-                            }}
-                        >
-                            <svg viewBox="0 0 40 40" width="32" height="32">
-                                <path
-                                    fill="#06231b"
-                                    d="M20 3l4.2 8.3 9.3-1.2-1.2 9.3L40 20l-7.7.9 1.2 9.3-9.3-1.2L20 37l-4.2-7.9-9.3 1.2 1.2-9.3L0 20l7.7-.9-1.2-9.3 9.3 1.2z"
-                                />
-                                <circle cx="20" cy="20" r="6" fill="#f0d589" />
-                            </svg>
-                        </div>
-                        <div
-                            lang="ar"
-                            dir="rtl"
-                            style={{
-                                fontFamily: 'Amiri, "Noto Naskh Arabic", serif',
-                                fontSize: 42,
-                                lineHeight: 1.3,
-                                color: '#0f6b4b',
-                            }}
-                        >
-                            دار الأرقم
-                        </div>
-                        <div
-                            style={{
-                                fontSize: 13,
-                                fontWeight: 600,
-                                color: '#5f7468',
-                                letterSpacing: '0.04em',
-                            }}
-                        >
-                            Madrasa Dar-e-Arqam, Gurguri
-                        </div>
-                    </Link>
+                <div className="relative space-y-6">
+                    <p className="font-arabic text-2xl leading-loose text-amber-200" lang="ar" dir="rtl">
+                        طَلَبُ الْعِلْمِ فَرِيضَةٌ عَلَى كُلِّ مُسْلِمٍ
+                    </p>
+                    <div className="space-y-3">
+                        <h2 className="text-3xl leading-tight font-black">{t('auth.panelTitle')}</h2>
+                        <p className="max-w-md text-sm leading-relaxed text-emerald-50/80">{t('auth.panelBody')}</p>
+                    </div>
+                    <ul className="grid gap-3 sm:grid-cols-2">
+                        {FEATURES.map(({ icon: Icon, key }) => (
+                            <li key={key} className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-sm">
+                                <Icon className="size-4 shrink-0 text-emerald-300" aria-hidden />
+                                {t(key)}
+                            </li>
+                        ))}
+                    </ul>
                 </div>
 
-                <h1
-                    className="text-center font-bold"
-                    style={{ fontSize: 22, margin: '0 0 4px', color: '#12241c' }}
-                >
-                    {title}
-                </h1>
-                <p
-                    className="text-center"
-                    style={{ fontSize: 14, color: '#5f7468', margin: '0 0 24px' }}
-                >
-                    {description}
+                <p className="relative text-xs text-emerald-100/60">
+                    © {new Date().getFullYear()} {t('brand.name')}. {t('auth.rights')}
                 </p>
+            </aside>
 
-                {children}
+            {/* ── Form side ── */}
+            <div className="flex flex-1 flex-col">
+                <div className="flex items-center justify-between gap-3 px-4 py-4 sm:px-8">
+                    <Link href={home()} className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground">
+                        <BookOpenCheck className="size-4" aria-hidden />
+                        {t('auth.homeLink')}
+                    </Link>
+                    <div className="flex items-center gap-2">
+                        <label className="relative flex items-center">
+                            <span className="sr-only">{t('header.language')}</span>
+                            <Languages className="pointer-events-none absolute start-2.5 size-4 text-muted-foreground" aria-hidden />
+                            <select
+                                value={locale}
+                                onChange={(e) => setLocale(e.target.value as typeof locale)}
+                                className="h-9 appearance-none rounded-xl border border-border bg-card ps-8 pe-3 text-sm font-medium text-foreground shadow-xs focus-visible:ring-2 focus-visible:ring-brand/30 focus-visible:outline-none"
+                            >
+                                {LOCALES.map((l) => (
+                                    <option key={l.value} value={l.value}>
+                                        {l.native}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                        <button
+                            type="button"
+                            onClick={() => updateAppearance(isDark ? 'light' : 'dark')}
+                            aria-label={isDark ? t('header.toLight') : t('header.toDark')}
+                            title={isDark ? t('header.toLight') : t('header.toDark')}
+                            className="flex size-9 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground shadow-xs transition hover:text-foreground"
+                        >
+                            {isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
+                        </button>
+                    </div>
+                </div>
 
-                <p
-                    className="mt-4 border-t pt-3 text-center"
-                    style={{
-                        fontSize: 12,
-                        color: '#5f7468',
-                        borderColor: '#c9d6ce',
-                    }}
-                >
-                    © {new Date().getFullYear()} Madrasa Dar-e-Arqam
-                </p>
+                <main className="flex flex-1 items-center justify-center px-4 pb-10 sm:px-8">
+                    <div className={`w-full ${wide ? 'max-w-[460px]' : 'max-w-[420px]'}`}>
+                        {/* Compact brand for small screens */}
+                        <div className="mb-6 flex flex-col items-center gap-2 text-center lg:hidden">
+                            <span className="flex size-14 items-center justify-center overflow-hidden rounded-2xl bg-[#f7f4e8] p-1 shadow-md ring-1 ring-border">
+                                <AppLogoIcon className="size-full object-contain" />
+                            </span>
+                            <span className="text-sm font-bold text-brand-ink dark:text-emerald-300">{t('brand.name')}</span>
+                        </div>
+
+                        <div className="rounded-3xl border border-border bg-card p-6 shadow-[0_24px_60px_-28px_rgba(18,61,48,0.35)] sm:p-8">
+                            <div className="mb-6 space-y-1.5">
+                                <h1 className="text-2xl font-bold tracking-tight text-foreground">{label(title)}</h1>
+                                {description && <p className="text-sm leading-relaxed text-muted-foreground">{label(description)}</p>}
+                            </div>
+                            {children}
+                        </div>
+                    </div>
+                </main>
             </div>
 
             {/* Google Fonts for Amiri */}
