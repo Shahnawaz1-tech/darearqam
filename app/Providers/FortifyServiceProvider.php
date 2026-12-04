@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Http\Controllers\Auth\RegisteredPendingResponse;
+use App\Http\Controllers\Auth\RoleBasedLoginResponse;
 use App\Models\User;
 use App\Models\Tenant;
 use App\Tenancy\TenantContext;
@@ -64,6 +65,7 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::createUsersUsing(CreateNewUser::class);
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
         $this->app->singleton(\Laravel\Fortify\Contracts\RegisterResponse::class, RegisteredPendingResponse::class);
+        $this->app->singleton(\Laravel\Fortify\Contracts\LoginResponse::class, RoleBasedLoginResponse::class);
 
         Fortify::authenticateUsing(function (Request $request): ?User {
             $email = $request->input('email');
