@@ -8,11 +8,13 @@ export function UserInfo({
     showEmail = false,
     showPhone = false,
     collapsed = false,
+    inSidebar = false,
 }: {
     user: User;
     showEmail?: boolean;
     showPhone?: boolean;
     collapsed?: boolean;
+    inSidebar?: boolean;
 }) {
     const getInitials = useInitials();
 
@@ -20,7 +22,14 @@ export function UserInfo({
         <>
             <Avatar className="size-9 shrink-0 overflow-hidden rounded-full ring-2 ring-background">
                 <AvatarImage src={user.avatar ?? undefined} alt={user.name} />
-                <AvatarFallback className="rounded-full bg-iris-soft font-semibold text-iris-ink">
+                <AvatarFallback
+                    className={cn(
+                        'rounded-full font-semibold',
+                        inSidebar
+                            ? 'bg-spring-green-400 text-plum-900'
+                            : 'bg-iris-soft text-iris-ink',
+                    )}
+                >
                     {getInitials(user.name)}
                 </AvatarFallback>
             </Avatar>
@@ -32,12 +41,26 @@ export function UserInfo({
             >
                 <span className="truncate font-semibold">{user.name}</span>
                 {showEmail && (
-                    <span className="truncate text-xs text-muted-foreground">
+                    <span
+                        className={cn(
+                            'truncate text-xs',
+                            inSidebar
+                                ? 'text-sidebar-foreground/70'
+                                : 'text-muted-foreground',
+                        )}
+                    >
                         {user.email}
                     </span>
                 )}
                 {showPhone && user.phone && (
-                    <span className="truncate text-xs text-muted-foreground">
+                    <span
+                        className={cn(
+                            'truncate text-xs',
+                            inSidebar
+                                ? 'text-sidebar-foreground/70'
+                                : 'text-muted-foreground',
+                        )}
+                    >
                         {user.phone}
                     </span>
                 )}

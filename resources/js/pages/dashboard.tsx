@@ -165,7 +165,7 @@ export default function Dashboard({ members }: Props) {
 
                         <div className="relative flex flex-wrap items-end justify-between gap-5">
                             <div className="max-w-2xl">
-                                <p className="text-xs font-semibold tracking-[0.2em] text-[#e0b66f] uppercase">
+                                <p className="text-xs font-semibold tracking-[0.2em] text-spring-green-300 uppercase">
                                     Madrasa workspace
                                 </p>
                                 <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
@@ -613,7 +613,7 @@ export default function Dashboard({ members }: Props) {
                                         label="Staff"
                                         value={staffCount}
                                         total={memberTotal}
-                                        colorClass="bg-[#2d7a5a]"
+                                        colorClass="bg-spring-green-600"
                                     />
                                     <RoleBar
                                         label="Students"
@@ -625,13 +625,13 @@ export default function Dashboard({ members }: Props) {
                                         label="Parents"
                                         value={parentCount}
                                         total={memberTotal}
-                                        colorClass="bg-sky-500"
+                                        colorClass="bg-plum-500"
                                     />
                                     <RoleBar
                                         label="Administrators"
                                         value={adminCount}
                                         total={memberTotal}
-                                        colorClass="bg-violet-500"
+                                        colorClass="bg-plum-300"
                                     />
                                 </div>
                             )}

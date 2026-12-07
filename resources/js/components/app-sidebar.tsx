@@ -275,7 +275,7 @@ export function AppSidebar() {
                                 width="6"
                                 height="8"
                                 rx="1"
-                                fill="#f59e0b"
+                                fill="#8dbf72"
                             />
                             <rect
                                 x="25"
@@ -283,14 +283,14 @@ export function AppSidebar() {
                                 width="6"
                                 height="8"
                                 rx="1"
-                                fill="#f59e0b"
+                                fill="#8dbf72"
                             />
                             <rect
                                 x="22.5"
                                 y="27"
                                 width="3"
                                 height="10"
-                                fill="#d97706"
+                                fill="#527840"
                                 rx="0.5"
                             />
                         </svg>

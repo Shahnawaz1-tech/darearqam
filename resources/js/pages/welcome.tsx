@@ -205,11 +205,11 @@ const HERO = [
 
 const NOTICE_TONE: Record<string, string> = {
     exam: 'bg-blue-50 text-blue-700', fee: 'bg-amber-50 text-amber-700', urgent: 'bg-red-50 text-red-700',
-    holiday: 'bg-violet-50 text-violet-700', general: 'bg-[#eef3ec] text-[#1d5140]',
+    holiday: 'bg-violet-50 text-violet-700', general: 'bg-[var(--color-plum-50)] text-[var(--color-plum-600)]',
 };
 const RANK_TONE = { 1: 'bg-[#c9a24b]', 2: 'bg-[#8d949b]', 3: 'bg-[#9a6b2f]' } as const;
 const PHONE = '+923349798988';
-const FIELD = 'h-11 w-full rounded-xl border border-[#dfe5dc] bg-white px-4 text-sm outline-none focus:border-[#1d5140] focus:ring-4 focus:ring-[#1d5140]/10';
+const FIELD = 'h-11 w-full rounded-xl border border-[#dfe5dc] bg-white px-4 text-sm outline-none focus:border-[var(--color-plum-600)] focus:ring-4 focus:ring-[var(--color-plum-600)]/10';
 
 // ─── Small helpers ────────────────────────────────────────────────────────────
 
@@ -225,7 +225,7 @@ function Img({ src, fb, alt, className, eager }: { src: string; fb?: string; alt
 function Title({ children, sub }: { children: React.ReactNode; sub?: string }) {
     return (
         <div className="mb-10 text-center">
-            <h2 className="text-3xl font-bold text-[#0f3d2e] sm:text-4xl">{children}</h2>
+            <h2 className="text-3xl font-bold text-[var(--color-plum-800)] sm:text-4xl">{children}</h2>
             <div className="mx-auto mt-3 h-1 w-14 rounded bg-[#c9a24b]" />
             {sub && <p className="mx-auto mt-4 max-w-xl text-sm text-[#5f7268]">{sub}</p>}
         </div>
@@ -274,7 +274,7 @@ function Hero({ t }: { t: Copy }) {
                         className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${k === i ? 'opacity-100' : 'opacity-0'}`} />
                 ))}
             </div>
-            <div className="absolute inset-0 bg-gradient-to-b from-[#0a2a1f]/80 via-[#0a2a1f]/60 to-[#0a2a1f]/90" aria-hidden="true" />
+            <div className="absolute inset-0 bg-gradient-to-b from-[var(--color-plum-900)]/80 via-[var(--color-plum-900)]/60 to-[var(--color-plum-900)]/90" aria-hidden="true" />
             <div className="absolute bottom-24 left-1/2 z-20 flex -translate-x-1/2 items-center gap-3" dir="ltr">
                 <button type="button" onClick={() => go(i - 1)} aria-label={t.prev} className="flex size-9 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur hover:bg-white/30">‹</button>
                 {HERO.map((s, k) => (
@@ -294,7 +294,7 @@ function ResultCard({ d, t }: { d: ResultData; t: Copy }) {
     const grade = pct >= 90 ? 'A+' : pct >= 80 ? 'A' : pct >= 70 ? 'B' : pct >= 60 ? 'C' : 'D';
     return (
         <div className="rounded-2xl border border-[#e8ebe3] bg-white p-6 shadow-lg">
-            <h3 className="text-lg font-bold text-[#0f3d2e]">{d.name}</h3>
+            <h3 className="text-lg font-bold text-[var(--color-plum-800)]">{d.name}</h3>
             <p className="text-sm text-[#5f7268]">{t.father}: {d.father} · {d.course}</p>
             <table className="mt-4 w-full text-sm">
                 <thead><tr className="border-b border-[#ecece4] text-[#526c61]">
@@ -306,17 +306,17 @@ function ResultCard({ d, t }: { d: ResultData; t: Copy }) {
                     {d.subjects.map((s) => (
                         <tr key={s.name} className="border-b border-[#f5f5f0]">
                             <td className="py-2">{s.name}</td>
-                            <td className="py-2 text-center font-semibold text-[#1d5140]">{s.marks}</td>
+                            <td className="py-2 text-center font-semibold text-[var(--color-plum-600)]">{s.marks}</td>
                             <td className="py-2 text-center text-[#5f7268]">{s.total}</td>
                         </tr>
                     ))}
                     <tr className="font-bold"><td className="pt-3">{t.grand}</td><td className="pt-3 text-center">{got}</td><td className="pt-3 text-center">{max}</td></tr>
                 </tbody>
             </table>
-            <div className="mt-4 flex items-center gap-3 rounded-xl bg-[#eef3ec] px-4 py-3">
+            <div className="mt-4 flex items-center gap-3 rounded-xl bg-[var(--color-plum-50)] px-4 py-3">
                 <span className="text-sm text-[#526c61]">{t.percent}</span>
-                <span className="text-lg font-bold text-[#1d5140]">{pct.toFixed(1)}%</span>
-                <span className="ms-auto rounded-full bg-[#1d5140] px-3 py-1 text-sm font-bold text-white">{grade}</span>
+                <span className="text-lg font-bold text-[var(--color-plum-600)]">{pct.toFixed(1)}%</span>
+                <span className="ms-auto rounded-full bg-[var(--color-plum-600)] px-3 py-1 text-sm font-bold text-white">{grade}</span>
             </div>
         </div>
     );
@@ -333,7 +333,7 @@ function ResultForm({ type, t }: { type: 'internal' | 'wifaq'; t: Copy }) {
         router.post(`/results/${type}`, { roll: roll.trim(), reg: reg.trim() }, { preserveScroll: true, onFinish: () => setBusy(false) });
     }
     return (
-        <form onSubmit={submit} noValidate className="rounded-2xl border border-[#e8ebe3] bg-[#fbfaf6] p-6">
+        <form onSubmit={submit} noValidate className="rounded-2xl border border-[#e8ebe3] bg-[var(--color-butter-cream-100)] p-6">
             <div className="flex flex-col gap-4">
                 <div>
                     <label htmlFor={`roll-${type}`} className="mb-1 block text-sm font-medium">{t.roll}</label>
@@ -344,7 +344,7 @@ function ResultForm({ type, t }: { type: 'internal' | 'wifaq'; t: Copy }) {
                     <input id={`reg-${type}`} dir="ltr" value={reg} onChange={(e) => setReg(e.target.value)} required autoComplete="off" className={FIELD} />
                 </div>
                 <button type="submit" disabled={busy} aria-busy={busy}
-                    className="h-11 rounded-xl bg-[#0f3d2e] text-sm font-semibold text-white transition hover:bg-[#1d5140] disabled:opacity-60">
+                    className="h-11 rounded-xl bg-[var(--color-plum-800)] text-sm font-semibold text-white transition hover:bg-[var(--color-plum-600)] disabled:opacity-60">
                     {busy ? t.finding : t.find}
                 </button>
             </div>
@@ -375,15 +375,15 @@ function ContactForm({ t, flash }: { t: Copy; flash: PageProps['flash'] }) {
             </div>
             <div className="sm:col-span-2">
                 <label htmlFor="cMsg" className="mb-1 block text-sm font-medium">{t.fMsg}</label>
-                <textarea id="cMsg" rows={4} value={f.message} onChange={set('message')} required className="w-full resize-none rounded-xl border border-[#dfe5dc] p-4 text-sm outline-none focus:border-[#1d5140] focus:ring-4 focus:ring-[#1d5140]/10" />
+                <textarea id="cMsg" rows={4} value={f.message} onChange={set('message')} required className="w-full resize-none rounded-xl border border-[#dfe5dc] p-4 text-sm outline-none focus:border-[var(--color-plum-600)] focus:ring-4 focus:ring-[var(--color-plum-600)]/10" />
             </div>
             <div className="sm:col-span-2">
-                <button type="submit" disabled={busy} aria-busy={busy} className="rounded-full bg-[#0f3d2e] px-7 py-3 text-sm font-semibold text-white transition hover:bg-[#1d5140] disabled:opacity-60">
+                <button type="submit" disabled={busy} aria-busy={busy} className="rounded-full bg-[var(--color-plum-800)] px-7 py-3 text-sm font-semibold text-white transition hover:bg-[var(--color-plum-600)] disabled:opacity-60">
                     {busy ? t.sending : t.send}
                 </button>
             </div>
             <div aria-live="polite" className="sm:col-span-2">
-                {flash?.contact_success && <p role="status" className="rounded-xl bg-[#eef3ec] px-4 py-3 text-sm font-medium text-[#1d5140]">{t.sent}</p>}
+                {flash?.contact_success && <p role="status" className="rounded-xl bg-[var(--color-plum-50)] px-4 py-3 text-sm font-medium text-[var(--color-plum-600)]">{t.sent}</p>}
                 {flash?.contact_error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{flash.contact_error}</p>}
             </div>
         </form>
@@ -435,9 +435,9 @@ export default function Welcome() {
                 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;500;600;700&display=swap" rel="stylesheet" />
             </Head>
 
-            <div lang={locale} dir={direction} style={bodyStyle} className="min-h-screen overflow-x-hidden bg-[#fbfaf6] text-[#173b30]">
+            <div lang={locale} dir={direction} style={bodyStyle} className="min-h-screen overflow-x-hidden bg-[var(--color-butter-cream-100)] text-[#173b30]">
                 {/* top bar */}
-                <div className="hidden bg-[#0f3d2e] px-4 py-1 text-xs text-white/80 md:block">
+                <div className="hidden bg-[var(--color-plum-800)] px-4 py-1 text-xs text-white/80 md:block">
                     <div className="mx-auto flex max-w-7xl justify-between" dir="ltr">
                         <a href={`tel:${PHONE}`} className="hover:text-white">00923349798988</a>
                         <a href="mailto:qarimuhammadarif988@gmail.com" className="hover:text-white">qarimuhammadarif988@gmail.com</a>
@@ -448,20 +448,20 @@ export default function Welcome() {
                 <nav aria-label={t.brand} className={`sticky top-0 z-50 bg-white/95 backdrop-blur transition-shadow ${scrolled ? 'shadow-md' : ''}`}>
                     <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-10">
                         <a href="#home" className="flex items-center gap-2.5">
-                            <img src="/madrasa-logo.png" alt="" className="size-11 rounded-xl bg-[#f7f4e8] object-contain ring-1 ring-[#e5dfca]" />
+                            <img src="/madrasa-logo.png" alt="" className="size-11 rounded-xl bg-[var(--color-butter-cream-50)] object-contain ring-1 ring-[#e5dfca]" />
                             <span className="flex flex-col leading-tight">
-                                <span className="text-base font-bold text-[#0f3d2e]">{t.brand}</span>
+                                <span className="text-base font-bold text-[var(--color-plum-800)]">{t.brand}</span>
                                 <span className="text-[10px] font-semibold text-[#789087]" dir="ltr">{t.brandSub}</span>
                             </span>
                         </a>
                         <div className="hidden items-center gap-5 text-sm font-medium text-[#526c61] xl:flex">
-                            {t.nav.map(([l, h]) => <a key={h} href={h} className="py-1 transition hover:text-[#0f3d2e]">{l}</a>)}
+                            {t.nav.map(([l, h]) => <a key={h} href={h} className="py-1 transition hover:text-[var(--color-plum-800)]">{l}</a>)}
                         </div>
                         <div className="flex items-center gap-2">
                             <LanguageSwitcher />
                             {auth?.user
-                                ? <Link href={dashboard()} className="hidden rounded-full bg-[#0f3d2e] px-5 py-2 text-sm font-semibold text-white sm:inline-flex">{t.dash}</Link>
-                                : <Link href={login()} className="hidden rounded-full bg-[#0f3d2e] px-5 py-2 text-sm font-semibold text-white hover:bg-[#1d5140] sm:inline-flex">{t.portal}</Link>}
+                                ? <Link href={dashboard()} className="hidden rounded-full bg-[var(--color-plum-800)] px-5 py-2 text-sm font-semibold text-white sm:inline-flex">{t.dash}</Link>
+                                : <Link href={login()} className="hidden rounded-full bg-[var(--color-plum-800)] px-5 py-2 text-sm font-semibold text-white hover:bg-[var(--color-plum-600)] sm:inline-flex">{t.portal}</Link>}
                             <button type="button" className="flex size-9 items-center justify-center rounded-lg border border-[#e0e4dc] xl:hidden"
                                 onClick={() => setNavOpen((o) => !o)} aria-expanded={navOpen} aria-controls="mobile-nav" aria-label="Menu">
                                 {navOpen ? '✕' : '☰'}
@@ -471,7 +471,7 @@ export default function Welcome() {
                     {navOpen && (
                         <div id="mobile-nav" className="flex flex-col gap-1 border-t border-[#e7e9e1] bg-white px-4 pb-4 pt-2 text-sm font-medium text-[#526c61] xl:hidden">
                             {t.nav.map(([l, h]) => <a key={h} href={h} onClick={() => setNavOpen(false)} className="rounded-lg px-3 py-2 hover:bg-[#f5f7f3]">{l}</a>)}
-                            <Link href={auth?.user ? dashboard() : login()} className="mt-2 rounded-full bg-[#0f3d2e] px-4 py-2 text-center font-semibold text-white">{auth?.user ? t.dash : t.portal}</Link>
+                            <Link href={auth?.user ? dashboard() : login()} className="mt-2 rounded-full bg-[var(--color-plum-800)] px-4 py-2 text-center font-semibold text-white">{auth?.user ? t.dash : t.portal}</Link>
                         </div>
                     )}
                 </nav>
@@ -486,7 +486,7 @@ export default function Welcome() {
                                 <h1 className={`mt-4 text-4xl font-bold text-white sm:text-5xl lg:text-6xl ${headLeading}`}>{t.heroTitle}</h1>
                                 <p className="mt-3 max-w-xl text-base text-white/80 sm:text-lg">{t.heroSub}</p>
                                 <div className="mt-7 flex flex-wrap gap-3">
-                                    <a href="#admissions" className="rounded-full bg-[#2d7a5a] px-7 py-2.5 text-sm font-semibold text-white shadow-lg hover:bg-[#245f46]">{t.apply}</a>
+                                    <a href="#admissions" className="rounded-full bg-[var(--color-plum-700)] px-7 py-2.5 text-sm font-semibold text-white shadow-lg hover:bg-[#245f46]">{t.apply}</a>
                                     <a href="#results" className="rounded-full border border-white/40 bg-white/10 px-7 py-2.5 text-sm font-semibold text-white backdrop-blur hover:bg-white/20">{t.seeResult}</a>
                                 </div>
                             </div>
@@ -496,11 +496,11 @@ export default function Welcome() {
                     {/* stats, overlapping the hero */}
                     <section aria-label={t.statsTitle} className="relative z-30 -mt-14 px-5">
                         <div className="mx-auto flex max-w-4xl flex-col items-center gap-4 sm:flex-row sm:justify-between">
-                            <h2 className={`text-3xl font-bold text-[#0f3d2e] ${headLeading}`}>{t.statsTitle}</h2>
+                            <h2 className={`text-3xl font-bold text-[var(--color-plum-800)] ${headLeading}`}>{t.statsTitle}</h2>
                             <div className="grid w-full grid-cols-3 gap-3 sm:w-auto sm:min-w-[420px]">
                                 {([['teachers', stats.teachers], ['depts', stats.depts], ['students', stats.students]] as const).map(([k, v]) => (
                                     <div key={k} className="rounded-2xl bg-white px-4 py-3 text-center shadow-lg ring-1 ring-black/5">
-                                        <div className="text-3xl font-bold text-[#0f3d2e]" dir="ltr"><Counter value={v} /></div>
+                                        <div className="text-3xl font-bold text-[var(--color-plum-800)]" dir="ltr"><Counter value={v} /></div>
                                         <div className="text-xs text-[#5f7268]">{t[k]}</div>
                                     </div>
                                 ))}
@@ -512,23 +512,23 @@ export default function Welcome() {
                     <section id="about" className="py-20">
                         <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
                             <Title sub={t.aboutSub}>{t.aboutTitle}</Title>
-                            <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-[#d8eed6] bg-[#f0f9ee] p-6 sm:flex-row sm:items-center sm:justify-between">
+                            <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-[var(--color-spring-green-200)] bg-[var(--color-spring-green-50)] p-6 sm:flex-row sm:items-center sm:justify-between">
                                 <div>
                                     <h3 className="text-lg font-bold">{t.foundTitle}</h3>
                                     <p className="text-sm text-[#526c61]">{t.foundBy}: {t.founders.join(' · ')}</p>
                                 </div>
-                                <time dateTime="2020-06-03" dir="ltr" className="text-2xl font-bold text-[#0f3d2e]">03/06/2020</time>
+                                <time dateTime="2020-06-03" dir="ltr" className="text-2xl font-bold text-[var(--color-plum-800)]">03/06/2020</time>
                             </div>
                             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                                 {t.bento.map((b) => (
-                                    <div key={b.t} className={`rounded-2xl p-6 ${'dark' in b && b.dark ? 'bg-[#0f3d2e] text-white' : 'bg-white ring-1 ring-[#e8ebe3]'}`}>
+                                    <div key={b.t} className={`rounded-2xl p-6 ${'dark' in b && b.dark ? 'bg-[var(--color-plum-800)] text-white' : 'bg-white ring-1 ring-[#e8ebe3]'}`}>
                                         <h3 className="text-xl font-bold">{b.t}</h3>
                                         <p className={`mt-2 text-sm ${'dark' in b && b.dark ? 'text-white/80' : 'text-[#5f7268]'}`}>{b.d}</p>
                                     </div>
                                 ))}
-                                <div className="rounded-2xl border border-[#d8eed6] bg-[#f0f9ee] p-6">
+                                <div className="rounded-2xl border border-[var(--color-spring-green-200)] bg-[var(--color-spring-green-50)] p-6">
                                     <p lang="ar" dir="rtl" className="text-xl font-bold">{t.ayah}</p>
-                                    <h3 className="mt-3 font-semibold text-[#1d5140]">{t.ayahT}</h3>
+                                    <h3 className="mt-3 font-semibold text-[var(--color-plum-600)]">{t.ayahT}</h3>
                                     <p className="mt-1 text-sm text-[#5f7268]">{t.ayahD}</p>
                                 </div>
                                 <div className="relative overflow-hidden rounded-2xl">
@@ -544,7 +544,7 @@ export default function Welcome() {
                         <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
                             <Title sub={t.teachersSub}>{t.teachersTitle}</Title>
                             <div className="overflow-hidden rounded-3xl border border-[#e8ebe3] shadow-sm lg:flex">
-                                <div className="relative bg-[#0f3d2e] lg:w-72 lg:shrink-0">
+                                <div className="relative bg-[var(--color-plum-800)] lg:w-72 lg:shrink-0">
                                     <Img src="/storage/teachers/team.jpg" fb="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=600&q=70" alt="" className="h-56 w-full object-cover object-top opacity-40 lg:h-full" />
                                     <h3 className="absolute inset-x-0 bottom-0 p-6 text-center text-xl font-bold text-white">{t.teamName}</h3>
                                 </div>
@@ -552,8 +552,8 @@ export default function Welcome() {
                                     {t.facts.map(([h, d]) => (
                                         <div key={h}><h4 className="text-sm font-semibold">{h}</h4><p className="text-sm text-[#5f7268]">{d}</p></div>
                                     ))}
-                                    <div><h4 className="text-sm font-semibold">{t.phoneLabel}</h4><a href={`tel:${PHONE}`} dir="ltr" className="text-sm text-[#1d5140] hover:underline">00923349798988</a></div>
-                                    <a href="#contact" className="inline-block rounded-full border border-[#d6dfd7] px-5 py-2 text-sm font-semibold text-[#285845] hover:bg-[#f1f5ef]">{t.askTeam}</a>
+                                    <div><h4 className="text-sm font-semibold">{t.phoneLabel}</h4><a href={`tel:${PHONE}`} dir="ltr" className="text-sm text-[var(--color-plum-600)] hover:underline">00923349798988</a></div>
+                                    <a href="#contact" className="inline-block rounded-full border border-[#d6dfd7] px-5 py-2 text-sm font-semibold text-[var(--color-plum-700)] hover:bg-[#f1f5ef]">{t.askTeam}</a>
                                 </div>
                             </div>
                         </div>
@@ -567,10 +567,10 @@ export default function Welcome() {
                                 {t.programs.map(([h, d], i) => {
                                     const dark = i % 2 === 1;
                                     return (
-                                        <article key={h} className={`rounded-2xl p-6 ${dark ? 'bg-[#0f3d2e] text-white' : 'bg-white ring-1 ring-[#e8ebe3]'}`}>
+                                        <article key={h} className={`rounded-2xl p-6 ${dark ? 'bg-[var(--color-plum-800)] text-white' : 'bg-white ring-1 ring-[#e8ebe3]'}`}>
                                             <h3 className="text-xl font-bold">{h}</h3>
                                             <p className={`mt-2 text-sm ${dark ? 'text-white/80' : 'text-[#5f7268]'}`}>{d}</p>
-                                            <div className={`mt-4 h-1 w-10 rounded ${dark ? 'bg-[#c9a24b]' : 'bg-[#2d7a5a]'}`} />
+                                            <div className={`mt-4 h-1 w-10 rounded ${dark ? 'bg-[#c9a24b]' : 'bg-[var(--color-plum-700)]'}`} />
                                         </article>
                                     );
                                 })}
@@ -584,7 +584,7 @@ export default function Welcome() {
                             <Title>{t.hubTitle}</Title>
                             <div className="mx-auto mb-6 max-w-xl">
                                 <label htmlFor="hubSearch" className="sr-only">{t.hubSearch}</label>
-                                <input id="hubSearch" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.hubSearch} className="h-12 w-full rounded-2xl border border-[#dfe5dc] bg-white px-4 text-sm outline-none focus:border-[#1d5140] focus:ring-4 focus:ring-[#1d5140]/10" />
+                                <input id="hubSearch" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.hubSearch} className="h-12 w-full rounded-2xl border border-[#dfe5dc] bg-white px-4 text-sm outline-none focus:border-[var(--color-plum-600)] focus:ring-4 focus:ring-[var(--color-plum-600)]/10" />
                             </div>
                             {hub.length ? (
                                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -592,7 +592,7 @@ export default function Welcome() {
                                         const ext = href.startsWith('http');
                                         return (
                                             <a key={h} href={href} {...(ext ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-                                                className="flex flex-col gap-1 rounded-2xl border border-[#e8ebe3] bg-[#fbfaf6] p-5 transition hover:border-[#0f3d2e] hover:shadow-lg">
+                                                className="flex flex-col gap-1 rounded-2xl border border-[#e8ebe3] bg-[var(--color-butter-cream-100)] p-5 transition hover:border-[var(--color-plum-800)] hover:shadow-lg">
                                                 <strong className="text-sm font-bold">{h}</strong>
                                                 <span className="text-xs text-[#5f7268]">{d}</span>
                                                 {ext && <span className="text-xs text-[#789087]">{t.external}</span>}
@@ -608,24 +608,24 @@ export default function Welcome() {
                     <section id="admissions" className="py-20">
                         <div className="mx-auto grid max-w-7xl gap-10 px-5 sm:px-8 lg:grid-cols-[1.2fr_0.8fr] lg:gap-16 lg:px-10">
                             <div>
-                                <h2 className="text-3xl font-bold text-[#0f3d2e] sm:text-4xl">{t.admTitle}</h2>
+                                <h2 className="text-3xl font-bold text-[var(--color-plum-800)] sm:text-4xl">{t.admTitle}</h2>
                                 <div className="mt-3 h-1 w-14 rounded bg-[#c9a24b]" />
                                 <ol className="mt-8 flex flex-col gap-5">
                                     {t.steps.map(([h, d], i) => (
                                         <li key={h} className="flex gap-4">
-                                            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#0f3d2e] text-sm font-bold text-white" aria-hidden="true">{i + 1}</span>
+                                            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-plum-800)] text-sm font-bold text-white" aria-hidden="true">{i + 1}</span>
                                             <div><h3 className="font-bold">{h}</h3><p className="text-sm text-[#5f7268]">{d}</p></div>
                                         </li>
                                     ))}
                                 </ol>
                             </div>
-                            <aside className="rounded-3xl bg-[#f3f1e6] p-6 sm:p-8">
+                            <aside className="rounded-3xl bg-[var(--color-butter-cream-200)] p-6 sm:p-8">
                                 <h3 className="text-xl font-bold">{t.admOpen}</h3>
                                 <p className="mt-2 text-sm text-[#5f7268]">{t.admOpenD}</p>
                                 <ul className="mt-4 flex flex-col gap-1 text-sm text-[#526c61]">
                                     {t.admPoints.map((p) => <li key={p}>✓ {p}</li>)}
                                 </ul>
-                                <a href="#contact" className="mt-6 block rounded-2xl bg-[#0f3d2e] px-5 py-3 text-center text-sm font-semibold text-white hover:bg-[#1d5140]">{t.admBtn}</a>
+                                <a href="#contact" className="mt-6 block rounded-2xl bg-[var(--color-plum-800)] px-5 py-3 text-center text-sm font-semibold text-white hover:bg-[var(--color-plum-600)]">{t.admBtn}</a>
                             </aside>
                         </div>
                     </section>
@@ -640,7 +640,7 @@ export default function Welcome() {
                                     {notices.length === 0 ? <p className="text-sm text-[#5f7268]">{t.noNotices}</p> : (
                                         <ul className="flex flex-col gap-3">
                                             {notices.map((n) => (
-                                                <li key={n.id} className="flex items-start gap-3 rounded-xl bg-[#fbfaf6] p-3">
+                                                <li key={n.id} className="flex items-start gap-3 rounded-xl bg-[var(--color-butter-cream-100)] p-3">
                                                     <span className="shrink-0 text-xs font-semibold text-[#789087]">{dateLabel(n.date)}</span>
                                                     <span className="text-sm">{n.title}</span>
                                                     {n.is_new && <span className={`ms-auto shrink-0 rounded-full px-2 text-xs font-semibold ${NOTICE_TONE[n.type] ?? NOTICE_TONE.general}`}>{t.newTag}</span>}
@@ -652,7 +652,7 @@ export default function Welcome() {
                                 <div className="rounded-2xl border border-[#e8ebe3] p-6">
                                     <div className="mb-4 flex items-start justify-between gap-2">
                                         <div><h3 className="font-bold">{t.sheetTitle}</h3><p className="text-xs text-[#789087]">{t.sheetClass}</p></div>
-                                        <button type="button" onClick={() => window.print()} className="rounded-full border border-[#d6dfd7] px-4 py-1 text-xs font-semibold text-[#285845] hover:bg-[#f1f5ef] print:hidden">{t.print}</button>
+                                        <button type="button" onClick={() => window.print()} className="rounded-full border border-[#d6dfd7] px-4 py-1 text-xs font-semibold text-[var(--color-plum-700)] hover:bg-[#f1f5ef] print:hidden">{t.print}</button>
                                     </div>
                                     <div className="overflow-x-auto">
                                         <table className="w-full text-sm">
@@ -660,7 +660,7 @@ export default function Welcome() {
                                             <tbody>
                                                 {t.sheet.map((r) => (
                                                     <tr key={r[0]} className="border-b border-[#f5f5f0] hover:bg-[#f9faf7]">
-                                                        <td className="py-2">{r[0]}</td><td className="py-2 font-medium text-[#1d5140]">{r[1]}</td>
+                                                        <td className="py-2">{r[0]}</td><td className="py-2 font-medium text-[var(--color-plum-600)]">{r[1]}</td>
                                                         <td className="py-2 text-[#5f7268]" dir="ltr">{r[2]}</td><td className="py-2 text-[#5f7268]">{r[3]}</td>
                                                     </tr>
                                                 ))}
@@ -679,7 +679,7 @@ export default function Welcome() {
                             <div className="mb-6 flex gap-2" role="tablist">
                                 {(['internal', 'wifaq'] as const).map((k) => (
                                     <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-                                        className={`rounded-full px-6 py-2 text-sm font-semibold transition ${tab === k ? 'bg-[#0f3d2e] text-white' : 'border border-[#dce0d8] text-[#526c61] hover:border-[#0f3d2e]'}`}>
+                                        className={`rounded-full px-6 py-2 text-sm font-semibold transition ${tab === k ? 'bg-[var(--color-plum-800)] text-white' : 'border border-[#dce0d8] text-[#526c61] hover:border-[var(--color-plum-800)]'}`}>
                                         {k === 'internal' ? t.tabInternal : t.tabWifaq}
                                     </button>
                                 ))}
@@ -706,7 +706,7 @@ export default function Welcome() {
                                         <div className="relative h-60">
                                             {featured.photo
                                                 ? <Img src={featured.photo} alt={featured.name} className="h-full w-full object-cover object-top" />
-                                                : <div className="h-full w-full bg-[#0f3d2e]" />}
+                                                : <div className="h-full w-full bg-[var(--color-plum-800)]" />}
                                             <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
                                             <span className={`absolute end-4 top-4 rounded-full px-3 text-xs font-bold text-white ${RANK_TONE[featured.rank]}`}>{t.ranks[featured.rank]}</span>
                                             <span className="absolute start-4 top-4 rounded-full bg-black/40 px-3 text-xs font-semibold text-white backdrop-blur">{t.exams[featured.exam]}</span>
@@ -715,25 +715,25 @@ export default function Welcome() {
                                             <h3 className="text-2xl font-bold">{featured.name}</h3>
                                             <p className="text-sm text-[#5f7268]">{featured.father ? `${t.father}: ${featured.father} · ` : ''}{featured.course}</p>
                                             <div className="mt-4 flex gap-6 text-center" dir="ltr">
-                                                <div><p className="text-2xl font-bold text-[#0f3d2e]">{featured.marks}<span className="text-sm text-[#789087]">/{featured.total}</span></p><p className="text-xs text-[#789087]">{t.marks}</p></div>
-                                                <div><p className="text-2xl font-bold text-[#0f3d2e]">{featured.pct}%</p><p className="text-xs text-[#789087]">{t.percent}</p></div>
-                                                <div><p className="text-2xl font-bold text-[#0f3d2e]">{featured.grade}</p><p className="text-xs text-[#789087]">{t.gradeL}</p></div>
+                                                <div><p className="text-2xl font-bold text-[var(--color-plum-800)]">{featured.marks}<span className="text-sm text-[#789087]">/{featured.total}</span></p><p className="text-xs text-[#789087]">{t.marks}</p></div>
+                                                <div><p className="text-2xl font-bold text-[var(--color-plum-800)]">{featured.pct}%</p><p className="text-xs text-[#789087]">{t.percent}</p></div>
+                                                <div><p className="text-2xl font-bold text-[var(--color-plum-800)]">{featured.grade}</p><p className="text-xs text-[#789087]">{t.gradeL}</p></div>
                                             </div>
-                                            {featured.quote && <blockquote className="mt-4 border-s-4 border-[#2d7a5a] ps-4 text-sm text-[#5f7268]">{featured.quote}</blockquote>}
+                                            {featured.quote && <blockquote className="mt-4 border-s-4 border-[var(--color-plum-700)] ps-4 text-sm text-[#5f7268]">{featured.quote}</blockquote>}
                                         </div>
                                     </article>
                                     <div className="flex flex-col gap-4">
                                         {others.map((p) => (
                                             <article key={p.id} className="flex overflow-hidden rounded-2xl border border-[#e8ebe3]">
-                                                <div className="relative w-28 shrink-0 bg-[#0f3d2e]">
+                                                <div className="relative w-28 shrink-0 bg-[var(--color-plum-800)]">
                                                     {p.photo && <Img src={p.photo} alt={p.name} className="h-full w-full object-cover object-top" />}
                                                     <span className={`absolute end-1 top-1 rounded-full px-2 text-[10px] font-bold text-white ${RANK_TONE[p.rank]}`}>{t.ranks[p.rank]}</span>
                                                 </div>
                                                 <div className="flex-1 p-4">
-                                                    <span className="rounded-full bg-[#eef3ec] px-2 text-[11px] font-semibold text-[#1d5140]">{t.exams[p.exam]}</span>
+                                                    <span className="rounded-full bg-[var(--color-plum-50)] px-2 text-[11px] font-semibold text-[var(--color-plum-600)]">{t.exams[p.exam]}</span>
                                                     <h3 className="mt-1 font-bold">{p.name}</h3>
                                                     <p className="text-xs text-[#5f7268]">{p.course}</p>
-                                                    <p className="mt-1 text-sm font-bold text-[#0f3d2e]" dir="ltr">{p.marks}/{p.total} · {p.pct}%</p>
+                                                    <p className="mt-1 text-sm font-bold text-[var(--color-plum-800)]" dir="ltr">{p.marks}/{p.total} · {p.pct}%</p>
                                                 </div>
                                             </article>
                                         ))}
@@ -750,7 +750,7 @@ export default function Welcome() {
                             <div className="mb-6 flex flex-wrap gap-2" role="tablist">
                                 {t.galFilters.map(([v, l]) => (
                                     <button key={v} type="button" role="tab" aria-selected={galFilter === v} onClick={() => setGalFilter(v)}
-                                        className={`rounded-full px-5 py-1.5 text-sm font-semibold transition ${galFilter === v ? 'bg-[#0f3d2e] text-white' : 'border border-[#dce0d8] text-[#526c61] hover:border-[#0f3d2e]'}`}>{l}</button>
+                                        className={`rounded-full px-5 py-1.5 text-sm font-semibold transition ${galFilter === v ? 'bg-[var(--color-plum-800)] text-white' : 'border border-[#dce0d8] text-[#526c61] hover:border-[var(--color-plum-800)]'}`}>{l}</button>
                                 ))}
                             </div>
                             {gal.length === 0 ? <p className="text-center text-sm text-[#5f7268]">{t.noGal}</p> : (
@@ -770,27 +770,27 @@ export default function Welcome() {
                     <section id="contact" className="bg-white py-20">
                         <div className="mx-auto grid max-w-7xl gap-10 px-5 sm:px-8 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16 lg:px-10">
                             <div>
-                                <h2 className="text-3xl font-bold text-[#0f3d2e] sm:text-4xl">{t.contactTitle}</h2>
+                                <h2 className="text-3xl font-bold text-[var(--color-plum-800)] sm:text-4xl">{t.contactTitle}</h2>
                                 <div className="mt-3 h-1 w-14 rounded bg-[#c9a24b]" />
                                 <address className="mt-8 flex flex-col gap-4 not-italic">
                                     {t.contact.map(([h, v]) => (
                                         <div key={h}>
                                             <p className="font-semibold">{h}</p>
-                                            {/@/.test(v) ? <a href={`mailto:${v}`} dir="ltr" className="text-sm text-[#1d5140] hover:underline">{v}</a>
-                                                : /^0092/.test(v) ? <a href={`tel:${PHONE}`} dir="ltr" className="text-sm text-[#1d5140] hover:underline">{v}</a>
+                                            {/@/.test(v) ? <a href={`mailto:${v}`} dir="ltr" className="text-sm text-[var(--color-plum-600)] hover:underline">{v}</a>
+                                                : /^0092/.test(v) ? <a href={`tel:${PHONE}`} dir="ltr" className="text-sm text-[var(--color-plum-600)] hover:underline">{v}</a>
                                                 : <p className="text-sm text-[#5f7268]">{v}</p>}
                                         </div>
                                     ))}
                                 </address>
                             </div>
-                            <div className="rounded-3xl border border-[#e8ebe3] bg-[#fbfaf6] p-6 sm:p-8">
+                            <div className="rounded-3xl border border-[#e8ebe3] bg-[var(--color-butter-cream-100)] p-6 sm:p-8">
                                 <ContactForm key={lang} t={t} flash={flash} />
                             </div>
                         </div>
                     </section>
                 </main>
 
-                <footer className="bg-[#0f3d2e] text-white/80">
+                <footer className="bg-[var(--color-plum-800)] text-white/80">
                     <div className="mx-auto flex max-w-7xl flex-col gap-3 px-5 py-6 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-10">
                         <a href="#home" className="font-bold text-white">{t.heroTitle}</a>
                         <p>{t.footer}</p>

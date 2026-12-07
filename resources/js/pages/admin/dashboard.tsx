@@ -83,7 +83,7 @@ function StatusBadge({ status }: { status: string }) {
     if (s === 'active')
         return (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-success-soft px-2.5 py-0.5 text-[11px] font-bold text-success-ink ring-1 ring-success-border">
-                <span className="size-1.5 rounded-full bg-emerald-500" />
+                <span className="size-1.5 rounded-full bg-spring-green-600" />
                 Active
             </span>
         );
@@ -202,73 +202,73 @@ export default function AdminDashboard({
                 ════════════════════════════════════════════════════ */}
                 <div className="relative overflow-hidden rounded-2xl shadow-lg" style={{ minHeight: 160 }}>
                     {/* ── gradient base ── */}
-                    <div className="absolute inset-0 bg-gradient-to-r from-[#e8f5e1] via-[#d6eef2] to-[#c9e8f8]" />
+                    <div className="absolute inset-0 bg-butter-cream-100" />
 
                     {/* ── left warm overlay ── */}
-                    <div className="absolute left-0 inset-y-0 w-56 bg-gradient-to-r from-[#f0e8c8]/80 to-transparent" />
+                    <div className="absolute left-0 inset-y-0 w-56 bg-gradient-to-r from-butter-cream-300/80 to-transparent" />
 
                     {/* ── Quran / book illustration (left) ── */}
                     <div className="pointer-events-none absolute hidden sm:block left-2 top-1/2 -translate-y-1/2 w-44 h-32 opacity-90">
                         <svg viewBox="0 0 180 130" className="w-full h-full">
                             {/* Book pages */}
-                            <ellipse cx="90" cy="115" rx="75" ry="8" fill="#c8a96e" opacity="0.4"/>
+                            <ellipse cx="90" cy="115" rx="75" ry="8" fill="#d8c69d" opacity="0.4"/>
                             {/* Left page */}
-                            <path d="M20,20 Q90,30 90,110 L20,110 Z" fill="#f5e6c8" stroke="#d4a853" strokeWidth="1.5"/>
-                            <path d="M25,30 Q80,38 85,100" fill="none" stroke="#b8956a" strokeWidth="0.8" opacity="0.6"/>
-                            <path d="M28,40 Q78,46 83,90" fill="none" stroke="#b8956a" strokeWidth="0.8" opacity="0.5"/>
-                            <path d="M31,50 Q76,56 81,80" fill="none" stroke="#b8956a" strokeWidth="0.8" opacity="0.4"/>
+                            <path d="M20,20 Q90,30 90,110 L20,110 Z" fill="#eee4cc" stroke="#875787" strokeWidth="1.5"/>
+                            <path d="M25,30 Q80,38 85,100" fill="none" stroke="#875787" strokeWidth="0.8" opacity="0.6"/>
+                            <path d="M28,40 Q78,46 83,90" fill="none" stroke="#875787" strokeWidth="0.8" opacity="0.5"/>
+                            <path d="M31,50 Q76,56 81,80" fill="none" stroke="#875787" strokeWidth="0.8" opacity="0.4"/>
                             {/* Right page */}
-                            <path d="M160,20 Q90,30 90,110 L160,110 Z" fill="#fdf4e0" stroke="#d4a853" strokeWidth="1.5"/>
-                            <path d="M155,30 Q100,38 95,100" fill="none" stroke="#b8956a" strokeWidth="0.8" opacity="0.6"/>
-                            <path d="M152,40 Q102,46 97,90" fill="none" stroke="#b8956a" strokeWidth="0.8" opacity="0.5"/>
+                            <path d="M160,20 Q90,30 90,110 L160,110 Z" fill="#fffdf8" stroke="#875787" strokeWidth="1.5"/>
+                            <path d="M155,30 Q100,38 95,100" fill="none" stroke="#875787" strokeWidth="0.8" opacity="0.6"/>
+                            <path d="M152,40 Q102,46 97,90" fill="none" stroke="#875787" strokeWidth="0.8" opacity="0.5"/>
                             {/* Spine */}
-                            <rect x="87" y="18" width="6" height="94" fill="#d4a853" rx="1"/>
+                            <rect x="87" y="18" width="6" height="94" fill="#8dbf72" rx="1"/>
                             {/* Arabic text lines on pages */}
-                            <line x1="35" y1="58" x2="80" y2="62" stroke="#8b6914" strokeWidth="1" opacity="0.5"/>
-                            <line x1="37" y1="68" x2="78" y2="71" stroke="#8b6914" strokeWidth="1" opacity="0.4"/>
-                            <line x1="100" y1="58" x2="145" y2="54" stroke="#8b6914" strokeWidth="1" opacity="0.5"/>
-                            <line x1="102" y1="68" x2="143" y2="65" stroke="#8b6914" strokeWidth="1" opacity="0.4"/>
+                            <line x1="35" y1="58" x2="80" y2="62" stroke="#673b67" strokeWidth="1" opacity="0.5"/>
+                            <line x1="37" y1="68" x2="78" y2="71" stroke="#673b67" strokeWidth="1" opacity="0.4"/>
+                            <line x1="100" y1="58" x2="145" y2="54" stroke="#673b67" strokeWidth="1" opacity="0.5"/>
+                            <line x1="102" y1="68" x2="143" y2="65" stroke="#673b67" strokeWidth="1" opacity="0.4"/>
                         </svg>
                     </div>
 
                     {/* ── Mosque / building illustration (right) ── */}
                     <div className="pointer-events-none absolute hidden md:block right-0 inset-y-0 w-72 overflow-hidden">
                         {/* Sky gradient */}
-                        <div className="absolute inset-0 bg-gradient-to-l from-[#c5dff0] to-transparent" />
+                        <div className="absolute inset-0 bg-gradient-to-l from-butter-cream-200 to-transparent" />
                         {/* Green lawn */}
-                        <div className="absolute bottom-0 right-0 w-full h-10 bg-gradient-to-t from-[#5a9e4a] to-[#7bc25e]" />
+                        <div className="absolute bottom-0 right-0 w-full h-10 bg-gradient-to-t from-spring-green-600 to-spring-green-400" />
                         {/* Trees */}
-                        <div className="absolute bottom-8 right-32 w-6 h-14 bg-[#3d7a2b] rounded-full opacity-80" style={{ transform: 'scaleX(0.6)' }} />
-                        <div className="absolute bottom-8 right-20 w-5 h-12 bg-[#4a8f35] rounded-full opacity-80" style={{ transform: 'scaleX(0.6)' }} />
+                        <div className="absolute bottom-8 right-32 w-6 h-14 bg-spring-green-600 rounded-full opacity-80" style={{ transform: 'scaleX(0.6)' }} />
+                        <div className="absolute bottom-8 right-20 w-5 h-12 bg-spring-green-500 rounded-full opacity-80" style={{ transform: 'scaleX(0.6)' }} />
                         {/* Mosque building SVG */}
                         <svg viewBox="0 0 280 160" className="absolute bottom-8 right-0 w-72 h-36" fill="none">
                             {/* Main building body */}
-                            <rect x="30" y="80" width="220" height="80" fill="#d4b483" />
-                            <rect x="50" y="65" width="180" height="95" fill="#c9a56d" />
+                            <rect x="30" y="80" width="220" height="80" fill="#e5d7b6" />
+                            <rect x="50" y="65" width="180" height="95" fill="#d8c69d" />
                             {/* Windows */}
-                            <rect x="70" y="90" width="20" height="28" rx="10" fill="#8fa8c8" opacity="0.7"/>
-                            <rect x="110" y="90" width="20" height="28" rx="10" fill="#8fa8c8" opacity="0.7"/>
-                            <rect x="150" y="90" width="20" height="28" rx="10" fill="#8fa8c8" opacity="0.7"/>
-                            <rect x="190" y="90" width="20" height="28" rx="10" fill="#8fa8c8" opacity="0.7"/>
+                            <rect x="70" y="90" width="20" height="28" rx="10" fill="#c3a0c3" opacity="0.7"/>
+                            <rect x="110" y="90" width="20" height="28" rx="10" fill="#c3a0c3" opacity="0.7"/>
+                            <rect x="150" y="90" width="20" height="28" rx="10" fill="#c3a0c3" opacity="0.7"/>
+                            <rect x="190" y="90" width="20" height="28" rx="10" fill="#c3a0c3" opacity="0.7"/>
                             {/* Main dome */}
-                            <ellipse cx="140" cy="65" rx="45" ry="15" fill="#b8974d"/>
-                            <path d="M95,65 Q95,20 140,18 Q185,20 185,65 Z" fill="#c9a56d"/>
-                            <ellipse cx="140" cy="18" rx="8" ry="6" fill="#d4b483"/>
+                            <ellipse cx="140" cy="65" rx="45" ry="15" fill="#673b67"/>
+                            <path d="M95,65 Q95,20 140,18 Q185,20 185,65 Z" fill="#875787"/>
+                            <ellipse cx="140" cy="18" rx="8" ry="6" fill="#c3a0c3"/>
                             {/* Side domes */}
-                            <path d="M55,80 Q55,55 75,53 Q95,55 95,80 Z" fill="#c0956a"/>
-                            <path d="M185,80 Q185,55 205,53 Q225,55 225,80 Z" fill="#c0956a"/>
+                            <path d="M55,80 Q55,55 75,53 Q95,55 95,80 Z" fill="#a978a9"/>
+                            <path d="M185,80 Q185,55 205,53 Q225,55 225,80 Z" fill="#a978a9"/>
                             {/* Minarets */}
-                            <rect x="22" y="35" width="16" height="65" fill="#c9a56d"/>
-                            <path d="M22,35 Q30,20 38,35 Z" fill="#b8974d"/>
-                            <rect x="30" y="15" width="2" height="12" fill="#d4b483"/>
-                            <rect x="242" y="35" width="16" height="65" fill="#c9a56d"/>
-                            <path d="M242,35 Q250,20 258,35 Z" fill="#b8974d"/>
-                            <rect x="250" y="15" width="2" height="12" fill="#d4b483"/>
+                            <rect x="22" y="35" width="16" height="65" fill="#a978a9"/>
+                            <path d="M22,35 Q30,20 38,35 Z" fill="#673b67"/>
+                            <rect x="30" y="15" width="2" height="12" fill="#c3a0c3"/>
+                            <rect x="242" y="35" width="16" height="65" fill="#a978a9"/>
+                            <path d="M242,35 Q250,20 258,35 Z" fill="#673b67"/>
+                            <rect x="250" y="15" width="2" height="12" fill="#c3a0c3"/>
                             {/* Door */}
-                            <path d="M125,160 L125,120 Q140,110 155,120 L155,160 Z" fill="#7a5c2e"/>
+                            <path d="M125,160 L125,120 Q140,110 155,120 L155,160 Z" fill="#492a49"/>
                             {/* Decorative arch row */}
-                            <path d="M55,82 Q62,74 69,82" fill="none" stroke="#b8974d" strokeWidth="1.5"/>
-                            <path d="M76,82 Q83,74 90,82" fill="none" stroke="#b8974d" strokeWidth="1.5"/>
+                            <path d="M55,82 Q62,74 69,82" fill="none" stroke="#673b67" strokeWidth="1.5"/>
+                            <path d="M76,82 Q83,74 90,82" fill="none" stroke="#673b67" strokeWidth="1.5"/>
                         </svg>
                     </div>
 
@@ -435,17 +435,16 @@ export default function AdminDashboard({
                                     {/* active arc – blue like image */}
                                     <circle
                                         cx="50" cy="50" r="38"
-                                        stroke="#3b82f6"
+                                        stroke="#527840"
                                         strokeWidth="12"
                                         strokeDasharray={`${activeDash} ${C}`}
                                         strokeDashoffset="0"
                                         fill="transparent"
                                         strokeLinecap="round"
                                     />
-                                    {/* inactive arc – purple like image */}
                                     <circle
                                         cx="50" cy="50" r="38"
-                                        stroke="#a855f7"
+                                        stroke="#a978a9"
                                         strokeWidth="12"
                                         strokeDasharray={`${inactiveDash} ${C}`}
                                         strokeDashoffset={`-${activeDash}`}
@@ -513,7 +512,7 @@ export default function AdminDashboard({
                                         top: '4px',
                                     }}
                                 >
-                                    <span className="rounded-md bg-[#181a48] px-2 py-0.5 text-[11px] font-bold text-white shadow-md">
+                                    <span className="rounded-md bg-plum-800 px-2 py-0.5 text-[11px] font-bold text-white shadow-md">
                                         {peak.rate.toFixed(0)}%
                                     </span>
                                 </div>
@@ -534,8 +533,8 @@ export default function AdminDashboard({
                                 <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-full overflow-visible" preserveAspectRatio="none">
                                     <defs>
                                         <linearGradient id="attArea" x1="0" y1="0" x2="0" y2="1">
-                                            <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.25" />
-                                            <stop offset="100%" stopColor="#3b82f6" stopOpacity="0" />
+                                            <stop offset="0%" stopColor="#673b67" stopOpacity="0.25" />
+                                            <stop offset="100%" stopColor="#673b67" stopOpacity="0" />
                                         </linearGradient>
                                     </defs>
                                     {areaPath && <path d={areaPath} fill="url(#attArea)" />}
@@ -715,7 +714,7 @@ export default function AdminDashboard({
                         <div className="overflow-x-auto mt-2">
                             <table className="w-full text-left text-xs">
                                 <thead>
-                                    <tr className="border-b border-border-subtle text-[11px] font-bold text-foreground-faint uppercase tracking-wider">
+                                    <tr className="border-b border-border-subtle bg-plum-50/70 text-[11px] font-bold text-plum-800 uppercase tracking-wider">
                                         <th className="py-3 px-3">#</th>
                                         <th className="py-3 px-3">Student Name</th>
                                         <th className="py-3 px-3">Father Name</th>
@@ -735,7 +734,7 @@ export default function AdminDashboard({
                                         </tr>
                                     ) : (
                                         filteredStudents.map((st, idx) => (
-                                            <tr key={st.id} className="hover:bg-muted/80 transition-colors group">
+                                            <tr key={st.id} className="group transition-colors hover:bg-muted/80">
                                                 <td className="py-3.5 px-3 text-foreground-faint font-semibold">{idx + 1}</td>
                                                 <td className="py-3.5 px-3">
                                                     <div className="flex items-center gap-2.5">
@@ -773,8 +772,8 @@ export default function AdminDashboard({
                     {/* ── Right Column ── */}
                     <div className="flex flex-col gap-4 lg:col-span-3">
 
-                        {/* Knowledge Card — dark green gradient + mosque like image */}
-                        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#1a4731] via-[#1e5238] to-[#163d29] p-5 text-white shadow-md min-h-[150px]">
+                        {/* Knowledge highlight */}
+                        <div className="relative min-h-[150px] overflow-hidden rounded-2xl bg-plum-700 p-5 text-white shadow-md">
                             {/* Decorative mosque silhouette */}
                             <div className="pointer-events-none absolute inset-0 overflow-hidden">
                                 <svg viewBox="0 0 200 90" className="absolute right-0 bottom-0 h-28 w-40 opacity-20" fill="white">
@@ -784,11 +783,11 @@ export default function AdminDashboard({
                                     <path d="M8,90 L8,55 L10,55 L10,40 L11,30 L12,40 L12,55 L14,55 L14,90 Z"/>
                                     <path d="M162,90 L162,55 L164,55 L164,40 L165,30 L166,40 L166,55 L168,55 L168,90 Z"/>
                                 </svg>
-                                <div className="absolute top-0 inset-x-0 h-0.5 bg-gradient-to-r from-transparent via-green-400/40 to-transparent" />
+                                <div className="absolute top-0 inset-x-0 h-0.5 bg-gradient-to-r from-transparent via-spring-green-300/60 to-transparent" />
                             </div>
                             <div className="relative">
                                 <div className="flex size-10 items-center justify-center rounded-xl bg-white/15 mb-3">
-                                    <BookOpen className="size-5 text-green-300" />
+                                    <BookOpen className="size-5 text-spring-green-300" />
                                 </div>
                                 <h4 className="text-base font-black text-white leading-tight">
                                     Knowledge<br />Builds a Better Future

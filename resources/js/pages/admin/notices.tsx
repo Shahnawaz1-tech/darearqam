@@ -188,7 +188,7 @@ function NoticeForm({
                     type="checkbox"
                     checked={form.is_published}
                     onChange={handleChange}
-                    className="size-4 rounded border-border-strong accent-[#1d5140]"
+                    className="size-4 rounded border-border-strong accent-brand"
                 />
                 <label
                     htmlFor="notice-is-published"

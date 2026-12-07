@@ -1,7 +1,7 @@
 export default function AppLogo() {
     return (
         <>
-            <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#f7f4e8] shadow-sm ring-1 ring-white/25 group-data-[collapsible=icon]:size-8">
+            <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-butter-cream-50 shadow-sm ring-1 ring-white/25 group-data-[collapsible=icon]:size-8">
                 <img
                     src="/madrasa-logo.png"
                     alt=""

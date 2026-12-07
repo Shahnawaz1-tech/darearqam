@@ -292,7 +292,7 @@ function MonthlyHeatmap({
 
     function cellClass(info: MonthlyDay | undefined): string {
         if (!info) return 'bg-muted/40';
-        if (info.percentage >= 90) return 'bg-emerald-500';
+        if (info.percentage >= 90) return 'bg-spring-green-600';
         if (info.percentage >= 70) return 'bg-emerald-300';
         if (info.percentage >= 50) return 'bg-amber-400';
         if (info.percentage > 0)   return 'bg-rose-400';
@@ -323,7 +323,7 @@ function MonthlyHeatmap({
                 ))}
             </div>
             <div className="mt-3 flex items-center gap-3 text-[10px] text-muted-foreground flex-wrap">
-                <span className="flex items-center gap-1"><span className="size-2.5 rounded-sm bg-emerald-500" /> ≥90%</span>
+                <span className="flex items-center gap-1"><span className="size-2.5 rounded-sm bg-spring-green-600" /> ≥90%</span>
                 <span className="flex items-center gap-1"><span className="size-2.5 rounded-sm bg-emerald-300" /> ≥70%</span>
                 <span className="flex items-center gap-1"><span className="size-2.5 rounded-sm bg-amber-400" /> ≥50%</span>
                 <span className="flex items-center gap-1"><span className="size-2.5 rounded-sm bg-rose-400" /> &lt;50%</span>
@@ -523,7 +523,7 @@ export default function AttendancePage({
                 <div className="w-full space-y-5">
 
                     {/* ── Hero banner ─────────────────────────────────────── */}
-                    <section className="overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-900 via-emerald-800 to-teal-700 px-5 py-6 text-white shadow-lg sm:px-7 sm:py-7">
+                    <section className="overflow-hidden rounded-2xl bg-gradient-to-br from-plum-800 via-plum-700 to-plum-600 px-5 py-6 text-white shadow-lg sm:px-7 sm:py-7">
                         <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
                             <div>
                                 <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold text-emerald-50">
@@ -933,7 +933,7 @@ export default function AttendancePage({
                                 <p className="mb-3 text-sm font-semibold text-foreground">Today's Breakdown</p>
                                 <div className="space-y-2">
                                     {[
-                                        { label: 'Present',  val: summary.present,  color: 'bg-emerald-500' },
+                                        { label: 'Present',  val: summary.present,  color: 'bg-spring-green-600' },
                                         { label: 'Absent',   val: summary.absent,   color: 'bg-rose-500' },
                                         { label: 'Late',     val: summary.late,     color: 'bg-amber-500' },
                                         { label: 'Half Day', val: summary.half_day, color: 'bg-sky-500' },
@@ -956,7 +956,7 @@ export default function AttendancePage({
                                 {summary.total > 0 && (
                                     <div className="mt-4 overflow-hidden rounded-full bg-muted" style={{ height: 8 }}>
                                         {[
-                                            { val: summary.present,  color: 'bg-emerald-500' },
+                                            { val: summary.present,  color: 'bg-spring-green-600' },
                                             { val: summary.late,     color: 'bg-amber-500' },
                                             { val: summary.half_day, color: 'bg-sky-500' },
                                             { val: summary.leave,    color: 'bg-violet-500' },

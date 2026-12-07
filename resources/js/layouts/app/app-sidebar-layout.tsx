@@ -117,6 +117,12 @@ function LayoutFrame({ children }: { children: React.ReactNode }) {
                         {/* Language (en / ur / ar) — saved per user on the server */}
                         <LanguageSwitcher />
 
+                        {/* Live status pill */}
+                        <div className="hidden sm:flex items-center gap-1.5 rounded-full border border-success-border bg-success-soft px-2.5 py-1 text-xs font-semibold text-success-ink">
+                            <span className="size-1.5 animate-pulse rounded-full bg-spring-green-600" />
+                            <span>Live</span>
+                        </div>
+
                         {/* Date & time */}
                         <div className="hidden text-xs font-medium text-foreground-faint xl:block">
                             {formatHeaderDateTime(now, locale)}
@@ -131,8 +137,8 @@ function LayoutFrame({ children }: { children: React.ReactNode }) {
                                 <DropdownMenuTrigger asChild>
                                     <button
                                         type="button"
-                                        aria-label={`${t('header.profileMenu')}: ${user.name}`}
-                                        className="relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-border bg-subtle p-0 shadow-sm transition-all hover:border-[#16A66A]/40 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#16A66A]"
+                                        aria-label={`Profile menu for ${user.name}`}
+                                        className="relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-border bg-subtle p-0 shadow-sm transition-all hover:border-spring-green-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-spring-green-600"
                                     >
                                         <Avatar className="size-full">
                                             <AvatarImage
@@ -140,7 +146,7 @@ function LayoutFrame({ children }: { children: React.ReactNode }) {
                                                 alt={user.name}
                                                 className="size-full object-cover"
                                             />
-                                            <AvatarFallback className="bg-gradient-to-tr from-[#071B49] to-[#16A66A] text-xs font-black text-white">
+                                            <AvatarFallback className="bg-gradient-to-tr from-plum-800 to-plum-600 text-xs font-black text-white">
                                                 {getInitials(user.name)}
                                             </AvatarFallback>
                                         </Avatar>

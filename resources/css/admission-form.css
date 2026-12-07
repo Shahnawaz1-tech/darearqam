@@ -1,14 +1,14 @@
 .admission-form {
-    --adm-green: #0b5d34;
-    --adm-green-dark: #073d22;
-    --adm-green-light: #e8f2ec;
-    --adm-gold: #c9a227;
-    --adm-gold-light: #f6ecc8;
-    --adm-gold-dark: #9a7a10;
-    --adm-paper: #fffdf6;
-    --adm-ink: #1d2b24;
-    --adm-muted: #6b7a72;
-    --adm-line: #d9d2b8;
+    --adm-green: var(--color-plum-600);
+    --adm-green-dark: var(--color-plum-800);
+    --adm-green-light: var(--color-plum-50);
+    --adm-gold: var(--color-spring-green-500);
+    --adm-gold-light: var(--color-spring-green-50);
+    --adm-gold-dark: var(--color-spring-green-600);
+    --adm-paper: var(--color-butter-cream-50);
+    --adm-ink: #2f2630;
+    --adm-muted: #6c626b;
+    --adm-line: #e5d7b6;
     direction: rtl;
     color: var(--adm-ink);
     font-family: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', 'Noto Naskh Arabic', serif;
@@ -29,7 +29,7 @@
     border: 2px solid var(--adm-gold);
     border-radius: 18px;
     background: var(--adm-paper);
-    box-shadow: 0 0 0 5px var(--adm-paper), 0 0 0 7px var(--adm-green), 0 18px 42px #073d2226;
+    box-shadow: 0 0 0 5px var(--adm-paper), 0 0 0 7px var(--adm-green), 0 18px 42px rgb(57 33 57 / 15%);
 }
 
 .admission-hero {
@@ -41,7 +41,7 @@
     text-align: center;
 }
 
-.admission-hero::after { position: absolute; inset: 8px; border: 1px solid #c9a2278c; border-radius: 12px; content: ''; pointer-events: none; }
+.admission-hero::after { position: absolute; inset: 8px; border: 1px solid rgb(141 191 114 / 55%); border-radius: 12px; content: ''; pointer-events: none; }
 .admission-logo { width: 118px; height: 118px; margin: 0 auto; border: 3px solid var(--adm-gold); border-radius: 50%; background: white; object-fit: contain; padding: 5px; }
 .admission-bismillah { margin: 6px 0 0; color: var(--adm-gold-light); font-size: 1.05rem; }
 .admission-hero h1 { margin: 0; color: #fff; font-size: 1.8rem; font-weight: 700; line-height: 2; }
@@ -50,8 +50,8 @@
 
 .admission-meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 16px 24px; border-bottom: 1px solid var(--adm-line); background: var(--adm-gold-light); }
 .admission-meta label, .admission-form .admission-section label, .admission-form .admission-label { display: block; color: var(--adm-green-dark); font-size: .87rem; font-weight: 600; line-height: 2.1; }
-.admission-meta input, .admission-form .admission-section input:not([type=checkbox]):not([type=radio]):not([type=file]), .admission-form .admission-section select, .admission-form .admission-section textarea { width: 100%; min-height: 40px; padding: 5px 11px; border: 1.5px solid var(--adm-line); border-radius: 10px; background: #fffef9; color: var(--adm-ink); font: inherit; font-size: .91rem; line-height: 1.8; box-shadow: none; }
-.admission-form .admission-section input:focus, .admission-form .admission-section select:focus, .admission-form .admission-section textarea:focus, .admission-meta input:focus { border-color: var(--adm-green); outline: none; box-shadow: 0 0 0 3px #0b5d3429; }
+.admission-meta input, .admission-form .admission-section input:not([type=checkbox]):not([type=radio]):not([type=file]), .admission-form .admission-section select, .admission-form .admission-section textarea { width: 100%; min-height: 40px; padding: 5px 11px; border: 1.5px solid var(--adm-line); border-radius: 10px; background: var(--color-butter-cream-50); color: var(--adm-ink); font: inherit; font-size: .91rem; line-height: 1.8; box-shadow: none; }
+.admission-form .admission-section input:focus, .admission-form .admission-section select:focus, .admission-form .admission-section textarea:focus, .admission-meta input:focus { border-color: var(--adm-green); outline: none; box-shadow: 0 0 0 3px rgb(103 59 103 / 18%); }
 .admission-form input[readonly] { background: var(--adm-green-light) !important; color: var(--adm-green-dark) !important; }
 .admission-body { padding: 5px 24px 24px; }
 .admission-section { position: relative; margin-top: 25px; padding: 0 18px 18px; border: 1px solid var(--adm-line); border-radius: 14px; background: white; }
@@ -64,14 +64,14 @@
 .admission-photo { display: flex; width: 142px; height: 170px; margin: 8px auto 2px; align-items: center; justify-content: center; border: 2px dashed var(--adm-gold-dark); border-radius: 12px; background-color: var(--adm-gold-light); background-position: center; background-size: cover; color: var(--adm-gold-dark); cursor: pointer; font-size: .78rem; line-height: 2; }
 .admission-photo-link { color: var(--adm-green); cursor: pointer; font-size: .76rem; text-decoration: underline; }
 .admission-choices { display: flex; flex-wrap: wrap; gap: 7px; }
-.admission-choice { display: inline-flex !important; min-height: 36px; align-items: center; gap: 7px; padding: 2px 13px; border: 1.5px solid var(--adm-line); border-radius: 25px; background: #fffef9; color: var(--adm-ink) !important; cursor: pointer; font-size: .86rem !important; }
+.admission-choice { display: inline-flex !important; min-height: 36px; align-items: center; gap: 7px; padding: 2px 13px; border: 1.5px solid var(--adm-line); border-radius: 25px; background: var(--color-butter-cream-50); color: var(--adm-ink) !important; cursor: pointer; font-size: .86rem !important; }
 .admission-choice:has(input:checked) { border-color: var(--adm-green); background: var(--adm-green); color: white !important; }
 .admission-choice input { accent-color: var(--adm-green); }
 .admission-docs { display: grid; gap: 4px; }
 .admission-declaration { padding: 7px 15px; border-right: 5px solid var(--adm-green); border-radius: 10px; background: var(--adm-green-light); font-size: .89rem; line-height: 2.3; text-align: justify; }
 .admission-sign-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-top: 8px; }
 .admission-form .admission-line-input { border: 0 !important; border-bottom: 1.5px solid var(--adm-ink) !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; }
-.admission-admin { border: 2px dashed var(--adm-gold-dark); background: repeating-linear-gradient(135deg, #fffdf0, #fffdf0 12px, #fbf4d8 12px, #fbf4d8 24px); }
+.admission-admin { border: 2px dashed var(--adm-gold-dark); background: repeating-linear-gradient(135deg, var(--color-butter-cream-50), var(--color-butter-cream-50) 12px, var(--color-butter-cream-100) 12px, var(--color-butter-cream-100) 24px); }
 .admission-admin > h3 { background: var(--adm-gold-dark); }
 .admission-stamp { display: flex; width: 88px; height: 88px; align-items: center; justify-content: center; border: 1.5px dashed var(--adm-gold-dark); border-radius: 50%; color: var(--adm-muted); }
 .admission-portal-login { width: 100%; max-width: none; margin: 18px auto; padding: 14px 18px; border: 1px solid var(--adm-line); border-radius: 14px; background: white; }

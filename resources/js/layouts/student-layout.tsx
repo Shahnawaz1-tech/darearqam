@@ -43,7 +43,7 @@ export default function StudentLayout({ children }: { children: ReactNode }) {
         <StudentShellContext.Provider value={context}>
             <AppLayout>
                 <div
-                    className="min-h-[calc(100svh-64px)] bg-[var(--page)] text-slate-800"
+                    className="min-h-[calc(100svh-64px)] bg-page text-foreground"
                     lang={lang}
                     dir={lang === 'en' ? 'ltr' : 'rtl'}
                     style={{

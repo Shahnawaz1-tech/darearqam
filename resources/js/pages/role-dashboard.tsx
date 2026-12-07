@@ -39,40 +39,40 @@ const roleConfigs: Record<string, RoleConfig> = {
     staff: {
         icon: UsersRound,
         label: 'Staff',
-        gradientFrom: 'from-[#1d5140]',
-        gradientTo: 'to-[#2d7a5a]',
-        badgeClass: 'bg-emerald-100 text-emerald-800',
+        gradientFrom: 'from-plum-700',
+        gradientTo: 'to-plum-600',
+        badgeClass: 'bg-plum-100 text-plum-800',
         iconBg: 'bg-white/20',
         iconColor: 'text-white',
-        accentColor: 'text-emerald-200',
-        roleCardBg: 'bg-emerald-50',
-        roleCardText: 'text-[#1d5140]',
+        accentColor: 'text-plum-100',
+        roleCardBg: 'bg-plum-50',
+        roleCardText: 'text-plum-800',
         comingSoonAction: 'Staff schedule & attendance',
     },
     student: {
         icon: BookOpen,
         label: 'Student',
-        gradientFrom: 'from-amber-700',
-        gradientTo: 'to-amber-500',
-        badgeClass: 'bg-amber-100 text-amber-800',
+        gradientFrom: 'from-spring-green-600',
+        gradientTo: 'to-spring-green-500',
+        badgeClass: 'bg-spring-green-100 text-spring-green-600',
         iconBg: 'bg-white/20',
         iconColor: 'text-white',
-        accentColor: 'text-amber-100',
-        roleCardBg: 'bg-amber-50',
-        roleCardText: 'text-amber-800',
+        accentColor: 'text-white/85',
+        roleCardBg: 'bg-spring-green-50',
+        roleCardText: 'text-spring-green-600',
         comingSoonAction: 'View your results & attendance',
     },
     parent: {
         icon: GraduationCap,
         label: 'Parent',
-        gradientFrom: 'from-sky-700',
-        gradientTo: 'to-sky-500',
-        badgeClass: 'bg-sky-100 text-sky-800',
+        gradientFrom: 'from-plum-800',
+        gradientTo: 'to-plum-600',
+        badgeClass: 'bg-plum-100 text-plum-800',
         iconBg: 'bg-white/20',
         iconColor: 'text-white',
-        accentColor: 'text-sky-100',
-        roleCardBg: 'bg-sky-50',
-        roleCardText: 'text-sky-800',
+        accentColor: 'text-plum-100',
+        roleCardBg: 'bg-plum-50',
+        roleCardText: 'text-plum-800',
         comingSoonAction: "Track your child's progress",
     },
 };
@@ -97,7 +97,7 @@ export default function RoleDashboard({ title, description }: Props) {
     return (
         <>
             <Head title={title} />
-            <main className="flex flex-1 flex-col gap-5 bg-[#fbfaf6] p-4 md:p-7 lg:p-8">
+            <main className="flex flex-1 flex-col gap-5 bg-page p-4 md:p-7 lg:p-8">
 
                 {/* ── Hero card ────────────────────────────────────────────── */}
                 <section
@@ -132,30 +132,30 @@ export default function RoleDashboard({ title, description }: Props) {
                 <div className="grid gap-4 sm:grid-cols-2">
 
                     {/* Current madrasa */}
-                    <div className="flex items-center gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_12px_rgba(15,23,42,0.03)]">
-                        <div className="rounded-xl bg-[#1d5140]/10 p-3 text-[#1d5140]">
+                    <div className="flex items-center gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
+                        <div className="rounded-xl bg-plum-50 p-3 text-plum-800">
                             <Building2 className="size-5" aria-hidden="true" />
                         </div>
                         <div className="min-w-0">
-                            <p className="text-xs font-semibold tracking-[0.14em] text-slate-400 uppercase">
+                            <p className="text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase">
                                 Current madrasa
                             </p>
-                            <p className="mt-1 truncate font-semibold text-slate-900">
+                            <p className="mt-1 truncate font-semibold text-foreground">
                                 {tenancy.current?.name ?? 'Not assigned'}
                             </p>
                         </div>
                     </div>
 
                     {/* Role */}
-                    <div className="flex items-center gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_12px_rgba(15,23,42,0.03)]">
+                    <div className="flex items-center gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
                         <div className={`rounded-xl p-3 ${config.roleCardBg} ${config.roleCardText}`}>
                             <Icon className="size-5" aria-hidden="true" />
                         </div>
                         <div>
-                            <p className="text-xs font-semibold tracking-[0.14em] text-slate-400 uppercase">
+                            <p className="text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase">
                                 Your role
                             </p>
-                            <p className="mt-1 font-semibold text-slate-900">{config.label}</p>
+                            <p className="mt-1 font-semibold text-foreground">{config.label}</p>
                             <span className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${config.badgeClass}`}>
                                 {title}
                             </span>
@@ -165,7 +165,7 @@ export default function RoleDashboard({ title, description }: Props) {
 
                 {/* ── Quick actions ─────────────────────────────────────────── */}
                 <section aria-label="Quick actions">
-                    <p className="mb-3 text-xs font-semibold tracking-[0.14em] text-slate-400 uppercase">
+                    <p className="mb-3 text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase">
                         Quick actions
                     </p>
                     <div className="grid gap-4 sm:grid-cols-3">
@@ -173,56 +173,56 @@ export default function RoleDashboard({ title, description }: Props) {
                         {/* View profile */}
                         <Link
                             href={editProfile()}
-                            className="group flex flex-col gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_12px_rgba(15,23,42,0.03)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+                            className="group flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
                         >
-                            <span className="w-fit rounded-xl bg-[#1d5140]/10 p-2.5 text-[#1d5140]">
+                            <span className="w-fit rounded-xl bg-plum-50 p-2.5 text-plum-800">
                                 <Settings2 className="size-5" aria-hidden="true" />
                             </span>
                             <div>
-                                <p className="font-semibold text-slate-900 group-hover:text-[#1d5140]">
+                                <p className="font-semibold text-foreground group-hover:text-plum-700">
                                     View Profile
                                 </p>
-                                <p className="mt-0.5 text-xs text-slate-500">
+                                <p className="mt-0.5 text-xs text-muted-foreground">
                                     Update your name, email, and security settings.
                                 </p>
                             </div>
-                            <ArrowUpRight className="mt-auto size-4 text-slate-300 transition group-hover:text-[#2d7a5a]" aria-hidden="true" />
+                            <ArrowUpRight className="mt-auto size-4 text-muted-foreground transition group-hover:text-spring-green-600" aria-hidden="true" />
                         </Link>
 
                         {/* Home page */}
                         <Link
                             href="/"
-                            className="group flex flex-col gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_12px_rgba(15,23,42,0.03)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+                            className="group flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
                         >
-                            <span className="w-fit rounded-xl bg-amber-50 p-2.5 text-amber-700">
+                            <span className="w-fit rounded-xl bg-spring-green-50 p-2.5 text-spring-green-600">
                                 <Home className="size-5" aria-hidden="true" />
                             </span>
                             <div>
-                                <p className="font-semibold text-slate-900 group-hover:text-amber-700">
+                                <p className="font-semibold text-foreground group-hover:text-spring-green-600">
                                     Home Page
                                 </p>
-                                <p className="mt-0.5 text-xs text-slate-500">
+                                <p className="mt-0.5 text-xs text-muted-foreground">
                                     View the madrasa public website.
                                 </p>
                             </div>
-                            <ArrowUpRight className="mt-auto size-4 text-slate-300 transition group-hover:text-amber-500" aria-hidden="true" />
+                            <ArrowUpRight className="mt-auto size-4 text-muted-foreground transition group-hover:text-spring-green-600" aria-hidden="true" />
                         </Link>
 
                         {/* Role-specific coming soon */}
                         <div
-                            className="flex flex-col gap-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-5"
+                            className="flex flex-col gap-4 rounded-2xl border border-dashed border-border-strong bg-subtle p-5"
                             aria-label="Coming soon"
                         >
-                            <span className="w-fit rounded-xl bg-slate-100 p-2.5 text-slate-400">
+                            <span className="w-fit rounded-xl bg-butter-cream-200 p-2.5 text-muted-foreground">
                                 <Clock className="size-5" aria-hidden="true" />
                             </span>
                             <div>
-                                <p className="font-semibold text-slate-500">{config.comingSoonAction}</p>
-                                <p className="mt-0.5 text-xs text-slate-400">
+                                <p className="font-semibold text-muted-foreground">{config.comingSoonAction}</p>
+                                <p className="mt-0.5 text-xs text-foreground-faint">
                                     This module is being configured by your administrator.
                                 </p>
                             </div>
-                            <span className="mt-auto w-fit rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-medium text-slate-500">
+                            <span className="mt-auto w-fit rounded-full bg-butter-cream-200 px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
                                 Coming soon
                             </span>
                         </div>
@@ -233,11 +233,11 @@ export default function RoleDashboard({ title, description }: Props) {
                 <div
                     role="status"
                     aria-live="polite"
-                    className="flex items-start gap-3 rounded-xl border border-[#1d5140]/15 bg-[#1d5140]/5 px-4 py-3.5"
+                    className="flex items-start gap-3 rounded-xl border border-plum-200 bg-plum-50 px-4 py-3.5"
                 >
-                    <Clock className="mt-0.5 size-4 shrink-0 text-[#1d5140]" aria-hidden="true" />
-                    <p className="text-sm text-[#1d5140]/80">
-                        <span className="font-semibold text-[#1d5140]">Module coming soon</span>
+                    <Clock className="mt-0.5 size-4 shrink-0 text-plum-700" aria-hidden="true" />
+                    <p className="text-sm text-plum-700">
+                        <span className="font-semibold text-plum-800">Module coming soon</span>
                         {' '}— your administrator is setting up this workspace. Check back soon.
                     </p>
                 </div>

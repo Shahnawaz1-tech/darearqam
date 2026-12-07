@@ -30,6 +30,40 @@ export default function AuthSimpleLayout({ children, title = '', description = '
     const label = (value: string) => (value.startsWith('auth.') ? t(value as TranslationKey) : value);
 
     return (
+        <div className="flex min-h-svh items-center justify-center bg-page px-4 py-8 sm:px-6">
+            <div className="fixed top-4 end-4 z-50">
+                <LanguageSwitcher />
+            </div>
+            <div
+                className={`w-full ${wide ? 'max-w-[430px]' : 'max-w-[370px]'} overflow-hidden rounded-[26px] border border-border bg-card shadow-[0_24px_70px_rgb(57_33_57_/_12%)]`}
+            >
+                <header
+                    className={`relative flex items-center justify-center overflow-hidden bg-plum-600 px-6 text-white ${wide ? 'h-[178px]' : 'h-40'}`}
+                >
+                    <div
+                        aria-hidden="true"
+                        className="absolute inset-0"
+                        style={{
+                            backgroundImage:
+                                'linear-gradient(135deg, rgba(255,255,255,.07) 25%, transparent 25%), linear-gradient(225deg, rgba(255,255,255,.07) 25%, transparent 25%), linear-gradient(45deg, rgba(255,255,255,.07) 25%, transparent 25%), linear-gradient(315deg, rgba(255,255,255,.07) 25%, #673b67 25%)',
+                            backgroundPosition: '10px 0, 10px 0, 0 0, 0 0',
+                            backgroundSize: '20px 20px',
+                        }}
+                    />
+                    <Link
+                        href={home()}
+                        aria-label="Dar-e-Arqam Gurguri home"
+                        className="relative z-10 flex flex-col items-center gap-1"
+                    >
+                        <span className="mb-1 flex size-16 items-center justify-center overflow-hidden rounded-2xl bg-butter-cream-50 p-1 shadow-md ring-1 ring-white/40">
+                            <AppLogoIcon className="size-full object-contain" />
+                        </span>
+                        <span className="text-xl font-bold tracking-[0.12em]">
+                            DAR-E-ARQAM
+                        </span>
+                        <span className="text-[10px] font-semibold tracking-[0.3em] text-white/90">
+                            GURGURI
+                        </span>
         <div className="flex min-h-svh bg-page text-foreground">
             {/* ── Brand panel ── */}
             <aside className="relative hidden w-[44%] max-w-xl flex-col justify-between overflow-hidden bg-[#123d30] p-10 text-white lg:flex">
@@ -85,6 +119,24 @@ export default function AuthSimpleLayout({ children, title = '', description = '
                         <BookOpenCheck className="size-4" aria-hidden />
                         {t('auth.homeLink')}
                     </Link>
+                    <div
+                        aria-hidden="true"
+                        className="absolute -bottom-5 left-[-10%] h-10 w-[120%] rounded-[50%] bg-card"
+                    />
+                </header>
+
+                <main className={`px-6 pb-5 sm:px-7 ${wide ? 'pt-3' : 'pt-2'}`}>
+                    <div
+                        className={`text-center ${wide ? 'mb-6 space-y-2' : 'mb-3 space-y-1'}`}
+                    >
+                        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+                            {title}
+                        </h1>
+                        <p className="text-sm text-muted-foreground">
+                            {description}
+                        </p>
+                    </div>
+                    {children}
                     <div className="flex items-center gap-2">
                         <label className="relative flex items-center">
                             <span className="sr-only">{t('header.language')}</span>
@@ -132,6 +184,12 @@ export default function AuthSimpleLayout({ children, title = '', description = '
                         </div>
                     </div>
                 </main>
+
+                <footer
+                    className={`border-t border-border bg-subtle px-4 text-center text-xs text-muted-foreground ${wide ? 'py-[15px]' : 'py-3'}`}
+                >
+                    Madrasa Dar-e-Arqam · {new Date().getFullYear()}
+                </footer>
             </div>
         </div>
     );

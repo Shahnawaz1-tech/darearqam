@@ -38,9 +38,10 @@ export function NavUser() {
                             <UserInfo
                                 user={auth.user}
                                 showEmail
+                                inSidebar
                                 collapsed={state === 'collapsed'}
                             />
-                            <ChevronsUpDown className="ml-auto size-4 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden" />
+                            <ChevronsUpDown className="ml-auto size-4 shrink-0 text-sidebar-foreground/65 group-data-[collapsible=icon]:hidden" />
                         </SidebarMenuButton>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent
