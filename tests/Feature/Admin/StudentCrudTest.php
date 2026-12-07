@@ -2,6 +2,7 @@
 
 use App\Models\MadrasaClass;
 use App\Models\Student;
+use App\Models\StudentEnrollment;
 use App\Models\StudentStatusHistory;
 use App\Models\Tenant;
 use App\Models\User;
@@ -49,6 +50,49 @@ test('admin creates a student with an admission number and status history', func
         ->and($student->created_by)->toBe($admin->id);
 
     expect(StudentStatusHistory::where('student_id', $student->id)->count())->toBe(1);
+});
+
+test('admission form creates an active student enrollment without a portal account', function () {
+    $admin = User::factory()->create();
+    $tenant = createStudentCrudTenant($admin);
+    $class = MadrasaClass::create([
+        'name' => 'Admission Form Class',
+        'type' => 'general',
+        'session' => '2026-27',
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($admin)
+        ->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('admin.students.store'), [
+            'name' => 'Admission Form Student',
+            'father_name' => 'Student Father',
+            'class_id' => $class->id,
+            'gender' => 'female',
+            'status' => 'active',
+            'admission_mode' => '1',
+            'admission_date' => '2026-12-07',
+            'date_of_birth' => '2015-03-15',
+            'phone' => '03001234567',
+            'emergency_contact' => '03007654321',
+            'address' => '12 School Road',
+            'parent_declaration_accepted' => '1',
+            'create_student_account' => '0',
+        ])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('admin.students.index'));
+
+    $student = Student::query()->where('name', 'Admission Form Student')->firstOrFail();
+    $enrollment = StudentEnrollment::query()->where('student_id', $student->id)->firstOrFail();
+
+    expect($student->status)->toBe('active')
+        ->and($student->tenant_id)->toBe($tenant->id)
+        ->and($student->admission_number)->toStartWith("DEA-{$tenant->id}-2026-")
+        ->and($student->user_id)->toBeNull();
+
+    expect($enrollment->class_id)->toBe($class->id)
+        ->and($enrollment->academic_year)->toBe('2026-27')
+        ->and($enrollment->status)->toBe('active');
 });
 
 test('admin status updates are recorded in student status history', function () {

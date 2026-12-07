@@ -1392,7 +1392,7 @@ export default function Students({
                         modal={!admissionMode}
                         onOpenChange={(open) => {
                             if (open) openAdd();
-                            else if (admissionMode) router.visit('/admin/students');
+                            else if (admissionMode) return;
                             else closeAdd();
                         }}
                     >
@@ -1411,7 +1411,7 @@ export default function Students({
                                 transform: 'none',
                             } : undefined}>
                             <DialogHeader className={admissionMode
-                                ? 'mx-auto w-full max-w-5xl border-b border-border pb-4 text-left'
+                                ? 'w-full border-b border-border pb-4 text-left'
                                 : 'shrink-0 flex-row items-center gap-3 space-y-0 border-b border-border px-4 py-4 pr-12 text-left sm:px-6'}>
                                 {!admissionMode && <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand-ink"><UserPlus className="size-5" aria-hidden="true" /></span>}
                                 <div className="space-y-1">
@@ -1419,7 +1419,7 @@ export default function Students({
                                     <DialogDescription>{admissionMode ? 'Enter the student and guardian details below. Fields marked with * are required.' : "Enter the student's details and class placement."}</DialogDescription>
                                 </div>
                             </DialogHeader>
-                            <form lang={admissionLang} dir={admissionLang === 'en' ? 'ltr' : 'rtl'} className={admissionMode ? 'mx-auto flex w-full max-w-5xl flex-col gap-5 pb-8' : 'flex min-h-0 flex-1 flex-col overflow-hidden'} onSubmit={submitAdd}>
+                            <form lang={admissionLang} dir={admissionLang === 'en' ? 'ltr' : 'rtl'} className={admissionMode ? 'flex w-full flex-col gap-5 pb-8' : 'flex min-h-0 flex-1 flex-col overflow-hidden'} onSubmit={submitAdd}>
                                 <div className={admissionMode ? 'space-y-5' : 'min-h-0 flex-1 overflow-y-auto overscroll-contain'}>
                                     <div className={admissionMode ? 'space-y-5' : 'space-y-5 px-4 py-4 sm:px-6 sm:py-5'}>
                                         {admissionMode ? (

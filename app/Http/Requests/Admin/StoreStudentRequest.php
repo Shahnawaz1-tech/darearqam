@@ -118,16 +118,13 @@ class StoreStudentRequest extends FormRequest
     {
         return [
             function (Validator $validator): void {
-                if ($validator->errors()->hasAny(['class_id', 'section_id', 'academic_session_id', 'subject_ids', 'subject_ids.*', 'b_form', 'phone'])) {
-                    return;
-                }
-
+                $errors = $validator->errors();
                 $tenantId = app(\App\Tenancy\TenantContext::class)->current()?->id;
                 $classId = $this->integer('class_id');
                 $sectionId = $this->integer('section_id');
                 $sessionId = $this->integer('academic_session_id');
 
-                if ($classId > 0 && $sectionId > 0) {
+                if (! $errors->hasAny(['class_id', 'section_id']) && $classId > 0 && $sectionId > 0) {
                     $sectionMatches = \App\Models\StudentSection::query()
                         ->whereKey($sectionId)
                         ->where('tenant_id', $tenantId)
@@ -138,7 +135,7 @@ class StoreStudentRequest extends FormRequest
                     }
                 }
 
-                if ($classId > 0 && $sessionId > 0) {
+                if (! $errors->hasAny(['class_id', 'academic_session_id']) && $classId > 0 && $sessionId > 0) {
                     $sessionName = \App\Models\AcademicSession::query()
                         ->whereKey($sessionId)
                         ->where('tenant_id', $tenantId)
@@ -157,40 +154,46 @@ class StoreStudentRequest extends FormRequest
                     }
                 }
 
-                $subjectIds = collect($this->input('subject_ids', []))->map(fn ($id) => (int) $id)->filter()->unique();
-                if ($classId > 0 && $subjectIds->isNotEmpty()) {
-                    $validCount = \Illuminate\Support\Facades\DB::table('class_subject')
-                        ->where('tenant_id', $tenantId)
-                        ->where('class_id', $classId)
-                        ->whereIn('subject_id', $subjectIds)
-                        ->distinct()
-                        ->count('subject_id');
-                    if ($validCount !== $subjectIds->count()) {
-                        $validator->errors()->add('subject_ids', 'One or more selected subjects are not assigned to the selected class.');
+                if (! $errors->hasAny(['class_id', 'subject_ids', 'subject_ids.*'])) {
+                    $subjectIds = collect($this->input('subject_ids', []))->map(fn ($id) => (int) $id)->filter()->unique();
+                    if ($classId > 0 && $subjectIds->isNotEmpty()) {
+                        $validCount = \Illuminate\Support\Facades\DB::table('class_subject')
+                            ->where('tenant_id', $tenantId)
+                            ->where('class_id', $classId)
+                            ->whereIn('subject_id', $subjectIds)
+                            ->distinct()
+                            ->count('subject_id');
+                        if ($validCount !== $subjectIds->count()) {
+                            $errors->add('subject_ids', 'One or more selected subjects are not assigned to the selected class.');
+                        }
                     }
                 }
 
-                $bForm = trim((string) $this->input('b_form'));
-                if ($bForm !== '') {
-                    $duplicate = \App\Models\Student::withTrashed()
-                        ->where('tenant_id', $tenantId)
-                        ->where('b_form', $bForm)
-                        ->when($this->route('student'), fn ($query, $student) => $query->whereKeyNot($student->id))
-                        ->exists();
-                    if ($duplicate) {
-                        $validator->errors()->add('b_form', 'A student with this B-Form number already exists.');
+                if (! $errors->has('b_form')) {
+                    $bForm = trim((string) $this->input('b_form'));
+                    if ($bForm !== '') {
+                        $duplicate = \App\Models\Student::withTrashed()
+                            ->where('tenant_id', $tenantId)
+                            ->where('b_form', $bForm)
+                            ->when($this->route('student'), fn ($query, $student) => $query->whereKeyNot($student->id))
+                            ->exists();
+                        if ($duplicate) {
+                            $errors->add('b_form', 'A student with this B-Form number already exists.');
+                        }
                     }
                 }
 
-                $phone = trim((string) $this->input('phone'));
-                if ($phone !== '') {
-                    $duplicate = \App\Models\Student::withTrashed()
-                        ->where('tenant_id', $tenantId)
-                        ->where('phone', $phone)
-                        ->when($this->route('student'), fn ($query, $student) => $query->whereKeyNot($student->id))
-                        ->exists();
-                    if ($duplicate) {
-                        $validator->errors()->add('phone', 'A student with this mobile number already exists.');
+                if (! $errors->has('phone')) {
+                    $phone = trim((string) $this->input('phone'));
+                    if ($phone !== '') {
+                        $duplicate = \App\Models\Student::withTrashed()
+                            ->where('tenant_id', $tenantId)
+                            ->where('phone', $phone)
+                            ->when($this->route('student'), fn ($query, $student) => $query->whereKeyNot($student->id))
+                            ->exists();
+                        if ($duplicate) {
+                            $errors->add('phone', 'A student with this mobile number already exists.');
+                        }
                     }
                 }
             },
