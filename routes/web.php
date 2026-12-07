@@ -21,6 +21,7 @@ use App\Http\Controllers\Admin\StudentSectionController;
 use App\Http\Controllers\Admin\SubjectController;
 use App\Http\Controllers\Admin\UserApprovalController;
 use App\Http\Controllers\Admin\UserManagementController;
+use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\RegistrationSuccessController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DashboardController;
@@ -44,6 +45,9 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', WelcomeController::class)->name('home');
 Route::get('registration/success', RegistrationSuccessController::class)->name('registration.success');
+Route::get('email/verify/{id}/{hash}', EmailVerificationController::class)
+    ->middleware(['signed:relative', 'throttle:6,1'])
+    ->name('verification.verify');
 
 // Public form endpoints — no auth required
 Route::post('contact', ContactController::class)->middleware('throttle:10,1')->name('contact.send');

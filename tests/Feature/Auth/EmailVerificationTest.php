@@ -35,6 +35,7 @@ test('email can be verified', function () {
         'verification.verify',
         now()->addMinutes(60),
         ['id' => $user->id, 'hash' => sha1($user->email)],
+        absolute: false,
     );
 
     $response = $this->actingAs($user)->get($verificationUrl);
@@ -54,6 +55,7 @@ test('email is not verified with invalid hash', function () {
         'verification.verify',
         now()->addMinutes(60),
         ['id' => $user->id, 'hash' => sha1('wrong-email')],
+        absolute: false,
     );
 
     $this->actingAs($user)->get($verificationUrl);
@@ -71,6 +73,7 @@ test('email is not verified with invalid user id', function () {
         'verification.verify',
         now()->addMinutes(60),
         ['id' => 123, 'hash' => sha1($user->email)],
+        absolute: false,
     );
 
     $this->actingAs($user)->get($verificationUrl);
@@ -99,6 +102,7 @@ test('already verified user visiting verification link is redirected without fir
         'verification.verify',
         now()->addMinutes(60),
         ['id' => $user->id, 'hash' => sha1($user->email)],
+        absolute: false,
     );
 
     $this->actingAs($user)->get($verificationUrl)

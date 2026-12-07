@@ -2,6 +2,12 @@
 
 use App\Models\Tenant;
 use App\Models\User;
+use App\Tenancy\TenantContext;
+use Illuminate\Auth\Events\Verified;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\URL;
 
 function userApprovalContext(): array
 {
@@ -73,6 +79,44 @@ test('approving a student request provisions an admission profile so the student
     ]);
 });
 
+test('verified student can sign in to the student portal after admin approval', function () {
+    Notification::fake();
+    $tenant = Tenant::create(['name' => 'Dar-e-Arqam']);
+    $admin = User::factory()->create();
+    $tenant->users()->attach($admin->id, ['role' => Tenant::ROLE_OWNER]);
+    $student = User::factory()->unverified()->create([
+        'registration_status' => 'pending',
+        'registration_role' => Tenant::ROLE_STUDENT,
+        'registration_tenant_id' => $tenant->id,
+    ]);
+
+    Event::fake([Verified::class]);
+    $verificationUrl = URL::temporarySignedRoute(
+        'verification.verify',
+        now()->addMinutes(60),
+        ['id' => $student->id, 'hash' => sha1($student->email)],
+        absolute: false,
+    );
+
+    $this->get($verificationUrl)
+        ->assertRedirect(route('registration.success', absolute: false));
+    expect($student->fresh()->hasVerifiedEmail())->toBeTrue();
+    Event::assertDispatched(Verified::class);
+
+    $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])
+        ->patch(route('admin.user-approvals.update', $student), ['action' => 'approve'])
+        ->assertRedirect(route('admin.users.index', absolute: false));
+
+    $this->post(route('logout'))->assertRedirect(route('home'));
+    app(TenantContext::class)->initialize(new Collection, null);
+    $this->post(route('login.store'), ['email' => $student->email, 'password' => 'password'])
+        ->assertRedirect(route('dashboard', absolute: false));
+    $this->get(route('dashboard'))->assertRedirect(route('student.dashboard', absolute: false));
+    $this->get(route('student.dashboard'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->component('student/pending-admission'));
+});
+
 test('rejecting a registration requires a reason and records the actor', function () {
     [$tenant, $admin, $user] = userApprovalContext();
     $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])
@@ -93,4 +137,3 @@ test('non administrators cannot view or change tenant registrations', function (
     $this->actingAs($ordinary)->withSession(['current_tenant_id' => $tenant->id])
         ->get(route('admin.user-approvals.index'))->assertForbidden();
 });
-
