@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\Tenant;
 use App\Support\LocaleManager;
+use App\Support\NavigationPermissions;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -51,6 +52,7 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user()?->makeVisible('phone'),
                 'is_platform_admin' => (bool) $request->user()?->isPlatformAdmin(),
+                'can' => app(NavigationPermissions::class)->for($request->user()),
             ],
             'flash' => [
                 'contact_success' => $request->session()->get('contact_success'),

@@ -1,42 +1,14 @@
 import { Link, usePage } from '@inertiajs/react';
+import { useEffect, useMemo, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import {
-    BarChart3,
-    Bell,
-    BookOpen,
-    CalendarCheck,
-    CalendarDays,
-    CheckSquare,
-    ClipboardCheck,
-    FileQuestion,
-    FileText,
-    GraduationCap,
-    Home,
-    LayoutDashboard,
-    Library,
-    MessageCircle,
-    Moon,
-    Settings,
-    UserRound,
-    Users,
-    Wallet,
-} from 'lucide-react';
-import { index as teacherSubjectsIndex } from '@/routes/teacher/subjects';
-import {
-    attendance as studentAttendance,
-    courses as studentCourses,
-    dashboard as studentDashboard,
-    fees as studentFees,
-    homework as studentHomework,
-    notices as studentNotices,
-    results as studentResults,
-    profile as studentProfile,
-    timetable as studentTimetable,
-} from '@/routes/student';
-import { edit as adminSettings } from '@/routes/admin/settings';
-import { index as adminUsers } from '@/routes/admin/users';
-import { useCurrentUrl } from '@/hooks/use-current-url';
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from '@/components/ui/collapsible';
 import { useAppLocale } from '@/hooks/use-app-locale';
-import { useI18n, type TranslationKey } from '@/lib/i18n';
+import { buildNavigation, homeHref, isNavItemActive } from '@/lib/navigation';
+import { useI18n } from '@/lib/i18n';
 import { NavUser } from '@/components/nav-user';
 import {
     Sidebar,
@@ -48,6 +20,7 @@ import {
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem,
+    useSidebar,
 } from '@/components/ui/sidebar';
 import { useI18n } from '@/lib/i18n';
 import { buildNavigation, homeHref, isNavItemActive } from '@/lib/navigation';
@@ -68,133 +41,25 @@ export function AppSidebar() {
     const page = usePage();
     const { t } = useI18n();
     const { direction } = useAppLocale();
-    const { tenancy } = page.props;
-    const { isCurrentUrl } = useCurrentUrl();
-    const isAdmin =
-        tenancy.current &&
-        ['owner', 'admin', 'branch_admin'].includes(tenancy.current.role);
-    const isAccountant = tenancy.current?.role === 'accountant';
-    const isStudent = tenancy.current?.role === 'student';
-    const isStaff =
-        tenancy.current && ['staff', 'member'].includes(tenancy.current.role);
+    const { auth, tenancy } = page.props;
+    const { isMobile, setOpenMobile } = useSidebar();
+    const groups = useMemo(() => buildNavigation(auth.can), [auth.can]);
+    const [openGroups, setOpenGroups] = useState<string[]>([]);
+    const activeGroupKeys = useMemo(
+        () =>
+            groups
+                .filter((group) =>
+                    group.items.some((item) => isNavItemActive(item, page.url)),
+                )
+                .map((group) => group.key),
+        [groups, page.url],
+    );
 
-    const adminNavItems: NavItem[] = [
-        { title: 'Dashboard', href: '/admin/dashboard', icon: Home },
-        { title: 'Admission', href: '/admin/admission', icon: ClipboardCheck },
-        { title: 'Students', href: '/admin/students', icon: GraduationCap },
-        { title: 'Classes', href: '/admin/classes', icon: BookOpen },
-        { title: 'Teachers', href: '/admin/staff', icon: Users },
-        { title: 'Users', href: adminUsers.url(), icon: Users },
-        { title: 'Attendance', href: '/admin/attendance', icon: CalendarCheck },
-        { title: 'Fees', href: '/admin/fees', icon: Wallet },
-        { title: 'Notices', href: '/admin/notices', icon: Bell },
-        { title: 'Exams', href: '/admin/dashboard#exams', icon: FileText },
-        { title: 'Reports', href: '/admin/dashboard#reports', icon: BarChart3 },
-        { title: 'Settings', href: adminSettings.url(), icon: Settings },
-    ];
-
-    const studentNavItems: NavItem[] = [
-        {
-            title: 'Dashboard',
-            href: studentDashboard.url(),
-            icon: LayoutDashboard,
-        },
-        { title: 'My courses', href: studentCourses.url(), icon: BookOpen },
-        {
-            title: 'Timetable',
-            href: studentTimetable.url(),
-            icon: CalendarDays,
-        },
-        {
-            title: 'Attendance',
-            href: studentAttendance.url(),
-            icon: CalendarCheck,
-        },
-        { title: 'Homework', href: studentHomework.url(), icon: CheckSquare },
-        { title: 'Results', href: studentResults.url(), icon: GraduationCap },
-        { title: 'Fees', href: studentFees.url(), icon: Wallet },
-        { title: 'Notices', href: studentNotices.url(), icon: Bell },
-        { title: 'Profile', href: studentProfile.url(), icon: UserRound },
-    ];
-
-    const accountantNavItems: NavItem[] = [
-        { title: 'Students', href: '/admin/students', icon: GraduationCap },
-        { title: 'Fees', href: '/admin/fees', icon: Wallet },
-    ];
-
-    const staffNavItems: NavItem[] = [
-        { title: 'Dashboard', href: '/staff/dashboard', icon: LayoutDashboard },
-        { title: 'Users', href: adminUsers.url(), icon: Users },
-        { title: 'My classes', href: '#classes', icon: BookOpen },
-        { title: 'Subjects', href: teacherSubjectsIndex.url(), icon: Library },
-        { title: 'Timetable', href: '#timetable', icon: CalendarDays },
-        { title: 'Class diary', href: '#class-diary', icon: ClipboardCheck },
-        {
-            title: 'Leave requests',
-            href: '#leave-requests',
-            icon: FileQuestion,
-        },
-        { title: 'Messages', href: '#messages', icon: MessageCircle },
-        { title: 'Hifz log', href: '#hifz-log', icon: Moon },
-        { title: 'Library', href: '#library', icon: Library },
-        { title: 'Announcements', href: '#announcements', icon: Bell },
-        { title: 'Profile', href: '/settings/profile', icon: UserRound },
-    ];
-
-    const workspaceItems = isAdmin
-        ? adminNavItems
-        : isAccountant
-          ? accountantNavItems
-          : isStudent
-            ? studentNavItems
-            : staffNavItems;
-    const navigationTranslations: Partial<Record<string, TranslationKey>> = {
-        Admission: 'nav.admission',
-        Attendance: 'nav.attendance',
-        Classes: 'nav.classes',
-        Dashboard: 'nav.dashboard',
-        Exams: 'nav.exams',
-        Fees: 'nav.fees',
-        Homework: 'nav.homework',
-        'My classes': 'nav.myClasses',
-        'My courses': 'nav.courses',
-        Notices: 'nav.notices',
-        Profile: 'nav.profile',
-        Reports: 'nav.reports',
-        Settings: 'nav.settings',
-        Students: 'nav.students',
-        Subjects: 'nav.subjects',
-        Teachers: 'nav.teachers',
-        Timetable: 'nav.timetable',
-        Users: 'nav.users',
-    };
-    const translateNavigation = (label: string) => {
-        const key = navigationTranslations[label];
-
-        return key ? t(key) : label;
-    };
-
-    const isActive = (href: NavItem['href']) => {
-        if (typeof href === 'string') {
-            if (href === '/admin/dashboard') {
-                return (
-                    page.url === '/admin/dashboard' ||
-                    page.url === '/admin' ||
-                    page.url === '/dashboard'
-                );
-            }
-            if (href === '/admin/dashboard#exams') {
-                return page.url.split('?')[0].endsWith('#exams');
-            }
-            if (href === '/admin/classes') {
-                return ['/admin/classes', '/admin/academic-sessions', '/admin/sections', '/admin/subjects'].includes(page.url.split('?')[0]);
-            }
-            if (href.startsWith('#')) {
-                return page.url.split('#')[1]?.split('?')[0] === href.slice(1);
-            }
-        }
-        return isCurrentUrl(href);
-    };
+    useEffect(() => {
+        setOpenGroups((current) =>
+            Array.from(new Set([...current, ...activeGroupKeys])),
+        );
+    }, [activeGroupKeys]);
 
     return (
         <Sidebar
@@ -215,7 +80,7 @@ export function AppSidebar() {
                             src={
                                 tenancy.current?.logo_url ?? '/madrasa-logo.png'
                             }
-                            alt={`${tenancy.current?.name ?? 'Madrasa'} logo`}
+                            alt={`${tenancy.current?.name ?? t('brand.name')} logo`}
                             className="size-10 rounded-full object-contain"
                             onError={(e) => {
                                 /* fallback: mosque+book SVG */

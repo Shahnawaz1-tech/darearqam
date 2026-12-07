@@ -34,6 +34,7 @@ class NavigationPermissions
 
         return [
             'admin.dashboard' => $isAdminRole,
+            'admission.manage' => $isAdminRole,
             'students.view' => in_array($role, self::FINANCE_ROLES, true),
             'classes.view' => $isAdminRole && Gate::forUser($user)->allows('viewAny', MadrasaClass::class),
             'staff.view' => $isAdminRole && Gate::forUser($user)->allows('viewAny', User::class),

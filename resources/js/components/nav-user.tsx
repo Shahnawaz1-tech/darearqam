@@ -13,11 +13,13 @@ import {
 } from '@/components/ui/sidebar';
 import { UserInfo } from '@/components/user-info';
 import { UserMenuContent } from '@/components/user-menu-content';
+import { useAppLocale } from '@/hooks/use-app-locale';
 import { useIsMobile } from '@/hooks/use-mobile';
 
 export function NavUser() {
     const { auth } = usePage().props;
     const { state } = useSidebar();
+    const { direction } = useAppLocale();
     const isMobile = useIsMobile();
 
     if (!auth.user) {
@@ -41,7 +43,7 @@ export function NavUser() {
                                 inSidebar
                                 collapsed={state === 'collapsed'}
                             />
-                            <ChevronsUpDown className="ml-auto size-4 shrink-0 text-sidebar-foreground/65 group-data-[collapsible=icon]:hidden" />
+                            <ChevronsUpDown className="ms-auto size-4 shrink-0 text-sidebar-foreground/65 group-data-[collapsible=icon]:hidden" />
                         </SidebarMenuButton>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent
@@ -51,7 +53,9 @@ export function NavUser() {
                             isMobile
                                 ? 'top'
                                 : state === 'collapsed'
-                                  ? 'left'
+                                  ? direction === 'rtl'
+                                      ? 'left'
+                                      : 'right'
                                   : 'top'
                         }
                         sideOffset={8}

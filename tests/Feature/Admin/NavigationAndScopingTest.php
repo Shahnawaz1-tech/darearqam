@@ -4,8 +4,10 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Support\NavigationPermissions;
 use App\Tenancy\TenantContext;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia as Assert;
 
 /**
  * Covers the audit fixes: capability-driven navigation, staff search scoping,
@@ -29,6 +31,7 @@ test('navigation capabilities follow the tenant role', function () {
     $can = app(NavigationPermissions::class)->for($owner);
 
     expect($can['admin.dashboard'])->toBeTrue()
+        ->and($can['admission.manage'])->toBeTrue()
         ->and($can['fees.view'])->toBeTrue()
         ->and($can['users.manage'])->toBeTrue()
         ->and($can['search.use'])->toBeTrue()
@@ -38,6 +41,7 @@ test('navigation capabilities follow the tenant role', function () {
     $can = app(NavigationPermissions::class)->for($accountant);
 
     expect($can['fees.view'])->toBeTrue()
+        ->and($can['admission.manage'])->toBeFalse()
         ->and($can['students.view'])->toBeTrue()
         ->and($can['admin.dashboard'])->toBeFalse()
         ->and($can['search.use'])->toBeFalse()
@@ -55,6 +59,20 @@ test('navigation capabilities follow the tenant role', function () {
 
 test('navigation capabilities are empty for guests', function () {
     expect(app(NavigationPermissions::class)->for(null))->toBe([]);
+});
+
+test('navigation capabilities are shared with Inertia pages', function () {
+    [$owner, $tenant] = tenantWith(Tenant::ROLE_OWNER);
+
+    $this->actingAs($owner)
+        ->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.users.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('auth.can', fn (Collection $can) => $can->get('admin.dashboard') === true
+                && $can->get('admission.manage') === true
+                && $can->get('students.view') === true
+                && $can->get('student.portal') === false));
 });
 
 test('staff search never returns students or parents of the tenant', function () {
