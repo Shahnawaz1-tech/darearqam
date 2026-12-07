@@ -122,14 +122,15 @@ test('accountants cannot reach admin search or notifications', function () {
         ->assertForbidden();
 });
 
-test('the lang cookie switches server messages to Urdu', function () {
-    $this->withUnencryptedCookie('lang', 'ur')
+// Guest language comes from the session (LocaleManager); signed-in users use their saved preference.
+test('the guest session locale switches server messages to Urdu', function () {
+    $this->withSession(['locale' => 'ur'])
         ->post(route('login.store'), ['email' => '', 'password' => ''])
         ->assertSessionHasErrors(['email' => 'ای میل درکار ہے۔']);
 });
 
-test('unsupported lang cookie values are ignored', function () {
-    $this->withUnencryptedCookie('lang', 'xx')
+test('unsupported session locale values are ignored', function () {
+    $this->withSession(['locale' => 'xx'])
         ->post(route('login.store'), ['email' => '', 'password' => ''])
         ->assertSessionHasErrors(['email' => 'The email field is required.']);
 });

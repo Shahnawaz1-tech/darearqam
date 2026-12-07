@@ -29,7 +29,7 @@ class GlobalSearchController extends Controller
                 'title'       => 'Enroll New Student',
                 'subtitle'    => 'Add a new student admission record',
                 'category'    => 'actions',
-                'url'         => '/admin/students?action=create',
+                'url'         => '/admin/admission',
                 'badge'       => 'Action',
                 'icon'        => 'UserPlus',
             ],

@@ -301,7 +301,7 @@ export default function AdminDashboard({
                         {/* Add Student CTA */}
                         <div className="shrink-0 flex flex-col items-center gap-1 ml-4">
                             <Link
-                                href="/admin/students?action=create"
+                                href="/admin/admission"
                                 className="inline-flex items-center gap-2 rounded-xl bg-[#F4B400] px-5 py-3 text-sm font-black text-slate-900 shadow-lg shadow-amber-400/40 transition-all hover:bg-amber-400 hover:-translate-y-0.5"
                             >
                                 <Plus className="size-4 stroke-[2.5]" />
@@ -849,7 +849,7 @@ export default function AdminDashboard({
 
                         {/* Enroll CTA */}
                         <Link
-                            href="/admin/students?action=create"
+                            href="/admin/admission"
                             className="flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-iris to-indigo-600 py-3.5 text-sm font-bold text-white shadow-md shadow-indigo-500/20 transition-all hover:-translate-y-0.5 hover:shadow-indigo-500/30"
                         >
                             <UserPlus className="size-4.5" />
