@@ -21,16 +21,37 @@ import {
 import { UserMenuContent } from '@/components/user-menu-content';
 import type { AppLayoutProps } from '@/types';
 
-function formatHeaderDateTime(date: Date, locale: string): string {
-    return new Intl.DateTimeFormat(locale === 'ur' ? 'ur-PK' : 'en-US', {
-        weekday: 'short',
-        month: 'short',
-        day: '2-digit',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        numberingSystem: 'latn',
-    }).format(date);
+const pageTitles: [string, string][] = [
+    ['/admin/dashboard', 'Overview'],
+    ['/admin/admission', 'Admission'],
+    ['/admin/students', 'Students'],
+    ['/admin/sections', 'Sections'],
+    ['/admin/classes', 'Classes'],
+    ['/admin/staff', 'Teachers'],
+    ['/admin/users', 'Users'],
+    ['/admin/user-approvals', 'User approvals'],
+    ['/admin/attendance', 'Attendance'],
+    ['/admin/fees', 'Fees'],
+    ['/admin/notices', 'Notices'],
+    ['/student/courses', 'My Courses'],
+    ['/student/timetable', 'Timetable'],
+    ['/student/attendance', 'Attendance'],
+    ['/student/homework', 'Homework'],
+    ['/student/results', 'Results'],
+    ['/student/fees', 'Fees'],
+    ['/student/notices', 'Notices'],
+    ['/student/dashboard', 'Student Dashboard'],
+    ['/student/profile', 'Student Profile'],
+    ['/staff/dashboard', 'Staff Dashboard'],
+];
+
+function formatHeaderDateTime(date: Date): string {
+    const dayName = date.toLocaleDateString('en-US', { weekday: 'short' });
+    const monthName = date.toLocaleDateString('en-US', { month: 'short' });
+    const dayNum = date.toLocaleDateString('en-US', { day: '2-digit' });
+    const year = date.getFullYear();
+    const timeStr = date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+    return `${dayName}, ${monthName} ${dayNum}, ${year} | ${timeStr}`;
 }
 
 export default function AppSidebarLayout({ children }: AppLayoutProps) {

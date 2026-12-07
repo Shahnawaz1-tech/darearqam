@@ -14,6 +14,12 @@ test('registration screen offers available schools', function () {
         ->assertInertia(fn (Assert $page) => $page->component('auth/register')->has('tenants', 1));
 });
 
+test('registration success screen is available to guests', function () {
+    $this->get(route('registration.success'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('auth/registration-success'));
+});
+
 test('public registration creates a pending account without authenticating or assigning membership', function () {
     Notification::fake();
     $tenant = Tenant::create(['name' => 'Dar-e-Arqam']);

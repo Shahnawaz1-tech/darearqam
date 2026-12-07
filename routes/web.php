@@ -19,6 +19,9 @@ use App\Http\Controllers\Admin\StudentEnrollmentController;
 use App\Http\Controllers\Admin\StudentProfileController;
 use App\Http\Controllers\Admin\StudentSectionController;
 use App\Http\Controllers\Admin\SubjectController;
+use App\Http\Controllers\Admin\UserApprovalController;
+use App\Http\Controllers\Admin\UserManagementController;
+use App\Http\Controllers\Auth\RegistrationSuccessController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LocaleController;
@@ -40,6 +43,7 @@ use App\Http\Middleware\RequireTenantRole;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', WelcomeController::class)->name('home');
+Route::get('registration/success', RegistrationSuccessController::class)->name('registration.success');
 
 // Public form endpoints — no auth required
 Route::post('contact', ContactController::class)->middleware('throttle:10,1')->name('contact.send');
@@ -150,6 +154,17 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::post('admin/notices', [NoticeController::class, 'store'])->name('admin.notices.store');
         Route::patch('admin/notices/{notice}', [NoticeController::class, 'update'])->name('admin.notices.update');
         Route::delete('admin/notices/{notice}', [NoticeController::class, 'destroy'])->name('admin.notices.destroy');
+    });
+
+    Route::middleware(RequireTenantRole::class.':owner,admin,branch_admin,staff,member')->group(function (): void {
+        Route::get('admin/users', [UserManagementController::class, 'index'])->name('admin.users.index');
+        Route::post('admin/users', [UserManagementController::class, 'store'])->name('admin.users.store');
+        Route::patch('admin/users/{user}', [UserManagementController::class, 'update'])->name('admin.users.update');
+        Route::delete('admin/users/{user}', [UserManagementController::class, 'destroy'])->name('admin.users.destroy');
+
+        Route::get('admin/user-approvals', [UserApprovalController::class, 'index'])->name('admin.user-approvals.index');
+        Route::get('admin/user-approvals/{user}', [UserApprovalController::class, 'show'])->name('admin.user-approvals.show');
+        Route::patch('admin/user-approvals/{user}', [UserApprovalController::class, 'update'])->name('admin.user-approvals.update');
     });
 
     // Student reads are shared with accountants; their write routes remain in
