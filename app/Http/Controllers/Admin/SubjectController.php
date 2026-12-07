@@ -35,8 +35,16 @@ class SubjectController extends Controller
         ]);
 
         $classes = MadrasaClass::query()
+            ->with('academicSession:id,name')
             ->orderBy('name')
-            ->get(['id', 'name', 'type', 'is_active']);
+            ->get(['id', 'name', 'type', 'is_active', 'academic_session_id', 'session'])
+            ->map(fn (MadrasaClass $class) => [
+                'id' => $class->id,
+                'name' => $class->name,
+                'type' => $class->type,
+                'session' => $class->academicSession?->name ?? $class->session,
+                'is_active' => $class->is_active,
+            ]);
 
         $staffUsers = DB::table('tenant_user')
             ->join('users', 'users.id', '=', 'tenant_user.user_id')
@@ -47,7 +55,8 @@ class SubjectController extends Controller
 
         $subjects = Subject::query()
             ->with([
-                'class:id,name,type',
+                'class:id,name,type,academic_session_id,session',
+                'class.academicSession:id,name',
                 'teacher' => fn ($query) => $query->whereHas(
                     'tenants',
                     fn ($tenantQuery) => $tenantQuery->where('tenants.id', $tenantId),
@@ -75,6 +84,7 @@ class SubjectController extends Controller
                     'class_id' => $subject->class_id,
                     'class_name' => $subject->class->name,
                     'class_type' => $subject->class->type,
+                    'class_session' => $subject->class->academicSession?->name ?? $subject->class->session,
                     'teacher_id' => $subject->teacher_id,
                     'teacher_name' => $teacher instanceof User ? $teacher->name : '—',
                     'is_active' => $subject->is_active,

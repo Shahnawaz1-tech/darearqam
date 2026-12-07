@@ -30,6 +30,7 @@ type Subject = {
     class_id: number;
     class_name: string;
     class_type: string;
+    class_session: string | null;
     teacher_id: number | null;
     teacher_name: string;
     is_active: boolean;
@@ -50,6 +51,7 @@ type ClassOption = {
     id: number;
     name: string;
     type: string;
+    session: string | null;
     is_active: boolean;
 };
 type StaffOption = { id: number; name: string };
@@ -253,7 +255,9 @@ export default function SubjectsPage({
                                 <option value="">All Darja/Classes</option>
                                 {classes.map((item) => (
                                     <option key={item.id} value={item.id}>
-                                        {item.name}
+                                        {item.session
+                                            ? `${item.name} — ${item.session}`
+                                            : item.name}
                                     </option>
                                 ))}
                             </select>
@@ -316,6 +320,11 @@ export default function SubjectsPage({
                                                 <p className="font-medium">
                                                     {subject.class_name}
                                                 </p>
+                                                {subject.class_session && (
+                                                    <p className="mt-0.5 text-xs text-muted-foreground">
+                                                        {subject.class_session}
+                                                    </p>
+                                                )}
                                                 <p className="mt-0.5 text-xs text-muted-foreground">
                                                     {subject.class_type}
                                                 </p>
@@ -485,7 +494,9 @@ export default function SubjectsPage({
                                 <option value="">Select a Darja/Class</option>
                                 {classes.map((item) => (
                                     <option key={item.id} value={item.id}>
-                                        {item.name}
+                                        {item.session
+                                            ? `${item.name} — ${item.session}`
+                                            : item.name}
                                         {item.is_active ? '' : ' (Inactive)'}
                                     </option>
                                 ))}

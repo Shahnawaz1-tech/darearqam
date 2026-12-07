@@ -11,6 +11,7 @@ use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -28,7 +29,7 @@ class StudentSectionController extends Controller
 
         return Inertia::render('admin/sections', [
             'sections' => StudentSection::query()
-                ->with('class:id,name')
+                ->with('class:id,name,academic_session_id,session', 'class.academicSession:id,name')
                 ->withCount('students')
                 ->when($branchId !== null, fn ($query) => $query->where(fn ($scope) => $scope->whereNull('branch_id')->orWhere('branch_id', $branchId)))
                 ->orderBy('class_id')->orderBy('name')->get()
@@ -37,11 +38,20 @@ class StudentSectionController extends Controller
                     'name' => $section->name,
                     'class_id' => $section->class_id,
                     'class_name' => $section->class?->name,
+                    'class_session' => $section->class?->academicSession?->name ?? $section->class?->session,
                     'branch_id' => $section->branch_id,
                     'is_active' => $section->is_active,
                     'students_count' => $section->students_count,
                 ]),
-            'classes' => MadrasaClass::query()->orderBy('name')->get(['id', 'name']),
+            'classes' => MadrasaClass::query()
+                ->with('academicSession:id,name')
+                ->orderBy('name')
+                ->get(['id', 'name', 'academic_session_id', 'session'])
+                ->map(fn (MadrasaClass $class) => [
+                    'id' => $class->id,
+                    'name' => $class->name,
+                    'session' => $class->academicSession?->name ?? $class->session,
+                ]),
             'branches' => Branch::query()->orderBy('name')->get(['id', 'name']),
             'canManage' => Gate::allows('create', MadrasaClass::class),
         ]);
@@ -78,7 +88,7 @@ class StudentSectionController extends Controller
         $tenantId = app(TenantContext::class)->current()?->id;
         abort_unless($tenantId !== null, 403);
 
-        return $request->validate([
+        $validator = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:60', Rule::unique('student_sections', 'name')
                 ->where('tenant_id', $tenantId)
                 ->where('class_id', $request->input('class_id'))
@@ -87,5 +97,22 @@ class StudentSectionController extends Controller
             'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('tenant_id', $tenantId)],
             'is_active' => ['boolean'],
         ]);
+        if ($section !== null) {
+            $validator->after(function ($validator) use ($request, $section): void {
+                if ($validator->errors()->has('class_id')) {
+                    return;
+                }
+
+                if ((int) $request->input('class_id') !== $section->class_id
+                    && ($section->students()->exists() || $section->enrollments()->exists())) {
+                    $validator->errors()->add(
+                        'class_id',
+                        'A section cannot be moved to another class after students or enrollment history are assigned.',
+                    );
+                }
+            });
+        }
+
+        return $validator->validate();
     }
 }

@@ -44,13 +44,23 @@ interface ClassItem {
     name: string;
     type: string;
     session: string;
+    academic_session_id: number | null;
     is_active: boolean;
     /** Number of *active* students enrolled (see ClassController@index). */
     student_count: number;
 }
 
+interface AcademicSessionOption {
+    id: number;
+    name: string;
+    code: string;
+    is_current: boolean;
+    is_active: boolean;
+}
+
 interface Props {
     classes: ClassItem[];
+    academicSessions: AcademicSessionOption[];
 }
 
 type StatusFilter = 'all' | 'active' | 'inactive';
@@ -134,16 +144,20 @@ function typeStyle(type: string) {
 interface ClassFormData {
     name: string;
     type: ClassType;
-    session: string;
+    academic_session_id: string;
     is_active: boolean;
 }
 
 type ClassFormErrors = Partial<Record<keyof ClassFormData, string>>;
 
-const emptyForm = (): ClassFormData => ({
+const emptyForm = (sessions: AcademicSessionOption[]): ClassFormData => ({
     name: '',
     type: 'hifz',
-    session: String(new Date().getFullYear()),
+    academic_session_id: String(
+        sessions.find((session) => session.is_current && session.is_active)?.id ??
+            sessions.find((session) => session.is_active)?.id ??
+            '',
+    ),
     is_active: true,
 });
 
@@ -194,13 +208,17 @@ function StatTile({
 function ClassFormDialog({
     open,
     editing,
+    academicSessions,
     onClose,
 }: {
     open: boolean;
     editing: ClassItem | null;
+    academicSessions: AcademicSessionOption[];
     onClose: () => void;
 }) {
-    const [data, setData] = useState<ClassFormData>(emptyForm);
+    const [data, setData] = useState<ClassFormData>(() =>
+        emptyForm(academicSessions),
+    );
     const [errors, setErrors] = useState<ClassFormErrors>({});
     const [submitting, setSubmitting] = useState(false);
     const [syncedFor, setSyncedFor] = useState<string | null>(null);
@@ -215,10 +233,10 @@ function ClassFormDialog({
                     ? {
                           name: editing.name,
                           type: editing.type as ClassType,
-                          session: editing.session,
+                          academic_session_id: String(editing.academic_session_id ?? ''),
                           is_active: editing.is_active,
                       }
-                    : emptyForm(),
+                    : emptyForm(academicSessions),
             );
             setErrors({});
         }
@@ -232,7 +250,7 @@ function ClassFormDialog({
     function submit(e: React.FormEvent) {
         e.preventDefault();
         setSubmitting(true);
-        const payload = data as unknown as Record<string, string | boolean>;
+        const payload: Record<string, string | boolean> = { ...data };
         const options = {
             preserveScroll: true,
             onSuccess: () => {
@@ -341,15 +359,38 @@ function ClassFormDialog({
                                 Session{' '}
                                 <span className="text-danger-ink">*</span>
                             </label>
-                            <Input
+                            <select
                                 id="class-session"
-                                value={data.session}
-                                onChange={(e) => set('session', e.target.value)}
-                                placeholder="e.g. 2026"
-                                aria-invalid={!!errors.session}
-                            />
+                                required
+                                value={data.academic_session_id}
+                                onChange={(e) =>
+                                    set('academic_session_id', e.target.value)
+                                }
+                                className={selectClass}
+                                aria-invalid={!!errors.academic_session_id}
+                            >
+                                <option value="">
+                                    Select an academic session
+                                </option>
+                                {academicSessions
+                                    .filter(
+                                        (session) =>
+                                            session.is_active ||
+                                            session.id ===
+                                                editing?.academic_session_id,
+                                    )
+                                    .map((session) => (
+                                        <option
+                                            key={session.id}
+                                            value={session.id}
+                                        >
+                                            {session.name} ({session.code})
+                                            {session.is_active ? '' : ' (Inactive)'}
+                                        </option>
+                                    ))}
+                            </select>
                             <InputError
-                                message={errors.session}
+                                message={errors.academic_session_id}
                                 className="mt-1"
                             />
                         </div>
@@ -650,7 +691,7 @@ function ClassCard({
 
 // ─── Page ────────────────────────────────────────────────────────────────────
 
-export default function ClassesPage({ classes }: Props) {
+export default function ClassesPage({ classes, academicSessions }: Props) {
     const [formOpen, setFormOpen] = useState(false);
     const [editing, setEditing] = useState<ClassItem | null>(null);
     const [deleting, setDeleting] = useState<ClassItem | null>(null);
@@ -736,12 +777,20 @@ export default function ClassesPage({ classes }: Props) {
                         </div>
                         <Button
                             onClick={openCreate}
+                            disabled={!academicSessions.some(
+                                (session) => session.is_active,
+                            )}
                             className="bg-brand text-white shadow-sm hover:bg-brand-hover"
                         >
                             <PlusCircle className="size-4" aria-hidden="true" />
                             Add Class
                         </Button>
                     </div>
+                    {!academicSessions.some((session) => session.is_active) && (
+                        <p className="text-sm text-warning-ink">
+                            Create an active academic session before adding a class.
+                        </p>
+                    )}
 
                     {/* ── Summary ── */}
                     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -868,6 +917,9 @@ export default function ClassesPage({ classes }: Props) {
                             </p>
                             <Button
                                 onClick={openCreate}
+                                disabled={!academicSessions.some(
+                                    (session) => session.is_active,
+                                )}
                                 className="bg-brand text-white hover:bg-brand-hover"
                             >
                                 <PlusCircle
@@ -939,6 +991,7 @@ export default function ClassesPage({ classes }: Props) {
             <ClassFormDialog
                 open={formOpen}
                 editing={editing}
+                academicSessions={academicSessions}
                 onClose={() => setFormOpen(false)}
             />
             <DeleteClassDialog

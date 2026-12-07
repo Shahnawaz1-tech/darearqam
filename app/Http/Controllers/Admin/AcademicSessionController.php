@@ -4,12 +4,14 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AcademicSession;
+use App\Models\Student;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -43,6 +45,7 @@ class AcademicSessionController extends Controller
             'is_active' => ['required', 'boolean'],
             'is_current' => ['required', 'boolean'],
         ]);
+        $this->ensureCurrentSessionIsActive($validated);
 
         DB::transaction(function () use ($validated): void {
             if ($validated['is_current']) {
@@ -67,6 +70,7 @@ class AcademicSessionController extends Controller
             'is_active' => ['required', 'boolean'],
             'is_current' => ['required', 'boolean'],
         ]);
+        $this->ensureCurrentSessionIsActive($validated);
 
         DB::transaction(function () use ($session, $validated): void {
             if ($validated['is_current']) {
@@ -82,9 +86,12 @@ class AcademicSessionController extends Controller
     {
         Gate::authorize('delete', $session);
         abort_if(
-            $session->classes()->exists() || $session->enrollments()->exists(),
+            $session->classes()->exists()
+                || $session->enrollments()->exists()
+                || Student::query()->where('academic_session_id', $session->id)->exists()
+                || DB::table('class_academic_session')->where('academic_session_id', $session->id)->exists(),
             422,
-            'This academic session cannot be deleted because it has classes or enrollment history.',
+            'This academic session cannot be deleted because students, classes, or enrollment history are assigned to it.',
         );
         $session->delete();
 
@@ -100,5 +107,15 @@ class AcademicSessionController extends Controller
             ->orderByDesc('starts_at')
             ->get(['id', 'name', 'code', 'is_current'])
             ->toArray();
+    }
+
+    /** @param array<string, mixed> $validated */
+    private function ensureCurrentSessionIsActive(array $validated): void
+    {
+        if ($validated['is_current'] && ! $validated['is_active']) {
+            throw ValidationException::withMessages([
+                'is_current' => 'The current academic session must be active.',
+            ]);
+        }
     }
 }

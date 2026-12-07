@@ -7,13 +7,13 @@ use App\Models\AcademicSession;
 use App\Models\MadrasaClass;
 use App\Models\Subject;
 use App\Models\Tenant;
-use App\Models\User;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -23,35 +23,45 @@ class ClassController extends Controller
     {
         Gate::authorize('viewAny', MadrasaClass::class);
         $tenantId = app(TenantContext::class)->current()?->getKey();
+        $academicSessions = AcademicSession::query()
+            ->orderByDesc('is_current')
+            ->orderByDesc('starts_at')
+            ->get(['id', 'name', 'code', 'is_current', 'is_active']);
 
-        $classes = MadrasaClass::withCount([
+        $classes = MadrasaClass::with('academicSession')->withCount([
             'enrollments as students_count' => fn ($query) => $query
                 ->active()
                 ->whereHas('student', fn ($studentQuery) => $studentQuery->active()),
         ])
             ->latest()
             ->get()
-            ->map(fn (MadrasaClass $c) => [
-                'id' => $c->id,
-                'name' => $c->name,
-                'type' => $c->type,
-                'session' => $c->session,
-                'academic_session_id' => $c->academic_session_id,
-                'subject_ids' => $c->assignedSubjects()->pluck('subjects.id')->map(fn ($id) => (int) $id)->values(),
-                'teacher_ids' => DB::table('teacher_class')
-                    ->where('tenant_id', $tenantId)
-                    ->where('class_id', $c->id)
-                    ->distinct()
-                    ->pluck('user_id')
-                    ->map(fn ($id) => (int) $id)
-                    ->values(),
-                'is_active' => $c->is_active,
-                'student_count' => $c->students_count,
-            ]);
+            ->map(function (MadrasaClass $class) use ($tenantId, $academicSessions): array {
+                $academicSession = $class->academicSession
+                    ?? $academicSessions->first(fn (AcademicSession $session) => $session->code === $class->session)
+                    ?? $academicSessions->first(fn (AcademicSession $session) => $session->name === $class->session);
+
+                return [
+                    'id' => $class->id,
+                    'name' => $class->name,
+                    'type' => $class->type,
+                    'session' => $academicSession?->name ?? $class->session,
+                    'academic_session_id' => $academicSession?->id,
+                    'subject_ids' => $class->assignedSubjects()->pluck('subjects.id')->map(fn ($id) => (int) $id)->values(),
+                    'teacher_ids' => DB::table('teacher_class')
+                        ->where('tenant_id', $tenantId)
+                        ->where('class_id', $class->id)
+                        ->distinct()
+                        ->pluck('user_id')
+                        ->map(fn ($id) => (int) $id)
+                        ->values(),
+                    'is_active' => $class->is_active,
+                    'student_count' => $class->students_count,
+                ];
+            });
 
         return Inertia::render('admin/classes', [
             'classes' => $classes,
-            'academicSessions' => AcademicSession::active()->orderByDesc('is_current')->orderByDesc('starts_at')->get(['id', 'name', 'code', 'is_current']),
+            'academicSessions' => $academicSessions,
             'subjects' => Subject::active()->orderBy('name')->get(['id', 'name', 'code', 'class_id']),
             'staffUsers' => DB::table('tenant_user')
                 ->join('users', 'users.id', '=', 'tenant_user.user_id')
@@ -80,20 +90,20 @@ class ClassController extends Controller
                 ->where('tenant_id', $tenantId)
                 ->whereIn('role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER]))],
         ]);
-        $session = ($validated['academic_session_id'] ?? null)
-            ? AcademicSession::findOrFail($validated['academic_session_id'])->name
-            : ($validated['session'] ?? '');
-        abort_if($session === '', 422, 'An academic session is required.');
+        [$academicSessionId, $session] = $this->resolveAcademicSession(
+            $validated['academic_session_id'] ?? null,
+            $validated['session'] ?? null,
+        );
 
-        $class = null;
-        DB::transaction(function () use (&$class, $tenantId, $validated, $session): void {
+        DB::transaction(function () use ($tenantId, $validated, $academicSessionId, $session): void {
             $class = MadrasaClass::create([
                 'name' => $validated['name'],
                 'type' => $validated['type'],
                 'session' => $session,
-                'academic_session_id' => $validated['academic_session_id'] ?? null,
+                'academic_session_id' => $academicSessionId,
                 'is_active' => $validated['is_active'] ?? true,
             ]);
+            $this->syncAcademicSession($tenantId, $class, $academicSessionId);
             $this->syncAssignments($tenantId, $class, $validated);
         });
 
@@ -118,18 +128,28 @@ class ClassController extends Controller
                 ->where('tenant_id', $tenantId)
                 ->whereIn('role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER]))],
         ]);
-        $session = ($validated['academic_session_id'] ?? null)
-            ? AcademicSession::findOrFail($validated['academic_session_id'])->name
-            : ($validated['session'] ?? $class->session);
+        $currentSession = $class->academicSession ?? $this->findAcademicSessionByLabel($class->session);
+        [$academicSessionId, $session] = $this->resolveAcademicSession(
+            $validated['academic_session_id'] ?? $currentSession?->id,
+            $validated['session'] ?? $class->session,
+            $currentSession?->id,
+        );
 
-        DB::transaction(function () use ($tenantId, $class, $validated, $session): void {
+        if ($academicSessionId !== $currentSession?->id && ($class->students()->exists() || $class->enrollments()->exists())) {
+            throw ValidationException::withMessages([
+                'academic_session_id' => 'A class session cannot be changed after students or enrollment history are assigned.',
+            ]);
+        }
+
+        DB::transaction(function () use ($tenantId, $class, $validated, $academicSessionId, $session, $currentSession): void {
             $class->update([
                 'name' => $validated['name'],
                 'type' => $validated['type'],
                 'session' => $session,
-                'academic_session_id' => $validated['academic_session_id'] ?? null,
+                'academic_session_id' => $academicSessionId,
                 'is_active' => $validated['is_active'] ?? $class->is_active,
             ]);
+            $this->syncAcademicSession($tenantId, $class, $academicSessionId, $currentSession?->id);
             $this->syncAssignments($tenantId, $class, $validated);
         });
 
@@ -182,32 +202,106 @@ class ClassController extends Controller
             abort(403);
         }
 
-        $subjectIds = array_map('intval', $validated['subject_ids'] ?? []);
-        DB::table('class_subject')->where('tenant_id', $tenantId)->where('class_id', $class->id)->delete();
-        foreach (array_values(array_unique($subjectIds)) as $subjectId) {
-            DB::table('class_subject')->insert([
+        if (array_key_exists('subject_ids', $validated)) {
+            $subjectIds = array_map('intval', $validated['subject_ids']);
+            DB::table('class_subject')->where('tenant_id', $tenantId)->where('class_id', $class->id)->delete();
+            foreach (array_values(array_unique($subjectIds)) as $subjectId) {
+                DB::table('class_subject')->insert([
+                    'tenant_id' => $tenantId,
+                    'class_id' => $class->id,
+                    'subject_id' => $subjectId,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+        }
+
+        if (array_key_exists('teacher_ids', $validated)) {
+            DB::table('teacher_class')
+                ->where('tenant_id', $tenantId)
+                ->where('class_id', $class->id)
+                ->delete();
+
+            foreach (array_values(array_unique(array_map('intval', $validated['teacher_ids']))) as $teacherId) {
+                DB::table('teacher_class')->insert([
+                    'tenant_id' => $tenantId,
+                    'user_id' => $teacherId,
+                    'class_id' => $class->id,
+                    'course_id' => null,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+        }
+    }
+
+    private function syncAcademicSession(?int $tenantId, MadrasaClass $class, ?int $sessionId, ?int $previousSessionId = null): void
+    {
+        if ($tenantId === null) {
+            abort(403);
+        }
+
+        if ($previousSessionId !== null && $previousSessionId !== $sessionId) {
+            DB::table('class_academic_session')
+                ->where('tenant_id', $tenantId)
+                ->where('class_id', $class->id)
+                ->where('academic_session_id', $previousSessionId)
+                ->delete();
+        }
+
+        if ($sessionId !== null) {
+            DB::table('class_academic_session')->insertOrIgnore([
                 'tenant_id' => $tenantId,
                 'class_id' => $class->id,
-                'subject_id' => $subjectId,
+                'academic_session_id' => $sessionId,
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
         }
+    }
 
-        DB::table('teacher_class')
-            ->where('tenant_id', $tenantId)
-            ->where('class_id', $class->id)
-            ->delete();
+    /**
+     * @return array{0: int|null, 1: string}
+     */
+    private function resolveAcademicSession(
+        ?int $academicSessionId,
+        ?string $sessionLabel,
+        ?int $existingSessionId = null,
+    ): array {
+        $academicSession = $academicSessionId !== null
+            ? AcademicSession::query()->findOrFail($academicSessionId)
+            : $this->findAcademicSessionByLabel($sessionLabel);
 
-        foreach (array_values(array_unique(array_map('intval', $validated['teacher_ids'] ?? []))) as $teacherId) {
-            DB::table('teacher_class')->insert([
-                'tenant_id' => $tenantId,
-                'user_id' => $teacherId,
-                'class_id' => $class->id,
-                'course_id' => null,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
+        if ($academicSession !== null) {
+            abort_if(
+                ! $academicSession->is_active && $academicSession->id !== $existingSessionId,
+                422,
+                'Only active academic sessions can be assigned to a class.',
+            );
+
+            return [$academicSession->id, $academicSession->name];
         }
+
+        $sessionLabel = trim((string) $sessionLabel);
+        abort_if($sessionLabel === '', 422, 'An academic session is required.');
+
+        return [null, $sessionLabel];
+    }
+
+    private function findAcademicSessionByLabel(?string $label): ?AcademicSession
+    {
+        $label = trim((string) $label);
+        if ($label === '') {
+            return null;
+        }
+
+        $session = AcademicSession::query()->where('code', $label)->first();
+        if ($session !== null) {
+            return $session;
+        }
+
+        $matches = AcademicSession::query()->where('name', $label)->limit(2)->get();
+
+        return $matches->count() === 1 ? $matches->first() : null;
     }
 }
