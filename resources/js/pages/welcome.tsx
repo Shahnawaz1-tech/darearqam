@@ -22,6 +22,7 @@ interface Holder {
     featured: boolean; photo: string | null;
 }
 interface GalleryItem { id: number; label: string; category: string; layout: 'normal' | 'wide' | 'tall'; url: string }
+interface DepartmentItem { type: string; classCount: number }
 
 interface PageProps extends Record<string, unknown> {
     auth: { user: { id: number; name: string; email: string } | null };
@@ -30,7 +31,8 @@ interface PageProps extends Record<string, unknown> {
         result_data?: ResultData | null; result_error?: string;
         wifaq_data?: ResultData | null; wifaq_error?: string;
     };
-    stats: { students: number; teachers: number; depts: number };
+    stats: { students: number; teachers: number; classes: number; depts: number };
+    departments: DepartmentItem[];
     notices: NoticeItem[];
     positionHolders: Holder[];
     gallery: GalleryItem[];
@@ -46,7 +48,8 @@ const COPY = {
         heroTitle: 'مدرسہ دارِ ارقم گرگری',
         heroSub: 'ایک ایسی تعلیمی جگہ جہاں قرآن، اچھا کردار اور مفید علم ایک ساتھ سکھائے جاتے ہیں۔',
         apply: 'داخلے کے لیے درخواست', seeResult: 'نتیجہ دیکھیں',
-        statsTitle: 'اعداد و شمار', students: 'طلبہ', teachers: 'اساتذہ', depts: 'شعبے',
+        statsTitle: 'اعداد و شمار', students: 'طلبہ', teachers: 'اساتذہ', classes: 'کلاسیں', depts: 'شعبے',
+        departmentClasses: 'کلاسیں', noDepartments: 'شعبہ جات کی تفصیل جلد شامل ہوگی۔',
         aboutTitle: 'مدرسے کے بارے میں',
         aboutSub: 'قرآن، حدیث، فقہ اور عربی کے ساتھ اردو، انگریزی اور ریاضی بھی — تاکہ طلبہ ایمان اور روزمرہ مہارتوں میں دونوں ترقی کریں۔',
         foundTitle: 'قیام سنگ بنیاد', foundBy: 'بدست', founders: ['مولانا مقصود گل رحمۃ اللّٰہ علیہ', 'مولانا عبداللّٰہ منتظر صاحب', 'علاقائی علماء کرام'],
@@ -123,7 +126,8 @@ const COPY = {
         heroTitle: 'Madrasa Dar-e-Arqam Gurguri',
         heroSub: 'A place of learning where the Quran, good character and useful knowledge are taught together.',
         apply: 'Apply for admission', seeResult: 'Check your result',
-        statsTitle: 'At a glance', students: 'Students', teachers: 'Teachers', depts: 'Departments',
+        statsTitle: 'At a glance', students: 'Students', teachers: 'Teachers', classes: 'Classes', depts: 'Departments',
+        departmentClasses: 'classes', noDepartments: 'Departments will appear here when classes are added in the admin dashboard.',
         aboutTitle: 'About the madrasa',
         aboutSub: 'Quran, Hadith, Fiqh and Arabic alongside Urdu, English and mathematics, so students grow in faith and in everyday skills.',
         foundTitle: 'Foundation stone laid', foundBy: 'By', founders: ['Maulana Maqsood Gul (rahimahullah)', 'Maulana Abdullah Muntazir', 'Local ulama'],
@@ -208,6 +212,10 @@ const NOTICE_TONE: Record<string, string> = {
     holiday: 'bg-violet-50 text-violet-700', general: 'bg-[var(--color-plum-50)] text-[var(--color-plum-600)]',
 };
 const RANK_TONE = { 1: 'bg-[#c9a24b]', 2: 'bg-[#8d949b]', 3: 'bg-[#9a6b2f]' } as const;
+const DEPARTMENT_LABELS: Record<Lang, Record<string, string>> = {
+    en: { hifz: 'Hifz', nazra: 'Nazra', dars_e_nizami: 'Dars-e-Nizami', tajweed: 'Tajweed', arabic: 'Arabic', modern: 'Modern studies', general: 'General' },
+    ur: { hifz: 'حفظ', nazra: 'ناظرہ', dars_e_nizami: 'درسِ نظامی', tajweed: 'تجوید', arabic: 'عربی', modern: 'عصری تعلیم', general: 'عمومی' },
+};
 const PHONE = '+923349798988';
 const FIELD = 'h-11 w-full rounded-xl border border-[#dfe5dc] bg-white px-4 text-sm outline-none focus:border-[var(--color-plum-600)] focus:ring-4 focus:ring-[var(--color-plum-600)]/10';
 
@@ -393,7 +401,7 @@ function ContactForm({ t, flash }: { t: Copy; flash: PageProps['flash'] }) {
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function Welcome() {
-    const { auth, flash = {}, stats, notices, positionHolders, gallery } = usePage<PageProps>().props;
+    const { auth, flash = {}, stats, departments, notices, positionHolders, gallery } = usePage<PageProps>().props;
 
     const { locale, direction } = useAppLocale();
     const lang: Lang = locale === 'ur' ? 'ur' : 'en';
@@ -497,8 +505,8 @@ export default function Welcome() {
                     <section aria-label={t.statsTitle} className="relative z-30 -mt-14 px-5">
                         <div className="mx-auto flex max-w-4xl flex-col items-center gap-4 sm:flex-row sm:justify-between">
                             <h2 className={`text-3xl font-bold text-[var(--color-plum-800)] ${headLeading}`}>{t.statsTitle}</h2>
-                            <div className="grid w-full grid-cols-3 gap-3 sm:w-auto sm:min-w-[420px]">
-                                {([['teachers', stats.teachers], ['depts', stats.depts], ['students', stats.students]] as const).map(([k, v]) => (
+                            <div className="grid w-full grid-cols-2 gap-3 sm:w-auto sm:min-w-[520px] sm:grid-cols-4">
+                                {([['teachers', stats.teachers], ['classes', stats.classes], ['depts', stats.depts], ['students', stats.students]] as const).map(([k, v]) => (
                                     <div key={k} className="rounded-2xl bg-white px-4 py-3 text-center shadow-lg ring-1 ring-black/5">
                                         <div className="text-3xl font-bold text-[var(--color-plum-800)]" dir="ltr"><Counter value={v} /></div>
                                         <div className="text-xs text-[#5f7268]">{t[k]}</div>
@@ -564,16 +572,18 @@ export default function Welcome() {
                         <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
                             <Title sub={t.programsSub}>{t.programsTitle}</Title>
                             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                                {t.programs.map(([h, d], i) => {
+                                {departments.map((department, i) => {
                                     const dark = i % 2 === 1;
+                                    const h = DEPARTMENT_LABELS[lang][department.type] ?? department.type;
                                     return (
                                         <article key={h} className={`rounded-2xl p-6 ${dark ? 'bg-[var(--color-plum-800)] text-white' : 'bg-white ring-1 ring-[#e8ebe3]'}`}>
                                             <h3 className="text-xl font-bold">{h}</h3>
-                                            <p className={`mt-2 text-sm ${dark ? 'text-white/80' : 'text-[#5f7268]'}`}>{d}</p>
+                                            <p className={`mt-2 text-sm ${dark ? 'text-white/80' : 'text-[#5f7268]'}`}>{department.classCount} {t.departmentClasses}</p>
                                             <div className={`mt-4 h-1 w-10 rounded ${dark ? 'bg-[#c9a24b]' : 'bg-[var(--color-plum-700)]'}`} />
                                         </article>
                                     );
                                 })}
+                                {!departments.length && <p className="col-span-full rounded-2xl bg-white p-6 text-center text-sm text-[#5f7268]">{t.noDepartments}</p>}
                             </div>
                         </div>
                     </section>

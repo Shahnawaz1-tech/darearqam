@@ -25,19 +25,34 @@ class WelcomeController extends Controller
         $tenantId = config('madrasa.public_tenant_id');
         $tenantId = is_numeric($tenantId) && (int) $tenantId > 0 ? (int) $tenantId : null;
 
-        $stats = ['students' => 0, 'teachers' => 0, 'depts' => 0];
+        $stats = ['students' => 0, 'teachers' => 0, 'classes' => 0, 'depts' => 0];
+        $departments = collect();
         $notices = collect();
         $positionHolders = collect();
         $gallery = collect();
 
         if ($tenantId !== null) {
+            $classQuery = MadrasaClass::withoutGlobalScopes()
+                ->where('tenant_id', $tenantId)
+                ->where('is_active', true);
+            $departments = (clone $classQuery)
+                ->select('type')
+                ->selectRaw('COUNT(*) as class_count')
+                ->groupBy('type')
+                ->orderBy('type')
+                ->get()
+                ->map(fn (MadrasaClass $class): array => [
+                    'type' => $class->type,
+                    'classCount' => (int) $class->class_count,
+                ]);
+
             $stats = [
                 'students' => Student::withoutGlobalScopes()
-                    ->where('tenant_id', $tenantId)->where('status', 'active')->count(),
+                    ->where('tenant_id', $tenantId)->whereNull('deleted_at')->where('status', 'active')->count(),
                 'teachers' => DB::table('tenant_user')
-                    ->where('tenant_id', $tenantId)->whereIn('role', ['staff', 'member'])->count(),
-                'depts' => MadrasaClass::withoutGlobalScopes()
-                    ->where('tenant_id', $tenantId)->where('is_active', true)->distinct()->count('type'),
+                    ->where('tenant_id', $tenantId)->where('role', 'staff')->count(),
+                'classes' => (clone $classQuery)->count(),
+                'depts' => $departments->count(),
             ];
 
             $notices = Notice::withoutGlobalScopes()
@@ -67,6 +82,7 @@ class WelcomeController extends Controller
 
         return Inertia::render('welcome', [
             'stats' => $stats,
+            'departments' => $departments->values(),
             'notices' => $notices->values(),
             'positionHolders' => $positionHolders->values(),
             'gallery' => $gallery->values(),
