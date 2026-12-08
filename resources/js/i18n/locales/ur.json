@@ -187,5 +187,10 @@
     "setup.classes": "درجات",
     "setup.sections": "شعبے",
     "setup.subjects": "کل نمبروں والے مضامین",
-    "setup.teacherAssignment": "اساتذہ کی ذمہ داری"
+    "setup.teacherAssignment": "اساتذہ کی ذمہ داری",
+    "admission.setupRequired": "طلبہ کے داخلے سے پہلے تعلیمی تیاری مکمل کریں",
+    "admission.sessionSetupRequired": "موجودہ تعلیمی سیشن بنائیں اور منتخب کریں، پھر اس میں جماعت شامل کریں۔",
+    "admission.classSetupRequired": "داخلہ شروع کرنے سے پہلے موجودہ سیشن میں فعال جماعت شامل کریں۔",
+    "admission.setupSessions": "تعلیمی سیشن",
+    "admission.setupClasses": "جماعتوں کا انتظام"
 }

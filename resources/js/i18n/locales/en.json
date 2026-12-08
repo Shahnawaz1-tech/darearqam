@@ -187,5 +187,10 @@
     "setup.classes": "Classes",
     "setup.sections": "Sections",
     "setup.subjects": "Subjects with total marks",
-    "setup.teacherAssignment": "Teacher assignment"
+    "setup.teacherAssignment": "Teacher assignment",
+    "admission.setupRequired": "Complete academic setup before admitting students",
+    "admission.sessionSetupRequired": "Create and mark a current academic session, then add a class to that session.",
+    "admission.classSetupRequired": "Add an active class to the current academic session before starting admission.",
+    "admission.setupSessions": "Academic sessions",
+    "admission.setupClasses": "Manage classes"
 }

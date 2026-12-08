@@ -19,6 +19,7 @@ use App\Models\StudentStatusHistory;
 use App\Models\Subject;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\StudentRollNumberGenerator;
 use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
@@ -199,9 +200,10 @@ class StudentController extends Controller
             ]);
 
         $academicSessions = AcademicSession::active()->orderByDesc('is_current')->orderByDesc('starts_at')->get(['id', 'name', 'code', 'is_current']);
+        $currentAcademicSession = $academicSessions->firstWhere('is_current', true);
         $classes = MadrasaClass::query()
             ->select(['id', 'name', 'is_active', 'academic_session_id', 'session'])
-            ->with(['academicSession:id,name', 'assignedSubjects:id,name'])
+            ->with(['academicSession:id,name', 'academicSessions:id', 'assignedSubjects:id,name'])
             ->withCount(['students' => fn ($query) => app(StudentAccess::class)->scope($query, $request->user())])
             ->withCount([
                 'students as active_students_count' => fn ($query) => app(StudentAccess::class)->scope($query, $request->user())->where('status', 'active'),
@@ -218,6 +220,7 @@ class StudentController extends Controller
                     'students_count' => $class->students_count,
                     'active_students_count' => $class->active_students_count,
                     'academic_session_id' => $matchingSession?->id,
+                    'academic_session_ids' => $class->academicSessions->pluck('id')->push($class->academic_session_id)->filter()->unique()->values(),
                     'session' => $matchingSession?->name ?? $class->session,
                     'subjects' => $class->assignedSubjects->map(fn (Subject $subject) => ['id' => $subject->id, 'name' => $subject->name])->values(),
                 ];
@@ -315,6 +318,8 @@ class StudentController extends Controller
             'students' => $students,
             'classes' => $classes,
             'academicSessions' => $academicSessions,
+            'currentAcademicSessionId' => $currentAcademicSession?->id,
+            'admissionReady' => $currentAcademicSession !== null && $classes->contains(fn (array $class): bool => $class['is_active'] && collect($class['academic_session_ids'])->contains($currentAcademicSession->id)),
             'branches' => $branches,
             'sections' => $sections,
             'teachers' => $teachers,
@@ -359,11 +364,9 @@ class StudentController extends Controller
         $validated = $request->validated();
         if (! empty($validated['class_id'])) {
             $selectedClass = MadrasaClass::findOrFail($validated['class_id']);
-            if ($selectedClass->academic_session_id !== null) {
+            if (empty($validated['academic_session_id']) && $selectedClass->academic_session_id !== null) {
                 $validated['academic_session_id'] = $selectedClass->academic_session_id;
             }
-            $validated['session'] = $selectedClass->session;
-            $validated['academic_year'] = $selectedClass->academicSession?->name ?? $selectedClass->session;
         }
         if (! empty($validated['academic_session_id'])) {
             $academicSession = AcademicSession::findOrFail($validated['academic_session_id']);
@@ -397,7 +400,11 @@ class StudentController extends Controller
                     'create_student_account', 'create_parent_account', 'existing_parent_email',
                     'subject_ids',
                 ])->all();
-                $studentData['roll_number'] = $this->uniqueRollNumber($tenant, $validated['roll_number'] ?? null);
+                $studentData['roll_number'] = filled($validated['roll_number'] ?? null)
+                    ? $this->uniqueRollNumber($tenant, $validated['roll_number'])
+                    : (isset($validated['class_id'], $validated['academic_session_id'])
+                        ? app(StudentRollNumberGenerator::class)->next($tenant, (int) $validated['class_id'], (int) $validated['academic_session_id'])
+                        : $this->uniqueRollNumber($tenant, null));
                 $student = Student::create([
                     ...$studentData,
                     'tenant_id' => $tenant->id,

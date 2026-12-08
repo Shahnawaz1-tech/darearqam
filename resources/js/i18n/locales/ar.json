@@ -367,6 +367,11 @@
     "setup.classes": "الصفوف",
     "setup.sections": "الشعب",
     "setup.subjects": "المواد ذات الدرجات الكاملة",
-    "setup.teacherAssignment": "تعيين المعلمين"
+    "setup.teacherAssignment": "تعيين المعلمين",
+    "admission.setupRequired": "أكمل الإعداد الأكاديمي قبل قبول الطلاب",
+    "admission.sessionSetupRequired": "أنشئ فصلاً دراسياً حالياً وحدده، ثم أضف صفاً إليه.",
+    "admission.classSetupRequired": "أضف صفاً نشطاً إلى الفصل الدراسي الحالي قبل بدء القبول.",
+    "admission.setupSessions": "الفصول الدراسية",
+    "admission.setupClasses": "إدارة الصفوف"
   }
 }
