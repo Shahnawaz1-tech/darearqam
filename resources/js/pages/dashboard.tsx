@@ -1,4 +1,5 @@
 import { Form, Head, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 import {
     ArrowUpRight,
     BookOpenCheck,
@@ -15,6 +16,7 @@ import TenantController from '@/actions/App/Http/Controllers/TenantController';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { dashboard } from '@/routes';
 import { edit as editProfile } from '@/routes/profile';
 import type { TenantRole } from '@/types';
@@ -124,6 +126,7 @@ function RoleBar({
 
 export default function Dashboard({ members }: Props) {
     const { tenancy, auth } = usePage().props;
+    const [memberDialogOpen, setMemberDialogOpen] = useState(false);
 
     const canManageMembers = tenancy.current?.role === 'owner';
 
@@ -398,58 +401,48 @@ export default function Dashboard({ members }: Props) {
                                 )}
                             </div>
 
-                            {/* Add member form — owners only */}
+                            {/* Add member dialog — owners only */}
                             {canManageMembers && tenancy.current && (
-                                <Form
-                                    {...TenantController.storeMember.form({
-                                        tenant: tenancy.current.id,
-                                    })}
-                                    className="grid gap-2 sm:grid-cols-[1fr_auto_auto]"
-                                >
-                                    {({ errors, processing }) => (
-                                        <>
-                                            <div>
-                                                <Input
-                                                    name="email"
-                                                    type="email"
-                                                    placeholder="Account email"
-                                                    aria-label="New member email"
-                                                    required
-                                                />
-                                                <InputError
-                                                    message={errors.email}
-                                                    className="mt-1"
-                                                />
-                                            </div>
-                                            <select
-                                                name="role"
-                                                aria-label="New member role"
-                                                defaultValue="staff"
-                                                className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                                <>
+                                    <Button onClick={() => setMemberDialogOpen(true)} className="bg-brand text-white hover:bg-brand-hover">
+                                        <Plus className="size-4" aria-hidden="true" /> Add member
+                                    </Button>
+                                    <Dialog open={memberDialogOpen} onOpenChange={setMemberDialogOpen}>
+                                        <DialogContent className="rounded-2xl border-border bg-card sm:max-w-lg">
+                                            <DialogHeader>
+                                                <DialogTitle>Add member</DialogTitle>
+                                                <DialogDescription>Add a staff, student, parent, or administrator account to this school.</DialogDescription>
+                                            </DialogHeader>
+                                            <Form
+                                                {...TenantController.storeMember.form({ tenant: tenancy.current.id })}
+                                                className="grid gap-4"
+                                                onSuccess={() => setMemberDialogOpen(false)}
                                             >
-                                                <option value="staff">
-                                                    Staff
-                                                </option>
-                                                <option value="student">
-                                                    Student
-                                                </option>
-                                                <option value="parent">
-                                                    Parent
-                                                </option>
-                                                <option value="admin">
-                                                    Administrator
-                                                </option>
-                                            </select>
-                                            <Button
-                                                type="submit"
-                                                disabled={processing}
-                                                className="bg-brand text-white hover:bg-brand-hover"
-                                            >
-                                                Add
-                                            </Button>
-                                        </>
-                                    )}
-                                </Form>
+                                                {({ errors, processing }) => (
+                                                    <>
+                                                        <div>
+                                                            <Input name="email" type="email" placeholder="Account email" aria-label="New member email" required />
+                                                            <InputError message={errors.email} className="mt-1" />
+                                                        </div>
+                                                        <label className="grid gap-1 text-sm font-medium text-foreground-secondary">
+                                                            Role
+                                                            <select name="role" aria-label="New member role" defaultValue="staff" className="h-9 rounded-md border border-input bg-background px-3 text-sm">
+                                                                <option value="staff">Staff</option>
+                                                                <option value="student">Student</option>
+                                                                <option value="parent">Parent</option>
+                                                                <option value="admin">Administrator</option>
+                                                            </select>
+                                                        </label>
+                                                        <div className="flex justify-end gap-2">
+                                                            <Button type="button" variant="outline" onClick={() => setMemberDialogOpen(false)}>Cancel</Button>
+                                                            <Button type="submit" disabled={processing} className="bg-brand text-white hover:bg-brand-hover">Add</Button>
+                                                        </div>
+                                                    </>
+                                                )}
+                                            </Form>
+                                        </DialogContent>
+                                    </Dialog>
+                                </>
                             )}
 
                             {/* Member list */}

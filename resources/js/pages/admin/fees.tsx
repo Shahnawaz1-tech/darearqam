@@ -8,11 +8,11 @@ import {
     Loader2,
     Plus,
     Trash2,
-    X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import InputError from '@/components/input-error';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -108,24 +108,13 @@ function AddFeeForm({ students, onClose }: AddFeeFormProps) {
         setSubmitting(true);
         router.post('/admin/fees', form, {
             onError: (err) => setErrors(err),
+            onSuccess: onClose,
             onFinish: () => setSubmitting(false),
         });
     }
 
     return (
-        <div className="mb-5 overflow-hidden rounded-xl border border-brand/20 bg-brand/5 p-5">
-            <div className="mb-4 flex items-center justify-between">
-                <h2 className="font-semibold text-brand-ink">Add Fee Record</h2>
-                <button
-                    type="button"
-                    onClick={onClose}
-                    aria-label="Close form"
-                    className="rounded-lg p-1 text-muted-foreground hover:bg-subtle-strong"
-                >
-                    <X className="size-4" />
-                </button>
-            </div>
-
+        <>
             <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <div>
                     <label className="mb-1 block text-xs font-medium text-foreground-tertiary" htmlFor="add-student">
@@ -225,7 +214,7 @@ function AddFeeForm({ students, onClose }: AddFeeFormProps) {
                     </Button>
                 </div>
             </form>
-        </div>
+        </>
     );
 }
 
@@ -330,7 +319,7 @@ export default function Fees({ fees, summary, students, filters }: Props) {
                         <p className="mt-0.5 text-sm text-muted-foreground">Track and record student fee payments.</p>
                     </div>
                     <Button
-                        onClick={() => setShowAddForm((v) => !v)}
+                        onClick={() => setShowAddForm(true)}
                         className="bg-brand text-white hover:bg-brand-hover"
                     >
                         <Plus className="size-4" aria-hidden="true" />
@@ -361,13 +350,18 @@ export default function Fees({ fees, summary, students, filters }: Props) {
                     </div>
                 </div>
 
-                {/* ── Slide-down add form ──────────────────────────────────── */}
-                {showAddForm && (
+                <Dialog open={showAddForm} onOpenChange={setShowAddForm}>
+                    <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto rounded-2xl border-border bg-card sm:max-w-2xl">
+                        <DialogHeader>
+                            <DialogTitle>Add Fee Record</DialogTitle>
+                            <DialogDescription>Record a fee for a student and set its due date.</DialogDescription>
+                        </DialogHeader>
                     <AddFeeForm
                         students={students}
                         onClose={() => setShowAddForm(false)}
                     />
-                )}
+                    </DialogContent>
+                </Dialog>
 
                 {/* ── Filter bar ───────────────────────────────────────────── */}
                 <div className="mb-4 flex flex-wrap items-center gap-3">
