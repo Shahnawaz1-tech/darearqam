@@ -4,12 +4,14 @@ import type { ReactNode } from 'react';
 
 type Child = { id: number; name: string; admissionNumber: string | null; class: string | null; section: string | null; session: string | null; attendance: { present: number; days: number; percent: number | null }; fees: { total: number; paid: number } };
 type Row = {
-    date?: string | null; session?: string | null; status?: string | null;
+    date?: string | null; session?: string | null; status?: string | null; type?: string | null;
     exam?: { name?: string | null } | null; subject?: { name?: string | null } | null;
     exam_date?: string | null; hall?: string | null; starts_at?: string | null;
     marks_obtained?: number | null; grade?: string | null; title?: string | null;
     due_date?: string | null; amount?: number | null; paid_amount?: number | null;
     category?: string | null; body?: string | null;
+    surah?: string | null; sabaq_para?: string | null; sabaq_revision?: string | null; remarks?: string | null;
+    published_at?: string | null;
 };
 
 type Profile = { fatherName: string | null; motherName: string | null; dateOfBirth: string | null; gender: string | null; address: string | null; phone: string | null };

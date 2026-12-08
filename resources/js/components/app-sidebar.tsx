@@ -22,9 +22,6 @@ import {
     SidebarMenuItem,
     useSidebar,
 } from '@/components/ui/sidebar';
-import { useI18n } from '@/lib/i18n';
-import { buildNavigation, homeHref, isNavItemActive } from '@/lib/navigation';
-
 const COLLAPSED_KEY = 'sidebar_collapsed_groups';
 
 function readCollapsed(): string[] {
@@ -41,25 +38,21 @@ export function AppSidebar() {
     const page = usePage();
     const { t } = useI18n();
     const { direction } = useAppLocale();
+    const isRtl = direction === 'rtl';
     const { auth, tenancy } = page.props;
     const { isMobile, setOpenMobile } = useSidebar();
     const groups = useMemo(() => buildNavigation(auth.can), [auth.can]);
-    const [openGroups, setOpenGroups] = useState<string[]>([]);
-    const activeGroupKeys = useMemo(
-        () =>
-            groups
-                .filter((group) =>
-                    group.items.some((item) => isNavItemActive(item, page.url)),
-                )
-                .map((group) => group.key),
-        [groups, page.url],
-    );
+    const [collapsed, setCollapsed] = useState<string[]>(readCollapsed);
 
     useEffect(() => {
-        setOpenGroups((current) =>
-            Array.from(new Set([...current, ...activeGroupKeys])),
-        );
-    }, [activeGroupKeys]);
+        window.localStorage.setItem(COLLAPSED_KEY, JSON.stringify(collapsed));
+    }, [collapsed]);
+
+    const toggleGroup = (key: string) => {
+        setCollapsed((current) => current.includes(key)
+            ? current.filter((item) => item !== key)
+            : [...current, key]);
+    };
 
     return (
         <Sidebar
@@ -71,7 +64,7 @@ export function AppSidebar() {
             {/* ── Logo / Brand ── */}
             <SidebarHeader className="border-b border-white/10 px-4 py-5">
                 <Link
-                    href={groups.length ? homeHref(groups) : '/'}
+                    href={groups.length ? homeHref(auth.can) : '/'}
                     className="flex flex-col items-center justify-center text-center group-data-[collapsible=icon]:px-0"
                 >
                     {/* Logo circle — white ring with mosque+book icon inside */}

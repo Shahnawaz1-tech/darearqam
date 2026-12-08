@@ -125,7 +125,7 @@ function LayoutFrame({ children }: { children: React.ReactNode }) {
 
                         {/* Date & time */}
                         <div className="hidden text-xs font-medium text-foreground-faint xl:block">
-                            {formatHeaderDateTime(now, locale)}
+                            {formatHeaderDateTime(now)}
                         </div>
 
                         {/* Notifications */}
