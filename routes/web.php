@@ -51,8 +51,8 @@ Route::get('email/verify/{id}/{hash}', EmailVerificationController::class)
 
 // Public form endpoints — no auth required
 Route::post('contact', ContactController::class)->middleware('throttle:10,1')->name('contact.send');
-Route::post('results/internal', [ResultController::class, 'internal'])->middleware('throttle:10,1')->name('results.internal');
-Route::post('results/wifaq', [ResultController::class, 'wifaq'])->middleware('throttle:10,1')->name('results.wifaq');
+Route::post('results/internal', [ResultController::class, 'internal'])->middleware(['throttle:10,1', 'throttle:result-roll'])->name('results.internal');
+Route::post('results/wifaq', [ResultController::class, 'wifaq'])->middleware(['throttle:10,1', 'throttle:result-roll'])->name('results.wifaq');
 Route::post('locale', [LocaleController::class, 'update'])
     ->middleware('throttle:30,1')
     ->name('locale.update');

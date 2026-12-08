@@ -15,5 +15,6 @@
     "Open attendance": "فتح الحضور",
     "Review and approve new admissions.": "راجع طلبات القبول الجديدة ووافق عليها.",
     "Review": "مراجعة",
-    "Read notice": "قراءة الإعلان"
+    "Read notice": "قراءة الإعلان",
+    "result.not_found": "لم يتم العثور على النتيجة. تحقق من رقم الدور ورقم التسجيل وحاول مرة أخرى."
 }

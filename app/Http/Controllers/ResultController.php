@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Exam;
-use App\Models\Student;
 use App\Models\Scopes\TenantScope;
+use App\Models\Student;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -23,16 +23,15 @@ class ResultController extends Controller
     {
         $request->validate([
             'roll' => ['required', 'string', 'max:30'],
-            'reg'  => ['required', 'string', 'max:30'],
+            'reg' => ['required', 'string', 'max:30'],
         ]);
 
-        $result = $this->findInternal(
-            $request->string('roll')->trim()->value(),
-            $request->string('reg')->trim()->value(),
-        );
+        $roll = $request->string('roll')->trim()->value();
+        $reg = $request->string('reg')->trim()->value();
+        $result = $roll === $reg ? null : $this->findInternal($roll, $reg);
 
         if ($result === null) {
-            return back()->with('result_error', 'نتیجہ نہیں ملا۔ رول نمبر اور رجسٹریشن نمبر دوبارہ چیک کریں۔');
+            return back()->with('result_error', __('result.not_found'));
         }
 
         return back()->with('result_data', $result);
@@ -45,16 +44,15 @@ class ResultController extends Controller
     {
         $request->validate([
             'roll' => ['required', 'string', 'max:30'],
-            'reg'  => ['required', 'string', 'max:30'],
+            'reg' => ['required', 'string', 'max:30'],
         ]);
 
-        $result = $this->findWifaq(
-            $request->string('roll')->trim()->value(),
-            $request->string('reg')->trim()->value(),
-        );
+        $roll = $request->string('roll')->trim()->value();
+        $reg = $request->string('reg')->trim()->value();
+        $result = $roll === $reg ? null : $this->findWifaq($roll, $reg);
 
         if ($result === null) {
-            return back()->with('wifaq_error', 'نتیجہ نہیں ملا۔ رول نمبر اور رجسٹریشن نمبر دوبارہ چیک کریں۔');
+            return back()->with('wifaq_error', __('result.not_found'));
         }
 
         return back()->with('wifaq_data', $result);
@@ -64,7 +62,13 @@ class ResultController extends Controller
 
     private function findInternal(string $roll, string $reg): ?array
     {
+        $tenantId = config('madrasa.public_tenant_id');
+        if (! is_numeric($tenantId)) {
+            return null;
+        }
+
         $students = Student::withoutGlobalScope(TenantScope::class)
+            ->where('tenant_id', (int) $tenantId)
             ->where(function ($query) use ($roll): void {
                 $query->where('roll_number', $roll)
                     ->orWhere('admission_number', $roll);
@@ -94,7 +98,13 @@ class ResultController extends Controller
 
     private function findWifaq(string $roll, string $reg): ?array
     {
+        $tenantId = config('madrasa.public_tenant_id');
+        if (! is_numeric($tenantId)) {
+            return null;
+        }
+
         $students = Student::withoutGlobalScope(TenantScope::class)
+            ->where('tenant_id', (int) $tenantId)
             ->where(function ($query) use ($roll): void {
                 $query->where('roll_number', $roll)
                     ->orWhere('admission_number', $roll);
