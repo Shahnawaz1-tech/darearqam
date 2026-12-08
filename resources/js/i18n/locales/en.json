@@ -180,5 +180,12 @@
     "settings.appearance.description": "Choose how the app looks on this device.",
     "settings.appearance.light": "Light",
     "settings.appearance.dark": "Dark",
-    "settings.appearance.system": "System"
+    "settings.appearance.system": "System",
+    "setup.title": "Academic setup checklist",
+    "setup.progress": "{{done}} of {{total}} steps complete",
+    "setup.session": "Current academic session",
+    "setup.classes": "Classes",
+    "setup.sections": "Sections",
+    "setup.subjects": "Subjects with total marks",
+    "setup.teacherAssignment": "Teacher assignment"
 }

@@ -360,6 +360,13 @@
       "light": "فاتح",
       "dark": "داكن",
       "system": "النظام"
-    }
+    },
+    "setup.title": "قائمة الإعداد الأكاديمي",
+    "setup.progress": "اكتملت {{done}} من {{total}} خطوات",
+    "setup.session": "الفصل الدراسي الحالي",
+    "setup.classes": "الصفوف",
+    "setup.sections": "الشعب",
+    "setup.subjects": "المواد ذات الدرجات الكاملة",
+    "setup.teacherAssignment": "تعيين المعلمين"
   }
 }

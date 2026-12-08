@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Notice;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\NavigationPermissions;
@@ -55,6 +56,21 @@ test('navigation capabilities follow the tenant role', function () {
 
     [$student] = tenantWith(Tenant::ROLE_STUDENT);
     expect(app(NavigationPermissions::class)->for($student)['users.manage'])->toBeFalse();
+});
+
+test('admin dashboard shows academic setup checklist with direct setup links', function () {
+    [$owner, $tenant] = tenantWith(Tenant::ROLE_OWNER);
+
+    $this->actingAs($owner)
+        ->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.dashboard'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/dashboard')
+            ->where('setupChecklist.progress', 0)
+            ->where('setupChecklist.total', 5)
+            ->where('setupChecklist.steps.0.href', '/admin/academic-sessions')
+            ->where('setupChecklist.steps.4.href', '/admin/staff'));
 });
 
 test('navigation capabilities are empty for guests', function () {
@@ -156,7 +172,7 @@ test('unsupported session locale values are ignored', function () {
 test('a recently published notice appears as a live alert', function () {
     [$owner, $tenant] = tenantWith(Tenant::ROLE_OWNER);
 
-    \App\Models\Notice::create([
+    Notice::create([
         'title' => 'Eid holidays announced',
         'body' => 'The madrasa will be closed for Eid.',
         'type' => 'general',

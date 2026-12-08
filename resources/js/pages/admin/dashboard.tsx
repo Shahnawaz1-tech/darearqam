@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { StatCard } from '@/components/admin/stat-card';
 import { useI18n } from '@/lib/i18n';
+import type { TranslationKey } from '@/lib/i18n';
 
 /* ─── Types ─────────────────────────────────────────────────────── */
 interface StudentRow {
@@ -75,6 +76,7 @@ interface Props extends Record<string, unknown> {
     attendanceTrend: { day: string; date: string; total: number; rate: number }[];
     classes: { id: number; name: string }[];
     filters: { academic_year?: string; class_id?: string };
+    setupChecklist: { progress: number; total: number; steps: { key: string; label: TranslationKey; href: string; done: boolean }[] } | null;
 }
 
 /* ─── Helpers ───────────────────────────────────────────────────── */
@@ -112,6 +114,7 @@ export default function AdminDashboard({
     attendanceTrend = [],
     classes = [],
     filters = {},
+    setupChecklist,
 }: Props) {
     const [searchStudent, setSearchStudent] = useState('');
     const [selectedClass, setSelectedClass] = useState('all');
@@ -196,6 +199,20 @@ export default function AdminDashboard({
                 PAGE WRAPPER
             ════════════════════════════════════════════════════════ */}
             <div className="min-h-screen bg-page p-4 sm:p-5 lg:p-6 space-y-5">
+
+                {setupChecklist && <section className="rounded-2xl border border-border bg-card p-5" aria-labelledby="setup-checklist-title">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div><h2 id="setup-checklist-title" className="text-lg font-semibold">{t('setup.title')}</h2><p className="text-sm text-muted-foreground">{t('setup.progress', { done: setupChecklist.progress, total: setupChecklist.total })}</p></div>
+                    </div>
+                    <ol className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                        {setupChecklist.steps.map((step) => <li key={step.key}>
+                            <Link href={step.href} className="flex h-full items-center gap-3 rounded-xl border border-border p-3 transition hover:bg-muted">
+                                <span aria-hidden="true" className={`flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-bold ${step.done ? 'bg-success-soft text-success-ink' : 'bg-muted text-muted-foreground'}`}>{step.done ? '✓' : '·'}</span>
+                                <span className="text-sm font-medium">{t(step.label)}</span>
+                            </Link>
+                        </li>)}
+                    </ol>
+                </section>}
 
                 {/* ════════════════════════════════════════════════════
                     HERO BANNER  — matches reference image exactly

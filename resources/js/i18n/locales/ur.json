@@ -180,5 +180,12 @@
     "settings.appearance.description": "منتخب کریں کہ اس ڈیوائس پر ایپ کیسی دکھائی دے۔",
     "settings.appearance.light": "روشن",
     "settings.appearance.dark": "تاریک",
-    "settings.appearance.system": "سسٹم"
+    "settings.appearance.system": "سسٹم",
+    "setup.title": "تعلیمی تیاری کی فہرست",
+    "setup.progress": "{{total}} میں سے {{done}} مراحل مکمل",
+    "setup.session": "موجودہ تعلیمی سیشن",
+    "setup.classes": "درجات",
+    "setup.sections": "شعبے",
+    "setup.subjects": "کل نمبروں والے مضامین",
+    "setup.teacherAssignment": "اساتذہ کی ذمہ داری"
 }

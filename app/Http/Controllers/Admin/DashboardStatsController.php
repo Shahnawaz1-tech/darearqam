@@ -3,23 +3,28 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AcademicSession;
 use App\Models\Attendance;
+use App\Models\Branch;
+use App\Models\Exam;
 use App\Models\Fee;
 use App\Models\MadrasaClass;
 use App\Models\Notice;
 use App\Models\StaffAttendance;
 use App\Models\Student;
-use App\Models\Tenant;
-use App\Models\Exam;
-use App\Models\Branch;
-use App\Models\StudentSection;
 use App\Models\StudentFeePayment;
+use App\Models\StudentSection;
+use App\Models\Subject;
+use App\Models\Tenant;
 use App\Models\User;
 use App\Services\AttendanceService;
 use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -34,12 +39,34 @@ class DashboardStatsController extends Controller
         $thisMonth = $today->format('Y-m');
         $filters = $request->validate([
             'academic_year' => ['nullable', 'string', 'max:20'],
-            'branch_id' => ['nullable', 'integer', \Illuminate\Validation\Rule::exists('branches', 'id')->where('tenant_id', $tenant->id)],
+            'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('tenant_id', $tenant->id)],
             'class_id' => ['nullable', 'integer'],
             'section_id' => ['nullable', 'integer'],
             'date_from' => ['nullable', 'date'],
             'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
         ]);
+
+        $setupChecklist = null;
+        if ($request->user()->isMadrasaAdmin()) {
+            $currentSession = AcademicSession::query()->active()->current()->first();
+            $setupClasses = $currentSession === null ? collect() : MadrasaClass::query()
+                ->where(fn ($query) => $query->where('academic_session_id', $currentSession->id)
+                    ->orWhereHas('academicSessions', fn ($sessions) => $sessions->whereKey($currentSession->id)))
+                ->get(['id']);
+            $classIds = $setupClasses->pluck('id')->map(fn ($id): int => (int) $id)->all();
+            $sectionCount = $classIds === [] ? 0 : StudentSection::query()->whereIn('class_id', $classIds)->count();
+            $subjectCount = $classIds === [] ? 0 : Subject::query()->whereIn('class_id', $classIds)->where('total_marks', '>', 0)->count();
+            $assignedClassCount = $classIds === [] ? 0 : DB::table('teacher_class')->where('tenant_id', $tenant->id)
+                ->whereIn('class_id', $classIds)->distinct()->count('class_id');
+            $steps = [
+                ['key' => 'session', 'label' => 'setup.session', 'href' => '/admin/academic-sessions', 'done' => $currentSession !== null],
+                ['key' => 'classes', 'label' => 'setup.classes', 'href' => '/admin/classes', 'done' => $setupClasses->isNotEmpty()],
+                ['key' => 'sections', 'label' => 'setup.sections', 'href' => '/admin/sections', 'done' => $classIds !== [] && $sectionCount > 0],
+                ['key' => 'subjects', 'label' => 'setup.subjects', 'href' => '/admin/subjects', 'done' => $classIds !== [] && $subjectCount > 0],
+                ['key' => 'teachers', 'label' => 'setup.teacherAssignment', 'href' => '/admin/staff', 'done' => $classIds !== [] && $assignedClassCount === count($classIds)],
+            ];
+            $setupChecklist = ['progress' => count(array_filter($steps, fn (array $step): bool => $step['done'])), 'total' => count($steps), 'steps' => $steps];
+        }
 
         // ── Members ──────────────────────────────────────────────────────
         $members = $tenant->users()
@@ -244,10 +271,10 @@ class DashboardStatsController extends Controller
                 'totalTeachers' => $teacherIds->count(),
                 // Teachers & staff present today; null until someone is marked.
                 'staffPresentToday' => $staffMarkedToday > 0 ? $staffPresentToday : null,
-                'totalSections' => \Illuminate\Support\Facades\Schema::hasTable('student_sections')
-                    ? \App\Models\StudentSection::query()->when($request->user()->isBranchAdmin(), fn ($q) => $q->where('branch_id', app(StudentAccess::class)->authorizedBranchId($request->user()) ?? 0))->count()
+                'totalSections' => Schema::hasTable('student_sections')
+                    ? StudentSection::query()->when($request->user()->isBranchAdmin(), fn ($q) => $q->where('branch_id', app(StudentAccess::class)->authorizedBranchId($request->user()) ?? 0))->count()
                     : 0,
-                'totalBranches' => \Illuminate\Support\Facades\Schema::hasTable('branches')
+                'totalBranches' => Schema::hasTable('branches')
                     ? Branch::where('tenant_id', $tenant->id)->when($request->user()->isBranchAdmin(), fn ($q) => $q->whereKey(app(StudentAccess::class)->authorizedBranchId($request->user()) ?? 0))->count()
                     : 0,
                 'admittedThisMonth' => $admittedThisMonth,
@@ -274,6 +301,7 @@ class DashboardStatsController extends Controller
             'activities' => $activities,
             'attendanceTrend' => $trend,
             'filters' => $filters,
+            'setupChecklist' => $setupChecklist,
         ]);
     }
 }

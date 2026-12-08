@@ -48,6 +48,7 @@ class AcademicSessionController extends Controller
         $this->ensureCurrentSessionIsActive($validated);
 
         DB::transaction(function () use ($validated): void {
+            $this->lockTenantSessionSlot();
             if ($validated['is_current']) {
                 AcademicSession::query()->update(['is_current' => false]);
             }
@@ -73,6 +74,7 @@ class AcademicSessionController extends Controller
         $this->ensureCurrentSessionIsActive($validated);
 
         DB::transaction(function () use ($session, $validated): void {
+            $this->lockTenantSessionSlot();
             if ($validated['is_current']) {
                 AcademicSession::query()->where('id', '!=', $session->id)->update(['is_current' => false]);
             }
@@ -117,5 +119,13 @@ class AcademicSessionController extends Controller
                 'is_current' => 'The current academic session must be active.',
             ]);
         }
+    }
+
+    private function lockTenantSessionSlot(): void
+    {
+        $tenantId = app(TenantContext::class)->current()?->getKey();
+        abort_unless($tenantId !== null, 403);
+
+        DB::table('tenants')->where('id', $tenantId)->lockForUpdate()->first();
     }
 }
