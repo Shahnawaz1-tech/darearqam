@@ -3,6 +3,7 @@
 namespace App\Actions\Fortify;
 
 use App\Concerns\PasswordValidationRules;
+use App\Enums\RegistrationAccountType;
 use App\Models\User;
 use App\Models\Tenant;
 use App\Notifications\RegistrationStatusNotification;
@@ -42,7 +43,7 @@ class CreateNewUser implements CreatesNewUsers
                 Rule::unique(User::class),
             ],
             'phone' => ['nullable', 'string', 'max:32'],
-            'account_type' => ['required', 'in:student,parent,teacher,staff'],
+            'account_type' => ['required', Rule::in(RegistrationAccountType::values())],
             'tenant_id' => ['required', 'integer', 'exists:tenants,id'],
             'password' => $this->passwordRules(),
         ])->validate();

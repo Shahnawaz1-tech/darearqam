@@ -114,7 +114,7 @@ export default function AuthSimpleLayout({ children, title = '', description = '
                 </header>
 
                 <main className="flex flex-1 items-center justify-center px-4 pb-10 sm:px-8">
-                    <div className={`w-full ${wide ? 'max-w-[460px]' : 'max-w-[420px]'}`}>
+                    <div className={`w-full ${wide ? 'max-w-[680px]' : 'max-w-[420px]'}`}>
                         {/* Compact brand for small screens */}
                         <div className="mb-6 flex flex-col items-center gap-2 text-center lg:hidden">
                             <span className="flex size-14 items-center justify-center overflow-hidden rounded-2xl bg-[#f7f4e8] p-1 shadow-md ring-1 ring-border">
