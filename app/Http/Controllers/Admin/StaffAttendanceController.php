@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\StaffAttendance;
 use App\Models\Tenant;
 use App\Services\AttendanceService;
+use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\RedirectResponse;
@@ -18,6 +19,7 @@ class StaffAttendanceController extends Controller
     public function __construct(
         private readonly AttendanceService $service,
         private readonly TenantContext     $tenantContext,
+        private readonly StudentAccess     $studentAccess,
     ) {}
 
     public function store(Request $request): RedirectResponse
@@ -28,16 +30,23 @@ class StaffAttendanceController extends Controller
         abort_unless($tenant instanceof Tenant, 403);
 
         $roles = [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER];
+        $branchId = $request->user()->isBranchAdmin()
+            ? $this->studentAccess->authorizedBranchId($request->user())
+            : null;
+        abort_if($request->user()->isBranchAdmin() && $branchId === null, 403);
 
         $validated = $request->validate([
             'date'       => ['required', 'date_format:Y-m-d'],
+            'session'    => ['nullable', Rule::in(['daily', 'morning', 'evening'])],
             'attendance' => ['required', 'array', 'min:1'],
             'attendance.*.user_id' => [
                 'required', 'integer', 'distinct',
                 Rule::exists('tenant_user', 'user_id')->where(
                     fn (QueryBuilder $q) => $q
                         ->where('tenant_id', $tenant->id)
-                        ->whereIn('role', $roles),
+                        ->whereIn('role', $roles)
+                        ->when($branchId !== null, fn ($query) => $query->whereExists(fn (QueryBuilder $users) => $users
+                            ->selectRaw('1')->from('users')->whereColumn('users.id', 'tenant_user.user_id')->where('users.branch_id', $branchId))),
                 ),
             ],
             'attendance.*.status' => [
@@ -62,6 +71,7 @@ class StaffAttendanceController extends Controller
         $this->service->saveStaffAttendance(
             $tenant,
             $validated['date'],
+            $validated['session'] ?? 'morning',
             $entries,
             $request->user()->id,
         );

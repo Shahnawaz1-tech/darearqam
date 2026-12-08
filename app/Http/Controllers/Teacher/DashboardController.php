@@ -241,6 +241,30 @@ class DashboardController extends Controller
             ])
             ->values();
 
+        $attendanceStudents = $classIds->isEmpty() ? collect() : DB::table('students')
+            ->where('tenant_id', $tenantId)
+            ->whereIn('class_id', $classIds->all())
+            ->where('status', 'active')
+            ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
+            ->orderBy('class_id')->orderBy('roll_number')->orderBy('name')
+            ->get(['id', 'name', 'roll_number', 'class_id', 'section_id']);
+        $attendanceStatuses = $attendanceStudents->isEmpty() ? collect() : DB::table('attendances')
+            ->where('tenant_id', $tenantId)
+            ->whereIn('student_id', $attendanceStudents->pluck('id'))
+            ->whereDate('date', $today)
+            ->whereIn('session', ['morning', 'evening'])
+            ->get(['student_id', 'session', 'status'])
+            ->keyBy(fn ($record) => $record->student_id.'-'.$record->session);
+        $attendanceRoster = $attendanceStudents->map(fn ($student): array => [
+            'id' => (int) $student->id,
+            'name' => $student->name,
+            'rollNumber' => $student->roll_number,
+            'classId' => (int) $student->class_id,
+            'sectionId' => $student->section_id === null ? null : (int) $student->section_id,
+            'morningStatus' => $attendanceStatuses->get($student->id.'-morning')?->status,
+            'eveningStatus' => $attendanceStatuses->get($student->id.'-evening')?->status,
+        ])->values();
+
         $studentRemarks = $studentIds->isEmpty() ? collect() : DB::table('student_remarks as r')
             ->join('students as st', 'st.id', '=', 'r.student_id')
             ->where('r.tenant_id', $tenantId)
@@ -273,6 +297,8 @@ class DashboardController extends Controller
             'currentWeekday' => $today->dayOfWeek,
             'homeworkStatus' => $homework,
             'attendanceWeek' => ['classes' => $classes, 'rows' => $attendanceWeekRows],
+            'attendanceRoster' => $attendanceRoster,
+            'attendanceDate' => $today->toDateString(),
             'topStudents' => $topStudents,
             'parentMessages' => $parentMessages,
             'notifications' => Schema::hasTable('notifications')

@@ -12,6 +12,8 @@ type Props = {
     currentWeekday:number;
     homeworkStatus:{id:number;title:string;className:string;status:string;submitted:number;total:number}[];
     attendanceWeek:{classes:{id:number;name:string;studentCount:number}[];rows:{day:string;total:number;present:number;absent:number;late:number;percent:number}[]};
+    attendanceRoster:{id:number;name:string;rollNumber:string|null;classId:number;sectionId:number|null;morningStatus:string|null;eveningStatus:string|null}[];
+    attendanceDate:string;
     topStudents:{id:number;name:string;percent:number}[];
     parentMessages:{id:number;guardian:string;channel:string;subject:string;body:string;date:string|null}[];
     notifications:{id:string;type:string;title:string;detail:string;date:string|null}[];
@@ -88,7 +90,7 @@ export default function TeacherDashboard(props: Props) {
                     <section id="timetable" className={panel}><SectionTitle>{t.weeklyTimetable}</SectionTitle><WeeklyTimetable items={props.weeklyTimetable.filter((item) => matches([item.subject, item.className, item.room, item.topic]))} currentWeekday={props.currentWeekday} t={t}/></section>
                     <section id="homework" className={panel}><SectionTitle>{t.homeworkStatus}</SectionTitle><HomeworkStatus items={homeworkStatus} t={t}/></section>
                 </div>
-                <section id="attendance" className={panel}><SectionTitle>{t.attendanceTracker}</SectionTitle><AttendanceTracker classes={props.attendanceWeek.classes} rows={props.attendanceWeek.rows} t={t}/></section>
+                    <section id="attendance" className={panel}><SectionTitle>{t.attendanceTracker}</SectionTitle><AttendanceTracker classes={props.attendanceWeek.classes} rows={props.attendanceWeek.rows} roster={props.attendanceRoster} date={props.attendanceDate} t={t}/></section>
                 <section id="resources" className={panel}><SectionTitle>{t.resources}</SectionTitle><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{[[Library,t.teachingMaterials],[GraduationCap,t.library],[FileText,t.sharedFiles],[Bell,t.onlineTools]].map(([Icon,label]) => <div key={label as string} className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-lg border border-transparent text-center hover:bg-[var(--page)]"><span className="flex size-10 items-center justify-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]"><Icon className="size-5"/></span><span className="text-xs font-medium">{label as string}</span></div>)}</div></section>
                 <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                     <section className={panel}><SectionTitle>{t.topStudents}</SectionTitle><TopStudents items={props.topStudents}/></section>

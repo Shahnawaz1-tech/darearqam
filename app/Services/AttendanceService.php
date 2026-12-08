@@ -114,6 +114,7 @@ class AttendanceService
     public function saveStaffAttendance(
         Tenant $tenant,
         string $date,
+        string $session,
         array  $entries,
         int    $markedBy,
     ): int {
@@ -128,6 +129,7 @@ class AttendanceService
                 'tenant_id'     => $tenant->id,
                 'user_id'       => $entry['user_id'],
                 'date'          => $date,
+                'session'       => $session,
                 'status'        => $entry['status'],
                 'note'          => $entry['note'] ?? null,
                 'check_in'      => $entry['check_in'] ?? null,
@@ -146,7 +148,7 @@ class AttendanceService
 
         DB::table('staff_attendances')->upsert(
             $rows,
-            ['tenant_id', 'user_id', 'date'],
+            ['tenant_id', 'user_id', 'date', 'session'],
             ['status', 'note', 'check_in', 'check_out', 'role_snapshot', 'marked_by', 'marked_at', 'updated_at'],
         );
 
@@ -301,8 +303,10 @@ class AttendanceService
     public function staffForAttendance(
         Tenant $tenant,
         Carbon $date,
+        string $session = 'daily',
         string $roleFilter = 'all',
         string $search = '',
+        ?int $branchId = null,
     ): Collection {
         $roles = match ($roleFilter) {
             'staff'  => [Tenant::ROLE_STAFF],
@@ -312,6 +316,7 @@ class AttendanceService
 
         $members = $tenant->users()
             ->wherePivotIn('role', $roles)
+            ->when($branchId !== null, fn ($query) => $query->where('users.branch_id', $branchId))
             ->when($search !== '', fn ($q) => $q->where(function ($q) use ($search) {
                 $q->where('users.name', 'like', "%{$search}%")
                   ->orWhere('users.email', 'like', "%{$search}%");
@@ -319,6 +324,8 @@ class AttendanceService
             ->get(['users.id', 'users.name', 'users.email', 'users.avatar_path']);
 
         $existingAttendance = StaffAttendance::whereDate('date', $date)
+            ->where('tenant_id', $tenant->id)
+            ->where('session', $session)
             ->whereIn('user_id', $members->pluck('id'))
             ->get(['id', 'user_id', 'status', 'note', 'check_in', 'check_out', 'marked_at'])
             ->keyBy('user_id');

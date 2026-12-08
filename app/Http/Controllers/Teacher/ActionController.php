@@ -11,6 +11,7 @@ use App\Models\StudentHifzEnrollment;
 use App\Models\StudentHifzMonthlySummary;
 use App\Models\Tenant;
 use App\Support\SafeCsv;
+use App\Services\AttendanceService;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -20,31 +21,51 @@ class ActionController extends Controller
 {
     private function assignedClassIds(Request $request, Tenant $tenant): array
     {
-        return DB::table('teacher_class')->where('tenant_id', $tenant->id)->where('user_id', $request->user()->id)
-            ->pluck('class_id')
-            ->merge(DB::table('timetable_slots')->where('tenant_id', $tenant->id)->where('teacher_id', $request->user()->id)->pluck('class_id'))
-            ->merge(DB::table('courses')->where('tenant_id', $tenant->id)->where('teacher_id', $request->user()->id)->pluck('class_id'))
+        $branchId = $request->user()->branch_id;
+
+        return DB::table('teacher_class as tc')->join('classes as cl', 'cl.id', '=', 'tc.class_id')
+            ->where('tc.tenant_id', $tenant->id)->where('tc.user_id', $request->user()->id)->where('cl.tenant_id', $tenant->id)
+            ->when($branchId !== null, fn ($query) => $query->where('cl.branch_id', $branchId))->pluck('tc.class_id')
+            ->merge(DB::table('timetable_slots as ts')->join('classes as cl', 'cl.id', '=', 'ts.class_id')->where('ts.tenant_id', $tenant->id)->where('ts.teacher_id', $request->user()->id)->where('cl.tenant_id', $tenant->id)
+                ->when($branchId !== null, fn ($query) => $query->where('cl.branch_id', $branchId))->pluck('ts.class_id'))
+            ->merge(DB::table('courses as c')->join('classes as cl', 'cl.id', '=', 'c.class_id')->where('c.tenant_id', $tenant->id)->where('c.teacher_id', $request->user()->id)->where('cl.tenant_id', $tenant->id)
+                ->when($branchId !== null, fn ($query) => $query->where('cl.branch_id', $branchId))->pluck('c.class_id'))
             ->unique()->map(fn ($id) => (int) $id)->values()->all();
     }
 
-    public function attendance(BulkAttendanceRequest $request, TenantContext $context)
+    public function attendance(BulkAttendanceRequest $request, TenantContext $context, AttendanceService $attendanceService)
     {
         $tenant = $context->current();
         abort_unless($tenant instanceof Tenant, 403);
         $classId = (int) $request->validated('class_id');
         abort_unless(in_array($classId, $this->assignedClassIds($request, $tenant), true), 403);
 
-        DB::transaction(function () use ($request, $tenant, $classId): void {
-            foreach ($request->validated('entries') as $entry) {
-                $student = DB::table('students')->where('tenant_id', $tenant->id)->where('id', $entry['student_id'])->where('class_id', $classId)
-                    ->when($request->user()->branch_id !== null, fn ($query) => $query->where('branch_id', $request->user()->branch_id))->first();
-                abort_unless($student !== null, 403);
-                DB::table('attendances')->updateOrInsert(
-                    ['tenant_id' => $tenant->id, 'student_id' => $entry['student_id'], 'class_id' => $classId, 'date' => $request->validated('date')],
-                    ['status' => $entry['status'], 'note' => $entry['note'] ?? null, 'marked_by' => $request->user()->id, 'marked_at' => now(), 'updated_at' => now(), 'created_at' => now()],
-                );
-            }
-        });
+        $session = $request->validated('session');
+        $studentIds = array_column($request->validated('entries'), 'student_id');
+        $students = DB::table('students')->where('tenant_id', $tenant->id)->where('class_id', $classId)->where('status', 'active')->whereIn('id', $studentIds)
+            ->when($request->user()->branch_id !== null, fn ($query) => $query->where('branch_id', $request->user()->branch_id))
+            ->get(['id', 'class_id', 'section_id'])->keyBy('id');
+        abort_unless($students->count() === count($studentIds), 403);
+
+        $entries = array_map(function (array $entry) use ($students, $classId): array {
+            $student = $students->get($entry['student_id']);
+            abort_unless($student !== null, 403);
+            return [
+                'student_id' => (int) $student->id,
+                'class_id' => $classId,
+                'section_id' => $student->section_id === null ? null : (int) $student->section_id,
+                'status' => $entry['status'],
+                'note' => $entry['note'] ?? null,
+            ];
+        }, $request->validated('entries'));
+
+        $attendanceService->saveStudentAttendance(
+            $tenant,
+            $request->validated('date'),
+            $session,
+            $entries,
+            (int) $request->user()->id,
+        );
 
         return back()->with('success', 'Attendance saved.');
     }
