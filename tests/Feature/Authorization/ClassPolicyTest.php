@@ -4,6 +4,8 @@ use App\Models\Branch;
 use App\Models\MadrasaClass;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Tenancy\TenantContext;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
 
 beforeEach(function () {
@@ -20,7 +22,7 @@ beforeEach(function () {
     $this->tenant1->users()->attach($this->madrasaAdmin->id, ['role' => Tenant::ROLE_OWNER]);
 
     $this->branchAdmin = User::factory()->create(['branch_id' => $this->branch1->id]);
-    $this->tenant1->users()->attach($this->branchAdmin->id, ['role' => Tenant::ROLE_ADMIN]);
+    $this->tenant1->users()->attach($this->branchAdmin->id, ['role' => Tenant::ROLE_BRANCH_ADMIN]);
 
     $this->accountant = User::factory()->create();
     $this->tenant1->users()->attach($this->accountant->id, ['role' => Tenant::ROLE_ACCOUNTANT]);
@@ -32,6 +34,8 @@ beforeEach(function () {
     $this->tenant1->users()->attach($this->student->id, ['role' => Tenant::ROLE_STUDENT]);
 
     // Create classes
+    $tenantContext = app(TenantContext::class);
+    $tenantContext->initialize(new Collection([$this->tenant1, $this->tenant2]), $this->tenant1);
     $this->class1 = MadrasaClass::create([
         'tenant_id' => $this->tenant1->id,
         'branch_id' => $this->branch1->id,
@@ -50,6 +54,7 @@ beforeEach(function () {
         'is_active' => true,
     ]);
 
+    $tenantContext->initialize(new Collection([$this->tenant2]), $this->tenant2);
     $this->otherTenantClass = MadrasaClass::create([
         'tenant_id' => $this->tenant2->id,
         'name' => 'Other Class',
@@ -60,6 +65,7 @@ beforeEach(function () {
 
     // Set current tenant context
     session(['current_tenant_id' => $this->tenant1->id]);
+    $tenantContext->initialize(new Collection([$this->tenant1]), $this->tenant1);
 });
 
 test('ClassPolicy: viewAny allows madrasa admin', function () {

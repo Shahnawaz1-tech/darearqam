@@ -1,21 +1,26 @@
 <?php
 
+use App\Models\Branch;
 use App\Models\MadrasaClass;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Tenancy\TenantContext;
+use Illuminate\Database\Eloquent\Collection;
 
 beforeEach(function () {
     $this->tenant = Tenant::create(['name' => 'Test Madrasa']);
-    
+    app(TenantContext::class)->initialize(new Collection([$this->tenant]), $this->tenant);
+    $this->branch = Branch::factory()->create(['tenant_id' => $this->tenant->id]);
+
     $this->admin = User::factory()->create();
     $this->tenant->users()->attach($this->admin->id, ['role' => Tenant::ROLE_OWNER]);
-    
+
     $this->branchAdmin = User::factory()->create();
-    $this->tenant->users()->attach($this->branchAdmin->id, ['role' => Tenant::ROLE_ADMIN]);
-    
+    $this->tenant->users()->attach($this->branchAdmin->id, ['role' => Tenant::ROLE_BRANCH_ADMIN]);
+
     $this->accountant = User::factory()->create();
     $this->tenant->users()->attach($this->accountant->id, ['role' => Tenant::ROLE_ACCOUNTANT]);
-    
+
     $this->class = MadrasaClass::create([
         'tenant_id' => $this->tenant->id,
         'name' => 'Test Class',
@@ -61,8 +66,45 @@ test('ClassController: store allows madrasa admin', function () {
             'is_active' => true,
         ])
         ->assertRedirect();
-    
+
     $this->assertDatabaseHas('classes', ['name' => 'New Class']);
+});
+
+test('ClassController: stores a class assigned to a branch', function () {
+    $this->actingAs($this->admin)
+        ->withSession(['current_tenant_id' => $this->tenant->id])
+        ->post(route('admin.classes.store'), [
+            'name' => 'Branch Class',
+            'type' => 'hifz',
+            'session' => '2026',
+            'branch_id' => $this->branch->id,
+            'is_active' => true,
+        ])
+        ->assertSessionHasNoErrors();
+
+    $this->assertDatabaseHas('classes', [
+        'name' => 'Branch Class',
+        'tenant_id' => $this->tenant->id,
+        'branch_id' => $this->branch->id,
+    ]);
+});
+
+test('ClassController: rejects a branch from another tenant', function () {
+    $otherTenant = Tenant::create(['name' => 'Other Madrasa']);
+    $otherBranch = Branch::factory()->create(['tenant_id' => $otherTenant->id]);
+
+    $this->actingAs($this->admin)
+        ->withSession(['current_tenant_id' => $this->tenant->id])
+        ->post(route('admin.classes.store'), [
+            'name' => 'Invalid Branch Class',
+            'type' => 'hifz',
+            'session' => '2026',
+            'branch_id' => $otherBranch->id,
+            'is_active' => true,
+        ])
+        ->assertSessionHasErrors('branch_id');
+
+    $this->assertDatabaseMissing('classes', ['name' => 'Invalid Branch Class']);
 });
 
 test('ClassController: update returns 403 for unauthorized users', function () {
@@ -94,6 +136,6 @@ test('ClassController: authorized admin access works (preservation)', function (
             'is_active' => true,
         ])
         ->assertRedirect();
-    
+
     $this->assertDatabaseHas('classes', ['name' => 'Updated Class']);
 });

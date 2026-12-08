@@ -3,6 +3,8 @@
 use App\Models\Branch;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Tenancy\TenantContext;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
 
 beforeEach(function () {
@@ -17,9 +19,10 @@ beforeEach(function () {
     $this->tenant1->users()->attach($this->madrasaAdmin->id, ['role' => Tenant::ROLE_OWNER]);
 
     $this->branchAdmin = User::factory()->create(['branch_id' => $this->branch1->id]);
-    $this->tenant1->users()->attach($this->branchAdmin->id, ['role' => Tenant::ROLE_ADMIN]);
+    $this->tenant1->users()->attach($this->branchAdmin->id, ['role' => Tenant::ROLE_BRANCH_ADMIN]);
 
     session(['current_tenant_id' => $this->tenant1->id]);
+    app(TenantContext::class)->initialize(new Collection([$this->tenant1]), $this->tenant1);
 });
 
 test('BranchPolicy: viewAny allows madrasa admin', function () {

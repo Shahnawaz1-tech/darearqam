@@ -104,7 +104,7 @@ class BrandingController extends Controller
         $oldPath = $tenant->logo_path;
 
         if ($oldPath === null) {
-            return back();
+            return to_route('admin.settings.edit');
         }
 
         $tenant->update(['logo_path' => null]);
@@ -116,6 +116,6 @@ class BrandingController extends Controller
             ]);
         }
 
-        return back();
+        return to_route('admin.settings.edit');
     }
 }

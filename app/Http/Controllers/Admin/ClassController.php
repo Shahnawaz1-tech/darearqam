@@ -80,6 +80,7 @@ class ClassController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'type' => ['required', 'in:hifz,nazra,dars_e_nizami,tajweed,arabic,modern,general'],
+            'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('tenant_id', $tenantId)],
             'academic_session_id' => ['nullable', 'integer', Rule::exists('academic_sessions', 'id')->where('tenant_id', $tenantId)],
             'session' => ['nullable', 'string', 'max:20'],
             'is_active' => ['boolean'],
@@ -99,6 +100,7 @@ class ClassController extends Controller
             $class = MadrasaClass::create([
                 'name' => $validated['name'],
                 'type' => $validated['type'],
+                'branch_id' => $validated['branch_id'] ?? null,
                 'session' => $session,
                 'academic_session_id' => $academicSessionId,
                 'is_active' => $validated['is_active'] ?? true,
@@ -118,6 +120,7 @@ class ClassController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'type' => ['required', 'in:hifz,nazra,dars_e_nizami,tajweed,arabic,modern,general'],
+            'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('tenant_id', $tenantId)],
             'academic_session_id' => ['nullable', 'integer', Rule::exists('academic_sessions', 'id')->where('tenant_id', $tenantId)],
             'session' => ['nullable', 'string', 'max:20'],
             'is_active' => ['boolean'],

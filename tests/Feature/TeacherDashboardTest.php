@@ -4,12 +4,15 @@ use App\Models\MadrasaClass;
 use App\Models\Student;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Tenancy\TenantContext;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
 test('admin can assign a teacher to classes', function () {
     $admin = User::factory()->create();
     $teacher = User::factory()->create();
     $tenant = Tenant::create(['name' => 'Assignment Madrasa']);
+    app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
     $tenant->users()->attach($admin->id, ['role' => Tenant::ROLE_OWNER]);
     $tenant->users()->attach($teacher->id, ['role' => Tenant::ROLE_STAFF]);
     $class = MadrasaClass::create([
@@ -41,6 +44,7 @@ test('teacher cannot mark attendance for another teacher class', function () {
     $teacherA = User::factory()->create();
     $teacherB = User::factory()->create();
     $tenant = Tenant::create(['name' => 'Isolation Madrasa']);
+    app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
     $tenant->users()->attach($teacherA->id, ['role' => Tenant::ROLE_STAFF]);
     $tenant->users()->attach($teacherB->id, ['role' => Tenant::ROLE_STAFF]);
 

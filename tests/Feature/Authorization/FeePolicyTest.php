@@ -4,10 +4,13 @@ use App\Models\Fee;
 use App\Models\Student;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Tenancy\TenantContext;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
 
 beforeEach(function () {
     $this->tenant1 = Tenant::create(['name' => 'Madrasa One']);
+    app(TenantContext::class)->initialize(new Collection([$this->tenant1]), $this->tenant1);
 
     $this->madrasaAdmin = User::factory()->create();
     $this->tenant1->users()->attach($this->madrasaAdmin->id, ['role' => Tenant::ROLE_OWNER]);
