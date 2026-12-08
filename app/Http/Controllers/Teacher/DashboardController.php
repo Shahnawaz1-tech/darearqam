@@ -28,13 +28,14 @@ class DashboardController extends Controller
         $classIds = DB::table('teacher_class')
             ->where('tenant_id', $tenantId)
             ->where('user_id', $user->id)
+            ->whereExists(fn ($query) => $query->selectRaw('1')->from('classes')->whereColumn('classes.id', 'teacher_class.class_id')->where('classes.tenant_id', $tenantId)->when($user->branch_id !== null, fn ($branchQuery) => $branchQuery->where('classes.branch_id', $user->branch_id)))
             ->pluck('class_id')
-            ->merge(DB::table('timetable_slots')->where('tenant_id', $tenantId)->where('teacher_id', $user->id)->pluck('class_id'))
-            ->merge(DB::table('courses')->where('tenant_id', $tenantId)->where('teacher_id', $user->id)->pluck('class_id'))
+            ->merge(DB::table('timetable_slots as s')->join('classes as cl', 'cl.id', '=', 's.class_id')->where('s.tenant_id', $tenantId)->where('s.teacher_id', $user->id)->where('cl.tenant_id', $tenantId)->when($user->branch_id !== null, fn ($query) => $query->where('cl.branch_id', $user->branch_id))->pluck('s.class_id'))
+            ->merge(DB::table('courses as c')->join('classes as cl', 'cl.id', '=', 'c.class_id')->where('c.tenant_id', $tenantId)->where('c.teacher_id', $user->id)->where('cl.tenant_id', $tenantId)->when($user->branch_id !== null, fn ($query) => $query->where('cl.branch_id', $user->branch_id))->pluck('c.class_id'))
             ->unique()->values();
 
         $props = Cache::remember(
-            "teacher-dashboard:v3:{$tenantId}:{$user->id}:{$user->branch_id}",
+            "teacher-dashboard:v4:{$tenantId}:{$user->id}:{$user->branch_id}",
             now()->addSeconds(15),
             fn (): array => $this->payload($tenantId, $tenant, (int) $user->id, $classIds, $today, $user->branch_id),
         );
@@ -65,19 +66,35 @@ class DashboardController extends Controller
             ? round(($attendanceToday->whereIn('status', ['present', 'late'])->count() / $attendanceToday->count()) * 100, 1)
             : null;
 
-        $upcoming = $classIds->isEmpty() ? collect() : DB::table('timetable_slots as s')
-            ->leftJoin('courses as c', 'c.id', '=', 's.course_id')
-            ->leftJoin('classes as cl', 'cl.id', '=', 's.class_id')
+        $schedule = $classIds->isEmpty() ? collect() : DB::table('timetable_slots as s')
+            ->leftJoin('courses as c', function ($join) use ($tenantId): void {
+                $join->on('c.id', '=', 's.course_id')->where('c.tenant_id', $tenantId);
+            })
+            ->join('classes as cl', function ($join) use ($tenantId, $branchId): void {
+                $join->on('cl.id', '=', 's.class_id')->where('cl.tenant_id', $tenantId);
+                if ($branchId !== null) {
+                    $join->where('cl.branch_id', $branchId);
+                }
+            })
             ->where('s.tenant_id', $tenantId)->where('s.teacher_id', $teacherId)->whereIn('s.class_id', $classIds->all())
-            ->where('s.weekday', $today->dayOfWeek)->select('s.id', 's.starts_at', 's.ends_at', 's.room', 'c.title as subject', 'cl.name as class_name', 's.live_url')
-            ->orderBy('s.starts_at')->get()->map(function ($slot) use ($today): array {
-                $start = CarbonImmutable::parse($today->toDateString().' '.$slot->starts_at, $today->timezone);
-                $end = CarbonImmutable::parse($today->toDateString().' '.$slot->ends_at, $today->timezone);
+            ->select('s.id', 's.weekday', 's.starts_at', 's.ends_at', 's.room', 's.topic', 's.live_url', 'c.title as subject', 'cl.name as class_name')
+            ->orderBy('s.weekday')->orderBy('s.starts_at')->get()->map(function ($slot) use ($today): array {
+                $classDate = $today->startOfWeek(CarbonImmutable::SUNDAY)->addDays((int) $slot->weekday);
+                $start = CarbonImmutable::parse($classDate->toDateString().' '.$slot->starts_at, $today->timezone);
+                $end = CarbonImmutable::parse($classDate->toDateString().' '.$slot->ends_at, $today->timezone);
                 $now = CarbonImmutable::now($today->timezone);
-                return ['id' => (int) $slot->id, 'subject' => $slot->subject ?? '', 'className' => $slot->class_name ?? '',
-                    'startsAt' => $start->toIso8601String(), 'endsAt' => $end->toIso8601String(),
-                    'room' => $slot->room ?? '', 'isPast' => $end->lt($now), 'isCurrent' => $start->lte($now) && $end->gte($now)];
+                $liveUrl = is_string($slot->live_url) && in_array(parse_url($slot->live_url, PHP_URL_SCHEME), ['http', 'https'], true) ? $slot->live_url : null;
+
+                return ['id' => (int) $slot->id, 'weekday' => (int) $slot->weekday, 'subject' => $slot->subject ?? '', 'className' => $slot->class_name,
+                    'startsAt' => $slot->starts_at, 'endsAt' => $slot->ends_at, 'room' => $slot->room ?? '', 'topic' => $slot->topic ?? '',
+                    'liveUrl' => $liveUrl, 'isPast' => $end->lt($now), 'isCurrent' => $start->lte($now) && $end->gte($now)];
             })->values();
+        $upcoming = $schedule->where('weekday', $today->dayOfWeek)->map(function (array $slot) use ($today): array {
+            $date = $today->toDateString();
+            return [...$slot,
+                'startsAt' => CarbonImmutable::parse($date.' '.$slot['startsAt'], $today->timezone)->toIso8601String(),
+                'endsAt' => CarbonImmutable::parse($date.' '.$slot['endsAt'], $today->timezone)->toIso8601String()];
+        })->values();
 
         $homework = $classIds->isEmpty() ? collect() : DB::table('homework as h')
             ->leftJoin('classes as cl', 'cl.id', '=', 'h.class_id')
@@ -252,6 +269,8 @@ class DashboardController extends Controller
             'performance' => ['exams' => [], 'bySubject' => $performanceItems, 'byClass' => [], 'top' => $performanceItems->first()['value'] ?? null, 'low' => $performanceItems->last()['value'] ?? null],
             'announcements' => $announcements,
             'upcoming' => $upcoming,
+            'weeklyTimetable' => $schedule,
+            'currentWeekday' => $today->dayOfWeek,
             'homeworkStatus' => $homework,
             'attendanceWeek' => ['classes' => $classes, 'rows' => $attendanceWeekRows],
             'topStudents' => $topStudents,

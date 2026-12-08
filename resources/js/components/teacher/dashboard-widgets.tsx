@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Bell, BookOpen, CalendarDays, CheckSquare, ClipboardCheck, FileText, GraduationCap, Library, Mail, MessageCircle, Users } from 'lucide-react';
 import type { TeacherCopy } from './copy';
 
@@ -41,17 +42,34 @@ export function AnnouncementList({ items, t }: { items: {id:number; title:string
     </li>)}</ul>;
 }
 
-export function UpcomingClasses({ items, t }: { items: {id:number;subject:string;className:string;startsAt:string;endsAt:string;room:string;isPast:boolean;isCurrent:boolean}[]; t: TeacherCopy }) {
-    if (!items.length) return <p className="py-8 text-center text-sm text-slate-500">{t.noClasses}</p>;
-    return <ul className="divide-y divide-slate-100">{items.map((item) => {
-        const time = new Intl.DateTimeFormat('en-PK', { hour: 'numeric', minute: '2-digit' }).format(new Date(item.startsAt));
-        return <li key={item.id} className={`flex flex-wrap items-center gap-3 py-3 ${item.isCurrent ? 'rounded-lg bg-emerald-50 px-3' : item.isPast ? 'opacity-50' : ''}`}>
-            <span className="flex size-9 items-center justify-center rounded-lg bg-[var(--brand-soft)] text-[var(--brand)]"><BookOpen className="size-4" /></span>
-            <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{item.subject || item.className}</p><p className="text-[11px] text-slate-500" dir="ltr">{time} · {item.room || '—'} · {item.className}</p></div>
-            <button type="button" className="rounded-md bg-[var(--brand)] px-2.5 py-1.5 text-[10px] font-semibold text-white">{t.startClass}</button>
-            <button type="button" className="rounded-md border px-2.5 py-1.5 text-[10px]">{t.viewDetails}</button>
-        </li>;
-    })}</ul>;
+export function WeeklyTimetable({ items, currentWeekday, t }: { items: {id:number;weekday:number;subject:string;className:string;startsAt:string;endsAt:string;room:string;topic:string;liveUrl:string|null;isPast:boolean;isCurrent:boolean}[]; currentWeekday:number; t: TeacherCopy }) {
+    const [selectedDay, setSelectedDay] = useState(currentWeekday);
+    useEffect(() => setSelectedDay(currentWeekday), [currentWeekday]);
+    const dayItems = items.filter((item) => item.weekday === selectedDay);
+    return <div>
+        <div className="mb-4 grid grid-cols-4 gap-2 sm:grid-cols-7" role="group" aria-label={t.selectDay}>
+            {t.weekdays.split('|').map((day, weekday) => {
+                const count = items.filter((item) => item.weekday === weekday).length;
+                const selected = selectedDay === weekday;
+                return <button key={day} type="button" aria-pressed={selected} onClick={() => setSelectedDay(weekday)} className={`rounded-lg border px-2 py-2 text-xs font-semibold transition-colors ${selected ? 'border-[var(--brand)] bg-[var(--brand)] text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-[var(--brand)]'}`}>
+                    <span className="block">{day}</span><span className={`mt-1 block text-[10px] ${selected ? 'text-white/80' : 'text-slate-400'}`}>{count} {t.classesCount}</span>
+                </button>;
+            })}
+        </div>
+        {!dayItems.length ? <p className="rounded-xl border border-dashed border-slate-200 py-8 text-center text-sm text-slate-500">{selectedDay === currentWeekday ? t.noClasses : t.noClassesThisDay}</p> :
+            <ul className="divide-y divide-slate-100">{dayItems.map((item) => <li key={item.id} className={`flex flex-wrap items-center gap-3 py-3 ${item.isCurrent ? 'rounded-lg bg-emerald-50 px-3' : item.isPast ? 'opacity-60' : ''}`}>
+                <span className="flex size-9 items-center justify-center rounded-lg bg-[var(--brand-soft)] text-[var(--brand)]"><BookOpen className="size-4" /></span>
+                <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{item.subject || item.className}</p><p className="text-[11px] text-slate-500" dir="ltr">{item.startsAt.slice(0, 5)}–{item.endsAt.slice(0, 5)} · {item.room || t.roomNotSet} · {item.className}</p>
+                    {item.topic && <p className="mt-1 text-xs text-slate-600">{t.topic}: {item.topic}</p>}
+                </div>
+                {item.isCurrent && <span className="rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-semibold text-emerald-700">{t.inProgress}</span>}
+                {item.liveUrl ? <a href={item.liveUrl} target="_blank" rel="noopener noreferrer" className="rounded-md bg-[var(--brand)] px-2.5 py-1.5 text-center text-[10px] font-semibold text-white">{t.joinClass}</a> : <span className="text-[10px] text-slate-400">{t.noOnlineLink}</span>}
+                <details className="basis-full rounded-lg bg-slate-50 px-3 py-2 text-xs sm:basis-auto">
+                    <summary className="cursor-pointer font-medium text-slate-600">{t.viewDetails}</summary>
+                    <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-slate-500"><dt>{t.day}</dt><dd>{t.weekdays.split('|')[item.weekday]}</dd><dt>{t.time}</dt><dd dir="ltr">{item.startsAt.slice(0, 5)}–{item.endsAt.slice(0, 5)}</dd><dt>{t.room}</dt><dd>{item.room || t.roomNotSet}</dd><dt>{t.topic}</dt><dd>{item.topic || t.empty}</dd></dl>
+                </details>
+            </li>)}</ul>}
+    </div>;
 }
 
 export function HomeworkStatus({ items, t }: { items: {id:number;title:string;className:string;status:string;submitted:number;total:number}[]; t: TeacherCopy }) {

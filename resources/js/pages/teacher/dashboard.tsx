@@ -1,13 +1,15 @@
 import { Head, usePage, usePoll } from '@inertiajs/react';
 import { Bell, BookOpen, CalendarDays, CheckSquare, ClipboardCheck, FileText, GraduationCap, Library, Mail, Search, Users } from 'lucide-react';
 import { useTeacherShell } from '@/layouts/teacher-layout';
-import { AnnouncementList, AttendanceTracker, HomeworkStatus, KpiCard, panel, ParentComms, PerformanceChart, SectionTitle, TopStudents, UpcomingClasses } from '@/components/teacher/dashboard-widgets';
+import { AnnouncementList, AttendanceTracker, HomeworkStatus, KpiCard, panel, ParentComms, PerformanceChart, SectionTitle, TopStudents, WeeklyTimetable } from '@/components/teacher/dashboard-widgets';
 
 type Props = {
     kpis: { totalStudents:number; studentsTrend:number; classesToday:number; nextClass:string|null; nextClassTime:string|null; pendingHomework:number; attendanceToday:number|null };
     performance: { exams:{id:number;title:string}[]; bySubject:{name:string;value:number}[]; byClass:{name:string;value:number}[]; top:number|null; low:number|null };
     announcements:{id:number;title:string;detail:string;date:string|null;isNew:boolean}[];
     upcoming:{id:number;subject:string;className:string;startsAt:string;endsAt:string;room:string;isPast:boolean;isCurrent:boolean}[];
+    weeklyTimetable:{id:number;weekday:number;subject:string;className:string;startsAt:string;endsAt:string;room:string;topic:string;liveUrl:string|null;isPast:boolean;isCurrent:boolean}[];
+    currentWeekday:number;
     homeworkStatus:{id:number;title:string;className:string;status:string;submitted:number;total:number}[];
     attendanceWeek:{classes:{id:number;name:string;studentCount:number}[];rows:{day:string;total:number;present:number;absent:number;late:number;percent:number}[]};
     topStudents:{id:number;name:string;percent:number}[];
@@ -23,11 +25,10 @@ type Props = {
 export default function TeacherDashboard(props: Props) {
     const { t, search, setSearch } = useTeacherShell();
     const { auth } = usePage<{ auth: { user: { name: string } | null } }>().props;
-    usePoll(30000, { only: ['kpis', 'performance', 'announcements', 'upcoming', 'homeworkStatus', 'attendanceWeek', 'topStudents', 'parentMessages', 'notifications', 'hifzPending', 'leavePending', 'studentRemarks', 'atRisk', 'resources'] }, { background: 'pause' });
+    usePoll(30000, { only: ['kpis', 'performance', 'announcements', 'upcoming', 'weeklyTimetable', 'currentWeekday', 'homeworkStatus', 'attendanceWeek', 'topStudents', 'parentMessages', 'notifications', 'hifzPending', 'leavePending', 'studentRemarks', 'atRisk', 'resources'] }, { background: 'pause' });
     const query = search.trim().toLocaleLowerCase();
     const matches = (values: (string | null | undefined)[]) => !query || values.some((value) => value?.toLocaleLowerCase().includes(query));
     const announcements = props.announcements.filter((item) => matches([item.title, item.detail]));
-    const upcoming = props.upcoming.filter((item) => matches([item.subject, item.className, item.room]));
     const homeworkStatus = props.homeworkStatus.filter((item) => matches([item.title, item.className, item.status]));
     const parentMessages = props.parentMessages.filter((item) => matches([item.guardian, item.subject, item.body]));
     const studentRemarks = props.studentRemarks.filter((item) => matches([item.studentName, item.category, item.body]));
@@ -84,7 +85,7 @@ export default function TeacherDashboard(props: Props) {
                     <section id="announcements" className={panel}><SectionTitle>{t.announcements}</SectionTitle><AnnouncementList items={announcements} t={t}/></section>
                 </div>
                 <div className="grid gap-4 md:grid-cols-2">
-                    <section id="timetable" className={panel}><SectionTitle>{t.upcomingClasses}</SectionTitle><UpcomingClasses items={upcoming} t={t}/></section>
+                    <section id="timetable" className={panel}><SectionTitle>{t.weeklyTimetable}</SectionTitle><WeeklyTimetable items={props.weeklyTimetable.filter((item) => matches([item.subject, item.className, item.room, item.topic]))} currentWeekday={props.currentWeekday} t={t}/></section>
                     <section id="homework" className={panel}><SectionTitle>{t.homeworkStatus}</SectionTitle><HomeworkStatus items={homeworkStatus} t={t}/></section>
                 </div>
                 <section id="attendance" className={panel}><SectionTitle>{t.attendanceTracker}</SectionTitle><AttendanceTracker classes={props.attendanceWeek.classes} rows={props.attendanceWeek.rows} t={t}/></section>
