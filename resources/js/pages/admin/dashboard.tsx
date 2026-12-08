@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     AlertTriangle,
     ArrowRight,
@@ -24,12 +24,14 @@ import {
 } from 'lucide-react';
 import { StatCard } from '@/components/admin/stat-card';
 import { useI18n } from '@/lib/i18n';
-import type { TranslationKey } from '@/lib/i18n';
+import type { Permission } from '@/types';
 
 /* ─── Types ─────────────────────────────────────────────────────── */
 interface StudentRow {
     id: number;
     name: string;
+    admission_number: string | null;
+    section_name: string | null;
     father_name: string;
     class_name: string;
     roll_number: string;
@@ -65,7 +67,9 @@ interface Stats {
     feeTotal: number;
     feeCollected: number;
     feePending: number;
+    feeOutstanding: number;
     overdueCount: number;
+    overdueAmount: number;
 }
 interface Props extends Record<string, unknown> {
     tenantName: string;
@@ -74,9 +78,14 @@ interface Props extends Record<string, unknown> {
     students: StudentRow[];
     activities: ActivityItem[];
     attendanceTrend: { day: string; date: string; total: number; rate: number }[];
-    classes: { id: number; name: string }[];
-    filters: { academic_year?: string; class_id?: string };
-    setupChecklist: { progress: number; total: number; steps: { key: string; label: TranslationKey; href: string; done: boolean }[] } | null;
+    classes: { id: number; name: string; student_count?: number }[];
+    academicSessions: { id: number; name: string; code: string; isCurrent: boolean }[];
+    currentAcademicSession: { id: number; name: string; code: string } | null;
+    todayLabel: string;
+    recentPayments: { id: number; student: string | null; class: string | null; amount: number; paid_at: string | null; receipt: string | null }[];
+    upcomingExams: { id: number; title: string; date: string | null }[];
+    notices: { id: number; title: string; type: string; published_at: string | null }[];
+    filters: { academic_session_id?: string; class_id?: string; attendance_period?: string; attendance_session?: string; attendance_from?: string; attendance_to?: string };
 }
 
 /* ─── Helpers ───────────────────────────────────────────────────── */
@@ -114,13 +123,26 @@ export default function AdminDashboard({
     attendanceTrend = [],
     classes = [],
     filters = {},
-    setupChecklist,
+    academicSessions = [],
+    currentAcademicSession = null,
+    todayLabel,
+    recentPayments = [],
+    upcomingExams = [],
+    notices = [],
 }: Props) {
     const [searchStudent, setSearchStudent] = useState('');
     const [selectedClass, setSelectedClass] = useState('all');
     const [selectedStatus, setSelectedStatus] = useState('all');
-    const [academicYear, setAcademicYear] = useState(filters.academic_year ?? '');
-    const [dashboardClass, setDashboardClass] = useState(filters.class_id ?? '');
+    const [academicSessionId, setAcademicSessionId] = useState(filters.academic_session_id ?? '');
+    const [dashboardClass, setDashboardClass] = useState(filters.class_id || 'all');
+    const [attendancePeriod, setAttendancePeriod] = useState(filters.attendance_period ?? 'week');
+    const [attendanceSession, setAttendanceSession] = useState(filters.attendance_session ?? 'all');
+    const [attendanceFrom, setAttendanceFrom] = useState(filters.attendance_from ?? '');
+    const [attendanceTo, setAttendanceTo] = useState(filters.attendance_to ?? '');
+    const page = usePage<{ auth: { can: Partial<Record<Permission, boolean>> } }>();
+    const can = page.props.auth?.can ?? {};
+    const selectedSession = academicSessions.find((session) => String(session.id) === academicSessionId);
+    const shownSessionName = selectedSession?.name ?? currentAcademicSession?.name;
     const { t, n, locale } = useI18n();
 
     const filteredStudents = students.filter((s) => {
@@ -141,8 +163,11 @@ export default function AdminDashboard({
         router.get(
             '/admin/dashboard',
             {
-                ...(academicYear ? { academic_year: academicYear } : {}),
-                ...(dashboardClass ? { class_id: dashboardClass } : {}),
+                ...(academicSessionId ? { academic_session_id: academicSessionId } : {}),
+                ...(dashboardClass && dashboardClass !== 'all' ? { class_id: dashboardClass } : {}),
+                attendance_period: attendancePeriod,
+                attendance_session: attendanceSession,
+                ...(attendancePeriod === 'custom' ? { attendance_from: attendanceFrom, attendance_to: attendanceTo } : {}),
             },
             { preserveScroll: true, replace: true },
         );
@@ -200,133 +225,22 @@ export default function AdminDashboard({
             ════════════════════════════════════════════════════════ */}
             <div className="min-h-screen bg-page p-4 sm:p-5 lg:p-6 space-y-5">
 
-                {setupChecklist && <section className="rounded-2xl border border-border bg-card p-5" aria-labelledby="setup-checklist-title">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div><h2 id="setup-checklist-title" className="text-lg font-semibold">{t('setup.title')}</h2><p className="text-sm text-muted-foreground">{t('setup.progress', { done: setupChecklist.progress, total: setupChecklist.total })}</p></div>
-                    </div>
-                    <ol className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                        {setupChecklist.steps.map((step) => <li key={step.key}>
-                            <Link href={step.href} className="flex h-full items-center gap-3 rounded-xl border border-border p-3 transition hover:bg-muted">
-                                <span aria-hidden="true" className={`flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-bold ${step.done ? 'bg-success-soft text-success-ink' : 'bg-muted text-muted-foreground'}`}>{step.done ? '✓' : '·'}</span>
-                                <span className="text-sm font-medium">{t(step.label)}</span>
-                            </Link>
-                        </li>)}
-                    </ol>
-                </section>}
-
-                {/* ════════════════════════════════════════════════════
-                    HERO BANNER  — matches reference image exactly
-                ════════════════════════════════════════════════════ */}
-                <div className="relative overflow-hidden rounded-2xl shadow-lg" style={{ minHeight: 160 }}>
-                    {/* ── gradient base ── */}
-                    <div className="absolute inset-0 bg-butter-cream-100" />
-
-                    {/* ── left warm overlay ── */}
-                    <div className="absolute left-0 inset-y-0 w-56 bg-gradient-to-r from-butter-cream-300/80 to-transparent" />
-
-                    {/* ── Quran / book illustration (left) ── */}
-                    <div className="pointer-events-none absolute hidden sm:block left-2 top-1/2 -translate-y-1/2 w-44 h-32 opacity-90">
-                        <svg viewBox="0 0 180 130" className="w-full h-full">
-                            {/* Book pages */}
-                            <ellipse cx="90" cy="115" rx="75" ry="8" fill="#d8c69d" opacity="0.4"/>
-                            {/* Left page */}
-                            <path d="M20,20 Q90,30 90,110 L20,110 Z" fill="#eee4cc" stroke="#875787" strokeWidth="1.5"/>
-                            <path d="M25,30 Q80,38 85,100" fill="none" stroke="#875787" strokeWidth="0.8" opacity="0.6"/>
-                            <path d="M28,40 Q78,46 83,90" fill="none" stroke="#875787" strokeWidth="0.8" opacity="0.5"/>
-                            <path d="M31,50 Q76,56 81,80" fill="none" stroke="#875787" strokeWidth="0.8" opacity="0.4"/>
-                            {/* Right page */}
-                            <path d="M160,20 Q90,30 90,110 L160,110 Z" fill="#fffdf8" stroke="#875787" strokeWidth="1.5"/>
-                            <path d="M155,30 Q100,38 95,100" fill="none" stroke="#875787" strokeWidth="0.8" opacity="0.6"/>
-                            <path d="M152,40 Q102,46 97,90" fill="none" stroke="#875787" strokeWidth="0.8" opacity="0.5"/>
-                            {/* Spine */}
-                            <rect x="87" y="18" width="6" height="94" fill="#8dbf72" rx="1"/>
-                            {/* Arabic text lines on pages */}
-                            <line x1="35" y1="58" x2="80" y2="62" stroke="#673b67" strokeWidth="1" opacity="0.5"/>
-                            <line x1="37" y1="68" x2="78" y2="71" stroke="#673b67" strokeWidth="1" opacity="0.4"/>
-                            <line x1="100" y1="58" x2="145" y2="54" stroke="#673b67" strokeWidth="1" opacity="0.5"/>
-                            <line x1="102" y1="68" x2="143" y2="65" stroke="#673b67" strokeWidth="1" opacity="0.4"/>
-                        </svg>
-                    </div>
-
-                    {/* ── Mosque / building illustration (right) ── */}
-                    <div className="pointer-events-none absolute hidden md:block right-0 inset-y-0 w-72 overflow-hidden">
-                        {/* Sky gradient */}
-                        <div className="absolute inset-0 bg-gradient-to-l from-butter-cream-200 to-transparent" />
-                        {/* Green lawn */}
-                        <div className="absolute bottom-0 right-0 w-full h-10 bg-gradient-to-t from-spring-green-600 to-spring-green-400" />
-                        {/* Trees */}
-                        <div className="absolute bottom-8 right-32 w-6 h-14 bg-spring-green-600 rounded-full opacity-80" style={{ transform: 'scaleX(0.6)' }} />
-                        <div className="absolute bottom-8 right-20 w-5 h-12 bg-spring-green-500 rounded-full opacity-80" style={{ transform: 'scaleX(0.6)' }} />
-                        {/* Mosque building SVG */}
-                        <svg viewBox="0 0 280 160" className="absolute bottom-8 right-0 w-72 h-36" fill="none">
-                            {/* Main building body */}
-                            <rect x="30" y="80" width="220" height="80" fill="#e5d7b6" />
-                            <rect x="50" y="65" width="180" height="95" fill="#d8c69d" />
-                            {/* Windows */}
-                            <rect x="70" y="90" width="20" height="28" rx="10" fill="#c3a0c3" opacity="0.7"/>
-                            <rect x="110" y="90" width="20" height="28" rx="10" fill="#c3a0c3" opacity="0.7"/>
-                            <rect x="150" y="90" width="20" height="28" rx="10" fill="#c3a0c3" opacity="0.7"/>
-                            <rect x="190" y="90" width="20" height="28" rx="10" fill="#c3a0c3" opacity="0.7"/>
-                            {/* Main dome */}
-                            <ellipse cx="140" cy="65" rx="45" ry="15" fill="#673b67"/>
-                            <path d="M95,65 Q95,20 140,18 Q185,20 185,65 Z" fill="#875787"/>
-                            <ellipse cx="140" cy="18" rx="8" ry="6" fill="#c3a0c3"/>
-                            {/* Side domes */}
-                            <path d="M55,80 Q55,55 75,53 Q95,55 95,80 Z" fill="#a978a9"/>
-                            <path d="M185,80 Q185,55 205,53 Q225,55 225,80 Z" fill="#a978a9"/>
-                            {/* Minarets */}
-                            <rect x="22" y="35" width="16" height="65" fill="#a978a9"/>
-                            <path d="M22,35 Q30,20 38,35 Z" fill="#673b67"/>
-                            <rect x="30" y="15" width="2" height="12" fill="#c3a0c3"/>
-                            <rect x="242" y="35" width="16" height="65" fill="#a978a9"/>
-                            <path d="M242,35 Q250,20 258,35 Z" fill="#673b67"/>
-                            <rect x="250" y="15" width="2" height="12" fill="#c3a0c3"/>
-                            {/* Door */}
-                            <path d="M125,160 L125,120 Q140,110 155,120 L155,160 Z" fill="#492a49"/>
-                            {/* Decorative arch row */}
-                            <path d="M55,82 Q62,74 69,82" fill="none" stroke="#673b67" strokeWidth="1.5"/>
-                            <path d="M76,82 Q83,74 90,82" fill="none" stroke="#673b67" strokeWidth="1.5"/>
-                        </svg>
-                    </div>
-
-                    {/* ── Banner content ── */}
-                    <div className="relative flex items-center justify-between px-6 py-5 sm:px-8">
-                        {/* Left spacer for book illustration */}
-                        <div className="hidden sm:block w-32 shrink-0" />
-
-                        {/* Center text */}
-                        <div className="flex-1 px-4">
-                            <p className="text-sm font-bold text-slate-700 mb-0.5">{t('dash.welcome')}, {userName} 👋</p>
-                            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 leading-tight">
-                                {tenantName || t('brand.name')}
-                            </h1>
-                            <p className="mt-1 text-sm font-semibold text-slate-600">
-                                {t('brand.tagline')}
-                            </p>
-                        </div>
-
-                        {/* Arabic text — center-right */}
-                        <div className="hidden lg:flex flex-col items-center text-center px-6">
-                            <p className="font-arabic text-lg font-bold text-slate-900 leading-relaxed">
-                                "طَلَبُ الْعِلْمِ فَرِيضَةٌ عَلَى كُلِّ مُسْلِمٍ"
-                            </p>
-                            <p className="text-xs text-slate-500 mt-1 italic">
-                                "Seeking knowledge is obligatory<br/>for every Muslim"
-                            </p>
-                        </div>
-
-                        {/* Add Student CTA */}
-                        <div className="shrink-0 flex flex-col items-center gap-1 ml-4">
-                            <Link
-                                href="/admin/admission"
-                                className="inline-flex items-center gap-2 rounded-xl bg-[#F4B400] px-5 py-3 text-sm font-black text-slate-900 shadow-lg shadow-amber-400/40 transition-all hover:bg-amber-400 hover:-translate-y-0.5"
-                            >
-                                <Plus className="size-4 stroke-[2.5]" />
-                                {t('dash.addStudent')}
-                            </Link>
+                <section className="flex flex-col gap-5 rounded-2xl border border-border bg-card p-5 shadow-xs lg:flex-row lg:items-center lg:justify-between">
+                    <div className="min-w-0">
+                        <p className="text-sm font-medium text-muted-foreground">{t('dash.welcome')}, {userName}</p>
+                        <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">{tenantName || t('brand.name')}</h1>
+                        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+                            <span>{todayLabel}</span>
+                            <span>{shownSessionName ?? t('dash.noAcademicSession')}</span>
                         </div>
                     </div>
-                </div>
+                    <div className="flex flex-wrap gap-2">
+                        {can['admission.manage'] && <Link href="/admin/admission" className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"><Plus className="size-4" />{t('dash.addStudent')}</Link>}
+                        {can['staff.view'] && <Link href="/admin/staff" className="inline-flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-muted"><UserPlus className="size-4" />{t('dash.addTeacher')}</Link>}
+                        {can['attendance.view'] && <Link href="/admin/attendance" className="inline-flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-muted"><CalendarCheck className="size-4" />{t('nav.attendance')}</Link>}
+                        {can['fees.view'] && <Link href="/admin/fees" className="inline-flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-muted"><Wallet className="size-4" />{t('nav.fees')}</Link>}
+                    </div>
+                </section>
 
                 {/* ════════════════════════════════════════════════════
                     KPI CARDS — every figure comes from DashboardStatsController
@@ -410,7 +324,7 @@ export default function AdminDashboard({
                         href="/admin/attendance"
                         hint={attendanceRate === null ? t('dash.notMarked') : undefined}
                     />
-                    <StatCard
+                    {can['fees.view'] && <StatCard
                         label={t('dash.feesCollected')}
                         value={`Rs ${n(stats.feeCollected)}`}
                         icon={Wallet}
@@ -418,15 +332,15 @@ export default function AdminDashboard({
                         href="/admin/fees"
                         progress={feeProgress}
                         hint={stats.feeTotal > 0 ? t('dash.ofDue', { n: `Rs ${n(stats.feeTotal)}` }) : undefined}
-                    />
-                    <StatCard
-                        label={t('dash.overdueFees')}
-                        value={n(stats.overdueCount)}
+                    />}
+                    {can['fees.view'] && <StatCard
+                        label={t('dash.outstandingFees')}
+                        value={`Rs ${n(stats.feeOutstanding)}`}
                         icon={AlertTriangle}
                         tone="danger"
                         href="/admin/fees"
-                        hint={t('dash.overdueHint')}
-                    />
+                        hint={t('dash.overdueCount', { n: n(stats.overdueCount) })}
+                    />}
                 </div>
 
                 {/* ════════════════════════════════════════════════════
@@ -494,11 +408,25 @@ export default function AdminDashboard({
                                     <span className="text-xs font-medium text-foreground-faint">{inactivePct}%</span>
                                 </div>
                             </div>
+                            {classes.length > 0 && <div className="mt-4 border-t border-border-subtle pt-3">
+                                <p className="mb-2 text-xs font-semibold text-muted-foreground">{t('dash.classDistribution')}</p>
+                                <div className="space-y-2">
+                                    {classes.slice(0, 4).map((schoolClass) => <div key={schoolClass.id} className="flex items-center gap-2 text-xs">
+                                        <span className="min-w-0 flex-1 truncate text-foreground-secondary">{schoolClass.name}</span>
+                                        <span className="font-semibold text-foreground">{n(schoolClass.student_count ?? 0)}</span>
+                                    </div>)}
+                                </div>
+                            </div>}
                         </div>
                     </div>
 
                     {/* ── Col 2: Attendance Rate line chart ── */}
                     <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-xs lg:col-span-4 flex flex-col">
+                        <div className="mb-3 flex flex-wrap gap-2">
+                            <select aria-label={t('dash.attendancePeriod')} value={attendancePeriod} onChange={(event) => { setAttendancePeriod(event.target.value); router.get('/admin/dashboard', { academic_session_id: academicSessionId || undefined, class_id: dashboardClass !== 'all' ? dashboardClass || undefined : undefined, attendance_period: event.target.value, attendance_session: attendanceSession }, { preserveScroll: true, replace: true }); }} className="h-8 rounded-lg border border-border bg-muted/70 px-2 text-xs"><option value="today">{t('dash.today')}</option><option value="week">{t('dash.thisWeek')}</option><option value="month">{t('dash.thisMonth')}</option><option value="custom">{t('dash.customRange')}</option></select>
+                            <select aria-label={t('dash.attendanceSession')} value={attendanceSession} onChange={(event) => { setAttendanceSession(event.target.value); router.get('/admin/dashboard', { academic_session_id: academicSessionId || undefined, class_id: dashboardClass !== 'all' ? dashboardClass || undefined : undefined, attendance_period: attendancePeriod, attendance_session: event.target.value }, { preserveScroll: true, replace: true }); }} className="h-8 rounded-lg border border-border bg-muted/70 px-2 text-xs"><option value="all">{t('dash.allSessions')}</option><option value="morning">{t('dash.morning')}</option><option value="evening">{t('dash.evening')}</option><option value="daily">{t('dash.daily')}</option></select>
+                            {attendancePeriod === 'custom' && <><input aria-label={t('dash.fromDate')} type="date" value={attendanceFrom} onChange={(event) => setAttendanceFrom(event.target.value)} className="h-8 rounded-lg border border-border bg-muted/70 px-2 text-xs" /><input aria-label={t('dash.toDate')} type="date" value={attendanceTo} onChange={(event) => setAttendanceTo(event.target.value)} className="h-8 rounded-lg border border-border bg-muted/70 px-2 text-xs" /><button type="button" onClick={() => router.get('/admin/dashboard', { academic_session_id: academicSessionId || undefined, class_id: dashboardClass !== 'all' ? dashboardClass || undefined : undefined, attendance_period: 'custom', attendance_session: attendanceSession, attendance_from: attendanceFrom, attendance_to: attendanceTo }, { preserveScroll: true, replace: true })} className="h-8 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground">{t('dash.applyFilters')}</button></>}
+                        </div>
                         <div className="flex items-center justify-between mb-1">
                             <div className="flex items-center gap-2">
                                 <CalendarCheck className="size-4.5 text-iris-ink" />
@@ -587,10 +515,10 @@ export default function AdminDashboard({
                         <div className="flex items-center justify-between border-b border-border-subtle pb-3 mb-3">
                             <div className="flex items-center gap-2">
                                 <BarChart3 className="size-4 text-iris-ink" />
-                                <h3 className="text-sm font-bold text-foreground">{t('dash.recentActivity')}</h3>
+                                <h3 className="text-sm font-bold text-foreground">{t('dash.recentAdmissions')}</h3>
                             </div>
                             <Link
-                                href="/admin/notices"
+                                href="/admin/admission"
                                 className="flex items-center gap-1 text-xs font-bold text-iris-ink hover:text-iris-ink transition-colors"
                             >
                                 {t('dash.viewAll')}
@@ -650,29 +578,26 @@ export default function AdminDashboard({
                                 <div className="flex size-8 items-center justify-center rounded-lg bg-iris-soft text-iris-ink">
                                     <Users className="size-4.5" />
                                 </div>
-                                <h3 className="text-base font-bold text-foreground">Students List</h3>
+                                <h3 className="text-base font-bold text-foreground">{t('dash.recentAdmissions')}</h3>
                                 <span className="rounded-full bg-iris-soft px-2.5 py-0.5 text-xs font-bold text-iris-ink">
-                                    {stats.totalStudents} Records
+                                    {stats.totalStudents} {t('dash.records')}
                                 </span>
+                                <Link href="/admin/students" className="text-xs font-semibold text-primary">{t('dash.viewAll')}</Link>
                             </div>
 
                             <div className="flex flex-wrap items-center gap-2">
-                                <input
-                                    type="text"
-                                    value={academicYear}
-                                    onChange={(e) => setAcademicYear(e.target.value)}
-                                    onBlur={applyDashboardFilters}
-                                    placeholder="Academic year"
-                                    className="h-8.5 w-28 rounded-xl border border-border bg-muted/70 px-2.5 text-xs focus:outline-none focus:ring-1 focus:ring-iris"
-                                />
+                                <select value={academicSessionId} onChange={(e) => { setAcademicSessionId(e.target.value); router.get('/admin/dashboard', { academic_session_id: e.target.value || undefined, class_id: dashboardClass !== 'all' ? dashboardClass || undefined : undefined }, { preserveScroll: true, replace: true }); }} className="h-8.5 max-w-40 rounded-xl border border-border bg-muted/70 px-2.5 text-xs">
+                                    <option value="">{t('dash.currentSession')}</option>
+                                    {academicSessions.map((session) => <option key={session.id} value={String(session.id)}>{session.name}</option>)}
+                                </select>
                                 <select
                                     value={dashboardClass}
                                     onChange={(e) => {
                                         setDashboardClass(e.target.value);
                                         setSelectedClass(e.target.value);
                                         router.get('/admin/dashboard', {
-                                            ...(e.target.value ? { class_id: e.target.value } : {}),
-                                            ...(academicYear ? { academic_year: academicYear } : {}),
+                                            ...(e.target.value && e.target.value !== 'all' ? { class_id: e.target.value } : {}),
+                                            ...(academicSessionId ? { academic_session_id: academicSessionId } : {}),
                                         }, { preserveScroll: true, replace: true });
                                     }}
                                     className="h-8.5 rounded-xl border border-border bg-muted/70 px-2.5 text-xs font-medium text-foreground-secondary focus:outline-none focus:ring-1 focus:ring-iris"
@@ -687,7 +612,7 @@ export default function AdminDashboard({
                                     onChange={(e) => setSelectedStatus(e.target.value)}
                                     className="h-8.5 rounded-xl border border-border bg-muted/70 px-2.5 text-xs font-medium text-foreground-secondary focus:outline-none focus:ring-1 focus:ring-iris"
                                 >
-                                    <option value="all">All Statuses</option>
+                                    <option value="all">{t('dash.allStatuses')}</option>
                                     <option value="active">Active</option>
                                     <option value="pending_admission">Pending</option>
                                     <option value="inactive">Inactive</option>
@@ -699,7 +624,7 @@ export default function AdminDashboard({
                                         type="text"
                                         value={searchStudent}
                                         onChange={(e) => setSearchStudent(e.target.value)}
-                                        placeholder="Search students..."
+                                        placeholder={t('dash.searchStudents')}
                                         className="h-8.5 w-36 sm:w-44 rounded-xl border border-border bg-muted/70 pl-8 pr-3 text-xs text-foreground-secondary placeholder-foreground-faint focus:bg-card focus:outline-none focus:ring-1 focus:ring-iris"
                                     />
                                 </div>
@@ -709,7 +634,7 @@ export default function AdminDashboard({
                                     className="flex h-8.5 items-center gap-1 rounded-xl border border-border bg-muted/70 px-2.5 text-xs font-semibold text-foreground-secondary hover:bg-subtle transition-colors"
                                 >
                                     <Filter className="size-3.5 text-muted-foreground" />
-                                    <span className="hidden sm:inline">Filter</span>
+                                    <span className="hidden sm:inline">{t('dash.filter')}</span>
                                 </button>
                                 <button
                                     type="button"
@@ -722,7 +647,7 @@ export default function AdminDashboard({
                                     className="flex h-8.5 items-center gap-1 rounded-xl border border-border bg-muted/70 px-2.5 text-xs font-semibold text-foreground-secondary hover:bg-subtle transition-colors"
                                 >
                                     <Download className="size-3.5 text-muted-foreground" />
-                                    <span className="hidden sm:inline">Export</span>
+                                    <span className="hidden sm:inline">{t('dash.export')}</span>
                                 </button>
                             </div>
                         </div>
@@ -732,27 +657,25 @@ export default function AdminDashboard({
                             <table className="w-full text-left text-xs">
                                 <thead>
                                     <tr className="border-b border-border-subtle bg-plum-50/70 text-[11px] font-bold text-plum-800 uppercase tracking-wider">
-                                        <th className="py-3 px-3">#</th>
-                                        <th className="py-3 px-3">Student Name</th>
-                                        <th className="py-3 px-3">Father Name</th>
-                                        <th className="py-3 px-3">Class</th>
-                                        <th className="py-3 px-3">Roll No.</th>
-                                        <th className="py-3 px-3">Admission Date</th>
-                                        <th className="py-3 px-3">Status</th>
-                                        <th className="py-3 px-3 text-right">Actions</th>
+                                        <th className="py-3 px-3">{t('dash.studentName')}</th>
+                                        <th className="py-3 px-3">{t('dash.admissionNumber')}</th>
+                                        <th className="py-3 px-3">{t('dash.class')}</th>
+                                        <th className="py-3 px-3">{t('dash.section')}</th>
+                                        <th className="py-3 px-3">{t('dash.admissionDate')}</th>
+                                        <th className="py-3 px-3">{t('dash.status')}</th>
+                                        <th className="py-3 px-3 text-right">{t('dash.actions')}</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-border-subtle">
                                     {filteredStudents.length === 0 ? (
                                         <tr>
-                                            <td colSpan={8} className="py-10 text-center text-sm text-foreground-faint">
+                                            <td colSpan={7} className="py-10 text-center text-sm text-foreground-faint">
                                                 No students found
                                             </td>
                                         </tr>
                                     ) : (
-                                        filteredStudents.map((st, idx) => (
+                                        filteredStudents.map((st) => (
                                             <tr key={st.id} className="group transition-colors hover:bg-muted/80">
-                                                <td className="py-3.5 px-3 text-foreground-faint font-semibold">{idx + 1}</td>
                                                 <td className="py-3.5 px-3">
                                                     <div className="flex items-center gap-2.5">
                                                         <div className="flex size-7.5 shrink-0 items-center justify-center rounded-full bg-iris-soft text-iris-ink">
@@ -761,13 +684,11 @@ export default function AdminDashboard({
                                                         <span className="font-arabic text-xs font-bold text-foreground">{st.name}</span>
                                                     </div>
                                                 </td>
-                                                <td className="py-3.5 px-3 font-arabic font-semibold text-foreground-secondary">{st.father_name}</td>
+                                                <td className="py-3.5 px-3 font-mono text-foreground-tertiary text-[11px]">{st.admission_number ?? '—'}</td>
                                                 <td className="py-3.5 px-3">
-                                                    <span className="inline-flex items-center rounded-lg bg-iris-soft px-2.5 py-0.5 text-[11px] font-bold text-iris-ink">
-                                                        {st.class_name}
-                                                    </span>
+                                                    <span className="inline-flex items-center rounded-lg bg-iris-soft px-2.5 py-0.5 text-[11px] font-bold text-iris-ink">{st.class_name}</span>
                                                 </td>
-                                                <td className="py-3.5 px-3 font-mono text-foreground-tertiary text-[11px]">#{st.roll_number}</td>
+                                                <td className="py-3.5 px-3 text-foreground-secondary">{st.section_name ?? '—'}</td>
                                                 <td className="py-3.5 px-3 text-muted-foreground whitespace-nowrap">{st.admission_date}</td>
                                                 <td className="py-3.5 px-3"><StatusBadge status={st.status} /></td>
                                                 <td className="py-3.5 px-3 text-right">
@@ -789,35 +710,28 @@ export default function AdminDashboard({
                     {/* ── Right Column ── */}
                     <div className="flex flex-col gap-4 lg:col-span-3">
 
-                        {/* Knowledge highlight */}
-                        <div className="relative min-h-[150px] overflow-hidden rounded-2xl bg-plum-700 p-5 text-white shadow-md">
-                            {/* Decorative mosque silhouette */}
-                            <div className="pointer-events-none absolute inset-0 overflow-hidden">
-                                <svg viewBox="0 0 200 90" className="absolute right-0 bottom-0 h-28 w-40 opacity-20" fill="white">
-                                    <path d="M20,90 L20,50 Q38,22 56,50 L56,90 Z"/>
-                                    <path d="M60,90 L60,42 Q85,8 110,42 L110,90 Z"/>
-                                    <path d="M114,90 L114,50 Q132,22 150,50 L150,90 Z"/>
-                                    <path d="M8,90 L8,55 L10,55 L10,40 L11,30 L12,40 L12,55 L14,55 L14,90 Z"/>
-                                    <path d="M162,90 L162,55 L164,55 L164,40 L165,30 L166,40 L166,55 L168,55 L168,90 Z"/>
-                                </svg>
-                                <div className="absolute top-0 inset-x-0 h-0.5 bg-gradient-to-r from-transparent via-spring-green-300/60 to-transparent" />
+                        {can['fees.view'] && <section className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs">
+                            <div className="mb-3 flex items-center justify-between gap-2">
+                                <h3 className="text-sm font-bold text-foreground">{t('dash.recentPayments')}</h3>
+                                <Link href="/admin/fees" className="text-xs font-semibold text-primary">{t('dash.viewAll')}</Link>
                             </div>
-                            <div className="relative">
-                                <div className="flex size-10 items-center justify-center rounded-xl bg-white/15 mb-3">
-                                    <BookOpen className="size-5 text-spring-green-300" />
-                                </div>
-                                <h4 className="text-base font-black text-white leading-tight">
-                                    Knowledge<br />Builds a Better Future
-                                </h4>
+                            <div className="divide-y divide-border-subtle">
+                                {recentPayments.length === 0 ? <p className="py-5 text-center text-xs text-muted-foreground">{t('dash.noPayments')}</p> : recentPayments.slice(0, 5).map((payment) => <div key={payment.id} className="flex items-start justify-between gap-3 py-2.5 text-xs">
+                                    <div className="min-w-0"><p className="truncate font-semibold text-foreground">{payment.student ?? '—'}</p><p className="text-muted-foreground">{payment.class ?? '—'} · {payment.paid_at ?? '—'}</p><p className="truncate text-[10px] text-muted-foreground">{payment.receipt ?? '—'}</p></div>
+                                    <span className="shrink-0 font-semibold text-foreground">Rs {n(payment.amount)}</span>
+                                </div>)}
                             </div>
-                            <Link
-                                href="/admin/attendance"
-                                className="relative mt-4 inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/15 px-3.5 py-2 text-xs font-bold text-white backdrop-blur-sm transition hover:bg-white/25"
-                            >
-                                {t('nav.attendance')}
-                                <ArrowRight className="size-3 rtl:rotate-180" />
-                            </Link>
-                        </div>
+                        </section>}
+
+                        <section className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs">
+                            <h3 className="mb-3 text-sm font-bold text-foreground">{t('dash.upcoming')}</h3>
+                            <div className="divide-y divide-border-subtle">
+                                {upcomingExams.length === 0 && notices.length === 0 ? <p className="py-5 text-center text-xs text-muted-foreground">{t('dash.noUpcoming')}</p> : <>
+                                    {upcomingExams.slice(0, 3).map((exam) => <div key={`exam-${exam.id}`} className="flex items-start gap-2.5 py-2.5 text-xs"><CalendarCheck className="mt-0.5 size-4 shrink-0 text-primary" /><div><p className="font-semibold text-foreground">{exam.title}</p><p className="text-muted-foreground">{exam.date ?? '—'}</p></div></div>)}
+                                    {notices.slice(0, 3).map((notice) => <Link key={`notice-${notice.id}`} href="/admin/notices" className="flex items-start gap-2.5 py-2.5 text-xs"><Bell className="mt-0.5 size-4 shrink-0 text-primary" /><div><p className="font-semibold text-foreground">{notice.title}</p><p className="text-muted-foreground">{notice.published_at ?? '—'}</p></div></Link>)}
+                                </>}
+                            </div>
+                        </section>
 
                         {/* Quick Links — 4 tiles exactly like image */}
                         <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs">
@@ -829,29 +743,29 @@ export default function AdminDashboard({
                             </div>
                             <div className="grid grid-cols-2 gap-2.5">
                                 {/* Attendance */}
-                                <Link
+                                {can['attendance.view'] && <Link
                                     href="/admin/attendance"
                                     className="flex flex-col items-center justify-center rounded-xl bg-success-soft p-3 text-center transition-all hover:bg-success-soft group"
                                 >
                                     <CalendarCheck className="size-5 text-[#10b981] transition-transform group-hover:scale-110" />
                                     <span className="mt-1.5 text-[11px] font-bold text-foreground-secondary">{t('nav.attendance')}</span>
-                                </Link>
+                                </Link>}
                                 {/* Fees */}
-                                <Link
+                                {can['fees.view'] && <Link
                                     href="/admin/fees"
                                     className="flex flex-col items-center justify-center rounded-xl bg-info-soft p-3 text-center transition-all hover:bg-info-soft group"
                                 >
                                     <Wallet className="size-5 text-[#3b82f6] transition-transform group-hover:scale-110" />
                                     <span className="mt-1.5 text-[11px] font-bold text-foreground-secondary">{t('nav.fees')}</span>
-                                </Link>
+                                </Link>}
                                 {/* Notices */}
-                                <Link
+                                {can['notices.manage'] && <Link
                                     href="/admin/notices"
                                     className="flex flex-col items-center justify-center rounded-xl bg-warning-soft p-3 text-center transition-all hover:bg-warning-soft group"
                                 >
                                     <Bell className="size-5 text-[#f97316] transition-transform group-hover:scale-110" />
                                     <span className="mt-1.5 text-[11px] font-bold text-foreground-secondary">{t('nav.notices')}</span>
-                                </Link>
+                                </Link>}
                                 {/* Settings */}
                                 <Link
                                     href="/settings/profile"
@@ -864,13 +778,13 @@ export default function AdminDashboard({
                         </div>
 
                         {/* Enroll CTA */}
-                        <Link
+                        {can['admission.manage'] && <Link
                             href="/admin/admission"
-                            className="flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-iris to-indigo-600 py-3.5 text-sm font-bold text-white shadow-md shadow-indigo-500/20 transition-all hover:-translate-y-0.5 hover:shadow-indigo-500/30"
+                            className="flex items-center justify-center gap-2 rounded-2xl bg-primary py-3.5 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
                         >
                             <UserPlus className="size-4.5" />
-                            Enroll New Student
-                        </Link>
+                            {t('dash.addStudent')}
+                        </Link>}
                     </div>
                 </div>
             </div>

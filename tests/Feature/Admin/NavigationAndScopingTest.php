@@ -58,7 +58,7 @@ test('navigation capabilities follow the tenant role', function () {
     expect(app(NavigationPermissions::class)->for($student)['users.manage'])->toBeFalse();
 });
 
-test('admin dashboard shows academic setup checklist with direct setup links', function () {
+test('admin dashboard omits setup checklist while keeping academic setup navigation', function () {
     [$owner, $tenant] = tenantWith(Tenant::ROLE_OWNER);
 
     $this->actingAs($owner)
@@ -67,10 +67,10 @@ test('admin dashboard shows academic setup checklist with direct setup links', f
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/dashboard')
-            ->where('setupChecklist.progress', 0)
-            ->where('setupChecklist.total', 5)
-            ->where('setupChecklist.steps.0.href', '/admin/academic-sessions')
-            ->where('setupChecklist.steps.4.href', '/admin/staff'));
+            ->missing('setupChecklist')
+            ->has('academicSessions')
+            ->has('currentAcademicSession')
+            ->where('auth.can.classes.view', true));
 });
 
 test('navigation capabilities are empty for guests', function () {

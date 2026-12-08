@@ -14,15 +14,13 @@ use App\Models\StaffAttendance;
 use App\Models\Student;
 use App\Models\StudentFeePayment;
 use App\Models\StudentSection;
-use App\Models\Subject;
 use App\Models\Tenant;
 use App\Models\User;
-use App\Services\AttendanceService;
+use App\Support\NavigationPermissions;
 use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -30,43 +28,50 @@ use Inertia\Response;
 
 class DashboardStatsController extends Controller
 {
-    public function __invoke(Request $request, TenantContext $tenantContext, AttendanceService $attendanceService): Response
+    public function __invoke(Request $request, TenantContext $tenantContext): Response
     {
         $tenant = $tenantContext->current();
         abort_unless($tenant !== null, 403);
+        $canViewFees = (bool) (app(NavigationPermissions::class)->for($request->user())['fees.view'] ?? false);
 
         $today = Carbon::today();
         $thisMonth = $today->format('Y-m');
+        $currentSession = AcademicSession::query()->active()->current()->first(['id', 'name', 'code']);
         $filters = $request->validate([
-            'academic_year' => ['nullable', 'string', 'max:20'],
+            'academic_session_id' => ['nullable', 'integer', Rule::exists('academic_sessions', 'id')->where('tenant_id', $tenant->id)],
             'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('tenant_id', $tenant->id)],
-            'class_id' => ['nullable', 'integer'],
+            'class_id' => ['nullable', 'integer', Rule::exists('classes', 'id')->where('tenant_id', $tenant->id)],
             'section_id' => ['nullable', 'integer'],
-            'date_from' => ['nullable', 'date'],
-            'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
+            'attendance_period' => ['nullable', Rule::in(['today', 'week', 'month', 'custom'])],
+            'attendance_session' => ['nullable', Rule::in(['all', 'morning', 'evening', 'daily'])],
+            'attendance_from' => ['nullable', 'date_format:Y-m-d'],
+            'attendance_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:attendance_from'],
         ]);
-
-        $setupChecklist = null;
-        if ($request->user()->isMadrasaAdmin()) {
-            $currentSession = AcademicSession::query()->active()->current()->first();
-            $setupClasses = $currentSession === null ? collect() : MadrasaClass::query()
-                ->where(fn ($query) => $query->where('academic_session_id', $currentSession->id)
-                    ->orWhereHas('academicSessions', fn ($sessions) => $sessions->whereKey($currentSession->id)))
-                ->get(['id']);
-            $classIds = $setupClasses->pluck('id')->map(fn ($id): int => (int) $id)->all();
-            $sectionCount = $classIds === [] ? 0 : StudentSection::query()->whereIn('class_id', $classIds)->count();
-            $subjectCount = $classIds === [] ? 0 : Subject::query()->whereIn('class_id', $classIds)->where('total_marks', '>', 0)->count();
-            $assignedClassCount = $classIds === [] ? 0 : DB::table('teacher_class')->where('tenant_id', $tenant->id)
-                ->whereIn('class_id', $classIds)->distinct()->count('class_id');
-            $steps = [
-                ['key' => 'session', 'label' => 'setup.session', 'href' => '/admin/academic-sessions', 'done' => $currentSession !== null],
-                ['key' => 'classes', 'label' => 'setup.classes', 'href' => '/admin/classes', 'done' => $setupClasses->isNotEmpty()],
-                ['key' => 'sections', 'label' => 'setup.sections', 'href' => '/admin/sections', 'done' => $classIds !== [] && $sectionCount > 0],
-                ['key' => 'subjects', 'label' => 'setup.subjects', 'href' => '/admin/subjects', 'done' => $classIds !== [] && $subjectCount > 0],
-                ['key' => 'teachers', 'label' => 'setup.teacherAssignment', 'href' => '/admin/staff', 'done' => $classIds !== [] && $assignedClassCount === count($classIds)],
-            ];
-            $setupChecklist = ['progress' => count(array_filter($steps, fn (array $step): bool => $step['done'])), 'total' => count($steps), 'steps' => $steps];
-        }
+        $sessionId = isset($filters['academic_session_id']) ? (int) $filters['academic_session_id'] : $currentSession?->id;
+        $attendancePeriod = $filters['attendance_period'] ?? 'week';
+        $attendanceSession = $filters['attendance_session'] ?? 'all';
+        [$attendanceStart, $attendanceEnd] = match ($attendancePeriod) {
+            'today' => [$today->copy(), $today->copy()],
+            'month' => [$today->copy()->startOfMonth(), $today->copy()],
+            'custom' => [Carbon::parse($filters['attendance_from'] ?? $today->copy()->subDays(6)->toDateString()), Carbon::parse($filters['attendance_to'] ?? $today->toDateString())],
+            default => [$today->copy()->subDays(6), $today->copy()],
+        };
+        abort_if($attendanceStart->diffInDays($attendanceEnd) > 92, 422, 'Custom attendance ranges cannot exceed 93 days.');
+        $scopeStudentQuery = fn ($query) => app(StudentAccess::class)->scope($query, $request->user())
+            ->when($sessionId !== null, fn ($students) => $students->where(function ($sessionQuery) use ($sessionId): void {
+                $sessionQuery->where('academic_session_id', $sessionId)
+                    ->orWhereHas('enrollments', fn ($enrollments) => $enrollments->where('academic_session_id', $sessionId)->where('status', 'active'));
+            }));
+        $academicSessions = AcademicSession::query()
+            ->where('is_active', true)
+            ->orderByDesc('is_current')->orderByDesc('starts_at')
+            ->get(['id', 'name', 'code', 'is_current'])
+            ->map(fn (AcademicSession $session): array => [
+                'id' => (int) $session->id,
+                'name' => $session->name,
+                'code' => $session->code,
+                'isCurrent' => (bool) $session->is_current,
+            ])->values();
 
         // ── Members ──────────────────────────────────────────────────────
         $members = $tenant->users()
@@ -80,13 +85,10 @@ class DashboardStatsController extends Controller
             ])->values();
 
         // ── Students ─────────────────────────────────────────────────────
-        $studentQuery = app(StudentAccess::class)->scope(Student::query(), $request->user())
-            ->when(isset($filters['academic_year']), fn ($q) => $q->where('academic_year', $filters['academic_year']))
+        $studentQuery = $scopeStudentQuery(Student::query())
             ->when(isset($filters['branch_id']) && $request->user()->isMadrasaAdmin(), fn ($q) => $q->where('branch_id', $filters['branch_id']))
             ->when(isset($filters['class_id']), fn ($q) => $q->where('class_id', $filters['class_id']))
-            ->when(isset($filters['section_id']), fn ($q) => $q->where('section_id', $filters['section_id']))
-            ->when(isset($filters['date_from']), fn ($q) => $q->whereDate('admission_date', '>=', $filters['date_from']))
-            ->when(isset($filters['date_to']), fn ($q) => $q->whereDate('admission_date', '<=', $filters['date_to']));
+            ->when(isset($filters['section_id']), fn ($q) => $q->where('section_id', $filters['section_id']));
         $totalStudents = (clone $studentQuery)->count();
         $activeStudents = (clone $studentQuery)->where('status', 'active')->count();
         $pendingStudents = (clone $studentQuery)->where('status', 'pending_admission')->count();
@@ -94,8 +96,12 @@ class DashboardStatsController extends Controller
 
         // ── Classes ──────────────────────────────────────────────────────
         $classes = MadrasaClass::active()
-            ->whereHas('students', fn ($q) => app(StudentAccess::class)->scope($q, $request->user()))
-            ->withCount(['students' => fn ($q) => app(StudentAccess::class)->scope($q, $request->user())->where('status', 'active')])
+            ->when($sessionId !== null, fn ($query) => $query->where(function ($sessionQuery) use ($sessionId): void {
+                $sessionQuery->where('academic_session_id', $sessionId)
+                    ->orWhereHas('academicSessions', fn ($sessions) => $sessions->whereKey($sessionId));
+            }))
+            ->when($request->user()->isBranchAdmin(), fn ($query) => $query->where('branch_id', app(StudentAccess::class)->authorizedBranchId($request->user()) ?? 0))
+            ->withCount(['students' => fn ($q) => $scopeStudentQuery($q)->where('status', 'active')])
             ->get(['id', 'name', 'type', 'session'])
             ->map(fn ($c) => [
                 'id' => $c->id,
@@ -107,7 +113,7 @@ class DashboardStatsController extends Controller
 
         // ── Attendance today ─────────────────────────────────────────────
         $todayAttendance = Attendance::whereDate('date', $today)
-            ->whereHas('student', fn ($q) => app(StudentAccess::class)->scope($q, $request->user()))
+            ->whereHas('student', fn ($q) => $scopeStudentQuery($q))
             ->when(isset($filters['class_id']), fn ($q) => $q->where('class_id', $filters['class_id']))
             ->selectRaw('status, count(*) as cnt')
             ->groupBy('status')
@@ -131,15 +137,19 @@ class DashboardStatsController extends Controller
         $staffPresentToday = (int) ($staffToday['present'] ?? 0) + (int) ($staffToday['late'] ?? 0);
 
         // ── Fees this month ──────────────────────────────────────────────
-        $feeSummary = Fee::where('month', $thisMonth)
-            ->whereHas('student', fn ($q) => app(StudentAccess::class)->scope($q, $request->user()))
+        $feeSummary = $canViewFees ? Fee::where('month', $thisMonth)
+            ->whereHas('student', fn ($q) => $scopeStudentQuery($q))
             ->selectRaw('SUM(amount) as total, SUM(paid_amount) as collected, SUM(amount - paid_amount) as pending')
-            ->first();
+            ->first() : null;
 
         // Overdue (past due, still pending)
-        $overdueCount = Fee::overdue()
-            ->whereHas('student', fn ($q) => app(StudentAccess::class)->scope($q, $request->user()))
-            ->count();
+        $feeOutstanding = $canViewFees ? Fee::whereHas('student', fn ($q) => $scopeStudentQuery($q))
+            ->selectRaw('COALESCE(SUM(amount - paid_amount), 0) as outstanding')
+            ->value('outstanding') : 0;
+        $overdueFees = $canViewFees ? Fee::overdue()
+            ->whereHas('student', fn ($q) => $scopeStudentQuery($q))
+            ->selectRaw('COALESCE(SUM(amount - paid_amount), 0) as outstanding, COUNT(*) as count')
+            ->first() : null;
 
         // ── Recent notices ───────────────────────────────────────────────
         $notices = Notice::published()
@@ -156,7 +166,7 @@ class DashboardStatsController extends Controller
         $absentStudents = Attendance::with(['student:id,name,roll_number', 'class:id,name'])
             ->whereDate('date', $today)
             ->where('status', 'absent')
-            ->whereHas('student', fn ($q) => app(StudentAccess::class)->scope($q, $request->user()))
+            ->whereHas('student', fn ($q) => $scopeStudentQuery($q))
             ->when(isset($filters['class_id']), fn ($q) => $q->where('class_id', $filters['class_id']))
             ->limit(20)
             ->get()
@@ -180,27 +190,30 @@ class DashboardStatsController extends Controller
                 'date' => $exam->exam_date?->toDateString(),
             ])->values();
 
-        $recentPayments = StudentFeePayment::with('student:id,name,roll_number')
-            ->whereHas('student', fn ($q) => app(StudentAccess::class)->scope($q, $request->user()))
+        $recentPayments = $canViewFees ? StudentFeePayment::with(['student:id,name,roll_number,class_id', 'student.class:id,name'])
+            ->whereHas('student', fn ($q) => $scopeStudentQuery($q))
             ->latest('paid_at')
             ->limit(10)
             ->get()
             ->map(fn (StudentFeePayment $payment): array => [
                 'id' => $payment->id,
                 'student' => $payment->student?->name,
+                'class' => $payment->student?->class?->name,
                 'amount' => $payment->amount,
                 'paid_at' => $payment->paid_at?->toDateString(),
                 'receipt' => $payment->receipt_number,
-            ])->values();
+            ])->values() : collect();
 
         // ── Students List ────────────────────────────────────────────────
         $studentsList = (clone $studentQuery)
-            ->with('class:id,name')
+            ->with(['class:id,name', 'section:id,name'])
             ->latest('id')
             ->limit(10)
             ->get()
             ->map(fn ($s) => [
                 'id' => $s->id,
+                'admission_number' => $s->admission_number,
+                'section_name' => $s->section?->name,
                 'name' => $s->name,
                 'father_name' => $s->father_name ?? '—',
                 'class_name' => $s->class?->name ?? 'Unassigned',
@@ -210,7 +223,7 @@ class DashboardStatsController extends Controller
             ])->values()->all();
 
         // ── Recent Activities ────────────────────────────────────────────
-        $activities = app(StudentAccess::class)->scope(Student::query(), $request->user())->latest('created_at')
+        $activities = $scopeStudentQuery(Student::query())->latest('created_at')
             ->limit(5)
             ->get()
             ->map(fn (Student $student): array => [
@@ -224,28 +237,28 @@ class DashboardStatsController extends Controller
 
         // ── Attendance trend (last 7 days) ───────────────────────────────
         // One grouped query instead of two per day (was 14 queries).
-        $trendStart = Carbon::today()->subDays(6);
         $trendRows = Attendance::query()
-            ->whereDate('date', '>=', $trendStart)
-            ->whereDate('date', '<=', $today)
-            ->whereHas('student', fn ($q) => app(StudentAccess::class)->scope($q, $request->user()))
+            ->whereBetween('date', [$attendanceStart->toDateString(), $attendanceEnd->toDateString()])
+            ->when($attendanceSession !== 'all', fn ($query) => $query->where('session', $attendanceSession))
+            ->when(isset($filters['class_id']), fn ($query) => $query->where('class_id', $filters['class_id']))
+            ->whereHas('student', fn ($q) => $scopeStudentQuery($q))
             ->selectRaw("date(date) as day, count(*) as total, sum(case when status in ('present', 'late') then 1 else 0 end) as present")
             ->groupBy('day')
             ->get()
             ->keyBy('day');
-        $trend = collect(range(6, 0))
-            ->map(function (int $daysAgo) use ($trendRows): array {
-                $day = Carbon::today()->subDays($daysAgo);
-                $row = $trendRows->get($day->toDateString());
-                $total = (int) ($row->total ?? 0);
+        $trend = collect();
+        for ($day = $attendanceStart->copy(); $day->lte($attendanceEnd); $day->addDay()) {
+            $row = $trendRows->get($day->toDateString());
+            $total = (int) ($row->total ?? 0);
 
-                return [
-                    'day' => $day->format('D'),
-                    'date' => $day->toDateString(),
-                    'total' => $total,
-                    'rate' => $total > 0 ? round(((int) $row->present / $total) * 100, 1) : 0,
-                ];
-            })->values()->all();
+            $trend->push([
+                'day' => $day->format('D'),
+                'date' => $day->toDateString(),
+                'total' => $total,
+                'rate' => $total > 0 ? round(((int) $row->present / $total) * 100, 1) : 0,
+            ]);
+        }
+        $trend = $trend->values()->all();
 
         // Real growth: admissions this month vs. last month.
         $monthStart = $today->copy()->startOfMonth();
@@ -261,6 +274,8 @@ class DashboardStatsController extends Controller
             'todayDate' => $today->toDateString(),
             'todayLabel' => $today->format('l, j F Y'),
             'currentMonthLabel' => $today->format('F Y'),
+            'academicSessions' => $academicSessions,
+            'currentAcademicSession' => $currentSession === null ? null : ['id' => (int) $currentSession->id, 'name' => $currentSession->name, 'code' => $currentSession->code],
             'members' => $members,
             'stats' => [
                 'totalStudents' => $totalStudents,
@@ -290,7 +305,9 @@ class DashboardStatsController extends Controller
                 'feeTotal' => (int) ($feeSummary->total ?? 0),
                 'feeCollected' => (int) ($feeSummary->collected ?? 0),
                 'feePending' => (int) ($feeSummary->pending ?? 0),
-                'overdueCount' => $overdueCount,
+                'feeOutstanding' => (int) $feeOutstanding,
+                'overdueCount' => (int) ($overdueFees->count ?? 0),
+                'overdueAmount' => (int) ($overdueFees->outstanding ?? 0),
             ],
             'classes' => $classes,
             'notices' => $notices,
@@ -300,8 +317,14 @@ class DashboardStatsController extends Controller
             'students' => $studentsList,
             'activities' => $activities,
             'attendanceTrend' => $trend,
-            'filters' => $filters,
-            'setupChecklist' => $setupChecklist,
+            'filters' => [
+                'academic_session_id' => $sessionId === null ? '' : (string) $sessionId,
+                'class_id' => $filters['class_id'] ?? '',
+                'attendance_period' => $attendancePeriod,
+                'attendance_session' => $attendanceSession,
+                'attendance_from' => $attendanceStart->toDateString(),
+                'attendance_to' => $attendanceEnd->toDateString(),
+            ],
         ]);
     }
 }
