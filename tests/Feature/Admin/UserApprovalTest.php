@@ -55,6 +55,27 @@ test('teacher can review registrations for their own tenant', function () {
     $this->assertDatabaseHas('users', ['id' => $user->id, 'registration_status' => 'approved']);
 });
 
+test('teacher cannot review a privileged tenant account with a stale student registration role', function () {
+    [$tenant] = userApprovalContext();
+    $teacher = User::factory()->create();
+    $owner = User::factory()->create([
+        'registration_status' => 'pending',
+        'registration_role' => Tenant::ROLE_STUDENT,
+        'registration_tenant_id' => $tenant->id,
+    ]);
+    $tenant->users()->attach($teacher->id, ['role' => Tenant::ROLE_STAFF]);
+    $tenant->users()->attach($owner->id, ['role' => Tenant::ROLE_OWNER]);
+
+    $this->actingAs($teacher)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.user-approvals.index'))
+        ->assertOk()
+        ->assertDontSee($owner->email);
+
+    $this->actingAs($teacher)->withSession(['current_tenant_id' => $tenant->id])
+        ->patch(route('admin.user-approvals.update', $owner), ['action' => 'approve'])
+        ->assertForbidden();
+});
+
 test('approving a student request provisions an admission profile so the student portal does not 403', function () {
     $tenant = Tenant::create(['name' => 'Dar-e-Arqam']);
     $admin = User::factory()->create();

@@ -8,7 +8,9 @@ use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -20,11 +22,19 @@ class UserManagementController
     public function index(Request $request, TenantContext $context): Response
     {
         $tenant = $this->adminTenant($context);
+        $teacher = $this->isTeacher($request, $tenant);
         $baseQuery = User::query()
             ->where(function ($query) use ($tenant): void {
                 $query->whereHas('tenants', fn ($members) => $members->where('tenants.id', $tenant->id))
                     ->orWhere('registration_tenant_id', $tenant->id);
             })
+            ->when($teacher, fn ($users) => $users->where(function ($visible) use ($tenant): void {
+                $visible->whereHas('tenants', fn ($members) => $members->where('tenants.id', $tenant->id)->wherePivotIn('role', [Tenant::ROLE_STUDENT, Tenant::ROLE_PARENT]))
+                    ->orWhere(fn ($registration) => $registration
+                        ->where('registration_tenant_id', $tenant->id)
+                        ->whereIn('registration_role', [Tenant::ROLE_STUDENT, Tenant::ROLE_PARENT])
+                        ->whereDoesntHave('tenants', fn ($members) => $members->where('tenants.id', $tenant->id)));
+            }))
             ->with(['tenants' => fn ($members) => $members->where('tenants.id', $tenant->id)]);
         $query = clone $baseQuery;
 
@@ -77,12 +87,13 @@ class UserManagementController
     public function store(Request $request, TenantContext $context): RedirectResponse
     {
         $tenant = $this->adminTenant($context);
+        $this->authorizeUserManagement($request, $tenant, 'create');
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
             'phone' => ['nullable', 'string', 'max:32'],
-            'role' => ['required', Rule::in(self::EDITABLE_ROLES)],
-            'password' => ['required', 'string', 'confirmed', \Illuminate\Validation\Rules\Password::default()],
+            'role' => ['required', Rule::in($this->isTeacher($request, $tenant) ? [Tenant::ROLE_STUDENT, Tenant::ROLE_PARENT] : self::EDITABLE_ROLES)],
+            'password' => ['required', 'string', 'confirmed', Password::default()],
         ]);
 
         DB::transaction(function () use ($data, $tenant, $request): void {
@@ -116,12 +127,13 @@ class UserManagementController
         $tenant = $this->adminTenant($context);
         $membership = $tenant->users()->whereKey($user->id)->first();
         abort_unless($membership !== null || (int) $user->registration_tenant_id === (int) $tenant->id, 404);
+        $this->authorizeUserManagement($request, $tenant, 'update', $membership?->pivot?->role ?? $user->registration_role, $user);
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'phone' => ['nullable', 'string', 'max:32'],
-            'role' => ['nullable', Rule::in(self::EDITABLE_ROLES)],
+            'role' => ['nullable', Rule::in($this->isTeacher($request, $tenant) ? [Tenant::ROLE_STUDENT, Tenant::ROLE_PARENT] : self::EDITABLE_ROLES)],
         ]);
 
         if (isset($data['role']) && $membership !== null && in_array($membership->pivot->role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN], true)) {
@@ -156,6 +168,7 @@ class UserManagementController
         $tenant = $this->adminTenant($context);
         $membership = $tenant->users()->whereKey($user->id)->first();
         abort_unless($membership !== null || (int) $user->registration_tenant_id === (int) $tenant->id, 404);
+        $this->authorizeUserManagement($request, $tenant, 'delete', $membership?->pivot?->role ?? $user->registration_role, $user);
         abort_if($user->is($request->user()), 403, 'You cannot remove your own account.');
         if ($membership?->pivot?->role === Tenant::ROLE_OWNER) {
             throw ValidationException::withMessages(['user' => 'Transfer ownership before removing an owner.']);
@@ -194,5 +207,22 @@ class UserManagementController
         abort_unless($tenant instanceof Tenant && in_array($tenant->pivot->role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN, Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER], true), 403);
 
         return $tenant;
+    }
+
+    private function isTeacher(Request $request, Tenant $tenant): bool
+    {
+        return $request->user()->tenants()->whereKey($tenant->id)->wherePivotIn('role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])->exists();
+    }
+
+    private function authorizeUserManagement(Request $request, Tenant $tenant, string $ability, ?string $targetRole = null, ?User $target = null): void
+    {
+        if ($this->isTeacher($request, $tenant)) {
+            abort_unless(in_array($targetRole, [null, Tenant::ROLE_STUDENT, Tenant::ROLE_PARENT], true), 403);
+            abort_unless(in_array($ability, ['create', 'update', 'delete', 'viewAny'], true), 403);
+
+            return;
+        }
+
+        Gate::authorize($ability, $target ?? User::class);
     }
 }

@@ -70,6 +70,32 @@ test('teacher can manage users inside their tenant', function () {
     ]);
 });
 
+test('teacher cannot list update or remove privileged tenant accounts', function () {
+    [$tenant] = userManagementContext();
+    $teacher = User::factory()->create();
+    $owner = User::factory()->create([
+        'registration_role' => Tenant::ROLE_STUDENT,
+        'registration_tenant_id' => $tenant->id,
+    ]);
+    $tenant->users()->attach($teacher->id, ['role' => Tenant::ROLE_STAFF]);
+    $tenant->users()->attach($owner->id, ['role' => Tenant::ROLE_OWNER]);
+
+    $this->actingAs($teacher)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.users.index'))
+        ->assertOk()
+        ->assertDontSee($owner->email);
+
+    $this->actingAs($teacher)->withSession(['current_tenant_id' => $tenant->id])
+        ->patch(route('admin.users.update', $owner), [
+            'name' => 'Changed Owner', 'email' => $owner->email,
+        ])
+        ->assertForbidden();
+
+    $this->actingAs($teacher)->withSession(['current_tenant_id' => $tenant->id])
+        ->delete(route('admin.users.destroy', $owner))
+        ->assertForbidden();
+});
+
 test('admin can update a tenant member role and remove only the current school membership', function () {
     [$tenant, $admin] = userManagementContext();
     $otherTenant = Tenant::create(['name' => 'Other School']);
@@ -101,4 +127,3 @@ test('admin cannot manage users outside their tenant', function () {
             'name' => 'Attempted edit', 'email' => $user->email, 'role' => Tenant::ROLE_PARENT,
         ])->assertNotFound();
 });
-

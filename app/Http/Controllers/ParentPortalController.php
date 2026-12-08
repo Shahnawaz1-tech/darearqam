@@ -3,18 +3,19 @@
 namespace App\Http\Controllers;
 
 use App\Models\Attendance;
-use App\Models\Fee;
 use App\Models\Exam;
+use App\Models\Fee;
 use App\Models\HifzLog;
 use App\Models\Notice;
 use App\Models\Result;
 use App\Models\Student;
+use App\Models\StudentFeeInvoice;
 use App\Models\StudentGuardian;
 use App\Models\StudentRemark;
-use App\Models\StudentFeeInvoice;
 use App\Models\Tenant;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -45,6 +46,7 @@ class ParentPortalController extends Controller
             ->where('student_id', $student->id)
             ->where('user_id', $request->user()->id)
             ->exists(), 404);
+        Gate::authorize('view', $student);
 
         $student->load(['class:id,name', 'section:id,name', 'academicSession:id,name']);
         $summary = $this->childSummary($student);

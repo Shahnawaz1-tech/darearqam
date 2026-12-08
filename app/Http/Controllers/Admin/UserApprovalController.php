@@ -10,6 +10,7 @@ use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -19,10 +20,16 @@ class UserApprovalController
     public function index(Request $request, TenantContext $context): Response
     {
         $tenant = $context->current();
-        abort_unless($tenant instanceof Tenant && in_array($tenant->pivot->role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN, Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER], true), 403);
+        abort_unless($tenant instanceof Tenant, 403);
+        Gate::authorize('review-registrations');
 
         $query = User::query()->where('registration_tenant_id', $tenant->id)
             ->whereIn('registration_status', ['pending', 'approved', 'rejected', 'suspended']);
+        if ($this->isTeacher($request, $tenant)) {
+            $query->whereIn('registration_role', [Tenant::ROLE_STUDENT, Tenant::ROLE_PARENT])
+                ->whereDoesntHave('tenants', fn ($members) => $members->where('tenants.id', $tenant->id)
+                    ->whereIn('tenant_user.role', [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN, Tenant::ROLE_ACCOUNTANT, Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER]));
+        }
         if ($search = trim((string) $request->query('search', ''))) {
             $query->where(fn ($q) => $q->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"));
         }
@@ -33,8 +40,14 @@ class UserApprovalController
             $query->where('registration_status', $status);
         }
 
-        $counts = User::query()->where('registration_tenant_id', $tenant->id)
-            ->whereIn('registration_status', ['pending', 'approved', 'rejected', 'suspended'])
+        $countsQuery = User::query()->where('registration_tenant_id', $tenant->id)
+            ->whereIn('registration_status', ['pending', 'approved', 'rejected', 'suspended']);
+        if ($this->isTeacher($request, $tenant)) {
+            $countsQuery->whereIn('registration_role', [Tenant::ROLE_STUDENT, Tenant::ROLE_PARENT])
+                ->whereDoesntHave('tenants', fn ($members) => $members->where('tenants.id', $tenant->id)
+                    ->whereIn('tenant_user.role', [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN, Tenant::ROLE_ACCOUNTANT, Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER]));
+        }
+        $counts = $countsQuery
             ->selectRaw("COUNT(*) as total, SUM(registration_status = 'pending') as pending, SUM(registration_status = 'approved') as approved, SUM(registration_status = 'rejected') as rejected, SUM(registration_status = 'suspended') as suspended")
             ->first();
 
@@ -52,6 +65,7 @@ class UserApprovalController
     public function show(Request $request, User $user, TenantContext $context): Response
     {
         $this->authorizeTenant($request, $user, $context);
+
         return Inertia::render('admin/user-approval-detail', [
             'user' => $user->only(['id', 'name', 'email', 'phone', 'registration_role', 'registration_status', 'created_at', 'approved_at', 'rejected_at', 'rejection_reason', 'suspension_reason']),
             'history' => DB::table('user_approval_logs')->where('user_id', $user->id)->latest()->get(),
@@ -68,7 +82,9 @@ class UserApprovalController
         $actor = $request->user();
         $from = $user->registration_status;
         $action = $data['action'];
-        $to = match ($action) { 'approve', 'reactivate' => 'approved', 'reject' => 'rejected', 'suspend' => 'suspended' };
+        $to = match ($action) {
+            'approve', 'reactivate' => 'approved', 'reject' => 'rejected', 'suspend' => 'suspended'
+        };
 
         if ($action === 'approve' && $from !== 'pending') {
             throw ValidationException::withMessages(['action' => 'Only pending registrations can be approved.']);
@@ -136,7 +152,19 @@ class UserApprovalController
     private function authorizeTenant(Request $request, User $user, TenantContext $context): void
     {
         $tenant = $context->current();
-        abort_unless($tenant instanceof Tenant && in_array($tenant->pivot->role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN, Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER], true), 403);
+        abort_unless($tenant instanceof Tenant, 403);
+        Gate::authorize('review-registrations');
         abort_unless((int) $user->registration_tenant_id === (int) $tenant->id, 404);
+        if ($this->isTeacher($request, $tenant)) {
+            $membership = $tenant->users()->whereKey($user->id)->first();
+            $role = $membership?->pivot?->role ?? $user->registration_role;
+            abort_unless(in_array($role, [Tenant::ROLE_STUDENT, Tenant::ROLE_PARENT], true), 403);
+        }
+    }
+
+    private function isTeacher(Request $request, Tenant $tenant): bool
+    {
+        return $request->user()->tenants()->whereKey($tenant->id)
+            ->wherePivotIn('role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])->exists();
     }
 }
