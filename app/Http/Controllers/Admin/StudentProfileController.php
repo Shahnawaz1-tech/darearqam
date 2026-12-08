@@ -245,6 +245,8 @@ class StudentProfileController extends Controller
             'examSummaries' => $examSummaries,
             'hifz' => [
                 'enrollment' => $student->hifzEnrollment,
+                'hifz_completion_date' => $student->hifz_completion_date?->toDateString(),
+                'dastarbandi_date' => $student->dastarbandi_date?->toDateString(),
                 'logs' => $hifzLogs,
                 'monthly' => $hifzMonthly,
             ],

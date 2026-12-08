@@ -1,0 +1,90 @@
+<?php
+
+use App\Models\HifzLog;
+use App\Models\Student;
+use App\Models\StudentHifzEnrollment;
+use App\Models\StudentHifzMonthlySummary;
+use App\Models\Tenant;
+use App\Models\User;
+use App\Tenancy\TenantContext;
+use Illuminate\Database\Eloquent\Collection;
+use Inertia\Testing\AssertableInertia as Assert;
+
+function hifzManagementTenant(User $user): Tenant
+{
+    $tenant = Tenant::create(['name' => 'Hifz Management Madrasa']);
+    $tenant->users()->attach($user->id, ['role' => Tenant::ROLE_OWNER]);
+    app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
+
+    return $tenant;
+}
+
+test('hifz log stores page details and does not count entries marked not done', function () {
+    $admin = User::factory()->create();
+    $tenant = hifzManagementTenant($admin);
+    $student = Student::create(['name' => 'Hifz Student', 'gender' => 'male', 'status' => 'active']);
+    StudentHifzEnrollment::create(['student_id' => $student->id, 'hifz_program' => true]);
+
+    $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('admin.students.hifz.logs.store', $student), [
+            'date' => '2026-12-08', 'type' => 'sabaq', 'para' => 1,
+            'page_from' => 1, 'page_to' => 2, 'line_from' => 1, 'line_to' => 5,
+            'total_lines' => 10, 'mistakes' => 2, 'prompts' => 1,
+            'status' => 'not_done', 'not_done_reason' => 'Absent',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+    $log = HifzLog::firstOrFail();
+    expect($log->status)->toBe('not_done')
+        ->and($log->page_from)->toBe(1)
+        ->and(StudentHifzMonthlySummary::count())->toBe(0);
+
+    foreach ([['page_from' => 3, 'page_to' => 4], ['page_from' => 5, 'page_to' => 6]] as $pages) {
+        $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])
+            ->post(route('admin.students.hifz.logs.store', $student), [
+                'date' => '2026-12-08', 'type' => 'manzil', ...$pages,
+            ])->assertRedirect()->assertSessionHasNoErrors();
+    }
+    expect(HifzLog::where('type', 'manzil')->count())->toBe(2);
+});
+
+test('only tenant owners and admins can change hifz settings', function () {
+    $owner = User::factory()->create();
+    $teacher = User::factory()->create();
+    $tenant = hifzManagementTenant($owner);
+    $tenant->users()->attach($teacher->id, ['role' => Tenant::ROLE_STAFF]);
+    $payload = [
+        'lines_per_page' => 16,
+        'sabqi_window_days' => 7,
+        'grade_thresholds' => ['excellent' => 90, 'good' => 70],
+    ];
+
+    $this->actingAs($teacher)->withSession(['current_tenant_id' => $tenant->id])
+        ->patch(route('admin.hifz.settings.update'), $payload)->assertForbidden();
+    $this->actingAs($owner)->withSession(['current_tenant_id' => $tenant->id])
+        ->patch(route('admin.hifz.settings.update'), $payload)->assertRedirect()->assertSessionHasNoErrors();
+
+    expect($tenant->fresh()->hifz_settings['lines_per_page'])->toBe(16);
+});
+
+test('admin can review monthly Hifz summaries and download a CSV', function () {
+    $admin = User::factory()->create();
+    $tenant = hifzManagementTenant($admin);
+    $student = Student::create(['name' => 'Report Student', 'roll_number' => 'R-01', 'gender' => 'male', 'status' => 'active']);
+    StudentHifzEnrollment::create(['student_id' => $student->id, 'hifz_program' => true]);
+    HifzLog::create([
+        'student_id' => $student->id, 'date' => '2026-12-03', 'type' => 'sabaq',
+        'from_ref' => 'p1', 'to_ref' => 'p2', 'status' => 'completed', 'grade' => 'needs_work',
+    ]);
+
+    $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.hifz.index', ['month' => '2026-12']))
+        ->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('admin/hifz-report')
+        ->where('students.0.name', 'Report Student')
+        ->where('students.0.sabaq', 1)
+        ->where('students.0.at_risk', true));
+
+    $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.hifz.export', ['month' => '2026-12']))
+        ->assertOk()->assertHeader('content-type', 'text/csv; charset=UTF-8');
+});

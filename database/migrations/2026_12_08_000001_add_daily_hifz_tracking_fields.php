@@ -21,6 +21,8 @@ return new class extends Migration
             $table->boolean('grade_overridden')->default(false);
             $table->string('status', 20)->default('completed');
             $table->string('not_done_reason', 255)->nullable();
+            $table->boolean('para_completed')->default(false);
+            $table->date('para_completed_at')->nullable();
             $table->foreignId('branch_id')->nullable()->constrained()->nullOnDelete();
             $table->foreignId('recorded_by')->nullable()->constrained('users')->nullOnDelete();
         });
@@ -47,7 +49,7 @@ return new class extends Migration
             $table->dropConstrainedForeignId('recorded_by');
             $table->dropColumn([
                 'para', 'page_from', 'page_to', 'line_from', 'line_to', 'total_lines',
-                'mistakes', 'prompts', 'grade', 'grade_overridden', 'status', 'not_done_reason',
+                'mistakes', 'prompts', 'grade', 'grade_overridden', 'status', 'not_done_reason', 'para_completed', 'para_completed_at',
             ]);
         });
     }

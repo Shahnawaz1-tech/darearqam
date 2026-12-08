@@ -67,7 +67,7 @@ class ParentPortalController extends Controller
             'fees' => Fee::query()->where('student_id', $student->id)->orderByDesc('due_date')->limit(20)->get(['title', 'amount', 'paid_amount', 'status', 'due_date']),
             'invoices' => StudentFeeInvoice::query()->where('student_id', $student->id)->with('payments:id,invoice_id,receipt_number,amount,paid_at')->orderByDesc('created_at')->limit(20)->get(['id', 'invoice_number', 'title', 'total', 'due_date', 'status']),
             'remarks' => StudentRemark::query()->where('student_id', $student->id)->orderByDesc('date')->limit(20)->get(['category', 'body', 'date']),
-            'hifz' => HifzLog::query()->where('student_id', $student->id)->orderByDesc('date')->limit(30)->get(['date', 'type', 'surah', 'sabaq_para', 'sabaq_revision', 'remarks']),
+            'hifz' => HifzLog::query()->where('student_id', $student->id)->where('status', 'completed')->whereDate('date', '>=', now()->subDays(6)->toDateString())->orderByDesc('date')->get(['date', 'type', 'surah', 'sabaq_para', 'sabaq_revision', 'remarks', 'grade', 'total_lines', 'mistakes', 'prompts']),
             'notices' => Notice::query()->published()->orderByDesc('published_at')->limit(20)->get(['id', 'title', 'body', 'type', 'published_at']),
         ]);
     }

@@ -327,6 +327,7 @@ class DashboardController extends Controller
             $hifzLogs = DB::table('hifz_logs')->leftJoin('users as u', 'u.id', '=', 'hifz_logs.teacher_id')
                 ->where('hifz_logs.tenant_id', $tenantId)
                 ->where('hifz_logs.student_id', $studentId)
+                ->where('hifz_logs.status', 'completed')
                 ->orderByDesc('hifz_logs.date')
                 ->limit(12)
                 ->get([
@@ -335,6 +336,8 @@ class DashboardController extends Controller
                     'hifz_logs.sabaq_para', 'hifz_logs.sabaq_revision',
                     'hifz_logs.from_ref', 'hifz_logs.to_ref', 'hifz_logs.rating',
                     'hifz_logs.remarks', 'u.name as teacher',
+                    'hifz_logs.page_from', 'hifz_logs.page_to', 'hifz_logs.line_from', 'hifz_logs.line_to',
+                    'hifz_logs.total_lines', 'hifz_logs.mistakes', 'hifz_logs.prompts', 'hifz_logs.grade',
                 ]);
             $hifzMonthly = StudentHifzMonthlySummary::where('student_id', $studentId)
                 ->orderBy('month')
@@ -342,12 +345,7 @@ class DashboardController extends Controller
                 ->get();
         }
 
-        $paras = $hifzLogs
-            ->pluck('sabaq_para')
-            ->merge($hifzLogs->pluck('from_ref'))
-            ->filter()
-            ->unique()
-            ->count();
+        $paras = (int) ($student->completed_para_count ?? 0);
         $hifz = [
             'enrolled' => $hifzEnrolled,
             'parasDone' => $paras,

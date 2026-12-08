@@ -7,6 +7,7 @@ use App\Models\Attendance;
 use App\Models\Branch;
 use App\Models\Exam;
 use App\Models\Fee;
+use App\Models\HifzLog;
 use App\Models\Homework;
 use App\Models\MadrasaClass;
 use App\Models\Notice;
@@ -21,6 +22,7 @@ use App\Policies\BranchPolicy;
 use App\Policies\ClassPolicy;
 use App\Policies\ExamPolicy;
 use App\Policies\FeePolicy;
+use App\Policies\HifzPolicy;
 use App\Policies\HomeworkPolicy;
 use App\Policies\NoticePolicy;
 use App\Policies\StaffAttendancePolicy;
@@ -79,6 +81,7 @@ class AppServiceProvider extends ServiceProvider
     {
         // Existing policies
         Gate::policy(Student::class, StudentPolicy::class);
+        Gate::policy(HifzLog::class, HifzPolicy::class);
         Gate::policy(Attendance::class, AttendancePolicy::class);
         Gate::policy(Homework::class, HomeworkPolicy::class);
 

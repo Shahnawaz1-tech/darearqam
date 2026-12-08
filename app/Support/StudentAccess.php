@@ -7,17 +7,29 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
 /** Centralizes student visibility rules for tenant and branch access. */
 class StudentAccess
 {
-    public function scope(Builder $query, User $user, bool $withTrashed = false): Builder
+    /** @return Builder<Student> */
+    public function scopeStudents(User $user): Builder
     {
-        if ($withTrashed) {
-            $query->withTrashed();
-        }
+        $query = Student::query();
+        $this->scope($query, $user);
 
+        return $query;
+    }
+
+    /**
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return Builder<TModel>
+     */
+    public function scope(Builder $query, User $user): Builder
+    {
         if ($user->isMadrasaAdmin()) {
             return $query;
         }
