@@ -588,6 +588,11 @@ class StudentController extends Controller
     {
         Gate::authorize('update', $student);
         $validated = $request->validated();
+        if ($request->boolean('admission_mode') && $student->status === 'pending_admission') {
+            // Completing the admission form activates the same linked record used by
+            // the student's login, so the dashboard can show the assigned placement.
+            $validated['status'] = 'active';
+        }
         if (! empty($validated['academic_session_id'])) {
             $academicSession = AcademicSession::findOrFail($validated['academic_session_id']);
             $validated['academic_year'] = $academicSession->name;

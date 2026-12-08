@@ -25,7 +25,7 @@ class DashboardController extends Controller
 
     public function __invoke(Request $request, TenantContext $context): Response
     {
-        return $this->renderPage($request, $context);
+        return $this->renderPage($request, $context, null, true);
     }
 
     public function courses(Request $request, TenantContext $context): Response

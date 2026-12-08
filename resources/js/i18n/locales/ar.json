@@ -372,6 +372,7 @@
     "admission.sessionSetupRequired": "أنشئ فصلاً دراسياً حالياً وحدده، ثم أضف صفاً إليه.",
     "admission.classSetupRequired": "أضف صفاً نشطاً إلى الفصل الدراسي الحالي قبل بدء القبول.",
     "admission.setupSessions": "الفصول الدراسية",
-    "admission.setupClasses": "إدارة الصفوف"
+    "admission.setupClasses": "إدارة الصفوف",
+    "users.admissionPending": "استمارة القبول قيد الانتظار"
   }
 }

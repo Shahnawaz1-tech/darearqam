@@ -192,5 +192,6 @@
     "admission.sessionSetupRequired": "موجودہ تعلیمی سیشن بنائیں اور منتخب کریں، پھر اس میں جماعت شامل کریں۔",
     "admission.classSetupRequired": "داخلہ شروع کرنے سے پہلے موجودہ سیشن میں فعال جماعت شامل کریں۔",
     "admission.setupSessions": "تعلیمی سیشن",
-    "admission.setupClasses": "جماعتوں کا انتظام"
+    "admission.setupClasses": "جماعتوں کا انتظام",
+    "users.admissionPending": "داخلہ فارم زیرِ التوا"
 }

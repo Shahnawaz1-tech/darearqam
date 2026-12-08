@@ -1425,7 +1425,7 @@ export default function Students({
                                     <DialogDescription>{admissionMode ? 'Enter the student and guardian details below. Fields marked with * are required.' : "Enter the student's details and class placement."}</DialogDescription>
                                 </div>
                             </DialogHeader>
-                            {!admissionMode || admissionReady || admissionStudent ? <form lang={admissionLang} dir={admissionLang === 'en' ? 'ltr' : 'rtl'} className={admissionMode ? 'flex w-full flex-col gap-5 pb-8' : 'flex min-h-0 flex-1 flex-col overflow-hidden'} onSubmit={submitAdd}>
+                            {!admissionMode || admissionReady ? <form lang={admissionLang} dir={admissionLang === 'en' ? 'ltr' : 'rtl'} className={admissionMode ? 'flex w-full flex-col gap-5 pb-8' : 'flex min-h-0 flex-1 flex-col overflow-hidden'} onSubmit={submitAdd}>
                                 <div className={admissionMode ? 'space-y-5' : 'min-h-0 flex-1 overflow-y-auto overscroll-contain'}>
                                     <div className={admissionMode ? 'space-y-5' : 'space-y-5 px-4 py-4 sm:px-6 sm:py-5'}>
                                         {admissionMode ? (

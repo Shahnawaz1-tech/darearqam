@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Models\Tenant;
+use App\Models\Student;
 use App\Models\User;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
@@ -52,8 +53,16 @@ class UserManagementController
             $query->where('registration_status', $status);
         }
 
-        $users = $query->orderBy('name')->paginate(20)->withQueryString()->through(function (User $user) use ($tenant): array {
+        $users = $query->orderBy('name')->paginate(20)->withQueryString();
+        $pendingAdmissionStudents = Student::query()
+            ->where('tenant_id', $tenant->id)
+            ->whereIn('user_id', $users->getCollection()->pluck('id'))
+            ->where('status', 'pending_admission')
+            ->get(['id', 'user_id', 'branch_id'])
+            ->keyBy('user_id');
+        $users->through(function (User $user) use ($tenant, $pendingAdmissionStudents): array {
             $membership = $user->tenants->first();
+            $pendingStudent = $pendingAdmissionStudents->get($user->id);
 
             return [
                 'id' => $user->id,
@@ -68,6 +77,11 @@ class UserManagementController
                 'is_privileged' => $membership !== null && in_array($membership->pivot->role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN], true),
                 'is_self' => (int) $user->id === (int) request()->user()->id,
                 'created_at' => $user->created_at?->toISOString(),
+                'admission_student_id' => $user->registration_role === Tenant::ROLE_STUDENT
+                    && $pendingStudent !== null
+                    && Gate::allows('update', $pendingStudent)
+                    ? $pendingStudent->id
+                    : null,
             ];
         });
 
@@ -81,6 +95,7 @@ class UserManagementController
                 'rejected' => (clone $baseQuery)->where('registration_status', 'rejected')->count(),
                 'suspended' => (clone $baseQuery)->where('registration_status', 'suspended')->count(),
             ],
+            'canManageAdmissions' => Gate::allows('create', Student::class),
         ]);
     }
 

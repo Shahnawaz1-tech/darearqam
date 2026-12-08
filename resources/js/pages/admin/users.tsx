@@ -1,5 +1,6 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Check, Clock3, History, Pencil, ShieldCheck, Trash2, UserRound, X } from 'lucide-react';
 
@@ -16,11 +17,13 @@ type UserRow = {
     is_privileged: boolean;
     is_self: boolean;
     created_at: string | null;
+    admission_student_id: number | null;
 };
 type Props = {
     users: { data: UserRow[]; links: { url: string | null; label: string; active: boolean }[] };
     filters: { search?: string; role?: string; status?: string };
     counts: { total: number; pending: number; approved: number; rejected: number; suspended: number };
+    canManageAdmissions: boolean;
 };
 
 const roles = [
@@ -33,8 +36,9 @@ const statusStyle: Record<string, string> = {
     inactive: 'bg-slate-200 text-slate-800',
 };
 
-export default function UsersPage({ users, filters, counts }: Props) {
+export default function UsersPage({ users, filters, counts, canManageAdmissions }: Props) {
     const [createOpen, setCreateOpen] = useState(false);
+    const { t } = useTranslation();
     const summary = [
         ['All users', counts.total], ['Pending', counts.pending], ['Approved', counts.approved],
         ['Rejected', counts.rejected], ['Suspended', counts.suspended],
@@ -113,6 +117,7 @@ export default function UsersPage({ users, filters, counts }: Props) {
                                     <td className="px-4 py-4"><span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${user.is_member ? 'border-border bg-muted/50 text-foreground' : 'border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-200'}`}>{user.is_member ? <ShieldCheck className="size-3.5" aria-hidden="true" /> : <Clock3 className="size-3.5" aria-hidden="true" />}{user.is_member ? 'School member' : 'Registration request'}</span></td>
                                     <td className="px-4 py-3">
                                         <div className="flex max-w-[390px] flex-wrap items-start gap-2">
+                                        {canManageAdmissions && user.admission_student_id !== null && <Link href={`/admin/admission?student_id=${user.admission_student_id}`} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-sky-700 px-3 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-sky-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"><UserRound className="size-3.5" aria-hidden="true" />{t('users.admissionPending')}</Link>}
                                         <details className="group relative">
                                             <summary aria-label={`Edit ${user.name}`} className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-semibold text-foreground shadow-xs transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden"><Pencil className="size-3.5" aria-hidden="true" />Edit</summary>
                                             <Form action={`/admin/users/${user.id}`} method="patch" className="absolute right-0 z-20 mt-2 grid min-w-64 gap-2 rounded-xl border bg-card p-3 shadow-lg">

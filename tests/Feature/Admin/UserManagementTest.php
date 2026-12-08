@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Tenant;
+use App\Models\Student;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -126,4 +127,37 @@ test('admin cannot manage users outside their tenant', function () {
         ->patch(route('admin.users.update', $user), [
             'name' => 'Attempted edit', 'email' => $user->email, 'role' => Tenant::ROLE_PARENT,
         ])->assertNotFound();
+});
+
+test('users page links approved student accounts with pending admission to their own form', function () {
+    [$tenant, $admin] = userManagementContext();
+    $studentUser = User::factory()->create([
+        'registration_status' => 'approved',
+        'registration_role' => Tenant::ROLE_STUDENT,
+        'registration_tenant_id' => $tenant->id,
+    ]);
+    $tenant->users()->attach($studentUser->id, ['role' => Tenant::ROLE_STUDENT]);
+
+    $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.users.index'));
+    $student = Student::create([
+        'user_id' => $studentUser->id,
+        'name' => $studentUser->name,
+        'email' => $studentUser->email,
+        'gender' => 'other',
+        'status' => 'pending_admission',
+    ]);
+
+    $response = $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.users.index'));
+    $response->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('canManageAdmissions', true)
+        ->where('users.data', fn (array $rows): bool => collect($rows)->contains(
+            fn (array $row): bool => $row['id'] === $studentUser->id && $row['admission_student_id'] === $student->id,
+        )));
+
+    $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.admission.create', ['student_id' => $student->id]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('admissionStudent.id', $student->id));
 });

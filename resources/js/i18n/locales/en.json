@@ -192,5 +192,6 @@
     "admission.sessionSetupRequired": "Create and mark a current academic session, then add a class to that session.",
     "admission.classSetupRequired": "Add an active class to the current academic session before starting admission.",
     "admission.setupSessions": "Academic sessions",
-    "admission.setupClasses": "Manage classes"
+    "admission.setupClasses": "Manage classes",
+    "users.admissionPending": "Admission form pending"
 }
