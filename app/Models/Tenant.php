@@ -20,9 +20,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
     'address',
     'timezone',
     'default_locale',
+    'hifz_settings',
 ])]
 class Tenant extends Model
 {
+    protected function casts(): array
+    {
+        return ['hifz_settings' => 'array'];
+    }
     public const ROLE_OWNER = 'owner';
 
     public const ROLE_ADMIN = 'admin';
