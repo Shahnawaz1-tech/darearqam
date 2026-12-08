@@ -4,10 +4,14 @@ namespace App\Policies;
 
 use App\Models\Tenant;
 use App\Models\User;
-use App\Tenancy\TenantContext;
 
 class TenantPolicy
 {
+    public function platformOwner(User $user): bool
+    {
+        return $user->isPlatformAdmin();
+    }
+
     /**
      * Determine if the user can update tenant settings.
      */

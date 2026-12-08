@@ -64,7 +64,7 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
 
     // ── Admin-only module routes ──────────────────────────────────────────
     Route::middleware(RequireTenantRole::class.':owner,admin,branch_admin')->group(function () {
-        Route::get('clear', ClearApplicationCachesController::class)
+        Route::post('clear', ClearApplicationCachesController::class)
             ->middleware('throttle:5,1')
             ->name('maintenance.clear');
         Route::redirect('admin/student', '/admin/students')->name('admin.student.redirect');
