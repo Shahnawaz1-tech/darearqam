@@ -584,7 +584,12 @@ class StudentController extends Controller
         return back()->with('success', __('Student admitted successfully.'));
     }
 
-    public function update(UpdateStudentRequest $request, Student $student): RedirectResponse
+    public function update(
+        UpdateStudentRequest $request,
+        Student $student,
+        GenerateAdmissionNumber $admissionNumberGenerator,
+        StudentRollNumberGenerator $rollNumberGenerator,
+    ): RedirectResponse
     {
         Gate::authorize('update', $student);
         $validated = $request->validated();
@@ -619,7 +624,26 @@ class StudentController extends Controller
         $photoPath = $photo?->store("tenants/{$student->tenant_id}/students/photos", 'private');
 
         try {
-            DB::transaction(function () use ($student, $validated, $photoPath, $oldPhoto, $oldStatus, $oldClassId, $oldAcademicYear, $oldAcademicSessionId, $request): void {
+            DB::transaction(function () use ($student, $validated, $photoPath, $oldPhoto, $oldStatus, $oldClassId, $oldAcademicYear, $oldAcademicSessionId, $request, $admissionNumberGenerator, $rollNumberGenerator): void {
+                if (
+                    $request->boolean('admission_mode')
+                    && $oldStatus === 'pending_admission'
+                    && filled($validated['class_id'] ?? null)
+                    && filled($validated['academic_session_id'] ?? null)
+                ) {
+                    $tenant = Tenant::query()->findOrFail($student->tenant_id);
+                    if (! filled($student->roll_number)) {
+                        $validated['roll_number'] = $rollNumberGenerator->next(
+                            $tenant,
+                            (int) $validated['class_id'],
+                            (int) $validated['academic_session_id'],
+                        );
+                    }
+                    if (! filled($student->admission_number)) {
+                        $validated['admission_number'] = $admissionNumberGenerator->handle($tenant, $validated['academic_year'] ?? null);
+                    }
+                }
+
                 $studentData = collect($validated)->except([
                     'guardian_whatsapp', 'guardian_cnic', 'guardian_occupation', 'guardian_name',
                     'guardian_relationship', 'guardian_phone', 'guardian_email', 'guardian_address',

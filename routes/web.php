@@ -243,7 +243,7 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
     Route::get('student/notices', [StudentDashboardController::class, 'notices'])
         ->middleware(RequireTenantRole::class.':student')
         ->name('student.notices');
-    Route::inertia('student/profile', 'student/profile')
+    Route::get('student/profile', [StudentDocumentController::class, 'profile'])
         ->middleware(RequireTenantRole::class.':student')
         ->name('student.profile');
     Route::patch('student/profile', [SettingsProfileController::class, 'updateFromStudent'])

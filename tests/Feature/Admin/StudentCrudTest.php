@@ -201,6 +201,8 @@ test('completing a pending student admission assigns their login to the class se
     expect($student->refresh()->status)->toBe('active')
         ->and($student->class_id)->toBe($class->id)
         ->and($student->academic_session_id)->toBe($session->id)
+        ->and($student->roll_number)->toStartWith('R-2026-27-')
+        ->and($student->admission_number)->toStartWith("DEA-{$tenant->id}-2026-")
         ->and(StudentEnrollment::where('student_id', $student->id)->where('status', 'active')->exists())->toBeTrue();
     $this->assertDatabaseHas('student_subject', ['tenant_id' => $tenant->id, 'student_id' => $student->id, 'subject_id' => $subject->id]);
 

@@ -19,5 +19,15 @@
     "result.not_found": "Result not found. Check the roll and registration numbers and try again.",
     "Hifz enrollment updated.": "Hifz enrollment updated.",
     "Hifz progress saved.": "Hifz progress saved.",
-    "Hifz settings updated.": "Hifz settings updated."
+    "Hifz settings updated.": "Hifz settings updated.",
+    "Student ID Card": "Student ID Card",
+    "Student Name": "Student Name",
+    "Roll Number": "Roll Number",
+    "Class": "Class",
+    "Section": "Section",
+    "Academic Session": "Academic Session",
+    "Admission Number": "Admission Number",
+    "Photo": "Photo",
+    "Pending": "Pending",
+    "Not assigned": "Not assigned"
 }
