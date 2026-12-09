@@ -38,6 +38,7 @@ import {
 import { show } from '@/actions/App/Http/Controllers/Admin/StudentProfileController';
 import { bulkPromote } from '@/actions/App/Http/Controllers/Admin/StudentEnrollmentController';
 import { useSidebar } from '@/components/ui/sidebar';
+import { MobileStudents } from '@/components/mobile/screens/MobileStudents';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useAppLocale } from '@/hooks/use-app-locale';
 
@@ -882,7 +883,7 @@ function StudentFormFields({
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
-export default function Students({
+function StudentsDesktop({
     students,
     classes,
     academicSessions,
@@ -2061,4 +2062,23 @@ export default function Students({
             </main>
         </>
     );
+}
+
+export default function Students(props: Props) {
+    const isMobile = useIsMobile();
+    const { url } = usePage();
+    const admissionMode = url.split('?')[0] === '/admin/admission';
+
+    if (isMobile && !admissionMode) {
+        return (
+            <MobileStudents
+                students={props.students}
+                filters={props.filters}
+                overview={props.overview}
+                canManage={props.canManageStudents}
+            />
+        );
+    }
+
+    return <StudentsDesktop {...props} />;
 }

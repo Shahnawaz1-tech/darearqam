@@ -2,6 +2,8 @@ import { Head, Link, router, useForm } from '@inertiajs/react';
 import { ArrowLeft, Download, Trash2, Upload } from 'lucide-react';
 import { useState } from 'react';
 import InputError from '@/components/input-error';
+import { MobileStudentProfile } from '@/components/mobile/screens/MobileStudentProfile';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -71,7 +73,7 @@ const tabs = [
     'Activity',
 ];
 
-export default function StudentProfile({
+function StudentProfileDesktop({
     student,
     guardians,
     documents,
@@ -555,4 +557,21 @@ export default function StudentProfile({
             </main>
         </>
     );
+}
+
+export default function StudentProfile(props: Props) {
+    const isMobile = useIsMobile();
+
+    if (isMobile) {
+        return (
+            <MobileStudentProfile
+                student={props.student}
+                guardians={props.guardians ?? []}
+                enrollments={props.enrollments ?? []}
+                attendancePercentage={props.attendance?.percentage ?? null}
+            />
+        );
+    }
+
+    return <StudentProfileDesktop {...props} />;
 }

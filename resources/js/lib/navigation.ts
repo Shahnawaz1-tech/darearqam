@@ -1,4 +1,5 @@
 import {
+    BarChart3,
     Bell,
     BookMarked,
     BookOpen,
@@ -229,6 +230,13 @@ const GROUPS: NavGroup[] = [
                 href: adminAttendance.url(),
                 icon: CalendarCheck,
                 requires: ['attendance.view'],
+            },
+            {
+                key: 'admin-reports',
+                label: 'nav.reports',
+                href: '/admin/reports',
+                icon: BarChart3,
+                requires: ['admin.dashboard'],
             },
             {
                 key: 'admin-attendance-id-cards',

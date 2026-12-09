@@ -23,6 +23,8 @@ import {
     Zap,
 } from 'lucide-react';
 import { StatCard } from '@/components/admin/stat-card';
+import { MobileAdminDashboard } from '@/components/mobile/screens/MobileAdminDashboard';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { useI18n } from '@/lib/i18n';
 import type { Permission } from '@/types';
 
@@ -114,7 +116,7 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 /* ─── Main Component ─────────────────────────────────────────────── */
-export default function AdminDashboard({
+function AdminDashboardDesktop({
     tenantName,
     userName,
     stats,
@@ -790,4 +792,14 @@ export default function AdminDashboard({
             </div>
         </>
     );
+}
+
+export default function AdminDashboard(props: Props) {
+    const isMobile = useIsMobile();
+
+    if (isMobile) {
+        return <MobileAdminDashboard stats={props.stats} activities={props.activities ?? []} />;
+    }
+
+    return <AdminDashboardDesktop {...props} />;
 }

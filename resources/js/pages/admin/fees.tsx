@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { MobileFees } from '@/components/mobile/screens/MobileFees';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { Head, Link, router } from '@inertiajs/react';
 import {
     AlertCircle,
@@ -311,7 +313,7 @@ function PaymentForm({ fieldPrefix, invoiceId, onClose }: { fieldPrefix: string;
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
-export default function Fees({ fees, summary, students, filters }: Props) {
+function FeesDesktop({ fees, summary, students, filters }: Props) {
     const [showAddForm, setShowAddForm] = useState(false);
     const [openPaymentRow, setOpenPaymentRow] = useState<number | null>(null);
 
@@ -589,4 +591,23 @@ export default function Fees({ fees, summary, students, filters }: Props) {
             </div>
         </>
     );
+}
+
+export default function Fees(props: Props) {
+    const isMobile = useIsMobile();
+    // The mobile overview hands off to the full manager (add fee, record payment).
+    const [manage, setManage] = useState(false);
+
+    if (isMobile && !manage) {
+        return (
+            <MobileFees
+                fees={props.fees}
+                summary={props.summary}
+                filters={props.filters}
+                onManage={() => setManage(true)}
+            />
+        );
+    }
+
+    return <FeesDesktop {...props} />;
 }
