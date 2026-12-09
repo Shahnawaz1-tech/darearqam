@@ -302,6 +302,7 @@ class StudentController extends Controller
                 'guardian_address' => $guardian?->address ?? '',
                 'emergency_contact' => $guardian?->emergency_contact ?? $record->emergency_contact ?? '',
                 'guardian_whatsapp' => $guardian?->whatsapp_number ?? '',
+                'can_receive_attendance_alerts' => $guardian?->can_receive_attendance_alerts ? '1' : '0',
                 'guardian_cnic' => $guardian?->cnic ?? '',
                 'guardian_occupation' => $guardian?->occupation ?? '',
                 'create_student_account' => $record->user ? '1' : '0',
@@ -396,7 +397,7 @@ class StudentController extends Controller
                 }
 
                 $studentData = collect($validated)->except([
-                    'guardian_whatsapp', 'guardian_cnic', 'guardian_occupation',
+                    'guardian_whatsapp', 'can_receive_attendance_alerts', 'guardian_cnic', 'guardian_occupation',
                     'create_student_account', 'create_parent_account', 'existing_parent_email',
                     'subject_ids',
                 ])->all();
@@ -513,6 +514,7 @@ class StudentController extends Controller
                         'emergency_contact' => $validated['emergency_contact'] ?? null,
                         'is_primary' => true,
                         'can_receive_fee_alerts' => true,
+                        'can_receive_attendance_alerts' => (bool) ($validated['can_receive_attendance_alerts'] ?? false),
                     ]);
                 }
 
@@ -645,7 +647,7 @@ class StudentController extends Controller
                 }
 
                 $studentData = collect($validated)->except([
-                    'guardian_whatsapp', 'guardian_cnic', 'guardian_occupation', 'guardian_name',
+                    'guardian_whatsapp', 'can_receive_attendance_alerts', 'guardian_cnic', 'guardian_occupation', 'guardian_name',
                     'guardian_relationship', 'guardian_phone', 'guardian_email', 'guardian_address',
                     'emergency_contact', 'create_student_account', 'create_parent_account', 'existing_parent_email',
                     'subject_ids',
@@ -663,6 +665,7 @@ class StudentController extends Controller
                     'email' => $validated['guardian_email'] ?? null,
                     'address' => $validated['guardian_address'] ?? null,
                     'whatsapp_number' => $validated['guardian_whatsapp'] ?? null,
+                    'can_receive_attendance_alerts' => (bool) ($validated['can_receive_attendance_alerts'] ?? false),
                     'cnic' => $validated['guardian_cnic'] ?? null,
                     'occupation' => $validated['guardian_occupation'] ?? null,
                     'emergency_contact' => $validated['emergency_contact'] ?? null,
@@ -670,13 +673,14 @@ class StudentController extends Controller
                 $primaryGuardian = $student->guardians()->where('is_primary', true)->first();
                 if ($primaryGuardian !== null) {
                     $primaryGuardian->update($guardianData);
-                } elseif (collect($guardianData)->contains(fn ($value) => $value !== null && $value !== '')) {
+                } elseif (collect($guardianData)->except('can_receive_attendance_alerts')->contains(fn ($value) => $value !== null && $value !== '')) {
                     StudentGuardian::create([
                         ...$guardianData,
                         'tenant_id' => $student->tenant_id,
                         'student_id' => $student->id,
                         'is_primary' => true,
                         'can_receive_fee_alerts' => true,
+                        'can_receive_attendance_alerts' => (bool) ($validated['can_receive_attendance_alerts'] ?? false),
                     ]);
                 }
 

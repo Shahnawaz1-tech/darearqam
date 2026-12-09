@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\EvaluateAttendanceAlerts;
 use App\Models\Attendance;
 use App\Models\MadrasaClass;
 use App\Models\StaffAttendance;
@@ -82,6 +83,13 @@ class AttendanceService
             ['student_id', 'date', 'class_id', 'session'],
             ['status', 'note', 'section_id', 'marked_by', 'marked_at', 'updated_at'],
         );
+
+        EvaluateAttendanceAlerts::dispatch(
+            (int) $tenant->id,
+            array_values(array_unique(array_column($rows, 'student_id'))),
+            $date,
+            $session,
+        )->afterCommit();
 
         // History audit
         foreach ($rows as $row) {

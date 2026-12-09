@@ -22,12 +22,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
     'timezone',
     'default_locale',
     'hifz_settings',
+    'attendance_alert_settings',
 ])]
 class Tenant extends Model
 {
     protected function casts(): array
     {
-        return ['hifz_settings' => 'array'];
+        return [
+            'hifz_settings' => 'array',
+            'attendance_alert_settings' => 'array',
+        ];
     }
 
     public const ROLE_OWNER = 'owner';

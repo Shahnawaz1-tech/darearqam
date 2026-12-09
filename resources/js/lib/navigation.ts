@@ -362,6 +362,13 @@ const GROUPS: NavGroup[] = [
                 icon: Palette,
                 requires: ['branding.update'],
             },
+            {
+                key: 'attendance-alerts',
+                label: 'nav.attendanceAlerts',
+                href: '/admin/settings/attendance-alerts',
+                icon: Bell,
+                requires: ['branding.update'],
+            },
         ],
     },
     {

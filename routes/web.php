@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AcademicSessionController;
+use App\Http\Controllers\Admin\AttendanceAlertSettingsController;
 use App\Http\Controllers\Admin\AttendanceController;
 use App\Http\Controllers\Admin\BrandingController;
 use App\Http\Controllers\Admin\ClassController;
@@ -80,6 +81,10 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
             ->name('admin.settings.logo.update');
         Route::delete('admin/settings/logo', [BrandingController::class, 'removeLogo'])
             ->name('admin.settings.logo.remove');
+        Route::get('admin/settings/attendance-alerts', [AttendanceAlertSettingsController::class, 'edit'])
+            ->name('admin.settings.attendance-alerts.edit');
+        Route::patch('admin/settings/attendance-alerts', [AttendanceAlertSettingsController::class, 'update'])
+            ->name('admin.settings.attendance-alerts.update');
 
         // Global search & real-time notifications
         Route::get('admin/search', GlobalSearchController::class)->name('admin.search');

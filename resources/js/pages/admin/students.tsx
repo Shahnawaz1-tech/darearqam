@@ -198,6 +198,7 @@ interface StudentFormData {
     guardian_address: string;
     emergency_contact: string;
     guardian_whatsapp: string;
+    can_receive_attendance_alerts: string;
     guardian_cnic: string;
     guardian_occupation: string;
     create_student_account: string;
@@ -420,6 +421,7 @@ const emptyForm: StudentFormData = {
     guardian_address: '',
     emergency_contact: '',
     guardian_whatsapp: '',
+    can_receive_attendance_alerts: '0',
     guardian_cnic: '',
     guardian_occupation: '',
     create_student_account: '1',
@@ -825,6 +827,11 @@ function StudentFormFields({
                     <div><label className="mb-1.5 block text-sm font-medium">{lang === 'ur' ? 'سرپرست کا نام' : 'Guardian name'}</label><Input maxLength={100} {...field('guardian_name')} /></div>
                     <div><label className="mb-1.5 block text-sm font-medium">{lang === 'ur' ? 'سرپرست سے رشتہ' : 'Relationship'}</label><Input maxLength={50} {...field('guardian_relationship')} /></div>
                     <div><label className="mb-1.5 block text-sm font-medium">{lang === 'ur' ? 'سرپرست کا رابطہ' : 'Guardian contact'}</label><Input type="tel" {...field('guardian_phone')} /><InputError message={errors.guardian_phone} className="mt-1" /></div>
+                    <div><label className="mb-1.5 block text-sm font-medium">Guardian WhatsApp</label><Input type="tel" {...field('guardian_whatsapp')} /><InputError message={errors.guardian_whatsapp} className="mt-1" /></div>
+                    <label className="flex items-start gap-2 text-sm sm:col-span-2">
+                        <input type="checkbox" checked={data.can_receive_attendance_alerts === '1'} onChange={(event) => changeField('can_receive_attendance_alerts', event.target.checked ? '1' : '0')} className="mt-0.5 accent-brand" />
+                        <span>Parent agrees to receive attendance alerts by WhatsApp or SMS.</span>
+                    </label>
                     <div><label className="mb-1.5 block text-sm font-medium">{lang === 'ur' ? 'ہنگامی رابطہ' : 'Emergency contact'} *</label><Input required type="tel" {...field('emergency_contact')} /><InputError message={errors.emergency_contact} className="mt-1" /></div>
                     <div><label className="mb-1.5 block text-sm font-medium">{lang === 'ur' ? 'سرپرست کا ای میل' : 'Guardian email'}</label><Input type="email" {...field('guardian_email')} /><InputError message={errors.guardian_email} className="mt-1" /></div>
                     <div><label className="mb-1.5 block text-sm font-medium">{lang === 'ur' ? 'والد کا شناختی کارڈ' : "Father's CNIC"}</label><Input {...field('guardian_cnic')} /><InputError message={errors.guardian_cnic} className="mt-1" /></div>

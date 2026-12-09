@@ -113,6 +113,7 @@ class StoreStudentRequest extends FormRequest
             'status' => ['required', Rule::in(['active', 'pending_admission', 'inactive', 'suspended', 'transferred', 'graduated', 'withdrawn'])],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'mimetypes:image/jpeg,image/png,image/webp', 'max:2048'],
             'guardian_whatsapp' => ['nullable', 'string', 'regex:/^(?:\+92|0)3\d{2}[- ]?\d{7}$/', 'max:32'],
+            'can_receive_attendance_alerts' => ['nullable', 'boolean'],
             'guardian_cnic' => ['nullable', 'string', 'regex:/^\d{5}-\d{7}-\d$/', 'max:32'],
             'guardian_occupation' => ['nullable', 'string', 'max:120'],
             'create_student_account' => ['nullable', 'boolean'],
