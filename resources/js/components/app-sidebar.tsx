@@ -181,7 +181,7 @@ export function AppSidebar() {
                     return (
                         <SidebarGroup key={group.key} className="p-0">
                             {showLabel && (
-                                <SidebarGroupLabel asChild className="h-7 px-2 text-[10px] font-bold tracking-[0.08em] text-slate-400 uppercase hover:text-white">
+                                <SidebarGroupLabel asChild className={`px-2 text-[10px] font-bold tracking-[0.08em] text-slate-400 uppercase hover:text-white ${isRtl ? 'h-auto min-h-10 leading-[2.8]' : 'h-7'}`}>
                                     <button
                                         type="button"
                                         onClick={() => toggleGroup(group.key)}
@@ -204,7 +204,7 @@ export function AppSidebar() {
                                                 asChild
                                                 isActive={active}
                                                 tooltip={{ children: label }}
-                                                className={`h-10 rounded-xl px-3 text-xs font-semibold transition-all duration-150 ${
+                                                className={`rounded-xl text-xs font-semibold transition-all duration-150 ${isRtl ? 'h-14 px-2 leading-[2.8]' : 'h-10 px-3'} ${
                                                     active
                                                         ? '!bg-[#1db869] !text-white shadow-md shadow-green-500/30 hover:!bg-[#18a85e] hover:!text-white'
                                                         : 'text-slate-300 hover:!bg-white/10 hover:!text-white'
@@ -212,7 +212,7 @@ export function AppSidebar() {
                                             >
                                                 <Link href={item.href} className="flex items-center gap-3" aria-current={active ? 'page' : undefined}>
                                                     <item.icon className={`size-4 shrink-0 ${active ? 'text-white' : 'text-slate-400'}`} />
-                                                    <span className="truncate">{label}</span>
+                                                    <span className={isRtl ? '!overflow-visible !text-clip !whitespace-nowrap' : 'truncate'}>{label}</span>
                                                 </Link>
                                             </SidebarMenuButton>
                                         </SidebarMenuItem>
