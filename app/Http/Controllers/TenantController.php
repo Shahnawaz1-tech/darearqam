@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\AdmissionCatalogDefaults;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,8 +14,11 @@ use Illuminate\Validation\ValidationException;
 
 class TenantController extends Controller
 {
-    public function store(Request $request, TenantContext $tenantContext): RedirectResponse
-    {
+    public function store(
+        Request $request,
+        TenantContext $tenantContext,
+        AdmissionCatalogDefaults $catalogDefaults,
+    ): RedirectResponse {
         $currentTenant = $tenantContext->current();
 
         abort_if(
@@ -33,9 +37,10 @@ class TenantController extends Controller
             'name' => ['required', 'string', 'max:120'],
         ]);
 
-        $tenant = DB::transaction(function () use ($validated, $user): Tenant {
+        $tenant = DB::transaction(function () use ($validated, $user, $catalogDefaults): Tenant {
             $tenant = Tenant::create(['name' => $validated['name']]);
             $tenant->users()->attach($user->id, ['role' => Tenant::ROLE_OWNER]);
+            $catalogDefaults->seed($tenant);
 
             return $tenant;
         });

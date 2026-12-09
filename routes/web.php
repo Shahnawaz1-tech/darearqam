@@ -1,9 +1,8 @@
 <?php
 
 use App\Http\Controllers\Admin\AcademicSessionController;
+use App\Http\Controllers\Admin\AdmissionSettingsController;
 use App\Http\Controllers\Admin\AttendanceAlertSettingsController;
-use App\Http\Controllers\AttendanceQrController;
-use App\Http\Controllers\OfflineAccessController;
 use App\Http\Controllers\Admin\AttendanceController;
 use App\Http\Controllers\Admin\BrandingController;
 use App\Http\Controllers\Admin\ClassController;
@@ -25,11 +24,13 @@ use App\Http\Controllers\Admin\StudentSectionController;
 use App\Http\Controllers\Admin\SubjectController;
 use App\Http\Controllers\Admin\UserApprovalController;
 use App\Http\Controllers\Admin\UserManagementController;
+use App\Http\Controllers\AttendanceQrController;
 use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\RegistrationSuccessController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LocaleController;
+use App\Http\Controllers\OfflineAccessController;
 use App\Http\Controllers\ParentPortalController;
 use App\Http\Controllers\ResultController;
 use App\Http\Controllers\Settings\ProfileController as SettingsProfileController;
@@ -86,6 +87,14 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
             ->name('admin.dashboard');
         Route::get('admin/settings', [BrandingController::class, 'edit'])
             ->name('admin.settings.edit');
+        Route::get('admin/admission-settings', [AdmissionSettingsController::class, 'index'])
+            ->name('admin.admission-settings.index');
+        Route::post('admin/admission-settings/{catalog}', [AdmissionSettingsController::class, 'store'])
+            ->name('admin.admission-settings.store');
+        Route::patch('admin/admission-settings/{catalog}/{record}', [AdmissionSettingsController::class, 'update'])
+            ->name('admin.admission-settings.update');
+        Route::delete('admin/admission-settings/{catalog}/{record}', [AdmissionSettingsController::class, 'destroy'])
+            ->name('admin.admission-settings.destroy');
         Route::patch('admin/settings', [BrandingController::class, 'update'])
             ->name('admin.settings.update');
         Route::post('admin/settings/logo', [BrandingController::class, 'updateLogo'])

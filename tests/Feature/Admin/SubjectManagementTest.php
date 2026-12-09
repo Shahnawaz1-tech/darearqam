@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AdmissionDepartment;
 use App\Models\MadrasaClass;
 use App\Models\Student;
 use App\Models\StudentEnrollment;
@@ -14,6 +15,7 @@ function subjectManagementTenant(User $user, string $role = Tenant::ROLE_OWNER):
     $tenant = Tenant::create(['name' => 'Subject Management Madrasa']);
     $tenant->users()->attach($user->id, ['role' => $role]);
     app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
+    AdmissionDepartment::create(['name' => 'General', 'code' => 'GENERAL']);
 
     return $tenant;
 }
@@ -51,6 +53,7 @@ test('admin can create a Darja and create, assign, edit, and delete subjects', f
         ->post(route('admin.classes.store'), [
             'name' => 'Darja Awla',
             'type' => 'general',
+            'department_id' => AdmissionDepartment::query()->value('id'),
             'session' => '2026',
             'is_active' => true,
         ])
