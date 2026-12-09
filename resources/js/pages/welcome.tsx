@@ -457,8 +457,8 @@ export default function Welcome() {
                     <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-10">
                         <a href="#home" className="flex items-center gap-2.5">
                             <img src="/madrasa-logo.png" alt="" className="size-11 rounded-xl bg-[var(--color-butter-cream-50)] object-contain ring-1 ring-[#e5dfca]" />
-                            <span className="flex flex-col leading-tight">
-                                <span className="text-base font-bold text-[var(--color-plum-800)]">{t.brand}</span>
+                            <span className="flex min-w-0 flex-col leading-tight">
+                                <span className="max-w-[145px] truncate text-sm font-bold text-[var(--color-plum-800)] sm:max-w-none sm:text-base">{t.brand}</span>
                                 <span className="text-[10px] font-semibold text-[#789087]" dir="ltr">{t.brandSub}</span>
                             </span>
                         </a>
@@ -491,7 +491,7 @@ export default function Welcome() {
                         <div className="relative z-10 mx-auto w-full max-w-7xl px-5 pb-32 pt-20 sm:px-8 lg:px-10">
                             <div className="max-w-2xl">
                                 <span className="inline-block rounded-full border border-white/25 bg-white/10 px-5 py-1 text-sm text-white/90 backdrop-blur">{t.badge}</span>
-                                <h1 className={`mt-4 text-4xl font-bold text-white sm:text-5xl lg:text-6xl ${headLeading}`}>{t.heroTitle}</h1>
+                                <h1 className={`mt-4 text-3xl font-bold text-white sm:text-5xl lg:text-6xl ${headLeading}`}>{t.heroTitle}</h1>
                                 <p className="mt-3 max-w-xl text-base text-white/80 sm:text-lg">{t.heroSub}</p>
                                 <div className="mt-7 flex flex-wrap gap-3">
                                     <a href="#admissions" className="rounded-full bg-[var(--color-plum-700)] px-7 py-2.5 text-sm font-semibold text-white shadow-lg hover:bg-[#245f46]">{t.apply}</a>

@@ -42,7 +42,7 @@ export default function ParentDashboard({ children }: { children: Child[] }) {
                                         </div>
                                         <ArrowRight className="size-5 text-foreground-tertiary transition group-hover:translate-x-1" />
                                     </div>
-                                    <div className="mt-5 grid grid-cols-3 gap-3 border-t border-border pt-4 text-sm">
+                                    <div className="mt-5 grid grid-cols-1 gap-3 border-t border-border pt-4 text-sm min-[400px]:grid-cols-3">
                                         <div><GraduationCap className="mb-1 size-4 text-brand" /><span className="block font-medium">{[child.class, child.section].filter(Boolean).join(' · ') || 'Unassigned'}</span><span className="text-xs text-foreground-tertiary">{child.session ?? 'Current class'}</span></div>
                                         <div><CalendarDays className="mb-1 size-4 text-brand" /><span className="block font-medium">{child.attendance.percent === null ? '—' : `${child.attendance.percent}%`}</span><span className="text-xs text-foreground-tertiary">30 day attendance</span></div>
                                         <div><Wallet className="mb-1 size-4 text-brand" /><span className="block font-medium">{(child.fees.total - child.fees.paid).toLocaleString()}</span><span className="text-xs text-foreground-tertiary">Fee balance</span></div>

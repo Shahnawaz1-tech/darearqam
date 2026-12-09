@@ -286,12 +286,12 @@ export default function StudentProfile({
                             {info('Leave', attendance.leave)}
                         </div>
                         {attendance.records.map((record: Record<string, any>) => (
-                            <div key={record.id} className="grid grid-cols-3 gap-3 rounded-lg border p-3 text-sm">
+                            <div key={record.id} className="grid grid-cols-1 gap-3 rounded-lg border p-3 text-sm sm:grid-cols-3">
                                 <span>{record.date}</span><span className="capitalize">{record.status}</span><span>{record.note || '—'}</span>
                             </div>
                         ))}
                         {attendance.history?.map((history: Record<string, any>) => (
-                            <div key={history.id} className="grid grid-cols-4 gap-3 rounded-lg border p-3 text-sm">
+                            <div key={history.id} className="grid grid-cols-1 gap-3 rounded-lg border p-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
                                 <span>{history.date}</span>
                                 <span>{history.previous_status || 'Unmarked'} → {history.new_status}</span>
                                 <span>{history.session}</span>

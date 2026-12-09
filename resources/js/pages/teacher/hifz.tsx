@@ -15,9 +15,9 @@ function DailyEntry({ student, date, linesPerPage, gradeThresholds }: { student:
     const suggestion = Number(form.data.mistakes) * 5 + Number(form.data.prompts) * 2;
     const grade = 100 - suggestion >= gradeThresholds.excellent ? 'Excellent' : 100 - suggestion >= gradeThresholds.good ? 'Good' : 'Needs work';
 
-    return <form dir="rtl" onSubmit={(event) => { event.preventDefault(); form.post('/teacher/hifz'); }} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-2 lg:grid-cols-6">
+    return <form dir="rtl" onSubmit={(event) => { event.preventDefault(); form.post('/teacher/hifz'); }} className="grid min-w-0 gap-2 rounded-lg border p-3 sm:grid-cols-2 lg:grid-cols-6">
         <div className="sm:col-span-2 lg:col-span-6"><strong>{student.name}</strong> <span className="text-muted-foreground">{student.roll ?? ''}</span></div>
-        <select aria-label="نوع سبق" className="h-10 rounded-md border px-3" value={form.data.type} onChange={(event) => form.setData('type', event.target.value)}>
+        <select aria-label="نوع سبق" className="h-10 min-w-0 w-full rounded-md border px-3" value={form.data.type} onChange={(event) => form.setData('type', event.target.value)}>
             <option value="sabaq">سبق</option>{student.hifz && <><option value="sabqi">سبقی</option><option value="manzil">منزل</option></>}
         </select>
         <Input aria-label="پارہ" type="number" min="1" max="30" placeholder="پارہ" value={form.data.para} onChange={(event) => form.setData('para', event.target.value)} />
@@ -28,17 +28,17 @@ function DailyEntry({ student, date, linesPerPage, gradeThresholds }: { student:
         <Input aria-label="کل لائنیں" type="number" min="1" placeholder="کل لائنیں" value={form.data.total_lines} onChange={(event) => form.setData('total_lines', event.target.value)} />
         <Input aria-label="غلطیاں" type="number" min="0" placeholder="غلطیاں" value={form.data.mistakes} onChange={(event) => form.setData('mistakes', event.target.value)} />
         <Input aria-label="اشارے" type="number" min="0" placeholder="اشارے" value={form.data.prompts} onChange={(event) => form.setData('prompts', event.target.value)} />
-        <select aria-label="حیثیت" className="h-10 rounded-md border px-3" value={form.data.status} onChange={(event) => form.setData('status', event.target.value)}>
+        <select aria-label="حیثیت" className="h-10 min-w-0 w-full rounded-md border px-3" value={form.data.status} onChange={(event) => form.setData('status', event.target.value)}>
             <option value="completed">مکمل</option><option value="not_done">نہیں ہوا</option>
         </select>
         {form.data.status === 'not_done' && <Input aria-label="وجہ" required placeholder="وجہ" value={form.data.not_done_reason} onChange={(event) => form.setData('not_done_reason', event.target.value)} />}
         <Input aria-label="تبصرہ" placeholder="تبصرہ" value={form.data.remarks} onChange={(event) => form.setData('remarks', event.target.value)} />
         <div className="flex items-center gap-2 text-sm" aria-live="polite">تجویز کردہ درجہ: {grade}</div>
-        <select aria-label="درجہ میں ترمیم" className="h-10 rounded-md border px-3" value={form.data.grade} onChange={(event) => form.setData('grade', event.target.value)}>
+        <select aria-label="درجہ میں ترمیم" className="h-10 min-w-0 w-full rounded-md border px-3" value={form.data.grade} onChange={(event) => form.setData('grade', event.target.value)}>
             <option value="">خودکار درجہ</option><option value="excellent">بہترین</option><option value="good">اچھا</option><option value="needs_work">مزید مشق</option>
         </select>
         {form.data.type === 'sabaq' && <label className="flex items-center gap-2"><input type="checkbox" checked={form.data.para_completed} onChange={(event) => form.setData('para_completed', event.target.checked)} />پارہ مکمل</label>}
-        <Button disabled={form.processing}>محفوظ کریں</Button>
+        <Button className="w-full sm:w-auto" disabled={form.processing}>محفوظ کریں</Button>
         <div className="sm:col-span-2 lg:col-span-6 text-sm text-muted-foreground">
             آج کے اسباق: {student.logs.map((log) => `${log.type} ${log.page_from ?? ''}-${log.page_to ?? ''} (${log.status})`).join('، ') || 'ابھی کوئی اندراج نہیں'}
         </div>

@@ -5,33 +5,39 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use App\Models\Scopes\TenantScope;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Fee extends Model
 {
-
-    protected static function booted(): void
-    {
-        static::addGlobalScope(new TenantScope());
-    }
-
     use BelongsToTenant;
 
     protected $fillable = [
-        'student_id', 'title', 'amount', 'paid_amount',
-        'status', 'due_date', 'paid_date', 'month', 'note',
+        'student_id',
+        'title',
+        'amount',
+        'paid_amount',
+        'status',
+        'due_date',
+        'paid_date',
+        'month',
+        'note',
     ];
 
     protected $casts = [
-        'amount'      => 'integer',
+        'amount' => 'integer',
         'paid_amount' => 'integer',
-        'due_date'    => 'date',
-        'paid_date'   => 'date',
+        'due_date' => 'date',
+        'paid_date' => 'date',
     ];
 
     public function student(): BelongsTo
     {
         return $this->belongsTo(Student::class);
+    }
+
+    public function invoice(): HasOne
+    {
+        return $this->hasOne(StudentFeeInvoice::class);
     }
 
     public function getBalanceAttribute(): int
