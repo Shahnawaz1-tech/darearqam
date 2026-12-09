@@ -115,6 +115,7 @@ class DashboardStatsController extends Controller
         $todayAttendance = Attendance::whereDate('date', $today)
             ->whereHas('student', fn ($q) => $scopeStudentQuery($q))
             ->when(isset($filters['class_id']), fn ($q) => $q->where('class_id', $filters['class_id']))
+            ->when($attendanceSession !== 'all', fn ($q) => $q->where('session', $attendanceSession))
             ->selectRaw('status, count(*) as cnt')
             ->groupBy('status')
             ->pluck('cnt', 'status');

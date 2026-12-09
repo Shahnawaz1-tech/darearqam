@@ -213,8 +213,8 @@ class DashboardController extends Controller
             ->groupBy('day', 'status')->get();
         $present = (int) $attendanceRows->whereIn('status', ['present', 'late'])->sum('total');
         $absent = (int) $attendanceRows->where('status', 'absent')->sum('total');
-        $attendanceTotal = $present + $absent + (int) $attendanceRows->where('status', 'excused')->sum('total');
-        $attendanceByDay = $attendanceRows->groupBy('day');
+        $halfDays = (int) $attendanceRows->where('status', 'half_day')->sum('total');
+        $attendanceTotal = (int) $attendanceRows->sum('total');
         $slotsByDay = DB::table('timetable_slots')->where('tenant_id', $tenantId)->when($classId, fn ($q) => $q->where('class_id', $classId))->get(['weekday', 'starts_at', 'ends_at'])->groupBy('weekday');
         $attendedByDate = DB::table('attendances')->where('tenant_id', $tenantId)->where('student_id', $studentId)
             ->whereIn('status', ['present', 'late'])->whereBetween('date', [$lastWeekStart->toDateString(), $weekEnd->toDateString()])
@@ -381,7 +381,7 @@ class DashboardController extends Controller
         $leave = DB::table('leave_requests')->where('tenant_id', $tenantId)->where('student_id', $studentId)->orderByDesc('created_at')->limit(5)->get(['id', 'from_date', 'to_date', 'reason', 'status'])->map(fn ($item): array => ['id' => (int) $item->id, 'fromDate' => $item->from_date, 'toDate' => $item->to_date, 'reason' => $item->reason, 'status' => $item->status])->values();
         $badges = DB::table('point_events')->where('tenant_id', $tenantId)->where('student_id', $studentId)->orderByDesc('date')->limit(4)->get(['id', 'reason', 'points', 'date'])->map(fn ($item): array => ['id' => (int) $item->id, 'title' => $item->reason, 'points' => (int) $item->points, 'date' => $item->date])->values();
 
-        $attendancePct = $attendanceTotal > 0 ? round(($present / $attendanceTotal) * 100, 1) : 0;
+        $attendancePct = $attendanceTotal > 0 ? round((($present + $halfDays * 0.5) / $attendanceTotal) * 100, 1) : 0;
         $stats = ['student' => $student->name, 'class' => $student->class?->name ?? '', 'roll' => $student->roll_number ?? '', 'average' => $latestPct, 'grade' => $resultGrade, 'trend' => round($latestPct - $previousPct, 1), 'todayClasses' => $upcoming->count(), 'nextClassMinutes' => $upcoming->first()['minutesUntil'] ?? null, 'dueHomework' => $homeworkPending->count(), 'overdueHomework' => $overdueHomework, 'points' => $pointsTotal, 'rank' => $rank];
 
         return [

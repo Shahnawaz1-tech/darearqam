@@ -67,7 +67,7 @@ class StudentProfileController extends Controller
         $attendance = $student->attendances()
             ->latest('date')
             ->limit(100)
-            ->get(['id', 'date', 'status', 'note', 'marked_at']);
+            ->get(['id', 'date', 'session', 'status', 'note', 'marked_at']);
         $attendanceHistory = StudentAttendanceHistory::query()
             ->with('changedBy:id,name')
             ->where('student_id', $student->id)
@@ -158,8 +158,9 @@ class StudentProfileController extends Controller
             ->get(['id', 'class_id', 'name']);
 
         $presentCount = $attendance->whereIn('status', ['present', 'late'])->count();
+        $halfDayCount = $attendance->where('status', 'half_day')->count();
         $attendancePercent = $attendance->count() > 0
-            ? round(($presentCount / $attendance->count()) * 100, 1)
+            ? round((($presentCount + $halfDayCount * 0.5) / $attendance->count()) * 100, 1)
             : 0;
 
         return Inertia::render('admin/student-profile', [

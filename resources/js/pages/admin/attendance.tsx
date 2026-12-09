@@ -556,11 +556,11 @@ export default function AttendancePage({
                             <div>
                                 <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold text-emerald-50">
                                     <CheckCheck className="size-3.5" aria-hidden="true" />
-                                    Daily Attendance
+                                    Morning & evening attendance
                                 </div>
                                 <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Attendance Management</h1>
                                 <p className="mt-1 max-w-2xl text-sm text-emerald-50/85">
-                                    Record, review, update, and remove attendance for students, teachers, and staff.
+                                    Mark morning and evening attendance separately for students, teachers, and staff.
                                 </p>
                             </div>
 
