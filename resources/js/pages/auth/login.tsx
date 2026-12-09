@@ -78,7 +78,7 @@ export default function Login({ status, canResetPassword, canRegister = true }: 
 
                         <Button
                             type="submit"
-                            className="h-11 w-full rounded-xl bg-brand font-semibold text-brand-foreground shadow-md hover:bg-brand-hover"
+                            className="h-11 w-full rounded-xl bg-plum font-semibold text-white shadow-md hover:bg-plum-700"
                             disabled={processing}
                             aria-busy={processing}
                             data-test="login-button"

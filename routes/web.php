@@ -15,6 +15,7 @@ use App\Http\Controllers\Admin\GlobalSearchController;
 use App\Http\Controllers\Admin\HifzController;
 use App\Http\Controllers\Admin\NoticeController;
 use App\Http\Controllers\Admin\NotificationController;
+use App\Http\Controllers\Admin\ReportsController;
 use App\Http\Controllers\Admin\StaffAttendanceController;
 use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Admin\StudentController;
@@ -80,6 +81,7 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
             ->name('maintenance.clear');
         Route::redirect('admin/student', '/admin/students')->name('admin.student.redirect');
         // Admin stats dashboard
+        Route::get('admin/reports', ReportsController::class)->name('admin.reports.index');
         Route::get('admin/dashboard', DashboardStatsController::class)
             ->name('admin.dashboard');
         Route::get('admin/settings', [BrandingController::class, 'edit'])

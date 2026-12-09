@@ -18,6 +18,24 @@ const FEATURES: { icon: typeof Users; key: TranslationKey }[] = [
     { icon: ShieldCheck, key: 'auth.feature.secure' },
 ];
 
+
+/** Faint Islamic skyline (dome and minarets) behind the mobile login. */
+function MosqueSkyline() {
+    return (
+        <svg
+            aria-hidden="true"
+            viewBox="0 0 400 120"
+            preserveAspectRatio="xMidYMax slice"
+            className="pointer-events-none absolute inset-x-0 top-0 h-40 w-full text-plum opacity-[0.09] sm:hidden"
+            fill="currentColor"
+        >
+            <path d="M20 120V50l8-16 8 16v70zM364 120V50l8-16 8 16v70zM70 120V70l6-12 6 12v50zM318 120V70l6-12 6 12v50z" />
+            <path d="M130 120V80a70 70 0 0 1 140 0v40z" />
+            <path d="M200 6c4 8 10 12 10 22h-20c0-10 6-14 10-22z" />
+        </svg>
+    );
+}
+
 /**
  * Split auth layout: brand panel (desktop) + form card.
  * Page titles may be translation keys (e.g. "auth.login.title"); plain strings
@@ -113,8 +131,9 @@ export default function AuthSimpleLayout({ children, title = '', description = '
                     </div>
                 </header>
 
-                <main className="flex flex-1 items-center justify-center bg-[#fffaf2] px-4 pb-10 sm:px-8 sm:bg-background">
-                    <div className={`w-full ${wide ? 'max-w-[680px]' : 'max-w-[420px]'}`}>
+                <main className="relative flex flex-1 items-center justify-center overflow-hidden bg-butter-cream-100 px-4 pb-24 sm:bg-background sm:px-8 sm:pb-10">
+                    <MosqueSkyline />
+                    <div className={`relative z-10 w-full ${wide ? 'max-w-[680px]' : 'max-w-[420px]'}`}>
                         {/* Compact brand for small screens */}
                         <div className="mb-6 flex flex-col items-center gap-2 pt-2 text-center lg:hidden">
                             <span className="flex size-16 items-center justify-center overflow-hidden rounded-2xl bg-[#f7f4e8] p-1 shadow-md ring-1 ring-border">
@@ -131,6 +150,10 @@ export default function AuthSimpleLayout({ children, title = '', description = '
                             </div>
                             {children}
                         </div>
+                    </div>
+                    <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-20 sm:hidden">
+                        <div className="absolute -bottom-10 left-[-15%] h-24 w-[130%] rounded-[50%] bg-spring-green-500/70" />
+                        <div className="absolute -bottom-12 left-[-15%] h-24 w-[130%] rounded-[50%] bg-plum" />
                     </div>
                 </main>
 

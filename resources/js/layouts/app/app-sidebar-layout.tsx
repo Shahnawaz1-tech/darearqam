@@ -19,7 +19,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { UserMenuContent } from '@/components/user-menu-content';
-import { MobileBottomNavigation } from '@/components/mobile-bottom-navigation';
+import MobileAppLayout from '@/layouts/mobile/MobileAppLayout';
 import type { AppLayoutProps } from '@/types';
 
 const pageTitles: [string, string][] = [
@@ -60,6 +60,12 @@ function formatHeaderDateTime(date: Date): string {
 }
 
 export default function AppSidebarLayout({ children }: AppLayoutProps) {
+    const isMobile = useIsMobile();
+
+    if (isMobile) {
+        return <MobileAppLayout>{children}</MobileAppLayout>;
+    }
+
     return (
         <AppShell variant="sidebar">
             <LayoutFrame>{children}</LayoutFrame>
@@ -200,7 +206,6 @@ function LayoutFrame({ children }: { children: React.ReactNode }) {
                 <div className="pb-[calc(4.75rem+env(safe-area-inset-bottom))] md:pb-0">
                     {children}
                 </div>
-                <MobileBottomNavigation />
             </AppContent>
         </>
     );

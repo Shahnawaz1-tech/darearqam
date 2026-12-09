@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ElementType } from 'react';
+import { MobileAttendance } from '@/components/mobile/screens/MobileAttendance';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { useTranslation } from 'react-i18next';
 import { Head, router, usePage } from '@inertiajs/react';
 import {
@@ -344,7 +346,7 @@ function MonthlyHeatmap({
 }
 
 /* ── Main page ───────────────────────────────────────────────────────────── */
-export default function AttendancePage({
+function AttendanceDesktop({
     students, staff, classes, sections, reportStudents, date,
     studentSummary, staffSummary, monthlySummary, filters,
 }: Props) {
@@ -1062,4 +1064,22 @@ export default function AttendancePage({
             </main>
         </>
     );
+}
+
+export default function AttendancePage(props: Props) {
+    const isMobile = useIsMobile();
+
+    if (isMobile && props.filters.view !== 'staff') {
+        return (
+            <MobileAttendance
+                students={props.students}
+                classes={props.classes}
+                date={props.date}
+                summary={props.studentSummary}
+                filters={props.filters}
+            />
+        );
+    }
+
+    return <AttendanceDesktop {...props} />;
 }
