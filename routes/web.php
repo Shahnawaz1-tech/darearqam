@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\AcademicSessionController;
 use App\Http\Controllers\Admin\AttendanceAlertSettingsController;
 use App\Http\Controllers\AttendanceQrController;
+use App\Http\Controllers\OfflineAccessController;
 use App\Http\Controllers\Admin\AttendanceController;
 use App\Http\Controllers\Admin\BrandingController;
 use App\Http\Controllers\Admin\ClassController;
@@ -59,9 +60,16 @@ Route::post('results/wifaq', [ResultController::class, 'wifaq'])->middleware(['t
 Route::post('locale', [LocaleController::class, 'update'])
     ->middleware('throttle:30,1')
     ->name('locale.update');
+Route::get('offline-shell', fn () => response()->view('offline-shell')->header('Cache-Control', 'no-store'))
+    ->name('offline.shell');
 
 Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswordChange::class])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
+    Route::middleware(RequireTenantRole::class.':owner,admin,branch_admin,accountant,staff,member,student,parent')->group(function (): void {
+        Route::get('offline/setup', [OfflineAccessController::class, 'edit'])->name('offline.setup');
+        Route::post('offline/enroll', [OfflineAccessController::class, 'enroll'])->middleware('throttle:5,1')->name('offline.enroll');
+        Route::delete('offline/devices/{deviceId}', [OfflineAccessController::class, 'revoke'])->middleware('throttle:10,1')->name('offline.devices.revoke');
+    });
     Route::get('student-files/students/{student}/photo', [PrivateStudentFileController::class, 'photo'])
         ->name('student-files.students.photo');
 

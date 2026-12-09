@@ -32,7 +32,7 @@ export default function AuthSimpleLayout({ children, title = '', description = '
     return (
         <div className="flex min-h-svh bg-page text-foreground">
             {/* ── Brand panel ── */}
-            <aside className="relative hidden w-[44%] max-w-xl flex-col justify-between overflow-hidden bg-[#123d30] p-10 text-white lg:flex">
+            <aside className="relative hidden w-[44%] max-w-xl flex-col justify-between overflow-hidden bg-[#6b1f7c] p-10 text-white lg:flex">
                 <div
                     aria-hidden="true"
                     className="absolute inset-0 opacity-[0.07]"
@@ -113,17 +113,18 @@ export default function AuthSimpleLayout({ children, title = '', description = '
                     </div>
                 </header>
 
-                <main className="flex flex-1 items-center justify-center px-4 pb-10 sm:px-8">
+                <main className="flex flex-1 items-center justify-center bg-[#fffaf2] px-4 pb-10 sm:px-8 sm:bg-background">
                     <div className={`w-full ${wide ? 'max-w-[680px]' : 'max-w-[420px]'}`}>
                         {/* Compact brand for small screens */}
-                        <div className="mb-6 flex flex-col items-center gap-2 text-center lg:hidden">
-                            <span className="flex size-14 items-center justify-center overflow-hidden rounded-2xl bg-[#f7f4e8] p-1 shadow-md ring-1 ring-border">
+                        <div className="mb-6 flex flex-col items-center gap-2 pt-2 text-center lg:hidden">
+                            <span className="flex size-16 items-center justify-center overflow-hidden rounded-2xl bg-[#f7f4e8] p-1 shadow-md ring-1 ring-border">
                                 <AppLogoIcon className="size-full object-contain" />
                             </span>
-                            <span className="text-sm font-bold text-brand-ink dark:text-emerald-300">{t('brand.name')}</span>
+                            <span className="text-base leading-tight font-bold text-[#4a174f]">{t('brand.name')}</span>
+                            <span className="text-xs text-muted-foreground">{t('brand.place')}</span>
                         </div>
 
-                        <div className="rounded-3xl border border-border bg-card p-6 shadow-[0_24px_60px_-28px_rgba(18,61,48,0.35)] sm:p-8">
+                        <div className="rounded-3xl border-0 bg-transparent p-0 sm:border sm:border-border sm:bg-card sm:p-8 sm:shadow-[0_24px_60px_-28px_rgba(18,61,48,0.35)]">
                             <div className="mb-6 space-y-1.5">
                                 <h1 className="text-2xl font-bold tracking-tight text-foreground">{label(title)}</h1>
                                 {description && <p className="text-sm leading-relaxed text-muted-foreground">{label(description)}</p>}

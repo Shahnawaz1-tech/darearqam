@@ -223,18 +223,18 @@ export default function AdminDashboard({
             {/* ═══════════════════════════════════════════════════════
                 PAGE WRAPPER
             ════════════════════════════════════════════════════════ */}
-            <div className="min-h-screen bg-page p-4 sm:p-5 lg:p-6 space-y-5">
+            <div className="min-h-screen space-y-5 bg-[#fffaf2] p-3 sm:p-5 md:bg-page lg:p-6">
 
-                <section className="flex flex-col gap-5 rounded-2xl border border-border bg-card p-5 shadow-xs lg:flex-row lg:items-center lg:justify-between">
+                <section className="flex flex-col gap-5 rounded-2xl border-0 bg-[#6b1f7c] p-4 text-white shadow-sm md:flex-row md:items-center md:justify-between md:border md:border-border md:bg-card md:p-5 md:text-foreground md:shadow-xs lg:flex-row">
                     <div className="min-w-0">
-                        <p className="text-sm font-medium text-muted-foreground">{t('dash.welcome')}, {userName}</p>
-                        <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">{tenantName || t('brand.name')}</h1>
-                        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+                        <p className="text-sm font-medium text-white/80 md:text-muted-foreground">{t('dash.welcome')}, {userName}</p>
+                        <h1 className="mt-1 text-xl font-bold tracking-tight text-white md:text-2xl md:text-foreground">{tenantName || t('brand.name')}</h1>
+                        <div className="mt-2 hidden flex-wrap items-center gap-x-4 gap-y-1 text-sm text-white/70 md:flex md:text-muted-foreground">
                             <span>{todayLabel}</span>
                             <span>{shownSessionName ?? t('dash.noAcademicSession')}</span>
                         </div>
                     </div>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="hidden flex-wrap gap-2 md:flex">
                         {can['admission.manage'] && <Link href="/admin/admission" className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"><Plus className="size-4" />{t('dash.addStudent')}</Link>}
                         {can['staff.view'] && <Link href="/admin/staff" className="inline-flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-muted"><UserPlus className="size-4" />{t('dash.addTeacher')}</Link>}
                         {can['attendance.view'] && <Link href="/admin/attendance" className="inline-flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-muted"><CalendarCheck className="size-4" />{t('nav.attendance')}</Link>}
@@ -245,7 +245,7 @@ export default function AdminDashboard({
                 {/* ════════════════════════════════════════════════════
                     KPI CARDS — every figure comes from DashboardStatsController
                 ════════════════════════════════════════════════════ */}
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
                     <StatCard
                         label={t('dash.totalStudents')}
                         value={n(stats.totalStudents)}

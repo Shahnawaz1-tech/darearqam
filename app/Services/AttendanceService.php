@@ -112,6 +112,53 @@ class AttendanceService
         return count($rows);
     }
 
+    /** Insert an offline event without replacing a newer attendance record. */
+    public function saveOfflineStudentAttendance(
+        Tenant $tenant,
+        string $date,
+        string $session,
+        int $studentId,
+        int $classId,
+        ?int $sectionId,
+        string $status,
+        int $markedBy,
+    ): bool {
+        $now = now();
+        $inserted = DB::table('attendances')->insertOrIgnore([
+            'tenant_id' => $tenant->id,
+            'student_id' => $studentId,
+            'class_id' => $classId,
+            'section_id' => $sectionId,
+            'date' => $date,
+            'session' => $session,
+            'status' => $status,
+            'note' => 'Recorded offline and synchronized.',
+            'marked_by' => $markedBy,
+            'marked_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        if ($inserted !== 1) {
+            return false;
+        }
+
+        StudentAttendanceHistory::create([
+            'tenant_id' => $tenant->id,
+            'student_id' => $studentId,
+            'class_id' => $classId,
+            'date' => $date,
+            'session' => $session,
+            'previous_status' => null,
+            'new_status' => $status,
+            'changed_by' => $markedBy,
+        ]);
+
+        EvaluateAttendanceAlerts::dispatch((int) $tenant->id, [$studentId], $date, $session)->afterCommit();
+
+        return true;
+    }
+
     // ── Staff ───────────────────────────────────────────────────────────────
 
     /**

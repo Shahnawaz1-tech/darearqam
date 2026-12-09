@@ -11,6 +11,7 @@ import TeacherLayout from '@/layouts/teacher-layout';
 import { I18nextProvider } from 'react-i18next';
 import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
+import { PwaRuntime } from '@/components/pwa-runtime';
 
 if (import.meta.env.VITE_REVERB_APP_KEY) {
     (window as Window & { Pusher?: typeof Pusher }).Pusher = Pusher;
@@ -20,7 +21,9 @@ if (import.meta.env.VITE_REVERB_APP_KEY) {
         wsHost: import.meta.env.VITE_REVERB_HOST || window.location.hostname,
         wsPort: Number(import.meta.env.VITE_REVERB_PORT || 8080),
         wssPort: Number(import.meta.env.VITE_REVERB_PORT || 443),
-        forceTLS: (import.meta.env.VITE_REVERB_SCHEME || window.location.protocol.replace(':', '')) === 'https',
+        forceTLS:
+            (import.meta.env.VITE_REVERB_SCHEME ||
+                window.location.protocol.replace(':', '')) === 'https',
         enabledTransports: ['ws', 'wss'],
     });
 }
@@ -52,6 +55,7 @@ void createInertiaApp({
                 <TooltipProvider delayDuration={0}>
                     {app}
                     <Toaster />
+                    <PwaRuntime />
                 </TooltipProvider>
             </I18nextProvider>
         );
