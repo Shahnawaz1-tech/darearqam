@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AcademicSessionController;
 use App\Http\Controllers\Admin\AttendanceAlertSettingsController;
+use App\Http\Controllers\AttendanceQrController;
 use App\Http\Controllers\Admin\AttendanceController;
 use App\Http\Controllers\Admin\BrandingController;
 use App\Http\Controllers\Admin\ClassController;
@@ -85,6 +86,9 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
             ->name('admin.settings.attendance-alerts.edit');
         Route::patch('admin/settings/attendance-alerts', [AttendanceAlertSettingsController::class, 'update'])
             ->name('admin.settings.attendance-alerts.update');
+        Route::get('admin/attendance/id-cards', [AttendanceQrController::class, 'index'])->name('admin.attendance.id-cards');
+        Route::post('admin/attendance/id-cards/{type}/{subjectId}/reissue', [AttendanceQrController::class, 'reissue'])
+            ->middleware('throttle:10,1')->name('admin.attendance.id-cards.reissue');
 
         // Global search & real-time notifications
         Route::get('admin/search', GlobalSearchController::class)->name('admin.search');
@@ -170,6 +174,9 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
     });
 
     Route::middleware(RequireTenantRole::class.':owner,admin,branch_admin,staff,member')->group(function (): void {
+        Route::get('attendance/scan', [AttendanceQrController::class, 'scanPage'])->name('attendance.qr.scan-page');
+        Route::post('attendance/qr/scan', [AttendanceQrController::class, 'scan'])->middleware('throttle:30,1')->name('attendance.qr.scan');
+        Route::get('staff/id-card', [AttendanceQrController::class, 'staffCard'])->name('staff.id-card');
         Route::get('admin/users', [UserManagementController::class, 'index'])->name('admin.users.index');
         Route::post('admin/users', [UserManagementController::class, 'store'])->name('admin.users.store');
         Route::patch('admin/users/{user}', [UserManagementController::class, 'update'])->name('admin.users.update');
@@ -233,6 +240,9 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
     Route::get('student/attendance', [StudentDashboardController::class, 'attendance'])
         ->middleware(RequireTenantRole::class.':student')
         ->name('student.attendance');
+    Route::post('student/attendance/check-in', [AttendanceQrController::class, 'studentCheckIn'])
+        ->middleware(['throttle:10,1', RequireTenantRole::class.':student'])
+        ->name('student.attendance.check-in');
     Route::get('student/homework', [StudentDashboardController::class, 'homework'])
         ->middleware(RequireTenantRole::class.':student')
         ->name('student.homework');

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { QrScanner } from '@/components/attendance/qr-scanner';
 import { useStudentShell } from '@/layouts/student-layout';
 import { dashboard } from '@/routes/student';
 import type { Auth } from '@/types';
@@ -21,6 +22,8 @@ type StudentIdCard = {
     sessionName: string | null;
     photoUrl: string | null;
     downloadUrl: string;
+    qrSvg: string;
+    checkInUrl: string;
 };
 
 export default function StudentProfile() {
@@ -65,11 +68,17 @@ export default function StudentProfile() {
                                     {idCard.photoUrl ? <img src={idCard.photoUrl} alt={idCard.studentName} className="h-full w-full object-cover" /> : initials}
                                 </div>
                             </div>
+                            <div className="col-span-2 flex flex-col items-center gap-2 border-t bg-white p-4">
+                                <div className="size-36 [&_svg]:size-full" aria-label="Student attendance QR code" dangerouslySetInnerHTML={{ __html: idCard.qrSvg }} />
+                                <p className="text-center text-xs text-slate-500">Scan this QR at school to record attendance. Keep your ID card safe.</p>
+                            </div>
                         </div>
                         <div className="mt-5 flex justify-center">
                             <Button asChild><a href={idCard.downloadUrl}>{t.downloadIdCard}</a></Button>
                         </div>
                     </section>
+
+                    <QrScanner endpoint={idCard.checkInUrl} title="Check in with your student ID" />
 
                     <section className="rounded-xl border border-[var(--student-border)] bg-white p-5 shadow-[var(--student-shadow)] sm:p-7">
                         <div className="mb-6 flex items-center gap-4">

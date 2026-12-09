@@ -51,6 +51,8 @@ export default function TeacherDashboard(props: Props) {
                         </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
+                        <a href="/staff/id-card" className="inline-flex h-9 items-center rounded-full border border-white/30 bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/20">My staff ID</a>
+                        <a href="/attendance/scan" className="inline-flex h-9 items-center rounded-full border border-white/30 bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/20">QR scanner</a>
                         <span className="me-1 inline-flex h-9 items-center gap-2 rounded-full border border-white/25 bg-white/15 px-3 text-xs font-semibold">
                             <span className="size-2 rounded-full bg-emerald-300" />{t.live}
                         </span>

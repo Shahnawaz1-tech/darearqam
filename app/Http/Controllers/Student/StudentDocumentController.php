@@ -7,6 +7,7 @@ use App\Models\Exam;
 use App\Models\Result;
 use App\Models\Student;
 use App\Models\Tenant;
+use App\Services\AttendanceQrCredentialService;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -16,7 +17,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class StudentDocumentController extends Controller
 {
-    public function profile(TenantContext $tenantContext): InertiaResponse
+    public function profile(TenantContext $tenantContext, AttendanceQrCredentialService $credentials): InertiaResponse
     {
         $student = $this->student();
         $tenant = $tenantContext->current();
@@ -27,6 +28,7 @@ class StudentDocumentController extends Controller
             ->orderByDesc('started_at')
             ->orderByDesc('id')
             ->first();
+        $qrCredential = $credentials->issue((int) $tenant->id, 'student', (int) $student->id);
 
         return Inertia::render('student/profile', [
             'idCard' => [
@@ -39,11 +41,13 @@ class StudentDocumentController extends Controller
                 'sessionName' => $enrollment?->academicSession?->name ?? $student->academicSession?->name ?? $student->academic_year ?? $student->session,
                 'photoUrl' => $student->photo ? route('student-files.students.photo', $student) : null,
                 'downloadUrl' => route('student.id-card'),
+                'qrSvg' => $credentials->svg($credentials->token($qrCredential)),
+                'checkInUrl' => route('student.attendance.check-in'),
             ],
         ]);
     }
 
-    public function idCard(TenantContext $tenantContext): StreamedResponse
+    public function idCard(TenantContext $tenantContext, AttendanceQrCredentialService $credentials): StreamedResponse
     {
         $student = $this->student();
         $tenant = $tenantContext->current();
@@ -55,6 +59,7 @@ class StudentDocumentController extends Controller
             ->orderByDesc('id')
             ->first();
 
+        $credential = $credentials->issue((int) $tenant->id, 'student', (int) $student->id);
         $pdf = $this->buildIdCardPdf([
             'school' => $tenant->name,
             'student' => $student->name,
@@ -64,6 +69,7 @@ class StudentDocumentController extends Controller
             'section' => $enrollment?->section?->name ?? $student->section?->name ?? __('Not assigned', [], 'en'),
             'session' => $enrollment?->academicSession?->name ?? $student->academicSession?->name ?? $student->academic_year ?? $student->session ?? __('Not assigned', [], 'en'),
             'photo' => is_string($student->photo) ? $this->studentPhotoJpeg($student->photo, (int) $student->tenant_id) : null,
+            'qr_token' => $credentials->token($credential),
         ]);
 
         return response()->streamDownload(
@@ -99,7 +105,7 @@ class StudentDocumentController extends Controller
         return $student;
     }
 
-    /** @param array{school:string,student:string,admission:string,roll:string,class:string,section:string,session:string,photo:array{bytes:string,width:int,height:int}|null} $card */
+    /** @param array{school:string,student:string,admission:string,roll:string,class:string,section:string,session:string,photo:array{bytes:string,width:int,height:int}|null,qr_token:string} $card */
     private function buildIdCardPdf(array $card): string
     {
         $text = "q\n0.95 0.97 0.95 rg\n0 0 360 216 re f\nQ\n";
@@ -134,6 +140,19 @@ class StudentDocumentController extends Controller
         } else {
             $text .= "q\n0.90 0.95 0.91 rg\n288 54 48 72 re f\nQ\n";
             $text .= $this->pdfText(__('Photo', [], 'en'), 7, 299, 87, false, 10);
+        }
+        $qr = \BaconQrCode\Encoder\Encoder::encode($card['qr_token'], \BaconQrCode\Common\ErrorCorrectionLevel::M())->getMatrix();
+        $qrSize = 58;
+        $module = $qrSize / ($qr->getWidth() + 8);
+        $qrX = 281;
+        $qrY = 132;
+        $text .= sprintf("1 1 1 rg %.3f %.3f %.3f %.3f re f\n0 0 0 rg\n", $qrX - 4, $qrY - 4, $qrSize + 8, $qrSize + 8);
+        for ($y = 0; $y < $qr->getHeight(); $y++) {
+            for ($x = 0; $x < $qr->getWidth(); $x++) {
+                if ($qr->get($x, $y) === 1) {
+                    $text .= sprintf("%.3f %.3f %.3f %.3f re f\n", $qrX + ($x + 4) * $module, $qrY + ($qr->getHeight() - $y + 3) * $module, $module + 0.05, $module + 0.05);
+                }
+            }
         }
         $imageResource = $card['photo'] === null ? '' : ' /XObject << /Im1 7 0 R >>';
         $objects = [

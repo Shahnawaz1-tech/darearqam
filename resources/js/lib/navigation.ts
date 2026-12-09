@@ -230,6 +230,13 @@ const GROUPS: NavGroup[] = [
                 requires: ['attendance.view'],
             },
             {
+                key: 'admin-attendance-id-cards',
+                label: 'nav.idCard',
+                href: '/admin/attendance/id-cards',
+                icon: FileText,
+                requires: ['attendance.view'],
+            },
+            {
                 key: 'teacher-classes',
                 label: 'nav.myClasses',
                 href: `${staffDashboardUrl}#classes`,

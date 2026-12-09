@@ -90,6 +90,21 @@ morning/evening session, attendance date, occurrence count, and look-back days.
 Enable alert rules in **Administration → Attendance alerts** and mark guardian
 consent on the student record. Delivery is queued; the worker must be running.
 
+### QR attendance and ID cards
+
+Admins can issue and print student or staff cards from **Attendance → QR ID cards**.
+Students can view/print their card in their profile; teachers and staff can use
+**My staff ID** on their dashboard. At `/attendance/scan`, an authenticated staff
+member can use a supported phone camera or a USB QR reader. Teachers are limited
+to their assigned classes. A student signed into their own account can scan their
+own card from their profile to check in.
+
+The server assigns a scan to the tenant-local date and morning session before
+12:00, evening from 12:00 onward. Repeat scans for the same person and session
+are ignored. Admins can reissue a lost card; that disables the previous QR token.
+QR token values are encrypted in storage, with hashes used for lookup. Apply the
+attendance QR migration before opening these pages.
+
 Before testing the production build locally, stop `npm run dev` and remove the generated
 development marker:
 
