@@ -2,14 +2,16 @@ import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, CalendarDays, Wallet } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-type Child = { id: number; name: string; admissionNumber: string | null; class: string | null; section: string | null; session: string | null; attendance: { present: number; days: number; percent: number | null }; fees: { total: number; paid: number } };
+type Child = { id: number; name: string; admissionNumber: string | null; class: string | null; section: string | null; session: string | null; attendance: { present: number; sessions: number; percent: number | null }; fees: { total: number; paid: number } };
 type Row = {
-    date?: string | null; session?: string | null; status?: string | null;
+    date?: string | null; session?: string | null; status?: string | null; type?: string | null;
     exam?: { name?: string | null } | null; subject?: { name?: string | null } | null;
     exam_date?: string | null; hall?: string | null; starts_at?: string | null;
     marks_obtained?: number | null; grade?: string | null; title?: string | null;
     due_date?: string | null; amount?: number | null; paid_amount?: number | null;
     category?: string | null; body?: string | null;
+    surah?: string | null; sabaq_para?: string | null; sabaq_revision?: string | null; remarks?: string | null;
+    published_at?: string | null;
 };
 
 type Profile = { fatherName: string | null; motherName: string | null; dateOfBirth: string | null; gender: string | null; address: string | null; phone: string | null };
@@ -24,7 +26,7 @@ export default function ParentChild({ child, profile, attendance, results, exams
                     <Link href="/parent/dashboard" className="inline-flex items-center gap-2 text-sm text-brand"><ArrowLeft className="size-4" />All children</Link>
                     <header className="rounded-2xl border border-border bg-card p-5"><p className="text-sm text-brand">{child.admissionNumber ?? 'Student profile'}</p><h1 className="mt-1 text-2xl font-semibold">{child.name}</h1><p className="mt-1 text-sm text-foreground-tertiary">{[child.class, child.section, child.session].filter(Boolean).join(' · ') || 'Class assignment pending'}</p></header>
                     <div className="grid gap-4 sm:grid-cols-3">
-                        <Summary icon={<CalendarDays className="size-5" />} label="Attendance (30 days)" value={child.attendance.percent === null ? 'No records' : `${child.attendance.percent}%`} detail={`${child.attendance.present} of ${child.attendance.days} days present`} />
+                        <Summary icon={<CalendarDays className="size-5" />} label="Attendance sessions (30 days)" value={child.attendance.percent === null ? 'No records' : `${child.attendance.percent}%`} detail={`${child.attendance.present} of ${child.attendance.sessions} sessions attended`} />
                         <Summary icon={<Wallet className="size-5" />} label="Fees paid" value={child.fees.paid.toLocaleString()} detail={`Balance ${(child.fees.total - child.fees.paid).toLocaleString()}`} />
                         <Summary icon={<Wallet className="size-5" />} label="Total fees" value={child.fees.total.toLocaleString()} detail="Recorded invoices" />
                     </div>

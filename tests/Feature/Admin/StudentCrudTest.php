@@ -1,13 +1,17 @@
 <?php
 
+use App\Models\AcademicSession;
 use App\Models\MadrasaClass;
 use App\Models\Student;
 use App\Models\StudentEnrollment;
+use App\Models\StudentSection;
 use App\Models\StudentStatusHistory;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\StudentRollNumberGenerator;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
 
 function createStudentCrudTenant(User $user): Tenant
 {
@@ -61,6 +65,13 @@ test('admission form creates an active student enrollment without a portal accou
         'session' => '2026-27',
         'is_active' => true,
     ]);
+    $academicSession = AcademicSession::create([
+        'name' => '2026-27',
+        'code' => '2026-27',
+        'is_active' => true,
+        'is_current' => true,
+    ]);
+    $class->academicSessions()->attach($academicSession->id, ['tenant_id' => $tenant->id]);
 
     $this->actingAs($admin)
         ->withSession(['current_tenant_id' => $tenant->id])
@@ -89,10 +100,128 @@ test('admission form creates an active student enrollment without a portal accou
         ->and($student->tenant_id)->toBe($tenant->id)
         ->and($student->admission_number)->toStartWith("DEA-{$tenant->id}-2026-")
         ->and($student->user_id)->toBeNull();
+    expect($student->academic_session_id)->toBe($academicSession->id)
+        ->and($student->roll_number)->toStartWith('R-2026-27-');
 
     expect($enrollment->class_id)->toBe($class->id)
         ->and($enrollment->academic_year)->toBe('2026-27')
         ->and($enrollment->status)->toBe('active');
+});
+
+test('admission requires a current academic session and guides administrators to setup', function () {
+    $admin = User::factory()->create();
+    $tenant = createStudentCrudTenant($admin);
+    $class = MadrasaClass::create([
+        'name' => 'No Session Class',
+        'type' => 'general',
+        'session' => 'legacy',
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.admission.create'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->where('currentAcademicSessionId', null)->where('admissionReady', false));
+
+    $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('admin.students.store'), [
+            'name' => 'Missing Setup Student', 'father_name' => 'Guardian', 'class_id' => $class->id,
+            'gender' => 'male', 'status' => 'active', 'admission_mode' => '1',
+            'admission_date' => '2026-12-07', 'date_of_birth' => '2015-03-15',
+            'phone' => '03001234567', 'emergency_contact' => '03007654321', 'address' => 'School Road',
+            'parent_declaration_accepted' => '1',
+        ])->assertSessionHasErrors(['academic_session_id']);
+});
+
+test('admission requires a section when the selected class has sections', function () {
+    $admin = User::factory()->create();
+    $tenant = createStudentCrudTenant($admin);
+    $session = AcademicSession::create(['name' => '2026-27', 'code' => '2026-27', 'is_active' => true, 'is_current' => true]);
+    $class = MadrasaClass::create(['name' => 'Sectioned Class', 'type' => 'general', 'session' => '2026-27', 'is_active' => true]);
+    $class->academicSessions()->attach($session->id, ['tenant_id' => $tenant->id]);
+    StudentSection::create(['class_id' => $class->id, 'name' => 'A', 'is_active' => true]);
+
+    $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('admin.students.store'), [
+            'name' => 'Section Required Student', 'father_name' => 'Guardian', 'class_id' => $class->id,
+            'gender' => 'male', 'status' => 'active', 'admission_mode' => '1',
+            'admission_date' => '2026-12-07', 'date_of_birth' => '2015-03-15',
+            'phone' => '03001234567', 'emergency_contact' => '03007654321', 'address' => 'School Road',
+            'parent_declaration_accepted' => '1',
+        ])->assertSessionHasErrors(['section_id']);
+});
+
+test('roll number sequences increment independently by class and academic session', function () {
+    $admin = User::factory()->create();
+    $tenant = createStudentCrudTenant($admin);
+    $session = AcademicSession::create(['name' => '2026-27', 'code' => '2026-27', 'is_active' => true, 'is_current' => true]);
+    $class = MadrasaClass::create(['name' => 'Sequence Class', 'type' => 'general', 'session' => '2026-27', 'is_active' => true]);
+    $otherClass = MadrasaClass::create(['name' => 'Other Sequence Class', 'type' => 'general', 'session' => '2026-27', 'is_active' => true]);
+
+    $numbers = DB::transaction(fn () => [
+        app(StudentRollNumberGenerator::class)->next($tenant, $class->id, $session->id),
+        app(StudentRollNumberGenerator::class)->next($tenant, $class->id, $session->id),
+        app(StudentRollNumberGenerator::class)->next($tenant, $otherClass->id, $session->id),
+    ]);
+
+    expect($numbers[0])->toEndWith('-0001')
+        ->and($numbers[1])->toEndWith('-0002')
+        ->and($numbers[2])->toEndWith('-0001')
+        ->and(strlen($numbers[0]))->toBeLessThanOrEqual(30);
+});
+
+test('completing a pending student admission assigns their login to the class session and subjects', function () {
+    $admin = User::factory()->create();
+    $tenant = createStudentCrudTenant($admin);
+    $studentUser = User::factory()->create(['registration_role' => Tenant::ROLE_STUDENT]);
+    $tenant->users()->attach($studentUser->id, ['role' => Tenant::ROLE_STUDENT]);
+    $session = AcademicSession::create(['name' => '2026-27', 'code' => '2026-27', 'is_active' => true, 'is_current' => true]);
+    $class = MadrasaClass::create(['name' => 'Assigned Class', 'type' => 'general', 'session' => '2026-27', 'is_active' => true]);
+    $class->academicSessions()->attach($session->id, ['tenant_id' => $tenant->id]);
+    $subject = \App\Models\Subject::create(['class_id' => $class->id, 'name' => 'Fiqh', 'total_marks' => 100, 'passing_marks' => 40]);
+    DB::table('class_subject')->insert([
+        'tenant_id' => $tenant->id, 'class_id' => $class->id, 'subject_id' => $subject->id,
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
+    $student = Student::create([
+        'user_id' => $studentUser->id, 'name' => $studentUser->name, 'email' => $studentUser->email,
+        'gender' => 'other', 'status' => 'pending_admission',
+    ]);
+
+    $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])
+        ->patch(route('admin.students.update', $student), [
+            'name' => $student->name, 'father_name' => 'Guardian', 'class_id' => $class->id,
+            'academic_session_id' => $session->id, 'subject_ids' => [$subject->id],
+            'gender' => 'other', 'status' => 'pending_admission', 'admission_mode' => '1',
+            'admission_date' => '2026-12-07', 'date_of_birth' => '2015-03-15',
+            'phone' => '03001234567', 'emergency_contact' => '03007654321', 'address' => 'School Road',
+            'parent_declaration_accepted' => '1',
+        ])->assertSessionHasNoErrors();
+
+    expect($student->refresh()->status)->toBe('active')
+        ->and($student->class_id)->toBe($class->id)
+        ->and($student->academic_session_id)->toBe($session->id)
+        ->and($student->roll_number)->toStartWith('R-2026-27-')
+        ->and($student->admission_number)->toStartWith("DEA-{$tenant->id}-2026-")
+        ->and(StudentEnrollment::where('student_id', $student->id)->where('status', 'active')->exists())->toBeTrue();
+    $this->assertDatabaseHas('student_subject', ['tenant_id' => $tenant->id, 'student_id' => $student->id, 'subject_id' => $subject->id]);
+
+    $this->actingAs($studentUser)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('student.dashboard'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('student.class', 'Assigned Class')
+            ->where('student.academicYear', '2026-27')
+            ->where('currentDarja.name', 'Assigned Class')
+            ->where('subjects.0.name', 'Fiqh'));
+
+    $this->actingAs($studentUser)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('student.courses'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('currentDarja.name', 'Assigned Class')
+            ->where('currentDarja.academicYear', '2026-27')
+            ->where('subjects.0.name', 'Fiqh'));
 });
 
 test('admin status updates are recorded in student status history', function () {
@@ -193,7 +322,7 @@ test('student admission cannot assign a teacher from another tenant', function (
 test('student admission rejects duplicate b-form and invalid section combinations', function () {
     $admin = User::factory()->create();
     $tenant = createStudentCrudTenant($admin);
-    $session = \App\Models\AcademicSession::create([
+    $session = AcademicSession::create([
         'name' => '2026-27',
         'code' => '2026-27',
         'is_active' => true,
@@ -213,12 +342,12 @@ test('student admission rejects duplicate b-form and invalid section combination
         'academic_session_id' => $session->id,
         'is_active' => true,
     ]);
-    $sectionA = \App\Models\StudentSection::create([
+    $sectionA = StudentSection::create([
         'name' => 'A',
         'class_id' => $classA->id,
         'is_active' => true,
     ]);
-    \App\Models\Student::create([
+    Student::create([
         'name' => 'Existing Student',
         'gender' => 'male',
         'status' => 'active',

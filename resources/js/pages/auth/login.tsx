@@ -39,7 +39,6 @@ export default function Login({ status, canResetPassword, canRegister = true }: 
                                 name="email"
                                 required
                                 autoFocus
-                                tabIndex={1}
                                 autoComplete="email"
                                 dir="ltr"
                                 placeholder={t('auth.emailPlaceholder')}
@@ -53,7 +52,7 @@ export default function Login({ status, canResetPassword, canRegister = true }: 
                             <div className="flex items-center justify-between gap-3">
                                 <Label htmlFor="password">{t('auth.password')}</Label>
                                 {canResetPassword && (
-                                    <Link href={request()} tabIndex={5} className="text-sm font-medium text-brand-ink hover:underline dark:text-emerald-300">
+                                    <Link href={request()} className="text-sm font-medium text-brand-ink hover:underline dark:text-emerald-300">
                                         {t('auth.forgotLink')}
                                     </Link>
                                 )}
@@ -62,7 +61,6 @@ export default function Login({ status, canResetPassword, canRegister = true }: 
                                 id="password"
                                 name="password"
                                 required
-                                tabIndex={2}
                                 autoComplete="current-password"
                                 placeholder={t('auth.passwordPlaceholder')}
                                 aria-invalid={!!errors.password}
@@ -72,7 +70,7 @@ export default function Login({ status, canResetPassword, canRegister = true }: 
                         </div>
 
                         <div className="flex items-center gap-2">
-                            <Checkbox id="remember" name="remember" tabIndex={3} />
+                            <Checkbox id="remember" name="remember" />
                             <Label htmlFor="remember" className="font-normal text-muted-foreground">
                                 {t('auth.remember')}
                             </Label>
@@ -81,7 +79,6 @@ export default function Login({ status, canResetPassword, canRegister = true }: 
                         <Button
                             type="submit"
                             className="h-11 w-full rounded-xl bg-brand font-semibold text-brand-foreground shadow-md hover:bg-brand-hover"
-                            tabIndex={4}
                             disabled={processing}
                             aria-busy={processing}
                             data-test="login-button"
@@ -93,7 +90,7 @@ export default function Login({ status, canResetPassword, canRegister = true }: 
                         {canRegister && (
                             <p className="text-center text-sm text-muted-foreground">
                                 {t('auth.noAccount')}{' '}
-                                <Link href={register()} tabIndex={6} className="font-semibold text-brand-ink hover:underline dark:text-emerald-300">
+                                <Link href={register()} className="font-semibold text-brand-ink hover:underline dark:text-emerald-300">
                                     {t('auth.signUp')}
                                 </Link>
                             </p>

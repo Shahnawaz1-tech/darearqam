@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\EvaluateAttendanceAlerts;
 use App\Models\Attendance;
 use App\Models\MadrasaClass;
 use App\Models\StaffAttendance;
@@ -83,6 +84,13 @@ class AttendanceService
             ['status', 'note', 'section_id', 'marked_by', 'marked_at', 'updated_at'],
         );
 
+        EvaluateAttendanceAlerts::dispatch(
+            (int) $tenant->id,
+            array_values(array_unique(array_column($rows, 'student_id'))),
+            $date,
+            $session,
+        )->afterCommit();
+
         // History audit
         foreach ($rows as $row) {
             $key  = $row['student_id'].'-'.$row['class_id'];
@@ -104,6 +112,53 @@ class AttendanceService
         return count($rows);
     }
 
+    /** Insert an offline event without replacing a newer attendance record. */
+    public function saveOfflineStudentAttendance(
+        Tenant $tenant,
+        string $date,
+        string $session,
+        int $studentId,
+        int $classId,
+        ?int $sectionId,
+        string $status,
+        int $markedBy,
+    ): bool {
+        $now = now();
+        $inserted = DB::table('attendances')->insertOrIgnore([
+            'tenant_id' => $tenant->id,
+            'student_id' => $studentId,
+            'class_id' => $classId,
+            'section_id' => $sectionId,
+            'date' => $date,
+            'session' => $session,
+            'status' => $status,
+            'note' => 'Recorded offline and synchronized.',
+            'marked_by' => $markedBy,
+            'marked_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        if ($inserted !== 1) {
+            return false;
+        }
+
+        StudentAttendanceHistory::create([
+            'tenant_id' => $tenant->id,
+            'student_id' => $studentId,
+            'class_id' => $classId,
+            'date' => $date,
+            'session' => $session,
+            'previous_status' => null,
+            'new_status' => $status,
+            'changed_by' => $markedBy,
+        ]);
+
+        EvaluateAttendanceAlerts::dispatch((int) $tenant->id, [$studentId], $date, $session)->afterCommit();
+
+        return true;
+    }
+
     // ── Staff ───────────────────────────────────────────────────────────────
 
     /**
@@ -114,6 +169,7 @@ class AttendanceService
     public function saveStaffAttendance(
         Tenant $tenant,
         string $date,
+        string $session,
         array  $entries,
         int    $markedBy,
     ): int {
@@ -128,6 +184,7 @@ class AttendanceService
                 'tenant_id'     => $tenant->id,
                 'user_id'       => $entry['user_id'],
                 'date'          => $date,
+                'session'       => $session,
                 'status'        => $entry['status'],
                 'note'          => $entry['note'] ?? null,
                 'check_in'      => $entry['check_in'] ?? null,
@@ -146,7 +203,7 @@ class AttendanceService
 
         DB::table('staff_attendances')->upsert(
             $rows,
-            ['tenant_id', 'user_id', 'date'],
+            ['tenant_id', 'user_id', 'date', 'session'],
             ['status', 'note', 'check_in', 'check_out', 'role_snapshot', 'marked_by', 'marked_at', 'updated_at'],
         );
 
@@ -301,8 +358,10 @@ class AttendanceService
     public function staffForAttendance(
         Tenant $tenant,
         Carbon $date,
+        string $session = 'daily',
         string $roleFilter = 'all',
         string $search = '',
+        ?int $branchId = null,
     ): Collection {
         $roles = match ($roleFilter) {
             'staff'  => [Tenant::ROLE_STAFF],
@@ -312,6 +371,7 @@ class AttendanceService
 
         $members = $tenant->users()
             ->wherePivotIn('role', $roles)
+            ->when($branchId !== null, fn ($query) => $query->where('users.branch_id', $branchId))
             ->when($search !== '', fn ($q) => $q->where(function ($q) use ($search) {
                 $q->where('users.name', 'like', "%{$search}%")
                   ->orWhere('users.email', 'like', "%{$search}%");
@@ -319,6 +379,8 @@ class AttendanceService
             ->get(['users.id', 'users.name', 'users.email', 'users.avatar_path']);
 
         $existingAttendance = StaffAttendance::whereDate('date', $date)
+            ->where('tenant_id', $tenant->id)
+            ->where('session', $session)
             ->whereIn('user_id', $members->pluck('id'))
             ->get(['id', 'user_id', 'status', 'note', 'check_in', 'check_out', 'marked_at'])
             ->keyBy('user_id');

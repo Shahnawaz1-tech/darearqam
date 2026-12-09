@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
+use App\Enums\RegistrationAccountType;
 use App\Http\Controllers\Auth\RegisteredPendingResponse;
 use App\Http\Controllers\Auth\RoleBasedLoginResponse;
 use App\Models\User;
@@ -110,6 +111,7 @@ class FortifyServiceProvider extends ServiceProvider
     {
         Fortify::registerView(fn (Request $request) => Inertia::render('auth/register', [
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
+            'accountTypes' => RegistrationAccountType::values(),
             'tenants' => Tenant::query()->orderBy('name')->get(['id', 'name']),
         ]));
 

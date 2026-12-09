@@ -25,7 +25,7 @@ class DashboardController extends Controller
 
     public function __invoke(Request $request, TenantContext $context): Response
     {
-        return $this->renderPage($request, $context);
+        return $this->renderPage($request, $context, null, true);
     }
 
     public function courses(Request $request, TenantContext $context): Response
@@ -213,8 +213,8 @@ class DashboardController extends Controller
             ->groupBy('day', 'status')->get();
         $present = (int) $attendanceRows->whereIn('status', ['present', 'late'])->sum('total');
         $absent = (int) $attendanceRows->where('status', 'absent')->sum('total');
-        $attendanceTotal = $present + $absent + (int) $attendanceRows->where('status', 'excused')->sum('total');
-        $attendanceByDay = $attendanceRows->groupBy('day');
+        $halfDays = (int) $attendanceRows->where('status', 'half_day')->sum('total');
+        $attendanceTotal = (int) $attendanceRows->sum('total');
         $slotsByDay = DB::table('timetable_slots')->where('tenant_id', $tenantId)->when($classId, fn ($q) => $q->where('class_id', $classId))->get(['weekday', 'starts_at', 'ends_at'])->groupBy('weekday');
         $attendedByDate = DB::table('attendances')->where('tenant_id', $tenantId)->where('student_id', $studentId)
             ->whereIn('status', ['present', 'late'])->whereBetween('date', [$lastWeekStart->toDateString(), $weekEnd->toDateString()])
@@ -327,6 +327,7 @@ class DashboardController extends Controller
             $hifzLogs = DB::table('hifz_logs')->leftJoin('users as u', 'u.id', '=', 'hifz_logs.teacher_id')
                 ->where('hifz_logs.tenant_id', $tenantId)
                 ->where('hifz_logs.student_id', $studentId)
+                ->where('hifz_logs.status', 'completed')
                 ->orderByDesc('hifz_logs.date')
                 ->limit(12)
                 ->get([
@@ -335,6 +336,8 @@ class DashboardController extends Controller
                     'hifz_logs.sabaq_para', 'hifz_logs.sabaq_revision',
                     'hifz_logs.from_ref', 'hifz_logs.to_ref', 'hifz_logs.rating',
                     'hifz_logs.remarks', 'u.name as teacher',
+                    'hifz_logs.page_from', 'hifz_logs.page_to', 'hifz_logs.line_from', 'hifz_logs.line_to',
+                    'hifz_logs.total_lines', 'hifz_logs.mistakes', 'hifz_logs.prompts', 'hifz_logs.grade',
                 ]);
             $hifzMonthly = StudentHifzMonthlySummary::where('student_id', $studentId)
                 ->orderBy('month')
@@ -342,12 +345,7 @@ class DashboardController extends Controller
                 ->get();
         }
 
-        $paras = $hifzLogs
-            ->pluck('sabaq_para')
-            ->merge($hifzLogs->pluck('from_ref'))
-            ->filter()
-            ->unique()
-            ->count();
+        $paras = (int) ($student->completed_para_count ?? 0);
         $hifz = [
             'enrolled' => $hifzEnrolled,
             'parasDone' => $paras,
@@ -383,7 +381,7 @@ class DashboardController extends Controller
         $leave = DB::table('leave_requests')->where('tenant_id', $tenantId)->where('student_id', $studentId)->orderByDesc('created_at')->limit(5)->get(['id', 'from_date', 'to_date', 'reason', 'status'])->map(fn ($item): array => ['id' => (int) $item->id, 'fromDate' => $item->from_date, 'toDate' => $item->to_date, 'reason' => $item->reason, 'status' => $item->status])->values();
         $badges = DB::table('point_events')->where('tenant_id', $tenantId)->where('student_id', $studentId)->orderByDesc('date')->limit(4)->get(['id', 'reason', 'points', 'date'])->map(fn ($item): array => ['id' => (int) $item->id, 'title' => $item->reason, 'points' => (int) $item->points, 'date' => $item->date])->values();
 
-        $attendancePct = $attendanceTotal > 0 ? round(($present / $attendanceTotal) * 100, 1) : 0;
+        $attendancePct = $attendanceTotal > 0 ? round((($present + $halfDays * 0.5) / $attendanceTotal) * 100, 1) : 0;
         $stats = ['student' => $student->name, 'class' => $student->class?->name ?? '', 'roll' => $student->roll_number ?? '', 'average' => $latestPct, 'grade' => $resultGrade, 'trend' => round($latestPct - $previousPct, 1), 'todayClasses' => $upcoming->count(), 'nextClassMinutes' => $upcoming->first()['minutesUntil'] ?? null, 'dueHomework' => $homeworkPending->count(), 'overdueHomework' => $overdueHomework, 'points' => $pointsTotal, 'rank' => $rank];
 
         return [

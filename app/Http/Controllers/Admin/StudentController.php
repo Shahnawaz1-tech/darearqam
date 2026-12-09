@@ -19,6 +19,7 @@ use App\Models\StudentStatusHistory;
 use App\Models\Subject;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\StudentRollNumberGenerator;
 use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
@@ -199,9 +200,10 @@ class StudentController extends Controller
             ]);
 
         $academicSessions = AcademicSession::active()->orderByDesc('is_current')->orderByDesc('starts_at')->get(['id', 'name', 'code', 'is_current']);
+        $currentAcademicSession = $academicSessions->firstWhere('is_current', true);
         $classes = MadrasaClass::query()
             ->select(['id', 'name', 'is_active', 'academic_session_id', 'session'])
-            ->with(['academicSession:id,name', 'assignedSubjects:id,name'])
+            ->with(['academicSession:id,name', 'academicSessions:id', 'assignedSubjects:id,name'])
             ->withCount(['students' => fn ($query) => app(StudentAccess::class)->scope($query, $request->user())])
             ->withCount([
                 'students as active_students_count' => fn ($query) => app(StudentAccess::class)->scope($query, $request->user())->where('status', 'active'),
@@ -218,6 +220,7 @@ class StudentController extends Controller
                     'students_count' => $class->students_count,
                     'active_students_count' => $class->active_students_count,
                     'academic_session_id' => $matchingSession?->id,
+                    'academic_session_ids' => $class->academicSessions->pluck('id')->push($class->academic_session_id)->filter()->unique()->values(),
                     'session' => $matchingSession?->name ?? $class->session,
                     'subjects' => $class->assignedSubjects->map(fn (Subject $subject) => ['id' => $subject->id, 'name' => $subject->name])->values(),
                 ];
@@ -299,6 +302,7 @@ class StudentController extends Controller
                 'guardian_address' => $guardian?->address ?? '',
                 'emergency_contact' => $guardian?->emergency_contact ?? $record->emergency_contact ?? '',
                 'guardian_whatsapp' => $guardian?->whatsapp_number ?? '',
+                'can_receive_attendance_alerts' => $guardian?->can_receive_attendance_alerts ? '1' : '0',
                 'guardian_cnic' => $guardian?->cnic ?? '',
                 'guardian_occupation' => $guardian?->occupation ?? '',
                 'create_student_account' => $record->user ? '1' : '0',
@@ -315,6 +319,8 @@ class StudentController extends Controller
             'students' => $students,
             'classes' => $classes,
             'academicSessions' => $academicSessions,
+            'currentAcademicSessionId' => $currentAcademicSession?->id,
+            'admissionReady' => $currentAcademicSession !== null && $classes->contains(fn (array $class): bool => $class['is_active'] && collect($class['academic_session_ids'])->contains($currentAcademicSession->id)),
             'branches' => $branches,
             'sections' => $sections,
             'teachers' => $teachers,
@@ -359,11 +365,9 @@ class StudentController extends Controller
         $validated = $request->validated();
         if (! empty($validated['class_id'])) {
             $selectedClass = MadrasaClass::findOrFail($validated['class_id']);
-            if ($selectedClass->academic_session_id !== null) {
+            if (empty($validated['academic_session_id']) && $selectedClass->academic_session_id !== null) {
                 $validated['academic_session_id'] = $selectedClass->academic_session_id;
             }
-            $validated['session'] = $selectedClass->session;
-            $validated['academic_year'] = $selectedClass->academicSession?->name ?? $selectedClass->session;
         }
         if (! empty($validated['academic_session_id'])) {
             $academicSession = AcademicSession::findOrFail($validated['academic_session_id']);
@@ -393,11 +397,15 @@ class StudentController extends Controller
                 }
 
                 $studentData = collect($validated)->except([
-                    'guardian_whatsapp', 'guardian_cnic', 'guardian_occupation',
+                    'guardian_whatsapp', 'can_receive_attendance_alerts', 'guardian_cnic', 'guardian_occupation',
                     'create_student_account', 'create_parent_account', 'existing_parent_email',
                     'subject_ids',
                 ])->all();
-                $studentData['roll_number'] = $this->uniqueRollNumber($tenant, $validated['roll_number'] ?? null);
+                $studentData['roll_number'] = filled($validated['roll_number'] ?? null)
+                    ? $this->uniqueRollNumber($tenant, $validated['roll_number'])
+                    : (isset($validated['class_id'], $validated['academic_session_id'])
+                        ? app(StudentRollNumberGenerator::class)->next($tenant, (int) $validated['class_id'], (int) $validated['academic_session_id'])
+                        : $this->uniqueRollNumber($tenant, null));
                 $student = Student::create([
                     ...$studentData,
                     'tenant_id' => $tenant->id,
@@ -506,6 +514,7 @@ class StudentController extends Controller
                         'emergency_contact' => $validated['emergency_contact'] ?? null,
                         'is_primary' => true,
                         'can_receive_fee_alerts' => true,
+                        'can_receive_attendance_alerts' => (bool) ($validated['can_receive_attendance_alerts'] ?? false),
                     ]);
                 }
 
@@ -577,10 +586,20 @@ class StudentController extends Controller
         return back()->with('success', __('Student admitted successfully.'));
     }
 
-    public function update(UpdateStudentRequest $request, Student $student): RedirectResponse
+    public function update(
+        UpdateStudentRequest $request,
+        Student $student,
+        GenerateAdmissionNumber $admissionNumberGenerator,
+        StudentRollNumberGenerator $rollNumberGenerator,
+    ): RedirectResponse
     {
         Gate::authorize('update', $student);
         $validated = $request->validated();
+        if ($request->boolean('admission_mode') && $student->status === 'pending_admission') {
+            // Completing the admission form activates the same linked record used by
+            // the student's login, so the dashboard can show the assigned placement.
+            $validated['status'] = 'active';
+        }
         if (! empty($validated['academic_session_id'])) {
             $academicSession = AcademicSession::findOrFail($validated['academic_session_id']);
             $validated['academic_year'] = $academicSession->name;
@@ -607,9 +626,28 @@ class StudentController extends Controller
         $photoPath = $photo?->store("tenants/{$student->tenant_id}/students/photos", 'private');
 
         try {
-            DB::transaction(function () use ($student, $validated, $photoPath, $oldPhoto, $oldStatus, $oldClassId, $oldAcademicYear, $oldAcademicSessionId, $request): void {
+            DB::transaction(function () use ($student, $validated, $photoPath, $oldPhoto, $oldStatus, $oldClassId, $oldAcademicYear, $oldAcademicSessionId, $request, $admissionNumberGenerator, $rollNumberGenerator): void {
+                if (
+                    $request->boolean('admission_mode')
+                    && $oldStatus === 'pending_admission'
+                    && filled($validated['class_id'] ?? null)
+                    && filled($validated['academic_session_id'] ?? null)
+                ) {
+                    $tenant = Tenant::query()->findOrFail($student->tenant_id);
+                    if (! filled($student->roll_number)) {
+                        $validated['roll_number'] = $rollNumberGenerator->next(
+                            $tenant,
+                            (int) $validated['class_id'],
+                            (int) $validated['academic_session_id'],
+                        );
+                    }
+                    if (! filled($student->admission_number)) {
+                        $validated['admission_number'] = $admissionNumberGenerator->handle($tenant, $validated['academic_year'] ?? null);
+                    }
+                }
+
                 $studentData = collect($validated)->except([
-                    'guardian_whatsapp', 'guardian_cnic', 'guardian_occupation', 'guardian_name',
+                    'guardian_whatsapp', 'can_receive_attendance_alerts', 'guardian_cnic', 'guardian_occupation', 'guardian_name',
                     'guardian_relationship', 'guardian_phone', 'guardian_email', 'guardian_address',
                     'emergency_contact', 'create_student_account', 'create_parent_account', 'existing_parent_email',
                     'subject_ids',
@@ -627,6 +665,7 @@ class StudentController extends Controller
                     'email' => $validated['guardian_email'] ?? null,
                     'address' => $validated['guardian_address'] ?? null,
                     'whatsapp_number' => $validated['guardian_whatsapp'] ?? null,
+                    'can_receive_attendance_alerts' => (bool) ($validated['can_receive_attendance_alerts'] ?? false),
                     'cnic' => $validated['guardian_cnic'] ?? null,
                     'occupation' => $validated['guardian_occupation'] ?? null,
                     'emergency_contact' => $validated['emergency_contact'] ?? null,
@@ -634,13 +673,14 @@ class StudentController extends Controller
                 $primaryGuardian = $student->guardians()->where('is_primary', true)->first();
                 if ($primaryGuardian !== null) {
                     $primaryGuardian->update($guardianData);
-                } elseif (collect($guardianData)->contains(fn ($value) => $value !== null && $value !== '')) {
+                } elseif (collect($guardianData)->except('can_receive_attendance_alerts')->contains(fn ($value) => $value !== null && $value !== '')) {
                     StudentGuardian::create([
                         ...$guardianData,
                         'tenant_id' => $student->tenant_id,
                         'student_id' => $student->id,
                         'is_primary' => true,
                         'can_receive_fee_alerts' => true,
+                        'can_receive_attendance_alerts' => (bool) ($validated['can_receive_attendance_alerts'] ?? false),
                     ]);
                 }
 

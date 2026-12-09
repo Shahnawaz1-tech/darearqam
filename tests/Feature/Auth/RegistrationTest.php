@@ -11,7 +11,10 @@ test('registration screen offers available schools', function () {
     Tenant::create(['name' => 'Dar-e-Arqam']);
     $this->get(route('register'))
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('auth/register')->has('tenants', 1));
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('auth/register')
+            ->has('tenants', 1)
+            ->where('accountTypes', ['student', 'parent', 'teacher', 'staff']));
 });
 
 test('registration success screen is available to guests', function () {

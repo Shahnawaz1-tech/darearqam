@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 /**
  * @property string|null $logo_path
  * @property string|null $default_locale
+ * @property array{lines_per_page?: int, sabqi_window_days?: int, grade_thresholds?: array{excellent?: int, good?: int}}|null $hifz_settings
  * @property-read TenantMembership $pivot
  */
 #[Fillable([
@@ -20,9 +21,19 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
     'address',
     'timezone',
     'default_locale',
+    'hifz_settings',
+    'attendance_alert_settings',
 ])]
 class Tenant extends Model
 {
+    protected function casts(): array
+    {
+        return [
+            'hifz_settings' => 'array',
+            'attendance_alert_settings' => 'array',
+        ];
+    }
+
     public const ROLE_OWNER = 'owner';
 
     public const ROLE_ADMIN = 'admin';

@@ -5,13 +5,13 @@ use App\Models\User;
 
 beforeEach(function () {
     $this->tenant = Tenant::create(['name' => 'Test Madrasa']);
-    
+
     $this->admin = User::factory()->create();
     $this->tenant->users()->attach($this->admin->id, ['role' => Tenant::ROLE_OWNER]);
-    
+
     $this->branchAdmin = User::factory()->create();
-    $this->tenant->users()->attach($this->branchAdmin->id, ['role' => Tenant::ROLE_ADMIN]);
-    
+    $this->tenant->users()->attach($this->branchAdmin->id, ['role' => Tenant::ROLE_BRANCH_ADMIN]);
+
     $this->staff = User::factory()->create();
     $this->tenant->users()->attach($this->staff->id, ['role' => Tenant::ROLE_STAFF]);
 });

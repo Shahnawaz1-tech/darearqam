@@ -30,43 +30,9 @@ export default function AuthSimpleLayout({ children, title = '', description = '
     const label = (value: string) => (value.startsWith('auth.') ? t(value as TranslationKey) : value);
 
     return (
-        <div className="flex min-h-svh items-center justify-center bg-page px-4 py-8 sm:px-6">
-            <div className="fixed top-4 end-4 z-50">
-                <LanguageSwitcher />
-            </div>
-            <div
-                className={`w-full ${wide ? 'max-w-[430px]' : 'max-w-[370px]'} overflow-hidden rounded-[26px] border border-border bg-card shadow-[0_24px_70px_rgb(57_33_57_/_12%)]`}
-            >
-                <header
-                    className={`relative flex items-center justify-center overflow-hidden bg-plum-600 px-6 text-white ${wide ? 'h-[178px]' : 'h-40'}`}
-                >
-                    <div
-                        aria-hidden="true"
-                        className="absolute inset-0"
-                        style={{
-                            backgroundImage:
-                                'linear-gradient(135deg, rgba(255,255,255,.07) 25%, transparent 25%), linear-gradient(225deg, rgba(255,255,255,.07) 25%, transparent 25%), linear-gradient(45deg, rgba(255,255,255,.07) 25%, transparent 25%), linear-gradient(315deg, rgba(255,255,255,.07) 25%, #673b67 25%)',
-                            backgroundPosition: '10px 0, 10px 0, 0 0, 0 0',
-                            backgroundSize: '20px 20px',
-                        }}
-                    />
-                    <Link
-                        href={home()}
-                        aria-label="Dar-e-Arqam Gurguri home"
-                        className="relative z-10 flex flex-col items-center gap-1"
-                    >
-                        <span className="mb-1 flex size-16 items-center justify-center overflow-hidden rounded-2xl bg-butter-cream-50 p-1 shadow-md ring-1 ring-white/40">
-                            <AppLogoIcon className="size-full object-contain" />
-                        </span>
-                        <span className="text-xl font-bold tracking-[0.12em]">
-                            DAR-E-ARQAM
-                        </span>
-                        <span className="text-[10px] font-semibold tracking-[0.3em] text-white/90">
-                            GURGURI
-                        </span>
         <div className="flex min-h-svh bg-page text-foreground">
             {/* ── Brand panel ── */}
-            <aside className="relative hidden w-[44%] max-w-xl flex-col justify-between overflow-hidden bg-[#123d30] p-10 text-white lg:flex">
+            <aside className="relative hidden w-[44%] max-w-xl flex-col justify-between overflow-hidden bg-[#6b1f7c] p-10 text-white lg:flex">
                 <div
                     aria-hidden="true"
                     className="absolute inset-0 opacity-[0.07]"
@@ -114,8 +80,8 @@ export default function AuthSimpleLayout({ children, title = '', description = '
 
             {/* ── Form side ── */}
             <div className="flex flex-1 flex-col">
-                <div className="flex items-center justify-between gap-3 px-4 py-4 sm:px-8">
-                    <Link href={home()} className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground">
+                <header className="relative flex items-center justify-between gap-3 overflow-hidden px-4 py-4 sm:px-8">
+                    <Link href={home()} className="relative z-10 inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground">
                         <BookOpenCheck className="size-4" aria-hidden />
                         {t('auth.homeLink')}
                     </Link>
@@ -123,34 +89,16 @@ export default function AuthSimpleLayout({ children, title = '', description = '
                         aria-hidden="true"
                         className="absolute -bottom-5 left-[-10%] h-10 w-[120%] rounded-[50%] bg-card"
                     />
-                </header>
-
-                <main className={`px-6 pb-5 sm:px-7 ${wide ? 'pt-3' : 'pt-2'}`}>
-                    <div
-                        className={`text-center ${wide ? 'mb-6 space-y-2' : 'mb-3 space-y-1'}`}
-                    >
-                        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-                            {title}
-                        </h1>
-                        <p className="text-sm text-muted-foreground">
-                            {description}
-                        </p>
-                    </div>
-                    {children}
-                    <div className="flex items-center gap-2">
+                    <div className="z-10 flex items-center gap-2">
                         <label className="relative flex items-center">
                             <span className="sr-only">{t('header.language')}</span>
                             <Languages className="pointer-events-none absolute start-2.5 size-4 text-muted-foreground" aria-hidden />
                             <select
                                 value={locale}
-                                onChange={(e) => setLocale(e.target.value as typeof locale)}
+                                onChange={(event) => setLocale(event.target.value as typeof locale)}
                                 className="h-9 appearance-none rounded-xl border border-border bg-card ps-8 pe-3 text-sm font-medium text-foreground shadow-xs focus-visible:ring-2 focus-visible:ring-brand/30 focus-visible:outline-none"
                             >
-                                {LOCALES.map((l) => (
-                                    <option key={l.value} value={l.value}>
-                                        {l.native}
-                                    </option>
-                                ))}
+                                {LOCALES.map((item) => <option key={item.value} value={item.value}>{item.native}</option>)}
                             </select>
                         </label>
                         <button
@@ -163,19 +111,20 @@ export default function AuthSimpleLayout({ children, title = '', description = '
                             {isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
                         </button>
                     </div>
-                </div>
+                </header>
 
-                <main className="flex flex-1 items-center justify-center px-4 pb-10 sm:px-8">
-                    <div className={`w-full ${wide ? 'max-w-[460px]' : 'max-w-[420px]'}`}>
+                <main className="flex flex-1 items-center justify-center bg-[#fffaf2] px-4 pb-10 sm:px-8 sm:bg-background">
+                    <div className={`w-full ${wide ? 'max-w-[680px]' : 'max-w-[420px]'}`}>
                         {/* Compact brand for small screens */}
-                        <div className="mb-6 flex flex-col items-center gap-2 text-center lg:hidden">
-                            <span className="flex size-14 items-center justify-center overflow-hidden rounded-2xl bg-[#f7f4e8] p-1 shadow-md ring-1 ring-border">
+                        <div className="mb-6 flex flex-col items-center gap-2 pt-2 text-center lg:hidden">
+                            <span className="flex size-16 items-center justify-center overflow-hidden rounded-2xl bg-[#f7f4e8] p-1 shadow-md ring-1 ring-border">
                                 <AppLogoIcon className="size-full object-contain" />
                             </span>
-                            <span className="text-sm font-bold text-brand-ink dark:text-emerald-300">{t('brand.name')}</span>
+                            <span className="text-base leading-tight font-bold text-[#4a174f]">{t('brand.name')}</span>
+                            <span className="text-xs text-muted-foreground">{t('brand.place')}</span>
                         </div>
 
-                        <div className="rounded-3xl border border-border bg-card p-6 shadow-[0_24px_60px_-28px_rgba(18,61,48,0.35)] sm:p-8">
+                        <div className="rounded-3xl border-0 bg-transparent p-0 sm:border sm:border-border sm:bg-card sm:p-8 sm:shadow-[0_24px_60px_-28px_rgba(18,61,48,0.35)]">
                             <div className="mb-6 space-y-1.5">
                                 <h1 className="text-2xl font-bold tracking-tight text-foreground">{label(title)}</h1>
                                 {description && <p className="text-sm leading-relaxed text-muted-foreground">{label(description)}</p>}

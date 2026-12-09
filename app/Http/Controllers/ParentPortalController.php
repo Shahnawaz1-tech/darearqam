@@ -61,13 +61,17 @@ class ParentPortalController extends Controller
                 'address' => $student->address,
                 'phone' => $student->phone,
             ],
-            'attendance' => Attendance::query()->where('student_id', $student->id)->orderByDesc('date')->limit(30)->get(['date', 'session', 'status']),
+            'attendance' => Attendance::query()->where('student_id', $student->id)
+                ->orderByDesc('date')
+                ->orderByRaw("CASE session WHEN 'morning' THEN 0 WHEN 'evening' THEN 1 ELSE 2 END")
+                ->limit(30)
+                ->get(['date', 'session', 'status']),
             'results' => Result::query()->where('student_id', $student->id)->with(['exam:id,name,exam_date', 'subject:id,name'])->latest()->limit(20)->get(['id', 'exam_id', 'subject_id', 'marks_obtained', 'grade']),
             'exams' => Exam::query()->where('class_id', $student->class_id)->published()->whereDate('exam_date', '>=', now()->toDateString())->orderBy('exam_date')->limit(20)->get(['id', 'title', 'type', 'exam_date', 'starts_at', 'ends_at', 'hall']),
             'fees' => Fee::query()->where('student_id', $student->id)->orderByDesc('due_date')->limit(20)->get(['title', 'amount', 'paid_amount', 'status', 'due_date']),
             'invoices' => StudentFeeInvoice::query()->where('student_id', $student->id)->with('payments:id,invoice_id,receipt_number,amount,paid_at')->orderByDesc('created_at')->limit(20)->get(['id', 'invoice_number', 'title', 'total', 'due_date', 'status']),
             'remarks' => StudentRemark::query()->where('student_id', $student->id)->orderByDesc('date')->limit(20)->get(['category', 'body', 'date']),
-            'hifz' => HifzLog::query()->where('student_id', $student->id)->orderByDesc('date')->limit(30)->get(['date', 'type', 'surah', 'sabaq_para', 'sabaq_revision', 'remarks']),
+            'hifz' => HifzLog::query()->where('student_id', $student->id)->where('status', 'completed')->whereDate('date', '>=', now()->subDays(6)->toDateString())->orderByDesc('date')->get(['date', 'type', 'surah', 'sabaq_para', 'sabaq_revision', 'remarks', 'grade', 'total_lines', 'mistakes', 'prompts']),
             'notices' => Notice::query()->published()->orderByDesc('published_at')->limit(20)->get(['id', 'title', 'body', 'type', 'published_at']),
         ]);
     }
@@ -76,8 +80,9 @@ class ParentPortalController extends Controller
     private function childSummary(Student $student): array
     {
         $attendances = Attendance::query()->where('student_id', $student->id)->where('date', '>=', now()->subDays(30)->toDateString());
-        $days = (clone $attendances)->count();
-        $present = (clone $attendances)->where('status', 'present')->count();
+        $sessions = (clone $attendances)->count();
+        $present = (clone $attendances)->whereIn('status', ['present', 'late'])->count();
+        $halfDays = (clone $attendances)->where('status', 'half_day')->count();
         $fees = Fee::query()->where('student_id', $student->id);
 
         return [
@@ -88,7 +93,11 @@ class ParentPortalController extends Controller
             'class' => $student->class?->name,
             'section' => $student->section?->name,
             'session' => $student->academicSession?->name,
-            'attendance' => ['present' => $present, 'days' => $days, 'percent' => $days ? round($present / $days * 100, 1) : null],
+            'attendance' => [
+                'present' => $present,
+                'sessions' => $sessions,
+                'percent' => $sessions ? round(($present + $halfDays * 0.5) / $sessions * 100, 1) : null,
+            ],
             'fees' => ['total' => (int) (clone $fees)->sum('amount'), 'paid' => (int) (clone $fees)->sum('paid_amount')],
         ];
     }

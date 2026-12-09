@@ -7,12 +7,11 @@ import {
     CreditCard,
     Loader2,
     Plus,
-    Trash2,
-    X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import InputError from '@/components/input-error';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -22,6 +21,7 @@ interface FeeRecord extends Record<string, unknown> {
     amount: number;
     paid_amount: number;
     status: string;
+    invoice_id: number | null;
     due_date: string | null;
     month: string | null;
     student: { id: number; name: string; roll_number: string | null } | null;
@@ -108,24 +108,13 @@ function AddFeeForm({ students, onClose }: AddFeeFormProps) {
         setSubmitting(true);
         router.post('/admin/fees', form, {
             onError: (err) => setErrors(err),
+            onSuccess: onClose,
             onFinish: () => setSubmitting(false),
         });
     }
 
     return (
-        <div className="mb-5 overflow-hidden rounded-xl border border-brand/20 bg-brand/5 p-5">
-            <div className="mb-4 flex items-center justify-between">
-                <h2 className="font-semibold text-brand-ink">Add Fee Record</h2>
-                <button
-                    type="button"
-                    onClick={onClose}
-                    aria-label="Close form"
-                    className="rounded-lg p-1 text-muted-foreground hover:bg-subtle-strong"
-                >
-                    <X className="size-4" />
-                </button>
-            </div>
-
+        <>
             <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <div>
                     <label className="mb-1 block text-xs font-medium text-foreground-tertiary" htmlFor="add-student">
@@ -225,26 +214,32 @@ function AddFeeForm({ students, onClose }: AddFeeFormProps) {
                     </Button>
                 </div>
             </form>
-        </div>
+        </>
     );
 }
 
 // ─── Inline payment form ──────────────────────────────────────────────────────
 
-function PaymentForm({ feeId, onClose }: { feeId: number; onClose: () => void }) {
+function PaymentForm({ fieldPrefix, invoiceId, onClose }: { fieldPrefix: string; invoiceId: number; onClose: () => void }) {
     const [paid, setPaid] = useState('');
-    const [paidDate, setPaidDate] = useState('');
+    const [paidDate, setPaidDate] = useState(() => {
+        const today = new Date();
+        today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
+        return today.toISOString().slice(0, 10);
+    });
+    const [method, setMethod] = useState('cash');
     const [submitting, setSubmitting] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
 
     function handleSubmit(e: React.FormEvent) {
         e.preventDefault();
         setSubmitting(true);
-        router.patch(
-            `/admin/fees/${feeId}`,
-            { paid_amount: paid, status: 'paid', paid_date: paidDate },
+        router.post(
+            `/admin/fees/invoices/${invoiceId}/payments`,
+            { amount: paid, paid_at: paidDate, method },
             {
                 onError: (err) => setErrors(err),
+                onSuccess: onClose,
                 onFinish: () => setSubmitting(false),
             },
         );
@@ -253,49 +248,60 @@ function PaymentForm({ feeId, onClose }: { feeId: number; onClose: () => void })
     return (
         <form
             onSubmit={handleSubmit}
-            className="mt-2 flex flex-wrap items-end gap-2 rounded-lg border border-info-border bg-info-soft p-3"
+            className="mt-2 grid w-full gap-3 rounded-lg border border-info-border bg-info-soft p-3 sm:flex sm:flex-wrap sm:items-end"
         >
             <div>
-                <label className="mb-1 block text-xs font-medium text-foreground-tertiary" htmlFor={`paid-${feeId}`}>
+                    <label className="mb-1 block text-xs font-medium text-foreground-tertiary" htmlFor={`paid-${fieldPrefix}`}>
                     Amount Paid
                 </label>
                 <Input
-                    id={`paid-${feeId}`}
+                    id={`paid-${fieldPrefix}`}
                     type="number"
-                    min="0"
+                    min="1"
                     step="1"
                     placeholder="0"
                     value={paid}
                     onChange={(e) => setPaid(e.target.value)}
-                    className="h-8 w-32 text-sm"
+                    className="h-10 w-full text-sm sm:w-32"
                     required
                 />
-                <InputError message={errors.paid_amount} className="mt-0.5" />
+                <InputError message={errors.amount} className="mt-0.5" />
             </div>
             <div>
-                <label className="mb-1 block text-xs font-medium text-foreground-tertiary" htmlFor={`paid-date-${feeId}`}>
+                    <label className="mb-1 block text-xs font-medium text-foreground-tertiary" htmlFor={`paid-date-${fieldPrefix}`}>
                     Date
                 </label>
                 <Input
-                    id={`paid-date-${feeId}`}
+                    id={`paid-date-${fieldPrefix}`}
                     type="date"
                     value={paidDate}
                     onChange={(e) => setPaidDate(e.target.value)}
-                    className="h-8 text-sm"
+                    className="h-10 w-full text-sm sm:w-auto"
+                    required
                 />
+                <InputError message={errors.paid_at} className="mt-0.5" />
+            </div>
+            <div>
+                <label className="mb-1 block text-xs font-medium text-foreground-tertiary" htmlFor={`method-${fieldPrefix}`}>
+                    Method
+                </label>
+                <select id={`method-${fieldPrefix}`} value={method} onChange={(e) => setMethod(e.target.value)} className="h-10 w-full rounded-md border border-border-strong bg-card px-3 text-sm sm:w-auto">
+                    {['cash', 'bank', 'card', 'mobile', 'other'].map((option) => <option key={option} value={option}>{option[0].toUpperCase() + option.slice(1)}</option>)}
+                </select>
+                <InputError message={errors.method} className="mt-0.5" />
             </div>
             <Button
                 type="submit"
                 size="sm"
                 disabled={submitting}
-                className="bg-brand text-white hover:bg-brand-hover"
+                className="w-full bg-brand text-white hover:bg-brand-hover sm:w-auto"
             >
                 {submitting ? <Loader2 className="size-3.5 animate-spin" /> : 'Record'}
             </Button>
             <button
                 type="button"
                 onClick={onClose}
-                className="rounded px-2 py-1.5 text-xs text-muted-foreground hover:text-foreground-secondary"
+                className="rounded px-2 py-2 text-xs text-muted-foreground hover:text-foreground-secondary"
             >
                 Cancel
             </button>
@@ -313,11 +319,6 @@ export default function Fees({ fees, summary, students, filters }: Props) {
         router.get('/admin/fees', { ...filters, [key]: value }, { preserveState: true, replace: true });
     }
 
-    function handleDelete(id: number) {
-        if (!confirm('Delete this fee record? This cannot be undone.')) return;
-        router.delete(`/admin/fees/${id}`);
-    }
-
     return (
         <>
             <Head title="Fees Management" />
@@ -330,8 +331,8 @@ export default function Fees({ fees, summary, students, filters }: Props) {
                         <p className="mt-0.5 text-sm text-muted-foreground">Track and record student fee payments.</p>
                     </div>
                     <Button
-                        onClick={() => setShowAddForm((v) => !v)}
-                        className="bg-brand text-white hover:bg-brand-hover"
+                        onClick={() => setShowAddForm(true)}
+                        className="w-full bg-brand text-white hover:bg-brand-hover sm:w-auto"
                     >
                         <Plus className="size-4" aria-hidden="true" />
                         Add Fee
@@ -340,34 +341,39 @@ export default function Fees({ fees, summary, students, filters }: Props) {
 
                 {/* ── Summary stats ────────────────────────────────────────── */}
                 <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    <div className="rounded-xl border border-border bg-card px-5 py-4 shadow-sm">
+                    <div className="rounded-xl border border-border bg-card px-3 py-4 shadow-sm sm:px-5">
                         <p className="text-xs font-medium text-muted-foreground">Total Fees</p>
-                        <p className="mt-1 text-xl font-bold text-foreground">PKR {pkr(summary.total)}</p>
+                        <p className="mt-1 break-words text-lg font-bold text-foreground sm:text-xl">PKR {pkr(summary.total)}</p>
                     </div>
-                    <div className="rounded-xl border border-border bg-card px-5 py-4 shadow-sm">
+                    <div className="rounded-xl border border-border bg-card px-3 py-4 shadow-sm sm:px-5">
                         <p className="text-xs font-medium text-muted-foreground">Collected</p>
-                        <p className="mt-1 text-xl font-bold text-success-ink">PKR {pkr(summary.collected)}</p>
+                        <p className="mt-1 break-words text-lg font-bold text-success-ink sm:text-xl">PKR {pkr(summary.collected)}</p>
                     </div>
-                    <div className="rounded-xl border border-border bg-card px-5 py-4 shadow-sm">
+                    <div className="rounded-xl border border-border bg-card px-3 py-4 shadow-sm sm:px-5">
                         <p className="text-xs font-medium text-muted-foreground">Pending</p>
-                        <p className="mt-1 text-xl font-bold text-warning-ink">PKR {pkr(summary.pending)}</p>
+                        <p className="mt-1 break-words text-lg font-bold text-warning-ink sm:text-xl">PKR {pkr(summary.pending)}</p>
                     </div>
-                    <div className="rounded-xl border border-border bg-card px-5 py-4 shadow-sm">
+                    <div className="rounded-xl border border-border bg-card px-3 py-4 shadow-sm sm:px-5">
                         <p className="text-xs font-medium text-muted-foreground">Overdue</p>
-                        <p className="mt-1 text-xl font-bold text-danger-ink flex items-center gap-1.5">
+                        <p className="mt-1 flex items-center gap-1.5 text-lg font-bold text-danger-ink sm:text-xl">
                             <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
                             {summary.overdue}
                         </p>
                     </div>
                 </div>
 
-                {/* ── Slide-down add form ──────────────────────────────────── */}
-                {showAddForm && (
+                <Dialog open={showAddForm} onOpenChange={setShowAddForm}>
+                    <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto rounded-2xl border-border bg-card sm:max-w-2xl">
+                        <DialogHeader>
+                            <DialogTitle>Add Fee Record</DialogTitle>
+                            <DialogDescription>Record a fee for a student and set its due date.</DialogDescription>
+                        </DialogHeader>
                     <AddFeeForm
                         students={students}
                         onClose={() => setShowAddForm(false)}
                     />
-                )}
+                    </DialogContent>
+                </Dialog>
 
                 {/* ── Filter bar ───────────────────────────────────────────── */}
                 <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -406,7 +412,7 @@ export default function Fees({ fees, summary, students, filters }: Props) {
                         <p className="mt-1 text-sm text-foreground-faint">Adjust filters or add a new fee record.</p>
                     </div>
                 ) : (
-                    <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+                <div className="hidden overflow-hidden rounded-2xl border border-border bg-card shadow-sm md:block">
                         <div className="overflow-x-auto">
                             <table className="w-full text-sm">
                                 <thead>
@@ -470,27 +476,20 @@ export default function Fees({ fees, summary, students, filters }: Props) {
                                                     <div className="flex flex-wrap items-center gap-2">
                                                         <button
                                                             type="button"
+                                                            disabled={!fee.invoice_id}
                                                             onClick={() =>
                                                                 setOpenPaymentRow(isPaymentOpen ? null : fee.id)
                                                             }
-                                                            className="inline-flex items-center gap-1 rounded-md border border-info-border bg-info-soft px-2 py-1 text-xs font-medium text-info-ink transition hover:bg-info-soft"
+                                                            className="inline-flex min-h-9 items-center gap-1 rounded-md border border-info-border bg-info-soft px-3 py-2 text-xs font-medium text-info-ink transition hover:bg-info-soft disabled:cursor-not-allowed disabled:opacity-50"
                                                         >
                                                             <CreditCard className="size-3" aria-hidden="true" />
                                                             Payment
                                                         </button>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleDelete(fee.id)}
-                                                            className="inline-flex items-center gap-1 rounded-md border border-danger-border bg-danger-soft px-2 py-1 text-xs font-medium text-danger-ink transition hover:bg-danger-soft"
-                                                            aria-label={`Delete fee for ${fee.student?.name}`}
-                                                        >
-                                                            <Trash2 className="size-3" aria-hidden="true" />
-                                                            Delete
-                                                        </button>
                                                     </div>
                                                     {isPaymentOpen && (
-                                                        <PaymentForm
-                                                            feeId={fee.id}
+                                                        fee.invoice_id !== null && <PaymentForm
+                                                        fieldPrefix={`desktop-${fee.id}`}
+                                                            invoiceId={fee.invoice_id}
                                                             onClose={() => setOpenPaymentRow(null)}
                                                         />
                                                     )}
@@ -501,6 +500,39 @@ export default function Fees({ fees, summary, students, filters }: Props) {
                                 </tbody>
                             </table>
                         </div>
+                    </div>
+                )}
+
+                {fees.data.length > 0 && (
+                    <div className="space-y-3 md:hidden">
+                        {fees.data.map((fee) => {
+                            const balance = Math.max(0, fee.amount - fee.paid_amount);
+                            const isPaymentOpen = openPaymentRow === fee.id;
+
+                            return (
+                                <article key={fee.id} className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-sm">
+                                    <div className="flex min-w-0 items-start justify-between gap-3">
+                                        <div className="min-w-0">
+                                            <h2 className="break-words font-semibold text-foreground">{fee.student?.name ?? 'Student'}</h2>
+                                            {fee.student?.roll_number && <p className="break-all text-xs text-foreground-faint">{fee.student.roll_number}</p>}
+                                        </div>
+                                        <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${statusBadge(fee.status)}`}>{fee.status}</span>
+                                    </div>
+                                    <p className="mt-3 break-words text-sm text-foreground-secondary">{fee.title}</p>
+                                    <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
+                                        <div><dt className="text-xs text-muted-foreground">Amount</dt><dd className="font-medium">PKR {pkr(fee.amount)}</dd></div>
+                                        <div><dt className="text-xs text-muted-foreground">Paid</dt><dd className="font-medium text-success-ink">PKR {pkr(fee.paid_amount)}</dd></div>
+                                        <div><dt className="text-xs text-muted-foreground">Balance</dt><dd className="font-medium">PKR {pkr(balance)}</dd></div>
+                                        <div><dt className="text-xs text-muted-foreground">Due date</dt><dd>{fee.due_date ?? '—'}</dd></div>
+                                    </dl>
+                                    <Button type="button" variant="outline" className="mt-4 min-h-10 w-full" disabled={!fee.invoice_id} onClick={() => setOpenPaymentRow(isPaymentOpen ? null : fee.id)}>
+                                        <CreditCard className="size-4" aria-hidden="true" />
+                                        {fee.invoice_id ? (isPaymentOpen ? 'Close payment form' : 'Record payment') : 'Invoice unavailable'}
+                                    </Button>
+                                    {isPaymentOpen && fee.invoice_id !== null && <PaymentForm fieldPrefix={`mobile-${fee.id}`} invoiceId={fee.invoice_id} onClose={() => setOpenPaymentRow(null)} />}
+                                </article>
+                            );
+                        })}
                     </div>
                 )}
 

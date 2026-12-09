@@ -6,8 +6,8 @@ use App\Models\Concerns\BelongsToTenant;
 use App\Models\Scopes\TenantScope;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * @property int $id
@@ -23,7 +23,7 @@ class MadrasaClass extends Model
 
     protected $table = 'classes';
 
-    protected $fillable = ['name', 'type', 'session', 'academic_session_id', 'is_active'];
+    protected $fillable = ['name', 'type', 'session', 'academic_session_id', 'branch_id', 'is_active'];
 
     protected $casts = ['is_active' => 'boolean'];
 

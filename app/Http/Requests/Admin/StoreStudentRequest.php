@@ -2,8 +2,13 @@
 
 namespace App\Http\Requests\Admin;
 
-use App\Models\Tenant;
+use App\Models\AcademicSession;
+use App\Models\MadrasaClass;
+use App\Models\Student;
+use App\Models\StudentSection;
+use App\Tenancy\TenantContext;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -16,7 +21,7 @@ class StoreStudentRequest extends FormRequest
             return false;
         }
 
-        Gate::authorize('create', \App\Models\Student::class);
+        Gate::authorize('create', Student::class);
 
         return true;
     }
@@ -28,7 +33,15 @@ class StoreStudentRequest extends FormRequest
 
     public function studentRules(): array
     {
-        $tenantId = app(\App\Tenancy\TenantContext::class)->current()?->id;
+        $tenantId = app(TenantContext::class)->current()?->id;
+        $classId = $this->integer('class_id');
+        $currentSession = $this->boolean('admission_mode')
+            ? AcademicSession::query()->where('tenant_id', $tenantId)->active()->current()->first()
+            : null;
+
+        if ($currentSession !== null && ! $this->filled('academic_session_id')) {
+            $this->merge(['academic_session_id' => $currentSession->id]);
+        }
 
         return [
             'name' => ['required', 'string', 'max:100'],
@@ -46,7 +59,7 @@ class StoreStudentRequest extends FormRequest
             'class_id' => [Rule::requiredIf(fn (): bool => $this->boolean('admission_mode')), 'nullable', 'integer', Rule::exists('classes', 'id')->where('tenant_id', $tenantId)],
             'requested_class' => ['nullable', 'string', 'max:100'],
             'admission_approved' => ['nullable', 'boolean'],
-            'section_id' => ['nullable', 'integer', Rule::exists('student_sections', 'id')->where(fn ($query) => $query
+            'section_id' => [Rule::requiredIf(fn (): bool => $this->boolean('admission_mode') && $classId > 0 && StudentSection::query()->where('tenant_id', $tenantId)->where('class_id', $classId)->exists()), 'nullable', 'integer', Rule::exists('student_sections', 'id')->where(fn ($query) => $query
                 ->where('tenant_id', $tenantId)
                 ->where('class_id', $this->input('class_id'))
                 ->where(fn ($nested) => $nested->whereNull('branch_id')->orWhere('branch_id', $this->input('branch_id'))))],
@@ -75,7 +88,7 @@ class StoreStudentRequest extends FormRequest
             'admission_date' => ['nullable', 'date'],
             'session' => ['nullable', 'string', 'max:20'],
             'academic_year' => ['nullable', 'string', 'max:20'],
-            'academic_session_id' => ['nullable', 'integer', Rule::exists('academic_sessions', 'id')->where('tenant_id', $tenantId)],
+            'academic_session_id' => [Rule::requiredIf(fn (): bool => $this->boolean('admission_mode')), 'nullable', 'integer', Rule::exists('academic_sessions', 'id')->where('tenant_id', $tenantId)],
             'department' => ['nullable', 'string', 'max:100'],
             'study_program' => ['nullable', 'string', 'max:100'],
             'enrollment_type' => ['nullable', 'string', 'max:30'],
@@ -100,6 +113,7 @@ class StoreStudentRequest extends FormRequest
             'status' => ['required', Rule::in(['active', 'pending_admission', 'inactive', 'suspended', 'transferred', 'graduated', 'withdrawn'])],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'mimetypes:image/jpeg,image/png,image/webp', 'max:2048'],
             'guardian_whatsapp' => ['nullable', 'string', 'regex:/^(?:\+92|0)3\d{2}[- ]?\d{7}$/', 'max:32'],
+            'can_receive_attendance_alerts' => ['nullable', 'boolean'],
             'guardian_cnic' => ['nullable', 'string', 'regex:/^\d{5}-\d{7}-\d$/', 'max:32'],
             'guardian_occupation' => ['nullable', 'string', 'max:120'],
             'create_student_account' => ['nullable', 'boolean'],
@@ -119,13 +133,13 @@ class StoreStudentRequest extends FormRequest
         return [
             function (Validator $validator): void {
                 $errors = $validator->errors();
-                $tenantId = app(\App\Tenancy\TenantContext::class)->current()?->id;
+                $tenantId = app(TenantContext::class)->current()?->id;
                 $classId = $this->integer('class_id');
                 $sectionId = $this->integer('section_id');
                 $sessionId = $this->integer('academic_session_id');
 
                 if (! $errors->hasAny(['class_id', 'section_id']) && $classId > 0 && $sectionId > 0) {
-                    $sectionMatches = \App\Models\StudentSection::query()
+                    $sectionMatches = StudentSection::query()
                         ->whereKey($sectionId)
                         ->where('tenant_id', $tenantId)
                         ->where('class_id', $classId)
@@ -136,11 +150,11 @@ class StoreStudentRequest extends FormRequest
                 }
 
                 if (! $errors->hasAny(['class_id', 'academic_session_id']) && $classId > 0 && $sessionId > 0) {
-                    $sessionName = \App\Models\AcademicSession::query()
+                    $sessionName = AcademicSession::query()
                         ->whereKey($sessionId)
                         ->where('tenant_id', $tenantId)
                         ->value('name');
-                    $sessionMatches = \App\Models\MadrasaClass::query()
+                    $sessionMatches = MadrasaClass::query()
                         ->whereKey($classId)
                         ->where('tenant_id', $tenantId)
                         ->where(function ($query) use ($sessionId, $sessionName): void {
@@ -157,7 +171,7 @@ class StoreStudentRequest extends FormRequest
                 if (! $errors->hasAny(['class_id', 'subject_ids', 'subject_ids.*'])) {
                     $subjectIds = collect($this->input('subject_ids', []))->map(fn ($id) => (int) $id)->filter()->unique();
                     if ($classId > 0 && $subjectIds->isNotEmpty()) {
-                        $validCount = \Illuminate\Support\Facades\DB::table('class_subject')
+                        $validCount = DB::table('class_subject')
                             ->where('tenant_id', $tenantId)
                             ->where('class_id', $classId)
                             ->whereIn('subject_id', $subjectIds)
@@ -172,7 +186,7 @@ class StoreStudentRequest extends FormRequest
                 if (! $errors->has('b_form')) {
                     $bForm = trim((string) $this->input('b_form'));
                     if ($bForm !== '') {
-                        $duplicate = \App\Models\Student::withTrashed()
+                        $duplicate = Student::withTrashed()
                             ->where('tenant_id', $tenantId)
                             ->where('b_form', $bForm)
                             ->when($this->route('student'), fn ($query, $student) => $query->whereKeyNot($student->id))
@@ -186,7 +200,7 @@ class StoreStudentRequest extends FormRequest
                 if (! $errors->has('phone')) {
                     $phone = trim((string) $this->input('phone'));
                     if ($phone !== '') {
-                        $duplicate = \App\Models\Student::withTrashed()
+                        $duplicate = Student::withTrashed()
                             ->where('tenant_id', $tenantId)
                             ->where('phone', $phone)
                             ->when($this->route('student'), fn ($query, $student) => $query->whereKeyNot($student->id))
@@ -199,5 +213,4 @@ class StoreStudentRequest extends FormRequest
             },
         ];
     }
-
 }

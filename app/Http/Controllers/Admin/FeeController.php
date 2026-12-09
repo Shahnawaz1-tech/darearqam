@@ -14,20 +14,26 @@ use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Inertia\Inertia;
-use Inertia\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-use Illuminate\Support\Facades\Gate;
 
 class FeeController extends Controller
 {
     public function index(Request $request): Response
     {
         Gate::authorize('viewAny', Student::class);
-        $fees = Fee::with('student:id,name,roll_number')
+        $accessibleFees = fn () => Fee::whereHas(
+            'student',
+            fn ($query) => app(StudentAccess::class)->scope($query, $request->user()),
+        );
+
+        $fees = Fee::with(['student:id,name,roll_number', 'invoice:id,fee_id,total'])
             ->whereHas('student', fn ($query) => app(StudentAccess::class)->scope($query, $request->user()))
             ->when($request->status, fn ($q, $s) => $q->where('status', $s))
             ->when($request->month, fn ($q, $m) => $q->where('month', $m))
@@ -35,34 +41,41 @@ class FeeController extends Controller
             ->paginate(25)
             ->withQueryString()
             ->through(fn ($f) => [
-                'id'          => $f->id,
-                'title'       => $f->title,
-                'amount'      => $f->amount,
-                'paid_amount' => $f->paid_amount,
-                'status'      => $f->status,
-                'due_date'    => $f->due_date?->toDateString(),
-                'month'       => $f->month,
-                'student'     => $f->student ? [
-                    'id'          => $f->student->id,
-                    'name'        => $f->student->name,
+                'id' => $f->id,
+                'title' => $f->title,
+                'amount' => $f->invoice?->total ?? $f->amount,
+                'paid_amount' => $f->invoice?->paid ?? $f->paid_amount,
+                'status' => $f->invoice?->status ?? $f->status,
+                'invoice_id' => $f->invoice?->id,
+                'due_date' => $f->due_date?->toDateString(),
+                'month' => $f->month,
+                'student' => $f->student ? [
+                    'id' => $f->student->id,
+                    'name' => $f->student->name,
                     'roll_number' => $f->student->roll_number,
                 ] : null,
             ]);
 
         $summary = [
-            'total'     => Fee::whereHas('student', fn ($query) => app(StudentAccess::class)->scope($query, $request->user()))->sum('amount'),
-            'collected' => Fee::whereHas('student', fn ($query) => app(StudentAccess::class)->scope($query, $request->user()))->sum('paid_amount'),
-            'pending'   => Fee::pending()->whereHas('student', fn ($query) => app(StudentAccess::class)->scope($query, $request->user()))->sum('amount'),
-            'overdue'   => Fee::overdue()->whereHas('student', fn ($query) => app(StudentAccess::class)->scope($query, $request->user()))->count(),
+            'total' => $accessibleFees()->sum('amount'),
+            'collected' => $accessibleFees()->sum('paid_amount'),
+            'pending' => $accessibleFees()
+                ->selectRaw('COALESCE(SUM(CASE WHEN amount > paid_amount THEN amount - paid_amount ELSE 0 END), 0) as outstanding')
+                ->value('outstanding'),
+            'overdue' => $accessibleFees()
+                ->whereIn('status', ['pending', 'partial'])
+                ->whereDate('due_date', '<', now()->toDateString())
+                ->whereColumn('amount', '>', 'paid_amount')
+                ->count(),
         ];
 
         $students = app(StudentAccess::class)->scope(Student::active(), $request->user())->get(['id', 'name', 'roll_number']);
 
         return Inertia::render('admin/fees', [
-            'fees'     => $fees,
-            'summary'  => $summary,
+            'fees' => $fees,
+            'summary' => $summary,
             'students' => $students,
-            'filters'  => $request->only(['status', 'month']),
+            'filters' => $request->only(['status', 'month']),
         ]);
     }
 
@@ -71,11 +84,11 @@ class FeeController extends Controller
         $tenant = app(TenantContext::class)->current();
         abort_unless($tenant !== null, 403);
         $validated = $request->validate([
-            'student_id'  => ['required', 'integer', Rule::exists('students', 'id')->where('tenant_id', $tenant->id)],
-            'title'       => ['required', 'string', 'max:100'],
-            'amount'      => ['required', 'integer', 'min:1'],
-            'due_date'    => ['nullable', 'date'],
-            'month'       => ['nullable', 'string', 'max:20'],
+            'student_id' => ['required', 'integer', Rule::exists('students', 'id')->where('tenant_id', $tenant->id)],
+            'title' => ['required', 'string', 'max:100'],
+            'amount' => ['required', 'integer', 'min:1'],
+            'due_date' => ['nullable', 'date'],
+            'month' => ['nullable', 'string', 'max:20'],
         ]);
         $student = Student::findOrFail($validated['student_id']);
         Gate::authorize('manageFees', $student);
@@ -105,26 +118,42 @@ class FeeController extends Controller
     {
         Gate::authorize('manageFees', $fee->student);
         $validated = $request->validate([
-            'title'       => ['required', 'string', 'max:100'],
-            'amount'      => ['required', 'integer', 'min:1'],
-            'due_date'    => ['nullable', 'date'],
-            'month'       => ['nullable', 'string', 'max:20'],
-            'note'        => ['nullable', 'string', 'max:500'],
+            'title' => ['required', 'string', 'max:100'],
+            'amount' => ['required', 'integer', 'min:1'],
+            'due_date' => ['nullable', 'date'],
+            'month' => ['nullable', 'string', 'max:20'],
+            'note' => ['nullable', 'string', 'max:500'],
         ]);
 
         DB::transaction(function () use ($fee, $validated): void {
-            $fee->update($validated);
-            $invoice = StudentFeeInvoice::where('fee_id', $fee->id)->first();
+            $invoice = StudentFeeInvoice::where('fee_id', $fee->id)->lockForUpdate()->first();
+            $lockedFee = Fee::whereKey($fee->id)->lockForUpdate()->firstOrFail();
+
             if ($invoice) {
+                $paid = $invoice->paid;
+                $discounts = (int) StudentFeeDiscount::where('invoice_id', $invoice->id)->sum('amount');
+                $newTotal = (int) $validated['amount'] + (int) $invoice->late_fee - $discounts;
+                if ($newTotal < 0 || $newTotal < $paid) {
+                    throw ValidationException::withMessages([
+                        'amount' => 'The fee cannot be reduced below existing discounts or the amount already collected.',
+                    ]);
+                }
+
                 $invoice->update([
                     'title' => $validated['title'],
                     'subtotal' => $validated['amount'],
-                    'total' => $validated['amount'] - $invoice->discount_amount + $invoice->late_fee,
+                    'discount_amount' => $discounts,
+                    'total' => $newTotal,
                     'due_date' => $validated['due_date'] ?? null,
                     'note' => $validated['note'] ?? null,
                 ]);
+                $lockedFee->update($validated);
+                $this->syncFeeLedger($invoice, $newTotal);
+            } else {
+                $lockedFee->update($validated);
             }
         });
+
         return back()->with('success', 'Fee updated.');
     }
 
@@ -158,7 +187,7 @@ class FeeController extends Controller
                 throw ValidationException::withMessages(['amount' => 'Payment exceeds the outstanding invoice balance.']);
             }
 
-            $receipt = 'RCP-'.$invoice->tenant_id.'-'.now()->format('YmdHis').'-'.$invoice->id;
+            $receipt = 'RCP-'.Str::upper((string) Str::uuid());
             StudentFeePayment::create([
                 'student_id' => $invoice->student_id,
                 'invoice_id' => $invoice->id,
@@ -171,18 +200,7 @@ class FeeController extends Controller
                 'recorded_by' => $request->user()->id,
             ]);
 
-            $newBalance = $invoice->fresh()->balance;
-            $invoice->update([
-                'status' => $newBalance === 0 ? 'paid' : 'partial',
-            ]);
-
-            if ($invoice->fee_id) {
-                Fee::whereKey($invoice->fee_id)->update([
-                    'paid_amount' => $invoice->fresh()->paid,
-                    'status' => $newBalance === 0 ? 'paid' : 'partial',
-                    'paid_date' => $validated['paid_at'],
-                ]);
-            }
+            $this->syncFeeLedger($invoice, paidDate: $validated['paid_at']);
         });
 
         return back()->with('success', 'Payment recorded.');
@@ -215,15 +233,8 @@ class FeeController extends Controller
                 'reversed_by' => $request->user()->id,
             ]);
 
-            $invoice = $payment->invoice()->firstOrFail();
-            $invoice->update(['status' => $invoice->fresh()->balance === 0 ? 'paid' : 'pending']);
-
-            if ($invoice->fee_id) {
-                Fee::whereKey($invoice->fee_id)->update([
-                    'paid_amount' => max(0, $invoice->fresh()->paid),
-                    'status' => $invoice->fresh()->balance === 0 ? 'paid' : 'pending',
-                ]);
-            }
+            $invoice = StudentFeeInvoice::whereKey($payment->invoice_id)->lockForUpdate()->firstOrFail();
+            $this->syncFeeLedger($invoice);
         });
 
         return back()->with('success', 'Payment reversed.');
@@ -243,8 +254,13 @@ class FeeController extends Controller
 
         DB::transaction(function () use ($invoice, $validated, $request): void {
             $invoice = StudentFeeInvoice::whereKey($invoice->id)->lockForUpdate()->firstOrFail();
-            if ($validated['amount'] > (int) $invoice->subtotal + (int) $invoice->late_fee) {
-                throw ValidationException::withMessages(['amount' => 'Discount exceeds the invoice amount.']);
+            $gross = (int) $invoice->subtotal + (int) $invoice->late_fee;
+            $existingDiscounts = (int) StudentFeeDiscount::where('invoice_id', $invoice->id)->sum('amount');
+            $available = max(0, $gross - $existingDiscounts - $invoice->paid);
+            if ($validated['amount'] > $available) {
+                throw ValidationException::withMessages([
+                    'amount' => 'The discount cannot exceed the remaining balance after existing discounts and payments.',
+                ]);
             }
 
             StudentFeeDiscount::create([
@@ -255,11 +271,12 @@ class FeeController extends Controller
                 'authorized_by' => $request->user()->id,
             ]);
 
-            $totalDiscount = (int) StudentFeeDiscount::where('invoice_id', $invoice->id)->sum('amount');
+            $totalDiscount = $existingDiscounts + (int) $validated['amount'];
             $invoice->update([
                 'discount_amount' => $totalDiscount,
-                'total' => max(0, (int) $invoice->subtotal + (int) $invoice->late_fee - $totalDiscount),
+                'total' => $gross - $totalDiscount,
             ]);
+            $this->syncFeeLedger($invoice);
         });
 
         return back()->with('success', 'Discount applied.');
@@ -302,5 +319,35 @@ class FeeController extends Controller
             }
             fclose($output);
         }, 'fee-report.csv', ['Content-Type' => 'text/csv']);
+    }
+
+    private function syncFeeLedger(
+        StudentFeeInvoice $invoice,
+        ?int $feeAmount = null,
+        ?string $paidDate = null,
+    ): void {
+        $invoice = $invoice->fresh();
+        $paid = $invoice->paid;
+        $status = match (true) {
+            $invoice->balance === 0 && $paid === 0 => 'waived',
+            $invoice->balance === 0 => 'paid',
+            $paid > 0 => 'partial',
+            default => 'pending',
+        };
+
+        $invoice->update(['status' => $status]);
+
+        if ($invoice->fee_id !== null) {
+            $feeChanges = [
+                'amount' => $feeAmount ?? $invoice->total,
+                'paid_amount' => $paid,
+                'status' => $status,
+                'due_date' => $invoice->due_date?->toDateString(),
+            ];
+            if ($paidDate !== null) {
+                $feeChanges['paid_date'] = $paidDate;
+            }
+            Fee::whereKey($invoice->fee_id)->update($feeChanges);
+        }
     }
 }

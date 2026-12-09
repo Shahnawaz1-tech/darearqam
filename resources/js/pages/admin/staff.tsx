@@ -1,6 +1,7 @@
 import { Head, router } from '@inertiajs/react';
-import { Pencil, Plus, Trash2, UserRound, X } from 'lucide-react';
+import { Pencil, Plus, Trash2, UserRound } from 'lucide-react';
 import { useState } from 'react';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 type StaffMember = {
     id: number;
@@ -71,15 +72,18 @@ export default function StaffPage({ staff, classes, subjects }: Props) {
             : [...current, subjectId]);
     };
 
+    const closeForm = () => {
+        setCreating(false);
+        setEditing(null);
+    };
+
     const submit = (event: React.FormEvent) => {
         event.preventDefault();
         if (editing) {
-            router.patch(`/admin/staff/${editing.id}`, { name, email, role, class_ids: classIds, subject_ids: subjectIds });
+            router.patch(`/admin/staff/${editing.id}`, { name, email, role, class_ids: classIds, subject_ids: subjectIds }, { onSuccess: closeForm });
         } else {
-            router.post('/admin/staff', { name, email, class_ids: classIds, subject_ids: subjectIds });
+            router.post('/admin/staff', { name, email, class_ids: classIds, subject_ids: subjectIds }, { onSuccess: closeForm });
         }
-        setCreating(false);
-        setEditing(null);
     };
 
     return (
@@ -97,12 +101,13 @@ export default function StaffPage({ staff, classes, subjects }: Props) {
                         </button>
                     </div>
 
-                    {(creating || editing) && (
-                        <form onSubmit={submit} className="mb-5 rounded-xl border border-iris-border bg-card p-5 shadow-sm">
-                            <div className="mb-4 flex items-center justify-between">
-                                <h2 className="font-semibold text-foreground">{editing ? 'Edit teacher' : 'Add teacher'}</h2>
-                                <button type="button" aria-label="Close" onClick={() => { setCreating(false); setEditing(null); }}><X className="size-5 text-foreground-faint" /></button>
-                            </div>
+                    <Dialog open={creating || editing !== null} onOpenChange={(open) => { if (!open) closeForm(); }}>
+                        <DialogContent className="max-h-[calc(100svh-2rem)] gap-0 overflow-y-auto rounded-2xl border-border bg-card sm:max-w-3xl">
+                            <DialogHeader className="mb-5">
+                                <DialogTitle>{editing ? 'Edit teacher' : 'Add teacher'}</DialogTitle>
+                                <DialogDescription>Manage account details and assigned classes and subjects.</DialogDescription>
+                            </DialogHeader>
+                            <form onSubmit={submit}>
                             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                                 <label className="text-xs font-medium text-foreground-tertiary">Name
                                     <input required value={name} onChange={(event) => setName(event.target.value)} className="mt-1 h-10 w-full rounded-md border px-3 text-sm" />
@@ -142,9 +147,13 @@ export default function StaffPage({ staff, classes, subjects }: Props) {
                                         ))}
                                 </div>
                             </fieldset>
-                            <button type="submit" className="mt-5 rounded-lg bg-violet-700 px-4 py-2 text-sm font-semibold text-white">Save assignments</button>
-                        </form>
-                    )}
+                            <div className="mt-5 flex justify-end gap-2">
+                                <button type="button" onClick={closeForm} className="rounded-lg border px-4 py-2 text-sm font-semibold">Cancel</button>
+                                <button type="submit" className="rounded-lg bg-violet-700 px-4 py-2 text-sm font-semibold text-white">Save assignments</button>
+                            </div>
+                            </form>
+                        </DialogContent>
+                    </Dialog>
 
                     <div className="overflow-x-auto rounded-xl border border-border bg-card">
                         <table className="w-full min-w-[760px] text-left text-sm">

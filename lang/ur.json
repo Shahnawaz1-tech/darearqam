@@ -17,7 +17,20 @@
     "Review": "جائزہ لیں",
     "Read notice": "اعلان پڑھیں",
     "result.not_found": "نتیجہ نہیں ملا۔ رول نمبر اور رجسٹریشن نمبر دوبارہ چیک کریں۔",
+    "Hifz enrollment updated.": "حفظ کا اندراج اپ ڈیٹ ہو گیا۔",
+    "Hifz progress saved.": "حفظ کی پیش رفت محفوظ ہو گئی۔",
+    "Hifz settings updated.": "حفظ کی ترتیبات اپ ڈیٹ ہو گئیں۔",
     ":count fee record is overdue|:count fee records are overdue": ":count فیس ریکارڈ کی ادائیگی واجب الادا ہے|:count فیس ریکارڈز کی ادائیگی واجب الادا ہے",
     ":count class has no attendance today|:count classes have no attendance today": ":count کلاس کی آج حاضری نہیں لگی|:count کلاسوں کی آج حاضری نہیں لگی",
-    ":count admission is pending|:count admissions are pending": ":count داخلہ زیرِ التوا ہے|:count داخلے زیرِ التوا ہیں"
+    ":count admission is pending|:count admissions are pending": ":count داخلہ زیرِ التوا ہے|:count داخلے زیرِ التوا ہیں",
+    "Student ID Card": "طالب علم کا شناختی کارڈ",
+    "Student Name": "طالب علم کا نام",
+    "Roll Number": "رول نمبر",
+    "Class": "جماعت",
+    "Section": "سیکشن",
+    "Academic Session": "تعلیمی سیشن",
+    "Admission Number": "داخلہ نمبر",
+    "Photo": "تصویر",
+    "Pending": "زیر التوا",
+    "Not assigned": "تفویض نہیں ہوا"
 }

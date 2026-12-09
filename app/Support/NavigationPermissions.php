@@ -48,6 +48,7 @@ class NavigationPermissions
             'staff.dashboard' => in_array($role, [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER], true),
             'student.portal' => $role === Tenant::ROLE_STUDENT,
             'parent.dashboard' => $role === Tenant::ROLE_PARENT,
+            'offline.prepare' => true,
         ];
     }
 }

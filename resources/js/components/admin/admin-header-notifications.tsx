@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import {
     AlertTriangle,
     Bell,
@@ -72,6 +72,7 @@ function playNotificationChime() {
 }
 
 export function AdminHeaderNotifications() {
+    const { auth } = usePage().props as unknown as { auth: { user: { id: number } | null } };
     const [isOpen, setIsOpen] = useState(false);
     const [notifications, setNotifications] = useState<NotificationItem[]>([]);
     const [unreadCount, setUnreadCount] = useState<number>(0);
@@ -121,6 +122,21 @@ export function AdminHeaderNotifications() {
 
         return () => clearInterval(interval);
     }, [fetchNotifications]);
+
+    useEffect(() => {
+        const echo = (window as Window & {
+            Echo?: {
+                private: (name: string) => { notification: (callback: (payload: unknown) => void) => unknown };
+                leave: (name: string) => void;
+            };
+        }).Echo;
+        if (!echo || !auth.user?.id) return;
+
+        const channel = `App.Models.User.${auth.user.id}`;
+        echo.private(channel).notification(() => { void fetchNotifications(true); });
+
+        return () => echo.leave(channel);
+    }, [auth.user?.id, fetchNotifications]);
 
     // Mark single notification as read
     const handleMarkAsRead = async (e: React.MouseEvent, id: string) => {

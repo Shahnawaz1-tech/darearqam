@@ -1,6 +1,9 @@
 <?php
 
 use App\Http\Controllers\Admin\AcademicSessionController;
+use App\Http\Controllers\Admin\AttendanceAlertSettingsController;
+use App\Http\Controllers\AttendanceQrController;
+use App\Http\Controllers\OfflineAccessController;
 use App\Http\Controllers\Admin\AttendanceController;
 use App\Http\Controllers\Admin\BrandingController;
 use App\Http\Controllers\Admin\ClassController;
@@ -35,6 +38,7 @@ use App\Http\Controllers\Student\StudentActionController;
 use App\Http\Controllers\Student\StudentDocumentController;
 use App\Http\Controllers\Teacher\ActionController as TeacherActionController;
 use App\Http\Controllers\Teacher\DashboardController as TeacherDashboardController;
+use App\Http\Controllers\Teacher\HifzController as TeacherHifzController;
 use App\Http\Controllers\Teacher\SubjectController as TeacherSubjectController;
 use App\Http\Controllers\TenantController;
 use App\Http\Controllers\WelcomeController;
@@ -56,9 +60,16 @@ Route::post('results/wifaq', [ResultController::class, 'wifaq'])->middleware(['t
 Route::post('locale', [LocaleController::class, 'update'])
     ->middleware('throttle:30,1')
     ->name('locale.update');
+Route::get('offline-shell', fn () => response()->view('offline-shell')->header('Cache-Control', 'no-store'))
+    ->name('offline.shell');
 
 Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswordChange::class])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
+    Route::middleware(RequireTenantRole::class.':owner,admin,branch_admin,accountant,staff,member,student,parent')->group(function (): void {
+        Route::get('offline/setup', [OfflineAccessController::class, 'edit'])->name('offline.setup');
+        Route::post('offline/enroll', [OfflineAccessController::class, 'enroll'])->middleware('throttle:5,1')->name('offline.enroll');
+        Route::delete('offline/devices/{deviceId}', [OfflineAccessController::class, 'revoke'])->middleware('throttle:10,1')->name('offline.devices.revoke');
+    });
     Route::get('student-files/students/{student}/photo', [PrivateStudentFileController::class, 'photo'])
         ->name('student-files.students.photo');
 
@@ -79,6 +90,13 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
             ->name('admin.settings.logo.update');
         Route::delete('admin/settings/logo', [BrandingController::class, 'removeLogo'])
             ->name('admin.settings.logo.remove');
+        Route::get('admin/settings/attendance-alerts', [AttendanceAlertSettingsController::class, 'edit'])
+            ->name('admin.settings.attendance-alerts.edit');
+        Route::patch('admin/settings/attendance-alerts', [AttendanceAlertSettingsController::class, 'update'])
+            ->name('admin.settings.attendance-alerts.update');
+        Route::get('admin/attendance/id-cards', [AttendanceQrController::class, 'index'])->name('admin.attendance.id-cards');
+        Route::post('admin/attendance/id-cards/{type}/{subjectId}/reissue', [AttendanceQrController::class, 'reissue'])
+            ->middleware('throttle:10,1')->name('admin.attendance.id-cards.reissue');
 
         // Global search & real-time notifications
         Route::get('admin/search', GlobalSearchController::class)->name('admin.search');
@@ -107,6 +125,9 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::get('admin/exams/{exam}/students/{student}/report-card', [ExamController::class, 'reportCard'])->name('admin.exams.report-card');
         Route::patch('admin/students/{student}/hifz/enrollment', [HifzController::class, 'updateEnrollment'])->name('admin.students.hifz.enrollment');
         Route::post('admin/students/{student}/hifz/logs', [HifzController::class, 'storeLog'])->name('admin.students.hifz.logs.store');
+        Route::patch('admin/hifz/settings', [HifzController::class, 'updateSettings'])->name('admin.hifz.settings.update');
+        Route::get('admin/hifz', [HifzController::class, 'index'])->name('admin.hifz.index');
+        Route::get('admin/hifz/export', [HifzController::class, 'export'])->name('admin.hifz.export');
 
         // Staff / teacher assignments
         Route::get('admin/staff', [StaffController::class, 'index'])->name('admin.staff.index');
@@ -161,6 +182,9 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
     });
 
     Route::middleware(RequireTenantRole::class.':owner,admin,branch_admin,staff,member')->group(function (): void {
+        Route::get('attendance/scan', [AttendanceQrController::class, 'scanPage'])->name('attendance.qr.scan-page');
+        Route::post('attendance/qr/scan', [AttendanceQrController::class, 'scan'])->middleware('throttle:30,1')->name('attendance.qr.scan');
+        Route::get('staff/id-card', [AttendanceQrController::class, 'staffCard'])->name('staff.id-card');
         Route::get('admin/users', [UserManagementController::class, 'index'])->name('admin.users.index');
         Route::post('admin/users', [UserManagementController::class, 'store'])->name('admin.users.store');
         Route::patch('admin/users/{user}', [UserManagementController::class, 'update'])->name('admin.users.update');
@@ -195,6 +219,7 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         ->middleware(RequireTenantRole::class.':staff,member')
         ->name('staff.dashboard');
     Route::middleware(RequireTenantRole::class.':staff,member')->group(function (): void {
+        Route::get('teacher/hifz', [TeacherHifzController::class, 'index'])->name('teacher.hifz.index');
         Route::get('teacher/subjects', [TeacherSubjectController::class, 'index'])->name('teacher.subjects.index');
         Route::get('teacher/subjects/{subject}/students', [TeacherSubjectController::class, 'students'])->name('teacher.subjects.students');
         Route::patch('teacher/subjects/{subject}', [TeacherSubjectController::class, 'update'])->name('teacher.subjects.update');
@@ -223,6 +248,9 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
     Route::get('student/attendance', [StudentDashboardController::class, 'attendance'])
         ->middleware(RequireTenantRole::class.':student')
         ->name('student.attendance');
+    Route::post('student/attendance/check-in', [AttendanceQrController::class, 'studentCheckIn'])
+        ->middleware(['throttle:10,1', RequireTenantRole::class.':student'])
+        ->name('student.attendance.check-in');
     Route::get('student/homework', [StudentDashboardController::class, 'homework'])
         ->middleware(RequireTenantRole::class.':student')
         ->name('student.homework');
@@ -238,7 +266,7 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
     Route::get('student/notices', [StudentDashboardController::class, 'notices'])
         ->middleware(RequireTenantRole::class.':student')
         ->name('student.notices');
-    Route::inertia('student/profile', 'student/profile')
+    Route::get('student/profile', [StudentDocumentController::class, 'profile'])
         ->middleware(RequireTenantRole::class.':student')
         ->name('student.profile');
     Route::patch('student/profile', [SettingsProfileController::class, 'updateFromStudent'])

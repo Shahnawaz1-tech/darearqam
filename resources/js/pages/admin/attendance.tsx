@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ElementType } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Head, router, usePage } from '@inertiajs/react';
 import {
     AlertCircle,
@@ -78,6 +79,14 @@ interface SectionOption {
     class_id: number;
 }
 
+interface ReportStudentOption {
+    id: number;
+    name: string;
+    roll_number: string | null;
+    admission_number: string | null;
+    class_id: number;
+}
+
 interface AttendanceSummary {
     total: number;
     marked: number;
@@ -102,6 +111,7 @@ interface Props extends Record<string, unknown> {
     staff: StaffRow[];
     classes: ClassOption[];
     sections: SectionOption[];
+    reportStudents: ReportStudentOption[];
     date: string;
     studentSummary: AttendanceSummary;
     staffSummary: AttendanceSummary;
@@ -335,14 +345,18 @@ function MonthlyHeatmap({
 
 /* ── Main page ───────────────────────────────────────────────────────────── */
 export default function AttendancePage({
-    students, staff, classes, sections, date,
+    students, staff, classes, sections, reportStudents, date,
     studentSummary, staffSummary, monthlySummary, filters,
 }: Props) {
     const { errors } = usePage().props as unknown as { errors: Record<string, string> };
+    const { t } = useTranslation();
 
     // ── Local state ───────────────────────────────────────────────────────
     const [view, setView]           = useState<View>(filters.view ?? 'students');
-    const [session, setSession]     = useState(filters.session ?? 'daily');
+    const [session, setSession]     = useState(filters.session ?? 'morning');
+    const [reportPeriod, setReportPeriod] = useState<'daily'|'weekly'|'monthly'>('daily');
+    const [reportSession, setReportSession] = useState<'all'|'daily'|'morning'|'evening'>('all');
+    const [reportStudentId, setReportStudentId] = useState('');
     const [search, setSearch]       = useState(filters.search ?? '');
     const [saving, setSaving]       = useState(false);
     const [deleting, setDeleting]   = useState(false);
@@ -453,7 +467,7 @@ export default function AttendancePage({
         }));
         router.post(
             storeStaffAttendance.url(),
-            { date, attendance },
+            { date, session, attendance },
             {
                 preserveScroll: true,
                 onSuccess: () => setSuccessMessage('Staff attendance saved successfully.'),
@@ -503,16 +517,30 @@ export default function AttendancePage({
     }
 
     // ── Export ────────────────────────────────────────────────────────────
-    function exportCsv() {
-        const month  = date.slice(0, 7);
+    function reportRange(): { from: string; to: string } {
+        const selected = new Date(`${date}T00:00:00`);
+        const format = (value: Date) => `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
+        if (reportPeriod === 'daily') return { from: date, to: date };
+        if (reportPeriod === 'monthly') return { from: format(new Date(selected.getFullYear(), selected.getMonth(), 1)), to: format(new Date(selected.getFullYear(), selected.getMonth() + 1, 0)) };
+        const start = new Date(selected);
+        start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+        const end = new Date(start);
+        end.setDate(end.getDate() + 6);
+        return { from: format(start), to: format(end) };
+    }
+
+    function exportReport(format: 'csv'|'pdf') {
+        const range = reportRange();
         const params = new URLSearchParams({
-            date_from: `${month}-01`,
-            date_to:   date,
-            session,
-            view:      view === 'staff' ? 'staff' : 'students',
+            date_from: range.from,
+            date_to: range.to,
+            session: reportSession,
+            view: view === 'staff' ? 'staff' : 'students',
+            format,
         });
         if (filters.class_id)   params.set('class_id', filters.class_id);
         if (filters.section_id) params.set('section_id', filters.section_id);
+        if (view === 'students' && reportStudentId) params.set('student_id', reportStudentId);
         window.location.href = `${exportAttendance.url()}?${params.toString()}`;
     }
 
@@ -528,11 +556,11 @@ export default function AttendancePage({
                             <div>
                                 <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold text-emerald-50">
                                     <CheckCheck className="size-3.5" aria-hidden="true" />
-                                    Daily Attendance
+                                    Morning & evening attendance
                                 </div>
                                 <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Attendance Management</h1>
                                 <p className="mt-1 max-w-2xl text-sm text-emerald-50/85">
-                                    Record, review, update, and remove attendance for students, teachers, and staff.
+                                    Mark morning and evening attendance separately for students, teachers, and staff.
                                 </p>
                             </div>
 
@@ -551,27 +579,25 @@ export default function AttendancePage({
                                     />
                                 </label>
 
-                                {/* Session (students only) */}
-                                {view === 'students' && (
-                                    <select
-                                        value={session}
-                                        disabled={busy}
-                                        onChange={(e) => { setSession(e.target.value); visitAttendance({ session: e.target.value }); }}
-                                        aria-label="Attendance session"
-                                        className="h-11 min-w-32 rounded-xl border border-white/20 bg-white/10 px-3 text-sm text-white"
-                                    >
-                                        <option value="daily" className="text-foreground">Daily</option>
-                                        <option value="morning" className="text-foreground">Morning</option>
-                                        <option value="evening" className="text-foreground">Evening</option>
-                                    </select>
-                                )}
+                                {/* Attendance period */}
+                                <select
+                                    value={session}
+                                    disabled={busy}
+                                    onChange={(e) => { setSession(e.target.value); visitAttendance({ session: e.target.value }); }}
+                                    aria-label="Attendance session"
+                                    className="h-11 min-w-32 rounded-xl border border-white/20 bg-white/10 px-3 text-sm text-white"
+                                >
+                                    <option value="morning" className="text-foreground">Morning</option>
+                                    <option value="evening" className="text-foreground">Evening</option>
+                                    <option value="daily" className="text-foreground">Daily (legacy)</option>
+                                </select>
 
                                 {/* Class filter (students only) */}
                                 {view === 'students' && (
                                     <select
                                         value={filters.class_id}
                                         disabled={busy}
-                                        onChange={(e) => visitAttendance({ class_id: e.target.value, section_id: '' })}
+                                        onChange={(e) => { setReportStudentId(''); visitAttendance({ class_id: e.target.value, section_id: '' }); }}
                                         aria-label="Filter by class"
                                         className="h-11 min-w-36 rounded-xl border border-white/20 bg-white/10 px-3 text-sm text-white"
                                     >
@@ -618,7 +644,7 @@ export default function AttendancePage({
                                     type="button"
                                     variant="outline"
                                     className="h-11 border-white/20 bg-white/10 text-white hover:bg-white/20"
-                                    onClick={exportCsv}
+                                    onClick={() => exportReport('csv')}
                                 >
                                     <Download className="size-4" aria-hidden="true" />
                                     Export CSV
@@ -641,6 +667,39 @@ export default function AttendancePage({
                             {successMessage}
                         </p>
                     )}
+
+                    <section aria-labelledby="attendance-report-title" className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+                        <div className="mb-4">
+                            <h2 id="attendance-report-title" className="text-base font-bold text-foreground">{t('attendance.reports.title')}</h2>
+                            <p className="mt-1 text-xs text-muted-foreground">{t('attendance.reports.description')}</p>
+                        </div>
+                        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+                            <label className="grid gap-1 text-xs font-semibold text-foreground-secondary">{t('attendance.reports.period')}
+                                <select value={reportPeriod} onChange={(event) => setReportPeriod(event.target.value as 'daily'|'weekly'|'monthly')} className="h-10 rounded-lg border border-border bg-background px-3 text-sm font-normal">
+                                    <option value="daily">{t('attendance.reports.daily')}</option><option value="weekly">{t('attendance.reports.weekly')}</option><option value="monthly">{t('attendance.reports.monthly')}</option>
+                                </select>
+                            </label>
+                            <label className="grid gap-1 text-xs font-semibold text-foreground-secondary">{t('attendance.reports.session')}
+                                <select value={reportSession} onChange={(event) => setReportSession(event.target.value as 'all'|'daily'|'morning'|'evening')} className="h-10 rounded-lg border border-border bg-background px-3 text-sm font-normal">
+                                    <option value="all">{t('attendance.reports.allSessions')}</option><option value="morning">{t('attendance.reports.morning')}</option><option value="evening">{t('attendance.reports.evening')}</option><option value="daily">{t('attendance.reports.legacyDaily')}</option>
+                                </select>
+                            </label>
+                            {view === 'students' && <label className="grid gap-1 text-xs font-semibold text-foreground-secondary">{t('attendance.reports.student')}
+                                <select value={reportStudentId} onChange={(event) => setReportStudentId(event.target.value)} className="h-10 rounded-lg border border-border bg-background px-3 text-sm font-normal">
+                                    <option value="">{t('attendance.reports.allStudents')}</option>
+                                    {reportStudents.map((student) => <option key={student.id} value={student.id}>{student.name} · {student.roll_number ?? student.admission_number ?? '—'}</option>)}
+                                </select>
+                            </label>}
+                            <div className="flex flex-wrap items-end gap-2 sm:col-span-2 xl:col-span-2">
+                                <Button type="button" variant="outline" className="h-10 flex-1" onClick={() => exportReport('csv')}>
+                                    <Download className="size-4" aria-hidden="true" /> {t('attendance.reports.excel')}
+                                </Button>
+                                <Button type="button" className="h-10 flex-1 bg-emerald-800 text-white hover:bg-emerald-900" onClick={() => exportReport('pdf')}>
+                                    <Download className="size-4" aria-hidden="true" /> {t('attendance.reports.pdf')}
+                                </Button>
+                            </div>
+                        </div>
+                    </section>
 
                     {/* ── KPI summary cards ───────────────────────────────── */}
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">

@@ -14,6 +14,7 @@ import {
     X,
 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -88,6 +89,7 @@ interface ClassOption {
     students_count: number;
     active_students_count: number;
     academic_session_id: number | null;
+    academic_session_ids: number[];
     session: string;
     subjects: { id: number; name: string }[];
 }
@@ -139,6 +141,8 @@ interface Props extends Record<string, unknown> {
     students: PaginatedStudents;
     classes: ClassOption[];
     academicSessions: AcademicSessionOption[];
+    currentAcademicSessionId: number | null;
+    admissionReady: boolean;
     branches: BranchOption[];
     sections: SectionOption[];
     teachers: TeacherOption[];
@@ -194,6 +198,7 @@ interface StudentFormData {
     guardian_address: string;
     emergency_contact: string;
     guardian_whatsapp: string;
+    can_receive_attendance_alerts: string;
     guardian_cnic: string;
     guardian_occupation: string;
     create_student_account: string;
@@ -235,12 +240,6 @@ const statusBadge: Record<string, string> = {
     dropped: 'bg-danger-soft text-danger-ink',
     withdrawn: 'bg-danger-soft text-danger-ink',
 };
-
-function generateRollNumber(): string {
-    const value = new Uint32Array(1);
-    crypto.getRandomValues(value);
-    return `R-${String(value[0] % 100_000_000).padStart(8, '0')}`;
-}
 
 function formatDigits(value: string, pattern: number[]): string {
     const digits = value.replace(/\D/g, '');
@@ -422,6 +421,7 @@ const emptyForm: StudentFormData = {
     guardian_address: '',
     emergency_contact: '',
     guardian_whatsapp: '',
+    can_receive_attendance_alerts: '0',
     guardian_cnic: '',
     guardian_occupation: '',
     create_student_account: '1',
@@ -696,6 +696,7 @@ function StudentFormFields({
     errors,
     classes,
     academicSessions,
+    currentAcademicSessionId,
     branches,
     sections,
     teachers,
@@ -710,6 +711,7 @@ function StudentFormFields({
     errors: FormErrors;
     classes: ClassOption[];
     academicSessions: AcademicSessionOption[];
+    currentAcademicSessionId: number | null;
     branches: BranchOption[];
     sections: SectionOption[];
     teachers: TeacherOption[];
@@ -727,7 +729,10 @@ function StudentFormFields({
         if (key === 'class_id') {
             const selected = classes.find((item) => String(item.id) === value);
             const eligibleSections = sections.filter((section) => String(section.class_id) === value && (!section.branch_id || String(section.branch_id) === data.branch_id));
-            onChange('academic_session_id', selected?.academic_session_id ? String(selected.academic_session_id) : '');
+            const sessionId = selected?.academic_session_ids.includes(currentAcademicSessionId ?? -1)
+                ? String(currentAcademicSessionId)
+                : selected?.academic_session_id ? String(selected.academic_session_id) : '';
+            onChange('academic_session_id', sessionId);
             onChange('session', selected?.session ?? '');
             onChange('section_id', eligibleSections.length === 1 ? String(eligibleSections[0].id) : '');
         }
@@ -822,6 +827,11 @@ function StudentFormFields({
                     <div><label className="mb-1.5 block text-sm font-medium">{lang === 'ur' ? 'سرپرست کا نام' : 'Guardian name'}</label><Input maxLength={100} {...field('guardian_name')} /></div>
                     <div><label className="mb-1.5 block text-sm font-medium">{lang === 'ur' ? 'سرپرست سے رشتہ' : 'Relationship'}</label><Input maxLength={50} {...field('guardian_relationship')} /></div>
                     <div><label className="mb-1.5 block text-sm font-medium">{lang === 'ur' ? 'سرپرست کا رابطہ' : 'Guardian contact'}</label><Input type="tel" {...field('guardian_phone')} /><InputError message={errors.guardian_phone} className="mt-1" /></div>
+                    <div><label className="mb-1.5 block text-sm font-medium">Guardian WhatsApp</label><Input type="tel" {...field('guardian_whatsapp')} /><InputError message={errors.guardian_whatsapp} className="mt-1" /></div>
+                    <label className="flex items-start gap-2 text-sm sm:col-span-2">
+                        <input type="checkbox" checked={data.can_receive_attendance_alerts === '1'} onChange={(event) => changeField('can_receive_attendance_alerts', event.target.checked ? '1' : '0')} className="mt-0.5 accent-brand" />
+                        <span>Parent agrees to receive attendance alerts by WhatsApp or SMS.</span>
+                    </label>
                     <div><label className="mb-1.5 block text-sm font-medium">{lang === 'ur' ? 'ہنگامی رابطہ' : 'Emergency contact'} *</label><Input required type="tel" {...field('emergency_contact')} /><InputError message={errors.emergency_contact} className="mt-1" /></div>
                     <div><label className="mb-1.5 block text-sm font-medium">{lang === 'ur' ? 'سرپرست کا ای میل' : 'Guardian email'}</label><Input type="email" {...field('guardian_email')} /><InputError message={errors.guardian_email} className="mt-1" /></div>
                     <div><label className="mb-1.5 block text-sm font-medium">{lang === 'ur' ? 'والد کا شناختی کارڈ' : "Father's CNIC"}</label><Input {...field('guardian_cnic')} /><InputError message={errors.guardian_cnic} className="mt-1" /></div>
@@ -840,8 +850,8 @@ function StudentFormFields({
                     <div><label className="mb-1.5 block text-sm font-medium">{copy.requestedClass}</label><select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" {...field('requested_class')}><option value="">— Select —</option>{classes.map((item) => <option key={item.id} value={item.name} disabled={!item.is_active}>{item.name}{item.is_active ? '' : ' (Inactive)'}</option>)}</select><InputError message={errors.requested_class} className="mt-1" /></div>
                     <div><label className="mb-1.5 block text-sm font-medium">{lang === 'ur' ? 'داخلہ کلاس' : 'Class'} *</label><select required className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={data.class_id} onChange={(event) => changeField('class_id', event.target.value)}><option value="">— Select a class —</option>{classes.map((item) => <option key={item.id} value={item.id} disabled={!item.is_active}>{item.name}</option>)}</select><InputError message={errors.class_id} className="mt-1" /></div>
                     <div><label className="mb-1.5 block text-sm font-medium">{lang === 'ur' ? 'برانچ' : 'Branch'}</label><select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" {...field('branch_id')}><option value="">Main / unassigned</option>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select><InputError message={errors.branch_id} className="mt-1" /></div>
-                    <div><label className="mb-1.5 block text-sm font-medium">{lang === 'ur' ? 'سیکشن' : 'Section'}</label><select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" disabled={!data.class_id} {...field('section_id')}><option value="">Select a section</option>{sections.filter((section) => section.class_id.toString() === data.class_id && (!section.branch_id || section.branch_id.toString() === data.branch_id)).map((section) => <option key={section.id} value={section.id}>{section.name}</option>)}</select><InputError message={errors.section_id} className="mt-1" /></div>
-                    <div><label className="mb-1.5 block text-sm font-medium">{lang === 'ur' ? 'تعلیمی سیشن' : 'Academic session'}</label><select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" disabled={Boolean(selectedClass?.academic_session_id)} {...field('academic_session_id')}><option value="">Select session</option>{academicSessions.map((session) => <option key={session.id} value={session.id}>{session.name}{session.is_current ? ' (Current)' : ''}</option>)}</select><InputError message={errors.academic_session_id} className="mt-1" /></div>
+                    <div><label className="mb-1.5 block text-sm font-medium">{lang === 'ur' ? 'سیکشن' : 'Section'}{sections.some((section) => section.class_id.toString() === data.class_id) ? ' *' : ''}</label><select required={sections.some((section) => section.class_id.toString() === data.class_id)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" disabled={!data.class_id} {...field('section_id')}><option value="">Select a section</option>{sections.filter((section) => section.class_id.toString() === data.class_id && (!section.branch_id || section.branch_id.toString() === data.branch_id)).map((section) => <option key={section.id} value={section.id}>{section.name}</option>)}</select><InputError message={errors.section_id} className="mt-1" /></div>
+                    <div><label className="mb-1.5 block text-sm font-medium">{lang === 'ur' ? 'تعلیمی سیشن' : 'Academic session'} *</label><select required {...field('academic_session_id')} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"><option value="">Select session</option>{academicSessions.filter((session) => !selectedClass || selectedClass.academic_session_ids.length === 0 || selectedClass.academic_session_ids.includes(session.id)).map((session) => <option key={session.id} value={session.id}>{session.name}{session.is_current ? ' (Current)' : ''}</option>)}</select><InputError message={errors.academic_session_id} className="mt-1" /></div>
                     <div><label className="mb-1.5 block text-sm font-medium">{lang === 'ur' ? 'مقرر کردہ استاد' : 'Assigned teacher'}</label><select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" disabled={!data.class_id} {...field('assigned_teacher_id')}><option value="">No teacher assigned</option>{teachers.filter((teacher) => teacher.class_ids.includes(Number(data.class_id))).map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.name}</option>)}</select><InputError message={errors.assigned_teacher_id} className="mt-1" /></div>
                     <div><label className="mb-1.5 block text-sm font-medium">{copy.department}</label><select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={data.study_program} onChange={(event) => changeField('study_program', event.target.value)}><option value="">{lang === 'ur' ? 'منتخب کریں' : 'Select program'}</option>{studyPrograms.map((program) => <option key={program} value={program}>{program}</option>)}</select></div>
                     {(data.study_program === otherProgram || (lang === 'ur' && data.study_program.startsWith(otherProgram))) && <div><label className="mb-1.5 block text-sm font-medium">{lang === 'ur' ? 'دیگر شعبہ' : 'Other department'}</label><Input maxLength={100} {...field('department')} /></div>}
@@ -876,6 +886,8 @@ export default function Students({
     students,
     classes,
     academicSessions,
+    currentAcademicSessionId,
+    admissionReady,
     branches,
     sections,
     teachers,
@@ -887,6 +899,7 @@ export default function Students({
     const { url } = usePage();
     const admissionMode = new URL(url, typeof window === 'undefined' ? 'http://localhost' : window.location.origin).pathname === '/admin/admission';
     const { locale } = useAppLocale();
+    const { t } = useTranslation();
     const admissionLang: AdmissionLang = locale;
     const { state: sidebarState } = useSidebar();
     const isMobile = useIsMobile();
@@ -1069,7 +1082,7 @@ export default function Students({
         const eligibleSections = sections.filter((section) => String(section.class_id) === classId && (!section.branch_id || String(section.branch_id) === branch));
         const today = new Date();
         const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-        setAddData({ ...emptyForm, admission_date: todayIso, declaration_date: todayIso, create_student_account: admissionMode ? '0' : emptyForm.create_student_account, requested_class: selectedClass?.name ?? '', class_id: classId, branch_id: branch, roll_number: generateRollNumber(), academic_session_id: selectedClass?.academic_session_id ? String(selectedClass.academic_session_id) : '', session: selectedClass?.session ?? '', section_id: eligibleSections.length === 1 ? String(eligibleSections[0].id) : '' });
+        setAddData({ ...emptyForm, admission_date: todayIso, declaration_date: todayIso, create_student_account: admissionMode ? '0' : emptyForm.create_student_account, requested_class: selectedClass?.name ?? '', class_id: classId, branch_id: branch, roll_number: '', academic_session_id: currentAcademicSessionId ? String(currentAcademicSessionId) : '', session: '', section_id: eligibleSections.length === 1 ? String(eligibleSections[0].id) : '' });
         setAddErrors({});
         setShowAdd(true);
     }
@@ -1419,7 +1432,7 @@ export default function Students({
                                     <DialogDescription>{admissionMode ? 'Enter the student and guardian details below. Fields marked with * are required.' : "Enter the student's details and class placement."}</DialogDescription>
                                 </div>
                             </DialogHeader>
-                            <form lang={admissionLang} dir={admissionLang === 'en' ? 'ltr' : 'rtl'} className={admissionMode ? 'flex w-full flex-col gap-5 pb-8' : 'flex min-h-0 flex-1 flex-col overflow-hidden'} onSubmit={submitAdd}>
+                            {!admissionMode || admissionReady ? <form lang={admissionLang} dir={admissionLang === 'en' ? 'ltr' : 'rtl'} className={admissionMode ? 'flex w-full flex-col gap-5 pb-8' : 'flex min-h-0 flex-1 flex-col overflow-hidden'} onSubmit={submitAdd}>
                                 <div className={admissionMode ? 'space-y-5' : 'min-h-0 flex-1 overflow-y-auto overscroll-contain'}>
                                     <div className={admissionMode ? 'space-y-5' : 'space-y-5 px-4 py-4 sm:px-6 sm:py-5'}>
                                         {admissionMode ? (
@@ -1428,6 +1441,7 @@ export default function Students({
                                                 errors={addErrors}
                                                 classes={classes}
                                                 academicSessions={academicSessions}
+                                                currentAcademicSessionId={currentAcademicSessionId}
                                                 branches={branches}
                                                 sections={sections}
                                                 teachers={teachers}
@@ -1499,7 +1513,14 @@ export default function Students({
                                                 : admissionStudent ? 'Save Changes' : 'Save Student'}
                                     </Button>
                                 </DialogFooter>
-                            </form>
+                            </form> : <section className="w-full space-y-4 rounded-xl border border-border bg-card p-6" lang={admissionLang} dir={admissionLang === 'en' ? 'ltr' : 'rtl'}>
+                                <h2 className="text-lg font-semibold">{t('admission.setupRequired')}</h2>
+                                <p className="text-sm text-muted-foreground">{t(currentAcademicSessionId ? 'admission.classSetupRequired' : 'admission.sessionSetupRequired')}</p>
+                                <div className="flex flex-wrap gap-3">
+                                    <Button asChild variant="outline"><Link href="/admin/academic-sessions">{t('admission.setupSessions')}</Link></Button>
+                                    <Button asChild><Link href="/admin/classes">{t('admission.setupClasses')}</Link></Button>
+                                </div>
+                            </section>}
                         </DialogContent>
                     </Dialog>
                 )}
@@ -1898,6 +1919,7 @@ export default function Students({
                                                                             academicSessions={
                                                                                 academicSessions
                                                                             }
+                                                                            currentAcademicSessionId={currentAcademicSessionId}
                                                                             branches={branches}
                                                                             sections={sections}
                                                                             teachers={teachers}

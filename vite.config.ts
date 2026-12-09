@@ -10,7 +10,7 @@ import { defineConfig, lazyPlugins } from 'vite-plus';
 export default defineConfig({
     plugins: lazyPlugins(() => [
         laravel({
-            input: ['resources/css/app.css', 'resources/js/app.tsx'],
+            input: ['resources/css/app.css', 'resources/js/app.tsx', 'resources/js/offline.tsx'],
             refresh: true,
             fonts: [
                 bunny('Instrument Sans', {
@@ -29,6 +29,10 @@ export default defineConfig({
         }),
     ]),
     server: {
+        host: '0.0.0.0',
+        hmr: {
+            host: '192.168.18.68',
+        },
         watch: {
             ignored: [
                 '**/.agents/**',

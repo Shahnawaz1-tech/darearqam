@@ -383,6 +383,15 @@ export default function StudentDashboard(props: Props) {
 
                     <PrayerStrip prayer={props.prayer} t={t} />
 
+                    <section className={panel}>
+                        <SectionTitle>{t.classPlacement}</SectionTitle>
+                        <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+                            <p><span className="text-slate-500">{t.classesNav}: </span><strong>{(props.currentDarja?.name ?? props.student.class) || t.noClass}</strong></p>
+                            <p><span className="text-slate-500">{t.academicSession}: </span><strong>{props.currentDarja?.academicYear ?? props.student.academicYear ?? '—'}</strong></p>
+                            <p><span className="text-slate-500">{t.subjectsTitle}: </span><strong>{props.subjects.length ? props.subjects.map((subject) => subject.name).join(', ') : t.noSubjects}</strong></p>
+                        </div>
+                    </section>
+
                     {props.flash?.student_success && (
                         <p
                             role="status"

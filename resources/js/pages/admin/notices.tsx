@@ -13,6 +13,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import InputError from '@/components/input-error';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -402,28 +403,20 @@ export default function Notices({ notices }: Props) {
                     </Button>
                 </div>
 
-                {/* ── Slide-down create form ───────────────────────────────── */}
-                {showCreateForm && (
-                    <div className="mb-6 overflow-hidden rounded-xl border border-brand/20 bg-brand/5 p-5">
-                        <div className="mb-4 flex items-center justify-between">
-                            <h2 className="font-semibold text-brand-ink">New Notice</h2>
-                            <button
-                                type="button"
-                                onClick={() => setShowCreateForm(false)}
-                                aria-label="Close form"
-                                className="rounded-lg p-1 text-muted-foreground hover:bg-subtle-strong"
-                            >
-                                <X className="size-4" />
-                            </button>
-                        </div>
+                <Dialog open={showCreateForm} onOpenChange={setShowCreateForm}>
+                    <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto rounded-2xl border-border bg-card sm:max-w-2xl">
+                        <DialogHeader>
+                            <DialogTitle>New Notice</DialogTitle>
+                            <DialogDescription>Create a notice for students and staff.</DialogDescription>
+                        </DialogHeader>
                         <NoticeForm
                             onClose={() => setShowCreateForm(false)}
                             onSubmit={handleCreate}
                             submitLabel="Post Notice"
                             errors={createErrors}
                         />
-                    </div>
-                )}
+                    </DialogContent>
+                </Dialog>
 
                 {/* ── Notices list ─────────────────────────────────────────── */}
                 {notices.length === 0 ? (

@@ -57,7 +57,7 @@ test('admin attendance index returns the selected day rosters and their attendan
 
     $this->actingAs($admin)
         ->withSession(['current_tenant_id' => $tenant->id])
-        ->get(route('admin.attendance.index', ['date' => $date]))
+        ->get(route('admin.attendance.index', ['date' => $date, 'session' => 'daily']))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/attendance')
@@ -71,6 +71,61 @@ test('admin attendance index returns the selected day rosters and their attendan
             ->where('studentSummary.late', 1)
             ->where('staffSummary.present', 1)
         );
+});
+
+test('attendance exports support an individual student and printable pdf report', function () {
+    $admin = User::factory()->create();
+    $tenant = Tenant::create(['name' => 'Attendance Reports Madrasa']);
+    $tenant->users()->attach($admin->id, ['role' => Tenant::ROLE_OWNER]);
+    initializeAttendanceTenant($tenant);
+    $class = createAttendanceClass('Report Class');
+    $student = Student::create([
+        'class_id' => $class->id,
+        'name' => 'Selected Report Student',
+        'roll_number' => 'RP-01',
+        'status' => 'active',
+    ]);
+    $otherStudent = Student::create([
+        'class_id' => $class->id,
+        'name' => 'Other Report Student',
+        'roll_number' => 'RP-02',
+        'status' => 'active',
+    ]);
+    Attendance::create([
+        'student_id' => $student->id,
+        'class_id' => $class->id,
+        'date' => '2026-03-10',
+        'session' => 'morning',
+        'status' => 'present',
+    ]);
+    Attendance::create([
+        'student_id' => $otherStudent->id,
+        'class_id' => $class->id,
+        'date' => '2026-03-10',
+        'session' => 'morning',
+        'status' => 'absent',
+    ]);
+
+    $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id]);
+    $csv = $this->get(route('admin.attendance.export', [
+        'date_from' => '2026-03-10',
+        'date_to' => '2026-03-10',
+        'session' => 'all',
+        'student_id' => $student->id,
+        'format' => 'csv',
+    ]))->assertOk()->streamedContent();
+
+    expect($csv)->toContain('Selected Report Student')->not->toContain('Other Report Student');
+
+    $this->get(route('admin.attendance.export', [
+        'date_from' => '2026-03-10',
+        'date_to' => '2026-03-10',
+        'session' => 'all',
+        'student_id' => $student->id,
+        'format' => 'pdf',
+    ]))->assertOk()
+        ->assertSee('Selected Report Student')
+        ->assertSee('Save as PDF');
 });
 
 test('admin can save class-wise student attendance and leave unmarked students untouched', function () {
@@ -102,6 +157,7 @@ test('admin can save class-wise student attendance and leave unmarked students u
         ->withSession(['current_tenant_id' => $tenant->id])
         ->post(route('admin.attendance.store'), [
             'date' => '2026-03-10',
+            'session' => 'daily',
             'attendance' => [
                 ['student_id' => $firstStudent->id, 'class_id' => $firstClass->id, 'status' => 'absent'],
                 ['student_id' => $secondStudent->id, 'class_id' => $secondClass->id, 'status' => null],
@@ -198,6 +254,7 @@ test('admin can mark staff and members but not owner or admin accounts', functio
         ->withSession(['current_tenant_id' => $tenant->id])
         ->post(route('admin.attendance.staff.store'), [
             'date' => '2026-03-10',
+            'session' => 'daily',
             'attendance' => [
                 ['user_id' => $teacher->id, 'status' => 'present'],
                 ['user_id' => $member->id, 'status' => 'late'],
@@ -215,6 +272,7 @@ test('admin can mark staff and members but not owner or admin accounts', functio
 
     $this->post(route('admin.attendance.staff.store'), [
         'date' => '2026-03-10',
+        'session' => 'daily',
         'attendance' => [
             ['user_id' => $teacher->id, 'status' => 'absent'],
         ],
@@ -222,6 +280,7 @@ test('admin can mark staff and members but not owner or admin accounts', functio
 
     $this->post(route('admin.attendance.staff.store'), [
         'date' => '2026-03-10',
+        'session' => 'daily',
         'attendance' => [
             ['user_id' => $teacher->id, 'status' => 'absent'],
             ['user_id' => $otherAdmin->id, 'status' => 'present'],
@@ -241,6 +300,22 @@ test('admin can mark staff and members but not owner or admin accounts', functio
         'user_id' => $otherAdmin->id,
         'date' => '2026-03-10',
     ]);
+
+    foreach ([['morning', 'present'], ['evening', 'late']] as [$session, $status]) {
+        $this->post(route('admin.attendance.staff.store'), [
+            'date' => '2026-03-10',
+            'session' => $session,
+            'attendance' => [['user_id' => $teacher->id, 'status' => $status]],
+        ])->assertRedirect();
+        $this->assertDatabaseHas('staff_attendances', [
+            'tenant_id' => $tenant->id,
+            'user_id' => $teacher->id,
+            'date' => '2026-03-10',
+            'session' => $session,
+            'status' => $status,
+        ]);
+    }
+    expect(StaffAttendance::where('tenant_id', $tenant->id)->where('user_id', $teacher->id)->whereDate('date', '2026-03-10')->count())->toBe(3);
 });
 
 test('staff cannot use administrator attendance actions', function () {

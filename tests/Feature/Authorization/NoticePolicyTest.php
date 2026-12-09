@@ -3,6 +3,8 @@
 use App\Models\Notice;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Tenancy\TenantContext;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
 
 beforeEach(function () {
@@ -18,6 +20,8 @@ beforeEach(function () {
     $this->staff = User::factory()->create();
     $this->tenant1->users()->attach($this->staff->id, ['role' => Tenant::ROLE_STAFF]);
 
+    $tenantContext = app(TenantContext::class);
+    $tenantContext->initialize(new Collection([$this->tenant1]), $this->tenant1);
     $this->notice = Notice::create([
         'tenant_id' => $this->tenant1->id,
         'title' => 'Important Notice',
@@ -27,6 +31,7 @@ beforeEach(function () {
         'created_by' => $this->branchAdmin->id,
     ]);
 
+    $tenantContext->initialize(new Collection([$this->tenant2]), $this->tenant2);
     $this->otherTenantNotice = Notice::create([
         'tenant_id' => $this->tenant2->id,
         'title' => 'Other Notice',
@@ -37,6 +42,7 @@ beforeEach(function () {
     ]);
 
     session(['current_tenant_id' => $this->tenant1->id]);
+    $tenantContext->initialize(new Collection([$this->tenant1]), $this->tenant1);
 });
 
 test('NoticePolicy: viewAny allows all tenant members', function () {

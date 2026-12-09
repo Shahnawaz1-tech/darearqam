@@ -20,6 +20,7 @@ class StaffAttendance extends Model
         'tenant_id',
         'user_id',
         'date',
+        'session',
         'status',
         'note',
         'check_in',

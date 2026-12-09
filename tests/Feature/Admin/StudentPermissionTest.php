@@ -1,9 +1,9 @@
 <?php
 
-use App\Models\Student;
-use App\Models\StudentGuardian;
 use App\Models\Branch;
 use App\Models\Madrasa;
+use App\Models\Student;
+use App\Models\StudentGuardian;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Tenancy\TenantContext;
@@ -79,7 +79,7 @@ test('accountants can read students but cannot open write-only admin routes', fu
     $tenant = Tenant::create(['name' => 'Accountant Read Tenant']);
     $tenant->users()->attach($accountant->id, ['role' => Tenant::ROLE_ACCOUNTANT]);
     $madrasa = Madrasa::factory()->create();
-    $branch = Branch::create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Accountant Branch', 'is_active' => true]);
+    $branch = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Accountant Branch', 'is_active' => true]);
     $accountant->forceFill(['branch_id' => $branch->id])->save();
     app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
     $student = Student::create([
@@ -129,8 +129,8 @@ test('branch admins can read and manage only students in their assigned branch',
     $tenant = Tenant::create(['name' => 'Branch Restricted Admin']);
     $tenant->users()->attach($branchAdmin->id, ['role' => Tenant::ROLE_BRANCH_ADMIN]);
     $madrasa = Madrasa::factory()->create();
-    $branchA = Branch::create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Branch A', 'is_active' => true]);
-    $branchB = Branch::create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Branch B', 'is_active' => true]);
+    $branchA = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Branch A', 'is_active' => true]);
+    $branchB = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Branch B', 'is_active' => true]);
     $branchAdmin->forceFill(['branch_id' => $branchA->id])->save();
     app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
     $branchAStudent = Student::create([

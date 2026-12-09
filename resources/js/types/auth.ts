@@ -26,7 +26,8 @@ export type Permission =
     | 'notifications.view'
     | 'staff.dashboard'
     | 'student.portal'
-    | 'parent.dashboard';
+    | 'parent.dashboard'
+    | 'offline.prepare';
 
 export type Auth = {
     user: User;

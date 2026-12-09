@@ -5,9 +5,9 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
@@ -42,6 +42,7 @@ class Student extends Model
         'admission_approved',
         'has_two_photos', 'has_b_form_copy', 'has_father_cnic_copy', 'has_previous_certificate',
         'parent_declaration_accepted', 'parent_signature_name', 'declaration_date', 'admission_approved_by', 'madrasa_stamp_present',
+        'completed_para_count', 'hifz_completion_date', 'dastarbandi_date',
         'assigned_teacher_id', 'branch_id', 'section_id', 'academic_session_id', 'created_by', 'updated_by',
     ];
 
@@ -58,6 +59,8 @@ class Student extends Model
         'declaration_date' => 'date',
         'date_of_leaving' => 'date',
         'monthly_fee' => 'decimal:2',
+        'hifz_completion_date' => 'date',
+        'dastarbandi_date' => 'date',
     ];
 
     public function tenant(): BelongsTo
@@ -144,6 +147,7 @@ class Student extends Model
         return $this->hasMany(StudentActivityLog::class);
     }
 
+    /** @return HasOne<StudentHifzEnrollment, $this> */
     public function hifzEnrollment(): HasOne
     {
         return $this->hasOne(StudentHifzEnrollment::class);

@@ -1,15 +1,19 @@
 import { Head, usePage, usePoll } from '@inertiajs/react';
 import { Bell, BookOpen, CalendarDays, CheckSquare, ClipboardCheck, FileText, GraduationCap, Library, Mail, Search, Users } from 'lucide-react';
 import { useTeacherShell } from '@/layouts/teacher-layout';
-import { AnnouncementList, AttendanceTracker, HomeworkStatus, KpiCard, panel, ParentComms, PerformanceChart, SectionTitle, TopStudents, UpcomingClasses } from '@/components/teacher/dashboard-widgets';
+import { AnnouncementList, AttendanceTracker, HomeworkStatus, KpiCard, panel, ParentComms, PerformanceChart, SectionTitle, TopStudents, WeeklyTimetable } from '@/components/teacher/dashboard-widgets';
 
 type Props = {
     kpis: { totalStudents:number; studentsTrend:number; classesToday:number; nextClass:string|null; nextClassTime:string|null; pendingHomework:number; attendanceToday:number|null };
     performance: { exams:{id:number;title:string}[]; bySubject:{name:string;value:number}[]; byClass:{name:string;value:number}[]; top:number|null; low:number|null };
     announcements:{id:number;title:string;detail:string;date:string|null;isNew:boolean}[];
     upcoming:{id:number;subject:string;className:string;startsAt:string;endsAt:string;room:string;isPast:boolean;isCurrent:boolean}[];
+    weeklyTimetable:{id:number;weekday:number;subject:string;className:string;startsAt:string;endsAt:string;room:string;topic:string;liveUrl:string|null;isPast:boolean;isCurrent:boolean}[];
+    currentWeekday:number;
     homeworkStatus:{id:number;title:string;className:string;status:string;submitted:number;total:number}[];
     attendanceWeek:{classes:{id:number;name:string;studentCount:number}[];rows:{day:string;total:number;present:number;absent:number;late:number;percent:number}[]};
+    attendanceRoster:{id:number;name:string;rollNumber:string|null;classId:number;sectionId:number|null;morningStatus:string|null;eveningStatus:string|null}[];
+    attendanceDate:string;
     topStudents:{id:number;name:string;percent:number}[];
     parentMessages:{id:number;guardian:string;channel:string;subject:string;body:string;date:string|null}[];
     notifications:{id:string;type:string;title:string;detail:string;date:string|null}[];
@@ -23,11 +27,10 @@ type Props = {
 export default function TeacherDashboard(props: Props) {
     const { t, search, setSearch } = useTeacherShell();
     const { auth } = usePage<{ auth: { user: { name: string } | null } }>().props;
-    usePoll(30000, { only: ['kpis', 'performance', 'announcements', 'upcoming', 'homeworkStatus', 'attendanceWeek', 'topStudents', 'parentMessages', 'notifications', 'hifzPending', 'leavePending', 'studentRemarks', 'atRisk', 'resources'] }, { background: 'pause' });
+    usePoll(30000, { only: ['kpis', 'performance', 'announcements', 'upcoming', 'weeklyTimetable', 'currentWeekday', 'homeworkStatus', 'attendanceWeek', 'topStudents', 'parentMessages', 'notifications', 'hifzPending', 'leavePending', 'studentRemarks', 'atRisk', 'resources'] }, { background: 'pause' });
     const query = search.trim().toLocaleLowerCase();
     const matches = (values: (string | null | undefined)[]) => !query || values.some((value) => value?.toLocaleLowerCase().includes(query));
     const announcements = props.announcements.filter((item) => matches([item.title, item.detail]));
-    const upcoming = props.upcoming.filter((item) => matches([item.subject, item.className, item.room]));
     const homeworkStatus = props.homeworkStatus.filter((item) => matches([item.title, item.className, item.status]));
     const parentMessages = props.parentMessages.filter((item) => matches([item.guardian, item.subject, item.body]));
     const studentRemarks = props.studentRemarks.filter((item) => matches([item.studentName, item.category, item.body]));
@@ -48,6 +51,8 @@ export default function TeacherDashboard(props: Props) {
                         </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
+                        <a href="/staff/id-card" className="inline-flex h-9 items-center rounded-full border border-white/30 bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/20">My staff ID</a>
+                        <a href="/attendance/scan" className="inline-flex h-9 items-center rounded-full border border-white/30 bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/20">QR scanner</a>
                         <span className="me-1 inline-flex h-9 items-center gap-2 rounded-full border border-white/25 bg-white/15 px-3 text-xs font-semibold">
                             <span className="size-2 rounded-full bg-emerald-300" />{t.live}
                         </span>
@@ -84,10 +89,10 @@ export default function TeacherDashboard(props: Props) {
                     <section id="announcements" className={panel}><SectionTitle>{t.announcements}</SectionTitle><AnnouncementList items={announcements} t={t}/></section>
                 </div>
                 <div className="grid gap-4 md:grid-cols-2">
-                    <section id="timetable" className={panel}><SectionTitle>{t.upcomingClasses}</SectionTitle><UpcomingClasses items={upcoming} t={t}/></section>
+                    <section id="timetable" className={panel}><SectionTitle>{t.weeklyTimetable}</SectionTitle><WeeklyTimetable items={props.weeklyTimetable.filter((item) => matches([item.subject, item.className, item.room, item.topic]))} currentWeekday={props.currentWeekday} t={t}/></section>
                     <section id="homework" className={panel}><SectionTitle>{t.homeworkStatus}</SectionTitle><HomeworkStatus items={homeworkStatus} t={t}/></section>
                 </div>
-                <section id="attendance" className={panel}><SectionTitle>{t.attendanceTracker}</SectionTitle><AttendanceTracker classes={props.attendanceWeek.classes} rows={props.attendanceWeek.rows} t={t}/></section>
+                    <section id="attendance" className={panel}><SectionTitle>{t.attendanceTracker}</SectionTitle><AttendanceTracker classes={props.attendanceWeek.classes} rows={props.attendanceWeek.rows} roster={props.attendanceRoster} date={props.attendanceDate} t={t}/></section>
                 <section id="resources" className={panel}><SectionTitle>{t.resources}</SectionTitle><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{[[Library,t.teachingMaterials],[GraduationCap,t.library],[FileText,t.sharedFiles],[Bell,t.onlineTools]].map(([Icon,label]) => <div key={label as string} className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-lg border border-transparent text-center hover:bg-[var(--page)]"><span className="flex size-10 items-center justify-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]"><Icon className="size-5"/></span><span className="text-xs font-medium">{label as string}</span></div>)}</div></section>
                 <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                     <section className={panel}><SectionTitle>{t.topStudents}</SectionTitle><TopStudents items={props.topStudents}/></section>

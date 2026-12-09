@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\Branch;
+use App\Models\Madrasa;
 use App\Models\Student;
 use App\Models\StudentDocument;
 use App\Models\Tenant;
@@ -80,15 +82,15 @@ test('a branch admin cannot download another branches student document', functio
     $admin = User::factory()->create();
     $tenant = Tenant::create(['name' => 'Branch Document Tenant']);
     $tenant->users()->attach($admin->id, ['role' => Tenant::ROLE_BRANCH_ADMIN]);
-    $madrasa = \App\Models\Madrasa::factory()->create();
-    $branchA = \App\Models\Branch::create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Documents A', 'is_active' => true]);
-    $branchB = \App\Models\Branch::create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Documents B', 'is_active' => true]);
+    $madrasa = Madrasa::factory()->create();
+    $branchA = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Documents A', 'is_active' => true]);
+    $branchB = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Documents B', 'is_active' => true]);
     $admin->forceFill(['branch_id' => $branchA->id])->save();
     app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
     $student = Student::create(['name' => 'Other Branch Document Student', 'gender' => 'female', 'status' => 'active', 'branch_id' => $branchB->id]);
     $path = "tenants/{$tenant->id}/students/{$student->id}/documents/secret.pdf";
     Storage::disk('private')->put($path, 'private');
-    $document = \App\Models\StudentDocument::create([
+    $document = StudentDocument::create([
         'student_id' => $student->id,
         'type' => 'other',
         'title' => 'Secret record',
@@ -109,7 +111,7 @@ test('missing private student documents return a safe 404 response', function ()
     $tenant->users()->attach($admin->id, ['role' => Tenant::ROLE_OWNER]);
     app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
     $student = Student::create(['name' => 'Missing File Student', 'gender' => 'male', 'status' => 'active']);
-    $document = \App\Models\StudentDocument::create([
+    $document = StudentDocument::create([
         'student_id' => $student->id,
         'type' => 'other',
         'title' => 'Missing file',
@@ -135,7 +137,7 @@ test('cross tenant student profile returns not found', function () {
         'gender' => 'female',
         'status' => 'active',
     ]);
-    $foreignDocument = \App\Models\StudentDocument::create([
+    $foreignDocument = StudentDocument::create([
         'student_id' => $foreignStudent->id,
         'type' => 'other',
         'title' => 'Foreign document',

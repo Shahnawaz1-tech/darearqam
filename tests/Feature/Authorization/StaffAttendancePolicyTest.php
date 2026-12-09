@@ -1,22 +1,27 @@
 <?php
 
+use App\Models\Branch;
 use App\Models\StaffAttendance;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Tenancy\TenantContext;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
 
 beforeEach(function () {
     $this->tenant1 = Tenant::create(['name' => 'Madrasa One']);
+    $this->branch = Branch::factory()->create(['tenant_id' => $this->tenant1->id]);
 
     $this->madrasaAdmin = User::factory()->create();
     $this->tenant1->users()->attach($this->madrasaAdmin->id, ['role' => Tenant::ROLE_OWNER]);
 
-    $this->branchAdmin = User::factory()->create(['branch_id' => 1]);
-    $this->tenant1->users()->attach($this->branchAdmin->id, ['role' => Tenant::ROLE_ADMIN]);
+    $this->branchAdmin = User::factory()->create(['branch_id' => $this->branch->id]);
+    $this->tenant1->users()->attach($this->branchAdmin->id, ['role' => Tenant::ROLE_BRANCH_ADMIN]);
 
-    $this->staff = User::factory()->create(['branch_id' => 1]);
+    $this->staff = User::factory()->create(['branch_id' => $this->branch->id]);
     $this->tenant1->users()->attach($this->staff->id, ['role' => Tenant::ROLE_STAFF]);
 
+    app(TenantContext::class)->initialize(new Collection([$this->tenant1]), $this->tenant1);
     $this->staffAttendance = StaffAttendance::create([
         'tenant_id' => $this->tenant1->id,
         'user_id' => $this->staff->id,

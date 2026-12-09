@@ -3,7 +3,7 @@
 namespace App\Policies;
 
 use App\Models\Student;
-use App\Models\StudentGuardian;
+use App\Models\Tenant;
 use App\Models\User;
 use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
@@ -108,23 +108,31 @@ class StudentPolicy
 
     public function manageHifz(User $user, Student $student): bool
     {
-        return $user->isMadrasaAdmin()
-            || ($user->isBranchAdmin() && app(StudentAccess::class)->canView($user, $student))
-            || ((int) $student->hifzEnrollment?->assigned_hifz_teacher_id === (int) $user->id
-                && app(StudentAccess::class)->canView($user, $student))
-            || ($this->hasStaffTenantRole($user) && app(StudentAccess::class)->canView($user, $student));
+        $tenant = app(TenantContext::class)->current();
+        if ($tenant === null || (int) $student->tenant_id !== (int) $tenant->id) {
+            return false;
+        }
+
+        if ($user->isMadrasaAdmin() || $user->isBranchAdmin()) {
+            return app(StudentAccess::class)->canView($user, $student);
+        }
+
+        return $this->hasStaffTenantRole($user)
+            && ($user->branch_id === null || (int) $user->branch_id === (int) $student->branch_id)
+            && (((int) $student->hifzEnrollment?->assigned_hifz_teacher_id === (int) $user->id)
+                || app(StudentAccess::class)->canView($user, $student));
     }
 
     private function hasStaffTenantRole(User $user): bool
     {
-        $current = app(\App\Tenancy\TenantContext::class)->current();
+        $current = app(TenantContext::class)->current();
 
         return $current !== null
             && $user->tenants()
                 ->whereKey($current->getKey())
                 ->wherePivotIn('role', [
-                    \App\Models\Tenant::ROLE_STAFF,
-                    \App\Models\Tenant::ROLE_MEMBER,
+                    Tenant::ROLE_STAFF,
+                    Tenant::ROLE_MEMBER,
                 ])
                 ->exists();
     }

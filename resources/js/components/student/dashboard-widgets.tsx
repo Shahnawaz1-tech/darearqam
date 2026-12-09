@@ -962,7 +962,7 @@ export function AttendanceGauge({
                     {pct}%
                 </span>
             </div>
-            <div className="mt-4 grid grid-cols-3 gap-2">
+            <div className="mt-4 grid grid-cols-1 gap-2 min-[420px]:grid-cols-3">
                 {[
                     [t.present, present],
                     [t.absent, absent],
@@ -1114,7 +1114,7 @@ export function FeeWidget({
         }).format(amount);
     return (
         <div>
-            <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="grid grid-cols-1 gap-2 text-center min-[420px]:grid-cols-3">
                 <div className="rounded-lg bg-slate-50 p-2">
                     <p className="text-[10px] text-slate-500">{t.amount}</p>
                     <p className="text-sm font-bold" dir="ltr">

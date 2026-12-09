@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+import { router } from '@inertiajs/react';
 import { Bell, BookOpen, CalendarDays, CheckSquare, ClipboardCheck, FileText, GraduationCap, Library, Mail, MessageCircle, Users } from 'lucide-react';
 import type { TeacherCopy } from './copy';
 
@@ -41,17 +43,34 @@ export function AnnouncementList({ items, t }: { items: {id:number; title:string
     </li>)}</ul>;
 }
 
-export function UpcomingClasses({ items, t }: { items: {id:number;subject:string;className:string;startsAt:string;endsAt:string;room:string;isPast:boolean;isCurrent:boolean}[]; t: TeacherCopy }) {
-    if (!items.length) return <p className="py-8 text-center text-sm text-slate-500">{t.noClasses}</p>;
-    return <ul className="divide-y divide-slate-100">{items.map((item) => {
-        const time = new Intl.DateTimeFormat('en-PK', { hour: 'numeric', minute: '2-digit' }).format(new Date(item.startsAt));
-        return <li key={item.id} className={`flex flex-wrap items-center gap-3 py-3 ${item.isCurrent ? 'rounded-lg bg-emerald-50 px-3' : item.isPast ? 'opacity-50' : ''}`}>
-            <span className="flex size-9 items-center justify-center rounded-lg bg-[var(--brand-soft)] text-[var(--brand)]"><BookOpen className="size-4" /></span>
-            <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{item.subject || item.className}</p><p className="text-[11px] text-slate-500" dir="ltr">{time} · {item.room || '—'} · {item.className}</p></div>
-            <button type="button" className="rounded-md bg-[var(--brand)] px-2.5 py-1.5 text-[10px] font-semibold text-white">{t.startClass}</button>
-            <button type="button" className="rounded-md border px-2.5 py-1.5 text-[10px]">{t.viewDetails}</button>
-        </li>;
-    })}</ul>;
+export function WeeklyTimetable({ items, currentWeekday, t }: { items: {id:number;weekday:number;subject:string;className:string;startsAt:string;endsAt:string;room:string;topic:string;liveUrl:string|null;isPast:boolean;isCurrent:boolean}[]; currentWeekday:number; t: TeacherCopy }) {
+    const [selectedDay, setSelectedDay] = useState(currentWeekday);
+    useEffect(() => setSelectedDay(currentWeekday), [currentWeekday]);
+    const dayItems = items.filter((item) => item.weekday === selectedDay);
+    return <div>
+        <div className="mb-4 grid grid-cols-4 gap-2 sm:grid-cols-7" role="group" aria-label={t.selectDay}>
+            {t.weekdays.split('|').map((day, weekday) => {
+                const count = items.filter((item) => item.weekday === weekday).length;
+                const selected = selectedDay === weekday;
+                return <button key={day} type="button" aria-pressed={selected} onClick={() => setSelectedDay(weekday)} className={`rounded-lg border px-2 py-2 text-xs font-semibold transition-colors ${selected ? 'border-[var(--brand)] bg-[var(--brand)] text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-[var(--brand)]'}`}>
+                    <span className="block">{day}</span><span className={`mt-1 block text-[10px] ${selected ? 'text-white/80' : 'text-slate-400'}`}>{count} {t.classesCount}</span>
+                </button>;
+            })}
+        </div>
+        {!dayItems.length ? <p className="rounded-xl border border-dashed border-slate-200 py-8 text-center text-sm text-slate-500">{selectedDay === currentWeekday ? t.noClasses : t.noClassesThisDay}</p> :
+            <ul className="divide-y divide-slate-100">{dayItems.map((item) => <li key={item.id} className={`flex flex-wrap items-center gap-3 py-3 ${item.isCurrent ? 'rounded-lg bg-emerald-50 px-3' : item.isPast ? 'opacity-60' : ''}`}>
+                <span className="flex size-9 items-center justify-center rounded-lg bg-[var(--brand-soft)] text-[var(--brand)]"><BookOpen className="size-4" /></span>
+                <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{item.subject || item.className}</p><p className="text-[11px] text-slate-500" dir="ltr">{item.startsAt.slice(0, 5)}–{item.endsAt.slice(0, 5)} · {item.room || t.roomNotSet} · {item.className}</p>
+                    {item.topic && <p className="mt-1 text-xs text-slate-600">{t.topic}: {item.topic}</p>}
+                </div>
+                {item.isCurrent && <span className="rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-semibold text-emerald-700">{t.inProgress}</span>}
+                {item.liveUrl ? <a href={item.liveUrl} target="_blank" rel="noopener noreferrer" className="rounded-md bg-[var(--brand)] px-2.5 py-1.5 text-center text-[10px] font-semibold text-white">{t.joinClass}</a> : <span className="text-[10px] text-slate-400">{t.noOnlineLink}</span>}
+                <details className="basis-full rounded-lg bg-slate-50 px-3 py-2 text-xs sm:basis-auto">
+                    <summary className="cursor-pointer font-medium text-slate-600">{t.viewDetails}</summary>
+                    <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-slate-500"><dt>{t.day}</dt><dd>{t.weekdays.split('|')[item.weekday]}</dd><dt>{t.time}</dt><dd dir="ltr">{item.startsAt.slice(0, 5)}–{item.endsAt.slice(0, 5)}</dd><dt>{t.room}</dt><dd>{item.room || t.roomNotSet}</dd><dt>{t.topic}</dt><dd>{item.topic || t.empty}</dd></dl>
+                </details>
+            </li>)}</ul>}
+    </div>;
 }
 
 export function HomeworkStatus({ items, t }: { items: {id:number;title:string;className:string;status:string;submitted:number;total:number}[]; t: TeacherCopy }) {
@@ -64,10 +83,55 @@ export function HomeworkStatus({ items, t }: { items: {id:number;title:string;cl
     </li>)}</ul>;
 }
 
-export function AttendanceTracker({ classes, rows, t }: { classes: {id:number;name:string}[]; rows: {day:string;total:number;present:number;absent:number;late:number;percent:number}[]; t: TeacherCopy }) {
-    return <div>
-        <div className="mb-3 flex flex-wrap gap-2"><select className="rounded-lg border px-3 py-2 text-xs"><option>{classes[0]?.name ?? t.attendance}</option>{classes.slice(1).map((item) => <option key={item.id}>{item.name}</option>)}</select><select className="rounded-lg border px-3 py-2 text-xs"><option>{t.thisWeek}</option><option>{t.lastWeek}</option></select></div>
-        <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left text-xs"><thead><tr className="bg-[var(--brand)] text-white"><th className="px-3 py-2">{t.day}</th><th className="px-3 py-2">{t.total}</th><th className="px-3 py-2">{t.present}</th><th className="px-3 py-2">{t.absent}</th><th className="px-3 py-2">{t.late}</th><th className="px-3 py-2">{t.percentage}</th><th className="px-3 py-2"></th></tr></thead><tbody>{rows.length ? rows.map((row) => <tr key={row.day} className="border-b border-slate-100"><td className="px-3 py-2">{new Date(row.day).toLocaleDateString('en-PK', { weekday:'long' })}</td><td className="px-3 py-2" dir="ltr">{row.total}</td><td className="px-3 py-2 text-emerald-700" dir="ltr">{row.present}</td><td className="px-3 py-2 text-rose-700" dir="ltr">{row.absent}</td><td className="px-3 py-2 text-amber-700" dir="ltr">{row.late}</td><td className="px-3 py-2"><span className={`rounded-full px-2 py-1 ${row.percent>=92?'bg-emerald-100 text-emerald-700':row.percent>=85?'bg-amber-100 text-amber-700':'bg-rose-100 text-rose-700'}`} dir="ltr">{row.percent}%</span></td><td className="px-3 py-2"><button type="button" className="rounded-md border border-[var(--brand)] px-3 py-1 text-[var(--brand)]">{row.total ? t.review : t.mark}</button></td></tr>) : <tr><td colSpan={7} className="py-8 text-center text-slate-500">{t.empty}</td></tr>}</tbody></table></div>
+export function AttendanceTracker({ classes, rows, roster, date, t }: { classes: {id:number;name:string}[]; rows: {day:string;total:number;present:number;absent:number;late:number;percent:number}[]; roster:{id:number;name:string;rollNumber:string|null;classId:number;sectionId:number|null;morningStatus:string|null;eveningStatus:string|null}[]; date:string; t: TeacherCopy }) {
+    const [selectedClassId, setSelectedClassId] = useState(classes[0]?.id ?? 0);
+    const [session, setSession] = useState<'morning'|'evening'>('morning');
+    const [statuses, setStatuses] = useState<Record<number, string>>({});
+    const [saving, setSaving] = useState(false);
+    const [message, setMessage] = useState('');
+    const classRoster = roster.filter((student) => student.classId === selectedClassId);
+
+    useEffect(() => {
+        setStatuses(Object.fromEntries(classRoster.map((student) => [student.id, (session === 'morning' ? student.morningStatus : student.eveningStatus) ?? ''])));
+        setMessage('');
+    }, [selectedClassId, session, roster]);
+
+    function saveAttendance() {
+        setSaving(true);
+        setMessage('');
+        router.post('/teacher/attendance', {
+            class_id: selectedClassId,
+            date,
+            session,
+            entries: classRoster.map((student) => ({ student_id: student.id, status: statuses[student.id] })),
+        }, {
+            preserveScroll: true,
+            onSuccess: () => setMessage(t.attendanceSaved),
+            onError: () => setMessage(t.attendanceSaveFailed),
+            onFinish: () => setSaving(false),
+        });
+    }
+
+    return <div className="space-y-5">
+        <div className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <label className="grid min-w-48 flex-1 gap-1 text-xs font-semibold text-slate-600">{t.selectClass}
+                <select value={selectedClassId || ''} onChange={(event) => setSelectedClassId(Number(event.target.value))} disabled={!classes.length} className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm">
+                    {classes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                </select>
+            </label>
+            <label className="grid min-w-36 gap-1 text-xs font-semibold text-slate-600">{t.selectSession}
+                <select value={session} onChange={(event) => setSession(event.target.value as 'morning'|'evening')} className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm">
+                    <option value="morning">{t.morning}</option><option value="evening">{t.evening}</option>
+                </select>
+            </label>
+            <p className="h-10 content-center text-xs text-slate-500">{date}</p>
+            <button type="button" disabled={!classRoster.length} onClick={() => setStatuses(Object.fromEntries(classRoster.map((student) => [student.id, 'present'])))} className="h-10 rounded-lg border border-emerald-200 bg-white px-3 text-xs font-semibold text-emerald-700 disabled:opacity-50">{t.markAllPresent}</button>
+            <button type="button" disabled={saving || !classRoster.length || classRoster.some((student) => !statuses[student.id])} onClick={saveAttendance} className="h-10 rounded-lg bg-[var(--brand)] px-4 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{saving ? t.saving : t.saveAttendance}</button>
+        </div>
+        {message && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">{message}</p>}
+        {!classes.length ? <p className="py-8 text-center text-sm text-slate-500">{t.noAssignedClasses}</p> : !classRoster.length ? <p className="py-8 text-center text-sm text-slate-500">{t.noStudentsToMark}</p> :
+            <div className="overflow-x-auto rounded-xl border border-slate-200"><table className="w-full min-w-[640px] text-left text-xs"><thead><tr className="bg-[var(--brand)] text-white"><th className="px-3 py-2">{t.studentName}</th><th className="px-3 py-2">{t.rollNumber}</th><th className="px-3 py-2">{t.attendanceStatus}</th></tr></thead><tbody>{classRoster.map((student) => <tr key={student.id} className="border-b border-slate-100 last:border-0"><td className="px-3 py-2 font-medium">{student.name}</td><td className="px-3 py-2" dir="ltr">{student.rollNumber ?? '—'}</td><td className="px-3 py-2"><select aria-label={`${t.attendanceStatus}: ${student.name}`} value={statuses[student.id] ?? ''} onChange={(event) => setStatuses((current) => ({...current, [student.id]:event.target.value}))} className="h-9 w-full max-w-48 rounded-md border border-slate-200 bg-white px-2"><option value="">{t.chooseStatus}</option><option value="present">{t.present}</option><option value="absent">{t.absent}</option><option value="late">{t.late}</option><option value="half_day">{t.halfDay}</option><option value="leave">{t.leave}</option><option value="excused">{t.excused}</option></select></td></tr>)}</tbody></table></div>}
+        <div><h3 className="mb-2 text-sm font-semibold text-slate-700">{t.thisWeek}</h3><div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-xs"><thead><tr className="bg-slate-100 text-slate-700"><th className="px-3 py-2">{t.day}</th><th className="px-3 py-2">{t.total}</th><th className="px-3 py-2">{t.present}</th><th className="px-3 py-2">{t.absent}</th><th className="px-3 py-2">{t.late}</th><th className="px-3 py-2">{t.percentage}</th></tr></thead><tbody>{rows.length ? rows.map((row) => <tr key={row.day} className="border-b border-slate-100"><td className="px-3 py-2">{new Date(`${row.day}T00:00:00`).toLocaleDateString('en-PK', { weekday:'long' })}</td><td className="px-3 py-2" dir="ltr">{row.total}</td><td className="px-3 py-2 text-emerald-700" dir="ltr">{row.present}</td><td className="px-3 py-2 text-rose-700" dir="ltr">{row.absent}</td><td className="px-3 py-2 text-amber-700" dir="ltr">{row.late}</td><td className="px-3 py-2" dir="ltr">{row.percent}%</td></tr>) : <tr><td colSpan={6} className="py-8 text-center text-slate-500">{t.empty}</td></tr>}</tbody></table></div></div>
     </div>;
 }
 
