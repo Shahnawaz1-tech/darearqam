@@ -282,7 +282,7 @@ function Hero({ t }: { t: Copy }) {
                         className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${k === i ? 'opacity-100' : 'opacity-0'}`} />
                 ))}
             </div>
-            <div className="absolute inset-0 bg-gradient-to-b from-[var(--color-plum-900)]/80 via-[var(--color-plum-900)]/60 to-[var(--color-plum-900)]/90" aria-hidden="true" />
+            <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(12,43,32,.88)_0%,rgba(16,55,41,.68)_48%,rgba(16,55,41,.26)_100%),linear-gradient(0deg,rgba(13,39,31,.72),transparent_55%)]" aria-hidden="true" />
             <div className="absolute bottom-24 left-1/2 z-20 flex -translate-x-1/2 items-center gap-3" dir="ltr">
                 <button type="button" onClick={() => go(i - 1)} aria-label={t.prev} className="flex size-9 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur hover:bg-white/30">‹</button>
                 {HERO.map((s, k) => (
@@ -443,7 +443,7 @@ export default function Welcome() {
                 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;500;600;700&display=swap" rel="stylesheet" />
             </Head>
 
-            <div lang={locale} dir={direction} style={bodyStyle} className="min-h-screen overflow-x-hidden bg-[var(--color-butter-cream-100)] text-[#173b30]">
+            <div lang={locale} dir={direction} style={bodyStyle} className="public-welcome min-h-screen overflow-x-hidden bg-[var(--color-butter-cream-100)] text-[#173b30]">
                 {/* top bar */}
                 <div className="hidden bg-[var(--color-plum-800)] px-4 py-1 text-xs text-white/80 md:block">
                     <div className="mx-auto flex max-w-7xl justify-between" dir="ltr">
@@ -453,7 +453,7 @@ export default function Welcome() {
                 </div>
 
                 {/* nav */}
-                <nav aria-label={t.brand} className={`sticky top-0 z-50 bg-white/95 backdrop-blur transition-shadow ${scrolled ? 'shadow-md' : ''}`}>
+                <nav aria-label={t.brand} className={`sticky top-0 z-50 bg-white/95 backdrop-blur transition-shadow ${scrolled ? 'shadow-md' : 'shadow-sm'}`}>
                     <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-10">
                         <a href="#home" className="flex items-center gap-2.5">
                             <img src="/madrasa-logo.png" alt="" className="size-11 rounded-xl bg-[var(--color-butter-cream-50)] object-contain ring-1 ring-[#e5dfca]" />
@@ -486,16 +486,16 @@ export default function Welcome() {
 
                 <main>
                     {/* hero */}
-                    <section id="home" className="relative flex min-h-[78vh] items-center overflow-hidden">
+                    <section id="home" className="relative flex min-h-[78vh] items-center overflow-hidden sm:min-h-[720px]">
                         <Hero t={t} />
                         <div className="relative z-10 mx-auto w-full max-w-7xl px-5 pb-32 pt-20 sm:px-8 lg:px-10">
-                            <div className="max-w-2xl">
-                                <span className="inline-block rounded-full border border-white/25 bg-white/10 px-5 py-1 text-sm text-white/90 backdrop-blur">{t.badge}</span>
-                                <h1 className={`mt-4 text-3xl font-bold text-white sm:text-5xl lg:text-6xl ${headLeading}`}>{t.heroTitle}</h1>
-                                <p className="mt-3 max-w-xl text-base text-white/80 sm:text-lg">{t.heroSub}</p>
+                            <div className="max-w-3xl py-10">
+                                <span className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-5 py-2 text-sm font-medium text-white/90 backdrop-blur"><span className="size-1.5 rounded-full bg-[#c6a45c]" />{t.badge}</span>
+                                <h1 className={`mt-6 max-w-3xl text-4xl font-semibold tracking-tight text-white sm:text-6xl lg:text-7xl ${headLeading}`}>{t.heroTitle}</h1>
+                                <p className="mt-5 max-w-2xl text-base leading-relaxed text-white/85 sm:text-xl">{t.heroSub}</p>
                                 <div className="mt-7 flex flex-wrap gap-3">
-                                    <a href="#admissions" className="rounded-full bg-[var(--color-plum-700)] px-7 py-2.5 text-sm font-semibold text-white shadow-lg hover:bg-[#245f46]">{t.apply}</a>
-                                    <a href="#results" className="rounded-full border border-white/40 bg-white/10 px-7 py-2.5 text-sm font-semibold text-white backdrop-blur hover:bg-white/20">{t.seeResult}</a>
+                                    <a href="#admissions" className="rounded-full bg-[#c6a45c] px-7 py-3 text-sm font-semibold text-[#183b2d] shadow-lg transition hover:bg-[#d3b46e]">{t.apply}</a>
+                                    <a href="#programs" className="rounded-full border border-white/45 bg-white/10 px-7 py-3 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/20">{t.seeResult}</a>
                                 </div>
                             </div>
                         </div>
