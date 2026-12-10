@@ -25,6 +25,8 @@ use App\Http\Controllers\Admin\SubjectController;
 use App\Http\Controllers\Admin\UserApprovalController;
 use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\AttendanceQrController;
+use App\Http\Controllers\DocumentVerificationController;
+use App\Http\Controllers\Admin\DocumentController;
 use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\RegistrationSuccessController;
 use App\Http\Controllers\ContactController;
@@ -64,6 +66,12 @@ Route::post('locale', [LocaleController::class, 'update'])
     ->name('locale.update');
 Route::get('offline-shell', fn () => response()->view('offline-shell')->header('Cache-Control', 'no-store'))
     ->name('offline.shell');
+Route::get('verify/certificate/{token}', [DocumentVerificationController::class, 'certificate'])
+    ->middleware('throttle:30,1')
+    ->name('documents.verify-certificate');
+Route::get('verify/id-card/{token}', [DocumentVerificationController::class, 'idCard'])
+    ->middleware('throttle:30,1')
+    ->name('documents.verify-id-card');
 
 Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswordChange::class])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
@@ -83,6 +91,12 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::redirect('admin/student', '/admin/students')->name('admin.student.redirect');
         // Admin stats dashboard
         Route::get('admin/reports', ReportsController::class)->name('admin.reports.index');
+        Route::get('admin/documents/{section}', [DocumentController::class, 'index'])->name('admin.documents.index');
+        Route::post('admin/documents/certificates', [DocumentController::class, 'storeCertificate'])->name('admin.documents.certificates.store');
+        Route::get('admin/documents/result-cards/{exam}/{student}/print', [DocumentController::class, 'printResultCard'])->name('admin.documents.result-cards.print');
+        Route::get('admin/documents/fee-vouchers/{invoice}/print', [DocumentController::class, 'printVoucher'])->name('admin.documents.fee-vouchers.print');
+        Route::get('admin/documents/fee-receipts/{payment}/print', [DocumentController::class, 'printReceipt'])->name('admin.documents.fee-receipts.print');
+        Route::get('admin/documents/certificates/{certificate}/print', [DocumentController::class, 'printCertificate'])->name('admin.documents.certificates.print');
         Route::get('admin/dashboard', DashboardStatsController::class)
             ->name('admin.dashboard');
         Route::get('admin/settings', [BrandingController::class, 'edit'])

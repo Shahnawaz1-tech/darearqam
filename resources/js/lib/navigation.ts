@@ -1,5 +1,6 @@
 import {
     BarChart3,
+    Award,
     Bell,
     BookMarked,
     BookOpen,
@@ -8,9 +9,10 @@ import {
     ClipboardCheck,
     CloudDownload,
     FileText,
+    ReceiptText,
     GraduationCap,
+    IdCard,
     LayoutDashboard,
-    Library,
     MessageCircle,
     Palette,
     ShieldCheck,
@@ -24,15 +26,13 @@ import type { Permission } from '@/types';
 import { dashboard as adminDashboard } from '@/routes/admin';
 import { create as adminAdmission } from '@/routes/admin/admission';
 import { index as adminAcademicSessions } from '@/routes/admin/academic-sessions';
+import { idCards as adminIdCards } from '@/routes/admin/attendance';
 import { index as adminAttendance } from '@/routes/admin/attendance';
-import { index as adminClasses } from '@/routes/admin/classes';
 import { index as adminFees } from '@/routes/admin/fees';
 import { index as adminNotices } from '@/routes/admin/notices';
-import { index as adminSections } from '@/routes/admin/sections';
 import { edit as adminSettings } from '@/routes/admin/settings';
 import { index as adminStaff } from '@/routes/admin/staff';
 import { index as adminStudents } from '@/routes/admin/students';
-import { index as adminSubjects } from '@/routes/admin/subjects';
 import { index as adminUsers } from '@/routes/admin/users';
 import { index as userApprovals } from '@/routes/admin/user-approvals';
 import { dashboard as parentDashboard } from '@/routes/parent';
@@ -59,6 +59,7 @@ export interface NavLink {
     icon: LucideIcon;
     requires: Permission[];
     match?: string[];
+    exact?: boolean;
 }
 
 export interface NavGroup {
@@ -126,6 +127,13 @@ const GROUPS: NavGroup[] = [
                 icon: GraduationCap,
                 requires: ['students.view'],
             },
+            {
+                key: 'admin-student-id-cards',
+                label: 'nav.studentIdCards',
+                href: adminIdCards.url(),
+                icon: IdCard,
+                requires: ['attendance.view'],
+            },
         ],
     },
     {
@@ -139,27 +147,7 @@ const GROUPS: NavGroup[] = [
                 href: adminAcademicSessions.url(),
                 icon: CalendarDays,
                 requires: ['classes.view'],
-            },
-            {
-                key: 'classes',
-                label: 'nav.classes',
-                href: adminClasses.url(),
-                icon: BookOpen,
-                requires: ['classes.view'],
-            },
-            {
-                key: 'sections',
-                label: 'nav.sections',
-                href: adminSections.url(),
-                icon: BookMarked,
-                requires: ['classes.view'],
-            },
-            {
-                key: 'subjects',
-                label: 'nav.subjects',
-                href: adminSubjects.url(),
-                icon: FileText,
-                requires: ['classes.view'],
+                match: ['/admin/classes', '/admin/sections', '/admin/subjects', '/admin/admission-settings'],
             },
             {
                 key: 'teacher-subjects',
@@ -230,6 +218,7 @@ const GROUPS: NavGroup[] = [
                 href: adminAttendance.url(),
                 icon: CalendarCheck,
                 requires: ['attendance.view'],
+                exact: true,
             },
             {
                 key: 'admin-reports',
@@ -237,13 +226,6 @@ const GROUPS: NavGroup[] = [
                 href: '/admin/reports',
                 icon: BarChart3,
                 requires: ['admin.dashboard'],
-            },
-            {
-                key: 'admin-attendance-id-cards',
-                label: 'nav.idCard',
-                href: '/admin/attendance/id-cards',
-                icon: FileText,
-                requires: ['attendance.view'],
             },
             {
                 key: 'teacher-classes',
@@ -286,6 +268,55 @@ const GROUPS: NavGroup[] = [
                 href: adminStaff.url(),
                 icon: Users,
                 requires: ['staff.view'],
+            },
+        ],
+    },
+    {
+        key: 'documents',
+        label: 'nav.group.documents',
+        icon: FileText,
+        items: [
+            {
+                key: 'id-cards',
+                label: 'nav.documents.idCards',
+                href: '/admin/documents/id-cards',
+                icon: IdCard,
+                requires: ['admin.dashboard'],
+            },
+            {
+                key: 'result-cards',
+                label: 'nav.documents.resultCards',
+                href: '/admin/documents/result-cards',
+                icon: GraduationCap,
+                requires: ['admin.dashboard'],
+            },
+            {
+                key: 'fee-vouchers',
+                label: 'nav.documents.feeVouchers',
+                href: '/admin/documents/fee-vouchers',
+                icon: ReceiptText,
+                requires: ['admin.dashboard', 'fees.view'],
+            },
+            {
+                key: 'fee-receipts',
+                label: 'nav.documents.feeReceipts',
+                href: '/admin/documents/fee-receipts',
+                icon: Wallet,
+                requires: ['admin.dashboard', 'fees.view'],
+            },
+            {
+                key: 'certificates',
+                label: 'nav.documents.certificates',
+                href: '/admin/documents/certificates',
+                icon: Award,
+                requires: ['admin.dashboard'],
+            },
+            {
+                key: 'student-reports',
+                label: 'nav.documents.studentReports',
+                href: '/admin/documents/student-reports',
+                icon: BarChart3,
+                requires: ['admin.dashboard'],
             },
         ],
     },
@@ -470,7 +501,11 @@ export function isNavItemActive(item: NavLink, url: string): boolean {
         return false;
     }
 
-    if (currentPath === itemPath || (item.match ?? []).includes(currentPath)) {
+    if (item.exact) {
+        return currentPath === itemPath;
+    }
+
+    if (currentPath === itemPath || (item.match ?? []).some((m) => currentPath === m || currentPath.startsWith(`${m}/`))) {
         return true;
     }
 

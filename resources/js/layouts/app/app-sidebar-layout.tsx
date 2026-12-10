@@ -4,7 +4,6 @@ import { AppShell } from '@/components/app-shell';
 import { AppSidebar } from '@/components/app-sidebar';
 import { SidebarTrigger, useSidebar } from '@/components/ui/sidebar';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { AdminHeaderSearch } from '@/components/admin/admin-header-search';
 import { AdminHeaderNotifications } from '@/components/admin/admin-header-notifications';
 import { usePage } from '@inertiajs/react';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -123,7 +122,7 @@ function LayoutFrame({ children }: { children: React.ReactNode }) {
                                     t('brand.name')}
                             </span>
                         </div>
-                        {can['search.use'] && <AdminHeaderSearch />}
+
                     </div>
 
                     {/* Right: controls */}

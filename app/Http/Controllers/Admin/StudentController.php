@@ -166,7 +166,7 @@ class StudentController extends Controller
                 ->where('hifz_program', $filters['hifz'] === '1'));
         }
 
-        $sort = $filters['sort'] ?? 'name';
+        $sort = $filters['sort'] ?? 'admission_number';
         $direction = $filters['direction'] ?? 'asc';
         $sortColumns = [
             'name' => 'name',
@@ -193,6 +193,7 @@ class StudentController extends Controller
                 'admitted_at' => $s->admission_date?->toDateString(),
                 'deleted_at' => $s->deleted_at?->toIso8601String(),
                 'section' => $s->section?->name,
+                'photo_url' => $s->photo ? route('student-files.students.photo', ['student' => $s->id]) : null,
                 'student_login' => $s->user ? ['email' => $s->user->email, 'active' => $s->user->is_active] : null,
                 'parent_login' => $s->guardians->firstWhere('is_primary', true)?->user
                     ? ['email' => $s->guardians->firstWhere('is_primary', true)->user->email, 'active' => $s->guardians->firstWhere('is_primary', true)->user->is_active]
