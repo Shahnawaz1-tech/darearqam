@@ -11,6 +11,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Storage;
 
 test('parents cannot view another family student in the parent portal', function () {
     $tenant = Tenant::create(['name' => 'Parent Portal Tenant']);
@@ -130,4 +131,28 @@ test('parent Hifz detail is limited to the currently linked child', function () 
             ->where('hifz.0.remarks', 'LINKED_CHILD_HIFZ')
             ->missing('hifz.1'));
     $this->get(route('parent.children.show', $unrelatedChild))->assertNotFound();
+});
+
+test('revoked guardian cannot retrieve a child photo through its private file route', function () {
+    Storage::fake('private');
+    Storage::fake('public');
+    $tenant = Tenant::create(['name' => 'Guardian Photo Revocation Tenant']);
+    $parent = User::factory()->create(['is_parent_account' => true]);
+    $tenant->users()->attach($parent->id, ['role' => Tenant::ROLE_PARENT]);
+    app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
+    $student = Student::create(['name' => 'Photo Child', 'gender' => 'male', 'status' => 'active']);
+    StudentGuardian::create([
+        'student_id' => $student->id, 'user_id' => $parent->id,
+        'name' => $parent->name, 'relationship' => 'Guardian',
+    ]);
+    $photoPath = "tenants/{$tenant->id}/students/photos/child.jpg";
+    Storage::disk('private')->put($photoPath, 'authorized photo bytes');
+    $student->update(['photo' => $photoPath]);
+
+    $this->actingAs($parent)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('student-files.students.photo', $student))
+        ->assertOk();
+    StudentGuardian::where('student_id', $student->id)->where('user_id', $parent->id)->delete();
+
+    $this->get(route('student-files.students.photo', $student))->assertForbidden();
 });

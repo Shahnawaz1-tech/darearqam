@@ -173,6 +173,21 @@ it('stores homework submissions privately and allows only the owning student to 
         ->get(route('student.homework.attachment', $homework))
         ->assertOk();
 
+    $originalSubmissionPath = $submission->file_path;
+    $this->post(route('student.homework.submit', $homework), [
+        'file' => UploadedFile::fake()->create('payload.php', 20, 'application/x-php'),
+    ])->assertSessionHasErrors('file');
+    $this->post(route('student.homework.submit', $homework), [
+        'file' => UploadedFile::fake()->create('oversized.pdf', 5121, 'application/pdf'),
+    ])->assertSessionHasErrors('file');
+    expect($submission->fresh()->file_path)->toBe($originalSubmissionPath);
+    Storage::disk('private')->assertExists($originalSubmissionPath);
+
+    Storage::disk('private')->put('.env', 'PRIVATE_CONFIG_SECRET');
+    $homework->update(['attachment_path' => '../../.env']);
+    $this->get(route('student.homework.attachment', $homework))->assertNotFound();
+    $homework->update(['attachment_path' => $attachmentPath]);
+
     $teacher = User::factory()->create();
     $unassignedTeacher = User::factory()->create();
     $tenant->users()->attach($teacher->id, ['role' => Tenant::ROLE_STAFF]);

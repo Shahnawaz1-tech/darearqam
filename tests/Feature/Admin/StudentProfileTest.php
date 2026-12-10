@@ -101,6 +101,15 @@ test('a branch admin cannot download another branches student document', functio
     $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])
         ->get(route('admin.students.documents.download', [$student, $document]))
         ->assertForbidden();
+
+    $this->post(route('admin.students.documents.store', $student), [
+        'type' => 'other', 'title' => 'Attempted replacement',
+        'file' => UploadedFile::fake()->create('replacement.pdf', 20, 'application/pdf'),
+    ])->assertForbidden();
+    $this->delete(route('admin.students.documents.destroy', [$student, $document]))
+        ->assertForbidden();
+    $this->assertDatabaseHas('student_documents', ['id' => $document->id, 'file_path' => $path]);
+    Storage::disk('private')->assertExists($path);
 });
 
 test('missing private student documents return a safe 404 response', function () {
@@ -155,5 +164,25 @@ test('cross tenant student profile returns not found', function () {
     $this->actingAs($admin)
         ->withSession(['current_tenant_id' => $tenant->id])
         ->get(route('admin.students.documents.download', [$foreignStudent->id, $foreignDocument->id]))
+        ->assertNotFound();
+});
+
+test('student document path tampering cannot read files outside its tenant student directory', function () {
+    Storage::fake('private');
+    Storage::fake('public');
+    $admin = User::factory()->create();
+    $tenant = Tenant::create(['name' => 'Document Path Validation Tenant']);
+    $tenant->users()->attach($admin->id, ['role' => Tenant::ROLE_OWNER]);
+    app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
+    $student = Student::create(['name' => 'Path Validation Student', 'gender' => 'female', 'status' => 'active']);
+    $document = StudentDocument::create([
+        'student_id' => $student->id, 'type' => 'other', 'title' => 'Tampered path',
+        'file_path' => "tenants/{$tenant->id}/students/{$student->id}/documents/../../../../.env",
+        'mime_type' => 'text/plain',
+    ]);
+    Storage::disk('private')->put('.env', 'PRIVATE_CONFIG_SECRET');
+
+    $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.students.documents.download', [$student, $document]))
         ->assertNotFound();
 });

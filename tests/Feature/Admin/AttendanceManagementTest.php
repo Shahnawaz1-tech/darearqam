@@ -10,6 +10,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
 function initializeAttendanceTenant(Tenant $tenant): void
@@ -28,6 +29,7 @@ function createAttendanceClass(string $name): MadrasaClass
 }
 
 test('admin attendance index returns the selected day rosters and their attendance states', function () {
+    Storage::fake('private');
     $admin = User::factory()->create();
     $teacher = User::factory()->create(['name' => 'Teacher One']);
     $staff = User::factory()->create(['name' => 'Z Staff Member']);
@@ -38,11 +40,14 @@ test('admin attendance index returns the selected day rosters and their attendan
     initializeAttendanceTenant($tenant);
 
     $class = createAttendanceClass('Hifz');
+    $photoPath = "tenants/{$tenant->id}/students/photos/daily-student.jpg";
+    Storage::disk('private')->put($photoPath, 'private photo bytes');
     $student = Student::create([
         'class_id' => $class->id,
         'name' => 'Daily Student',
         'roll_number' => 'H-01',
         'status' => 'active',
+        'photo' => $photoPath,
     ]);
     $date = '2026-03-10';
     Attendance::create([
@@ -66,6 +71,7 @@ test('admin attendance index returns the selected day rosters and their attendan
             ->where('date', $date)
             ->where('students.0.name', 'Daily Student')
             ->where('students.0.class_id', $class->id)
+            ->where('students.0.photo_url', route('student-files.students.photo', $student))
             ->where('students.0.status', 'late')
             ->where('staff.0.id', $teacher->id)
             ->where('staff.0.role', Tenant::ROLE_STAFF)

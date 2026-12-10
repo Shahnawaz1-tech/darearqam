@@ -43,7 +43,7 @@ class AttendanceQrController extends Controller
             $people->getCollection()->transform(function (Student $student) use ($tenant, $credentials): array {
                 $credential = $credentials->issue((int) $tenant->id, 'student', (int) $student->id);
                 return ['id' => $student->id, 'name' => $student->name, 'detail' => $student->admission_number ?? $student->roll_number ?? 'Student',
-                    'photo' => $student->photo ? '/storage/'.ltrim($student->photo, '/') : null,
+                    'photo' => $student->photo ? route('student-files.students.photo', $student) : null,
                     'qrSvg' => $credentials->svg($credentials->token($credential))];
             });
         } else {
