@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Attendance;
 use App\Models\AttendanceQrCredential;
+use App\Models\MadrasaClass;
 use App\Models\StaffAttendance;
 use App\Models\Student;
 use App\Models\Tenant;
@@ -26,19 +27,27 @@ class AttendanceQrController extends Controller
         $tenant = $context->current();
         abort_unless($tenant instanceof Tenant, 403);
         $filters = $request->validate([
-            'type' => ['nullable', 'in:student,staff'],
-            'search' => ['nullable', 'string', 'max:100'],
+            'type'     => ['nullable', 'in:student,staff'],
+            'search'   => ['nullable', 'string', 'max:100'],
+            'class_id' => ['nullable', 'integer'],
         ]);
-        $type = $filters['type'] ?? 'student';
-        $search = trim($filters['search'] ?? '');
+        $type    = $filters['type'] ?? 'student';
+        $search  = trim($filters['search'] ?? '');
+        $classId = isset($filters['class_id']) ? (int) $filters['class_id'] : null;
         $branchId = app(StudentAccess::class)->authorizedBranchId($request->user());
+
+        $classes = MadrasaClass::active()
+            ->where('tenant_id', $tenant->id)
+            ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId))
+            ->orderBy('name')->get(['id', 'name']);
 
         if ($type === 'student') {
             $people = Student::query()->where('tenant_id', $tenant->id)->where('status', 'active')
                 ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
+                ->when($classId !== null, fn ($query) => $query->where('class_id', $classId))
                 ->when($search !== '', fn ($query) => $query->where(fn ($sub) => $sub->where('name', 'like', "%{$search}%")
                     ->orWhere('admission_number', 'like', "%{$search}%")->orWhere('roll_number', 'like', "%{$search}%")))
-                ->orderBy('name')->paginate(24)->withQueryString();
+                ->orderBy('name')->paginate(50)->withQueryString();
 
             $people->getCollection()->transform(function (Student $student) use ($tenant, $credentials): array {
                 $student->load(['class:id,name', 'section:id,name']);
@@ -67,22 +76,26 @@ class AttendanceQrController extends Controller
                 ->when($branchId !== null, fn ($query) => $query->where('users.branch_id', $branchId))
                 ->when($search !== '', fn ($query) => $query->where(fn ($sub) => $sub->where('users.name', 'like', "%{$search}%")
                     ->orWhere('users.email', 'like', "%{$search}%")))
-                ->orderBy('users.name')->paginate(24)->withQueryString();
+                ->orderBy('users.name')->paginate(50)->withQueryString();
 
             $people->getCollection()->transform(function (User $user) use ($tenant, $credentials): array {
                 $credential = $credentials->issue((int) $tenant->id, 'user', (int) $user->id);
                 return ['id' => $user->id, 'name' => $user->name, 'detail' => $user->pivot->role === Tenant::ROLE_STAFF ? 'Teacher' : 'Staff',
-                    'photo' => $user->avatar, 'qrSvg' => $credentials->svg($credentials->token($credential))];
+                    'photo' => $user->avatar, 'qrSvg' => $credentials->svg($credentials->token($credential)),
+                    'admission_number' => null, 'roll_number' => null, 'class_name' => null, 'section_name' => null,
+                    'father_name' => null, 'mother_name' => null, 'date_of_birth' => null, 'blood_group' => null,
+                    'phone' => null, 'address' => null, 'admission_date' => null];
             });
         }
 
         return Inertia::render('admin/attendance/id-cards', [
-            'people' => $people,
-            'filters' => ['type' => $type, 'search' => $search],
-            'schoolName' => $tenant->name,
-            'schoolPhone' => $tenant->contact_phone,
+            'people'        => $people,
+            'filters'       => ['type' => $type, 'search' => $search, 'class_id' => $classId],
+            'classes'       => $classes,
+            'schoolName'    => $tenant->name,
+            'schoolPhone'   => $tenant->contact_phone,
             'schoolAddress' => $tenant->address,
-            'schoolLogo' => $tenant->logo_path ? asset('storage/'.$tenant->logo_path) : null,
+            'schoolLogo'    => $tenant->logo_path ? asset('storage/'.$tenant->logo_path) : null,
         ]);
     }
 
