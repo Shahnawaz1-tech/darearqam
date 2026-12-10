@@ -66,7 +66,10 @@ class ParentPortalController extends Controller
                 ->orderByRaw("CASE session WHEN 'morning' THEN 0 WHEN 'evening' THEN 1 ELSE 2 END")
                 ->limit(30)
                 ->get(['date', 'session', 'status']),
-            'results' => Result::query()->where('student_id', $student->id)->with(['exam:id,name,exam_date', 'subject:id,name'])->latest()->limit(20)->get(['id', 'exam_id', 'subject_id', 'marks_obtained', 'grade']),
+            'results' => Result::query()->where('student_id', $student->id)
+                ->whereHas('exam', fn ($query) => $query->where('is_published', true))
+                ->with(['exam:id,name,exam_date', 'subject:id,name'])
+                ->latest()->limit(20)->get(['id', 'exam_id', 'subject_id', 'marks_obtained', 'grade']),
             'exams' => Exam::query()->where('class_id', $student->class_id)->published()->whereDate('exam_date', '>=', now()->toDateString())->orderBy('exam_date')->limit(20)->get(['id', 'title', 'type', 'exam_date', 'starts_at', 'ends_at', 'hall']),
             'fees' => Fee::query()->where('student_id', $student->id)->orderByDesc('due_date')->limit(20)->get(['title', 'amount', 'paid_amount', 'status', 'due_date']),
             'invoices' => StudentFeeInvoice::query()->where('student_id', $student->id)->with('payments:id,invoice_id,receipt_number,amount,paid_at')->orderByDesc('created_at')->limit(20)->get(['id', 'invoice_number', 'title', 'total', 'due_date', 'status']),

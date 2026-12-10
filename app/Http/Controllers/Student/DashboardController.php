@@ -83,7 +83,7 @@ class DashboardController extends Controller
         $props = $this->normalizeDashboardPayload($this->dashboardData(
             $student,
             $tenant,
-            $section === 'courses',
+            $section === null || $section === 'courses',
         ));
 
         return Inertia::render(

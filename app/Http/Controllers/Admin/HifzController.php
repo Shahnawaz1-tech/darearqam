@@ -13,8 +13,10 @@ use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -119,6 +121,19 @@ class HifzController extends Controller
             'hifz_completion_date' => ['nullable', 'date'],
             'dastarbandi_date' => ['nullable', 'date', 'after_or_equal:hifz_completion_date'],
         ]);
+        if (
+            $request->user()->isBranchAdmin()
+            && filled($validated['assigned_hifz_teacher_id'] ?? null)
+        ) {
+            $branchId = app(StudentAccess::class)->authorizedBranchId($request->user());
+            abort_unless($branchId !== null, 403);
+            $teacherBranchId = DB::table('users')->where('id', $validated['assigned_hifz_teacher_id'])->value('branch_id');
+            if ($teacherBranchId !== null && (int) $teacherBranchId !== $branchId) {
+                throw ValidationException::withMessages([
+                    'assigned_hifz_teacher_id' => 'Select a Hifz teacher assigned to this branch.',
+                ]);
+            }
+        }
 
         $milestones = array_intersect_key($validated, array_flip(['hifz_completion_date', 'dastarbandi_date']));
         if ($milestones !== []) {
@@ -172,7 +187,6 @@ class HifzController extends Controller
             'rating' => ['nullable', 'in:excellent,good,needs_work'],
             'memorization_quality' => ['nullable', 'integer', 'min:1', 'max:5'],
             'remarks' => ['nullable', 'string', 'max:2000'],
-            'teacher_id' => ['nullable', 'integer', Rule::exists('users', 'id')],
         ]);
 
         abort_unless((bool) $enrollment->hifz_program || $validated['type'] === 'sabaq', 422);
@@ -201,7 +215,7 @@ class HifzController extends Controller
             'grade' => $validated['grade'] ?? $suggestedGrade,
             'grade_overridden' => $gradeOverridden,
             'para_completed_at' => ($validated['para_completed'] ?? false) ? $validated['date'] : null,
-            'teacher_id' => $validated['teacher_id'] ?? $request->user()->id,
+            'teacher_id' => $request->user()->id,
         ];
         if ($validated['type'] === 'manzil') {
             HifzLog::create($logData);
