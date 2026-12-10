@@ -10,7 +10,6 @@ import {
     FileText,
     GraduationCap,
     LayoutDashboard,
-    Library,
     MessageCircle,
     Palette,
     ShieldCheck,
@@ -25,14 +24,11 @@ import { dashboard as adminDashboard } from '@/routes/admin';
 import { create as adminAdmission } from '@/routes/admin/admission';
 import { index as adminAcademicSessions } from '@/routes/admin/academic-sessions';
 import { index as adminAttendance } from '@/routes/admin/attendance';
-import { index as adminClasses } from '@/routes/admin/classes';
 import { index as adminFees } from '@/routes/admin/fees';
 import { index as adminNotices } from '@/routes/admin/notices';
-import { index as adminSections } from '@/routes/admin/sections';
 import { edit as adminSettings } from '@/routes/admin/settings';
 import { index as adminStaff } from '@/routes/admin/staff';
 import { index as adminStudents } from '@/routes/admin/students';
-import { index as adminSubjects } from '@/routes/admin/subjects';
 import { index as adminUsers } from '@/routes/admin/users';
 import { index as userApprovals } from '@/routes/admin/user-approvals';
 import { dashboard as parentDashboard } from '@/routes/parent';
@@ -139,27 +135,7 @@ const GROUPS: NavGroup[] = [
                 href: adminAcademicSessions.url(),
                 icon: CalendarDays,
                 requires: ['classes.view'],
-            },
-            {
-                key: 'classes',
-                label: 'nav.classes',
-                href: adminClasses.url(),
-                icon: BookOpen,
-                requires: ['classes.view'],
-            },
-            {
-                key: 'sections',
-                label: 'nav.sections',
-                href: adminSections.url(),
-                icon: BookMarked,
-                requires: ['classes.view'],
-            },
-            {
-                key: 'subjects',
-                label: 'nav.subjects',
-                href: adminSubjects.url(),
-                icon: FileText,
-                requires: ['classes.view'],
+                match: ['/admin/classes', '/admin/sections', '/admin/subjects', '/admin/admission-settings'],
             },
             {
                 key: 'teacher-subjects',
@@ -470,7 +446,7 @@ export function isNavItemActive(item: NavLink, url: string): boolean {
         return false;
     }
 
-    if (currentPath === itemPath || (item.match ?? []).includes(currentPath)) {
+    if (currentPath === itemPath || (item.match ?? []).some((m) => currentPath === m || currentPath.startsWith(`${m}/`))) {
         return true;
     }
 
