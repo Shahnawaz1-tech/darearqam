@@ -7,8 +7,8 @@ import {
     CalendarDays,
     ClipboardCheck,
     CloudDownload,
-    FileText,
     GraduationCap,
+    IdCard,
     LayoutDashboard,
     MessageCircle,
     Palette,
@@ -23,6 +23,7 @@ import type { Permission } from '@/types';
 import { dashboard as adminDashboard } from '@/routes/admin';
 import { create as adminAdmission } from '@/routes/admin/admission';
 import { index as adminAcademicSessions } from '@/routes/admin/academic-sessions';
+import { idCards as adminIdCards } from '@/routes/admin/attendance';
 import { index as adminAttendance } from '@/routes/admin/attendance';
 import { index as adminFees } from '@/routes/admin/fees';
 import { index as adminNotices } from '@/routes/admin/notices';
@@ -55,6 +56,7 @@ export interface NavLink {
     icon: LucideIcon;
     requires: Permission[];
     match?: string[];
+    exact?: boolean;
 }
 
 export interface NavGroup {
@@ -121,6 +123,13 @@ const GROUPS: NavGroup[] = [
                 href: adminStudents.url(),
                 icon: GraduationCap,
                 requires: ['students.view'],
+            },
+            {
+                key: 'admin-student-id-cards',
+                label: 'nav.studentIdCards',
+                href: adminIdCards.url(),
+                icon: IdCard,
+                requires: ['attendance.view'],
             },
         ],
     },
@@ -206,6 +215,7 @@ const GROUPS: NavGroup[] = [
                 href: adminAttendance.url(),
                 icon: CalendarCheck,
                 requires: ['attendance.view'],
+                exact: true,
             },
             {
                 key: 'admin-reports',
@@ -213,13 +223,6 @@ const GROUPS: NavGroup[] = [
                 href: '/admin/reports',
                 icon: BarChart3,
                 requires: ['admin.dashboard'],
-            },
-            {
-                key: 'admin-attendance-id-cards',
-                label: 'nav.idCard',
-                href: '/admin/attendance/id-cards',
-                icon: FileText,
-                requires: ['attendance.view'],
             },
             {
                 key: 'teacher-classes',
@@ -444,6 +447,10 @@ export function isNavItemActive(item: NavLink, url: string): boolean {
 
     if (currentHash) {
         return false;
+    }
+
+    if (item.exact) {
+        return currentPath === itemPath;
     }
 
     if (currentPath === itemPath || (item.match ?? []).some((m) => currentPath === m || currentPath.startsWith(`${m}/`))) {
