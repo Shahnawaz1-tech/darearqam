@@ -118,3 +118,56 @@ test('admin can review monthly Hifz summaries and download a CSV', function () {
         ->get(route('admin.hifz.export', ['month' => '2026-12']))
         ->assertOk()->assertHeader('content-type', 'text/csv; charset=UTF-8');
 });
+
+test('Hifz report and export respect branch scope and reject foreign student log writes', function () {
+    $branchAdmin = User::factory()->create();
+    $owner = User::factory()->create();
+    $tenant = Tenant::create(['name' => 'Hifz Branch Report Tenant']);
+    $tenant->users()->attach($branchAdmin->id, ['role' => Tenant::ROLE_BRANCH_ADMIN]);
+    $tenant->users()->attach($owner->id, ['role' => Tenant::ROLE_OWNER]);
+    app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
+
+    $madrasa = Madrasa::factory()->create();
+    $branchA = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Hifz Report A']);
+    $branchB = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Hifz Report B']);
+    $branchAdmin->forceFill(['branch_id' => $branchA->id])->save();
+    $studentA = Student::create(['name' => 'Hifz Branch A Student', 'gender' => 'male', 'status' => 'active', 'branch_id' => $branchA->id]);
+    $studentB = Student::create(['name' => 'Hifz Branch B Secret', 'gender' => 'female', 'status' => 'active', 'branch_id' => $branchB->id]);
+    foreach ([$studentA, $studentB] as $student) {
+        StudentHifzEnrollment::create(['student_id' => $student->id, 'hifz_program' => true]);
+        HifzLog::create([
+            'student_id' => $student->id, 'branch_id' => $student->branch_id,
+            'date' => '2026-12-03', 'type' => 'sabaq', 'from_ref' => 'p1', 'to_ref' => 'p2',
+            'status' => 'completed', 'grade' => 'good',
+        ]);
+    }
+    $otherTenant = Tenant::create(['name' => 'Foreign Hifz Export Tenant']);
+    app(TenantContext::class)->initialize(new Collection([$otherTenant]), $otherTenant);
+    $foreignStudent = Student::create(['name' => 'Foreign Tenant Hifz Secret', 'gender' => 'female', 'status' => 'active']);
+    StudentHifzEnrollment::create(['student_id' => $foreignStudent->id, 'hifz_program' => true]);
+    HifzLog::create([
+        'student_id' => $foreignStudent->id, 'date' => '2026-12-03', 'type' => 'sabaq',
+        'from_ref' => 'p3', 'to_ref' => 'p4', 'status' => 'completed', 'grade' => 'good',
+    ]);
+    app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
+
+    $this->actingAs($branchAdmin)->withSession(['current_tenant_id' => $tenant->id]);
+    $this->get(route('admin.hifz.index', ['month' => '2026-12']))
+        ->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->has('students', 1)->where('students.0.name', 'Hifz Branch A Student'));
+    $branchCsv = $this->get(route('admin.hifz.export', ['month' => '2026-12']))->assertOk()->streamedContent();
+    expect($branchCsv)->toContain('Hifz Branch A Student')->not->toContain('Hifz Branch B Secret');
+
+    $this->post(route('admin.students.hifz.logs.store', $studentB), [
+        'date' => '2026-12-04', 'type' => 'sabaq', 'para' => 2,
+    ])->assertForbidden();
+    $this->post(route('admin.students.hifz.logs.store', $foreignStudent->id), [
+        'date' => '2026-12-04', 'type' => 'sabaq', 'para' => 2,
+    ])->assertNotFound();
+    expect(HifzLog::where('student_id', $studentB->id)->count())->toBe(1);
+
+    $tenantCsv = $this->actingAs($owner)->get(route('admin.hifz.export', ['month' => '2026-12']))
+        ->assertOk()->streamedContent();
+    expect($tenantCsv)->toContain('Hifz Branch A Student')->toContain('Hifz Branch B Secret')
+        ->not->toContain('Foreign Tenant Hifz Secret');
+});

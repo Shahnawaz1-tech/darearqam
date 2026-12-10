@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\Branch;
 use App\Models\Fee;
+use App\Models\Madrasa;
 use App\Models\Student;
 use App\Models\StudentFeeInvoice;
 use App\Models\StudentFeePayment;
@@ -141,4 +143,33 @@ test('another tenant invoice and payment cannot be changed by URL identifier', f
     $this->assertDatabaseHas('student_fee_invoices', ['id' => $invoice->id, 'total' => 3000]);
     $this->assertDatabaseHas('student_fee_payments', ['id' => $payment->id, 'amount' => 1000]);
     $this->assertDatabaseMissing('student_fee_payment_reversals', ['payment_id' => $payment->id]);
+});
+
+test('fee export is branch-scoped while tenant admins retain tenant-wide access', function () {
+    $branchAdmin = User::factory()->create();
+    $owner = User::factory()->create();
+    $tenant = Tenant::create(['name' => 'Branch Fee Export Tenant']);
+    $tenant->users()->attach($branchAdmin->id, ['role' => Tenant::ROLE_BRANCH_ADMIN]);
+    $tenant->users()->attach($owner->id, ['role' => Tenant::ROLE_OWNER]);
+    app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
+    $madrasa = Madrasa::factory()->create();
+    $branchA = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Fee Export A']);
+    $branchB = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Fee Export B']);
+    $branchAdmin->forceFill(['branch_id' => $branchA->id])->save();
+
+    foreach ([[$branchA, 'Fee Branch A Student', 'INV-BRANCH-A'], [$branchB, 'Fee Branch B Secret', 'INV-BRANCH-B']] as [$branch, $name, $invoiceNumber]) {
+        $student = Student::create(['name' => $name, 'gender' => 'male', 'status' => 'active', 'branch_id' => $branch->id]);
+        StudentFeeInvoice::create([
+            'student_id' => $student->id, 'invoice_number' => $invoiceNumber, 'title' => 'Monthly tuition',
+            'subtotal' => 1000, 'discount_amount' => 0, 'late_fee' => 0, 'total' => 1000,
+            'due_date' => '2026-12-01', 'status' => 'pending',
+        ]);
+    }
+
+    $branchCsv = $this->actingAs($branchAdmin)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.fees.export'))->assertOk()->streamedContent();
+    expect($branchCsv)->toContain('Fee Branch A Student')->not->toContain('Fee Branch B Secret');
+
+    $tenantCsv = $this->actingAs($owner)->get(route('admin.fees.export'))->assertOk()->streamedContent();
+    expect($tenantCsv)->toContain('Fee Branch A Student')->toContain('Fee Branch B Secret');
 });

@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Exam;
+use App\Models\HifzLog;
 use App\Models\MadrasaClass;
 use App\Models\Result;
 use App\Models\Student;
@@ -99,4 +100,34 @@ test('parent portal hides unpublished exam results for a linked child', function
         ->assertInertia(fn ($page) => $page
             ->has('results', 1)
             ->where('results.0.id', $publishedResult->id));
+});
+
+test('parent Hifz detail is limited to the currently linked child', function () {
+    $tenant = Tenant::create(['name' => 'Parent Hifz Privacy Tenant']);
+    $parent = User::factory()->create(['is_parent_account' => true]);
+    $tenant->users()->attach($parent->id, ['role' => Tenant::ROLE_PARENT]);
+    app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
+    $ownChild = Student::create(['name' => 'Linked Hifz Child', 'gender' => 'male', 'status' => 'active']);
+    $unrelatedChild = Student::create(['name' => 'Unrelated Hifz Child', 'gender' => 'female', 'status' => 'active']);
+    StudentGuardian::create([
+        'student_id' => $ownChild->id, 'user_id' => $parent->id,
+        'name' => $parent->name, 'relationship' => 'Guardian',
+    ]);
+    HifzLog::create([
+        'student_id' => $ownChild->id, 'date' => today(), 'type' => 'sabaq', 'status' => 'completed',
+        'from_ref' => 'p1', 'to_ref' => 'p2', 'remarks' => 'LINKED_CHILD_HIFZ', 'grade' => 'good',
+    ]);
+    HifzLog::create([
+        'student_id' => $unrelatedChild->id, 'date' => today(), 'type' => 'sabaq', 'status' => 'completed',
+        'from_ref' => 'p3', 'to_ref' => 'p4', 'remarks' => 'UNRELATED_CHILD_HIFZ_SECRET', 'grade' => 'needs_work',
+    ]);
+
+    $this->actingAs($parent)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('parent.children.show', $ownChild))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->has('hifz', 1)
+            ->where('hifz.0.remarks', 'LINKED_CHILD_HIFZ')
+            ->missing('hifz.1'));
+    $this->get(route('parent.children.show', $unrelatedChild))->assertNotFound();
 });

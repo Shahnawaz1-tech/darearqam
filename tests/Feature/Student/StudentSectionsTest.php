@@ -1,10 +1,14 @@
 <?php
 
-use App\Models\MadrasaClass;
+use App\Models\HifzLog;
 use App\Models\Homework;
 use App\Models\HomeworkSubmission;
+use App\Models\MadrasaClass;
 use App\Models\Student;
+use App\Models\StudentHifzEnrollment;
 use App\Models\Tenant;
+use App\Models\Thread;
+use App\Models\ThreadMessage;
 use App\Models\User;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Collection;
@@ -188,4 +192,74 @@ it('stores homework submissions privately and allows only the owning student to 
     $this->actingAs($unassignedTeacher)->withSession(['current_tenant_id' => $tenant->id])
         ->get(route('teacher.homework-submissions.download', $submission))
         ->assertForbidden();
+});
+
+it('limits student discussion replies to the current tenant and class', function () {
+    $studentUser = User::factory()->create();
+    $parentUser = User::factory()->create(['is_parent_account' => true]);
+    $tenant = Tenant::create(['name' => 'Thread Authorization Tenant']);
+    $tenant->users()->attach($studentUser->id, ['role' => Tenant::ROLE_STUDENT]);
+    $tenant->users()->attach($parentUser->id, ['role' => Tenant::ROLE_PARENT]);
+    app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
+
+    $class = MadrasaClass::create(['name' => 'Current Thread Class', 'type' => 'general', 'session' => '2026']);
+    $otherClass = MadrasaClass::create(['name' => 'Other Thread Class', 'type' => 'general', 'session' => '2026']);
+    $student = Student::create([
+        'class_id' => $class->id, 'user_id' => $studentUser->id,
+        'name' => 'Thread Student', 'gender' => 'male', 'status' => 'active',
+    ]);
+    $ownClassThread = Thread::create([
+        'class_id' => $class->id, 'title' => 'Class discussion', 'author_id' => $studentUser->id,
+    ]);
+    $otherClassThread = Thread::create([
+        'class_id' => $otherClass->id, 'title' => 'Other class discussion', 'author_id' => $studentUser->id,
+    ]);
+
+    $this->actingAs($studentUser)->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('student.thread.reply', $ownClassThread), ['body' => 'A class-visible reply'])
+        ->assertRedirect();
+    $this->post(route('student.thread.reply', $otherClassThread), ['body' => 'Unauthorized reply'])
+        ->assertNotFound();
+    $this->actingAs($parentUser)->post(route('student.thread.reply', $ownClassThread), ['body' => 'Parent route attempt'])
+        ->assertForbidden();
+    $this->actingAs($studentUser);
+
+    $otherTenant = Tenant::create(['name' => 'Foreign Thread Tenant']);
+    app(TenantContext::class)->initialize(new Collection([$otherTenant]), $otherTenant);
+    $foreignClass = MadrasaClass::create(['name' => 'Foreign Thread Class', 'type' => 'general', 'session' => '2026']);
+    $foreignThread = Thread::create([
+        'class_id' => $foreignClass->id, 'title' => 'Foreign tenant thread', 'author_id' => $studentUser->id,
+    ]);
+    app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
+
+    $this->post(route('student.thread.reply', $foreignThread), ['body' => 'Cross-tenant reply'])
+        ->assertNotFound();
+
+    expect(ThreadMessage::where('thread_id', $ownClassThread->id)->count())->toBe(1)
+        ->and(ThreadMessage::where('thread_id', $otherClassThread->id)->count())->toBe(0)
+        ->and(ThreadMessage::where('thread_id', $foreignThread->id)->count())->toBe(0)
+        ->and($student->fresh()->id)->toBe($student->id);
+});
+
+it('student dashboard Hifz history contains only the authenticated students records', function () {
+    $studentUser = User::factory()->create();
+    $otherUser = User::factory()->create();
+    $tenant = Tenant::create(['name' => 'Student Hifz Privacy Tenant']);
+    $tenant->users()->attach($studentUser->id, ['role' => Tenant::ROLE_STUDENT]);
+    $tenant->users()->attach($otherUser->id, ['role' => Tenant::ROLE_STUDENT]);
+    app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
+    $class = MadrasaClass::create(['name' => 'Student Hifz Class', 'type' => 'hifz', 'session' => '2026']);
+    $student = Student::create(['class_id' => $class->id, 'user_id' => $studentUser->id, 'name' => 'Dashboard Hifz Student', 'gender' => 'male', 'status' => 'active']);
+    $otherStudent = Student::create(['class_id' => $class->id, 'user_id' => $otherUser->id, 'name' => 'Other Hifz Student', 'gender' => 'female', 'status' => 'active']);
+    StudentHifzEnrollment::create(['student_id' => $student->id, 'hifz_program' => true]);
+    StudentHifzEnrollment::create(['student_id' => $otherStudent->id, 'hifz_program' => true]);
+    HifzLog::create(['student_id' => $student->id, 'date' => today(), 'type' => 'sabaq', 'from_ref' => 'p1', 'to_ref' => 'p2', 'status' => 'completed', 'remarks' => 'OWN_HIFZ_RECORD']);
+    HifzLog::create(['student_id' => $otherStudent->id, 'date' => today(), 'type' => 'sabaq', 'from_ref' => 'p3', 'to_ref' => 'p4', 'status' => 'completed', 'remarks' => 'OTHER_HIFZ_SECRET']);
+
+    $this->actingAs($studentUser)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('student.dashboard'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('hifz.recent.0.remarks', 'OWN_HIFZ_RECORD')
+            ->missing('hifz.recent.1'));
 });
