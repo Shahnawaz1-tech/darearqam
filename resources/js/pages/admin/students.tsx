@@ -81,6 +81,7 @@ interface Student {
     class: { id: number; name: string } | null;
     admitted_at: string | null;
     deleted_at: string | null;
+    photo_url: string | null;
 }
 
 interface ClassOption {
@@ -554,8 +555,8 @@ function QuickStudentFormFields({
                     <h3 className="font-semibold text-foreground">Student details</h3>
                     <p className="text-sm text-muted-foreground">Basic information for the student record.</p>
                 </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="sm:col-span-2">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="sm:col-span-2 lg:col-span-3">
                         <label className="mb-1.5 block text-sm font-medium">Student name <span className="text-destructive">*</span></label>
                         <Input autoFocus required maxLength={100} placeholder="Enter student's full name" {...field('name')} />
                         <InputError message={errors.name} className="mt-1" />
@@ -593,7 +594,7 @@ function QuickStudentFormFields({
                     <h3 className="font-semibold text-foreground">Class & placement</h3>
                     <p className="text-sm text-muted-foreground">Choose the student&apos;s class and admission status.</p>
                 </div>
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     <div>
                         <label className="mb-1.5 block text-sm font-medium">Class</label>
                         <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" {...field('class_id')}>
@@ -653,7 +654,7 @@ function QuickStudentFormFields({
                     <h3 className="font-semibold text-foreground">Parent / guardian</h3>
                     <p className="text-sm text-muted-foreground">Contact details used for communication and parent access.</p>
                 </div>
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     <div>
                         <label className="mb-1.5 block text-sm font-medium">Mother&apos;s name</label>
                         <Input maxLength={100} {...field('mother_name')} />
@@ -681,7 +682,7 @@ function QuickStudentFormFields({
                         <Input type="tel" maxLength={32} {...field('emergency_contact')} />
                         <InputError message={errors.emergency_contact} className="mt-1" />
                     </div>
-                    <div className="sm:col-span-2">
+                    <div className="sm:col-span-2 lg:col-span-3">
                         <label className="mb-1.5 block text-sm font-medium">Home address</label>
                         <textarea maxLength={1000} className="min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] focus-visible:outline-none" placeholder="Street, area, city" value={data.address} onChange={(event) => onChange('address', event.target.value)} />
                         <InputError message={errors.address} className="mt-1" />
@@ -1412,7 +1413,7 @@ function StudentsDesktop({
                     >
                         <DialogContent className={admissionMode
                             ? 'fixed inset-0 left-0 top-0 z-50 h-[100dvh] w-screen max-w-none translate-x-0 translate-y-0 gap-6 overflow-y-auto rounded-none border-0 bg-background p-4 shadow-none sm:max-w-none sm:p-6 [&>button]:hidden'
-                            : 'flex h-[min(90dvh,52rem)] max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-4xl flex-col gap-0 overflow-hidden rounded-2xl border-border bg-card p-0 shadow-2xl sm:w-[calc(100%-2rem)]'}
+                            : 'flex h-[min(90dvh,60rem)] max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-5xl flex-col gap-0 overflow-hidden rounded-2xl border-border bg-card p-0 shadow-2xl sm:w-[calc(100%-2rem)]'}
                             hideOverlay={admissionMode}
                             style={admissionMode ? {
                                 top: '62px',
@@ -1768,18 +1769,44 @@ function StudentsDesktop({
                                                                 '—'}
                                                         </td>
                                                         <td className="px-4 py-3 font-medium text-brand-ink">
-                                                            <Link
-                                                                href={show.url({
-                                                                    student:
-                                                                        student.id,
-                                                                })}
-                                                                className="font-semibold hover:underline"
-                                                            >
-                                                                {student.name}
-                                                            </Link>
-                                                            <div className="mt-1 flex flex-wrap gap-1.5 text-[10px] font-medium">
-                                                                <span className={`rounded-full px-2 py-0.5 ${student.student_login?.active ? 'bg-success-soft text-success-ink' : 'bg-subtle text-foreground-tertiary'}`}>Student login {student.student_login ? (student.student_login.active ? 'active' : 'disabled') : 'not created'}</span>
-                                                                <span className={`rounded-full px-2 py-0.5 ${student.parent_login?.active ? 'bg-success-soft text-success-ink' : 'bg-subtle text-foreground-tertiary'}`}>Parent login {student.parent_login ? (student.parent_login.active ? 'active' : 'disabled') : 'not created'}</span>
+                                                            <div className="flex items-center gap-3">
+                                                                {/* Student photo / avatar */}
+                                                                <div className="shrink-0">
+                                                                    {student.photo_url ? (
+                                                                        <img
+                                                                            src={student.photo_url}
+                                                                            alt={student.name}
+                                                                            className="size-9 rounded-full border border-border object-cover"
+                                                                            onError={(e) => {
+                                                                                const target = e.currentTarget as HTMLImageElement;
+                                                                                target.style.display = 'none';
+                                                                                const next = target.nextElementSibling as HTMLElement | null;
+                                                                                if (next) next.style.display = 'flex';
+                                                                            }}
+                                                                        />
+                                                                    ) : null}
+                                                                    <span
+                                                                        aria-hidden="true"
+                                                                        className="size-9 items-center justify-center rounded-full border border-border bg-muted text-sm font-semibold text-muted-foreground uppercase"
+                                                                        style={{ display: student.photo_url ? 'none' : 'flex' }}
+                                                                    >
+                                                                        {student.name.charAt(0)}
+                                                                    </span>
+                                                                </div>
+                                                                <div>
+                                                                    <Link
+                                                                        href={show.url({
+                                                                            student: student.id,
+                                                                        })}
+                                                                        className="font-semibold hover:underline"
+                                                                    >
+                                                                        {student.name}
+                                                                    </Link>
+                                                                    <div className="mt-1 flex flex-wrap gap-1.5 text-[10px] font-medium">
+                                                                        <span className={`rounded-full px-2 py-0.5 ${student.student_login?.active ? 'bg-success-soft text-success-ink' : 'bg-subtle text-foreground-tertiary'}`}>Student login {student.student_login ? (student.student_login.active ? 'active' : 'disabled') : 'not created'}</span>
+                                                                        <span className={`rounded-full px-2 py-0.5 ${student.parent_login?.active ? 'bg-success-soft text-success-ink' : 'bg-subtle text-foreground-tertiary'}`}>Parent login {student.parent_login ? (student.parent_login.active ? 'active' : 'disabled') : 'not created'}</span>
+                                                                    </div>
+                                                                </div>
                                                             </div>
                                                         </td>
                                                         <td className="hidden px-4 py-3 text-muted-foreground md:table-cell">
