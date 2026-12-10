@@ -1,6 +1,8 @@
 <?php
 
 use App\Models\Attendance;
+use App\Models\Branch;
+use App\Models\Madrasa;
 use App\Models\MadrasaClass;
 use App\Models\StaffAttendance;
 use App\Models\Student;
@@ -8,6 +10,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
 function initializeAttendanceTenant(Tenant $tenant): void
@@ -26,6 +29,7 @@ function createAttendanceClass(string $name): MadrasaClass
 }
 
 test('admin attendance index returns the selected day rosters and their attendance states', function () {
+    Storage::fake('private');
     $admin = User::factory()->create();
     $teacher = User::factory()->create(['name' => 'Teacher One']);
     $staff = User::factory()->create(['name' => 'Z Staff Member']);
@@ -36,11 +40,14 @@ test('admin attendance index returns the selected day rosters and their attendan
     initializeAttendanceTenant($tenant);
 
     $class = createAttendanceClass('Hifz');
+    $photoPath = "tenants/{$tenant->id}/students/photos/daily-student.jpg";
+    Storage::disk('private')->put($photoPath, 'private photo bytes');
     $student = Student::create([
         'class_id' => $class->id,
         'name' => 'Daily Student',
         'roll_number' => 'H-01',
         'status' => 'active',
+        'photo' => $photoPath,
     ]);
     $date = '2026-03-10';
     Attendance::create([
@@ -64,6 +71,7 @@ test('admin attendance index returns the selected day rosters and their attendan
             ->where('date', $date)
             ->where('students.0.name', 'Daily Student')
             ->where('students.0.class_id', $class->id)
+            ->where('students.0.photo_url', route('student-files.students.photo', $student))
             ->where('students.0.status', 'late')
             ->where('staff.0.id', $teacher->id)
             ->where('staff.0.role', Tenant::ROLE_STAFF)
@@ -108,8 +116,8 @@ test('attendance exports support an individual student and printable pdf report'
 
     $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id]);
     $csv = $this->get(route('admin.attendance.export', [
-        'date_from' => '2026-03-10',
-        'date_to' => '2026-03-10',
+        'date_from' => '2026-03-09',
+        'date_to' => '2026-03-11',
         'session' => 'all',
         'student_id' => $student->id,
         'format' => 'csv',
@@ -118,14 +126,49 @@ test('attendance exports support an individual student and printable pdf report'
     expect($csv)->toContain('Selected Report Student')->not->toContain('Other Report Student');
 
     $this->get(route('admin.attendance.export', [
-        'date_from' => '2026-03-10',
-        'date_to' => '2026-03-10',
+        'date_from' => '2026-03-09',
+        'date_to' => '2026-03-11',
         'session' => 'all',
         'student_id' => $student->id,
         'format' => 'pdf',
     ]))->assertOk()
         ->assertSee('Selected Report Student')
         ->assertSee('Save as PDF');
+});
+
+test('attendance export IDs cannot widen a branch admin report', function () {
+    $branchAdmin = User::factory()->create();
+    $owner = User::factory()->create();
+    $tenant = Tenant::create(['name' => 'Branch Attendance Export Tenant']);
+    $tenant->users()->attach($branchAdmin->id, ['role' => Tenant::ROLE_BRANCH_ADMIN]);
+    $tenant->users()->attach($owner->id, ['role' => Tenant::ROLE_OWNER]);
+    initializeAttendanceTenant($tenant);
+    $madrasa = Madrasa::factory()->create();
+    $branchA = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Attendance Export A']);
+    $branchB = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Attendance Export B']);
+    $branchAdmin->forceFill(['branch_id' => $branchA->id])->save();
+    $classA = createAttendanceClass('Attendance A Class');
+    $classA->forceFill(['branch_id' => $branchA->id])->save();
+    $classB = createAttendanceClass('Attendance B Class');
+    $classB->forceFill(['branch_id' => $branchB->id])->save();
+    $studentA = Student::create(['class_id' => $classA->id, 'branch_id' => $branchA->id, 'name' => 'Attendance Branch A Student', 'status' => 'active']);
+    $studentB = Student::create(['class_id' => $classB->id, 'branch_id' => $branchB->id, 'name' => 'Attendance Branch B Secret', 'status' => 'active']);
+    foreach ([[$studentA, $classA], [$studentB, $classB]] as [$student, $class]) {
+        Attendance::create(['student_id' => $student->id, 'class_id' => $class->id, 'date' => '2026-03-10', 'status' => 'present']);
+    }
+    expect(Attendance::count())->toBe(2);
+    $query = ['date_from' => '2026-03-09', 'date_to' => '2026-03-11', 'session' => 'all'];
+
+    $this->actingAs($branchAdmin)->withSession(['current_tenant_id' => $tenant->id]);
+    $branchCsv = $this->get(route('admin.attendance.export', [...$query, 'student_id' => $studentB->id]))
+        ->assertOk()->streamedContent();
+    expect($branchCsv)->not->toContain('Attendance Branch B Secret');
+    $classCsv = $this->get(route('admin.attendance.export', [...$query, 'class_id' => $classB->id]))
+        ->assertOk()->streamedContent();
+    expect($classCsv)->not->toContain('Attendance Branch B Secret');
+
+    $tenantCsv = $this->actingAs($owner)->get(route('admin.attendance.export', $query))->assertOk()->streamedContent();
+    expect($tenantCsv)->toContain('Attendance Branch A Student')->toContain('Attendance Branch B Secret');
 });
 
 test('admin can save class-wise student attendance and leave unmarked students untouched', function () {

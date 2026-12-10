@@ -341,7 +341,7 @@ class AttendanceService
                 'class_name'    => $s->class?->name,
                 'section_id'    => $s->section_id,
                 'section_name'  => $s->section?->name,
-                'photo_url'     => $s->photo ? '/storage/'.ltrim($s->photo, '/') : null,
+                'photo_url'     => $s->photo ? route('student-files.students.photo', $s) : null,
                 'status'        => $s->attendances->first()?->status,
                 'attendance_id' => $s->attendances->first()?->id,
                 'note'          => $s->attendances->first()?->note,

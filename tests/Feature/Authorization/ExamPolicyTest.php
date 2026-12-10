@@ -5,6 +5,7 @@ use App\Models\Exam;
 use App\Models\Madrasa;
 use App\Models\MadrasaClass;
 use App\Models\Student;
+use App\Models\StudentExamSummary;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Tenancy\TenantContext;
@@ -162,4 +163,32 @@ test('branch admin cannot create an exam or enter results for another branch cla
 
     $this->assertDatabaseMissing('exams', ['tenant_id' => $tenant->id, 'title' => 'Unauthorized Exam']);
     $this->assertDatabaseMissing('results', ['tenant_id' => $tenant->id, 'exam_id' => $exam->id, 'student_id' => $student->id]);
+});
+
+test('branch admin report-card ID cannot pair an own student with a foreign-branch exam', function () {
+    $branchAdmin = User::factory()->create();
+    $owner = User::factory()->create();
+    $tenant = Tenant::create(['name' => 'Branch Report Card Authorization']);
+    $tenant->users()->attach($branchAdmin->id, ['role' => Tenant::ROLE_BRANCH_ADMIN]);
+    $tenant->users()->attach($owner->id, ['role' => Tenant::ROLE_OWNER]);
+    app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
+    $madrasa = Madrasa::factory()->create();
+    $branchA = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Report Card Branch A']);
+    $branchB = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Report Card Branch B']);
+    $branchAdmin->forceFill(['branch_id' => $branchA->id])->save();
+    $classA = MadrasaClass::create(['name' => 'Report Card Class A', 'type' => 'general', 'session' => '2026', 'branch_id' => $branchA->id]);
+    $classB = MadrasaClass::create(['name' => 'Report Card Class B', 'type' => 'general', 'session' => '2026', 'branch_id' => $branchB->id]);
+    $studentA = Student::create(['name' => 'Branch A Report Student', 'gender' => 'female', 'status' => 'active', 'branch_id' => $branchA->id, 'class_id' => $classA->id]);
+    $studentB = Student::create(['name' => 'Branch B Report Student', 'gender' => 'male', 'status' => 'active', 'branch_id' => $branchB->id, 'class_id' => $classB->id]);
+    $examB = Exam::create(['class_id' => $classB->id, 'title' => 'Branch B Report Exam', 'type' => 'midterm', 'is_published' => true]);
+    StudentExamSummary::create([
+        'exam_id' => $examB->id, 'student_id' => $studentB->id, 'total_marks' => 100,
+        'obtained_marks' => 80, 'percentage' => 80, 'grade' => 'A', 'passed' => true, 'position' => 1,
+    ]);
+
+    $this->actingAs($branchAdmin)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.exams.report-card', [$examB, $studentA]))
+        ->assertForbidden();
+    $this->actingAs($owner)->get(route('admin.exams.report-card', [$examB, $studentB]))
+        ->assertOk();
 });

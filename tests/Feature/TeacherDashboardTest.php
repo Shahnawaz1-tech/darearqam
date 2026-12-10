@@ -1,7 +1,9 @@
 <?php
 
+use App\Models\HifzLog;
 use App\Models\MadrasaClass;
 use App\Models\Student;
+use App\Models\StudentHifzEnrollment;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Tenancy\TenantContext;
@@ -88,6 +90,75 @@ test('teacher cannot mark attendance for another teacher class', function () {
             'entries' => [['student_id' => $student->id, 'status' => 'present']],
         ])
         ->assertForbidden();
+});
+
+test('teacher message replies require the message class assignment and tenant', function () {
+    $teacher = User::factory()->create();
+    $parent = User::factory()->create(['is_parent_account' => true]);
+    $tenant = Tenant::create(['name' => 'Teacher Message Tenant']);
+    $tenant->users()->attach($teacher->id, ['role' => Tenant::ROLE_STAFF]);
+    $tenant->users()->attach($parent->id, ['role' => Tenant::ROLE_PARENT]);
+    app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
+    $assignedClass = MadrasaClass::create(['name' => 'Assigned Message Class', 'type' => 'general', 'session' => '2026']);
+    $unassignedClass = MadrasaClass::create(['name' => 'Unassigned Message Class', 'type' => 'general', 'session' => '2026']);
+    DB::table('teacher_class')->insert([
+        'tenant_id' => $tenant->id, 'user_id' => $teacher->id, 'class_id' => $assignedClass->id,
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
+    $student = Student::create(['class_id' => $unassignedClass->id, 'name' => 'Message Student', 'status' => 'active']);
+    $messageId = DB::table('parent_messages')->insertGetId([
+        'tenant_id' => $tenant->id, 'class_id' => $unassignedClass->id, 'student_id' => $student->id,
+        'guardian_name' => 'Guardian', 'channel' => 'message', 'subject' => 'Question',
+        'body' => 'Private family message', 'direction' => 'in', 'created_at' => now(), 'updated_at' => now(),
+    ]);
+
+    $this->actingAs($teacher)->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('teacher.messages.reply', $messageId), ['body' => 'Unauthorized reply'])
+        ->assertForbidden();
+    expect(DB::table('parent_messages')->where('replied_to_id', $messageId)->count())->toBe(0);
+
+    $otherTenant = Tenant::create(['name' => 'Foreign Teacher Message Tenant']);
+    app(TenantContext::class)->initialize(new Collection([$otherTenant]), $otherTenant);
+    $foreignClass = MadrasaClass::create(['name' => 'Foreign Message Class', 'type' => 'general', 'session' => '2026']);
+    $foreignStudent = Student::create(['class_id' => $foreignClass->id, 'name' => 'Foreign Message Student', 'status' => 'active']);
+    $foreignMessageId = DB::table('parent_messages')->insertGetId([
+        'tenant_id' => $otherTenant->id, 'class_id' => $foreignClass->id, 'student_id' => $foreignStudent->id,
+        'guardian_name' => 'Foreign Guardian', 'channel' => 'message', 'subject' => 'Foreign question',
+        'body' => 'Foreign tenant private message', 'direction' => 'in', 'created_at' => now(), 'updated_at' => now(),
+    ]);
+    app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
+    $this->post(route('teacher.messages.reply', $foreignMessageId), ['body' => 'Cross-tenant reply'])
+        ->assertForbidden();
+    $this->actingAs($parent)->post(route('teacher.messages.reply', $messageId), ['body' => 'Parent attempt'])
+        ->assertForbidden();
+    expect(DB::table('parent_messages')->whereIn('replied_to_id', [$messageId, $foreignMessageId])->count())->toBe(0);
+});
+
+test('teacher Hifz writes require an authorized student and class', function () {
+    $teacher = User::factory()->create();
+    $tenant = Tenant::create(['name' => 'Teacher Hifz Authorization Tenant']);
+    $tenant->users()->attach($teacher->id, ['role' => Tenant::ROLE_STAFF]);
+    app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
+    $assignedClass = MadrasaClass::create(['name' => 'Hifz Assigned Class', 'type' => 'hifz', 'session' => '2026']);
+    $unassignedClass = MadrasaClass::create(['name' => 'Hifz Unassigned Class', 'type' => 'hifz', 'session' => '2026']);
+    DB::table('teacher_class')->insert([
+        'tenant_id' => $tenant->id, 'user_id' => $teacher->id, 'class_id' => $assignedClass->id,
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
+    $assignedStudent = Student::create(['class_id' => $assignedClass->id, 'name' => 'Assigned Hifz Student', 'status' => 'active']);
+    $unassignedStudent = Student::create(['class_id' => $unassignedClass->id, 'name' => 'Unassigned Hifz Student', 'status' => 'active']);
+    StudentHifzEnrollment::create(['student_id' => $assignedStudent->id, 'hifz_program' => true]);
+    StudentHifzEnrollment::create(['student_id' => $unassignedStudent->id, 'hifz_program' => true]);
+    $payload = ['date' => '2026-12-10', 'type' => 'sabaq', 'para' => 1, 'page_from' => 1, 'page_to' => 2];
+
+    $this->actingAs($teacher)->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('teacher.hifz.store'), ['student_id' => $assignedStudent->id, ...$payload])
+        ->assertRedirect();
+    $this->post(route('teacher.hifz.store'), ['student_id' => $unassignedStudent->id, ...$payload])
+        ->assertForbidden();
+
+    expect(HifzLog::where('student_id', $assignedStudent->id)->count())->toBe(1)
+        ->and(HifzLog::where('student_id', $unassignedStudent->id)->count())->toBe(0);
 });
 
 test('teacher can record morning and evening attendance separately and admin can review both', function () {
