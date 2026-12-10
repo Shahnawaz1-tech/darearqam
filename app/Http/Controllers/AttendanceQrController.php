@@ -41,10 +41,26 @@ class AttendanceQrController extends Controller
                 ->orderBy('name')->paginate(24)->withQueryString();
 
             $people->getCollection()->transform(function (Student $student) use ($tenant, $credentials): array {
+                $student->load(['class:id,name', 'section:id,name']);
                 $credential = $credentials->issue((int) $tenant->id, 'student', (int) $student->id);
-                return ['id' => $student->id, 'name' => $student->name, 'detail' => $student->admission_number ?? $student->roll_number ?? 'Student',
+                return [
+                    'id' => $student->id,
+                    'name' => $student->name,
+                    'father_name' => $student->father_name,
+                    'mother_name' => $student->mother_name,
+                    'detail' => $student->admission_number ?? $student->roll_number ?? 'Student',
+                    'admission_number' => $student->admission_number,
+                    'roll_number' => $student->roll_number,
+                    'class_name' => $student->class?->name,
+                    'section_name' => $student->section?->name,
+                    'date_of_birth' => $student->date_of_birth?->format('d M Y'),
+                    'blood_group' => $student->blood_group,
+                    'phone' => $student->phone,
+                    'address' => $student->address,
+                    'admission_date' => $student->admission_date?->format('d M Y'),
                     'photo' => $student->photo ? route('student-files.students.photo', $student) : null,
-                    'qrSvg' => $credentials->svg($credentials->token($credential))];
+                    'qrSvg' => $credentials->svg($credentials->token($credential)),
+                ];
             });
         } else {
             $people = $tenant->users()->wherePivotIn('role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])
@@ -64,6 +80,9 @@ class AttendanceQrController extends Controller
             'people' => $people,
             'filters' => ['type' => $type, 'search' => $search],
             'schoolName' => $tenant->name,
+            'schoolPhone' => $tenant->contact_phone,
+            'schoolAddress' => $tenant->address,
+            'schoolLogo' => $tenant->logo_path ? asset('storage/'.$tenant->logo_path) : null,
         ]);
     }
 
