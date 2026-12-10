@@ -27,6 +27,11 @@ class StudentFeeInvoice extends TenantOwnedModel
         return $this->hasMany(StudentFeePayment::class, 'invoice_id');
     }
 
+    public function fee(): BelongsTo
+    {
+        return $this->belongsTo(Fee::class);
+    }
+
     public function discounts(): HasMany
     {
         return $this->hasMany(StudentFeeDiscount::class, 'invoice_id');

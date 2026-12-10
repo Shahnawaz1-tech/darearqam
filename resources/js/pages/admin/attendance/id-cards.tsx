@@ -161,7 +161,9 @@ function IdCardModal({ person, schoolName, schoolPhone, schoolAddress, schoolLog
                 <div className="bg-[#f9f5ff] px-4 pt-0 pb-3 rounded-b-2xl">
                     <div className="h-1.5 -mx-4 mb-3" style={{ background: 'linear-gradient(90deg,#4a1259,#8b3a9c)' }} />
                     <div className="grid grid-cols-2 gap-x-4 gap-y-2">
-                        {[person.date_of_birth && ['Date of Birth', person.date_of_birth], person.admission_date && ['Admission Date', person.admission_date], person.phone && ['Contact', person.phone]].filter(Boolean).map(([l, v]) => (
+                        {[person.date_of_birth && ['Date of Birth', person.date_of_birth], person.admission_date && ['Admission Date', person.admission_date], person.phone && ['Contact', person.phone]]
+                            .filter((item): item is [string, string] => Array.isArray(item))
+                            .map(([l, v]) => (
                             <div key={l as string}><p className="text-[8px] font-bold uppercase tracking-wider text-purple-400">{l as string}</p><p className="text-[10px] font-semibold text-gray-800 truncate">{v as string}</p></div>
                         ))}
                     </div>

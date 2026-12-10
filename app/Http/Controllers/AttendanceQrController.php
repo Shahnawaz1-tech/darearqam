@@ -68,7 +68,7 @@ class AttendanceQrController extends Controller
                     'address' => $student->address,
                     'admission_date' => $student->admission_date?->format('d M Y'),
                     'photo' => $student->photo ? route('student-files.students.photo', $student) : null,
-                    'qrSvg' => $credentials->svg($credentials->token($credential)),
+                    'qrSvg' => $credentials->svg(route('documents.verify-id-card', ['token' => $credentials->token($credential)])),
                 ];
             });
         } else {
@@ -156,11 +156,25 @@ class AttendanceQrController extends Controller
 
     private function recordScan(Request $request, TenantContext $context, AttendanceQrCredentialService $credentials, AttendanceService $attendance, bool $selfOnly): RedirectResponse
     {
-        $data = $request->validate(['token' => ['required', 'string', 'size:64']]);
+        $data = $request->validate([
+            'token' => ['required', 'string', function (string $attribute, mixed $value, \Closure $fail): void {
+                $token = is_string($value) ? trim($value) : '';
+                $segment = str_starts_with($token, 'http://') || str_starts_with($token, 'https://')
+                    ? basename(parse_url($token, PHP_URL_PATH) ?: '')
+                    : $token;
+                if (! preg_match('/^[a-fA-F0-9]{64}$/', $segment)) {
+                    $fail('The QR code is invalid.');
+                }
+            }],
+        ]);
+        $rawToken = trim((string) $data['token']);
+        $token = str_starts_with($rawToken, 'http://') || str_starts_with($rawToken, 'https://')
+            ? basename(parse_url($rawToken, PHP_URL_PATH) ?: '')
+            : $rawToken;
         $tenant = $context->current();
         abort_unless($tenant instanceof Tenant, 403);
         $credential = AttendanceQrCredential::query()->where('tenant_id', $tenant->id)
-            ->where('token_hash', hash('sha256', $data['token']))->where('is_active', true)->firstOrFail();
+            ->where('token_hash', hash('sha256', strtolower($token)))->where('is_active', true)->firstOrFail();
         abort_unless(! $selfOnly || $credential->subject_type === 'student', 403);
         $now = CarbonImmutable::now($tenant->timezone ?: 'Asia/Karachi');
         $date = $now->toDateString();

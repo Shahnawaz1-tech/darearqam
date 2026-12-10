@@ -31,4 +31,9 @@ class StudentFeePayment extends TenantOwnedModel
     {
         return $this->hasMany(StudentFeePaymentReversal::class, 'payment_id');
     }
+
+    public function recordedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'recorded_by');
+    }
 }
