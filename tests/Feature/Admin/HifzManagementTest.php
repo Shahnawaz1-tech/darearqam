@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\Branch;
 use App\Models\HifzLog;
+use App\Models\Madrasa;
 use App\Models\Student;
 use App\Models\StudentHifzEnrollment;
 use App\Models\StudentHifzMonthlySummary;
@@ -24,18 +26,20 @@ test('hifz log stores page details and does not count entries marked not done', 
     $tenant = hifzManagementTenant($admin);
     $student = Student::create(['name' => 'Hifz Student', 'gender' => 'male', 'status' => 'active']);
     StudentHifzEnrollment::create(['student_id' => $student->id, 'hifz_program' => true]);
+    $spoofedTeacher = User::factory()->create();
 
     $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])
         ->post(route('admin.students.hifz.logs.store', $student), [
             'date' => '2026-12-08', 'type' => 'sabaq', 'para' => 1,
             'page_from' => 1, 'page_to' => 2, 'line_from' => 1, 'line_to' => 5,
             'total_lines' => 10, 'mistakes' => 2, 'prompts' => 1,
-            'status' => 'not_done', 'not_done_reason' => 'Absent',
+            'status' => 'not_done', 'not_done_reason' => 'Absent', 'teacher_id' => $spoofedTeacher->id,
         ])->assertRedirect()->assertSessionHasNoErrors();
 
     $log = HifzLog::firstOrFail();
     expect($log->status)->toBe('not_done')
         ->and($log->page_from)->toBe(1)
+        ->and($log->teacher_id)->toBe($admin->id)
         ->and(StudentHifzMonthlySummary::count())->toBe(0);
 
     foreach ([['page_from' => 3, 'page_to' => 4], ['page_from' => 5, 'page_to' => 6]] as $pages) {
@@ -45,6 +49,32 @@ test('hifz log stores page details and does not count entries marked not done', 
             ])->assertRedirect()->assertSessionHasNoErrors();
     }
     expect(HifzLog::where('type', 'manzil')->count())->toBe(2);
+});
+
+test('branch admins cannot assign a Hifz teacher from another branch', function () {
+    $branchAdmin = User::factory()->create();
+    $tenant = Tenant::create(['name' => 'Hifz Branch Assignment']);
+    $tenant->users()->attach($branchAdmin->id, ['role' => Tenant::ROLE_BRANCH_ADMIN]);
+    app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
+
+    $madrasa = Madrasa::factory()->create();
+    $branchA = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Hifz Branch A']);
+    $branchB = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Hifz Branch B']);
+    $branchAdmin->forceFill(['branch_id' => $branchA->id])->save();
+    $teacher = User::factory()->create(['branch_id' => $branchB->id]);
+    $tenant->users()->attach($teacher->id, ['role' => Tenant::ROLE_STAFF]);
+    $student = Student::create([
+        'name' => 'Hifz Branch Student', 'gender' => 'male', 'status' => 'active', 'branch_id' => $branchA->id,
+    ]);
+
+    $this->actingAs($branchAdmin)->withSession(['current_tenant_id' => $tenant->id])
+        ->patch(route('admin.students.hifz.enrollment', $student), [
+            'hifz_program' => true,
+            'nazra_program' => false,
+            'assigned_hifz_teacher_id' => $teacher->id,
+        ])->assertSessionHasErrors('assigned_hifz_teacher_id');
+
+    $this->assertDatabaseMissing('student_hifz_enrollments', ['tenant_id' => $tenant->id, 'student_id' => $student->id]);
 });
 
 test('only tenant owners and admins can change hifz settings', function () {

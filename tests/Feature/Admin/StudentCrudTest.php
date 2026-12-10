@@ -1,11 +1,14 @@
 <?php
 
 use App\Models\AcademicSession;
+use App\Models\Branch;
+use App\Models\Madrasa;
 use App\Models\MadrasaClass;
 use App\Models\Student;
 use App\Models\StudentEnrollment;
 use App\Models\StudentSection;
 use App\Models\StudentStatusHistory;
+use App\Models\Subject;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\StudentRollNumberGenerator;
@@ -151,6 +154,58 @@ test('admission requires a section when the selected class has sections', functi
         ])->assertSessionHasErrors(['section_id']);
 });
 
+test('branch admin cannot assign a student to another branch class or section', function () {
+    $branchAdmin = User::factory()->create();
+    $tenant = Tenant::create(['name' => 'Branch Student Admission']);
+    $tenant->users()->attach($branchAdmin->id, ['role' => Tenant::ROLE_BRANCH_ADMIN]);
+    app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
+
+    $madrasa = Madrasa::factory()->create();
+    $branchA = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Branch A']);
+    $branchB = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Branch B']);
+    $branchAdmin->forceFill(['branch_id' => $branchA->id])->save();
+    $class = MadrasaClass::create([
+        'name' => 'Branch B Class', 'type' => 'general', 'session' => '2026', 'branch_id' => $branchB->id, 'is_active' => true,
+    ]);
+
+    $this->actingAs($branchAdmin)->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('admin.students.store'), [
+            'name' => 'Wrong Branch Student', 'class_id' => $class->id, 'gender' => 'male', 'status' => 'active',
+        ])->assertSessionHasErrors('class_id');
+
+    $sharedClass = MadrasaClass::create([
+        'name' => 'Shared Class', 'type' => 'general', 'session' => '2026', 'is_active' => true,
+    ]);
+    $this->actingAs($branchAdmin)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.admission.create'))
+        ->assertInertia(fn ($page) => $page
+            ->has('classes', 1)
+            ->where('classes.0.name', 'Shared Class'));
+
+    $wrongSection = StudentSection::create([
+        'tenant_id' => $tenant->id, 'branch_id' => $branchB->id, 'class_id' => $sharedClass->id, 'name' => 'B', 'is_active' => true,
+    ]);
+
+    $this->actingAs($branchAdmin)->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('admin.students.store'), [
+            'name' => 'Wrong Branch Section Student', 'class_id' => $sharedClass->id, 'section_id' => $wrongSection->id,
+            'gender' => 'male', 'status' => 'active',
+        ])->assertSessionHasErrors('section_id');
+
+    $sharedSection = StudentSection::create([
+        'tenant_id' => $tenant->id, 'branch_id' => null, 'class_id' => $sharedClass->id, 'name' => 'Shared', 'is_active' => true,
+    ]);
+    $this->actingAs($branchAdmin)->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('admin.students.store'), [
+            'name' => 'Shared Section Student', 'class_id' => $sharedClass->id, 'section_id' => $sharedSection->id,
+            'gender' => 'male', 'status' => 'active',
+        ])->assertSessionHasNoErrors();
+
+    $student = Student::query()->where('name', 'Shared Section Student')->firstOrFail();
+    expect($student->branch_id)->toBe($branchA->id)
+        ->and($student->section_id)->toBe($sharedSection->id);
+});
+
 test('roll number sequences increment independently by class and academic session', function () {
     $admin = User::factory()->create();
     $tenant = createStudentCrudTenant($admin);
@@ -178,7 +233,7 @@ test('completing a pending student admission assigns their login to the class se
     $session = AcademicSession::create(['name' => '2026-27', 'code' => '2026-27', 'is_active' => true, 'is_current' => true]);
     $class = MadrasaClass::create(['name' => 'Assigned Class', 'type' => 'general', 'session' => '2026-27', 'is_active' => true]);
     $class->academicSessions()->attach($session->id, ['tenant_id' => $tenant->id]);
-    $subject = \App\Models\Subject::create(['class_id' => $class->id, 'name' => 'Fiqh', 'total_marks' => 100, 'passing_marks' => 40]);
+    $subject = Subject::create(['class_id' => $class->id, 'name' => 'Fiqh', 'total_marks' => 100, 'passing_marks' => 40]);
     DB::table('class_subject')->insert([
         'tenant_id' => $tenant->id, 'class_id' => $class->id, 'subject_id' => $subject->id,
         'created_at' => now(), 'updated_at' => now(),
@@ -187,6 +242,14 @@ test('completing a pending student admission assigns their login to the class se
         'user_id' => $studentUser->id, 'name' => $studentUser->name, 'email' => $studentUser->email,
         'gender' => 'other', 'status' => 'pending_admission',
     ]);
+
+    $this->actingAs($studentUser)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('student.dashboard'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('student/pending-admission')
+            ->where('studentName', $student->name)
+            ->missing('currentDarja'));
 
     $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])
         ->patch(route('admin.students.update', $student), [
@@ -222,6 +285,29 @@ test('completing a pending student admission assigns their login to the class se
             ->where('currentDarja.name', 'Assigned Class')
             ->where('currentDarja.academicYear', '2026-27')
             ->where('subjects.0.name', 'Fiqh'));
+});
+
+test('student dashboard preserves a null current darja when there is no active enrollment', function () {
+    $admin = User::factory()->create();
+    $tenant = createStudentCrudTenant($admin);
+    $studentUser = User::factory()->create(['registration_role' => Tenant::ROLE_STUDENT]);
+    $tenant->users()->attach($studentUser->id, ['role' => Tenant::ROLE_STUDENT]);
+    $student = Student::create([
+        'user_id' => $studentUser->id,
+        'name' => $studentUser->name,
+        'email' => $studentUser->email,
+        'gender' => 'other',
+        'status' => 'active',
+    ]);
+
+    $this->actingAs($studentUser)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('student.dashboard'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('student/dashboard')
+            ->where('student.id', $student->id)
+            ->where('currentDarja', null)
+            ->has('subjects', 0));
 });
 
 test('admin status updates are recorded in student status history', function () {

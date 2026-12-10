@@ -202,7 +202,11 @@ class StudentController extends Controller
         $academicSessions = AcademicSession::active()->orderByDesc('is_current')->orderByDesc('starts_at')->get(['id', 'name', 'code', 'is_current']);
         $currentAcademicSession = $academicSessions->firstWhere('is_current', true);
         $classes = MadrasaClass::query()
-            ->select(['id', 'name', 'is_active', 'academic_session_id', 'session'])
+            ->when($request->user()->isBranchAdmin(), function ($query) use ($request): void {
+                $branchId = app(StudentAccess::class)->authorizedBranchId($request->user());
+                $query->where(fn ($branches) => $branches->whereNull('branch_id')->orWhere('branch_id', $branchId ?? 0));
+            })
+            ->select(['id', 'name', 'is_active', 'academic_session_id', 'session', 'branch_id'])
             ->with(['academicSession:id,name', 'academicSessions:id', 'assignedSubjects:id,name'])
             ->withCount(['students' => fn ($query) => app(StudentAccess::class)->scope($query, $request->user())])
             ->withCount([
@@ -591,8 +595,7 @@ class StudentController extends Controller
         Student $student,
         GenerateAdmissionNumber $admissionNumberGenerator,
         StudentRollNumberGenerator $rollNumberGenerator,
-    ): RedirectResponse
-    {
+    ): RedirectResponse {
         Gate::authorize('update', $student);
         $validated = $request->validated();
         if ($request->boolean('admission_mode') && $student->status === 'pending_admission') {

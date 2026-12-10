@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AcademicSession;
+use App\Models\MadrasaClass;
 use App\Models\Student;
 use App\Models\StudentActivityLog;
 use App\Models\StudentEnrollment;
@@ -15,6 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class StudentEnrollmentController extends Controller
 {
@@ -30,7 +32,7 @@ class StudentEnrollmentController extends Controller
             'reason' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $this->ensureSectionMatchesClass($validated['section_id'] ?? null, $validated['class_id']);
+        $this->authorizePlacement($student, (int) $validated['class_id'], isset($validated['section_id']) ? (int) $validated['section_id'] : null);
 
         DB::transaction(function () use ($student, $validated, $request): void {
             $student = Student::whereKey($student->id)->lockForUpdate()->firstOrFail();
@@ -85,7 +87,7 @@ class StudentEnrollmentController extends Controller
             'reason' => ['required', 'string', 'max:255'],
         ]);
 
-        $this->ensureSectionMatchesClass($validated['section_id'] ?? null, $validated['class_id']);
+        $this->authorizePlacement($student, (int) $validated['class_id'], isset($validated['section_id']) ? (int) $validated['section_id'] : null);
 
         DB::transaction(function () use ($student, $validated, $request): void {
             $student = Student::whereKey($student->id)->lockForUpdate()->firstOrFail();
@@ -141,7 +143,7 @@ class StudentEnrollmentController extends Controller
             'reason' => ['required', 'string', 'max:255'],
         ]);
 
-        $this->ensureSectionMatchesClass($validated['section_id'] ?? null, $validated['class_id']);
+        $this->authorizePlacement($student, (int) $validated['class_id'], isset($validated['section_id']) ? (int) $validated['section_id'] : null);
 
         DB::transaction(function () use ($student, $validated, $request): void {
             $student = Student::whereKey($student->id)->lockForUpdate()->firstOrFail();
@@ -197,7 +199,6 @@ class StudentEnrollmentController extends Controller
             'started_at' => ['nullable', 'date'],
         ]);
 
-        $this->ensureSectionMatchesClass($validated['section_id'] ?? null, $validated['class_id']);
         $promoted = 0;
 
         DB::transaction(function () use ($validated, $request, &$promoted): void {
@@ -208,6 +209,7 @@ class StudentEnrollmentController extends Controller
 
             foreach ($students as $student) {
                 Gate::authorize('manageAcademic', $student);
+                $this->authorizePlacement($student, (int) $validated['class_id'], isset($validated['section_id']) ? (int) $validated['section_id'] : null);
                 $startedAt = $validated['started_at'] ?? now()->toDateString();
                 $exists = StudentEnrollment::where('student_id', $student->id)
                     ->where('academic_year', $validated['academic_year'])
@@ -246,16 +248,26 @@ class StudentEnrollmentController extends Controller
         return back()->with('success', "{$promoted} students promoted successfully.");
     }
 
-    private function ensureSectionMatchesClass(?int $sectionId, int $classId): void
+    private function authorizePlacement(Student $student, int $classId, ?int $sectionId): void
     {
+        $class = MadrasaClass::query()->findOrFail($classId);
+        Gate::authorize('view', $class);
+
+        if ($class->branch_id !== null && (int) $class->branch_id !== (int) $student->branch_id) {
+            throw ValidationException::withMessages(['class_id' => "The selected class does not belong to the student's branch."]);
+        }
+
         if ($sectionId === null) {
             return;
         }
 
-        abort_unless(
-            StudentSection::whereKey($sectionId)->where('class_id', $classId)->exists(),
-            422,
-        );
+        $section = StudentSection::query()->whereKey($sectionId)->where('class_id', $classId)->first();
+        if ($section === null) {
+            throw ValidationException::withMessages(['section_id' => 'The selected section does not belong to the selected class.']);
+        }
+        if ($section->branch_id !== null && (int) $section->branch_id !== (int) $student->branch_id) {
+            throw ValidationException::withMessages(['section_id' => "The selected section does not belong to the student's branch."]);
+        }
     }
 
     private function academicSessionId(string $academicYear): ?int

@@ -1,7 +1,10 @@
 <?php
 
+use App\Models\Branch;
 use App\Models\Exam;
+use App\Models\Madrasa;
 use App\Models\MadrasaClass;
+use App\Models\Student;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Tenancy\TenantContext;
@@ -122,4 +125,41 @@ test('ExamPolicy: enterResults allows staff assigned to the exam class', functio
     ]);
 
     expect(Gate::forUser($this->staff)->allows('enterResults', $this->exam1))->toBeTrue();
+});
+
+test('branch admin cannot create an exam or enter results for another branch class', function () {
+    $branchAdmin = User::factory()->create();
+    $tenant = Tenant::create(['name' => 'Branch Exam Authorization']);
+    $tenant->users()->attach($branchAdmin->id, ['role' => Tenant::ROLE_BRANCH_ADMIN]);
+    app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
+
+    $madrasa = Madrasa::factory()->create();
+    $branchA = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Exam Branch A']);
+    $branchB = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Exam Branch B']);
+    $branchAdmin->forceFill(['branch_id' => $branchA->id])->save();
+    $otherBranchClass = MadrasaClass::create([
+        'name' => 'Exam Branch B Class', 'type' => 'general', 'session' => '2026', 'branch_id' => $branchB->id,
+    ]);
+    $student = Student::create([
+        'name' => 'Exam Branch B Student', 'gender' => 'male', 'status' => 'active',
+        'branch_id' => $branchB->id, 'class_id' => $otherBranchClass->id,
+    ]);
+    $exam = Exam::create([
+        'class_id' => $otherBranchClass->id, 'title' => 'Branch B Exam', 'type' => 'midterm',
+        'exam_date' => now()->addDay(), 'session' => '2026',
+    ]);
+
+    $this->actingAs($branchAdmin)->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('admin.exams.store'), [
+            'class_id' => $otherBranchClass->id, 'title' => 'Unauthorized Exam', 'type' => 'midterm',
+        ])->assertForbidden();
+
+    $this->actingAs($branchAdmin)->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('admin.exams.results.store', $exam), [
+            'student_id' => $student->id,
+            'results' => [['subject_id' => 1, 'marks_obtained' => 50]],
+        ])->assertForbidden();
+
+    $this->assertDatabaseMissing('exams', ['tenant_id' => $tenant->id, 'title' => 'Unauthorized Exam']);
+    $this->assertDatabaseMissing('results', ['tenant_id' => $tenant->id, 'exam_id' => $exam->id, 'student_id' => $student->id]);
 });

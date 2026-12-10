@@ -11,31 +11,33 @@ use App\Models\HifzLog;
 use App\Models\Homework;
 use App\Models\HomeworkSubmission;
 use App\Models\LeaveRequest;
-use App\Models\PointEvent;
 use App\Models\MadrasaClass;
 use App\Models\Notice;
+use App\Models\PointEvent;
 use App\Models\Resource;
 use App\Models\Result;
 use App\Models\Student;
 use App\Models\StudentRemark;
 use App\Models\Subject;
+use App\Models\Tenant;
 use App\Models\Thread;
 use App\Models\ThreadMessage;
 use App\Models\TimetableSlot;
-use App\Models\Tenant;
-use App\Models\TenantMembership;
 use App\Models\User;
+use App\Services\AdmissionCatalogDefaults;
 use App\Tenancy\TenantContext;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use RuntimeException;
 
 class MadrasaDemoSeeder extends Seeder
 {
-    private const PASSWORD  = 'password';
-    private const MADRASA   = 'Dar-e-Arqam Demo Madrasa';
+    private const PASSWORD = 'password';
+
+    private const MADRASA = 'Dar-e-Arqam Demo Madrasa';
 
     // ── Urdu names ───────────────────────────────────────────────────────────
 
@@ -70,6 +72,7 @@ class MadrasaDemoSeeder extends Seeder
 
         // ── 1. Tenant ─────────────────────────────────────────────────────
         $tenant = Tenant::firstOrCreate(['name' => self::MADRASA]);
+        app(AdmissionCatalogDefaults::class)->seed($tenant);
 
         // ── 2. Users / staff accounts ─────────────────────────────────────
         $adminUser = $this->upsertUser(
@@ -97,7 +100,7 @@ class MadrasaDemoSeeder extends Seeder
 
         // ── 3. Boot tenant context (required by BelongsToTenant trait) ────
         $ctx = app(TenantContext::class);
-        /** @var \Illuminate\Database\Eloquent\Collection<int, Tenant> $tenantCollection */
+        /** @var Collection<int, Tenant> $tenantCollection */
         $tenantCollection = Tenant::where('id', $tenant->id)->get();
         $ctx->initialize($tenantCollection, $tenant);
 
@@ -133,15 +136,15 @@ class MadrasaDemoSeeder extends Seeder
 
         // ── 5. Subjects per class ────────────────────────────────────────
         $subjectMap = [
-            'nazra'         => [['قرآنِ کریم', 100, 40], ['تجوید', 50, 20]],
-            'hifz'          => [['حفظ', 100, 60], ['دہرائی', 100, 60], ['تجوید', 50, 25]],
-            'tajweed'       => [['قواعد تجوید', 100, 40], ['عملی تجوید', 100, 40]],
+            'nazra' => [['قرآنِ کریم', 100, 40], ['تجوید', 50, 20]],
+            'hifz' => [['حفظ', 100, 60], ['دہرائی', 100, 60], ['تجوید', 50, 25]],
+            'tajweed' => [['قواعد تجوید', 100, 40], ['عملی تجوید', 100, 40]],
             'dars_e_nizami' => [
                 ['قرآنِ کریم', 100, 40], ['حدیث', 100, 40], ['فقہ', 100, 40],
                 ['عربی زبان', 100, 40], ['عقیدہ', 100, 40], ['تاریخ', 100, 40],
             ],
-            'arabic'        => [['نحو', 100, 40], ['صرف', 100, 40], ['مطالعہ', 50, 20]],
-            'modern'        => [['اردو', 100, 40], ['انگریزی', 100, 40], ['ریاضی', 100, 40], ['سائنس', 100, 40]],
+            'arabic' => [['نحو', 100, 40], ['صرف', 100, 40], ['مطالعہ', 50, 20]],
+            'modern' => [['اردو', 100, 40], ['انگریزی', 100, 40], ['ریاضی', 100, 40], ['سائنس', 100, 40]],
         ];
 
         $subjectsByClass = [];
@@ -158,7 +161,7 @@ class MadrasaDemoSeeder extends Seeder
 
         // ── 6. Students ──────────────────────────────────────────────────
         $students = [];
-        $namePool  = $this->maleStudentNames;
+        $namePool = $this->maleStudentNames;
         $fatherPool = $this->fatherNames;
         shuffle($namePool);
 
@@ -177,15 +180,15 @@ class MadrasaDemoSeeder extends Seeder
                 $student = Student::firstOrCreate(
                     ['tenant_id' => $tenant->id, 'roll_number' => sprintf('%04d', $roll)],
                     [
-                        'class_id'            => $cls->id,
-                        'name'                => $name,
-                        'father_name'         => $father,
-                        'registration_number' => 'REG-2026-' . sprintf('%04d', $roll),
-                        'gender'              => $genders[array_rand($genders)],
-                        'status'              => $statuses[array_rand($statuses)],
-                        'admission_date'      => $admitDate->toDateString(),
-                        'session'             => '2026',
-                        'phone'               => '0300' . rand(1000000, 9999999),
+                        'class_id' => $cls->id,
+                        'name' => $name,
+                        'father_name' => $father,
+                        'registration_number' => 'REG-2026-'.sprintf('%04d', $roll),
+                        'gender' => $genders[array_rand($genders)],
+                        'status' => $statuses[array_rand($statuses)],
+                        'admission_date' => $admitDate->toDateString(),
+                        'session' => '2026',
+                        'phone' => '0300'.rand(1000000, 9999999),
                     ],
                 );
 
@@ -194,7 +197,7 @@ class MadrasaDemoSeeder extends Seeder
             }
         }
 
-        $this->command?->info('  ✓ ' . count($students) . ' students created.');
+        $this->command?->info('  ✓ '.count($students).' students created.');
 
         $demoStudent = collect($students)->first(fn (Student $student) => $student->status === 'active');
         if ($demoStudent) {
@@ -207,9 +210,9 @@ class MadrasaDemoSeeder extends Seeder
             $examsByClass[$cls->id] = Exam::firstOrCreate(
                 ['tenant_id' => $tenant->id, 'class_id' => $cls->id, 'title' => 'سالانہ امتحان 2026'],
                 [
-                    'type'         => in_array($cls->type, ['dars_e_nizami']) ? 'wifaq' : 'annual',
-                    'exam_date'    => Carbon::create(2026, 2, 15)->toDateString(),
-                    'session'      => '2026',
+                    'type' => in_array($cls->type, ['dars_e_nizami']) ? 'wifaq' : 'annual',
+                    'exam_date' => Carbon::create(2026, 2, 15)->toDateString(),
+                    'session' => '2026',
                     'is_published' => true,
                 ],
             );
@@ -222,28 +225,28 @@ class MadrasaDemoSeeder extends Seeder
             if ($student->status !== 'active') {
                 continue;
             }
-            $exam     = $examsByClass[$student->class_id] ?? null;
+            $exam = $examsByClass[$student->class_id] ?? null;
             $subjects = $subjectsByClass[$student->class_id] ?? [];
             if (! $exam || empty($subjects)) {
                 continue;
             }
 
             foreach ($subjects as $subject) {
-                $total    = $subject->total_marks;
+                $total = $subject->total_marks;
                 $obtained = (int) round($total * (random_int(60, 100) / 100));
-                $pct      = ($obtained / $total) * 100;
-                $grade    = match (true) {
+                $pct = ($obtained / $total) * 100;
+                $grade = match (true) {
                     $pct >= 90 => 'A+',
                     $pct >= 80 => 'A',
                     $pct >= 70 => 'B',
                     $pct >= 60 => 'C',
-                    default    => 'D',
+                    default => 'D',
                 };
 
                 Result::firstOrCreate(
                     [
-                        'tenant_id'  => $tenant->id,
-                        'exam_id'    => $exam->id,
+                        'tenant_id' => $tenant->id,
+                        'exam_id' => $exam->id,
                         'student_id' => $student->id,
                         'subject_id' => $subject->id,
                     ],
@@ -268,21 +271,21 @@ class MadrasaDemoSeeder extends Seeder
             foreach ($activeStudents as $student) {
                 $rand = random_int(1, 10);
                 $status = match (true) {
-                    $rand <= 7  => 'present',
+                    $rand <= 7 => 'present',
                     $rand === 8 => 'absent',
                     $rand === 9 => 'late',
-                    default     => 'excused',
+                    default => 'excused',
                 };
 
                 Attendance::firstOrCreate(
                     [
-                        'tenant_id'  => $tenant->id,
+                        'tenant_id' => $tenant->id,
                         'student_id' => $student->id,
-                        'class_id'   => $student->class_id,
-                        'date'       => $date->toDateString(),
+                        'class_id' => $student->class_id,
+                        'date' => $date->toDateString(),
                     ],
                     [
-                        'status'    => $status,
+                        'status' => $status,
                         'marked_by' => $staffUser->id,
                     ],
                 );
@@ -299,19 +302,19 @@ class MadrasaDemoSeeder extends Seeder
 
         foreach ($activeStudents as $student) {
             foreach ($months as $month) {
-                $isPaid   = random_int(0, 1) === 1;
-                $amount   = random_int(500, 2000) * 100; // in smallest unit (paisa)
-                $dueDate  = Carbon::createFromFormat('Y-m', $month)->endOfMonth()->toDateString();
+                $isPaid = random_int(0, 1) === 1;
+                $amount = random_int(500, 2000) * 100; // in smallest unit (paisa)
+                $dueDate = Carbon::createFromFormat('Y-m', $month)->endOfMonth()->toDateString();
 
                 Fee::firstOrCreate(
                     ['tenant_id' => $tenant->id, 'student_id' => $student->id, 'month' => $month],
                     [
-                        'title'       => 'ماہانہ فیس — ' . Carbon::createFromFormat('Y-m', $month)->format('M Y'),
-                        'amount'      => $amount,
+                        'title' => 'ماہانہ فیس — '.Carbon::createFromFormat('Y-m', $month)->format('M Y'),
+                        'amount' => $amount,
                         'paid_amount' => $isPaid ? $amount : 0,
-                        'status'      => $isPaid ? 'paid' : 'pending',
-                        'due_date'    => $dueDate,
-                        'paid_date'   => $isPaid ? $dueDate : null,
+                        'status' => $isPaid ? 'paid' : 'pending',
+                        'due_date' => $dueDate,
+                        'paid_date' => $isPaid ? $dueDate : null,
                     ],
                 );
             }
@@ -321,10 +324,10 @@ class MadrasaDemoSeeder extends Seeder
 
         if ($demoStudent) {
             $courseNames = [
-                ['Nazra Recitation', ['Nazra','Tajweed']],
-                ['Hifz Track', ['Hifz','Revision']],
-                ['Dars-e-Nizami Arabic', ['Arabic','Grammar']],
-                ['Modern Studies', ['English','Science','Math']],
+                ['Nazra Recitation', ['Nazra', 'Tajweed']],
+                ['Hifz Track', ['Hifz', 'Revision']],
+                ['Dars-e-Nizami Arabic', ['Arabic', 'Grammar']],
+                ['Modern Studies', ['English', 'Science', 'Math']],
             ];
             $courses = [];
             foreach ($courseNames as $index => [$title, $tags]) {
@@ -369,11 +372,11 @@ class MadrasaDemoSeeder extends Seeder
             }
 
             foreach ([
-                ['sabaq','Surah 2','Ayah 142','excellent','Clear recitation'],
-                ['sabqi','Surah 1','Ayah 1','good','Improve pace'],
-                ['manzil','Surah 36','Ayah 83','excellent','Strong recall'],
-                ['sabaq','Surah 3','Ayah 200','good','Revise makharij'],
-                ['sabqi','Surah 67','Ayah 30','needs_work','Repeat pronunciation'],
+                ['sabaq', 'Surah 2', 'Ayah 142', 'excellent', 'Clear recitation'],
+                ['sabqi', 'Surah 1', 'Ayah 1', 'good', 'Improve pace'],
+                ['manzil', 'Surah 36', 'Ayah 83', 'excellent', 'Strong recall'],
+                ['sabaq', 'Surah 3', 'Ayah 200', 'good', 'Revise makharij'],
+                ['sabqi', 'Surah 67', 'Ayah 30', 'needs_work', 'Repeat pronunciation'],
             ] as $index => [$type,$from,$to,$rating,$remarks]) {
                 HifzLog::create([
                     'student_id' => $demoStudent->id,
@@ -392,9 +395,9 @@ class MadrasaDemoSeeder extends Seeder
             PointEvent::create(['student_id' => $demoStudent->id, 'points' => 95, 'reason' => 'Hifz target', 'date' => Carbon::today()->subDays(4)]);
 
             foreach ([
-                ['behaviour','Shows respect and helps classmates.'],
-                ['cleanliness','Maintains a tidy desk and classroom area.'],
-                ['punctuality','Arrives prepared for daily assembly.'],
+                ['behaviour', 'Shows respect and helps classmates.'],
+                ['cleanliness', 'Maintains a tidy desk and classroom area.'],
+                ['punctuality', 'Arrives prepared for daily assembly.'],
             ] as [$category,$body]) {
                 StudentRemark::create(['student_id' => $demoStudent->id, 'teacher_id' => $staffUser->id, 'category' => $category, 'body' => $body, 'date' => Carbon::today()]);
             }
@@ -402,8 +405,8 @@ class MadrasaDemoSeeder extends Seeder
             LeaveRequest::create(['student_id' => $demoStudent->id, 'from_date' => Carbon::today()->addDays(3), 'to_date' => Carbon::today()->addDays(4), 'reason' => 'Family event', 'status' => 'pending']);
 
             foreach ([
-                ['notes','Daily Nazra Notes'], ['books','Library Reading'], ['files','Shared Worksheets'],
-                ['past_papers','Past Exam Papers'], ['audio','Tajweed Audio'], ['forms','Leave Application'],
+                ['notes', 'Daily Nazra Notes'], ['books', 'Library Reading'], ['files', 'Shared Worksheets'],
+                ['past_papers', 'Past Exam Papers'], ['audio', 'Tajweed Audio'], ['forms', 'Leave Application'],
             ] as $index => [$category,$title]) {
                 Resource::create(['class_id' => $demoStudent->class_id, 'category' => $category, 'title' => $title, 'file_path' => 'demo/resource-'.$index.'.pdf', 'uploaded_by' => $staffUser->id]);
             }
@@ -420,9 +423,9 @@ class MadrasaDemoSeeder extends Seeder
             }
 
             foreach ([
-                ['Question','Tajweed revision'],
-                ['Answer','Homework guidance'],
-                ['Notice','Friday assembly'],
+                ['Question', 'Tajweed revision'],
+                ['Answer', 'Homework guidance'],
+                ['Notice', 'Friday assembly'],
             ] as $index => [$tag,$title]) {
                 $thread = Thread::create(['class_id' => $demoStudent->class_id, 'author_id' => $staffUser->id, 'tag' => strtolower($tag), 'title' => $title]);
                 ThreadMessage::create(['thread_id' => $thread->id, 'author_id' => $staffUser->id, 'body' => 'Please prepare and bring your revision notes.']);
@@ -432,51 +435,51 @@ class MadrasaDemoSeeder extends Seeder
         // ── 11. Notices ──────────────────────────────────────────────────
         $noticeData = [
             [
-                'title'        => 'سالانہ امتحان کا آغاز ۱۵ فروری سے',
-                'body'         => 'تمام طلبہ کو اطلاع دی جاتی ہے کہ سالانہ امتحانات ۱۵ فروری ۲۰۲۶ سے شروع ہوں گے۔ تمام طلبہ وقت پر حاضر ہوں اور اپنی رول سلپ ساتھ لائیں۔',
-                'type'         => 'exam',
+                'title' => 'سالانہ امتحان کا آغاز ۱۵ فروری سے',
+                'body' => 'تمام طلبہ کو اطلاع دی جاتی ہے کہ سالانہ امتحانات ۱۵ فروری ۲۰۲۶ سے شروع ہوں گے۔ تمام طلبہ وقت پر حاضر ہوں اور اپنی رول سلپ ساتھ لائیں۔',
+                'type' => 'exam',
                 'is_published' => true,
                 'published_at' => Carbon::today()->subDays(5)->toDateString(),
             ],
             [
-                'title'        => 'ماہانہ فیس جمع کرانے کی آخری تاریخ',
-                'body'         => 'جنوری ۲۰۲۶ کی ماہانہ فیس جمع کرانے کی آخری تاریخ ۳۱ جنوری ہے۔ تاخیر پر جرمانہ عائد ہوگا۔',
-                'type'         => 'fee',
+                'title' => 'ماہانہ فیس جمع کرانے کی آخری تاریخ',
+                'body' => 'جنوری ۲۰۲۶ کی ماہانہ فیس جمع کرانے کی آخری تاریخ ۳۱ جنوری ہے۔ تاخیر پر جرمانہ عائد ہوگا۔',
+                'type' => 'fee',
                 'is_published' => true,
                 'published_at' => Carbon::today()->subDays(10)->toDateString(),
             ],
             [
-                'title'        => 'نئے داخلوں کا اعلان — سیشن ۲۰۲۶',
-                'body'         => 'مدرسہ دارِ ارقم میں سیشن ۲۰۲۶–۲۰۲۷ کے لیے داخلے شروع ہوگئے ہیں۔ درخواست فارم آفس سے حاصل کریں۔',
-                'type'         => 'admission',
+                'title' => 'نئے داخلوں کا اعلان — سیشن ۲۰۲۶',
+                'body' => 'مدرسہ دارِ ارقم میں سیشن ۲۰۲۶–۲۰۲۷ کے لیے داخلے شروع ہوگئے ہیں۔ درخواست فارم آفس سے حاصل کریں۔',
+                'type' => 'admission',
                 'is_published' => true,
                 'published_at' => Carbon::today()->subDays(14)->toDateString(),
             ],
             [
-                'title'        => 'جمعۃ المبارک کی وجہ سے چھٹی',
-                'body'         => 'ہر جمعہ کو مدرسے میں تعلیمی تعطیل رہے گی۔ تمام طلبہ گھروں میں اپنا سبق یاد کریں۔',
-                'type'         => 'holiday',
+                'title' => 'جمعۃ المبارک کی وجہ سے چھٹی',
+                'body' => 'ہر جمعہ کو مدرسے میں تعلیمی تعطیل رہے گی۔ تمام طلبہ گھروں میں اپنا سبق یاد کریں۔',
+                'type' => 'holiday',
                 'is_published' => true,
                 'published_at' => Carbon::today()->subDays(2)->toDateString(),
             ],
             [
-                'title'        => 'والدین کے ساتھ ملاقات — ۲۰ جنوری',
-                'body'         => 'تمام والدین کو درخواست ہے کہ ۲۰ جنوری ۲۰۲۶ کو مدرسے میں تشریف لائیں اور اپنے بچوں کی تعلیمی کارکردگی کے بارے میں اساتذہ سے گفتگو کریں۔',
-                'type'         => 'general',
+                'title' => 'والدین کے ساتھ ملاقات — ۲۰ جنوری',
+                'body' => 'تمام والدین کو درخواست ہے کہ ۲۰ جنوری ۲۰۲۶ کو مدرسے میں تشریف لائیں اور اپنے بچوں کی تعلیمی کارکردگی کے بارے میں اساتذہ سے گفتگو کریں۔',
+                'type' => 'general',
                 'is_published' => true,
                 'published_at' => Carbon::today()->subDay()->toDateString(),
             ],
             [
-                'title'        => 'ہفتہ وار ٹیسٹ — ہر ہفتے ہفتہ کو',
-                'body'         => 'تمام کلاسوں میں ہفتہ وار ٹیسٹ ہر ہفتہ کے دن صبح ۸ بجے لیا جائے گا۔ طلبہ اپنا سبق تیار رکھیں۔',
-                'type'         => 'exam',
+                'title' => 'ہفتہ وار ٹیسٹ — ہر ہفتے ہفتہ کو',
+                'body' => 'تمام کلاسوں میں ہفتہ وار ٹیسٹ ہر ہفتہ کے دن صبح ۸ بجے لیا جائے گا۔ طلبہ اپنا سبق تیار رکھیں۔',
+                'type' => 'exam',
                 'is_published' => true,
                 'published_at' => Carbon::today()->toDateString(),
             ],
             [
-                'title'        => 'فوری اطلاع: کل مدرسہ بند رہے گا',
-                'body'         => 'علاقے میں بارش کی پیش گوئی کی وجہ سے کل مدرسہ بند رہے گا۔ اگلے دن معمول کے مطابق کلاسیں ہوں گی۔',
-                'type'         => 'urgent',
+                'title' => 'فوری اطلاع: کل مدرسہ بند رہے گا',
+                'body' => 'علاقے میں بارش کی پیش گوئی کی وجہ سے کل مدرسہ بند رہے گا۔ اگلے دن معمول کے مطابق کلاسیں ہوں گی۔',
+                'type' => 'urgent',
                 'is_published' => false,
                 'published_at' => null,
             ],
@@ -513,8 +516,8 @@ class MadrasaDemoSeeder extends Seeder
         bool $isParent = false,
     ): User {
         $user = User::firstOrNew(['email' => $email]);
-        $user->name              = $name;
-        $user->password          = Hash::make(self::PASSWORD);
+        $user->name = $name;
+        $user->password = Hash::make(self::PASSWORD);
         $user->email_verified_at = Carbon::now();
         $user->is_parent_account = $isParent;
         $user->save();

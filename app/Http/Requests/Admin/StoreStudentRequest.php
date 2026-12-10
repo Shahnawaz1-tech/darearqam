@@ -6,6 +6,7 @@ use App\Models\AcademicSession;
 use App\Models\MadrasaClass;
 use App\Models\Student;
 use App\Models\StudentSection;
+use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\DB;
@@ -137,15 +138,31 @@ class StoreStudentRequest extends FormRequest
                 $classId = $this->integer('class_id');
                 $sectionId = $this->integer('section_id');
                 $sessionId = $this->integer('academic_session_id');
+                $branchId = $this->user()?->isBranchAdmin()
+                    ? app(StudentAccess::class)->authorizedBranchId($this->user())
+                    : ($this->filled('branch_id') ? $this->integer('branch_id') : null);
+
+                if (! $errors->has('class_id') && $classId > 0) {
+                    $classBranchId = MadrasaClass::query()
+                        ->whereKey($classId)
+                        ->where('tenant_id', $tenantId)
+                        ->value('branch_id');
+
+                    if ($classBranchId !== null && (int) $classBranchId !== (int) $branchId) {
+                        $errors->add('class_id', 'The selected class does not belong to the selected branch.');
+                    }
+                }
 
                 if (! $errors->hasAny(['class_id', 'section_id']) && $classId > 0 && $sectionId > 0) {
-                    $sectionMatches = StudentSection::query()
+                    $section = StudentSection::query()
                         ->whereKey($sectionId)
                         ->where('tenant_id', $tenantId)
                         ->where('class_id', $classId)
-                        ->exists();
-                    if (! $sectionMatches) {
+                        ->first(['id', 'branch_id']);
+                    if ($section === null) {
                         $validator->errors()->add('section_id', 'The selected section does not belong to the selected class.');
+                    } elseif ($section->branch_id !== null && (int) $section->branch_id !== (int) $branchId) {
+                        $validator->errors()->add('section_id', 'The selected section does not belong to the selected branch.');
                     }
                 }
 

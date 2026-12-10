@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AdmissionDepartment;
 use App\Models\Branch;
 use App\Models\MadrasaClass;
 use App\Models\Tenant;
@@ -10,6 +11,7 @@ use Illuminate\Database\Eloquent\Collection;
 beforeEach(function () {
     $this->tenant = Tenant::create(['name' => 'Test Madrasa']);
     app(TenantContext::class)->initialize(new Collection([$this->tenant]), $this->tenant);
+    $this->department = AdmissionDepartment::create(['name' => 'Hifz', 'code' => 'HIFZ']);
     $this->branch = Branch::factory()->create(['tenant_id' => $this->tenant->id]);
 
     $this->admin = User::factory()->create();
@@ -25,6 +27,7 @@ beforeEach(function () {
         'tenant_id' => $this->tenant->id,
         'name' => 'Test Class',
         'type' => 'hifz',
+        'department_id' => $this->department->id,
         'session' => '2026',
         'is_active' => true,
     ]);
@@ -50,6 +53,7 @@ test('ClassController: store returns 403 for branch admins', function () {
         ->post(route('admin.classes.store'), [
             'name' => 'New Class',
             'type' => 'hifz',
+            'department_id' => $this->department->id,
             'session' => '2026',
             'is_active' => true,
         ])
@@ -62,6 +66,7 @@ test('ClassController: store allows madrasa admin', function () {
         ->post(route('admin.classes.store'), [
             'name' => 'New Class',
             'type' => 'hifz',
+            'department_id' => $this->department->id,
             'session' => '2026',
             'is_active' => true,
         ])
@@ -76,6 +81,7 @@ test('ClassController: stores a class assigned to a branch', function () {
         ->post(route('admin.classes.store'), [
             'name' => 'Branch Class',
             'type' => 'hifz',
+            'department_id' => $this->department->id,
             'session' => '2026',
             'branch_id' => $this->branch->id,
             'is_active' => true,
@@ -98,6 +104,7 @@ test('ClassController: rejects a branch from another tenant', function () {
         ->post(route('admin.classes.store'), [
             'name' => 'Invalid Branch Class',
             'type' => 'hifz',
+            'department_id' => $this->department->id,
             'session' => '2026',
             'branch_id' => $otherBranch->id,
             'is_active' => true,
@@ -113,6 +120,7 @@ test('ClassController: update returns 403 for unauthorized users', function () {
         ->patch(route('admin.classes.update', $this->class), [
             'name' => 'Updated Class',
             'type' => 'hifz',
+            'department_id' => $this->department->id,
             'session' => '2026',
             'is_active' => true,
         ])
@@ -132,6 +140,7 @@ test('ClassController: authorized admin access works (preservation)', function (
         ->patch(route('admin.classes.update', $this->class), [
             'name' => 'Updated Class',
             'type' => 'hifz',
+            'department_id' => $this->department->id,
             'session' => '2026',
             'is_active' => true,
         ])

@@ -43,6 +43,8 @@ interface ClassItem {
     id: number;
     name: string;
     type: string;
+    department_id: number | null;
+    department_name: string | null;
     session: string;
     academic_session_id: number | null;
     is_active: boolean;
@@ -58,9 +60,17 @@ interface AcademicSessionOption {
     is_active: boolean;
 }
 
+interface DepartmentOption {
+    id: number;
+    name: string;
+    name_ur: string | null;
+    is_active: boolean;
+}
+
 interface Props {
     classes: ClassItem[];
     academicSessions: AcademicSessionOption[];
+    departments: DepartmentOption[];
 }
 
 type StatusFilter = 'all' | 'active' | 'inactive';
@@ -144,17 +154,25 @@ function typeStyle(type: string) {
 interface ClassFormData {
     name: string;
     type: ClassType;
+    department_id: string;
     academic_session_id: string;
     is_active: boolean;
 }
 
 type ClassFormErrors = Partial<Record<keyof ClassFormData, string>>;
 
-const emptyForm = (sessions: AcademicSessionOption[]): ClassFormData => ({
+const emptyForm = (
+    sessions: AcademicSessionOption[],
+    departments: DepartmentOption[],
+): ClassFormData => ({
     name: '',
     type: 'hifz',
+    department_id: String(
+        departments.find((department) => department.is_active)?.id ?? '',
+    ),
     academic_session_id: String(
-        sessions.find((session) => session.is_current && session.is_active)?.id ??
+        sessions.find((session) => session.is_current && session.is_active)
+            ?.id ??
             sessions.find((session) => session.is_active)?.id ??
             '',
     ),
@@ -209,15 +227,17 @@ function ClassFormDialog({
     open,
     editing,
     academicSessions,
+    departments,
     onClose,
 }: {
     open: boolean;
     editing: ClassItem | null;
     academicSessions: AcademicSessionOption[];
+    departments: DepartmentOption[];
     onClose: () => void;
 }) {
     const [data, setData] = useState<ClassFormData>(() =>
-        emptyForm(academicSessions),
+        emptyForm(academicSessions, departments),
     );
     const [errors, setErrors] = useState<ClassFormErrors>({});
     const [submitting, setSubmitting] = useState(false);
@@ -233,10 +253,13 @@ function ClassFormDialog({
                     ? {
                           name: editing.name,
                           type: editing.type as ClassType,
-                          academic_session_id: String(editing.academic_session_id ?? ''),
+                          department_id: String(editing.department_id ?? ''),
+                          academic_session_id: String(
+                              editing.academic_session_id ?? '',
+                          ),
                           is_active: editing.is_active,
                       }
-                    : emptyForm(academicSessions),
+                    : emptyForm(academicSessions, departments),
             );
             setErrors({});
         }
@@ -326,6 +349,50 @@ function ClassFormDialog({
 
                         <div>
                             <label
+                                htmlFor="class-department"
+                                className="mb-1 block text-xs font-medium text-foreground-tertiary"
+                            >
+                                Department{' '}
+                                <span className="text-danger-ink">*</span>
+                            </label>
+                            <select
+                                id="class-department"
+                                required
+                                value={data.department_id}
+                                onChange={(e) =>
+                                    set('department_id', e.target.value)
+                                }
+                                className={selectClass}
+                                aria-invalid={!!errors.department_id}
+                            >
+                                <option value="">Select a department</option>
+                                {departments
+                                    .filter(
+                                        (department) =>
+                                            department.is_active ||
+                                            department.id ===
+                                                editing?.department_id,
+                                    )
+                                    .map((department) => (
+                                        <option
+                                            key={department.id}
+                                            value={department.id}
+                                        >
+                                            {department.name}
+                                            {department.is_active
+                                                ? ''
+                                                : ' (Inactive)'}
+                                        </option>
+                                    ))}
+                            </select>
+                            <InputError
+                                message={errors.department_id}
+                                className="mt-1"
+                            />
+                        </div>
+
+                        <div>
+                            <label
                                 htmlFor="class-type"
                                 className="mb-1 block text-xs font-medium text-foreground-tertiary"
                             >
@@ -385,7 +452,9 @@ function ClassFormDialog({
                                             value={session.id}
                                         >
                                             {session.name} ({session.code})
-                                            {session.is_active ? '' : ' (Inactive)'}
+                                            {session.is_active
+                                                ? ''
+                                                : ' (Inactive)'}
                                         </option>
                                     ))}
                             </select>
@@ -588,6 +657,11 @@ function ClassCard({
                             <bdi>{cls.name}</bdi>
                         </h3>
                         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                            {cls.department_name && (
+                                <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground-tertiary">
+                                    {cls.department_name}
+                                </span>
+                            )}
                             <span
                                 className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${style.badge}`}
                             >
@@ -691,7 +765,11 @@ function ClassCard({
 
 // ─── Page ────────────────────────────────────────────────────────────────────
 
-export default function ClassesPage({ classes, academicSessions }: Props) {
+export default function ClassesPage({
+    classes,
+    academicSessions,
+    departments,
+}: Props) {
     const [formOpen, setFormOpen] = useState(false);
     const [editing, setEditing] = useState<ClassItem | null>(null);
     const [deleting, setDeleting] = useState<ClassItem | null>(null);
@@ -777,9 +855,11 @@ export default function ClassesPage({ classes, academicSessions }: Props) {
                         </div>
                         <Button
                             onClick={openCreate}
-                            disabled={!academicSessions.some(
-                                (session) => session.is_active,
-                            )}
+                            disabled={
+                                !academicSessions.some(
+                                    (session) => session.is_active,
+                                )
+                            }
                             className="bg-brand text-white shadow-sm hover:bg-brand-hover"
                         >
                             <PlusCircle className="size-4" aria-hidden="true" />
@@ -788,7 +868,8 @@ export default function ClassesPage({ classes, academicSessions }: Props) {
                     </div>
                     {!academicSessions.some((session) => session.is_active) && (
                         <p className="text-sm text-warning-ink">
-                            Create an active academic session before adding a class.
+                            Create an active academic session before adding a
+                            class.
                         </p>
                     )}
 
@@ -917,9 +998,11 @@ export default function ClassesPage({ classes, academicSessions }: Props) {
                             </p>
                             <Button
                                 onClick={openCreate}
-                                disabled={!academicSessions.some(
-                                    (session) => session.is_active,
-                                )}
+                                disabled={
+                                    !academicSessions.some(
+                                        (session) => session.is_active,
+                                    )
+                                }
                                 className="bg-brand text-white hover:bg-brand-hover"
                             >
                                 <PlusCircle
@@ -992,6 +1075,7 @@ export default function ClassesPage({ classes, academicSessions }: Props) {
                 open={formOpen}
                 editing={editing}
                 academicSessions={academicSessions}
+                departments={departments}
                 onClose={() => setFormOpen(false)}
             />
             <DeleteClassDialog

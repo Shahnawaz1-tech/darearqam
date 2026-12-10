@@ -4,20 +4,19 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Exam;
-use App\Models\ExamSubject;
 use App\Models\MadrasaClass;
 use App\Models\Result;
 use App\Models\Student;
-use App\Support\SafeCsv;
 use App\Models\StudentExamSummary;
 use App\Models\Subject;
+use App\Support\SafeCsv;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-use Illuminate\Support\Facades\Gate;
 
 class ExamController extends Controller
 {
@@ -40,6 +39,9 @@ class ExamController extends Controller
             'hall' => ['nullable', 'string', 'max:80'],
         ]);
 
+        $class = MadrasaClass::findOrFail($validated['class_id']);
+        Gate::authorize('view', $class);
+
         Exam::create($validated);
 
         return back()->with('success', 'Examination created.');
@@ -47,6 +49,7 @@ class ExamController extends Controller
 
     public function storeResult(Request $request, Exam $exam): RedirectResponse
     {
+        Gate::authorize('enterResults', $exam);
         $tenant = app(TenantContext::class)->current();
         abort_unless($tenant !== null, 403);
         abort_unless((int) $exam->tenant_id === (int) $tenant->id, 404);
@@ -106,6 +109,7 @@ class ExamController extends Controller
     public function reportCard(Exam $exam, Student $student): StreamedResponse
     {
         Gate::authorize('view', $student);
+        Gate::authorize('view', $exam);
         $tenant = app(TenantContext::class)->current();
         abort_unless($tenant !== null, 403);
         abort_unless((int) $exam->tenant_id === (int) $tenant->id, 404);

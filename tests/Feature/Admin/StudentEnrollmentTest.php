@@ -1,8 +1,11 @@
 <?php
 
+use App\Models\Branch;
+use App\Models\Madrasa;
 use App\Models\MadrasaClass;
 use App\Models\Student;
 use App\Models\StudentEnrollment;
+use App\Models\StudentSection;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Tenancy\TenantContext;
@@ -87,4 +90,52 @@ test('duplicate promotion is blocked', function () {
             'started_at' => '2027-01-02',
         ])
         ->assertStatus(422);
+});
+
+test('branch admins cannot promote a student into another branch class or section', function () {
+    $branchAdmin = User::factory()->create();
+    $tenant = Tenant::create(['name' => 'Branch Enrollment Madrasa']);
+    $tenant->users()->attach($branchAdmin->id, ['role' => Tenant::ROLE_BRANCH_ADMIN]);
+    app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
+
+    $madrasa = Madrasa::factory()->create();
+    $branchA = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Enrollment Branch A']);
+    $branchB = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Enrollment Branch B']);
+    $branchAdmin->forceFill(['branch_id' => $branchA->id])->save();
+    $currentClass = MadrasaClass::create([
+        'name' => 'Current Branch Class', 'type' => 'general', 'session' => '2026', 'branch_id' => $branchA->id,
+    ]);
+    $otherBranchClass = MadrasaClass::create([
+        'name' => 'Other Branch Class', 'type' => 'general', 'session' => '2027', 'branch_id' => $branchB->id,
+    ]);
+    $student = Student::create([
+        'name' => 'Branch Promotion Student', 'gender' => 'male', 'status' => 'active',
+        'branch_id' => $branchA->id, 'class_id' => $currentClass->id,
+    ]);
+    $enrollment = StudentEnrollment::create([
+        'student_id' => $student->id, 'class_id' => $currentClass->id, 'branch_id' => $branchA->id,
+        'academic_year' => '2026', 'started_at' => '2026-01-01', 'status' => 'active',
+    ]);
+
+    $this->actingAs($branchAdmin)->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('admin.students.promote', $student), [
+            'class_id' => $otherBranchClass->id, 'academic_year' => '2027', 'started_at' => '2027-01-01',
+        ])->assertForbidden();
+
+    $sharedClass = MadrasaClass::create([
+        'name' => 'Shared Enrollment Class', 'type' => 'general', 'session' => '2027',
+    ]);
+    $otherBranchSection = StudentSection::create([
+        'tenant_id' => $tenant->id, 'branch_id' => $branchB->id,
+        'class_id' => $sharedClass->id, 'name' => 'Other Branch Section', 'is_active' => true,
+    ]);
+    $this->actingAs($branchAdmin)->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('admin.students.promote', $student), [
+            'class_id' => $sharedClass->id, 'section_id' => $otherBranchSection->id,
+            'academic_year' => '2027', 'started_at' => '2027-01-01',
+        ])->assertSessionHasErrors('section_id');
+
+    expect($student->fresh()->class_id)->toBe($currentClass->id)
+        ->and($enrollment->fresh()->status)->toBe('active')
+        ->and(StudentEnrollment::where('student_id', $student->id)->count())->toBe(1);
 });

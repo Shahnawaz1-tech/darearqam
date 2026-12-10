@@ -23,7 +23,7 @@ class MadrasaClass extends Model
 
     protected $table = 'classes';
 
-    protected $fillable = ['name', 'type', 'session', 'academic_session_id', 'branch_id', 'is_active'];
+    protected $fillable = ['name', 'type', 'session', 'academic_session_id', 'branch_id', 'department_id', 'is_active'];
 
     protected $casts = ['is_active' => 'boolean'];
 
@@ -52,6 +52,11 @@ class MadrasaClass extends Model
     public function academicSession(): BelongsTo
     {
         return $this->belongsTo(AcademicSession::class, 'academic_session_id');
+    }
+
+    public function department(): BelongsTo
+    {
+        return $this->belongsTo(AdmissionDepartment::class, 'department_id');
     }
 
     public function academicSessions(): BelongsToMany

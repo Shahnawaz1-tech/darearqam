@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AcademicSession;
+use App\Models\AdmissionApplication;
+use App\Models\AdmissionDepartment;
 use App\Models\MadrasaClass;
 use App\Models\Subject;
 use App\Models\Tenant;
@@ -28,7 +30,7 @@ class ClassController extends Controller
             ->orderByDesc('starts_at')
             ->get(['id', 'name', 'code', 'is_current', 'is_active']);
 
-        $classes = MadrasaClass::with('academicSession')->withCount([
+        $classes = MadrasaClass::with(['academicSession', 'department'])->withCount([
             'enrollments as students_count' => fn ($query) => $query
                 ->active()
                 ->whereHas('student', fn ($studentQuery) => $studentQuery->active()),
@@ -44,6 +46,8 @@ class ClassController extends Controller
                     'id' => $class->id,
                     'name' => $class->name,
                     'type' => $class->type,
+                    'department_id' => $class->department_id,
+                    'department_name' => $class->department?->name,
                     'session' => $academicSession?->name ?? $class->session,
                     'academic_session_id' => $academicSession?->id,
                     'subject_ids' => $class->assignedSubjects()->pluck('subjects.id')->map(fn ($id) => (int) $id)->values(),
@@ -62,6 +66,10 @@ class ClassController extends Controller
         return Inertia::render('admin/classes', [
             'classes' => $classes,
             'academicSessions' => $academicSessions,
+            'departments' => AdmissionDepartment::query()
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get(['id', 'name', 'name_ur', 'is_active']),
             'subjects' => Subject::active()->orderBy('name')->get(['id', 'name', 'code', 'class_id']),
             'staffUsers' => DB::table('tenant_user')
                 ->join('users', 'users.id', '=', 'tenant_user.user_id')
@@ -80,6 +88,13 @@ class ClassController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'type' => ['required', 'in:hifz,nazra,dars_e_nizami,tajweed,arabic,modern,general'],
+            'department_id' => [
+                'required',
+                'integer',
+                Rule::exists('admission_departments', 'id')
+                    ->where('tenant_id', $tenantId)
+                    ->where('is_active', true),
+            ],
             'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('tenant_id', $tenantId)],
             'academic_session_id' => ['nullable', 'integer', Rule::exists('academic_sessions', 'id')->where('tenant_id', $tenantId)],
             'session' => ['nullable', 'string', 'max:20'],
@@ -100,6 +115,7 @@ class ClassController extends Controller
             $class = MadrasaClass::create([
                 'name' => $validated['name'],
                 'type' => $validated['type'],
+                'department_id' => $validated['department_id'],
                 'branch_id' => $validated['branch_id'] ?? null,
                 'session' => $session,
                 'academic_session_id' => $academicSessionId,
@@ -120,6 +136,13 @@ class ClassController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'type' => ['required', 'in:hifz,nazra,dars_e_nizami,tajweed,arabic,modern,general'],
+            'department_id' => [
+                'required',
+                'integer',
+                Rule::exists('admission_departments', 'id')
+                    ->where('tenant_id', $tenantId)
+                    ->where(fn ($query) => $query->where('is_active', true)->orWhere('id', $class->department_id)),
+            ],
             'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('tenant_id', $tenantId)],
             'academic_session_id' => ['nullable', 'integer', Rule::exists('academic_sessions', 'id')->where('tenant_id', $tenantId)],
             'session' => ['nullable', 'string', 'max:20'],
@@ -148,6 +171,7 @@ class ClassController extends Controller
             $class->update([
                 'name' => $validated['name'],
                 'type' => $validated['type'],
+                'department_id' => $validated['department_id'],
                 'session' => $session,
                 'academic_session_id' => $academicSessionId,
                 'is_active' => $validated['is_active'] ?? $class->is_active,
@@ -162,7 +186,13 @@ class ClassController extends Controller
     public function destroy(MadrasaClass $class): RedirectResponse
     {
         Gate::authorize('delete', $class);
-        abort_if($class->students()->exists() || $class->enrollments()->exists(), 422, 'This class cannot be deleted while students or enrollment history are assigned.');
+        abort_if(
+            $class->students()->exists()
+                || $class->enrollments()->exists()
+                || AdmissionApplication::query()->where('class_id', $class->id)->exists(),
+            422,
+            'This class cannot be deleted while students, applications, or enrollment history are assigned.',
+        );
 
         $class->delete();
 

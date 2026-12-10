@@ -5,14 +5,23 @@ const tabs = [
     { label: 'Classes', href: '/admin/classes' },
     { label: 'Sections', href: '/admin/sections' },
     { label: 'Subjects', href: '/admin/subjects' },
+    { label: 'Admission settings', href: '/admin/admission-settings' },
 ];
 
 export function AcademicTabs() {
     const { url } = usePage();
-    const pathname = new URL(url, typeof window === 'undefined' ? 'http://localhost' : window.location.origin).pathname;
+    const pathname = new URL(
+        url,
+        typeof window === 'undefined'
+            ? 'http://localhost'
+            : window.location.origin,
+    ).pathname;
 
     return (
-        <nav aria-label="Academic management" className="mb-5 flex w-fit max-w-full flex-wrap gap-1 rounded-xl border border-border bg-card p-1 shadow-xs">
+        <nav
+            aria-label="Academic management"
+            className="mb-5 flex w-fit max-w-full flex-wrap gap-1 rounded-xl border border-border bg-card p-1 shadow-xs"
+        >
             {tabs.map((tab) => {
                 const active = pathname === tab.href;
                 return (

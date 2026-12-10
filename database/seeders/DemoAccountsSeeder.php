@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\AdmissionCatalogDefaults;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use RuntimeException;
@@ -26,6 +27,7 @@ class DemoAccountsSeeder extends Seeder
         $tenant = Tenant::query()->firstOrCreate([
             'name' => self::TENANT_NAME,
         ]);
+        app(AdmissionCatalogDefaults::class)->seed($tenant);
 
         $accounts = [
             'admin@darearqam.test' => [

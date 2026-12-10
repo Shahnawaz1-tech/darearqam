@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\AcademicSession;
+use App\Models\AdmissionDepartment;
 use App\Models\MadrasaClass;
 use App\Models\Student;
 use App\Models\StudentEnrollment;
@@ -17,6 +18,7 @@ function academicManagementTenant(User $user): Tenant
     $tenant = Tenant::create(['name' => 'Academic Management Madrasa']);
     $tenant->users()->attach($user->id, ['role' => Tenant::ROLE_OWNER]);
     app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
+    AdmissionDepartment::create(['name' => 'General', 'code' => 'GENERAL']);
 
     return $tenant;
 }
@@ -57,6 +59,7 @@ test('admin can create a class tied to an active academic session', function () 
         ->post(route('admin.classes.store'), [
             'name' => 'Hifz Group A',
             'type' => 'hifz',
+            'department_id' => AdmissionDepartment::query()->value('id'),
             'academic_session_id' => $session->id,
             'is_active' => true,
         ])
@@ -170,6 +173,7 @@ test('admin can assign subjects and teachers to a class', function () {
     $class = MadrasaClass::create([
         'name' => 'Darja Awla',
         'type' => 'general',
+        'department_id' => AdmissionDepartment::query()->value('id'),
         'session' => '2026-2027',
         'academic_session_id' => $session->id,
         'is_active' => true,
@@ -190,6 +194,7 @@ test('admin can assign subjects and teachers to a class', function () {
         ->patch(route('admin.classes.update', $class), [
             'name' => 'Darja Awla',
             'type' => 'general',
+            'department_id' => AdmissionDepartment::query()->value('id'),
             'academic_session_id' => $session->id,
             'is_active' => true,
             'subject_ids' => [$subject->id],
@@ -214,6 +219,7 @@ test('admin can assign subjects and teachers to a class', function () {
         ->patch(route('admin.classes.update', $class), [
             'name' => 'Darja Awla Renamed',
             'type' => 'general',
+            'department_id' => AdmissionDepartment::query()->value('id'),
             'academic_session_id' => $session->id,
             'is_active' => true,
         ])
@@ -277,6 +283,7 @@ test('admin cannot change a class academic session after enrollment history exis
         ->patch(route('admin.classes.update', $class), [
             'name' => $class->name,
             'type' => $class->type,
+            'department_id' => AdmissionDepartment::query()->value('id'),
             'academic_session_id' => $nextSession->id,
             'is_active' => true,
         ])
