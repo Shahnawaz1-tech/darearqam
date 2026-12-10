@@ -151,6 +151,23 @@ html[lang='ur'] body {
     line-height: 2.1;
 }
 
+/* Public welcome page identity: emerald, ivory and restrained brass. */
+.public-welcome {
+    --color-plum-50: #eff6f1;
+    --color-plum-100: #dcebe1;
+    --color-plum-200: #c1dbc9;
+    --color-plum-300: #9bc1aa;
+    --color-plum-400: #6ea083;
+    --color-plum-500: #43805f;
+    --color-plum-600: #28684b;
+    --color-plum-700: #1b583e;
+    --color-plum-800: #144a36;
+    --color-plum-900: #10372b;
+    --color-butter-cream-100: #faf8f0;
+    --color-spring-green-50: #f3f8f1;
+    --color-spring-green-200: #dce9d3;
+}
+
 html[lang='ar'] body {
     font-family: 'Noto Naskh Arabic', serif;
     line-height: 1.8;
