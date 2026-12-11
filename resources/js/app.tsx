@@ -13,7 +13,7 @@ import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
 import { PwaRuntime } from '@/components/pwa-runtime';
 
-if (import.meta.env.VITE_REVERB_APP_KEY) {
+if (typeof window !== 'undefined' && import.meta.env.VITE_REVERB_APP_KEY) {
     (window as Window & { Pusher?: typeof Pusher }).Pusher = Pusher;
     (window as Window & { Echo?: unknown }).Echo = new Echo({
         broadcaster: 'reverb',
