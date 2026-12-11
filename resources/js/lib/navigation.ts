@@ -29,6 +29,7 @@ import { index as adminAcademicSessions } from '@/routes/admin/academic-sessions
 import { idCards as adminIdCards } from '@/routes/admin/attendance';
 import { index as adminAttendance } from '@/routes/admin/attendance';
 import { index as adminFees } from '@/routes/admin/fees';
+import { index as adminHifz } from '@/routes/admin/hifz';
 import { index as adminNotices } from '@/routes/admin/notices';
 import { edit as adminSettings } from '@/routes/admin/settings';
 import { index as adminStaff } from '@/routes/admin/staff';
@@ -50,6 +51,7 @@ import {
     timetable as studentTimetable,
 } from '@/routes/student';
 import { dashboard as staffDashboard } from '@/routes/staff';
+import { index as teacherHifz } from '@/routes/teacher/hifz';
 import { index as teacherSubjects } from '@/routes/teacher/subjects';
 
 export interface NavLink {
@@ -147,7 +149,12 @@ const GROUPS: NavGroup[] = [
                 href: adminAcademicSessions.url(),
                 icon: CalendarDays,
                 requires: ['classes.view'],
-                match: ['/admin/classes', '/admin/sections', '/admin/subjects', '/admin/admission-settings'],
+                match: [
+                    '/admin/classes',
+                    '/admin/sections',
+                    '/admin/subjects',
+                    '/admin/admission-settings',
+                ],
             },
             {
                 key: 'teacher-subjects',
@@ -208,6 +215,27 @@ const GROUPS: NavGroup[] = [
         ],
     },
     {
+        key: 'quran',
+        label: 'nav.group.quran',
+        icon: BookMarked,
+        items: [
+            {
+                key: 'admin-hifz',
+                label: 'nav.hifzDashboard',
+                href: adminHifz.url(),
+                icon: BookMarked,
+                requires: ['admission.manage'],
+            },
+            {
+                key: 'teacher-hifz',
+                label: 'nav.hifzLog',
+                href: teacherHifz.url(),
+                icon: BookOpen,
+                requires: ['staff.dashboard'],
+            },
+        ],
+    },
+    {
         key: 'operations',
         label: 'nav.group.operations',
         icon: ClipboardCheck,
@@ -239,13 +267,6 @@ const GROUPS: NavGroup[] = [
                 label: 'nav.attendance',
                 href: `${staffDashboardUrl}#attendance`,
                 icon: CalendarCheck,
-                requires: ['staff.dashboard'],
-            },
-            {
-                key: 'teacher-hifz',
-                label: 'nav.hifzLog',
-                href: `${staffDashboardUrl}#hifz`,
-                icon: BookMarked,
                 requires: ['staff.dashboard'],
             },
             {
@@ -505,7 +526,12 @@ export function isNavItemActive(item: NavLink, url: string): boolean {
         return currentPath === itemPath;
     }
 
-    if (currentPath === itemPath || (item.match ?? []).some((m) => currentPath === m || currentPath.startsWith(`${m}/`))) {
+    if (
+        currentPath === itemPath ||
+        (item.match ?? []).some(
+            (m) => currentPath === m || currentPath.startsWith(`${m}/`),
+        )
+    ) {
         return true;
     }
 

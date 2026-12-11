@@ -1,0 +1,30 @@
+# Deployment Guide (Initial)
+
+This guide records verified requirements and rollout safeguards; it is not a complete production runbook yet.
+
+## Runtime requirements
+
+- PHP 8.4+ matching `composer.json` (`^8.4`); Laragon PHP 8.4.27 is present in the inspected workstation.
+- Composer dependencies from `composer.lock` and Node dependencies from `package-lock.json`.
+- SQLite may be used for development; confirm MySQL engine/version and extensions for deployment.
+- Keep application key, database credentials, mail/provider secrets and device credentials in environment/secret management. Never include `.env` values in diagnostics or audit artifacts.
+
+## Build and boot checks
+
+1. Select PHP 8.4 for the web server, CLI, Composer and Vite/Wayfinder child processes.
+2. Run Composer platform checks and install from the lockfile.
+3. Install JS dependencies from the lockfile and run frontend build/type/lint checks.
+4. Verify Laravel boot, route listing, health endpoint, queue/reverb configuration and storage permissions.
+5. Confirm the configured database target and migration ledger without printing credentials.
+
+## Database rollout
+
+- Back up before applying schema changes; verify restore to a separate database.
+- Inspect deployed migration ledger before release. Preserve existing migration filenames and history.
+- Exercise both clean installation and upgrade from a copy of the deployed schema/data.
+- Do not run destructive reset/refresh commands against an institution database.
+- Keep uploaded student/admission documents on private storage and verify authorized download paths.
+
+## Still to document before production approval
+
+MySQL-specific migration results, queue worker and scheduler supervision, Reverb health, email/SMS/WhatsApp provider setup and delivery reporting, backup retention/restore drill, log/failed-job alerting, HTTPS/session settings, incident response, and verified RTL/mobile acceptance are not established by this source audit.

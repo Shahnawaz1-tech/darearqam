@@ -60,7 +60,8 @@ export function MobileNavigationDrawer({
 
     useEffect(() => {
         if (!open) return;
-        const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onClose();
+        const onKey = (event: KeyboardEvent) =>
+            event.key === 'Escape' && onClose();
         document.addEventListener('keydown', onKey);
         const previous = document.body.style.overflow;
         document.body.style.overflow = 'hidden';
@@ -83,7 +84,7 @@ export function MobileNavigationDrawer({
                     className={cn(
                         'mx-2 flex items-center gap-4 rounded-xl px-4 py-3 text-[15px]',
                         active
-                            ? 'bg-plum-100 font-semibold text-plum'
+                            ? 'bg-emerald-100 font-semibold text-emerald-900'
                             : 'text-foreground hover:bg-subtle',
                     )}
                 >
@@ -117,10 +118,14 @@ export function MobileNavigationDrawer({
                         : 'ltr:-translate-x-full rtl:translate-x-full',
                 )}
             >
-                <div className="flex items-center gap-3 bg-plum px-4 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-5 text-white">
+                <div className="flex items-center gap-3 bg-[#111b2e] px-4 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-5 text-white">
                     <span className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-butter-cream p-1 ring-2 ring-spring-green-400">
                         {tenant?.logo_url ? (
-                            <img src={tenant.logo_url} alt="" className="size-full object-contain" />
+                            <img
+                                src={tenant.logo_url}
+                                alt=""
+                                className="size-full object-contain"
+                            />
                         ) : (
                             <AppLogoIcon className="size-full object-contain" />
                         )}
@@ -129,7 +134,7 @@ export function MobileNavigationDrawer({
                         <p className="line-clamp-2 text-base leading-tight font-bold">
                             {tenant?.name ?? t('brand.name')}
                         </p>
-                        <p className="mt-1 flex items-center gap-1.5 text-xs capitalize text-white/80">
+                        <p className="mt-1 flex items-center gap-1.5 text-xs text-white/80 capitalize">
                             <span className="size-1.5 rounded-full bg-spring-green-400" />
                             {role}
                         </p>
@@ -151,7 +156,9 @@ export function MobileNavigationDrawer({
                             <p className="px-6 pt-4 pb-1 text-xs font-semibold tracking-wide text-foreground-faint uppercase">
                                 {t('mobile.moreModules')}
                             </p>
-                            <ul className="space-y-0.5">{secondary.map(renderItem)}</ul>
+                            <ul className="space-y-0.5">
+                                {secondary.map(renderItem)}
+                            </ul>
                         </>
                     )}
                 </nav>
@@ -176,7 +183,7 @@ export function MobileNavigationDrawer({
                                     className={cn(
                                         'flex-1 rounded-lg border px-2 py-2 text-sm font-semibold',
                                         locale === item.value
-                                            ? 'border-plum bg-plum text-white'
+                                            ? 'border-emerald-700 bg-emerald-700 text-white'
                                             : 'border-border bg-card',
                                     )}
                                 >
