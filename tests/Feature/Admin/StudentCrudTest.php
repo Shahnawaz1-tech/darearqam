@@ -136,6 +136,35 @@ test('admission requires a current academic session and guides administrators to
         ])->assertSessionHasErrors(['academic_session_id']);
 });
 
+test('admission form is ready when the current active session window and class are configured', function () {
+    $admin = User::factory()->create();
+    $tenant = createStudentCrudTenant($admin);
+    $this->travelTo('2026-12-11 12:00:00');
+    $session = AcademicSession::create([
+        'name' => '2026-27',
+        'code' => '2026-27',
+        'admissions_open_at' => '2026-12-01',
+        'admissions_close_at' => '2026-12-31',
+        'is_active' => true,
+        'is_current' => true,
+    ]);
+    MadrasaClass::create([
+        'name' => 'Admission Class',
+        'type' => 'general',
+        'session' => '2026-27',
+        'academic_session_id' => $session->id,
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.admission.create'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('currentAcademicSessionId', $session->id)
+            ->where('admissionWindowOpen', true)
+            ->where('admissionReady', true));
+});
+
 test('admission requires a section when the selected class has sections', function () {
     $admin = User::factory()->create();
     $tenant = createStudentCrudTenant($admin);

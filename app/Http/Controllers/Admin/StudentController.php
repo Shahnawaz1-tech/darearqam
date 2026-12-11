@@ -202,7 +202,7 @@ class StudentController extends Controller
             ]);
 
         $academicSessions = AcademicSession::active()->orderByDesc('is_current')->orderByDesc('starts_at')
-            ->get(['id', 'name', 'code', 'is_current', 'admissions_open_at', 'admissions_close_at']);
+            ->get(['id', 'name', 'code', 'is_active', 'is_current', 'admissions_open_at', 'admissions_close_at']);
         $currentAcademicSession = $academicSessions->firstWhere('is_current', true);
         $admissionWindowOpen = $currentAcademicSession?->admissionsAreOpen() ?? false;
         $classes = MadrasaClass::query()
