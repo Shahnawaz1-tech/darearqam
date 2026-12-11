@@ -43,6 +43,7 @@ class AttendanceQrController extends Controller
 
         if ($type === 'student') {
             $people = Student::query()->where('tenant_id', $tenant->id)->where('status', 'active')
+                ->with(['class:id,name', 'section:id,name', 'academicSession:id,name'])
                 ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
                 ->when($classId !== null, fn ($query) => $query->where('class_id', $classId))
                 ->when($search !== '', fn ($query) => $query->where(fn ($sub) => $sub->where('name', 'like', "%{$search}%")
@@ -50,11 +51,11 @@ class AttendanceQrController extends Controller
                 ->orderBy('name')->paginate(50)->withQueryString();
 
             $people->getCollection()->transform(function (Student $student) use ($tenant, $credentials): array {
-                $student->load(['class:id,name', 'section:id,name']);
                 $credential = $credentials->issue((int) $tenant->id, 'student', (int) $student->id);
                 return [
                     'id' => $student->id,
                     'name' => $student->name,
+                    'email' => $student->email,
                     'father_name' => $student->father_name,
                     'mother_name' => $student->mother_name,
                     'detail' => $student->admission_number ?? $student->roll_number ?? 'Student',
@@ -62,6 +63,7 @@ class AttendanceQrController extends Controller
                     'roll_number' => $student->roll_number,
                     'class_name' => $student->class?->name,
                     'section_name' => $student->section?->name,
+                    'session_name' => $student->academicSession?->name ?? $student->academic_year ?? $student->session,
                     'date_of_birth' => $student->date_of_birth?->format('d M Y'),
                     'blood_group' => $student->blood_group,
                     'phone' => $student->phone,
@@ -83,8 +85,9 @@ class AttendanceQrController extends Controller
                 return ['id' => $user->id, 'name' => $user->name, 'detail' => $user->pivot->role === Tenant::ROLE_STAFF ? 'Teacher' : 'Staff',
                     'photo' => $user->avatar, 'qrSvg' => $credentials->svg($credentials->token($credential)),
                     'admission_number' => null, 'roll_number' => null, 'class_name' => null, 'section_name' => null,
-                    'father_name' => null, 'mother_name' => null, 'date_of_birth' => null, 'blood_group' => null,
-                    'phone' => null, 'address' => null, 'admission_date' => null];
+                    'father_name' => null, 'mother_name' => null, 'email' => $user->email, 'session_name' => null,
+                    'date_of_birth' => null, 'blood_group' => null,
+                    'phone' => $user->phone, 'address' => null, 'admission_date' => null];
             });
         }
 

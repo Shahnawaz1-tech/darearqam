@@ -1,11 +1,36 @@
-import { Head, router } from '@inertiajs/react';
-import { Download, Eye, Pencil, RefreshCw, Search, Trash2 } from 'lucide-react';
-import { useCallback, useRef, useState } from 'react';
+import { Head, Link, router } from '@inertiajs/react';
+import {
+    Download,
+    Eye,
+    GraduationCap,
+    MapPin,
+    Phone,
+    QrCode,
+    RefreshCw,
+    Search,
+    ShieldCheck,
+} from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import {
+    index as idCardsIndex,
+    reissue,
+} from '@/actions/App/Http/Controllers/AttendanceQrController';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+
+type CardType = 'student' | 'staff';
+type CardField = [string, string];
 
 type Person = {
     id: number;
     name: string;
+    email: string | null;
     father_name: string | null;
     mother_name: string | null;
     detail: string;
@@ -13,6 +38,7 @@ type Person = {
     roll_number: string | null;
     class_name: string | null;
     section_name: string | null;
+    session_name: string | null;
     date_of_birth: string | null;
     blood_group: string | null;
     phone: string | null;
@@ -23,11 +49,15 @@ type Person = {
 };
 
 type MadrasaClass = { id: number; name: string };
-type Page = { data: Person[]; links: { url: string | null; label: string; active: boolean }[] };
+type Page = {
+    data: Person[];
+    total: number;
+    links: { url: string | null; label: string; active: boolean }[];
+};
 
 interface Props {
     people: Page;
-    filters: { type: string; search: string; class_id: number | null };
+    filters: { type: CardType; search: string; class_id: number | null };
     classes: MadrasaClass[];
     schoolName: string;
     schoolPhone: string | null;
@@ -38,8 +68,11 @@ interface Props {
 /* ── Canvas download (kept for View ID Card modal) ─────────────── */
 function loadImage(src: string): Promise<HTMLImageElement> {
     return new Promise((resolve, reject) => {
-        const img = new Image(); img.crossOrigin = 'anonymous';
-        img.onload = () => resolve(img); img.onerror = reject; img.src = src;
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = src;
     });
 }
 function svgToImage(svgString: string): Promise<HTMLImageElement> {
@@ -47,179 +80,705 @@ function svgToImage(svgString: string): Promise<HTMLImageElement> {
     const url = URL.createObjectURL(blob);
     return loadImage(url).finally(() => URL.revokeObjectURL(url));
 }
-async function drawCard(person: Person, schoolName: string, schoolPhone: string | null, schoolAddress: string | null, schoolLogo: string | null): Promise<string> {
-    const W = 680; const FRONT_H = 420; const BACK_H = 340; const H = FRONT_H + BACK_H; const R = 24;
-    const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+function cardFrontFields(person: Person, type: CardType): CardField[] {
+    if (type === 'staff') {
+        return [
+            ['Role', person.detail],
+            ['Email', person.email ?? 'Not provided'],
+        ];
+    }
+
+    return [
+        [
+            'Class',
+            `${person.class_name ?? '—'}${person.section_name ? ` (${person.section_name})` : ''}`,
+        ],
+        ['Adm. No', person.admission_number ?? '—'],
+        ['Roll No', person.roll_number ?? '—'],
+        ['Blood', person.blood_group ?? '—'],
+    ];
+}
+
+function cardBackFields(person: Person, type: CardType): CardField[] {
+    if (type === 'staff') {
+        return [
+            ['Work email', person.email ?? 'Not provided'],
+            ['Contact', person.phone ?? 'Not provided'],
+        ];
+    }
+
+    return [
+        ...(person.date_of_birth
+            ? [['Date of Birth', person.date_of_birth] as CardField]
+            : []),
+        ...(person.admission_date
+            ? [['Admission Date', person.admission_date] as CardField]
+            : []),
+        ...(person.phone ? [['Contact', person.phone] as CardField] : []),
+        ['Academic Session', person.session_name ?? 'Not assigned'],
+    ];
+}
+
+async function drawCard(
+    person: Person,
+    schoolName: string,
+    schoolPhone: string | null,
+    schoolAddress: string | null,
+    schoolLogo: string | null,
+    type: CardType,
+): Promise<string> {
+    const W = 680;
+    const FRONT_H = 420;
+    const BACK_H = 420;
+    const H = FRONT_H + BACK_H;
+    const R = 24;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
     const ctx = canvas.getContext('2d')!;
     function roundRect(x: number, y: number, w: number, h: number, r: number) {
-        ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-        ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-        ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r); ctx.lineTo(x, y + r);
-        ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
     }
-    function text(str: string, x: number, y: number, font: string, color: string, maxW?: number) {
-        ctx.font = font; ctx.fillStyle = color; if (maxW) ctx.fillText(str, x, y, maxW); else ctx.fillText(str, x, y);
+    function text(
+        str: string,
+        x: number,
+        y: number,
+        font: string,
+        color: string,
+        maxW?: number,
+    ) {
+        ctx.font = font;
+        ctx.fillStyle = color;
+        if (maxW) ctx.fillText(str, x, y, maxW);
+        else ctx.fillText(str, x, y);
     }
     // FRONT
     const grad = ctx.createLinearGradient(0, 0, W, FRONT_H);
-    grad.addColorStop(0, '#4a1259'); grad.addColorStop(0.5, '#6b1f7c'); grad.addColorStop(1, '#8b3a9c');
-    ctx.save(); roundRect(0, 0, W, FRONT_H, R); ctx.clip(); ctx.fillStyle = grad; ctx.fillRect(0, 0, W, FRONT_H);
+    grad.addColorStop(0, '#4a1259');
+    grad.addColorStop(0.5, '#6b1f7c');
+    grad.addColorStop(1, '#8b3a9c');
+    ctx.save();
+    roundRect(0, 0, W, FRONT_H, R);
+    ctx.clip();
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, FRONT_H);
     ctx.fillStyle = 'rgba(255,255,255,0.08)';
-    ctx.beginPath(); ctx.arc(W + 16, -16, 144, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(-24, FRONT_H + 20, 112, 0, Math.PI * 2); ctx.fill();
-    if (schoolLogo) { try { const logo = await loadImage(schoolLogo); ctx.save(); ctx.beginPath(); ctx.arc(48, 52, 30, 0, Math.PI * 2); ctx.clip(); ctx.fillStyle = '#fff'; ctx.fillRect(18, 22, 60, 60); ctx.drawImage(logo, 18, 22, 60, 60); ctx.restore(); } catch { /**/ } }
-    else { ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.beginPath(); ctx.arc(48, 52, 30, 0, Math.PI * 2); ctx.fill(); text(schoolName.slice(0, 2).toUpperCase(), 34, 60, 'bold 18px sans-serif', '#fff'); }
+    ctx.beginPath();
+    ctx.arc(W + 16, -16, 144, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(-24, FRONT_H + 20, 112, 0, Math.PI * 2);
+    ctx.fill();
+    if (schoolLogo) {
+        try {
+            const logo = await loadImage(schoolLogo);
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(48, 52, 30, 0, Math.PI * 2);
+            ctx.clip();
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(18, 22, 60, 60);
+            ctx.drawImage(logo, 18, 22, 60, 60);
+            ctx.restore();
+        } catch {
+            /**/
+        }
+    } else {
+        ctx.fillStyle = 'rgba(255,255,255,0.2)';
+        ctx.beginPath();
+        ctx.arc(48, 52, 30, 0, Math.PI * 2);
+        ctx.fill();
+        text(
+            schoolName.slice(0, 2).toUpperCase(),
+            34,
+            60,
+            'bold 18px sans-serif',
+            '#fff',
+        );
+    }
     text(schoolName, 90, 46, 'bold 15px sans-serif', '#ffffff', 360);
-    text('Student ID Card', 90, 64, '11px sans-serif', 'rgba(255,255,255,0.55)');
-    ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(24, 90); ctx.lineTo(W - 24, 90); ctx.stroke();
-    const photoX = 24, photoY = 106, photoW = 144, photoH = 176;
-    ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 3; roundRect(photoX, photoY, photoW, photoH, 14); ctx.stroke();
-    if (person.photo) { try { const img = await loadImage(person.photo); ctx.save(); roundRect(photoX, photoY, photoW, photoH, 14); ctx.clip(); ctx.drawImage(img, photoX, photoY, photoW, photoH); ctx.restore(); } catch { ctx.fillStyle = 'rgba(255,255,255,0.15)'; roundRect(photoX, photoY, photoW, photoH, 14); ctx.fill(); text(person.name.slice(0, 2).toUpperCase(), photoX + 44, photoY + 100, 'bold 48px sans-serif', '#fff'); } }
-    else { ctx.fillStyle = 'rgba(255,255,255,0.15)'; roundRect(photoX, photoY, photoW, photoH, 14); ctx.fill(); text(person.name.slice(0, 2).toUpperCase(), photoX + 44, photoY + 100, 'bold 48px sans-serif', '#fff'); }
+    text(
+        type === 'student' ? 'Student ID Card' : 'Teacher & Staff ID Card',
+        90,
+        64,
+        '11px sans-serif',
+        'rgba(255,255,255,0.55)',
+    );
+    ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(24, 90);
+    ctx.lineTo(W - 24, 90);
+    ctx.stroke();
+    const photoX = 24,
+        photoY = 106,
+        photoW = 144,
+        photoH = 176;
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.lineWidth = 3;
+    roundRect(photoX, photoY, photoW, photoH, 14);
+    ctx.stroke();
+    if (person.photo) {
+        try {
+            const img = await loadImage(person.photo);
+            ctx.save();
+            roundRect(photoX, photoY, photoW, photoH, 14);
+            ctx.clip();
+            ctx.drawImage(img, photoX, photoY, photoW, photoH);
+            ctx.restore();
+        } catch {
+            ctx.fillStyle = 'rgba(255,255,255,0.15)';
+            roundRect(photoX, photoY, photoW, photoH, 14);
+            ctx.fill();
+            text(
+                person.name.slice(0, 2).toUpperCase(),
+                photoX + 44,
+                photoY + 100,
+                'bold 48px sans-serif',
+                '#fff',
+            );
+        }
+    } else {
+        ctx.fillStyle = 'rgba(255,255,255,0.15)';
+        roundRect(photoX, photoY, photoW, photoH, 14);
+        ctx.fill();
+        text(
+            person.name.slice(0, 2).toUpperCase(),
+            photoX + 44,
+            photoY + 100,
+            'bold 48px sans-serif',
+            '#fff',
+        );
+    }
     const infoX = 184;
     text(person.name, infoX, 130, 'bold 20px sans-serif', '#ffffff', 340);
-    if (person.father_name) text(`S/O ${person.father_name}`, infoX, 152, '13px sans-serif', 'rgba(255,255,255,0.65)', 340);
-    const fields: [string, string][] = [['Class', `${person.class_name ?? '—'}${person.section_name ? ` (${person.section_name})` : ''}`], ['Adm. No', person.admission_number ?? '—'], ['Roll No', person.roll_number ?? '—'], ['Blood', person.blood_group ?? '—']];
-    fields.forEach(([lbl, val], i) => { const col = i % 2; const row = Math.floor(i / 2); const fx = infoX + col * 200; const fy = 178 + row * 52; text(lbl.toUpperCase(), fx, fy, '11px sans-serif', 'rgba(255,255,255,0.5)', 120); text(val, fx, fy + 18, 'bold 13px sans-serif', '#ffffff', 180); });
-    try { const qrImg = await svgToImage(person.qrSvg); ctx.fillStyle = '#ffffff'; roundRect(W - 148, FRONT_H - 148, 124, 124, 10); ctx.fill(); ctx.drawImage(qrImg, W - 144, FRONT_H - 144, 116, 116); } catch { /**/ }
-    ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fillRect(0, FRONT_H - 36, W, 36);
-    text('Scan QR for attendance check-in', 24, FRONT_H - 14, '11px sans-serif', 'rgba(255,255,255,0.6)');
-    text(`Session ${new Date().getFullYear()}`, W - 120, FRONT_H - 14, '11px sans-serif', 'rgba(255,255,255,0.6)');
+    if (type === 'student' && person.father_name)
+        text(
+            `S/O ${person.father_name}`,
+            infoX,
+            152,
+            '13px sans-serif',
+            'rgba(255,255,255,0.65)',
+            340,
+        );
+    if (type === 'staff')
+        text(
+            person.detail,
+            infoX,
+            152,
+            '13px sans-serif',
+            'rgba(255,255,255,0.65)',
+            340,
+        );
+    const fields = cardFrontFields(person, type);
+    fields.forEach(([lbl, val], i) => {
+        const col = i % 2;
+        const row = Math.floor(i / 2);
+        const fx = infoX + col * 200;
+        const fy = 178 + row * 52;
+        text(
+            lbl.toUpperCase(),
+            fx,
+            fy,
+            '11px sans-serif',
+            'rgba(255,255,255,0.5)',
+            120,
+        );
+        text(val, fx, fy + 18, 'bold 13px sans-serif', '#ffffff', 180);
+    });
+    const qrImg = await svgToImage(person.qrSvg);
+    ctx.fillStyle = '#ffffff';
+    roundRect(W - 148, FRONT_H - 148, 124, 124, 10);
+    ctx.fill();
+    ctx.drawImage(qrImg, W - 144, FRONT_H - 144, 116, 116);
+    ctx.fillStyle = 'rgba(255,255,255,0.1)';
+    ctx.fillRect(0, FRONT_H - 36, W, 36);
+    text(
+        'Scan QR for attendance check-in',
+        24,
+        FRONT_H - 14,
+        '11px sans-serif',
+        'rgba(255,255,255,0.6)',
+    );
+    text(
+        type === 'student'
+            ? `Session ${person.session_name ?? 'Not assigned'}`
+            : 'Staff identification',
+        W - 220,
+        FRONT_H - 14,
+        '11px sans-serif',
+        'rgba(255,255,255,0.6)',
+        196,
+    );
     ctx.restore();
     // BACK
-    ctx.save(); roundRect(0, FRONT_H, W, BACK_H, R); ctx.clip(); ctx.fillStyle = '#f9f5ff'; ctx.fillRect(0, FRONT_H, W, BACK_H);
-    const barGrad = ctx.createLinearGradient(0, 0, W, 0); barGrad.addColorStop(0, '#4a1259'); barGrad.addColorStop(1, '#8b3a9c'); ctx.fillStyle = barGrad; ctx.fillRect(0, FRONT_H, W, 6);
-    const backFields: [string, string][] = [];
-    if (person.date_of_birth) backFields.push(['Date of Birth', person.date_of_birth]);
-    if (person.admission_date) backFields.push(['Admission Date', person.admission_date]);
-    if (person.phone) backFields.push(['Contact', person.phone]);
-    backFields.forEach(([lbl, val], i) => { const col = i % 2; const row = Math.floor(i / 2); const fx = 24 + col * 320; const fy = FRONT_H + 30 + row * 52; ctx.font = '11px sans-serif'; ctx.fillStyle = 'rgba(74,18,89,0.45)'; ctx.fillText(lbl.toUpperCase(), fx, fy); ctx.font = 'bold 14px sans-serif'; ctx.fillStyle = '#1f2937'; ctx.fillText(val, fx, fy + 18, 280); });
-    if (person.address) { const ay = FRONT_H + 30 + Math.ceil(backFields.length / 2) * 52; ctx.font = '11px sans-serif'; ctx.fillStyle = 'rgba(74,18,89,0.45)'; ctx.fillText('ADDRESS', 24, ay); ctx.font = '13px sans-serif'; ctx.fillStyle = '#374151'; ctx.fillText(person.address, 24, ay + 18, W - 48); }
-    const divY = FRONT_H + BACK_H - 80; ctx.strokeStyle = '#e9d5ff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(24, divY); ctx.lineTo(W - 24, divY); ctx.stroke();
-    ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = 'rgba(74,18,89,0.7)'; ctx.fillText(schoolName, 24, divY + 22, 300);
-    if (schoolPhone) { ctx.font = '11px sans-serif'; ctx.fillStyle = '#6b7280'; ctx.fillText(schoolPhone, 24, divY + 38); }
-    if (schoolAddress) { ctx.font = '11px sans-serif'; ctx.fillStyle = '#9ca3af'; ctx.fillText(schoolAddress, 24, divY + 54, 300); }
-    ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(W - 180, divY + 50); ctx.lineTo(W - 24, divY + 50); ctx.stroke();
-    ctx.font = '10px sans-serif'; ctx.fillStyle = '#9ca3af'; ctx.fillText('Principal Signature', W - 170, divY + 64);
+    ctx.save();
+    roundRect(0, FRONT_H, W, BACK_H, R);
+    ctx.clip();
+    ctx.fillStyle = '#f9f5ff';
+    ctx.fillRect(0, FRONT_H, W, BACK_H);
+    const barGrad = ctx.createLinearGradient(0, 0, W, 0);
+    barGrad.addColorStop(0, '#4a1259');
+    barGrad.addColorStop(1, '#8b3a9c');
+    ctx.fillStyle = barGrad;
+    ctx.fillRect(0, FRONT_H, W, 6);
+    const backFields = cardBackFields(person, type);
+    backFields.forEach(([lbl, val], i) => {
+        const col = i % 2;
+        const row = Math.floor(i / 2);
+        const fx = 24 + col * 320;
+        const fy = FRONT_H + 30 + row * 52;
+        ctx.font = '11px sans-serif';
+        ctx.fillStyle = 'rgba(74,18,89,0.45)';
+        ctx.fillText(lbl.toUpperCase(), fx, fy);
+        ctx.font = 'bold 14px sans-serif';
+        ctx.fillStyle = '#1f2937';
+        ctx.fillText(val, fx, fy + 18, 280);
+    });
+    if (person.address) {
+        const ay = FRONT_H + 30 + Math.ceil(backFields.length / 2) * 52;
+        ctx.font = '11px sans-serif';
+        ctx.fillStyle = 'rgba(74,18,89,0.45)';
+        ctx.fillText('ADDRESS', 24, ay);
+        ctx.font = '13px sans-serif';
+        ctx.fillStyle = '#374151';
+        ctx.fillText(person.address, 24, ay + 18, W - 48);
+    }
+    const divY = FRONT_H + BACK_H - 80;
+    ctx.strokeStyle = '#e9d5ff';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(24, divY);
+    ctx.lineTo(W - 24, divY);
+    ctx.stroke();
+    ctx.font = 'bold 13px sans-serif';
+    ctx.fillStyle = 'rgba(74,18,89,0.7)';
+    ctx.fillText(schoolName, 24, divY + 22, 300);
+    if (schoolPhone) {
+        ctx.font = '11px sans-serif';
+        ctx.fillStyle = '#6b7280';
+        ctx.fillText(schoolPhone, 24, divY + 38);
+    }
+    if (schoolAddress) {
+        ctx.font = '11px sans-serif';
+        ctx.fillStyle = '#9ca3af';
+        ctx.fillText(schoolAddress, 24, divY + 54, 300);
+    }
+    ctx.strokeStyle = '#9ca3af';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(W - 180, divY + 50);
+    ctx.lineTo(W - 24, divY + 50);
+    ctx.stroke();
+    ctx.font = '10px sans-serif';
+    ctx.fillStyle = '#9ca3af';
+    ctx.fillText('Principal Signature', W - 170, divY + 64);
     ctx.restore();
     return canvas.toDataURL('image/png');
 }
 
 /* ── ID Card Preview Modal ──────────────────────────────────────── */
-function IdCardModal({ person, schoolName, schoolPhone, schoolAddress, schoolLogo, type, onClose }: {
-    person: Person; schoolName: string; schoolPhone: string | null; schoolAddress: string | null; schoolLogo: string | null; type: string; onClose: () => void;
+function IdCardModal({
+    person,
+    schoolName,
+    schoolPhone,
+    schoolAddress,
+    schoolLogo,
+    type,
+    onClose,
+    onReissue,
+    isReissuing,
+}: {
+    person: Person;
+    schoolName: string;
+    schoolPhone: string | null;
+    schoolAddress: string | null;
+    schoolLogo: string | null;
+    type: CardType;
+    onClose: () => void;
+    onReissue: () => void;
+    isReissuing: boolean;
 }) {
-    const btnRef = useRef<HTMLButtonElement>(null);
-    const initials = person.name.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+    const [downloading, setDownloading] = useState(false);
+    const initials = person.name
+        .split(' ')
+        .map((word) => word[0])
+        .slice(0, 2)
+        .join('')
+        .toUpperCase();
+    const frontFields = cardFrontFields(person, type);
+    const backFields = cardBackFields(person, type);
 
-    const handleDownload = useCallback(async () => {
-        const btn = btnRef.current;
-        if (btn) { btn.textContent = 'Generating…'; btn.disabled = true; }
+    async function handleDownload() {
+        setDownloading(true);
         try {
-            const dataUrl = await drawCard(person, schoolName, schoolPhone, schoolAddress, schoolLogo);
-            const a = document.createElement('a'); a.download = `id-card-${person.name.replace(/\s+/g, '-')}.png`; a.href = dataUrl;
-            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            const dataUrl = await drawCard(
+                person,
+                schoolName,
+                schoolPhone,
+                schoolAddress,
+                schoolLogo,
+                type,
+            );
+            const link = document.createElement('a');
+            const fileName =
+                person.name
+                    .toLowerCase()
+                    .replace(/[^a-z0-9]+/g, '-')
+                    .replace(/^-|-$/g, '') || `${type}-${person.id}`;
+            link.download = `id-card-${fileName}.png`;
+            link.href = dataUrl;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            toast.success('ID card downloaded.');
+        } catch (error) {
+            console.error('Unable to generate ID card download.', error);
+            toast.error('Could not generate the ID card. Please try again.');
         } finally {
-            if (btn) { btn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Download'; btn.disabled = false; }
+            setDownloading(false);
         }
-    }, [person, schoolName, schoolPhone, schoolAddress, schoolLogo]);
+    }
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={onClose}>
-            <div className="w-full max-w-sm rounded-2xl bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
-                {/* Card preview */}
-                <div className="overflow-hidden rounded-t-2xl" style={{ background: 'linear-gradient(135deg,#4a1259 0%,#6b1f7c 55%,#8b3a9c 100%)', minHeight: 210 }}>
-                    <div className="relative overflow-hidden">
-                        <div className="absolute -right-6 -top-6 size-32 rounded-full bg-white/10" />
-                        <div className="absolute -bottom-8 -left-4 size-24 rounded-full bg-white/10" />
-                        <div className="flex items-center gap-2 px-4 pt-3 pb-2">
-                            {schoolLogo ? <img src={schoolLogo} alt="" className="size-8 rounded-full object-cover border-2 border-white/30" crossOrigin="anonymous" /> : <div className="flex size-8 items-center justify-center rounded-full bg-white/20 text-white text-xs font-black">{schoolName.slice(0, 2).toUpperCase()}</div>}
-                            <div><p className="text-[11px] font-black text-white leading-tight">{schoolName}</p><p className="text-[9px] text-white/50 uppercase tracking-widest">{type === 'student' ? 'Student ID Card' : 'Staff ID Card'}</p></div>
-                        </div>
-                        <div className="mx-4 h-px bg-white/20" />
-                        <div className="flex items-start gap-3 px-4 pt-3 pb-10">
-                            <div className="shrink-0 overflow-hidden rounded-xl border-2 border-white/30" style={{ width: 72, height: 88 }}>
-                                {person.photo ? <img src={person.photo} alt="" className="size-full object-cover" crossOrigin="anonymous" /> : <div className="flex size-full items-center justify-center bg-white/20 text-white text-xl font-black">{initials}</div>}
-                            </div>
-                            <div className="flex-1 min-w-0">
-                                <p className="text-sm font-black text-white leading-tight truncate">{person.name}</p>
-                                {person.father_name && <p className="text-[10px] text-white/65 mt-0.5 truncate">S/O {person.father_name}</p>}
-                                <div className="mt-2 grid grid-cols-2 gap-x-2 gap-y-1.5">
-                                    {[['Class', `${person.class_name ?? '—'}${person.section_name ? ` (${person.section_name})` : ''}`], ['Adm. No', person.admission_number ?? '—'], ['Roll No', person.roll_number ?? '—'], ...(person.blood_group ? [['Blood', person.blood_group]] : [])].map(([l, v]) => (
-                                        <div key={l}><p className="text-[8px] text-white/45 uppercase tracking-wider">{l}</p><p className="text-[10px] font-bold text-white truncate">{v}</p></div>
-                                    ))}
+        <Dialog open onOpenChange={(open) => !open && onClose()}>
+            <DialogContent className="max-h-[calc(100svh-1rem)] w-[calc(100%-1rem)] overflow-y-auto rounded-2xl p-4 sm:max-w-5xl sm:p-6">
+                <DialogHeader className="pr-8">
+                    <DialogTitle>
+                        {type === 'student'
+                            ? 'Student ID card'
+                            : 'Staff ID card'}
+                    </DialogTitle>
+                    <DialogDescription>
+                        Review both sides before downloading or reissuing this
+                        card.
+                    </DialogDescription>
+                </DialogHeader>
+
+                <div className="grid gap-4 md:grid-cols-2">
+                    <div
+                        className="relative flex aspect-[1.586] flex-col overflow-hidden rounded-2xl p-3 text-white shadow-lg sm:p-4"
+                        style={{
+                            background:
+                                'linear-gradient(135deg,#35103f 0%,#642075 55%,#8b3a9c 100%)',
+                        }}
+                    >
+                        <div className="pointer-events-none absolute -top-8 -right-8 size-32 rounded-full bg-white/10" />
+                        <div className="pointer-events-none absolute -bottom-12 -left-8 size-36 rounded-full bg-white/10" />
+                        <div className="relative flex min-h-0 flex-1 flex-col">
+                            <header className="flex min-w-0 items-center gap-2">
+                                {schoolLogo ? (
+                                    <img
+                                        src={schoolLogo}
+                                        alt=""
+                                        className="size-8 shrink-0 rounded-full border border-white/30 object-cover sm:size-9"
+                                        crossOrigin="anonymous"
+                                    />
+                                ) : (
+                                    <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/15 text-[10px] font-black sm:size-9">
+                                        {schoolName.slice(0, 2).toUpperCase()}
+                                    </div>
+                                )}
+                                <div className="min-w-0">
+                                    <p className="truncate text-[11px] leading-tight font-bold sm:text-xs">
+                                        {schoolName}
+                                    </p>
+                                    <p className="mt-0.5 text-[8px] tracking-[0.18em] text-white/65 uppercase">
+                                        {type === 'student'
+                                            ? 'Student ID Card'
+                                            : 'Teacher & Staff ID'}
+                                    </p>
+                                </div>
+                                <ShieldCheck className="ml-auto size-4 shrink-0 text-white/70" />
+                            </header>
+                            <div className="my-2 h-px shrink-0 bg-white/20" />
+                            <div className="grid min-h-0 flex-1 grid-cols-[3.5rem_minmax(0,1fr)_3rem] gap-2 sm:grid-cols-[4.25rem_minmax(0,1fr)_3.5rem] sm:gap-3">
+                                <div className="aspect-[4/5] self-start overflow-hidden rounded-lg border border-white/35 bg-white/15">
+                                    {person.photo ? (
+                                        <img
+                                            src={person.photo}
+                                            alt={`${person.name} profile`}
+                                            className="size-full object-cover"
+                                            crossOrigin="anonymous"
+                                        />
+                                    ) : (
+                                        <div className="flex size-full items-center justify-center text-sm font-black sm:text-lg">
+                                            {initials}
+                                        </div>
+                                    )}
+                                </div>
+                                <div className="min-w-0">
+                                    <p className="truncate text-xs leading-tight font-black sm:text-sm">
+                                        {person.name}
+                                    </p>
+                                    <p className="mt-0.5 truncate text-[9px] text-white/70 sm:text-[10px]">
+                                        {type === 'student'
+                                            ? person.father_name
+                                                ? `S/O ${person.father_name}`
+                                                : 'Student'
+                                            : person.detail}
+                                    </p>
+                                    <div className="mt-2 grid grid-cols-2 gap-x-2 gap-y-1.5">
+                                        {frontFields.map(([label, value]) => (
+                                            <div
+                                                key={label}
+                                                className="min-w-0"
+                                            >
+                                                <p className="text-[7px] tracking-wider text-white/55 uppercase sm:text-[8px]">
+                                                    {label}
+                                                </p>
+                                                <p className="truncate text-[9px] font-semibold sm:text-[10px]">
+                                                    {value}
+                                                </p>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                                <div className="flex size-12 shrink-0 items-center justify-center self-start overflow-hidden rounded-lg bg-white p-1 sm:size-14">
+                                    <div
+                                        className="size-full overflow-hidden [&>svg]:!block [&>svg]:!h-full [&>svg]:!w-full"
+                                        dangerouslySetInnerHTML={{
+                                            __html: person.qrSvg,
+                                        }}
+                                    />
                                 </div>
                             </div>
-                            <div className="shrink-0 rounded-lg bg-white p-1" style={{ width: 60, height: 60 }} dangerouslySetInnerHTML={{ __html: person.qrSvg }} />
+                            <footer className="relative mt-2 flex items-center justify-between gap-2 border-t border-white/20 pt-2 text-[8px] text-white/70 sm:text-[9px]">
+                                <span className="flex min-w-0 items-center gap-1">
+                                    <QrCode className="size-3 shrink-0" />
+                                    Scan for attendance
+                                </span>
+                                <span className="truncate text-right">
+                                    {type === 'student'
+                                        ? `Session ${person.session_name ?? 'Not assigned'}`
+                                        : 'Official staff identification'}
+                                </span>
+                            </footer>
                         </div>
-                        <div className="absolute bottom-0 left-0 right-0 bg-white/10 px-4 py-1.5 flex justify-between">
-                            <p className="text-[9px] text-white/55">Scan QR for attendance</p>
-                            <p className="text-[9px] text-white/55">Session {new Date().getFullYear()}</p>
+                    </div>
+
+                    <div className="flex aspect-[1.586] flex-col overflow-hidden rounded-2xl border bg-[#fbf8fc] shadow-lg">
+                        <div className="h-1.5 shrink-0 bg-gradient-to-r from-[#4a1259] to-[#9b59a6]" />
+                        <div className="flex min-h-0 flex-1 flex-col p-3 sm:p-4">
+                            <header className="flex items-center justify-between gap-2">
+                                <div className="flex min-w-0 items-center gap-2">
+                                    <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-purple-100 text-purple-800">
+                                        <GraduationCap className="size-4" />
+                                    </div>
+                                    <div className="min-w-0">
+                                        <p className="truncate text-[10px] font-bold text-gray-900 sm:text-xs">
+                                            {schoolName}
+                                        </p>
+                                        <p className="text-[8px] tracking-wider text-gray-500 uppercase">
+                                            Cardholder information
+                                        </p>
+                                    </div>
+                                </div>
+                                <span className="max-w-24 truncate rounded-full border border-purple-200 bg-white px-2 py-1 text-[8px] font-semibold text-purple-800">
+                                    {person.detail}
+                                </span>
+                            </header>
+                            <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2">
+                                {backFields.map(([label, value]) => (
+                                    <div key={label} className="min-w-0">
+                                        <p className="text-[7px] font-semibold tracking-wider text-purple-500 uppercase sm:text-[8px]">
+                                            {label}
+                                        </p>
+                                        <p className="truncate text-[9px] font-medium text-gray-800 sm:text-[10px]">
+                                            {value}
+                                        </p>
+                                    </div>
+                                ))}
+                            </div>
+                            {person.address && (
+                                <div className="mt-2 min-w-0">
+                                    <p className="flex items-center gap-1 text-[7px] font-semibold tracking-wider text-purple-500 uppercase sm:text-[8px]">
+                                        <MapPin className="size-3" />
+                                        Address
+                                    </p>
+                                    <p className="line-clamp-2 text-[9px] text-gray-700">
+                                        {person.address}
+                                    </p>
+                                </div>
+                            )}
+                            <footer className="mt-auto flex items-end justify-between gap-3 border-t border-purple-100 pt-2">
+                                <div className="min-w-0 space-y-0.5 text-[8px] text-gray-500">
+                                    {schoolPhone && (
+                                        <p className="flex items-center gap-1 truncate">
+                                            <Phone className="size-3 shrink-0" />
+                                            {schoolPhone}
+                                        </p>
+                                    )}
+                                    {schoolAddress && (
+                                        <p className="truncate">
+                                            {schoolAddress}
+                                        </p>
+                                    )}
+                                </div>
+                                <div className="w-24 shrink-0 border-b border-gray-400 pb-1 text-center text-[7px] text-gray-500">
+                                    Authorized signature
+                                </div>
+                            </footer>
                         </div>
                     </div>
                 </div>
-                <div className="bg-[#f9f5ff] px-4 pt-0 pb-3 rounded-b-2xl">
-                    <div className="h-1.5 -mx-4 mb-3" style={{ background: 'linear-gradient(90deg,#4a1259,#8b3a9c)' }} />
-                    <div className="grid grid-cols-2 gap-x-4 gap-y-2">
-                        {[person.date_of_birth && ['Date of Birth', person.date_of_birth], person.admission_date && ['Admission Date', person.admission_date], person.phone && ['Contact', person.phone]]
-                            .filter((item): item is [string, string] => Array.isArray(item))
-                            .map(([l, v]) => (
-                            <div key={l as string}><p className="text-[8px] font-bold uppercase tracking-wider text-purple-400">{l as string}</p><p className="text-[10px] font-semibold text-gray-800 truncate">{v as string}</p></div>
-                        ))}
-                    </div>
-                    {person.address && <div className="mt-2"><p className="text-[8px] font-bold uppercase tracking-wider text-purple-400">Address</p><p className="text-[10px] text-gray-700 line-clamp-2">{person.address}</p></div>}
-                    <div className="mt-3 flex items-center justify-between border-t border-purple-100 pt-3 gap-2">
-                        <button type="button" onClick={onClose} className="rounded-lg border px-3 py-1.5 text-xs">Close</button>
-                        <div className="flex gap-2">
-                            <button type="button" onClick={() => { router.post(`/admin/attendance/id-cards/${type}/${person.id}/reissue`); }} className="flex items-center gap-1 rounded-lg border px-2 py-1.5 text-xs text-muted-foreground hover:bg-muted">
-                                <RefreshCw className="size-3" /> Reissue
-                            </button>
-                            <button ref={btnRef} type="button" onClick={handleDownload} className="flex items-center gap-1 rounded-lg bg-plum px-3 py-1.5 text-xs font-semibold text-white hover:bg-plum/90 disabled:opacity-60">
-                                <Download className="size-3" /> Download
-                            </button>
-                        </div>
+
+                <div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        className="rounded-lg border px-4 py-2 text-sm font-medium hover:bg-muted"
+                    >
+                        Close
+                    </button>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                        <button
+                            type="button"
+                            onClick={onReissue}
+                            disabled={isReissuing}
+                            className="inline-flex items-center justify-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium text-muted-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                            <RefreshCw
+                                className={`size-4 ${isReissuing ? 'animate-spin' : ''}`}
+                            />
+                            {isReissuing ? 'Reissuing…' : 'Reissue QR'}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleDownload}
+                            disabled={downloading}
+                            className="inline-flex items-center justify-center gap-2 rounded-lg bg-plum px-4 py-2 text-sm font-semibold text-white hover:bg-plum/90 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                            <Download className="size-4" />
+                            {downloading ? 'Generating…' : 'Download PNG'}
+                        </button>
                     </div>
                 </div>
-            </div>
-        </div>
+            </DialogContent>
+        </Dialog>
     );
 }
 
 /* ── Page ───────────────────────────────────────────────────────── */
-export default function AttendanceIdCards({ people, filters, classes, schoolName, schoolPhone, schoolAddress, schoolLogo }: Props) {
+export default function AttendanceIdCards({
+    people,
+    filters,
+    classes,
+    schoolName,
+    schoolPhone,
+    schoolAddress,
+    schoolLogo,
+}: Props) {
     const [preview, setPreview] = useState<Person | null>(null);
+    const [search, setSearch] = useState(filters.search);
+    const [reissuingId, setReissuingId] = useState<number | null>(null);
+
+    useEffect(() => setSearch(filters.search), [filters.search]);
 
     function filter(params: Partial<typeof filters>) {
-        router.get('/admin/attendance/id-cards', { ...filters, ...params }, { preserveState: true, replace: true });
+        router.get(
+            idCardsIndex.url(),
+            { ...filters, ...params },
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
     }
 
-    function handleDelete(person: Person) {
-        if (!window.confirm(`Delete ID card for "${person.name}"?`)) return;
-        router.post(`/admin/attendance/id-cards/${filters.type}/${person.id}/reissue`, {}, {
-            onSuccess: () => toast.success('QR reissued — old card invalidated.'),
-            onError: () => toast.error('Could not reissue card.'),
-        });
+    function handleReissue(person: Person, closePreview = false) {
+        router.post(
+            reissue.url({ type: filters.type, subjectId: person.id }),
+            {},
+            {
+                onStart: () => setReissuingId(person.id),
+                onSuccess: () => {
+                    toast.success(
+                        'QR reissued. The previous card is now invalid.',
+                    );
+                    if (closePreview) setPreview(null);
+                },
+                onError: () => toast.error('Could not reissue card.'),
+                onFinish: () => setReissuingId(null),
+            },
+        );
     }
 
     return (
         <>
             <Head title="QR ID Cards" />
-            {preview && <IdCardModal person={preview} schoolName={schoolName} schoolPhone={schoolPhone} schoolAddress={schoolAddress} schoolLogo={schoolLogo} type={filters.type} onClose={() => setPreview(null)} />}
+            {preview && (
+                <IdCardModal
+                    person={preview}
+                    schoolName={schoolName}
+                    schoolPhone={schoolPhone}
+                    schoolAddress={schoolAddress}
+                    schoolLogo={schoolLogo}
+                    type={filters.type}
+                    onClose={() => setPreview(null)}
+                    onReissue={() => handleReissue(preview, true)}
+                    isReissuing={reissuingId === preview.id}
+                />
+            )}
 
             <main className="min-w-0 p-4 sm:p-6">
                 <div className="mx-auto max-w-7xl">
-                    <header className="mb-5 flex items-center justify-between rounded-2xl border bg-card p-5">
-                        <div>
-                            <p className="text-sm text-muted-foreground">Attendance</p>
-                            <h1 className="text-2xl font-bold">QR ID Cards</h1>
+                    <header className="mb-6 flex flex-col gap-4 rounded-2xl border bg-card p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+                        <div className="flex items-center gap-3">
+                            <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-plum/10 text-plum">
+                                <QrCode className="size-5" />
+                            </div>
+                            <div>
+                                <p className="text-sm text-muted-foreground">
+                                    Attendance management
+                                </p>
+                                <h1 className="text-2xl font-bold tracking-tight">
+                                    QR ID Cards
+                                </h1>
+                                <p className="mt-1 text-sm text-muted-foreground">
+                                    Create, preview, and print secure cards for
+                                    your community.
+                                </p>
+                            </div>
+                        </div>
+                        <div className="rounded-xl border bg-background px-4 py-3 text-sm text-muted-foreground">
+                            <span className="font-semibold text-foreground">
+                                {people.total}
+                            </span>{' '}
+                            {filters.type === 'student'
+                                ? 'active students'
+                                : 'staff members'}
                         </div>
                     </header>
 
                     {/* Type tabs */}
-                    <nav className="mb-4 flex w-fit gap-1 rounded-xl border bg-card p-1 shadow-xs">
-                        {[{ label: 'Students', value: 'student' }, { label: 'Teachers & Staff', value: 'staff' }].map((tab) => (
-                            <button key={tab.value} type="button" onClick={() => filter({ type: tab.value, class_id: null })}
-                                className={`rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${filters.type === tab.value ? 'bg-brand text-white shadow-sm' : 'text-foreground-tertiary hover:bg-subtle hover:text-foreground'}`}>
+                    <nav
+                        aria-label="ID card category"
+                        className="mb-4 flex w-full max-w-md gap-1 rounded-xl border bg-card p-1 shadow-xs"
+                    >
+                        {[
+                            { label: 'Students', value: 'student' as const },
+                            {
+                                label: 'Teachers & Staff',
+                                value: 'staff' as const,
+                            },
+                        ].map((tab) => (
+                            <button
+                                key={tab.value}
+                                type="button"
+                                onClick={() =>
+                                    filter({ type: tab.value, class_id: null })
+                                }
+                                aria-pressed={filters.type === tab.value}
+                                className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${filters.type === tab.value ? 'bg-brand text-white shadow-sm' : 'text-foreground-tertiary hover:bg-subtle hover:text-foreground'}`}
+                            >
                                 {tab.label}
                             </button>
                         ))}
@@ -228,13 +787,20 @@ export default function AttendanceIdCards({ people, filters, classes, schoolName
                     {/* Class pills — students only */}
                     {filters.type === 'student' && classes.length > 0 && (
                         <div className="mb-4 flex flex-wrap gap-2">
-                            <button type="button" onClick={() => filter({ class_id: null })}
-                                className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${filters.class_id === null ? 'bg-plum text-white border-plum' : 'hover:bg-muted'}`}>
+                            <button
+                                type="button"
+                                onClick={() => filter({ class_id: null })}
+                                className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${filters.class_id === null ? 'border-plum bg-plum text-white' : 'hover:bg-muted'}`}
+                            >
                                 All Classes
                             </button>
                             {classes.map((cls) => (
-                                <button key={cls.id} type="button" onClick={() => filter({ class_id: cls.id })}
-                                    className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${filters.class_id === cls.id ? 'bg-plum text-white border-plum' : 'hover:bg-muted'}`}>
+                                <button
+                                    key={cls.id}
+                                    type="button"
+                                    onClick={() => filter({ class_id: cls.id })}
+                                    className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${filters.class_id === cls.id ? 'border-plum bg-plum text-white' : 'hover:bg-muted'}`}
+                                >
                                     {cls.name}
                                 </button>
                             ))}
@@ -242,66 +808,146 @@ export default function AttendanceIdCards({ people, filters, classes, schoolName
                     )}
 
                     {/* Search */}
-                    <form className="mb-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); filter({ search: String(new FormData(e.currentTarget).get('search') ?? '') }); }}>
-                        <div className="relative flex-1 max-w-sm">
-                            <Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
-                            <input name="search" defaultValue={filters.search} placeholder="Search name or ID…" className="h-10 w-full rounded-md border bg-background pl-9 pr-3 text-sm" />
+                    <form
+                        className="mb-5 flex gap-2"
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            filter({ search: search.trim() });
+                        }}
+                    >
+                        <div className="relative min-w-0 flex-1 sm:max-w-sm">
+                            <Search className="absolute top-2.5 left-3 size-4 text-muted-foreground" />
+                            <input
+                                name="search"
+                                value={search}
+                                onChange={(event) =>
+                                    setSearch(event.target.value)
+                                }
+                                placeholder="Search name or ID…"
+                                aria-label="Search by name or ID"
+                                className="h-10 w-full rounded-md border bg-background pr-3 pl-9 text-sm"
+                            />
                         </div>
-                        <button type="submit" className="rounded-lg border px-4 py-2 text-sm hover:bg-muted">Search</button>
+                        <button
+                            type="submit"
+                            className="inline-flex shrink-0 items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium hover:bg-muted"
+                        >
+                            <Search className="size-4" />
+                            <span className="hidden sm:inline">Search</span>
+                        </button>
                     </form>
 
-                    {/* Table */}
-                    <div className="overflow-x-auto rounded-2xl border bg-card">
-                        <table className="w-full min-w-[600px] text-left text-sm">
-                            <thead className="bg-muted text-xs uppercase text-muted-foreground">
-                                <tr>
-                                    <th className="px-4 py-3">Admission No</th>
-                                    <th className="px-4 py-3">Name</th>
-                                    <th className="px-4 py-3">Class</th>
-                                    <th className="px-4 py-3 text-right">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {people.data.length === 0 && (
-                                    <tr><td colSpan={4} className="px-4 py-10 text-center text-muted-foreground">No records found.</td></tr>
-                                )}
-                                {people.data.map((person) => (
-                                    <tr key={person.id} className="border-t hover:bg-muted/30 transition-colors">
-                                        <td className="px-4 py-3 text-muted-foreground">{person.admission_number ?? person.roll_number ?? '—'}</td>
-                                        <td className="px-4 py-3 font-semibold">{person.name}</td>
-                                        <td className="px-4 py-3">
-                                            {person.class_name
-                                                ? <span>{person.class_name}{person.section_name ? ` (${person.section_name})` : ''}</span>
-                                                : <span className="text-muted-foreground">{person.detail}</span>
+                    {people.data.length === 0 ? (
+                        <div className="rounded-2xl border border-dashed bg-card px-6 py-14 text-center">
+                            <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
+                                <GraduationCap className="size-6" />
+                            </div>
+                            <h2 className="mt-4 font-semibold">
+                                No{' '}
+                                {filters.type === 'student'
+                                    ? 'students'
+                                    : 'staff'}{' '}
+                                found
+                            </h2>
+                            <p className="mt-1 text-sm text-muted-foreground">
+                                {filters.search
+                                    ? 'Try another search term or clear your filters.'
+                                    : 'There are no active records available for ID cards.'}
+                            </p>
+                        </div>
+                    ) : (
+                        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                            {people.data.map((person) => (
+                                <article
+                                    key={person.id}
+                                    className="flex min-w-0 flex-col rounded-2xl border bg-card p-4 shadow-xs transition-shadow hover:shadow-md"
+                                >
+                                    <div className="flex min-w-0 items-start gap-3">
+                                        <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-plum/10 text-sm font-bold text-plum">
+                                            {person.photo ? (
+                                                <img
+                                                    src={person.photo}
+                                                    alt=""
+                                                    className="size-full object-cover"
+                                                />
+                                            ) : (
+                                                person.name
+                                                    .split(' ')
+                                                    .map((word) => word[0])
+                                                    .slice(0, 2)
+                                                    .join('')
+                                                    .toUpperCase()
+                                            )}
+                                        </div>
+                                        <div className="min-w-0 flex-1">
+                                            <h2 className="truncate font-semibold">
+                                                {person.name}
+                                            </h2>
+                                            <p className="mt-0.5 truncate text-sm text-muted-foreground">
+                                                {person.class_name
+                                                    ? `${person.class_name}${person.section_name ? ` (${person.section_name})` : ''}`
+                                                    : person.detail}
+                                            </p>
+                                            <p className="mt-1 truncate text-xs text-muted-foreground">
+                                                {filters.type === 'student'
+                                                    ? (person.admission_number ??
+                                                      person.roll_number ??
+                                                      'Admission details unavailable')
+                                                    : (person.email ??
+                                                      'Contact details unavailable')}
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <div className="mt-4 flex gap-2 border-t pt-3">
+                                        <button
+                                            type="button"
+                                            onClick={() => setPreview(person)}
+                                            className="inline-flex min-w-0 flex-1 items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors hover:bg-muted"
+                                        >
+                                            <Eye className="size-4 shrink-0" />
+                                            Preview card
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                handleReissue(person)
                                             }
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            <div className="flex justify-end gap-2">
-                                                <button type="button" title="View ID Card" onClick={() => setPreview(person)}
-                                                    className="flex items-center gap-1 rounded-md border px-2 py-1.5 text-xs hover:bg-muted transition-colors">
-                                                    <Eye className="size-3.5" /> View ID Card
-                                                </button>
-                                                <button type="button" title="Reissue QR" onClick={() => router.post(`/admin/attendance/id-cards/${filters.type}/${person.id}/reissue`, {}, { onSuccess: () => toast.success('QR reissued.') })}
-                                                    className="flex items-center gap-1 rounded-md border px-2 py-1.5 text-xs hover:bg-muted transition-colors">
-                                                    <Pencil className="size-3.5" /> Reissue
-                                                </button>
-                                                <button type="button" title="Invalidate card" onClick={() => handleDelete(person)}
-                                                    className="flex items-center gap-1 rounded-md border px-2 py-1.5 text-xs text-danger-ink hover:bg-danger-soft transition-colors">
-                                                    <Trash2 className="size-3.5" /> Delete
-                                                </button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+                                            disabled={reissuingId === person.id}
+                                            title="Invalidate the current QR and issue a new one"
+                                            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
+                                        >
+                                            <RefreshCw
+                                                className={`size-4 ${reissuingId === person.id ? 'animate-spin' : ''}`}
+                                            />
+                                            <span className="hidden sm:inline">
+                                                {reissuingId === person.id
+                                                    ? 'Reissuing…'
+                                                    : 'Reissue'}
+                                            </span>
+                                        </button>
+                                    </div>
+                                </article>
+                            ))}
+                        </div>
+                    )}
 
                     {/* Pagination */}
-                    <nav className="mt-4 flex flex-wrap gap-2">
-                        {people.links.map((link, i) => link.url
-                            ? <a key={i} href={link.url} className={`rounded border px-3 py-1 text-sm ${link.active ? 'bg-plum text-white' : 'hover:bg-muted'}`} dangerouslySetInnerHTML={{ __html: link.label }} />
-                            : null
+                    <nav
+                        aria-label="ID card pagination"
+                        className="mt-5 flex flex-wrap gap-2"
+                    >
+                        {people.links.map((link, i) =>
+                            link.url ? (
+                                <Link
+                                    key={i}
+                                    href={link.url}
+                                    preserveScroll
+                                    className={`rounded border px-3 py-1 text-sm ${link.active ? 'bg-plum text-white' : 'hover:bg-muted'}`}
+                                    dangerouslySetInnerHTML={{
+                                        __html: link.label,
+                                    }}
+                                />
+                            ) : null,
                         )}
                     </nav>
                 </div>
