@@ -2,8 +2,10 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Models\MadrasaClass;
 use App\Models\Subject;
 use App\Models\Tenant;
+use App\Models\User;
 use App\Tenancy\TenantContext;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -22,10 +24,19 @@ class StoreSubjectRequest extends FormRequest
         $tenantId = app(TenantContext::class)->current()?->getKey();
 
         return [
-            'class_id' => ['required', 'integer', Rule::exists('classes', 'id')->where('tenant_id', $tenantId)],
+            'class_id' => ['required', 'integer', Rule::exists('classes', 'id')->where('tenant_id', $tenantId)->where('is_active', true)],
             'name' => ['required', 'string', 'max:100'],
-            'code' => ['nullable', 'string', 'max:30'],
+            'code' => [
+                'nullable',
+                'string',
+                'max:30',
+                Rule::unique('subjects', 'code')
+                    ->where('tenant_id', $tenantId)
+                    ->where('class_id', $this->input('class_id')),
+            ],
             'description' => ['nullable', 'string', 'max:1000'],
+            'category' => ['nullable', 'string', 'max:80'],
+            'weekly_periods' => ['nullable', 'integer', 'min:1', 'max:60'],
             'teacher_id' => [
                 'nullable',
                 'integer',
@@ -51,6 +62,17 @@ class StoreSubjectRequest extends FormRequest
                     && $this->integer('passing_marks') > $this->integer('total_marks')
                 ) {
                     $validator->errors()->add('passing_marks', 'Passing marks cannot exceed total marks.');
+                }
+                if (! $validator->errors()->hasAny(['class_id', 'teacher_id']) && $this->filled('teacher_id')) {
+                    $classBranchId = MadrasaClass::query()
+                        ->whereKey($this->integer('class_id'))
+                        ->value('branch_id');
+                    $teacherBranchId = User::query()
+                        ->whereKey($this->integer('teacher_id'))
+                        ->value('branch_id');
+                    if ($classBranchId !== null && $teacherBranchId !== null && (int) $classBranchId !== (int) $teacherBranchId) {
+                        $validator->errors()->add('teacher_id', 'The selected teacher belongs to another branch.');
+                    }
                 }
             },
         ];

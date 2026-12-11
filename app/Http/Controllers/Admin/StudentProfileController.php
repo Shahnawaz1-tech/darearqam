@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AcademicSession;
 use App\Models\MadrasaClass;
 use App\Models\Student;
 use App\Models\StudentActivityLog;
@@ -13,6 +14,7 @@ use App\Models\StudentFeeInvoice;
 use App\Models\StudentHifzMonthlySummary;
 use App\Models\StudentSection;
 use App\Support\SafeOriginalFilename;
+use App\Support\StudentAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -148,15 +150,56 @@ class StudentProfileController extends Controller
             ->limit(100)
             ->get(['r.id', 'r.category', 'r.body', 'r.date', 'u.name as teacher']);
 
+        $authorizedBranchId = $request->user()->isBranchAdmin()
+            ? app(StudentAccess::class)->authorizedBranchId($request->user())
+            : null;
+        $academicSessions = AcademicSession::active()
+            ->orderByDesc('is_current')
+            ->orderByDesc('starts_at')
+            ->get(['id', 'name', 'code', 'is_current']);
         $classes = MadrasaClass::query()
+            ->when($request->user()->isBranchAdmin(), fn ($query) => $query->where(fn ($scope) => $scope->whereNull('branch_id')->orWhere('branch_id', $authorizedBranchId)))
             ->where('is_active', true)
+            ->with(['academicSession:id,name', 'academicSessions:id'])
+            ->withCount(['students as active_students_count' => fn ($query) => $query->where('status', 'active')])
             ->orderBy('name')
-            ->get(['id', 'name']);
-        $sections = StudentSection::query()
-            ->where('is_active', true)
-            ->orderBy('name')
-            ->get(['id', 'class_id', 'name']);
+            ->get(['id', 'name', 'academic_session_id', 'branch_id', 'capacity', 'session'])
+            ->map(function (MadrasaClass $class) use ($academicSessions): array {
+                $matchingSession = $class->academicSession ?? $academicSessions->first(
+                    fn (AcademicSession $session): bool => $session->name === $class->session
+                        || $session->code === $class->session,
+                );
 
+                return [
+                    'id' => $class->id,
+                    'name' => $class->name,
+                    'academic_session_id' => $matchingSession?->id ?? $class->academic_session_id,
+                    'academic_session_ids' => $class->academicSessions->pluck('id')
+                        ->push($class->academic_session_id)
+                        ->push($matchingSession?->id)
+                        ->filter()
+                        ->unique()
+                        ->values(),
+                    'session' => $matchingSession?->name ?? $class->session,
+                    'branch_id' => $class->branch_id,
+                    'capacity' => $class->capacity,
+                    'active_students_count' => $class->active_students_count,
+                ];
+            });
+        $sections = StudentSection::query()
+            ->when($request->user()->isBranchAdmin(), fn ($query) => $query->where(fn ($scope) => $scope->whereNull('branch_id')->orWhere('branch_id', $authorizedBranchId)))
+            ->where('is_active', true)
+            ->withCount(['students as active_students_count' => fn ($query) => $query->where('status', 'active')])
+            ->orderBy('name')
+            ->get(['id', 'class_id', 'name', 'branch_id', 'capacity'])
+            ->map(fn (StudentSection $section): array => [
+                'id' => $section->id,
+                'class_id' => $section->class_id,
+                'name' => $section->name,
+                'branch_id' => $section->branch_id,
+                'capacity' => $section->capacity,
+                'active_students_count' => $section->active_students_count,
+            ]);
         $presentCount = $attendance->whereIn('status', ['present', 'late'])->count();
         $halfDayCount = $attendance->where('status', 'half_day')->count();
         $attendancePercent = $attendance->count() > 0
@@ -191,6 +234,7 @@ class StudentProfileController extends Controller
                 'religion' => $student->religion,
                 'status' => $student->status,
                 'academic_year' => $student->academic_year,
+                'academic_session_id' => $student->academic_session_id,
                 'session' => $student->session,
                 'admission_date' => $student->admission_date?->toDateString(),
                 'department' => $student->department,
@@ -201,6 +245,7 @@ class StudentProfileController extends Controller
                 'photo' => $student->photo ? route('student-files.students.photo', $student) : null,
                 'class' => $student->class ? ['id' => $student->class->id, 'name' => $student->class->name] : null,
                 'section' => $student->section ? ['id' => $student->section->id, 'name' => $student->section->name] : null,
+                'branch_id' => $student->branch_id,
             ],
             'guardians' => $student->guardians,
             'documents' => Gate::allows('viewSensitiveDocuments', $student)
@@ -256,9 +301,11 @@ class StudentProfileController extends Controller
             'enrollments' => $student->enrollments,
             'statusHistory' => $student->statusHistories,
             'activityHistory' => $student->activityLogs,
+            'canOverrideCapacity' => $request->user()->isMadrasaAdmin(),
             'academicOptions' => [
                 'classes' => $classes,
                 'sections' => $sections,
+                'sessions' => $academicSessions,
             ],
         ]);
     }

@@ -12,6 +12,8 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import InputError from '@/components/input-error';
+import { destroy, index as sectionsIndex, store, update } from '@/routes/admin/sections';
 
 type Section = {
     id: number;
@@ -20,6 +22,11 @@ type Section = {
     class_name: string;
     class_session: string | null;
     branch_id: number | null;
+    teacher_id: number | null;
+    teacher_name: string | null;
+    room_number: string | null;
+    capacity: number | null;
+    description: string | null;
     is_active: boolean;
     students_count: number;
 };
@@ -29,18 +36,29 @@ type Props = {
     sections: Section[];
     classes: Option[];
     branches: Option[];
+    staffUsers: Option[];
+    academicSessions: Option[];
+    filters: { class_id: string; academic_session_id: string; branch_id: string };
     canManage: boolean;
 };
 type Form = {
     name: string;
     class_id: string;
     branch_id: string;
+    teacher_id: string;
+    room_number: string;
+    capacity: string;
+    description: string;
     is_active: boolean;
 };
 const emptyForm = (): Form => ({
     name: '',
     class_id: '',
     branch_id: '',
+    teacher_id: '',
+    room_number: '',
+    capacity: '',
+    description: '',
     is_active: true,
 });
 
@@ -48,6 +66,9 @@ export default function SectionsPage({
     sections,
     classes,
     branches,
+    staffUsers,
+    academicSessions,
+    filters,
     canManage,
 }: Props) {
     const [form, setForm] = useState<Form>(emptyForm());
@@ -55,6 +76,24 @@ export default function SectionsPage({
     const [dialogOpen, setDialogOpen] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [processing, setProcessing] = useState(false);
+    const [filterClassId, setFilterClassId] = useState(filters.class_id);
+    const [filterSessionId, setFilterSessionId] = useState(filters.academic_session_id);
+    const [filterBranchId, setFilterBranchId] = useState(filters.branch_id);
+
+    function applyFilters(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        router.get(
+            sectionsIndex.url({
+                query: {
+                    class_id: filterClassId || undefined,
+                    academic_session_id: filterSessionId || undefined,
+                    branch_id: filterBranchId || undefined,
+                },
+            }),
+            {},
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
+    }
 
     function startEdit(section: Section) {
         setEditing(section);
@@ -62,6 +101,10 @@ export default function SectionsPage({
             name: section.name,
             class_id: String(section.class_id),
             branch_id: section.branch_id ? String(section.branch_id) : '',
+            teacher_id: section.teacher_id ? String(section.teacher_id) : '',
+            room_number: section.room_number ?? '',
+            capacity: section.capacity?.toString() ?? '',
+            description: section.description ?? '',
             is_active: section.is_active,
         });
         setErrors({});
@@ -91,13 +134,13 @@ export default function SectionsPage({
             onFinish: () => setProcessing(false),
         };
         if (editing)
-            router.patch(`/admin/sections/${editing.id}`, form, options);
-        else router.post('/admin/sections', form, options);
+            router.patch(update.url({ section: editing.id }), form, options);
+        else router.post(store.url(), form, options);
     }
 
     function remove(section: Section) {
         if (!window.confirm(`Delete section “${section.name}”?`)) return;
-        router.delete(`/admin/sections/${section.id}`, {
+        router.delete(destroy.url({ section: section.id }), {
             preserveScroll: true,
             onSuccess: () => toast.success('Section deleted.'),
         });
@@ -127,6 +170,22 @@ export default function SectionsPage({
                         )
                     }
                 />
+
+                <form onSubmit={applyFilters} className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-4">
+                    <select value={filterSessionId} onChange={(event) => setFilterSessionId(event.target.value)} aria-label="Filter by academic session" className="h-10 rounded-md border bg-background px-3 text-sm">
+                        <option value="">All sessions</option>
+                        {academicSessions.map((session) => <option key={session.id} value={session.id}>{session.name}</option>)}
+                    </select>
+                    <select value={filterClassId} onChange={(event) => setFilterClassId(event.target.value)} aria-label="Filter by class" className="h-10 rounded-md border bg-background px-3 text-sm">
+                        <option value="">All classes</option>
+                        {classes.map((item) => <option key={item.id} value={item.id}>{item.session ? `${item.name} — ${item.session}` : item.name}</option>)}
+                    </select>
+                    <select value={filterBranchId} onChange={(event) => setFilterBranchId(event.target.value)} aria-label="Filter by branch" className="h-10 rounded-md border bg-background px-3 text-sm">
+                        <option value="">All branches</option>
+                        {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+                    </select>
+                    <button type="submit" className="h-10 rounded-lg border px-4 text-sm font-medium">Apply filters</button>
+                </form>
 
                 <Dialog
                     open={dialogOpen}
@@ -224,6 +283,76 @@ export default function SectionsPage({
                                     </span>
                                 )}
                             </label>
+                            <label className="text-xs font-medium">
+                                Teacher
+                                <select
+                                    value={form.teacher_id}
+                                    onChange={(e) =>
+                                        setForm({
+                                            ...form,
+                                            teacher_id: e.target.value,
+                                        })
+                                    }
+                                    className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm"
+                                >
+                                    <option value="">No teacher assigned</option>
+                                    {staffUsers.map((item) => (
+                                        <option key={item.id} value={item.id}>
+                                            {item.name}
+                                        </option>
+                                    ))}
+                                </select>
+                                <InputError message={errors.teacher_id} />
+                            </label>
+                            <label className="text-xs font-medium">
+                                Room number
+                                <input
+                                    maxLength={60}
+                                    value={form.room_number}
+                                    onChange={(e) =>
+                                        setForm({
+                                            ...form,
+                                            room_number: e.target.value,
+                                        })
+                                    }
+                                    className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm"
+                                />
+                                <InputError message={errors.room_number} />
+                            </label>
+                            <label className="text-xs font-medium">
+                                Student capacity
+                                <input
+                                    type="number"
+                                    min={1}
+                                    max={100000}
+                                    value={form.capacity}
+                                    onChange={(e) =>
+                                        setForm({
+                                            ...form,
+                                            capacity: e.target.value,
+                                        })
+                                    }
+                                    placeholder="Unlimited"
+                                    className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm"
+                                />
+                                <InputError message={errors.capacity} />
+                            </label>
+                            <label className="text-xs font-medium sm:col-span-2">
+                                Description
+                                <textarea
+                                    maxLength={1000}
+                                    rows={3}
+                                    value={form.description}
+                                    onChange={(e) =>
+                                        setForm({
+                                            ...form,
+                                            description: e.target.value,
+                                        })
+                                    }
+                                    className="mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm"
+                                />
+                                <InputError message={errors.description} />
+                            </label>
                             <label className="flex items-center gap-2 text-sm sm:col-span-2">
                                 <input
                                     type="checkbox"
@@ -264,12 +393,13 @@ export default function SectionsPage({
                 </Dialog>
 
                 <div className="overflow-x-auto rounded-2xl border bg-card">
-                    <table className="w-full min-w-[640px] text-left text-sm">
+                    <table className="w-full min-w-[760px] text-left text-sm">
                         <thead className="bg-muted text-xs text-muted-foreground uppercase">
                             <tr>
                                 <th className="px-4 py-3">Section</th>
                                 <th className="px-4 py-3">Class</th>
                                 <th className="px-4 py-3">Branch</th>
+                                <th className="px-4 py-3">Teacher / room</th>
                                 <th className="px-4 py-3">Students</th>
                                 <th className="px-4 py-3">Status</th>
                                 <th className="px-4 py-3 text-right">
@@ -296,6 +426,15 @@ export default function SectionsPage({
                                             (branch) =>
                                                 branch.id === section.branch_id,
                                         )?.name ?? 'Main / all branches'}
+                                    </td>
+                                    <td className="px-4 py-3">
+                                        <span>{section.teacher_name ?? '—'}</span>
+                                        <span className="mt-0.5 block text-xs text-muted-foreground">
+                                            {section.room_number ?? 'No room'} ·{' '}
+                                            {section.capacity === null
+                                                ? 'Unlimited'
+                                                : `${section.students_count} / ${section.capacity}`}
+                                        </span>
                                     </td>
                                     <td className="px-4 py-3">
                                         {section.students_count}
@@ -338,7 +477,7 @@ export default function SectionsPage({
                             {sections.length === 0 && (
                                 <tr>
                                     <td
-                                        colSpan={6}
+                                        colSpan={7}
                                         className="px-4 py-12 text-center text-muted-foreground"
                                     >
                                         No sections yet. Create a section for

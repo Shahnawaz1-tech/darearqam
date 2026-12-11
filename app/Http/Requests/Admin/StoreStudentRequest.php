@@ -36,6 +36,9 @@ class StoreStudentRequest extends FormRequest
     {
         $tenantId = app(TenantContext::class)->current()?->id;
         $classId = $this->integer('class_id');
+        $branchId = $this->user()?->isBranchAdmin()
+            ? app(StudentAccess::class)->authorizedBranchId($this->user())
+            : ($this->filled('branch_id') ? $this->integer('branch_id') : null);
         $currentSession = $this->boolean('admission_mode')
             ? AcademicSession::query()->where('tenant_id', $tenantId)->active()->current()->first()
             : null;
@@ -60,10 +63,11 @@ class StoreStudentRequest extends FormRequest
             'class_id' => [Rule::requiredIf(fn (): bool => $this->boolean('admission_mode')), 'nullable', 'integer', Rule::exists('classes', 'id')->where('tenant_id', $tenantId)],
             'requested_class' => ['nullable', 'string', 'max:100'],
             'admission_approved' => ['nullable', 'boolean'],
-            'section_id' => [Rule::requiredIf(fn (): bool => $this->boolean('admission_mode') && $classId > 0 && StudentSection::query()->where('tenant_id', $tenantId)->where('class_id', $classId)->exists()), 'nullable', 'integer', Rule::exists('student_sections', 'id')->where(fn ($query) => $query
+            'section_id' => [Rule::requiredIf(fn (): bool => $this->boolean('admission_mode') && $classId > 0 && StudentSection::query()->where('tenant_id', $tenantId)->where('class_id', $classId)->where('is_active', true)->where(fn ($query) => $query->whereNull('branch_id')->orWhere('branch_id', $branchId))->exists()), 'nullable', 'integer', Rule::exists('student_sections', 'id')->where(fn ($query) => $query
                 ->where('tenant_id', $tenantId)
                 ->where('class_id', $this->input('class_id'))
-                ->where(fn ($nested) => $nested->whereNull('branch_id')->orWhere('branch_id', $this->input('branch_id'))))],
+                ->where(fn ($nested) => $nested->whereNull('branch_id')->orWhere('branch_id', $branchId))
+                ->when($this->boolean('admission_mode'), fn ($nested) => $nested->where('is_active', true)))],
             'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('tenant_id', $tenantId)],
             'assigned_teacher_id' => [
                 'nullable',
@@ -90,6 +94,7 @@ class StoreStudentRequest extends FormRequest
             'session' => ['nullable', 'string', 'max:20'],
             'academic_year' => ['nullable', 'string', 'max:20'],
             'academic_session_id' => [Rule::requiredIf(fn (): bool => $this->boolean('admission_mode')), 'nullable', 'integer', Rule::exists('academic_sessions', 'id')->where('tenant_id', $tenantId)],
+            'capacity_override' => ['nullable', 'boolean'],
             'department' => ['nullable', 'string', 'max:100'],
             'study_program' => ['nullable', 'string', 'max:100'],
             'enrollment_type' => ['nullable', 'string', 'max:30'],
@@ -143,13 +148,17 @@ class StoreStudentRequest extends FormRequest
                     : ($this->filled('branch_id') ? $this->integer('branch_id') : null);
 
                 if (! $errors->has('class_id') && $classId > 0) {
-                    $classBranchId = MadrasaClass::query()
+                    $class = MadrasaClass::query()
                         ->whereKey($classId)
                         ->where('tenant_id', $tenantId)
-                        ->value('branch_id');
+                        ->first(['id', 'branch_id', 'is_active', 'capacity', 'academic_session_id', 'session']);
+                    $classBranchId = $class?->branch_id;
 
                     if ($classBranchId !== null && (int) $classBranchId !== (int) $branchId) {
                         $errors->add('class_id', 'The selected class does not belong to the selected branch.');
+                    }
+                    if ($this->boolean('admission_mode') && $class !== null && ! $class->is_active) {
+                        $errors->add('class_id', 'Only active classes can receive admissions.');
                     }
                 }
 
@@ -158,31 +167,48 @@ class StoreStudentRequest extends FormRequest
                         ->whereKey($sectionId)
                         ->where('tenant_id', $tenantId)
                         ->where('class_id', $classId)
-                        ->first(['id', 'branch_id']);
+                        ->first(['id', 'branch_id', 'is_active']);
                     if ($section === null) {
                         $validator->errors()->add('section_id', 'The selected section does not belong to the selected class.');
                     } elseif ($section->branch_id !== null && (int) $section->branch_id !== (int) $branchId) {
                         $validator->errors()->add('section_id', 'The selected section does not belong to the selected branch.');
+                    } elseif ($this->boolean('admission_mode') && ! $section->is_active) {
+                        $validator->errors()->add('section_id', 'Only active sections can receive admissions.');
                     }
                 }
 
                 if (! $errors->hasAny(['class_id', 'academic_session_id']) && $classId > 0 && $sessionId > 0) {
-                    $sessionName = AcademicSession::query()
+                    $academicSession = AcademicSession::query()
                         ->whereKey($sessionId)
                         ->where('tenant_id', $tenantId)
-                        ->value('name');
+                        ->first(['id', 'name', 'code', 'is_active', 'is_current', 'admissions_open_at', 'admissions_close_at']);
+                    $sessionName = $academicSession?->name;
+                    $sessionCode = $academicSession?->code;
                     $sessionMatches = MadrasaClass::query()
                         ->whereKey($classId)
                         ->where('tenant_id', $tenantId)
-                        ->where(function ($query) use ($sessionId, $sessionName): void {
+                        ->where(function ($query) use ($sessionId, $sessionName, $sessionCode): void {
                             $query->where('academic_session_id', $sessionId)
                                 ->orWhere('session', $sessionName)
+                                ->orWhere('session', $sessionCode)
                                 ->orWhereHas('academicSessions', fn ($relation) => $relation->whereKey($sessionId));
                         })
                         ->exists();
                     if (! $sessionMatches) {
                         $validator->errors()->add('academic_session_id', 'The selected class is not available for the selected academic session.');
                     }
+                    if ($this->boolean('admission_mode')) {
+                        $currentSession = AcademicSession::query()->where('tenant_id', $tenantId)->active()->current()->first();
+                        if ($currentSession === null || $currentSession->id !== $sessionId) {
+                            $errors->add('academic_session_id', 'Admissions are only available for the current academic session.');
+                        } elseif (! $currentSession->admissionsAreOpen()) {
+                            $errors->add('academic_session_id', 'The admission window for this academic session is closed.');
+                        }
+                    }
+                }
+
+                if ($this->boolean('capacity_override') && ! ($this->user()?->isMadrasaAdmin() ?? false)) {
+                    $errors->add('capacity_override', 'Only a madrasa administrator can override class or section capacity.');
                 }
 
                 if (! $errors->hasAny(['class_id', 'subject_ids', 'subject_ids.*'])) {

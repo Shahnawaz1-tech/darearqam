@@ -14,6 +14,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -81,6 +82,8 @@ class SubjectController extends Controller
                     'name' => $subject->name,
                     'code' => $subject->code,
                     'description' => $subject->description,
+                    'category' => $subject->category,
+                    'weekly_periods' => $subject->weekly_periods,
                     'class_id' => $subject->class_id,
                     'class_name' => $subject->class->name,
                     'class_type' => $subject->class->type,
@@ -108,7 +111,7 @@ class SubjectController extends Controller
 
     public function store(StoreSubjectRequest $request): RedirectResponse
     {
-        DB::transaction(function () use ($request): void {
+        $subject = DB::transaction(function () use ($request): Subject {
             $validated = $request->validated();
             $subject = Subject::create($validated);
             $tenantId = app(TenantContext::class)->current()?->getKey();
@@ -128,7 +131,14 @@ class SubjectController extends Controller
                     'updated_at' => now(),
                 ]);
             }
+
+            return $subject;
         });
+        Log::info('academic_subject.created', [
+            'tenant_id' => $subject->tenant_id,
+            'actor_id' => $request->user()->id,
+            'subject_id' => $subject->id,
+        ]);
 
         return back()->with('success', 'Subject created.');
     }
@@ -158,6 +168,12 @@ class SubjectController extends Controller
                 ]);
             }
         });
+        Log::info('academic_subject.updated', [
+            'tenant_id' => $subject->tenant_id,
+            'actor_id' => $request->user()->id,
+            'subject_id' => $subject->id,
+            'changed_fields' => array_keys($subject->getChanges()),
+        ]);
 
         return back()->with('success', 'Subject updated.');
     }
@@ -165,7 +181,19 @@ class SubjectController extends Controller
     public function destroy(Subject $subject): RedirectResponse
     {
         Gate::authorize('delete', $subject);
+        abort_if(
+            $subject->results()->exists()
+                || $subject->students()->exists()
+                || DB::table('exam_subjects')->where('subject_id', $subject->id)->exists(),
+            422,
+            'This subject cannot be deleted while students, exams, or result history are assigned.',
+        );
 
+        Log::info('academic_subject.deleted', [
+            'tenant_id' => $subject->tenant_id,
+            'actor_id' => request()->user()?->id,
+            'subject_id' => $subject->id,
+        ]);
         $subject->delete();
 
         return back()->with('success', 'Subject deleted.');

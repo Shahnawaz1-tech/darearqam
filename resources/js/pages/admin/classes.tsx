@@ -35,6 +35,7 @@ import {
     TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { index as studentsIndex } from '@/routes/admin/students';
+import { destroy, store, update } from '@/routes/admin/classes';
 import { AcademicTabs } from '@/components/admin/academic-tabs';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -42,6 +43,9 @@ import { AcademicTabs } from '@/components/admin/academic-tabs';
 interface ClassItem {
     id: number;
     name: string;
+    code: string | null;
+    description: string | null;
+    capacity: number | null;
     type: string;
     department_id: number | null;
     department_name: string | null;
@@ -50,6 +54,8 @@ interface ClassItem {
     is_active: boolean;
     /** Number of *active* students enrolled (see ClassController@index). */
     student_count: number;
+    sections_count: number;
+    subjects_count: number;
 }
 
 interface AcademicSessionOption {
@@ -153,6 +159,9 @@ function typeStyle(type: string) {
 
 interface ClassFormData {
     name: string;
+    code: string;
+    description: string;
+    capacity: string;
     type: ClassType;
     department_id: string;
     academic_session_id: string;
@@ -166,6 +175,9 @@ const emptyForm = (
     departments: DepartmentOption[],
 ): ClassFormData => ({
     name: '',
+    code: '',
+    description: '',
+    capacity: '',
     type: 'hifz',
     department_id: String(
         departments.find((department) => department.is_active)?.id ?? '',
@@ -252,6 +264,9 @@ function ClassFormDialog({
                 editing
                     ? {
                           name: editing.name,
+                          code: editing.code ?? '',
+                          description: editing.description ?? '',
+                          capacity: editing.capacity?.toString() ?? '',
                           type: editing.type as ClassType,
                           department_id: String(editing.department_id ?? ''),
                           academic_session_id: String(
@@ -290,9 +305,9 @@ function ClassFormDialog({
         };
 
         if (editing) {
-            router.patch(`/admin/classes/${editing.id}`, payload, options);
+            router.patch(update.url({ class: editing.id }), payload, options);
         } else {
-            router.post('/admin/classes', payload, options);
+            router.post(store.url(), payload, options);
         }
     }
 
@@ -343,6 +358,71 @@ function ClassFormDialog({
                             />
                             <InputError
                                 message={errors.name}
+                                className="mt-1"
+                            />
+                        </div>
+
+                        <div>
+                            <label
+                                htmlFor="class-code"
+                                className="mb-1 block text-xs font-medium text-foreground-tertiary"
+                            >
+                                Class code
+                            </label>
+                            <Input
+                                id="class-code"
+                                value={data.code}
+                                onChange={(e) => set('code', e.target.value)}
+                                maxLength={30}
+                                placeholder="Optional unique code"
+                                aria-invalid={!!errors.code}
+                            />
+                            <InputError message={errors.code} className="mt-1" />
+                        </div>
+
+                        <div>
+                            <label
+                                htmlFor="class-capacity"
+                                className="mb-1 block text-xs font-medium text-foreground-tertiary"
+                            >
+                                Student capacity
+                            </label>
+                            <Input
+                                id="class-capacity"
+                                type="number"
+                                min={1}
+                                max={100000}
+                                value={data.capacity}
+                                onChange={(e) => set('capacity', e.target.value)}
+                                placeholder="Unlimited"
+                                aria-invalid={!!errors.capacity}
+                            />
+                            <InputError
+                                message={errors.capacity}
+                                className="mt-1"
+                            />
+                        </div>
+
+                        <div className="sm:col-span-2">
+                            <label
+                                htmlFor="class-description"
+                                className="mb-1 block text-xs font-medium text-foreground-tertiary"
+                            >
+                                Description
+                            </label>
+                            <textarea
+                                id="class-description"
+                                value={data.description}
+                                onChange={(e) =>
+                                    set('description', e.target.value)
+                                }
+                                maxLength={2000}
+                                rows={3}
+                                className={`${selectClass} h-auto py-2`}
+                                aria-invalid={!!errors.description}
+                            />
+                            <InputError
+                                message={errors.description}
                                 className="mt-1"
                             />
                         </div>
@@ -553,7 +633,7 @@ function DeleteClassDialog({
         if (!cls) return;
         setDeleting(true);
         const name = cls.name;
-        router.delete(`/admin/classes/${cls.id}`, {
+        router.delete(destroy.url({ class: cls.id }), {
             preserveScroll: true,
             onSuccess: () => {
                 toast.success(`“${name}” deleted.`);
@@ -656,6 +736,11 @@ function ClassCard({
                         >
                             <bdi>{cls.name}</bdi>
                         </h3>
+                        {cls.code && (
+                            <p className="mt-0.5 text-xs text-muted-foreground">
+                                {cls.code}
+                            </p>
+                        )}
                         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                             {cls.department_name && (
                                 <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground-tertiary">
@@ -703,6 +788,18 @@ function ClassCard({
                         {cls.session}
                     </span>
                 </div>
+
+                <p className="mt-3 text-xs text-muted-foreground">
+                    {cls.sections_count} sections · {cls.subjects_count} subjects ·{' '}
+                    {cls.capacity === null
+                        ? 'Unlimited capacity'
+                        : `${cls.student_count} / ${cls.capacity} students`}
+                </p>
+                {cls.description && (
+                    <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">
+                        {cls.description}
+                    </p>
+                )}
 
                 {/* Relative size vs. largest class */}
                 <div className="mt-3" title={`${fill}% of the largest class`}>

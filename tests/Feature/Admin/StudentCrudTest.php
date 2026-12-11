@@ -154,6 +154,97 @@ test('admission requires a section when the selected class has sections', functi
         ])->assertSessionHasErrors(['section_id']);
 });
 
+test('admission rejects a class that has reached capacity', function () {
+    $admin = User::factory()->create();
+    $tenant = createStudentCrudTenant($admin);
+    $session = AcademicSession::create([
+        'name' => '2026-27',
+        'code' => '2026-27',
+        'is_active' => true,
+        'is_current' => true,
+    ]);
+    $class = MadrasaClass::create([
+        'name' => 'Full Class',
+        'type' => 'general',
+        'session' => '2026-27',
+        'academic_session_id' => $session->id,
+        'capacity' => 1,
+        'is_active' => true,
+    ]);
+    $class->academicSessions()->attach($session->id, ['tenant_id' => $tenant->id]);
+    Student::create([
+        'name' => 'Existing Student',
+        'gender' => 'male',
+        'status' => 'active',
+        'class_id' => $class->id,
+        'academic_session_id' => $session->id,
+    ]);
+
+    $this->actingAs($admin)
+        ->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('admin.students.store'), [
+            'name' => 'At Capacity Student',
+            'father_name' => 'Guardian',
+            'class_id' => $class->id,
+            'academic_session_id' => $session->id,
+            'gender' => 'male',
+            'status' => 'active',
+            'admission_mode' => '1',
+            'admission_date' => '2026-12-07',
+            'date_of_birth' => '2015-03-15',
+            'phone' => '03001234567',
+            'emergency_contact' => '03007654321',
+            'address' => 'School Road',
+            'parent_declaration_accepted' => '1',
+        ])
+        ->assertSessionHasErrors('class_id');
+
+    expect(Student::where('name', 'At Capacity Student')->exists())->toBeFalse();
+});
+
+test('admission rejects a session outside its configured admission window', function () {
+    $admin = User::factory()->create();
+    $tenant = createStudentCrudTenant($admin);
+    $this->travelTo('2026-01-15');
+    $session = AcademicSession::create([
+        'name' => '2026-27',
+        'code' => '2026-27',
+        'admissions_open_at' => '2026-01-01',
+        'admissions_close_at' => '2026-01-14',
+        'is_active' => true,
+        'is_current' => true,
+    ]);
+    $class = MadrasaClass::create([
+        'name' => 'Closed Admission Class',
+        'type' => 'general',
+        'session' => '2026-27',
+        'academic_session_id' => $session->id,
+        'is_active' => true,
+    ]);
+    $class->academicSessions()->attach($session->id, ['tenant_id' => $tenant->id]);
+
+    $this->actingAs($admin)
+        ->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('admin.students.store'), [
+            'name' => 'Late Applicant',
+            'father_name' => 'Guardian',
+            'class_id' => $class->id,
+            'academic_session_id' => $session->id,
+            'gender' => 'male',
+            'status' => 'active',
+            'admission_mode' => '1',
+            'admission_date' => '2026-01-15',
+            'date_of_birth' => '2015-03-15',
+            'phone' => '03001234567',
+            'emergency_contact' => '03007654321',
+            'address' => 'School Road',
+            'parent_declaration_accepted' => '1',
+        ])
+        ->assertSessionHasErrors('academic_session_id');
+
+    expect(Student::where('name', 'Late Applicant')->exists())->toBeFalse();
+});
+
 test('branch admin cannot assign a student to another branch class or section', function () {
     $branchAdmin = User::factory()->create();
     $tenant = Tenant::create(['name' => 'Branch Student Admission']);

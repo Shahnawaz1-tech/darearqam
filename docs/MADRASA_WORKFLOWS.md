@@ -2,6 +2,15 @@
 
 ## Existing operational paths
 
+### Academic setup and placement
+
+Admins can manage academic-session dates and admission windows, class and section
+details and capacities, and subject categories and weekly periods. Admissions are
+restricted to the current session and its configured window. Promotion, transfer,
+readmission and bulk promotion select an explicit target session, preserve enrollment
+history, and enforce class/section capacity; only madrasa admins can override capacity.
+Historical subject and class assignments are protected from unsafe changes or deletion.
+
 ### Staff-entered student admission
 
 An authorized admin creates a student, provisions or links guardian/portal accounts as permitted, and allocates class/session/section data. Enrollment history and transfer/promotion/re-admission operations are represented. This path must remain available while online admissions are added.
@@ -28,7 +37,7 @@ Build a separate progression: `Enrollment → Reading assessment → Daily lesso
 
 ### Dars-e-Nizami (partial foundation / gap)
 
-Classes, sessions, subjects, teacher assignments, timetable, examinations and results provide reusable academic foundations. The configurable curriculum path should be `Academic year → Program → Class → Section → Subject → Book → Chapter → Lesson`, with diary, syllabus coverage and assignments added independently. Subject names and grading/affiliation rules must be configurable.
+Classes, sessions, sections, subjects, teacher assignments, timetable, examinations and results provide reusable academic foundations. The configurable curriculum path should be `Academic year → Program → Class → Section → Subject → Book → Chapter → Lesson`, with diary, syllabus coverage and assignments added independently. Subject names and grading/affiliation rules must be configurable.
 
 ### Fees and results
 

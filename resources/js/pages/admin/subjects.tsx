@@ -27,6 +27,8 @@ type Subject = {
     name: string;
     code: string | null;
     description: string | null;
+    category: string | null;
+    weekly_periods: number | null;
     class_id: number;
     class_name: string;
     class_type: string;
@@ -68,6 +70,8 @@ type SubjectForm = {
     name: string;
     code: string;
     description: string;
+    category: string;
+    weekly_periods: string;
     class_id: string;
     teacher_id: string;
     is_active: boolean;
@@ -81,6 +85,8 @@ const emptyForm = (): SubjectForm => ({
     name: '',
     code: '',
     description: '',
+    category: '',
+    weekly_periods: '',
     class_id: '',
     teacher_id: '',
     is_active: true,
@@ -141,6 +147,8 @@ export default function SubjectsPage({
             name: subject.name,
             code: subject.code ?? '',
             description: subject.description ?? '',
+            category: subject.category ?? '',
+            weekly_periods: subject.weekly_periods?.toString() ?? '',
             class_id: String(subject.class_id),
             teacher_id: subject.teacher_id ? String(subject.teacher_id) : '',
             is_active: subject.is_active,
@@ -313,7 +321,9 @@ export default function SubjectsPage({
                                                     {subject.name}
                                                 </p>
                                                 <p className="mt-0.5 text-xs text-muted-foreground">
-                                                    {subject.code || 'No code'}
+                                                    {[subject.code, subject.category]
+                                                        .filter(Boolean)
+                                                        .join(' · ') || 'No code or category'}
                                                 </p>
                                             </td>
                                             <td className="px-3 py-3">
@@ -348,6 +358,11 @@ export default function SubjectsPage({
                                             <td className="px-3 py-3 text-xs text-muted-foreground">
                                                 {subject.total_marks} /{' '}
                                                 {subject.passing_marks} pass
+                                                {subject.weekly_periods && (
+                                                    <span className="mt-1 block">
+                                                        {subject.weekly_periods} periods / week
+                                                    </span>
+                                                )}
                                             </td>
                                             <td className="px-3 py-3">
                                                 <div className="flex justify-end gap-2">
@@ -480,6 +495,32 @@ export default function SubjectsPage({
                                 maxLength={30}
                             />
                             <InputError message={errors.code} />
+                        </label>
+                        <label className="grid gap-1.5 text-sm font-medium">
+                            Category
+                            <Input
+                                value={form.category}
+                                onChange={(event) =>
+                                    setField('category', event.target.value)
+                                }
+                                maxLength={80}
+                                placeholder="Core, elective, Quranic studies..."
+                            />
+                            <InputError message={errors.category} />
+                        </label>
+                        <label className="grid gap-1.5 text-sm font-medium">
+                            Weekly periods
+                            <Input
+                                type="number"
+                                min={1}
+                                max={60}
+                                value={form.weekly_periods}
+                                onChange={(event) =>
+                                    setField('weekly_periods', event.target.value)
+                                }
+                                placeholder="Optional"
+                            />
+                            <InputError message={errors.weekly_periods} />
                         </label>
                         <label className="grid gap-1.5 text-sm font-medium">
                             Darja/Class
