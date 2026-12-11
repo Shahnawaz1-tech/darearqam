@@ -8,7 +8,6 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Tenancy\TenantContext;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -99,9 +98,6 @@ class UpdateSubjectRequest extends FormRequest
 
     private function hasHistoricalResults(Subject $subject): bool
     {
-        return $subject->results()->exists()
-            || DB::table('exam_subjects')
-                ->where('subject_id', $subject->id)
-                ->exists();
+        return $subject->results()->exists();
     }
 }

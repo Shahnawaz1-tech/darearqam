@@ -183,8 +183,7 @@ class SubjectController extends Controller
         Gate::authorize('delete', $subject);
         abort_if(
             $subject->results()->exists()
-                || $subject->students()->exists()
-                || DB::table('exam_subjects')->where('subject_id', $subject->id)->exists(),
+                || $subject->students()->exists(),
             422,
             'This subject cannot be deleted while students, exams, or result history are assigned.',
         );
