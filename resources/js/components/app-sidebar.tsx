@@ -1,8 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
-import { useMemo } from 'react';
-import { useAppLocale } from '@/hooks/use-app-locale';
-import { buildNavigation, homeHref, isNavItemActive } from '@/lib/navigation';
-import { useI18n } from '@/lib/i18n';
+import { useEffect, useMemo, useState } from 'react';
+import { BookOpen, ChevronDown, Search, X } from 'lucide-react';
 import { NavUser } from '@/components/nav-user';
 import {
     Sidebar,
@@ -10,169 +8,229 @@ import {
     SidebarFooter,
     SidebarGroup,
     SidebarHeader,
+    SidebarInput,
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem,
+    useSidebar,
 } from '@/components/ui/sidebar';
+import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from '@/components/ui/collapsible';
+import { useAppLocale } from '@/hooks/use-app-locale';
+import { useI18n } from '@/lib/i18n';
+import { buildNavigation, homeHref, isNavItemActive } from '@/lib/navigation';
 
 export function AppSidebar() {
     const page = usePage();
     const { t } = useI18n();
     const { direction } = useAppLocale();
+    const { state } = useSidebar();
     const isRtl = direction === 'rtl';
+    const isCollapsed = state === 'collapsed';
     const { auth, tenancy } = page.props;
     const groups = useMemo(() => buildNavigation(auth.can), [auth.can]);
+    const [search, setSearch] = useState('');
+    const activeGroup = groups.find((group) =>
+        group.items.some((item) => isNavItemActive(item, page.url)),
+    )?.key;
+    const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() =>
+        Object.fromEntries(
+            groups.map((group) => [group.key, group.key === activeGroup]),
+        ),
+    );
+    const query = search.trim().toLocaleLowerCase();
+
+    useEffect(() => {
+        if (activeGroup) {
+            setOpenGroups((current) => ({ ...current, [activeGroup]: true }));
+        }
+    }, [activeGroup]);
+
+    const filteredGroups = groups
+        .map((group) => {
+            const groupMatches =
+                query.length > 0 &&
+                t(group.label).toLocaleLowerCase().includes(query);
+            const items = groupMatches
+                ? group.items
+                : group.items.filter((item) =>
+                      t(item.label).toLocaleLowerCase().includes(query),
+                  );
+
+            return { ...group, items };
+        })
+        .filter((group) => group.items.length > 0);
 
     return (
         <Sidebar
             collapsible="icon"
             variant="sidebar"
             side={isRtl ? 'right' : 'left'}
-            className="border-r border-[#1f2460]/60 !bg-[#181a48] !text-white [&_[data-sidebar=content]]:!bg-[#181a48] [&_[data-sidebar=footer]]:!border-white/10 [&_[data-sidebar=footer]]:!bg-[#181a48] [&_[data-sidebar=header]]:!bg-[#181a48] [&_[data-sidebar=menu-button]]:!text-white [&_[data-sidebar=menu-button]]:hover:!bg-white/8 [&_[data-sidebar=sidebar]]:!bg-[#181a48] [&_[data-sidebar=sidebar]]:!text-white"
+            className="border-r border-white/8 !bg-[#111b2e] !text-white [&_[data-sidebar=content]]:!bg-[#111b2e] [&_[data-sidebar=footer]]:!border-white/10 [&_[data-sidebar=footer]]:!bg-[#111b2e] [&_[data-sidebar=header]]:!bg-[#111b2e] [&_[data-sidebar=menu-button]]:!text-white [&_[data-sidebar=menu-button]]:hover:!bg-white/8 [&_[data-sidebar=sidebar]]:!bg-[#111b2e] [&_[data-sidebar=sidebar]]:!text-white"
         >
-            {/* ── Logo / Brand ── */}
-            <SidebarHeader className="px-4 py-5">
+            <SidebarHeader className="gap-4 px-3 pt-5 pb-3">
                 <Link
                     href={groups.length ? homeHref(auth.can) : '/'}
-                    className="flex flex-col items-center justify-center text-center group-data-[collapsible=icon]:px-0"
+                    className="flex min-h-12 items-center gap-3 rounded-xl px-1 outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
                 >
-                    {/* Logo circle — white ring with mosque+book icon inside */}
-                    <div className="relative mb-2.5 flex size-14 items-center justify-center rounded-full border-2 border-white/40 bg-white/10 shadow-lg backdrop-blur-sm">
+                    <span className="relative flex size-11 shrink-0 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/15">
+                        <BookOpen
+                            aria-hidden="true"
+                            className="absolute size-6 text-emerald-300"
+                        />
                         <img
                             src={
                                 tenancy.current?.logo_url ?? '/madrasa-logo.png'
                             }
                             alt={`${tenancy.current?.name ?? t('brand.name')} logo`}
-                            className="size-10 rounded-full object-contain"
-                            onError={(e) => {
-                                /* fallback: mosque+book SVG */
-                                (e.target as HTMLImageElement).style.display =
-                                    'none';
-                                (
-                                    e.target as HTMLImageElement
-                                ).nextElementSibling?.removeAttribute('style');
+                            className="relative size-8 rounded-lg object-contain"
+                            onError={(event) => {
+                                event.currentTarget.style.display = 'none';
                             }}
                         />
-                        {/* Fallback SVG when logo missing */}
-                        <svg
-                            style={{ display: 'none' }}
-                            viewBox="0 0 48 48"
-                            className="size-9"
-                            fill="none"
-                        >
-                            {/* Mosque dome */}
-                            <path
-                                d="M10 36 L10 24 Q24 10 38 24 L38 36 Z"
-                                fill="white"
-                                opacity="0.9"
-                            />
-                            {/* Minarets */}
-                            <rect
-                                x="6"
-                                y="20"
-                                width="4"
-                                height="16"
-                                fill="white"
-                                opacity="0.8"
-                                rx="1"
-                            />
-                            <rect
-                                x="38"
-                                y="20"
-                                width="4"
-                                height="16"
-                                fill="white"
-                                opacity="0.8"
-                                rx="1"
-                            />
-                            <path
-                                d="M6 20 Q8 14 10 20 Z"
-                                fill="white"
-                                opacity="0.8"
-                            />
-                            <path
-                                d="M38 20 Q40 14 42 20 Z"
-                                fill="white"
-                                opacity="0.8"
-                            />
-                            {/* Book */}
-                            <rect
-                                x="17"
-                                y="28"
-                                width="6"
-                                height="8"
-                                rx="1"
-                                fill="#8dbf72"
-                            />
-                            <rect
-                                x="25"
-                                y="28"
-                                width="6"
-                                height="8"
-                                rx="1"
-                                fill="#8dbf72"
-                            />
-                            <rect
-                                x="22.5"
-                                y="27"
-                                width="3"
-                                height="10"
-                                fill="#527840"
-                                rx="0.5"
-                            />
-                        </svg>
-
-                        {/* Live dot */}
-                        <span className="absolute -top-0.5 -right-0.5 flex size-3.5">
-                            <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#22c55e] opacity-60" />
-                            <span className="relative inline-flex size-3.5 rounded-full border-2 border-[#181a48] bg-[#22c55e]" />
-                        </span>
-                    </div>
-
-                    <div className="group-data-[collapsible=icon]:hidden">
-                        <h2 className="text-sm leading-tight font-extrabold tracking-wide text-white">
+                    </span>
+                    <span className="min-w-0 group-data-[collapsible=icon]:hidden">
+                        <span className="block truncate text-sm font-bold tracking-tight text-white">
                             {tenancy.current?.name ?? t('brand.name')}
-                        </h2>
-                        <p className="mt-0.5 text-[10px] font-medium tracking-wider text-slate-400">
+                        </span>
+                        <span className="mt-0.5 block truncate text-[11px] font-medium text-slate-400">
                             {tenancy.current
-                                ? t(`role.${tenancy.current.role}` as Parameters<typeof t>[0])
+                                ? t(
+                                      `role.${tenancy.current.role}` as Parameters<
+                                          typeof t
+                                      >[0],
+                                  )
                                 : t('brand.place')}
-                        </p>
-                    </div>
+                        </span>
+                    </span>
                 </Link>
+
+                <label className="relative block group-data-[collapsible=icon]:hidden">
+                    <Search
+                        aria-hidden="true"
+                        className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-slate-400"
+                    />
+                    <SidebarInput
+                        value={search}
+                        onChange={(event) => setSearch(event.target.value)}
+                        placeholder={t('nav.searchPlaceholder')}
+                        aria-label={t('nav.searchPlaceholder')}
+                        className="h-10 rounded-xl border-white/10 bg-white/5 ps-9 pe-9 text-sm text-white placeholder:text-slate-400 focus-visible:border-emerald-400 focus-visible:ring-emerald-400/30"
+                    />
+                    {search && (
+                        <button
+                            type="button"
+                            onClick={() => setSearch('')}
+                            aria-label={t('nav.clearSearch')}
+                            className="absolute end-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:text-white focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:outline-none"
+                        >
+                            <X className="size-3.5" />
+                        </button>
+                    )}
+                </label>
             </SidebarHeader>
 
-            {/* ── Navigation: generated from lib/navigation.ts + server capabilities ── */}
-            <SidebarContent className="gap-1 px-3 pt-3 pb-2">
-                {groups.map((group) => (
-                    <SidebarGroup key={group.key} className="p-0">
-                        <SidebarMenu className="gap-1">
-                            {group.items.map((item) => {
-                                const active = isNavItemActive(item, page.url);
-                                const label = t(item.label);
-                                return (
-                                    <SidebarMenuItem key={item.key}>
-                                        <SidebarMenuButton
-                                            asChild
-                                            isActive={active}
-                                            tooltip={{ children: label }}
-                                            className={`rounded-xl text-xs font-semibold transition-all duration-150 ${isRtl ? 'h-14 px-2 leading-[2.8]' : 'h-10 px-3'} ${
-                                                active
-                                                    ? '!bg-[#1db869] !text-white shadow-md shadow-green-500/30 hover:!bg-[#18a85e] hover:!text-white'
-                                                    : 'text-slate-300 hover:!bg-white/10 hover:!text-white'
-                                            }`}
+            <SidebarContent className="gap-1 px-2 pt-1 pb-3">
+                {filteredGroups.length === 0 ? (
+                    <p className="px-3 py-6 text-center text-xs text-slate-400 group-data-[collapsible=icon]:hidden">
+                        {t('nav.noMatches')}
+                    </p>
+                ) : (
+                    filteredGroups.map((group) => {
+                        const active = group.items.some((item) =>
+                            isNavItemActive(item, page.url),
+                        );
+                        const open =
+                            isCollapsed ||
+                            Boolean(query) ||
+                            Boolean(openGroups[group.key]) ||
+                            active;
+
+                        return (
+                            <SidebarGroup key={group.key} className="p-0">
+                                <Collapsible
+                                    open={open}
+                                    onOpenChange={(nextOpen) =>
+                                        setOpenGroups((current) => ({
+                                            ...current,
+                                            [group.key]: nextOpen,
+                                        }))
+                                    }
+                                >
+                                    <CollapsibleTrigger asChild>
+                                        <button
+                                            type="button"
+                                            aria-label={t(group.label)}
+                                            aria-expanded={open}
+                                            className="group/section flex h-9 w-full items-center gap-2 rounded-lg px-3 text-start text-[11px] font-bold tracking-[0.11em] text-slate-400 uppercase transition-colors group-data-[collapsible=icon]:hidden hover:bg-white/5 hover:text-slate-200 focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:outline-none"
                                         >
-                                            <Link href={item.href} className="flex items-center gap-3" aria-current={active ? 'page' : undefined}>
-                                                <item.icon className={`size-4 shrink-0 ${active ? 'text-white' : 'text-slate-400'}`} />
-                                                <span className={isRtl ? '!overflow-visible !text-clip !whitespace-nowrap' : 'truncate'}>{label}</span>
-                                            </Link>
-                                        </SidebarMenuButton>
-                                    </SidebarMenuItem>
-                                );
-                            })}
-                        </SidebarMenu>
-                    </SidebarGroup>
-                ))}
+                                            <group.icon className="size-3.5 shrink-0 text-emerald-300/80" />
+                                            <span className="min-w-0 flex-1 truncate">
+                                                {t(group.label)}
+                                            </span>
+                                            <ChevronDown
+                                                className={`size-3.5 shrink-0 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
+                                            />
+                                        </button>
+                                    </CollapsibleTrigger>
+
+                                    <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0">
+                                        <SidebarMenu className="gap-1 pt-1 pb-2">
+                                            {group.items.map((item) => {
+                                                const itemActive =
+                                                    isNavItemActive(
+                                                        item,
+                                                        page.url,
+                                                    );
+                                                const label = t(item.label);
+
+                                                return (
+                                                    <SidebarMenuItem
+                                                        key={item.key}
+                                                    >
+                                                        <SidebarMenuButton
+                                                            asChild
+                                                            isActive={
+                                                                itemActive
+                                                            }
+                                                            tooltip={{
+                                                                children: label,
+                                                            }}
+                                                            className={`h-10 rounded-xl px-3 text-[13px] font-medium transition-colors ${
+                                                                itemActive
+                                                                    ? '!bg-emerald-600 !text-white shadow-sm shadow-emerald-950/20 hover:!bg-emerald-500 hover:!text-white'
+                                                                    : 'text-slate-300 hover:!bg-white/8 hover:!text-white'
+                                                            }`}
+                                                        >
+                                                            <Link
+                                                                href={item.href}
+                                                                aria-current={
+                                                                    itemActive
+                                                                        ? 'page'
+                                                                        : undefined
+                                                                }
+                                                            >
+                                                                <item.icon
+                                                                    className={`size-4 shrink-0 ${itemActive ? 'text-white' : 'text-slate-400'}`}
+                                                                />
+                                                                <span className="truncate">
+                                                                    {label}
+                                                                </span>
+                                                            </Link>
+                                                        </SidebarMenuButton>
+                                                    </SidebarMenuItem>
+                                                );
+                                            })}
+                                        </SidebarMenu>
+                                    </CollapsibleContent>
+                                </Collapsible>
+                            </SidebarGroup>
+                        );
+                    })
+                )}
             </SidebarContent>
 
             <SidebarFooter className="border-t border-white/10 p-2">

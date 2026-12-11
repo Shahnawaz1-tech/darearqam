@@ -37,6 +37,14 @@ Do not copy `public/hot` or `node_modules` between laptops. The built frontend l
 
 ## Development
 
+### Select the supported PHP version in Laragon
+
+The CLI, Composer, Laravel and Vite's Wayfinder process must all resolve PHP 8.4 or
+newer. In Laragon, select PHP 8.4 under **Menu → PHP → Version**, then open a new
+PowerShell window and verify `php -v` and `composer --version` before running the
+commands below. Keep `composer.json`'s PHP requirement unchanged; PHP 8.3 cannot
+boot this Laravel dependency set.
+
 For a development server, run two terminals:
 
 ```powershell

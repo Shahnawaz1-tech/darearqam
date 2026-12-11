@@ -5,6 +5,7 @@ import { AppSidebar } from '@/components/app-sidebar';
 import { SidebarTrigger, useSidebar } from '@/components/ui/sidebar';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { AdminHeaderNotifications } from '@/components/admin/admin-header-notifications';
+import { AdminHeaderSearch } from '@/components/admin/admin-header-search';
 import { usePage } from '@inertiajs/react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useInitials } from '@/hooks/use-initials';
@@ -104,10 +105,15 @@ function LayoutFrame({ children }: { children: React.ReactNode }) {
                 style={{ marginInlineStart: contentMargin }}
             >
                 {/* ── Premium Admin Header ── */}
-                <header className="sticky top-0 z-30 flex h-[56px] shrink-0 items-center justify-between gap-2 border-b border-[#6b1f7c] bg-[#6b1f7c] px-2.5 text-white shadow-sm backdrop-blur-sm md:border-border md:bg-card/95 md:text-foreground sm:h-[62px] sm:px-5 lg:px-6">
+                <header className="sticky top-0 z-30 flex h-[56px] shrink-0 items-center justify-between gap-2 border-b border-border bg-card/95 px-2.5 text-foreground shadow-sm backdrop-blur-sm sm:h-[62px] sm:px-5 lg:px-6">
                     {/* Left: Sidebar Toggle + Search Input */}
                     <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
-                        <SidebarTrigger className="size-9 shrink-0 rounded-xl border border-white/20 bg-white/10 text-white shadow-sm transition-all hover:bg-white/20 md:border-border md:bg-card md:text-muted-foreground md:hover:border-border-strong md:hover:bg-page md:hover:text-foreground" />
+                        <SidebarTrigger className="size-9 shrink-0 rounded-xl border border-border bg-card text-muted-foreground shadow-sm transition-all hover:border-border-strong hover:bg-page hover:text-foreground" />
+                        {can['search.use'] && (
+                            <div className="hidden md:block">
+                                <AdminHeaderSearch />
+                            </div>
+                        )}
                         <div className="flex min-w-0 items-center gap-1.5 md:hidden">
                             <img
                                 src={
@@ -117,12 +123,11 @@ function LayoutFrame({ children }: { children: React.ReactNode }) {
                                 alt=""
                                 className="size-7 shrink-0 rounded-full object-contain"
                             />
-                            <span className="max-w-[22vw] truncate text-xs font-bold text-white md:text-foreground">
+                            <span className="max-w-[22vw] truncate text-xs font-bold text-foreground">
                                 {page.props.tenancy.current?.name ??
                                     t('brand.name')}
                             </span>
                         </div>
-
                     </div>
 
                     {/* Right: controls */}
