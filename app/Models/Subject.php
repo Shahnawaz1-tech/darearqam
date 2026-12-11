@@ -6,8 +6,8 @@ use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * @property int $id
@@ -15,6 +15,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * @property string $name
  * @property string|null $code
  * @property string|null $description
+ * @property string|null $category
+ * @property int|null $weekly_periods
  * @property int|null $teacher_id
  * @property-read MadrasaClass $class
  * @property-read User|null $teacher
@@ -27,13 +29,14 @@ class Subject extends Model
     use BelongsToTenant;
 
     protected $fillable = [
-        'class_id', 'name', 'code', 'description',
+        'class_id', 'name', 'code', 'description', 'category', 'weekly_periods',
         'teacher_id', 'is_active', 'total_marks', 'passing_marks',
     ];
 
     protected $casts = [
         'total_marks' => 'integer',
         'passing_marks' => 'integer',
+        'weekly_periods' => 'integer',
         'is_active' => 'boolean',
     ];
 

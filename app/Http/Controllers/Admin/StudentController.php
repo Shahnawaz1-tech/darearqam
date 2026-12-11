@@ -19,6 +19,7 @@ use App\Models\StudentStatusHistory;
 use App\Models\Subject;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\StudentPlacementCapacity;
 use App\Services\StudentRollNumberGenerator;
 use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
@@ -200,14 +201,16 @@ class StudentController extends Controller
                     : null,
             ]);
 
-        $academicSessions = AcademicSession::active()->orderByDesc('is_current')->orderByDesc('starts_at')->get(['id', 'name', 'code', 'is_current']);
+        $academicSessions = AcademicSession::active()->orderByDesc('is_current')->orderByDesc('starts_at')
+            ->get(['id', 'name', 'code', 'is_active', 'is_current', 'admissions_open_at', 'admissions_close_at']);
         $currentAcademicSession = $academicSessions->firstWhere('is_current', true);
+        $admissionWindowOpen = $currentAcademicSession?->admissionsAreOpen() ?? false;
         $classes = MadrasaClass::query()
             ->when($request->user()->isBranchAdmin(), function ($query) use ($request): void {
                 $branchId = app(StudentAccess::class)->authorizedBranchId($request->user());
                 $query->where(fn ($branches) => $branches->whereNull('branch_id')->orWhere('branch_id', $branchId ?? 0));
             })
-            ->select(['id', 'name', 'is_active', 'academic_session_id', 'session', 'branch_id'])
+            ->select(['id', 'name', 'is_active', 'academic_session_id', 'session', 'branch_id', 'capacity'])
             ->with(['academicSession:id,name', 'academicSessions:id', 'assignedSubjects:id,name'])
             ->withCount(['students' => fn ($query) => app(StudentAccess::class)->scope($query, $request->user())])
             ->withCount([
@@ -222,10 +225,13 @@ class StudentController extends Controller
                     'id' => $class->id,
                     'name' => $class->name,
                     'is_active' => $class->is_active,
+                    'branch_id' => $class->branch_id,
+                    'capacity' => $class->capacity,
                     'students_count' => $class->students_count,
                     'active_students_count' => $class->active_students_count,
+                    'available_capacity' => $class->capacity === null ? null : max(0, $class->capacity - $class->active_students_count),
                     'academic_session_id' => $matchingSession?->id,
-                    'academic_session_ids' => $class->academicSessions->pluck('id')->push($class->academic_session_id)->filter()->unique()->values(),
+                    'academic_session_ids' => $class->academicSessions->pluck('id')->push($class->academic_session_id)->push($matchingSession?->id)->filter()->unique()->values(),
                     'session' => $matchingSession?->name ?? $class->session,
                     'subjects' => $class->assignedSubjects->map(fn (Subject $subject) => ['id' => $subject->id, 'name' => $subject->name])->values(),
                 ];
@@ -241,8 +247,9 @@ class StudentController extends Controller
             ->map(fn (Branch $branch) => ['id' => $branch->id, 'name' => $branch->name])->values();
         $sections = StudentSection::query()
             ->when($authorizedBranchId !== null, fn ($query) => $query->where(fn ($nested) => $nested->whereNull('branch_id')->orWhere('branch_id', $authorizedBranchId)))
-            ->where('is_active', true)->orderBy('name')->get(['id', 'name', 'class_id', 'branch_id'])
-            ->map(fn (StudentSection $section) => ['id' => $section->id, 'name' => $section->name, 'class_id' => $section->class_id, 'branch_id' => $section->branch_id])->values();
+            ->withCount(['students as active_students_count' => fn ($query) => $query->where('status', 'active')])
+            ->where('is_active', true)->orderBy('name')->get(['id', 'name', 'class_id', 'branch_id', 'capacity'])
+            ->map(fn (StudentSection $section) => ['id' => $section->id, 'name' => $section->name, 'class_id' => $section->class_id, 'branch_id' => $section->branch_id, 'capacity' => $section->capacity, 'active_students_count' => $section->active_students_count])->values();
         $teacherClassAssignments = DB::table('teacher_class')->where('tenant_id', $tenant->id)->get(['user_id', 'class_id'])->groupBy('user_id');
         $teachers = $tenant->users()
             ->wherePivotIn('role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])
@@ -325,11 +332,13 @@ class StudentController extends Controller
             'classes' => $classes,
             'academicSessions' => $academicSessions,
             'currentAcademicSessionId' => $currentAcademicSession?->id,
-            'admissionReady' => $currentAcademicSession !== null && $classes->contains(fn (array $class): bool => $class['is_active'] && collect($class['academic_session_ids'])->contains($currentAcademicSession->id)),
+            'admissionReady' => $currentAcademicSession !== null && $admissionWindowOpen && $classes->contains(fn (array $class): bool => $class['is_active'] && collect($class['academic_session_ids'])->contains($currentAcademicSession->id)),
+            'admissionWindowOpen' => $admissionWindowOpen,
             'branches' => $branches,
             'sections' => $sections,
             'teachers' => $teachers,
             'canManageStudents' => Gate::allows('create', Student::class),
+            'canOverrideCapacity' => $request->user()->isMadrasaAdmin(),
             'admissionStudent' => $admissionStudent,
             'overview' => [
                 'total_students' => app(StudentAccess::class)->scope(Student::query(), $request->user())->count(),
@@ -394,6 +403,19 @@ class StudentController extends Controller
         $accountsToNotify = [];
         try {
             DB::transaction(function () use ($tenant, $validated, $photoPath, $request, $generator, &$accountsToNotify): void {
+                if (
+                    $request->boolean('admission_mode')
+                    && ($validated['status'] ?? 'active') === 'active'
+                    && isset($validated['class_id'])
+                ) {
+                    app(StudentPlacementCapacity::class)->ensureAvailable(
+                        (int) $validated['class_id'],
+                        isset($validated['section_id']) ? (int) $validated['section_id'] : null,
+                        null,
+                        (bool) ($validated['capacity_override'] ?? false),
+                    );
+                }
+
                 $createStudentAccount = (bool) ($validated['create_student_account'] ?? false);
                 $createParentAccount = (bool) ($validated['create_parent_account'] ?? false);
                 $guardianEmail = Str::lower((string) ($validated['existing_parent_email'] ?? $validated['guardian_email'] ?? ''));
@@ -404,7 +426,7 @@ class StudentController extends Controller
                 $studentData = collect($validated)->except([
                     'guardian_whatsapp', 'can_receive_attendance_alerts', 'guardian_cnic', 'guardian_occupation',
                     'create_student_account', 'create_parent_account', 'existing_parent_email',
-                    'subject_ids',
+                    'subject_ids', 'capacity_override',
                 ])->all();
                 $studentData['roll_number'] = filled($validated['roll_number'] ?? null)
                     ? $this->uniqueRollNumber($tenant, $validated['roll_number'])
@@ -623,6 +645,7 @@ class StudentController extends Controller
         $oldStatus = $student->status;
         $oldPhoto = $student->photo;
         $oldClassId = $student->class_id;
+        $oldSectionId = $student->section_id;
         $oldAcademicYear = $student->academic_year;
         $oldAcademicSessionId = $student->academic_session_id;
         $photo = $request->file('photo');
@@ -630,7 +653,7 @@ class StudentController extends Controller
         $photoPath = $photo?->store("tenants/{$student->tenant_id}/students/photos", 'private');
 
         try {
-            DB::transaction(function () use ($student, $validated, $photoPath, $oldPhoto, $oldStatus, $oldClassId, $oldAcademicYear, $oldAcademicSessionId, $request, $admissionNumberGenerator, $rollNumberGenerator): void {
+            DB::transaction(function () use ($student, $validated, $photoPath, $oldPhoto, $oldStatus, $oldClassId, $oldSectionId, $oldAcademicYear, $oldAcademicSessionId, $request, $admissionNumberGenerator, $rollNumberGenerator): void {
                 if (
                     $request->boolean('admission_mode')
                     && $oldStatus === 'pending_admission'
@@ -650,11 +673,29 @@ class StudentController extends Controller
                     }
                 }
 
+                $targetStatus = $validated['status'] ?? $student->status;
+                $targetClassId = isset($validated['class_id']) ? (int) $validated['class_id'] : null;
+                $targetSectionId = isset($validated['section_id']) ? (int) $validated['section_id'] : null;
+                if (
+                    $targetStatus === 'active'
+                    && $targetClassId !== null
+                    && ($oldStatus !== 'active'
+                        || $targetClassId !== (int) $oldClassId
+                        || $targetSectionId !== (int) $oldSectionId)
+                ) {
+                    app(StudentPlacementCapacity::class)->ensureAvailable(
+                        $targetClassId,
+                        $targetSectionId,
+                        $student->id,
+                        (bool) ($validated['capacity_override'] ?? false),
+                    );
+                }
+
                 $studentData = collect($validated)->except([
                     'guardian_whatsapp', 'can_receive_attendance_alerts', 'guardian_cnic', 'guardian_occupation', 'guardian_name',
                     'guardian_relationship', 'guardian_phone', 'guardian_email', 'guardian_address',
                     'emergency_contact', 'create_student_account', 'create_parent_account', 'existing_parent_email',
-                    'subject_ids',
+                    'subject_ids', 'capacity_override',
                 ])->all();
                 $student->update([
                     ...$studentData,

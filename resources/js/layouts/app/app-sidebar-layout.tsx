@@ -6,6 +6,7 @@ import { SidebarTrigger, useSidebar } from '@/components/ui/sidebar';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { AdminHeaderNotifications } from '@/components/admin/admin-header-notifications';
 import { AdminHeaderSearch } from '@/components/admin/admin-header-search';
+import { AdminBreadcrumb } from '@/components/admin/admin-breadcrumb';
 import { usePage } from '@inertiajs/react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useInitials } from '@/hooks/use-initials';
@@ -21,30 +22,6 @@ import {
 import { UserMenuContent } from '@/components/user-menu-content';
 import MobileAppLayout from '@/layouts/mobile/MobileAppLayout';
 import type { AppLayoutProps } from '@/types';
-
-const pageTitles: [string, string][] = [
-    ['/admin/dashboard', 'Overview'],
-    ['/admin/admission', 'Admission'],
-    ['/admin/students', 'Students'],
-    ['/admin/sections', 'Sections'],
-    ['/admin/classes', 'Classes'],
-    ['/admin/staff', 'Teachers'],
-    ['/admin/users', 'Users'],
-    ['/admin/user-approvals', 'User approvals'],
-    ['/admin/attendance', 'Attendance'],
-    ['/admin/fees', 'Fees'],
-    ['/admin/notices', 'Notices'],
-    ['/student/courses', 'My Courses'],
-    ['/student/timetable', 'Timetable'],
-    ['/student/attendance', 'Attendance'],
-    ['/student/homework', 'Homework'],
-    ['/student/results', 'Results'],
-    ['/student/fees', 'Fees'],
-    ['/student/notices', 'Notices'],
-    ['/student/dashboard', 'Student Dashboard'],
-    ['/student/profile', 'Student Profile'],
-    ['/staff/dashboard', 'Staff Dashboard'],
-];
 
 function formatHeaderDateTime(date: Date): string {
     const dayName = date.toLocaleDateString('en-US', { weekday: 'short' });
@@ -82,7 +59,7 @@ function LayoutFrame({ children }: { children: React.ReactNode }) {
     const { resolvedAppearance, updateAppearance } = useAppearance();
     const isDark = resolvedAppearance === 'dark';
     const can = page.props.auth.can ?? {};
-    const { t, locale } = useI18n();
+    const { t } = useI18n();
     const [now, setNow] = useState(() => new Date());
 
     useEffect(() => {
@@ -207,6 +184,7 @@ function LayoutFrame({ children }: { children: React.ReactNode }) {
                         )}
                     </div>
                 </header>
+                <AdminBreadcrumb />
                 <div className="pb-[calc(4.75rem+env(safe-area-inset-bottom))] md:pb-0">
                     {children}
                 </div>

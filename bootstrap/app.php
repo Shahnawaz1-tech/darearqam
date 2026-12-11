@@ -7,6 +7,7 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RequireTenantRole;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\SetTenantContext;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -31,6 +32,7 @@ return Application::configure(basePath: dirname(__DIR__))
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);
+        $middleware->appendToPriorityList(AuthenticatesRequests::class, SetTenantContext::class);
 
         // A single alias() call is required: Laravel's Middleware::alias()
         // REPLACES the alias map (it does not merge). Splitting aliases across

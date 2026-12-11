@@ -2,7 +2,7 @@
 
 ## Current inventory
 
-- 54 migration files are present.
+- 56 migration files are present, including the academic workflow extension below.
 - Tables cover tenants/branches, students/guardians/enrollments, sessions/classes/sections/subjects, exams/results, attendance, fees/payments/reversals, Hifz, admissions, documents, QR/offline sync and related features.
 - Legacy admission/session columns coexist with newer application/session relations.
 - Migration filenames include 2027 dates and at least one duplicate timestamp stem; source ordering and deployed state need confirmation.
@@ -27,3 +27,12 @@
 ## No schema changes in this audit pass
 
 No migration has been added or executed. This avoids assuming that the local/deployed migration history is empty or that a destructive rollback is acceptable.
+
+## Follow-up academic workflow extension
+
+Migration `2027_12_05_000001_extend_academic_setup_workflows.php` adds optional Hijri
+labels, admission windows and descriptions to academic sessions; class codes,
+descriptions and capacities; section teacher, room, description and capacity fields;
+and subject category and weekly-period fields. It also adds a tenant/session-scoped
+unique class-code index. It is an additive follow-up migration; keep applied migration
+history intact and verify deployed migration prerequisites before release.

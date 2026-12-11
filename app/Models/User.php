@@ -36,6 +36,7 @@ use Illuminate\Support\Carbon;
     'password',
     'phone',
     'is_parent_account',
+    'is_platform_admin',
     'is_active',
     'must_change_password',
     'avatar_path',
@@ -65,14 +66,11 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
-     * A platform admin is a user who owns at least one tenant (madrasa).
-     * This gates platform-wide administration routes.
+     * Platform access is explicit and independent of tenant membership roles.
      */
     public function isPlatformAdmin(): bool
     {
-        return $this->tenants()
-            ->wherePivot('role', Tenant::ROLE_OWNER)
-            ->exists();
+        return (bool) $this->getAttribute('is_platform_admin');
     }
 
     /**
@@ -144,6 +142,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'locale' => 'string',
             'email_verified_at' => 'datetime',
             'is_parent_account' => 'boolean',
+            'is_platform_admin' => 'boolean',
             'is_active' => 'boolean',
             'must_change_password' => 'boolean',
             'password' => 'hashed',

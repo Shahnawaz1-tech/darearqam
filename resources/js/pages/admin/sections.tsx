@@ -3,7 +3,17 @@ import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { AcademicTabs } from '@/components/admin/academic-tabs';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { AdminPageContent } from '@/components/admin/admin-page-content';
+import { AdminPageHeader } from '@/components/admin/admin-page-header';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import InputError from '@/components/input-error';
+import { destroy, index as sectionsIndex, store, update } from '@/routes/admin/sections';
 
 type Section = {
     id: number;
@@ -12,25 +22,91 @@ type Section = {
     class_name: string;
     class_session: string | null;
     branch_id: number | null;
+    teacher_id: number | null;
+    teacher_name: string | null;
+    room_number: string | null;
+    capacity: number | null;
+    description: string | null;
     is_active: boolean;
     students_count: number;
 };
 
 type Option = { id: number; name: string; session?: string | null };
-type Props = { sections: Section[]; classes: Option[]; branches: Option[]; canManage: boolean };
-type Form = { name: string; class_id: string; branch_id: string; is_active: boolean };
-const emptyForm = (): Form => ({ name: '', class_id: '', branch_id: '', is_active: true });
+type Props = {
+    sections: Section[];
+    classes: Option[];
+    branches: Option[];
+    staffUsers: Option[];
+    academicSessions: Option[];
+    filters: { class_id: string; academic_session_id: string; branch_id: string };
+    canManage: boolean;
+};
+type Form = {
+    name: string;
+    class_id: string;
+    branch_id: string;
+    teacher_id: string;
+    room_number: string;
+    capacity: string;
+    description: string;
+    is_active: boolean;
+};
+const emptyForm = (): Form => ({
+    name: '',
+    class_id: '',
+    branch_id: '',
+    teacher_id: '',
+    room_number: '',
+    capacity: '',
+    description: '',
+    is_active: true,
+});
 
-export default function SectionsPage({ sections, classes, branches, canManage }: Props) {
+export default function SectionsPage({
+    sections,
+    classes,
+    branches,
+    staffUsers,
+    academicSessions,
+    filters,
+    canManage,
+}: Props) {
     const [form, setForm] = useState<Form>(emptyForm());
     const [editing, setEditing] = useState<Section | null>(null);
     const [dialogOpen, setDialogOpen] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [processing, setProcessing] = useState(false);
+    const [filterClassId, setFilterClassId] = useState(filters.class_id);
+    const [filterSessionId, setFilterSessionId] = useState(filters.academic_session_id);
+    const [filterBranchId, setFilterBranchId] = useState(filters.branch_id);
+
+    function applyFilters(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        router.get(
+            sectionsIndex.url({
+                query: {
+                    class_id: filterClassId || undefined,
+                    academic_session_id: filterSessionId || undefined,
+                    branch_id: filterBranchId || undefined,
+                },
+            }),
+            {},
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
+    }
 
     function startEdit(section: Section) {
         setEditing(section);
-        setForm({ name: section.name, class_id: String(section.class_id), branch_id: section.branch_id ? String(section.branch_id) : '', is_active: section.is_active });
+        setForm({
+            name: section.name,
+            class_id: String(section.class_id),
+            branch_id: section.branch_id ? String(section.branch_id) : '',
+            teacher_id: section.teacher_id ? String(section.teacher_id) : '',
+            room_number: section.room_number ?? '',
+            capacity: section.capacity?.toString() ?? '',
+            description: section.description ?? '',
+            is_active: section.is_active,
+        });
         setErrors({});
         setDialogOpen(true);
     }
@@ -46,51 +122,373 @@ export default function SectionsPage({ sections, classes, branches, canManage }:
         setProcessing(true);
         const options = {
             preserveScroll: true,
-            onSuccess: () => { toast.success(editing ? 'Section updated.' : 'Section created.'); reset(); setDialogOpen(false); },
-            onError: (validation: Record<string, string>) => setErrors(validation),
+            onSuccess: () => {
+                toast.success(
+                    editing ? 'Section updated.' : 'Section created.',
+                );
+                reset();
+                setDialogOpen(false);
+            },
+            onError: (validation: Record<string, string>) =>
+                setErrors(validation),
             onFinish: () => setProcessing(false),
         };
-        if (editing) router.patch(`/admin/sections/${editing.id}`, form, options);
-        else router.post('/admin/sections', form, options);
+        if (editing)
+            router.patch(update.url({ section: editing.id }), form, options);
+        else router.post(store.url(), form, options);
     }
 
     function remove(section: Section) {
         if (!window.confirm(`Delete section “${section.name}”?`)) return;
-        router.delete(`/admin/sections/${section.id}`, { preserveScroll: true, onSuccess: () => toast.success('Section deleted.') });
+        router.delete(destroy.url({ section: section.id }), {
+            preserveScroll: true,
+            onSuccess: () => toast.success('Section deleted.'),
+        });
     }
 
     return (
         <>
             <Head title="Sections" />
-            <main className="min-w-0 p-4 sm:p-6">
-                <div className="mx-auto max-w-7xl space-y-5">
-                    <AcademicTabs />
-                    <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-5">
-                        <div><p className="text-sm text-muted-foreground">Academic management</p><h1 className="text-2xl font-bold">Sections</h1><p className="mt-1 text-sm text-muted-foreground">Create class sections and assign them to a branch.</p></div>
-                        {canManage && <button type="button" onClick={() => { reset(); setDialogOpen(true); }} className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white"><Plus className="size-4" /> Add section</button>}
-                    </header>
+            <AdminPageContent className="max-w-7xl">
+                <AcademicTabs />
+                <AdminPageHeader
+                    eyebrow="Academic management"
+                    title="Sections"
+                    description="Create class sections and assign them to a branch."
+                    actions={
+                        canManage && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    reset();
+                                    setDialogOpen(true);
+                                }}
+                                className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-brand px-4 text-sm font-semibold text-white"
+                            >
+                                <Plus className="size-4" /> Add section
+                            </button>
+                        )
+                    }
+                />
 
-                    <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (!open) reset(); }}>
-                        <DialogContent className="rounded-2xl border-border bg-card sm:max-w-xl">
-                            <DialogHeader><DialogTitle>{editing ? 'Edit section' : 'Add section'}</DialogTitle><DialogDescription>Choose a class and enter the section details.</DialogDescription></DialogHeader>
-                            <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
-                                <label className="text-xs font-medium sm:col-span-2">Section name<input required maxLength={60} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm" placeholder="A" />{errors.name && <span className="mt-1 block text-danger-ink">{errors.name}</span>}</label>
-                                <label className="text-xs font-medium">Class<select required value={form.class_id} onChange={(e) => setForm({ ...form, class_id: e.target.value })} className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm"><option value="">Select class</option>{classes.map((item) => <option key={item.id} value={item.id}>{item.session ? `${item.name} — ${item.session}` : item.name}</option>)}</select>{errors.class_id && <span className="mt-1 block text-danger-ink">{errors.class_id}</span>}</label>
-                                <label className="text-xs font-medium">Branch<select value={form.branch_id} onChange={(e) => setForm({ ...form, branch_id: e.target.value })} className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm"><option value="">Main / all branches</option>{branches.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>{errors.branch_id && <span className="mt-1 block text-danger-ink">{errors.branch_id}</span>}</label>
-                                <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} /> Active</label>
-                                <div className="flex justify-end gap-2 sm:col-span-2"><button type="button" onClick={() => { setDialogOpen(false); reset(); }} className="h-10 rounded-lg border px-4 text-sm">Cancel</button><button disabled={processing} className="h-10 rounded-lg bg-brand px-4 text-sm font-semibold text-white disabled:opacity-50">{processing ? 'Saving…' : editing ? 'Save changes' : 'Create section'}</button></div>
-                            </form>
-                        </DialogContent>
-                    </Dialog>
+                <form onSubmit={applyFilters} className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-4">
+                    <select value={filterSessionId} onChange={(event) => setFilterSessionId(event.target.value)} aria-label="Filter by academic session" className="h-10 rounded-md border bg-background px-3 text-sm">
+                        <option value="">All sessions</option>
+                        {academicSessions.map((session) => <option key={session.id} value={session.id}>{session.name}</option>)}
+                    </select>
+                    <select value={filterClassId} onChange={(event) => setFilterClassId(event.target.value)} aria-label="Filter by class" className="h-10 rounded-md border bg-background px-3 text-sm">
+                        <option value="">All classes</option>
+                        {classes.map((item) => <option key={item.id} value={item.id}>{item.session ? `${item.name} — ${item.session}` : item.name}</option>)}
+                    </select>
+                    <select value={filterBranchId} onChange={(event) => setFilterBranchId(event.target.value)} aria-label="Filter by branch" className="h-10 rounded-md border bg-background px-3 text-sm">
+                        <option value="">All branches</option>
+                        {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+                    </select>
+                    <button type="submit" className="h-10 rounded-lg border px-4 text-sm font-medium">Apply filters</button>
+                </form>
 
-                    <div className="overflow-x-auto rounded-2xl border bg-card">
-                        <table className="w-full min-w-[640px] text-left text-sm">
-                            <thead className="bg-muted text-xs uppercase text-muted-foreground"><tr><th className="px-4 py-3">Section</th><th className="px-4 py-3">Class</th><th className="px-4 py-3">Branch</th><th className="px-4 py-3">Students</th><th className="px-4 py-3">Status</th><th className="px-4 py-3 text-right">Actions</th></tr></thead>
-                            <tbody>{sections.map((section) => <tr key={section.id} className="border-t"><td className="px-4 py-3 font-semibold">{section.name}</td><td className="px-4 py-3"><span>{section.class_name}</span>{section.class_session && <span className="mt-0.5 block text-xs text-muted-foreground">{section.class_session}</span>}</td><td className="px-4 py-3">{branches.find((branch) => branch.id === section.branch_id)?.name ?? 'Main / all branches'}</td><td className="px-4 py-3">{section.students_count}</td><td className="px-4 py-3">{section.is_active ? 'Active' : 'Inactive'}</td><td className="px-4 py-3"><div className="flex justify-end gap-2">{canManage && <><button type="button" title="Edit" onClick={() => startEdit(section)} className="rounded-md border p-2"><Pencil className="size-4" /></button><button type="button" title="Delete" onClick={() => remove(section)} className="rounded-md border p-2 text-danger-ink"><Trash2 className="size-4" /></button></>}</div></td></tr>)}{sections.length === 0 && <tr><td colSpan={6} className="px-4 py-12 text-center text-muted-foreground">No sections yet. Create a section for one of your classes.</td></tr>}</tbody>
-                        </table>
-                    </div>
+                <Dialog
+                    open={dialogOpen}
+                    onOpenChange={(open) => {
+                        setDialogOpen(open);
+                        if (!open) reset();
+                    }}
+                >
+                    <DialogContent className="rounded-2xl border-border bg-card sm:max-w-xl">
+                        <DialogHeader>
+                            <DialogTitle>
+                                {editing ? 'Edit section' : 'Add section'}
+                            </DialogTitle>
+                            <DialogDescription>
+                                Choose a class and enter the section details.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <form
+                            onSubmit={submit}
+                            className="grid gap-4 sm:grid-cols-2"
+                        >
+                            <label className="text-xs font-medium sm:col-span-2">
+                                Section name
+                                <input
+                                    required
+                                    maxLength={60}
+                                    value={form.name}
+                                    onChange={(e) =>
+                                        setForm({
+                                            ...form,
+                                            name: e.target.value,
+                                        })
+                                    }
+                                    className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm"
+                                    placeholder="A"
+                                />
+                                {errors.name && (
+                                    <span className="mt-1 block text-danger-ink">
+                                        {errors.name}
+                                    </span>
+                                )}
+                            </label>
+                            <label className="text-xs font-medium">
+                                Class
+                                <select
+                                    required
+                                    value={form.class_id}
+                                    onChange={(e) =>
+                                        setForm({
+                                            ...form,
+                                            class_id: e.target.value,
+                                        })
+                                    }
+                                    className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm"
+                                >
+                                    <option value="">Select class</option>
+                                    {classes.map((item) => (
+                                        <option key={item.id} value={item.id}>
+                                            {item.session
+                                                ? `${item.name} — ${item.session}`
+                                                : item.name}
+                                        </option>
+                                    ))}
+                                </select>
+                                {errors.class_id && (
+                                    <span className="mt-1 block text-danger-ink">
+                                        {errors.class_id}
+                                    </span>
+                                )}
+                            </label>
+                            <label className="text-xs font-medium">
+                                Branch
+                                <select
+                                    value={form.branch_id}
+                                    onChange={(e) =>
+                                        setForm({
+                                            ...form,
+                                            branch_id: e.target.value,
+                                        })
+                                    }
+                                    className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm"
+                                >
+                                    <option value="">
+                                        Main / all branches
+                                    </option>
+                                    {branches.map((item) => (
+                                        <option key={item.id} value={item.id}>
+                                            {item.name}
+                                        </option>
+                                    ))}
+                                </select>
+                                {errors.branch_id && (
+                                    <span className="mt-1 block text-danger-ink">
+                                        {errors.branch_id}
+                                    </span>
+                                )}
+                            </label>
+                            <label className="text-xs font-medium">
+                                Teacher
+                                <select
+                                    value={form.teacher_id}
+                                    onChange={(e) =>
+                                        setForm({
+                                            ...form,
+                                            teacher_id: e.target.value,
+                                        })
+                                    }
+                                    className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm"
+                                >
+                                    <option value="">No teacher assigned</option>
+                                    {staffUsers.map((item) => (
+                                        <option key={item.id} value={item.id}>
+                                            {item.name}
+                                        </option>
+                                    ))}
+                                </select>
+                                <InputError message={errors.teacher_id} />
+                            </label>
+                            <label className="text-xs font-medium">
+                                Room number
+                                <input
+                                    maxLength={60}
+                                    value={form.room_number}
+                                    onChange={(e) =>
+                                        setForm({
+                                            ...form,
+                                            room_number: e.target.value,
+                                        })
+                                    }
+                                    className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm"
+                                />
+                                <InputError message={errors.room_number} />
+                            </label>
+                            <label className="text-xs font-medium">
+                                Student capacity
+                                <input
+                                    type="number"
+                                    min={1}
+                                    max={100000}
+                                    value={form.capacity}
+                                    onChange={(e) =>
+                                        setForm({
+                                            ...form,
+                                            capacity: e.target.value,
+                                        })
+                                    }
+                                    placeholder="Unlimited"
+                                    className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm"
+                                />
+                                <InputError message={errors.capacity} />
+                            </label>
+                            <label className="text-xs font-medium sm:col-span-2">
+                                Description
+                                <textarea
+                                    maxLength={1000}
+                                    rows={3}
+                                    value={form.description}
+                                    onChange={(e) =>
+                                        setForm({
+                                            ...form,
+                                            description: e.target.value,
+                                        })
+                                    }
+                                    className="mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm"
+                                />
+                                <InputError message={errors.description} />
+                            </label>
+                            <label className="flex items-center gap-2 text-sm sm:col-span-2">
+                                <input
+                                    type="checkbox"
+                                    checked={form.is_active}
+                                    onChange={(e) =>
+                                        setForm({
+                                            ...form,
+                                            is_active: e.target.checked,
+                                        })
+                                    }
+                                />{' '}
+                                Active
+                            </label>
+                            <div className="flex justify-end gap-2 sm:col-span-2">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setDialogOpen(false);
+                                        reset();
+                                    }}
+                                    className="h-10 rounded-lg border px-4 text-sm"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    disabled={processing}
+                                    className="h-10 rounded-lg bg-brand px-4 text-sm font-semibold text-white disabled:opacity-50"
+                                >
+                                    {processing
+                                        ? 'Saving…'
+                                        : editing
+                                          ? 'Save changes'
+                                          : 'Create section'}
+                                </button>
+                            </div>
+                        </form>
+                    </DialogContent>
+                </Dialog>
+
+                <div className="overflow-x-auto rounded-2xl border bg-card">
+                    <table className="w-full min-w-[760px] text-left text-sm">
+                        <thead className="bg-muted text-xs text-muted-foreground uppercase">
+                            <tr>
+                                <th className="px-4 py-3">Section</th>
+                                <th className="px-4 py-3">Class</th>
+                                <th className="px-4 py-3">Branch</th>
+                                <th className="px-4 py-3">Teacher / room</th>
+                                <th className="px-4 py-3">Students</th>
+                                <th className="px-4 py-3">Status</th>
+                                <th className="px-4 py-3 text-right">
+                                    Actions
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {sections.map((section) => (
+                                <tr key={section.id} className="border-t">
+                                    <td className="px-4 py-3 font-semibold">
+                                        {section.name}
+                                    </td>
+                                    <td className="px-4 py-3">
+                                        <span>{section.class_name}</span>
+                                        {section.class_session && (
+                                            <span className="mt-0.5 block text-xs text-muted-foreground">
+                                                {section.class_session}
+                                            </span>
+                                        )}
+                                    </td>
+                                    <td className="px-4 py-3">
+                                        {branches.find(
+                                            (branch) =>
+                                                branch.id === section.branch_id,
+                                        )?.name ?? 'Main / all branches'}
+                                    </td>
+                                    <td className="px-4 py-3">
+                                        <span>{section.teacher_name ?? '—'}</span>
+                                        <span className="mt-0.5 block text-xs text-muted-foreground">
+                                            {section.room_number ?? 'No room'} ·{' '}
+                                            {section.capacity === null
+                                                ? 'Unlimited'
+                                                : `${section.students_count} / ${section.capacity}`}
+                                        </span>
+                                    </td>
+                                    <td className="px-4 py-3">
+                                        {section.students_count}
+                                    </td>
+                                    <td className="px-4 py-3">
+                                        {section.is_active
+                                            ? 'Active'
+                                            : 'Inactive'}
+                                    </td>
+                                    <td className="px-4 py-3">
+                                        <div className="flex justify-end gap-2">
+                                            {canManage && (
+                                                <>
+                                                    <button
+                                                        type="button"
+                                                        title="Edit"
+                                                        onClick={() =>
+                                                            startEdit(section)
+                                                        }
+                                                        className="rounded-md border p-2"
+                                                    >
+                                                        <Pencil className="size-4" />
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        title="Delete"
+                                                        onClick={() =>
+                                                            remove(section)
+                                                        }
+                                                        className="rounded-md border p-2 text-danger-ink"
+                                                    >
+                                                        <Trash2 className="size-4" />
+                                                    </button>
+                                                </>
+                                            )}
+                                        </div>
+                                    </td>
+                                </tr>
+                            ))}
+                            {sections.length === 0 && (
+                                <tr>
+                                    <td
+                                        colSpan={7}
+                                        className="px-4 py-12 text-center text-muted-foreground"
+                                    >
+                                        No sections yet. Create a section for
+                                        one of your classes.
+                                    </td>
+                                </tr>
+                            )}
+                        </tbody>
+                    </table>
                 </div>
-            </main>
+            </AdminPageContent>
         </>
     );
 }

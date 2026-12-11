@@ -13,8 +13,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $id
  * @property int $tenant_id
  * @property string $name
+ * @property string|null $code
  * @property string $type
  * @property string $session
+ * @property int|null $capacity
  * @property bool $is_active
  */
 class MadrasaClass extends Model
@@ -23,7 +25,10 @@ class MadrasaClass extends Model
 
     protected $table = 'classes';
 
-    protected $fillable = ['name', 'type', 'session', 'academic_session_id', 'branch_id', 'department_id', 'is_active'];
+    protected $fillable = [
+        'name', 'code', 'description', 'capacity', 'type', 'session',
+        'academic_session_id', 'branch_id', 'department_id', 'is_active',
+    ];
 
     protected $casts = ['is_active' => 'boolean'];
 
@@ -86,6 +91,11 @@ class MadrasaClass extends Model
     public function attendances(): HasMany
     {
         return $this->hasMany(Attendance::class, 'class_id');
+    }
+
+    public function sections(): HasMany
+    {
+        return $this->hasMany(StudentSection::class, 'class_id');
     }
 
     public function scopeActive($query)

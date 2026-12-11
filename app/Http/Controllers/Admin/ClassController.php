@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AcademicSession;
 use App\Models\AdmissionApplication;
 use App\Models\AdmissionDepartment;
+use App\Models\Branch;
 use App\Models\MadrasaClass;
 use App\Models\Subject;
 use App\Models\Tenant;
@@ -14,6 +15,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -34,6 +36,8 @@ class ClassController extends Controller
             'enrollments as students_count' => fn ($query) => $query
                 ->active()
                 ->whereHas('student', fn ($studentQuery) => $studentQuery->active()),
+            'sections',
+            'subjects',
         ])
             ->latest()
             ->get()
@@ -45,9 +49,13 @@ class ClassController extends Controller
                 return [
                     'id' => $class->id,
                     'name' => $class->name,
+                    'code' => $class->code,
+                    'description' => $class->description,
+                    'capacity' => $class->capacity,
                     'type' => $class->type,
                     'department_id' => $class->department_id,
                     'department_name' => $class->department?->name,
+                    'branch_id' => $class->branch_id,
                     'session' => $academicSession?->name ?? $class->session,
                     'academic_session_id' => $academicSession?->id,
                     'subject_ids' => $class->assignedSubjects()->pluck('subjects.id')->map(fn ($id) => (int) $id)->values(),
@@ -60,6 +68,8 @@ class ClassController extends Controller
                         ->values(),
                     'is_active' => $class->is_active,
                     'student_count' => $class->students_count,
+                    'sections_count' => $class->sections_count,
+                    'subjects_count' => $class->subjects_count,
                 ];
             });
 
@@ -70,13 +80,14 @@ class ClassController extends Controller
                 ->orderBy('sort_order')
                 ->orderBy('name')
                 ->get(['id', 'name', 'name_ur', 'is_active']),
-            'subjects' => Subject::active()->orderBy('name')->get(['id', 'name', 'code', 'class_id']),
+            'subjects' => Subject::query()->orderBy('name')->get(['id', 'name', 'code', 'class_id', 'is_active']),
             'staffUsers' => DB::table('tenant_user')
                 ->join('users', 'users.id', '=', 'tenant_user.user_id')
                 ->where('tenant_user.tenant_id', $tenantId)
                 ->whereIn('tenant_user.role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])
                 ->orderBy('users.name')
                 ->get(['users.id', 'users.name']),
+            'branches' => Branch::query()->orderBy('name')->get(['id', 'name']),
         ]);
     }
 
@@ -86,7 +97,25 @@ class ClassController extends Controller
         $tenantId = app(TenantContext::class)->current()?->getKey();
 
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:100'],
+            'name' => [
+                'required',
+                'string',
+                'max:100',
+                Rule::unique('classes', 'name')
+                    ->where('tenant_id', $tenantId)
+                    ->where('academic_session_id', $request->input('academic_session_id'))
+                    ->where('branch_id', $request->input('branch_id')),
+            ],
+            'code' => [
+                'nullable',
+                'string',
+                'max:30',
+                Rule::unique('classes', 'code')
+                    ->where('tenant_id', $tenantId)
+                    ->where('academic_session_id', $request->input('academic_session_id')),
+            ],
+            'description' => ['nullable', 'string', 'max:2000'],
+            'capacity' => ['nullable', 'integer', 'min:1', 'max:100000'],
             'type' => ['required', 'in:hifz,nazra,dars_e_nizami,tajweed,arabic,modern,general'],
             'department_id' => [
                 'required',
@@ -96,7 +125,7 @@ class ClassController extends Controller
                     ->where('is_active', true),
             ],
             'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('tenant_id', $tenantId)],
-            'academic_session_id' => ['nullable', 'integer', Rule::exists('academic_sessions', 'id')->where('tenant_id', $tenantId)],
+            'academic_session_id' => ['required', 'integer', Rule::exists('academic_sessions', 'id')->where('tenant_id', $tenantId)->where('is_active', true)],
             'session' => ['nullable', 'string', 'max:20'],
             'is_active' => ['boolean'],
             'subject_ids' => ['array'],
@@ -106,14 +135,14 @@ class ClassController extends Controller
                 ->where('tenant_id', $tenantId)
                 ->whereIn('role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER]))],
         ]);
-        [$academicSessionId, $session] = $this->resolveAcademicSession(
-            $validated['academic_session_id'] ?? null,
-            $validated['session'] ?? null,
-        );
+        [$academicSessionId, $session] = $this->resolveAcademicSession((int) $validated['academic_session_id']);
 
-        DB::transaction(function () use ($tenantId, $validated, $academicSessionId, $session): void {
+        $class = DB::transaction(function () use ($tenantId, $validated, $academicSessionId, $session): MadrasaClass {
             $class = MadrasaClass::create([
                 'name' => $validated['name'],
+                'code' => $validated['code'] ?? null,
+                'description' => $validated['description'] ?? null,
+                'capacity' => $validated['capacity'] ?? null,
                 'type' => $validated['type'],
                 'department_id' => $validated['department_id'],
                 'branch_id' => $validated['branch_id'] ?? null,
@@ -123,7 +152,14 @@ class ClassController extends Controller
             ]);
             $this->syncAcademicSession($tenantId, $class, $academicSessionId);
             $this->syncAssignments($tenantId, $class, $validated);
+
+            return $class;
         });
+        Log::info('academic_class.created', [
+            'tenant_id' => $tenantId,
+            'actor_id' => $request->user()->id,
+            'class_id' => $class->id,
+        ]);
 
         return back()->with('success', 'Class created.');
     }
@@ -134,7 +170,27 @@ class ClassController extends Controller
         $tenantId = app(TenantContext::class)->current()?->getKey();
 
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:100'],
+            'name' => [
+                'required',
+                'string',
+                'max:100',
+                Rule::unique('classes', 'name')
+                    ->where('tenant_id', $tenantId)
+                    ->where('academic_session_id', $request->input('academic_session_id'))
+                    ->where('branch_id', $request->input('branch_id'))
+                    ->ignore($class->id),
+            ],
+            'code' => [
+                'nullable',
+                'string',
+                'max:30',
+                Rule::unique('classes', 'code')
+                    ->where('tenant_id', $tenantId)
+                    ->where('academic_session_id', $request->input('academic_session_id'))
+                    ->ignore($class->id),
+            ],
+            'description' => ['nullable', 'string', 'max:2000'],
+            'capacity' => ['nullable', 'integer', 'min:1', 'max:100000'],
             'type' => ['required', 'in:hifz,nazra,dars_e_nizami,tajweed,arabic,modern,general'],
             'department_id' => [
                 'required',
@@ -144,7 +200,12 @@ class ClassController extends Controller
                     ->where(fn ($query) => $query->where('is_active', true)->orWhere('id', $class->department_id)),
             ],
             'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('tenant_id', $tenantId)],
-            'academic_session_id' => ['nullable', 'integer', Rule::exists('academic_sessions', 'id')->where('tenant_id', $tenantId)],
+            'academic_session_id' => [
+                'required',
+                'integer',
+                Rule::exists('academic_sessions', 'id')->where('tenant_id', $tenantId)
+                    ->where(fn ($query) => $query->where('is_active', true)->orWhere('id', $class->academic_session_id)),
+            ],
             'session' => ['nullable', 'string', 'max:20'],
             'is_active' => ['boolean'],
             'subject_ids' => ['array'],
@@ -154,22 +215,25 @@ class ClassController extends Controller
                 ->where('tenant_id', $tenantId)
                 ->whereIn('role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER]))],
         ]);
-        $currentSession = $class->academicSession ?? $this->findAcademicSessionByLabel($class->session);
+        $currentSession = $class->academicSession;
         [$academicSessionId, $session] = $this->resolveAcademicSession(
-            $validated['academic_session_id'] ?? $currentSession?->id,
-            $validated['session'] ?? $class->session,
+            (int) $validated['academic_session_id'],
             $currentSession?->id,
         );
 
-        if ($academicSessionId !== $currentSession?->id && ($class->students()->exists() || $class->enrollments()->exists())) {
+        if ($academicSessionId !== $currentSession?->id && $this->hasHistoricalRecords($class)) {
             throw ValidationException::withMessages([
-                'academic_session_id' => 'A class session cannot be changed after students or enrollment history are assigned.',
+                'academic_session_id' => 'A class session cannot be changed after students, enrollment, attendance, exam, or application records are assigned.',
             ]);
         }
 
         DB::transaction(function () use ($tenantId, $class, $validated, $academicSessionId, $session, $currentSession): void {
             $class->update([
                 'name' => $validated['name'],
+                'code' => $validated['code'] ?? null,
+                'description' => $validated['description'] ?? null,
+                'capacity' => $validated['capacity'] ?? null,
+                'branch_id' => $validated['branch_id'] ?? null,
                 'type' => $validated['type'],
                 'department_id' => $validated['department_id'],
                 'session' => $session,
@@ -179,6 +243,12 @@ class ClassController extends Controller
             $this->syncAcademicSession($tenantId, $class, $academicSessionId, $currentSession?->id);
             $this->syncAssignments($tenantId, $class, $validated);
         });
+        Log::info('academic_class.updated', [
+            'tenant_id' => $tenantId,
+            'actor_id' => $request->user()->id,
+            'class_id' => $class->id,
+            'changed_fields' => array_keys($class->getChanges()),
+        ]);
 
         return back()->with('success', 'Class updated.');
     }
@@ -189,11 +259,21 @@ class ClassController extends Controller
         abort_if(
             $class->students()->exists()
                 || $class->enrollments()->exists()
-                || AdmissionApplication::query()->where('class_id', $class->id)->exists(),
+                || AdmissionApplication::query()->where('class_id', $class->id)->exists()
+                || $class->sections()->exists()
+                || $class->subjects()->exists()
+                || $class->assignedSubjects()->exists()
+                || $class->exams()->exists()
+                || $class->attendances()->exists(),
             422,
             'This class cannot be deleted while students, applications, or enrollment history are assigned.',
         );
 
+        Log::info('academic_class.deleted', [
+            'tenant_id' => $class->tenant_id,
+            'actor_id' => request()->user()?->id,
+            'class_id' => $class->id,
+        ]);
         $class->delete();
 
         return back()->with('success', 'Class deleted.');
@@ -296,45 +376,24 @@ class ClassController extends Controller
     /**
      * @return array{0: int|null, 1: string}
      */
-    private function resolveAcademicSession(
-        ?int $academicSessionId,
-        ?string $sessionLabel,
-        ?int $existingSessionId = null,
-    ): array {
-        $academicSession = $academicSessionId !== null
-            ? AcademicSession::query()->findOrFail($academicSessionId)
-            : $this->findAcademicSessionByLabel($sessionLabel);
+    private function resolveAcademicSession(int $academicSessionId, ?int $existingSessionId = null): array
+    {
+        $academicSession = AcademicSession::query()->findOrFail($academicSessionId);
+        abort_if(
+            ! $academicSession->is_active && $academicSession->id !== $existingSessionId,
+            422,
+            'Only active academic sessions can be assigned to a class.',
+        );
 
-        if ($academicSession !== null) {
-            abort_if(
-                ! $academicSession->is_active && $academicSession->id !== $existingSessionId,
-                422,
-                'Only active academic sessions can be assigned to a class.',
-            );
-
-            return [$academicSession->id, $academicSession->name];
-        }
-
-        $sessionLabel = trim((string) $sessionLabel);
-        abort_if($sessionLabel === '', 422, 'An academic session is required.');
-
-        return [null, $sessionLabel];
+        return [$academicSession->id, $academicSession->name];
     }
 
-    private function findAcademicSessionByLabel(?string $label): ?AcademicSession
+    private function hasHistoricalRecords(MadrasaClass $class): bool
     {
-        $label = trim((string) $label);
-        if ($label === '') {
-            return null;
-        }
-
-        $session = AcademicSession::query()->where('code', $label)->first();
-        if ($session !== null) {
-            return $session;
-        }
-
-        $matches = AcademicSession::query()->where('name', $label)->limit(2)->get();
-
-        return $matches->count() === 1 ? $matches->first() : null;
+        return $class->students()->exists()
+            || $class->enrollments()->exists()
+            || $class->exams()->exists()
+            || $class->attendances()->exists()
+            || AdmissionApplication::query()->where('class_id', $class->id)->exists();
     }
 }

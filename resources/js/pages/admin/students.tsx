@@ -90,6 +90,8 @@ interface ClassOption {
     is_active: boolean;
     students_count: number;
     active_students_count: number;
+    capacity: number | null;
+    available_capacity: number | null;
     academic_session_id: number | null;
     academic_session_ids: number[];
     session: string;
@@ -107,7 +109,7 @@ interface AcademicSessionOption {
     code: string;
     is_current: boolean;
 }
-interface SectionOption { id: number; name: string; class_id: number; branch_id: number | null }
+interface SectionOption { id: number; name: string; class_id: number; branch_id: number | null; capacity: number | null; active_students_count: number }
 interface BranchOption { id: number; name: string }
 interface TeacherOption { id: number; name: string; class_ids: number[] }
 
@@ -139,6 +141,14 @@ interface Filters {
     academic_session_id?: string;
 }
 
+interface BulkPromotionForm {
+    class_id: string;
+    academic_session_id: string;
+    section_id: string;
+    started_at: string;
+    capacity_override: boolean;
+}
+
 interface Props extends Record<string, unknown> {
     students: PaginatedStudents;
     classes: ClassOption[];
@@ -151,6 +161,7 @@ interface Props extends Record<string, unknown> {
     overview: StudentOverview;
     filters: Filters;
     canManageStudents: boolean;
+    canOverrideCapacity: boolean;
     admissionStudent: (StudentFormData & { id: number; admission_number: string | null }) | null;
 }
 
@@ -205,6 +216,7 @@ interface StudentFormData {
     guardian_occupation: string;
     create_student_account: string;
     create_parent_account: string;
+    capacity_override: string;
 }
 
 type StudentSelectField =
@@ -428,6 +440,7 @@ const emptyForm: StudentFormData = {
     guardian_occupation: '',
     create_student_account: '1',
     create_parent_account: '',
+    capacity_override: '0',
 };
 
 /** Rotating accent per class card. Theme tokens only, so both modes stay readable. */
@@ -699,6 +712,7 @@ function StudentFormFields({
     classes,
     academicSessions,
     currentAcademicSessionId,
+    canOverrideCapacity,
     branches,
     sections,
     teachers,
@@ -714,6 +728,7 @@ function StudentFormFields({
     classes: ClassOption[];
     academicSessions: AcademicSessionOption[];
     currentAcademicSessionId: number | null;
+    canOverrideCapacity: boolean;
     branches: BranchOption[];
     sections: SectionOption[];
     teachers: TeacherOption[];
@@ -725,6 +740,12 @@ function StudentFormFields({
     lang?: AdmissionLang;
 }) {
     const selectedClass = classes.find((item) => String(item.id) === data.class_id);
+    const selectedSection = sections.find((section) => String(section.id) === data.section_id);
+    const eligibleSections = sections.filter(
+        (section) =>
+            String(section.class_id) === data.class_id &&
+            (!section.branch_id || String(section.branch_id) === data.branch_id),
+    );
     const copy = admissionCopy[lang];
     const changeField = (key: keyof StudentFormData, value: string) => {
         onChange(key, value);
@@ -753,6 +774,7 @@ function StudentFormFields({
         | (React.SelectHTMLAttributes<HTMLSelectElement> & { value: string })
         | (React.InputHTMLAttributes<HTMLInputElement> & { value: string }) {
         return {
+            name: key,
             value: data[key],
             onChange: (
                 e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
@@ -808,14 +830,14 @@ function StudentFormFields({
                     <div>
                         <span className="mb-1.5 block text-sm font-medium">{copy.gender} *</span>
                         <div className="flex gap-4 pt-2">
-                            <label className="flex items-center gap-2 text-sm"><input required type="radio" name="admission-gender" className="accent-brand" checked={data.gender === 'male'} onChange={() => changeField('gender', 'male')} />{copy.male}</label>
-                            <label className="flex items-center gap-2 text-sm"><input type="radio" name="admission-gender" className="accent-brand" checked={data.gender === 'female'} onChange={() => changeField('gender', 'female')} />{copy.female}</label>
+                            <label className="flex items-center gap-2 text-sm"><input required type="radio" name="gender" value="male" className="accent-brand" checked={data.gender === 'male'} onChange={() => changeField('gender', 'male')} />{copy.male}</label>
+                            <label className="flex items-center gap-2 text-sm"><input type="radio" name="gender" value="female" className="accent-brand" checked={data.gender === 'female'} onChange={() => changeField('gender', 'female')} />{copy.female}</label>
                         </div>
                         <InputError message={errors.gender} className="mt-1" />
                     </div>
                     <div><label className="mb-1.5 block text-sm font-medium">{copy.bform}</label><Input {...field('b_form')} /><InputError message={errors.b_form} className="mt-1" /></div>
                     <div><label className="mb-1.5 block text-sm font-medium">{copy.mobile} *</label><Input required type="tel" {...field('phone')} /><InputError message={errors.phone} className="mt-1" /></div>
-                    {onPhotoSelect && <div className="sm:col-span-2 lg:col-span-3"><label className="mb-1.5 block text-sm font-medium">{lang === 'ur' ? 'طالب علم کی تصویر' : 'Student photo'}</label><Input id="student-photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => onPhotoSelect(event.target.files?.[0] ?? null)} /><p className="mt-1 text-xs text-muted-foreground">Optional. JPG, PNG or WebP, up to 2 MB.</p>{photoPreview && <img src={photoPreview} alt="Selected student photo" className="mt-2 size-20 rounded-md border border-border object-cover" />}</div>}
+                    {onPhotoSelect && <div className="sm:col-span-2 lg:col-span-3"><label className="mb-1.5 block text-sm font-medium">{lang === 'ur' ? 'طالب علم کی تصویر' : 'Student photo'}</label><Input id="student-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => onPhotoSelect(event.target.files?.[0] ?? null)} /><p className="mt-1 text-xs text-muted-foreground">Optional. JPG, PNG or WebP, up to 2 MB.</p>{photoPreview && <img src={photoPreview} alt="Selected student photo" className="mt-2 size-20 rounded-md border border-border object-cover" />}</div>}
                     <div><label className="mb-1.5 block text-sm font-medium">{copy.admissionDate} *</label><Input required type="date" {...field('admission_date')} /><InputError message={errors.admission_date} className="mt-1" /></div>
                 </div>
             </section>
@@ -831,14 +853,14 @@ function StudentFormFields({
                     <div><label className="mb-1.5 block text-sm font-medium">{lang === 'ur' ? 'سرپرست کا رابطہ' : 'Guardian contact'}</label><Input type="tel" {...field('guardian_phone')} /><InputError message={errors.guardian_phone} className="mt-1" /></div>
                     <div><label className="mb-1.5 block text-sm font-medium">Guardian WhatsApp</label><Input type="tel" {...field('guardian_whatsapp')} /><InputError message={errors.guardian_whatsapp} className="mt-1" /></div>
                     <label className="flex items-start gap-2 text-sm sm:col-span-2">
-                        <input type="checkbox" checked={data.can_receive_attendance_alerts === '1'} onChange={(event) => changeField('can_receive_attendance_alerts', event.target.checked ? '1' : '0')} className="mt-0.5 accent-brand" />
+                        <input type="checkbox" name="can_receive_attendance_alerts" value="1" checked={data.can_receive_attendance_alerts === '1'} onChange={(event) => changeField('can_receive_attendance_alerts', event.target.checked ? '1' : '0')} className="mt-0.5 accent-brand" />
                         <span>Parent agrees to receive attendance alerts by WhatsApp or SMS.</span>
                     </label>
                     <div><label className="mb-1.5 block text-sm font-medium">{lang === 'ur' ? 'ہنگامی رابطہ' : 'Emergency contact'} *</label><Input required type="tel" {...field('emergency_contact')} /><InputError message={errors.emergency_contact} className="mt-1" /></div>
                     <div><label className="mb-1.5 block text-sm font-medium">{lang === 'ur' ? 'سرپرست کا ای میل' : 'Guardian email'}</label><Input type="email" {...field('guardian_email')} /><InputError message={errors.guardian_email} className="mt-1" /></div>
                     <div><label className="mb-1.5 block text-sm font-medium">{lang === 'ur' ? 'والد کا شناختی کارڈ' : "Father's CNIC"}</label><Input {...field('guardian_cnic')} /><InputError message={errors.guardian_cnic} className="mt-1" /></div>
                     <div><label className="mb-1.5 block text-sm font-medium">{lang === 'ur' ? 'والد کا پیشہ' : "Father's occupation"}</label><Input maxLength={120} {...field('guardian_occupation')} /></div>
-                    <div className="sm:col-span-2 lg:col-span-3"><label className="mb-1.5 block text-sm font-medium">{copy.address} *</label><textarea required maxLength={1000} className="min-h-24 w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] focus-visible:outline-none" value={data.address} onChange={(event) => changeField('address', event.target.value)} /><InputError message={errors.address} className="mt-1" /></div>
+                    <div className="sm:col-span-2 lg:col-span-3"><label className="mb-1.5 block text-sm font-medium">{copy.address} *</label><textarea name="address" required maxLength={1000} className="min-h-24 w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] focus-visible:outline-none" value={data.address} onChange={(event) => changeField('address', event.target.value)} /><InputError message={errors.address} className="mt-1" /></div>
                     <div><label className="mb-1.5 block text-sm font-medium">{copy.city}</label><Input maxLength={80} {...field('city')} /></div>
                     <div><label className="mb-1.5 block text-sm font-medium">{copy.district}</label><Input maxLength={80} {...field('district')} /></div>
                 </div>
@@ -850,12 +872,14 @@ function StudentFormFields({
                 </div>
                 <div className={className}>
                     <div><label className="mb-1.5 block text-sm font-medium">{copy.requestedClass}</label><select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" {...field('requested_class')}><option value="">— Select —</option>{classes.map((item) => <option key={item.id} value={item.name} disabled={!item.is_active}>{item.name}{item.is_active ? '' : ' (Inactive)'}</option>)}</select><InputError message={errors.requested_class} className="mt-1" /></div>
-                    <div><label className="mb-1.5 block text-sm font-medium">{lang === 'ur' ? 'داخلہ کلاس' : 'Class'} *</label><select required className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={data.class_id} onChange={(event) => changeField('class_id', event.target.value)}><option value="">— Select a class —</option>{classes.map((item) => <option key={item.id} value={item.id} disabled={!item.is_active}>{item.name}</option>)}</select><InputError message={errors.class_id} className="mt-1" /></div>
+                    <div><label className="mb-1.5 block text-sm font-medium">{lang === 'ur' ? 'داخلہ کلاس' : 'Class'} *</label><select name="class_id" required className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={data.class_id} onChange={(event) => changeField('class_id', event.target.value)}><option value="">— Select a class —</option>{classes.map((item) => <option key={item.id} value={item.id} disabled={!item.is_active}>{item.name}</option>)}</select><InputError message={errors.class_id} className="mt-1" /></div>
                     <div><label className="mb-1.5 block text-sm font-medium">{lang === 'ur' ? 'برانچ' : 'Branch'}</label><select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" {...field('branch_id')}><option value="">Main / unassigned</option>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select><InputError message={errors.branch_id} className="mt-1" /></div>
-                    <div><label className="mb-1.5 block text-sm font-medium">{lang === 'ur' ? 'سیکشن' : 'Section'}{sections.some((section) => section.class_id.toString() === data.class_id) ? ' *' : ''}</label><select required={sections.some((section) => section.class_id.toString() === data.class_id)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" disabled={!data.class_id} {...field('section_id')}><option value="">Select a section</option>{sections.filter((section) => section.class_id.toString() === data.class_id && (!section.branch_id || section.branch_id.toString() === data.branch_id)).map((section) => <option key={section.id} value={section.id}>{section.name}</option>)}</select><InputError message={errors.section_id} className="mt-1" /></div>
+                    <div><label className="mb-1.5 block text-sm font-medium">{lang === 'ur' ? 'سیکشن' : 'Section'}{eligibleSections.length > 0 ? ' *' : ''}</label><select required={eligibleSections.length > 0} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" disabled={!data.class_id} {...field('section_id')}><option value="">Select a section</option>{eligibleSections.map((section) => <option key={section.id} value={section.id}>{section.name}{section.capacity === null ? '' : ` · ${section.active_students_count}/${section.capacity}`}</option>)}</select><InputError message={errors.section_id} className="mt-1" /></div>
                     <div><label className="mb-1.5 block text-sm font-medium">{lang === 'ur' ? 'تعلیمی سیشن' : 'Academic session'} *</label><select required {...field('academic_session_id')} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"><option value="">Select session</option>{academicSessions.filter((session) => !selectedClass || selectedClass.academic_session_ids.length === 0 || selectedClass.academic_session_ids.includes(session.id)).map((session) => <option key={session.id} value={session.id}>{session.name}{session.is_current ? ' (Current)' : ''}</option>)}</select><InputError message={errors.academic_session_id} className="mt-1" /></div>
                     <div><label className="mb-1.5 block text-sm font-medium">{lang === 'ur' ? 'مقرر کردہ استاد' : 'Assigned teacher'}</label><select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" disabled={!data.class_id} {...field('assigned_teacher_id')}><option value="">No teacher assigned</option>{teachers.filter((teacher) => teacher.class_ids.includes(Number(data.class_id))).map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.name}</option>)}</select><InputError message={errors.assigned_teacher_id} className="mt-1" /></div>
-                    <div><label className="mb-1.5 block text-sm font-medium">{copy.department}</label><select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={data.study_program} onChange={(event) => changeField('study_program', event.target.value)}><option value="">{lang === 'ur' ? 'منتخب کریں' : 'Select program'}</option>{studyPrograms.map((program) => <option key={program} value={program}>{program}</option>)}</select></div>
+                    {selectedClass && <p className="text-sm text-muted-foreground sm:col-span-2 lg:col-span-3">Class capacity: {selectedClass.capacity === null ? 'Unlimited' : `${selectedClass.active_students_count} / ${selectedClass.capacity} active students`}{selectedSection && selectedSection.capacity !== null ? ` · Section capacity: ${selectedSection.capacity}` : ''}</p>}
+                    {canOverrideCapacity && <label className="flex items-start gap-2 text-sm sm:col-span-2 lg:col-span-3"><input type="checkbox" name="capacity_override" value="1" checked={data.capacity_override === '1'} onChange={(event) => changeField('capacity_override', event.target.checked ? '1' : '0')} className="mt-0.5 accent-brand" /><span><span className="block font-medium">Allow capacity override</span><span className="text-xs text-muted-foreground">Only a madrasa administrator can authorize enrollment beyond class or section capacity.</span><InputError message={errors.capacity_override} className="mt-1" /></span></label>}
+                    <div><label className="mb-1.5 block text-sm font-medium">{copy.department}</label><select name="study_program" className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={data.study_program} onChange={(event) => changeField('study_program', event.target.value)}><option value="">{lang === 'ur' ? 'منتخب کریں' : 'Select program'}</option>{studyPrograms.map((program) => <option key={program} value={program}>{program}</option>)}</select></div>
                     {(data.study_program === otherProgram || (lang === 'ur' && data.study_program.startsWith(otherProgram))) && <div><label className="mb-1.5 block text-sm font-medium">{lang === 'ur' ? 'دیگر شعبہ' : 'Other department'}</label><Input maxLength={100} {...field('department')} /></div>}
                     <div><label className="mb-1.5 block text-sm font-medium">{copy.previousSchool}</label><Input maxLength={150} {...field('previous_school')} /></div>
                     <div><label className="mb-1.5 block text-sm font-medium">{copy.previousClass}</label><Input maxLength={100} {...field('previous_class')} /></div>
@@ -871,7 +895,7 @@ function StudentFormFields({
                         ? 'میں تصدیق کرتا/کرتی ہوں کہ اس فارم میں دی گئی معلومات درست ہیں۔'
                         : "I confirm that the information provided in this form is correct."}</p>
                 </div>
-                <label className="flex items-start gap-2 text-sm"><input type="checkbox" required className="mt-1 accent-brand" checked={data.parent_declaration_accepted === '1'} onChange={(event) => changeField('parent_declaration_accepted', event.target.checked ? '1' : '0')} />{lang === 'ur' ? 'میں اس اقرار نامہ سے متفق ہوں' : 'I agree with this declaration'} *</label>
+                <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="parent_declaration_accepted" value="1" required className="mt-1 accent-brand" checked={data.parent_declaration_accepted === '1'} onChange={(event) => changeField('parent_declaration_accepted', event.target.checked ? '1' : '0')} />{lang === 'ur' ? 'میں اس اقرار نامہ سے متفق ہوں' : 'I agree with this declaration'} *</label>
                 <InputError message={errors.parent_declaration_accepted} />
                 <div className="grid gap-4 sm:grid-cols-2">
                     <div><label className="mb-1.5 block text-sm font-medium">{lang === 'ur' ? 'والد / سرپرست کے دستخط (نام)' : 'Parent signature (name)'}</label><Input maxLength={100} {...field('parent_signature_name')} /></div>
@@ -896,6 +920,7 @@ function StudentsDesktop({
     overview,
     filters,
     canManageStudents,
+    canOverrideCapacity,
     admissionStudent,
 }: Props) {
     const { url } = usePage();
@@ -946,6 +971,16 @@ function StudentsDesktop({
     const [status, setStatus] = useState(filters.status ?? '');
     const [trashed, setTrashed] = useState(filters.trashed ?? '0');
     const [selectedIds, setSelectedIds] = useState<number[]>([]);
+    const [bulkDialogOpen, setBulkDialogOpen] = useState(false);
+    const [bulkForm, setBulkForm] = useState<BulkPromotionForm>({
+        class_id: '',
+        academic_session_id: '',
+        section_id: '',
+        started_at: '',
+        capacity_override: false,
+    });
+    const [bulkErrors, setBulkErrors] = useState<Record<string, string>>({});
+    const [bulkProcessing, setBulkProcessing] = useState(false);
     const [credentialFlash, setCredentialFlash] = useState<{ student: string; emails: string[]; failed: string[] } | null>(null);
 
     useEffect(() => router.on('flash', (event) => {
@@ -1018,25 +1053,66 @@ function StudentsDesktop({
         );
     }
 
-    function bulkPromoteSelected() {
+    function openBulkPromotion() {
         if (selectedIds.length === 0) return;
+        const session = academicSessions.find((item) => item.id === currentAcademicSessionId);
+        const targetClass = classes.find((item) =>
+            item.is_active &&
+            (item.academic_session_ids.length === 0 ||
+                item.academic_session_ids.includes(session?.id ?? -1)),
+        );
+        setBulkForm({
+            class_id: targetClass ? String(targetClass.id) : '',
+            academic_session_id: targetClass && session ? String(session.id) : '',
+            section_id: '',
+            started_at: '',
+            capacity_override: false,
+        });
+        setBulkErrors({});
+        setBulkDialogOpen(true);
+    }
 
-        const targetClassId = window.prompt('Enter target class ID');
-        const academicYear = window.prompt('Enter target academic year');
-        if (!targetClassId || !academicYear) return;
-
+    function submitBulkPromotion(event: React.FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        if (selectedIds.length === 0) return;
+        setBulkProcessing(true);
         router.post(
             bulkPromote.url(),
             {
                 student_ids: selectedIds,
-                class_id: targetClassId,
-                academic_year: academicYear,
+                ...bulkForm,
             },
             {
-                onSuccess: () => setSelectedIds([]),
+                preserveScroll: true,
+                onSuccess: () => {
+                    setSelectedIds([]);
+                    setBulkDialogOpen(false);
+                    toast.success('Bulk promotion completed. Already-enrolled students are skipped.');
+                },
+                onError: (validation: Record<string, string>) =>
+                    setBulkErrors(validation),
+                onFinish: () => setBulkProcessing(false),
             },
         );
     }
+
+    const bulkTargetClass = classes.find((item) => String(item.id) === bulkForm.class_id);
+    const bulkTargetSection = sections.find((item) => String(item.id) === bulkForm.section_id);
+    const bulkSessions = academicSessions.filter((session) =>
+        !bulkTargetClass ||
+        bulkTargetClass.academic_session_ids.length === 0 ||
+        bulkTargetClass.academic_session_ids.includes(session.id),
+    );
+    const bulkSections = sections.filter((section) =>
+        section.class_id === Number(bulkForm.class_id),
+    );
+    const targetAtCapacity =
+        (bulkTargetClass !== undefined &&
+            bulkTargetClass.capacity !== null &&
+            bulkTargetClass.active_students_count + selectedIds.length > bulkTargetClass.capacity) ||
+        (bulkTargetSection !== undefined &&
+            bulkTargetSection.capacity !== null &&
+            bulkTargetSection.active_students_count + selectedIds.length > bulkTargetSection.capacity);
 
     const hasFilters = search || classId || branchId || sectionId || sessionId || status || trashed === '1';
 
@@ -1208,7 +1284,7 @@ function StudentsDesktop({
                             <Button
                                 type="button"
                                 variant="outline"
-                                onClick={bulkPromoteSelected}
+                                onClick={openBulkPromotion}
                             >
                                 Promote {selectedIds.length} selected
                             </Button>
@@ -1401,10 +1477,155 @@ function StudentsDesktop({
                 </section>
 
                 {/* ── Add student modal ─────────────────────────────────────── */}
+                <Dialog
+                    open={bulkDialogOpen}
+                    onOpenChange={(open) => {
+                        if (!bulkProcessing) setBulkDialogOpen(open);
+                    }}
+                >
+                    <DialogContent className="rounded-2xl border-border bg-card sm:max-w-xl">
+                        <DialogHeader>
+                            <DialogTitle>Review bulk promotion</DialogTitle>
+                            <DialogDescription>
+                                Promote {selectedIds.length} selected students. Students already enrolled in this class and session will be skipped.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <form onSubmit={submitBulkPromotion} className="grid gap-4 sm:grid-cols-2">
+                            <label className="grid gap-1.5 text-sm font-medium">
+                                Target class
+                                <select
+                                    required
+                                    value={bulkForm.class_id}
+                                    onChange={(event) => {
+                                        const classId = event.target.value;
+                                        const target = classes.find((item) => String(item.id) === classId);
+                                        const availableSessions = academicSessions.filter((session) =>
+                                            !target ||
+                                            target.academic_session_ids.length === 0 ||
+                                            target.academic_session_ids.includes(session.id),
+                                        );
+                                        setBulkForm((current) => ({
+                                            ...current,
+                                            class_id: classId,
+                                            academic_session_id: availableSessions.some((session) => String(session.id) === current.academic_session_id)
+                                                ? current.academic_session_id
+                                                : '',
+                                            section_id: '',
+                                        }));
+                                        setBulkErrors({});
+                                    }}
+                                    className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+                                >
+                                    <option value="">Select class</option>
+                                    {classes.filter((item) => item.is_active).map((item) => (
+                                        <option key={item.id} value={item.id}>
+                                            {item.name} — {item.session} · {item.capacity === null ? 'Unlimited' : `${item.active_students_count}/${item.capacity}`}
+                                        </option>
+                                    ))}
+                                </select>
+                                <InputError message={bulkErrors.class_id} />
+                            </label>
+                            <label className="grid gap-1.5 text-sm font-medium">
+                                Academic session
+                                <select
+                                    required
+                                    value={bulkForm.academic_session_id}
+                                    onChange={(event) => setBulkForm((current) => ({
+                                        ...current,
+                                        academic_session_id: event.target.value,
+                                    }))}
+                                    className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+                                >
+                                    <option value="">Select session</option>
+                                    {bulkSessions.map((session) => (
+                                        <option key={session.id} value={session.id}>
+                                            {session.name}{session.is_current ? ' (Current)' : ''}
+                                        </option>
+                                    ))}
+                                </select>
+                                <InputError message={bulkErrors.academic_session_id} />
+                            </label>
+                            <label className="grid gap-1.5 text-sm font-medium">
+                                Target section
+                                <select
+                                    value={bulkForm.section_id}
+                                    onChange={(event) => setBulkForm((current) => ({
+                                        ...current,
+                                        section_id: event.target.value,
+                                    }))}
+                                    className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+                                >
+                                    <option value="">No section</option>
+                                    {bulkSections.map((section) => (
+                                        <option key={section.id} value={section.id}>
+                                            {section.name} · {section.capacity === null ? 'Unlimited' : `${section.active_students_count}/${section.capacity}`}
+                                        </option>
+                                    ))}
+                                </select>
+                                <InputError message={bulkErrors.section_id} />
+                            </label>
+                            <label className="grid gap-1.5 text-sm font-medium">
+                                Starts on
+                                <Input
+                                    type="date"
+                                    value={bulkForm.started_at}
+                                    onChange={(event) => setBulkForm((current) => ({
+                                        ...current,
+                                        started_at: event.target.value,
+                                    }))}
+                                />
+                                <InputError message={bulkErrors.started_at} />
+                            </label>
+                            {targetAtCapacity && !canOverrideCapacity && (
+                                <p className="rounded-lg bg-warning-soft p-3 text-sm text-warning-ink sm:col-span-2">
+                                    The selected class or section is at capacity. Ask a madrasa administrator to authorize an override.
+                                </p>
+                            )}
+                            {targetAtCapacity && canOverrideCapacity && (
+                                <label className="flex items-start gap-2 text-sm sm:col-span-2">
+                                    <input
+                                        type="checkbox"
+                                        checked={bulkForm.capacity_override}
+                                        onChange={(event) => setBulkForm((current) => ({
+                                            ...current,
+                                            capacity_override: event.target.checked,
+                                        }))}
+                                        className="mt-0.5 accent-brand"
+                                    />
+                                    <span>Authorize promotion beyond the selected capacity.</span>
+                                </label>
+                            )}
+                            <InputError message={bulkErrors.student_ids} className="sm:col-span-2" />
+                            <DialogFooter className="gap-2 sm:col-span-2">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    disabled={bulkProcessing}
+                                    onClick={() => setBulkDialogOpen(false)}
+                                >
+                                    Cancel
+                                </Button>
+                                <Button
+                                    type="submit"
+                                    disabled={
+                                        bulkProcessing ||
+                                        !bulkForm.class_id ||
+                                        !bulkForm.academic_session_id ||
+                                        (targetAtCapacity && !canOverrideCapacity)
+                                    }
+                                    className="bg-brand text-white hover:bg-brand-hover"
+                                >
+                                    {bulkProcessing ? 'Promoting…' : `Promote ${selectedIds.length} students`}
+                                </Button>
+                            </DialogFooter>
+                        </form>
+                    </DialogContent>
+                </Dialog>
+
                 {canManageStudents && (
                     <Dialog
                         open={showAdd}
-                        modal={!admissionMode}
+                        modal
                         onOpenChange={(open) => {
                             if (open) openAdd();
                             else if (admissionMode) return;
@@ -1444,6 +1665,7 @@ function StudentsDesktop({
                                                 classes={classes}
                                                 academicSessions={academicSessions}
                                                 currentAcademicSessionId={currentAcademicSessionId}
+                                                canOverrideCapacity={canOverrideCapacity}
                                                 branches={branches}
                                                 sections={sections}
                                                 teachers={teachers}
@@ -1754,6 +1976,10 @@ function StudentsDesktop({
                                                                     checked={selectedIds.includes(
                                                                         student.id,
                                                                     )}
+                                                                    disabled={
+                                                                        student.status !== 'active' ||
+                                                                        trashed === '1'
+                                                                    }
                                                                     onChange={() =>
                                                                         toggleSelected(
                                                                             student.id,
@@ -1948,6 +2174,7 @@ function StudentsDesktop({
                                                                                 academicSessions
                                                                             }
                                                                             currentAcademicSessionId={currentAcademicSessionId}
+                                                                            canOverrideCapacity={canOverrideCapacity}
                                                                             branches={branches}
                                                                             sections={sections}
                                                                             teachers={teachers}

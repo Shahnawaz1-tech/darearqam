@@ -7,7 +7,6 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Inertia\Testing\AssertableInertia as Assert;
-use LogicException;
 use Tests\Fixtures\TenantScopedRecord;
 
 function createTenantWithOwner(User $owner, string $name): Tenant
@@ -21,6 +20,17 @@ function createTenantWithOwner(User $owner, string $name): Tenant
 test('guests cannot create tenants', function () {
     $this->post(route('tenants.store'), ['name' => 'Dar e Arqam'])
         ->assertRedirect(route('login'));
+});
+
+test('tenant owners are not platform administrators by virtue of ownership', function () {
+    $owner = User::factory()->create();
+    createTenantWithOwner($owner, 'Owner Madrasa');
+
+    expect($owner->fresh()->isPlatformAdmin())->toBeFalse();
+
+    $platformAdmin = User::factory()->create();
+    $platformAdmin->forceFill(['is_platform_admin' => true])->save();
+    expect($platformAdmin->isPlatformAdmin())->toBeTrue();
 });
 
 test('an authenticated user can create a tenant and becomes its owner', function () {

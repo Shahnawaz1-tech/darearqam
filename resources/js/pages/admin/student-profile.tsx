@@ -53,9 +53,25 @@ type Props = Record<string, unknown> & {
     enrollments: Record<string, any>[];
     statusHistory: Record<string, any>[];
     activityHistory: Record<string, any>[];
+    canOverrideCapacity: boolean;
     academicOptions: {
-        classes: { id: number; name: string }[];
-        sections: { id: number; class_id: number; name: string }[];
+        classes: {
+            id: number;
+            name: string;
+            academic_session_id: number | null;
+            academic_session_ids: number[];
+            session: string | null;
+            capacity: number | null;
+            active_students_count: number;
+        }[];
+        sections: {
+            id: number;
+            class_id: number;
+            name: string;
+            capacity: number | null;
+            active_students_count: number;
+        }[];
+        sessions: { id: number; name: string; code: string; is_current: boolean }[];
     };
 };
 
@@ -88,6 +104,7 @@ function StudentProfileDesktop({
     enrollments,
     statusHistory,
     activityHistory,
+    canOverrideCapacity,
     academicOptions,
 }: Props) {
     const [tab, setTab] = useState('Overview');
@@ -95,10 +112,25 @@ function StudentProfileDesktop({
     const academicForm = useForm({
         class_id: student.class?.id?.toString() ?? '',
         section_id: '',
-        academic_year: student.academic_year ?? '',
+        academic_session_id: student.academic_session_id?.toString() ?? '',
         started_at: '',
         reason: '',
+        capacity_override: false,
     });
+    const availableClasses = academicOptions.classes.filter((classOption) =>
+        !academicForm.data.academic_session_id ||
+        classOption.academic_session_ids.length === 0 ||
+        classOption.academic_session_ids.includes(Number(academicForm.data.academic_session_id)),
+    );
+    const targetClass = academicOptions.classes.find((classOption) =>
+        String(classOption.id) === academicForm.data.class_id,
+    );
+    const targetSection = academicOptions.sections.find((section) =>
+        String(section.id) === academicForm.data.section_id,
+    );
+    const targetAtCapacity =
+        (targetClass !== undefined && targetClass.capacity !== null && targetClass.active_students_count >= targetClass.capacity) ||
+        (targetSection !== undefined && targetSection.capacity !== null && targetSection.active_students_count >= targetSection.capacity);
     const documentForm = useForm({
         type: 'other',
         title: '',
@@ -252,28 +284,70 @@ function StudentProfileDesktop({
                                 <option value="transfer">Transfer</option>
                                 <option value="re-admit">Re-admit</option>
                             </select>
-                            <select value={academicForm.data.class_id} onChange={(event) => academicForm.setData('class_id', event.target.value)} className="h-9 rounded-md border px-3">
+                            <select
+                                required
+                                value={academicForm.data.academic_session_id}
+                                onChange={(event) => {
+                                    const sessionId = event.target.value;
+                                    const nextClass = sessionId
+                                        ? academicOptions.classes.find((classOption) =>
+                                            classOption.academic_session_ids.length === 0 ||
+                                            classOption.academic_session_ids.includes(Number(sessionId)),
+                                        )
+                                        : undefined;
+                                    academicForm.setData((current) => ({
+                                        ...current,
+                                        academic_session_id: sessionId,
+                                        class_id: nextClass ? String(nextClass.id) : '',
+                                        section_id: '',
+                                    }));
+                                }}
+                                className="h-9 rounded-md border px-3"
+                            >
+                                <option value="">Select academic session</option>
+                                {academicOptions.sessions.map((session) => (
+                                    <option key={session.id} value={session.id}>
+                                        {session.name}{session.is_current ? ' (Current)' : ''}
+                                    </option>
+                                ))}
+                            </select>
+                            <select
+                                value={academicForm.data.class_id}
+                                onChange={(event) => academicForm.setData((current) => ({
+                                    ...current,
+                                    class_id: event.target.value,
+                                    section_id: '',
+                                }))}
+                                className="h-9 rounded-md border px-3"
+                            >
                                 <option value="">Select target class</option>
-                                {academicOptions.classes.map((classOption) => (
-                                    <option key={classOption.id} value={classOption.id}>{classOption.name}</option>
+                                {availableClasses.map((classOption) => (
+                                    <option key={classOption.id} value={classOption.id}>
+                                        {classOption.name} — {classOption.session ?? 'No session'}
+                                    </option>
                                 ))}
                             </select>
                             <select value={academicForm.data.section_id} onChange={(event) => academicForm.setData('section_id', event.target.value)} className="h-9 rounded-md border px-3">
                                 <option value="">No section</option>
                                 {academicOptions.sections
-                                    .filter((section) => !academicForm.data.class_id || section.class_id === Number(academicForm.data.class_id))
+                                    .filter((section) => section.class_id === Number(academicForm.data.class_id))
                                     .map((section) => (
-                                        <option key={section.id} value={section.id}>{section.name}</option>
+                                        <option key={section.id} value={section.id}>
+                                            {section.name}{section.capacity === null ? '' : ` · ${section.active_students_count}/${section.capacity}`}
+                                        </option>
                                     ))}
                             </select>
-                            <Input value={academicForm.data.academic_year} onChange={(event) => academicForm.setData('academic_year', event.target.value)} placeholder="Academic year" />
                             <Input type="date" value={academicForm.data.started_at} onChange={(event) => academicForm.setData('started_at', event.target.value)} />
                             <Input value={academicForm.data.reason} onChange={(event) => academicForm.setData('reason', event.target.value)} placeholder={academicAction === 'promote' ? 'Reason (optional)' : 'Reason (required)'} />
-                            <Button type="submit" disabled={academicForm.processing || !academicForm.data.class_id || !academicForm.data.academic_year}>
+                            {targetClass && <p className="text-sm text-muted-foreground">Class capacity: {targetClass.capacity === null ? 'Unlimited' : `${targetClass.active_students_count}/${targetClass.capacity}`}</p>}
+                            {targetAtCapacity && canOverrideCapacity && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={academicForm.data.capacity_override} onChange={(event) => academicForm.setData('capacity_override', event.target.checked)} /> Authorize capacity override</label>}
+                            {targetAtCapacity && !canOverrideCapacity && <p className="text-sm text-warning-ink">Selected placement is at capacity. Ask a madrasa administrator.</p>}
+                            <Button type="submit" disabled={academicForm.processing || !academicForm.data.class_id || !academicForm.data.academic_session_id || (targetAtCapacity && !canOverrideCapacity)}>
                                 Apply
                             </Button>
                             <InputError message={academicForm.errors.class_id} />
-                            <InputError message={academicForm.errors.academic_year} />
+                            <InputError message={academicForm.errors.academic_session_id} />
+                            <InputError message={academicForm.errors.section_id} />
                             <InputError message={academicForm.errors.reason} />
                         </form>
                     </div>

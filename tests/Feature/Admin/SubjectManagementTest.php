@@ -1,7 +1,10 @@
 <?php
 
+use App\Models\AcademicSession;
 use App\Models\AdmissionDepartment;
+use App\Models\Exam;
 use App\Models\MadrasaClass;
+use App\Models\Result;
 use App\Models\Student;
 use App\Models\StudentEnrollment;
 use App\Models\Subject;
@@ -47,6 +50,12 @@ function subjectManagementPayload(int $classId, ?int $teacherId = null): array
 test('admin can create a Darja and create, assign, edit, and delete subjects', function () {
     $admin = User::factory()->create();
     $tenant = subjectManagementTenant($admin);
+    $session = AcademicSession::create([
+        'name' => '2026',
+        'code' => '2026',
+        'is_active' => true,
+        'is_current' => true,
+    ]);
 
     $this->actingAs($admin)
         ->withSession(['current_tenant_id' => $tenant->id])
@@ -54,7 +63,7 @@ test('admin can create a Darja and create, assign, edit, and delete subjects', f
             'name' => 'Darja Awla',
             'type' => 'general',
             'department_id' => AdmissionDepartment::query()->value('id'),
-            'session' => '2026',
+            'academic_session_id' => $session->id,
             'is_active' => true,
         ])
         ->assertRedirect();
@@ -157,6 +166,61 @@ test('admin subject validation rejects passing marks above total marks', functio
         ->assertSessionHasErrors('passing_marks');
 
     expect(Subject::count())->toBe(0);
+});
+
+test('admin cannot create duplicate subject codes in the same class', function () {
+    $admin = User::factory()->create();
+    $tenant = subjectManagementTenant($admin);
+    $class = subjectManagementClass('Darja Saniya');
+    Subject::create([
+        'class_id' => $class->id,
+        'name' => 'Existing Quran',
+        'code' => 'QUR-1',
+        'is_active' => true,
+        'total_marks' => 100,
+        'passing_marks' => 40,
+    ]);
+
+    $this->actingAs($admin)
+        ->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('admin.subjects.store'), subjectManagementPayload($class->id))
+        ->assertSessionHasErrors('code');
+
+    expect(Subject::where('class_id', $class->id)->where('code', 'QUR-1')->count())->toBe(1);
+});
+
+test('admin cannot delete a subject referenced by an exam result', function () {
+    $admin = User::factory()->create();
+    $tenant = subjectManagementTenant($admin);
+    $class = subjectManagementClass('Darja Saniya');
+    $subject = Subject::create([
+        'class_id' => $class->id,
+        'name' => 'Quran',
+        'code' => 'QUR-1',
+        'is_active' => true,
+        'total_marks' => 100,
+        'passing_marks' => 40,
+    ]);
+    $student = Student::create(['name' => 'Exam Student', 'gender' => 'male', 'status' => 'active']);
+    $exam = Exam::create([
+        'class_id' => $class->id,
+        'title' => 'Annual Exam',
+        'type' => 'annual',
+        'session' => '2026',
+    ]);
+    Result::create([
+        'exam_id' => $exam->id,
+        'student_id' => $student->id,
+        'subject_id' => $subject->id,
+        'marks_obtained' => 75,
+    ]);
+
+    $this->actingAs($admin)
+        ->withSession(['current_tenant_id' => $tenant->id])
+        ->delete(route('admin.subjects.destroy', $subject))
+        ->assertStatus(422);
+
+    $this->assertModelExists($subject);
 });
 
 test('students cannot access the admin subject management actions', function () {

@@ -17,9 +17,11 @@ class TenantScope implements Scope
         $tenant = app(TenantContext::class)->current();
 
         if ($tenant === null) {
+            $builder->whereRaw('1 = 0');
+
             return;
         }
 
-        $builder->where($model->getTable() . '.tenant_id', $tenant->getKey());
+        $builder->where($model->qualifyColumn('tenant_id'), $tenant->getKey());
     }
 }

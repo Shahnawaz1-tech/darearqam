@@ -44,6 +44,130 @@ test('admin can create and designate one current academic session', function () 
     expect($session->is_current)->toBeTrue();
 });
 
+test('tenant context is initialized before binding academic resources for updates and deletes', function () {
+    $admin = User::factory()->create();
+    $tenant = academicManagementTenant($admin);
+    $session = AcademicSession::create([
+        'name' => '2026-2027',
+        'code' => '2026-2027',
+        'is_active' => true,
+        'is_current' => true,
+    ]);
+    $class = MadrasaClass::create([
+        'name' => 'Darja Awla',
+        'type' => 'general',
+        'department_id' => AdmissionDepartment::query()->value('id'),
+        'session' => '2026-2027',
+        'academic_session_id' => $session->id,
+        'is_active' => true,
+    ]);
+    $section = StudentSection::create([
+        'name' => 'Section A',
+        'class_id' => $class->id,
+        'is_active' => true,
+    ]);
+    $subject = Subject::create([
+        'class_id' => $class->id,
+        'name' => 'Quran',
+        'code' => 'QUR',
+        'is_active' => true,
+        'total_marks' => 100,
+        'passing_marks' => 40,
+    ]);
+    $departmentId = $class->department_id;
+    $clearTenantContext = fn () => app(TenantContext::class)->initialize(new Collection, null);
+
+    $clearTenantContext();
+    $this->actingAs($admin)
+        ->withSession(['current_tenant_id' => $tenant->id])
+        ->patch(route('admin.subjects.update', $subject), [
+            'class_id' => $class->id,
+            'name' => 'Quran and Tajweed',
+            'code' => 'QUR',
+            'is_active' => true,
+            'total_marks' => 100,
+            'passing_marks' => 40,
+        ])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+    $this->assertDatabaseHas('subjects', ['id' => $subject->id, 'name' => 'Quran and Tajweed']);
+
+    $clearTenantContext();
+    $this->actingAs($admin)
+        ->withSession(['current_tenant_id' => $tenant->id])
+        ->delete(route('admin.subjects.destroy', $subject))
+        ->assertRedirect();
+    $this->assertDatabaseMissing('subjects', ['id' => $subject->id]);
+
+    $clearTenantContext();
+    $this->actingAs($admin)
+        ->withSession(['current_tenant_id' => $tenant->id])
+        ->patch(route('admin.sections.update', $section), [
+            'name' => 'Section A Updated',
+            'class_id' => $class->id,
+            'is_active' => true,
+        ])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+    $this->assertDatabaseHas('student_sections', ['id' => $section->id, 'name' => 'Section A Updated']);
+
+    $clearTenantContext();
+    $this->actingAs($admin)
+        ->withSession(['current_tenant_id' => $tenant->id])
+        ->delete(route('admin.sections.destroy', $section))
+        ->assertRedirect();
+    $this->assertDatabaseMissing('student_sections', ['id' => $section->id]);
+
+    $clearTenantContext();
+    $this->actingAs($admin)
+        ->withSession(['current_tenant_id' => $tenant->id])
+        ->patch(route('admin.classes.update', $class), [
+            'name' => 'Darja Awla Updated',
+            'type' => 'general',
+            'department_id' => $departmentId,
+            'academic_session_id' => $session->id,
+            'is_active' => true,
+        ])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+    $this->assertDatabaseHas('classes', ['id' => $class->id, 'name' => 'Darja Awla Updated']);
+
+    $clearTenantContext();
+    $this->actingAs($admin)
+        ->withSession(['current_tenant_id' => $tenant->id])
+        ->delete(route('admin.classes.destroy', $class))
+        ->assertRedirect();
+    $this->assertDatabaseMissing('classes', ['id' => $class->id]);
+});
+
+test('admin can configure a Hijri label and an admission window for a session', function () {
+    $admin = User::factory()->create();
+    $tenant = academicManagementTenant($admin);
+
+    $this->actingAs($admin)
+        ->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('admin.academic-sessions.store'), [
+            'name' => '2026-2027',
+            'code' => '2026-2027',
+            'hijri_label' => '1448-1449 AH',
+            'starts_at' => '2026-08-01',
+            'ends_at' => '2027-07-31',
+            'admissions_open_at' => '2026-05-01',
+            'admissions_close_at' => '2026-07-31',
+            'description' => 'Academic year for the 2026-2027 term.',
+            'is_active' => true,
+            'is_current' => true,
+        ])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $session = AcademicSession::where('code', '2026-2027')->firstOrFail();
+    expect($session->hijri_label)->toBe('1448-1449 AH')
+        ->and($session->admissions_open_at?->toDateString())->toBe('2026-05-01')
+        ->and($session->admissions_close_at?->toDateString())->toBe('2026-07-31')
+        ->and($session->description)->toBe('Academic year for the 2026-2027 term.');
+});
+
 test('admin can create a class tied to an active academic session', function () {
     $admin = User::factory()->create();
     $tenant = academicManagementTenant($admin);
@@ -238,6 +362,37 @@ test('admin can assign subjects and teachers to a class', function () {
         ->exists())->toBeTrue();
 });
 
+test('admin can set class code, description, capacity, and branch', function () {
+    $admin = User::factory()->create();
+    $tenant = academicManagementTenant($admin);
+    $session = AcademicSession::create([
+        'name' => '2026-2027',
+        'code' => '2026-2027',
+        'is_active' => true,
+        'is_current' => true,
+    ]);
+
+    $this->actingAs($admin)
+        ->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('admin.classes.store'), [
+            'name' => 'Hifz Group A',
+            'code' => 'HIFZ-A',
+            'type' => 'hifz',
+            'department_id' => AdmissionDepartment::query()->value('id'),
+            'academic_session_id' => $session->id,
+            'description' => 'Morning memorization group.',
+            'capacity' => 24,
+            'is_active' => true,
+        ])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $class = MadrasaClass::where('name', 'Hifz Group A')->firstOrFail();
+    expect($class->code)->toBe('HIFZ-A')
+        ->and($class->description)->toBe('Morning memorization group.')
+        ->and($class->capacity)->toBe(24);
+});
+
 test('admin cannot change a class academic session after enrollment history exists', function () {
     $admin = User::factory()->create();
     $tenant = academicManagementTenant($admin);
@@ -347,6 +502,68 @@ test('admin cannot move a populated section to another class', function () {
         ->assertSessionHasNoErrors();
 
     expect($emptySection->refresh()->class_id)->toBe($otherClass->id);
+});
+
+test('admin can set section teacher, room, capacity, and description', function () {
+    $admin = User::factory()->create();
+    $tenant = academicManagementTenant($admin);
+    $class = MadrasaClass::create(['name' => 'Class A', 'type' => 'general', 'session' => '2026']);
+    $teacher = User::factory()->create();
+    $tenant->users()->attach($teacher->id, ['role' => Tenant::ROLE_STAFF]);
+
+    $this->actingAs($admin)
+        ->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('admin.sections.store'), [
+            'name' => 'Section A',
+            'class_id' => $class->id,
+            'teacher_id' => $teacher->id,
+            'room_number' => 'R-12',
+            'capacity' => 18,
+            'description' => 'First floor classroom.',
+            'is_active' => true,
+        ])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $section = StudentSection::where('class_id', $class->id)->firstOrFail();
+    expect($section->teacher_id)->toBe($teacher->id)
+        ->and($section->room_number)->toBe('R-12')
+        ->and($section->capacity)->toBe(18)
+        ->and($section->description)->toBe('First floor classroom.');
+});
+
+test('admin cannot delete a section with enrollment history', function () {
+    $admin = User::factory()->create();
+    $tenant = academicManagementTenant($admin);
+    $class = MadrasaClass::create(['name' => 'Class A', 'type' => 'general', 'session' => '2026']);
+    $section = StudentSection::create([
+        'name' => 'Section A',
+        'class_id' => $class->id,
+        'is_active' => true,
+    ]);
+    $student = Student::create([
+        'name' => 'Section Student',
+        'gender' => 'male',
+        'status' => 'active',
+        'class_id' => $class->id,
+        'section_id' => $section->id,
+    ]);
+    StudentEnrollment::create([
+        'student_id' => $student->id,
+        'class_id' => $class->id,
+        'section_id' => $section->id,
+        'academic_year' => '2026',
+        'started_at' => '2026-01-01',
+        'status' => 'promoted',
+        'created_by' => $admin->id,
+    ]);
+
+    $this->actingAs($admin)
+        ->withSession(['current_tenant_id' => $tenant->id])
+        ->delete(route('admin.sections.destroy', $section))
+        ->assertStatus(422);
+
+    $this->assertModelExists($section);
 });
 
 test('student and staff roles cannot create academic sessions', function (string $role) {
