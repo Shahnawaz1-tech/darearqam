@@ -1,5 +1,15 @@
-import { Head, router, useForm } from '@inertiajs/react';
-import { Award, BarChart3, CreditCard, FileText, Printer, ReceiptText, Search } from 'lucide-react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
+import {
+    Award,
+    BarChart3,
+    CheckCircle2,
+    CreditCard,
+    ExternalLink,
+    FileText,
+    Printer,
+    ReceiptText,
+    Search,
+} from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 
 type StudentRow = {
@@ -13,19 +23,119 @@ type StudentRow = {
     session_name: string | null;
     status: string;
 };
+type PaginationLink = { url: string | null; label: string; active: boolean };
+type Paginator<T> = {
+    data: T[];
+    links: PaginationLink[];
+    current_page: number;
+    last_page: number;
+    from: number | null;
+    to: number | null;
+    total: number;
+};
 
 type PageProps = {
     section: string;
-    students: { data: StudentRow[]; links: { url: string | null; label: string; active: boolean }[] };
+    students: Paginator<StudentRow>;
     classes: { id: number; name: string }[];
     sessions: { id: number; name: string }[];
-    exams: { id: number; title: string; class_name: string | null; exam_date: string | null; type: string }[];
-    invoices: { id: number; invoice_number: string; title: string; student_name: string | null; admission_number: string | null; class_name: string | null; total: number; paid: number; balance: number; status: string; due_date: string | null }[];
-    payments: { id: number; receipt_number: string; student_name: string | null; admission_number: string | null; invoice_number: string | null; amount: number; method: string; paid_at: string | null }[];
-    certificates: { id: number; certificate_number: string; type: string; title: string; student_name: string | null; issue_date: string; verification_token: string }[];
-    summary: { students: number; active_students: number; published_exams: number; open_invoices: number; certificates: number };
-    filters: { search?: string; class_id?: number };
+    exams: {
+        id: number;
+        title: string;
+        class_name: string | null;
+        exam_date: string | null;
+        type: string;
+    }[];
+    invoices: {
+        id: number;
+        invoice_number: string;
+        title: string;
+        student_name: string | null;
+        admission_number: string | null;
+        class_name: string | null;
+        total: number;
+        paid: number;
+        balance: number;
+        status: string;
+        due_date: string | null;
+    }[];
+    payments: {
+        id: number;
+        receipt_number: string;
+        student_name: string | null;
+        admission_number: string | null;
+        invoice_number: string | null;
+        amount: number;
+        method: string;
+        paid_at: string | null;
+    }[];
+    certificates: Paginator<{
+        id: number;
+        certificate_number: string;
+        type: string;
+        title: string;
+        student_name: string | null;
+        issue_date: string;
+        verification_token: string;
+    }>;
+    summary: {
+        students: number;
+        active_students: number;
+        published_exams: number;
+        open_invoices: number;
+        certificates: number;
+    };
+    filters: { search?: string; class_id?: number; certificate_type?: string };
 };
+
+function PaginationControls({
+    links,
+    currentPage,
+    lastPage,
+    from,
+    to,
+    total,
+}: {
+    links: PaginationLink[];
+    currentPage: number;
+    lastPage: number;
+    from: number | null;
+    to: number | null;
+    total: number;
+}) {
+    if (lastPage < 2) return null;
+    const navigate = (url: string | null) =>
+        url && router.visit(url, { preserveState: true, preserveScroll: true });
+
+    return (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 text-xs text-muted-foreground">
+            <span>
+                Showing {from ?? 0}–{to ?? 0} of {total}
+            </span>
+            <div className="flex items-center gap-2">
+                <button
+                    type="button"
+                    disabled={!links[0]?.url}
+                    onClick={() => navigate(links[0]?.url ?? null)}
+                    className="min-h-10 rounded-lg border px-3 font-semibold text-foreground disabled:opacity-40"
+                >
+                    Previous
+                </button>
+                <span>
+                    Page {currentPage} of {lastPage}
+                </span>
+                <button
+                    type="button"
+                    disabled={!links.at(-1)?.url}
+                    onClick={() => navigate(links.at(-1)?.url ?? null)}
+                    className="min-h-10 rounded-lg border px-3 font-semibold text-foreground disabled:opacity-40"
+                >
+                    Next
+                </button>
+            </div>
+        </div>
+    );
+}
 
 const tabs = [
     { key: 'id-cards', label: 'Student ID Cards', icon: CreditCard },
@@ -37,7 +147,11 @@ const tabs = [
 ];
 
 export default function DocumentsIndex(props: PageProps) {
+    const { flash } = usePage<{ flash: { success?: string } }>().props;
     const [search, setSearch] = useState(props.filters.search ?? '');
+    const [certificateType, setCertificateType] = useState(
+        props.filters.certificate_type ?? '',
+    );
     const form = useForm({
         student_id: '',
         type: 'character',
@@ -56,7 +170,18 @@ export default function DocumentsIndex(props: PageProps) {
 
     function applyFilters(event: FormEvent) {
         event.preventDefault();
-        router.get(`/admin/documents/${props.section}`, { search, class_id: props.filters.class_id }, { preserveState: true, replace: true });
+        router.get(
+            `/admin/documents/${props.section}`,
+            {
+                search,
+                class_id: props.filters.class_id,
+                certificate_type:
+                    props.section === 'certificates'
+                        ? certificateType
+                        : undefined,
+            },
+            { preserveState: true, replace: true },
+        );
     }
 
     function openPrint(url: string) {
@@ -69,9 +194,15 @@ export default function DocumentsIndex(props: PageProps) {
             <main className="min-w-0 p-4 sm:p-6">
                 <div className="mx-auto max-w-7xl">
                     <header className="mb-5 rounded-2xl border bg-card p-5">
-                        <p className="text-sm text-muted-foreground">Administration</p>
-                        <h1 className="text-2xl font-bold">Documents & Cards</h1>
-                        <p className="mt-1 text-sm text-muted-foreground">Generate and print official student documents.</p>
+                        <p className="text-sm text-muted-foreground">
+                            Administration
+                        </p>
+                        <h1 className="text-2xl font-bold">
+                            Documents & Cards
+                        </h1>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                            Generate and print official student documents.
+                        </p>
                     </header>
 
                     <nav className="mb-5 grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
@@ -93,15 +224,86 @@ export default function DocumentsIndex(props: PageProps) {
                     </nav>
 
                     {props.section !== 'student-reports' && (
-                        <form onSubmit={applyFilters} className="mb-4 flex flex-col gap-2 sm:flex-row">
+                        <form
+                            onSubmit={applyFilters}
+                            className="mb-4 flex flex-col gap-2 sm:flex-row"
+                        >
                             <div className="relative max-w-md flex-1">
                                 <Search className="absolute top-2.5 left-3 size-4 text-muted-foreground" />
-                                <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name or admission number" className="h-10 w-full rounded-lg border bg-background pr-3 pl-9 text-sm" />
+                                <input
+                                    value={search}
+                                    onChange={(event) =>
+                                        setSearch(event.target.value)
+                                    }
+                                    placeholder="Search name or admission number"
+                                    className="h-10 w-full rounded-lg border bg-background pr-3 pl-9 text-sm"
+                                />
                             </div>
-                            <select value={props.filters.class_id ?? ''} onChange={(event) => router.get(`/admin/documents/${props.section}`, { search, class_id: event.target.value || undefined }, { preserveState: true, replace: true })} className="h-10 rounded-lg border bg-background px-3 text-sm">
+                            <select
+                                value={props.filters.class_id ?? ''}
+                                onChange={(event) =>
+                                    router.get(
+                                        `/admin/documents/${props.section}`,
+                                        {
+                                            search,
+                                            class_id:
+                                                event.target.value || undefined,
+                                            certificate_type:
+                                                props.section === 'certificates'
+                                                    ? certificateType ||
+                                                      undefined
+                                                    : undefined,
+                                        },
+                                        { preserveState: true, replace: true },
+                                    )
+                                }
+                                className="h-10 rounded-lg border bg-background px-3 text-sm"
+                            >
                                 <option value="">All classes</option>
-                                {props.classes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                                {props.classes.map((item) => (
+                                    <option key={item.id} value={item.id}>
+                                        {item.name}
+                                    </option>
+                                ))}
                             </select>
+                            {props.section === 'certificates' && (
+                                <select
+                                    aria-label="Filter by certificate type"
+                                    value={certificateType}
+                                    onChange={(event) => {
+                                        setCertificateType(event.target.value);
+                                        router.get(
+                                            '/admin/documents/certificates',
+                                            {
+                                                search,
+                                                class_id:
+                                                    props.filters.class_id,
+                                                certificate_type:
+                                                    event.target.value ||
+                                                    undefined,
+                                            },
+                                            {
+                                                preserveState: true,
+                                                replace: true,
+                                            },
+                                        );
+                                    }}
+                                    className="h-10 rounded-lg border bg-background px-3 text-sm"
+                                >
+                                    <option value="">
+                                        All certificate types
+                                    </option>
+                                    <option value="character">Character</option>
+                                    <option value="school_leaving">
+                                        School leaving
+                                    </option>
+                                    <option value="bonafide">Bonafide</option>
+                                    <option value="admission">Admission</option>
+                                    <option value="hifz_completion">
+                                        Hifz completion
+                                    </option>
+                                </select>
+                            )}
                         </form>
                     )}
 
@@ -109,32 +311,89 @@ export default function DocumentsIndex(props: PageProps) {
                         <section className="overflow-hidden rounded-2xl border bg-card">
                             <div className="grid grid-cols-1 divide-y md:grid-cols-2 md:divide-x md:divide-y-0">
                                 {props.students.data.map((student) => (
-                                    <article key={student.id} className="flex items-center justify-between gap-3 p-4">
+                                    <article
+                                        key={student.id}
+                                        className="flex items-center justify-between gap-3 p-4"
+                                    >
                                         <div>
-                                            <p className="font-semibold">{student.name}</p>
-                                            <p className="text-xs text-muted-foreground">{student.class_name ?? 'No class'} · {student.admission_number ?? student.roll_number ?? 'No ID'}</p>
+                                            <p className="font-semibold">
+                                                {student.name}
+                                            </p>
+                                            <p className="text-xs text-muted-foreground">
+                                                {student.class_name ??
+                                                    'No class'}{' '}
+                                                ·{' '}
+                                                {student.admission_number ??
+                                                    student.roll_number ??
+                                                    'No ID'}
+                                            </p>
                                         </div>
-                                        <a href="/admin/attendance/id-cards" className="rounded-lg border px-3 py-2 text-xs font-semibold hover:bg-muted">Open Card</a>
+                                        <a
+                                            href="/admin/attendance/id-cards"
+                                            className="rounded-lg border px-3 py-2 text-xs font-semibold hover:bg-muted"
+                                        >
+                                            Open Card
+                                        </a>
                                     </article>
                                 ))}
                             </div>
-                            {props.students.data.length === 0 && <p className="p-8 text-center text-sm text-muted-foreground">No students found.</p>}
+                            {props.students.data.length === 0 && (
+                                <p className="p-8 text-center text-sm text-muted-foreground">
+                                    No students found.
+                                </p>
+                            )}
                         </section>
                     )}
 
                     {props.section === 'result-cards' && (
                         <section className="overflow-x-auto rounded-2xl border bg-card">
                             <table className="w-full text-left text-sm">
-                                <thead className="bg-muted text-xs uppercase text-muted-foreground"><tr><th className="p-3">Student</th><th className="p-3">Class</th><th className="p-3">Exam</th><th className="p-3">Action</th></tr></thead>
+                                <thead className="bg-muted text-xs text-muted-foreground uppercase">
+                                    <tr>
+                                        <th className="p-3">Student</th>
+                                        <th className="p-3">Class</th>
+                                        <th className="p-3">Exam</th>
+                                        <th className="p-3">Action</th>
+                                    </tr>
+                                </thead>
                                 <tbody>
                                     {props.students.data.map((student) => {
-                                        const exam = props.exams.find((item) => item.class_name === student.class_name);
+                                        const exam = props.exams.find(
+                                            (item) =>
+                                                item.class_name ===
+                                                student.class_name,
+                                        );
                                         return (
-                                            <tr key={student.id} className="border-t">
-                                                <td className="p-3 font-medium">{student.name}</td>
-                                                <td className="p-3">{student.class_name ?? '—'}</td>
-                                                <td className="p-3">{exam?.title ?? 'No published exam'}</td>
-                                                <td className="p-3">{exam && <button type="button" onClick={() => openPrint(`/admin/documents/result-cards/${exam.id}/${student.id}/print`)} className="flex items-center gap-1 rounded-lg border px-3 py-1.5"><Printer className="size-3" /> Print</button>}</td>
+                                            <tr
+                                                key={student.id}
+                                                className="border-t"
+                                            >
+                                                <td className="p-3 font-medium">
+                                                    {student.name}
+                                                </td>
+                                                <td className="p-3">
+                                                    {student.class_name ?? '—'}
+                                                </td>
+                                                <td className="p-3">
+                                                    {exam?.title ??
+                                                        'No published exam'}
+                                                </td>
+                                                <td className="p-3">
+                                                    {exam && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                openPrint(
+                                                                    `/admin/documents/result-cards/${exam.id}/${student.id}/print`,
+                                                                )
+                                                            }
+                                                            className="flex items-center gap-1 rounded-lg border px-3 py-1.5"
+                                                        >
+                                                            <Printer className="size-3" />{' '}
+                                                            Print
+                                                        </button>
+                                                    )}
+                                                </td>
                                             </tr>
                                         );
                                     })}
@@ -143,54 +402,645 @@ export default function DocumentsIndex(props: PageProps) {
                         </section>
                     )}
 
-                    {(props.section === 'fee-vouchers' || props.section === 'fee-receipts') && (
+                    {(props.section === 'fee-vouchers' ||
+                        props.section === 'fee-receipts') && (
                         <section className="overflow-x-auto rounded-2xl border bg-card">
                             {props.section === 'fee-vouchers' ? (
                                 <table className="w-full text-left text-sm">
-                                    <thead className="bg-muted text-xs uppercase text-muted-foreground"><tr><th className="p-3">Invoice</th><th className="p-3">Student</th><th className="p-3">Total</th><th className="p-3">Balance</th><th className="p-3">Action</th></tr></thead>
-                                    <tbody>{props.invoices.map((invoice) => <tr key={invoice.id} className="border-t"><td className="p-3 font-medium">{invoice.invoice_number}</td><td className="p-3">{invoice.student_name}</td><td className="p-3">{invoice.total}</td><td className="p-3">{invoice.balance}</td><td className="p-3"><button type="button" onClick={() => openPrint(`/admin/documents/fee-vouchers/${invoice.id}/print`)} className="flex items-center gap-1 rounded-lg border px-3 py-1.5"><Printer className="size-3" /> Print</button></td></tr>)}</tbody>
+                                    <thead className="bg-muted text-xs text-muted-foreground uppercase">
+                                        <tr>
+                                            <th className="p-3">Invoice</th>
+                                            <th className="p-3">Student</th>
+                                            <th className="p-3">Total</th>
+                                            <th className="p-3">Balance</th>
+                                            <th className="p-3">Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {props.invoices.map((invoice) => (
+                                            <tr
+                                                key={invoice.id}
+                                                className="border-t"
+                                            >
+                                                <td className="p-3 font-medium">
+                                                    {invoice.invoice_number}
+                                                </td>
+                                                <td className="p-3">
+                                                    {invoice.student_name}
+                                                </td>
+                                                <td className="p-3">
+                                                    {invoice.total}
+                                                </td>
+                                                <td className="p-3">
+                                                    {invoice.balance}
+                                                </td>
+                                                <td className="p-3">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            openPrint(
+                                                                `/admin/documents/fee-vouchers/${invoice.id}/print`,
+                                                            )
+                                                        }
+                                                        className="flex items-center gap-1 rounded-lg border px-3 py-1.5"
+                                                    >
+                                                        <Printer className="size-3" />{' '}
+                                                        Print
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
                                 </table>
                             ) : (
                                 <table className="w-full text-left text-sm">
-                                    <thead className="bg-muted text-xs uppercase text-muted-foreground"><tr><th className="p-3">Receipt</th><th className="p-3">Student</th><th className="p-3">Amount</th><th className="p-3">Method</th><th className="p-3">Action</th></tr></thead>
-                                    <tbody>{props.payments.map((payment) => <tr key={payment.id} className="border-t"><td className="p-3 font-medium">{payment.receipt_number}</td><td className="p-3">{payment.student_name}</td><td className="p-3">{payment.amount}</td><td className="p-3 capitalize">{payment.method}</td><td className="p-3"><button type="button" onClick={() => openPrint(`/admin/documents/fee-receipts/${payment.id}/print`)} className="flex items-center gap-1 rounded-lg border px-3 py-1.5"><Printer className="size-3" /> Print</button></td></tr>)}</tbody>
+                                    <thead className="bg-muted text-xs text-muted-foreground uppercase">
+                                        <tr>
+                                            <th className="p-3">Receipt</th>
+                                            <th className="p-3">Student</th>
+                                            <th className="p-3">Amount</th>
+                                            <th className="p-3">Method</th>
+                                            <th className="p-3">Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {props.payments.map((payment) => (
+                                            <tr
+                                                key={payment.id}
+                                                className="border-t"
+                                            >
+                                                <td className="p-3 font-medium">
+                                                    {payment.receipt_number}
+                                                </td>
+                                                <td className="p-3">
+                                                    {payment.student_name}
+                                                </td>
+                                                <td className="p-3">
+                                                    {payment.amount}
+                                                </td>
+                                                <td className="p-3 capitalize">
+                                                    {payment.method}
+                                                </td>
+                                                <td className="p-3">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            openPrint(
+                                                                `/admin/documents/fee-receipts/${payment.id}/print`,
+                                                            )
+                                                        }
+                                                        className="flex items-center gap-1 rounded-lg border px-3 py-1.5"
+                                                    >
+                                                        <Printer className="size-3" />{' '}
+                                                        Print
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
                                 </table>
                             )}
                         </section>
                     )}
 
                     {props.section === 'certificates' && (
-                        <div className="grid gap-5 lg:grid-cols-[360px_1fr]">
-                            <form onSubmit={(event) => { event.preventDefault(); form.post('/admin/documents/certificates', { preserveScroll: true }); }} className="h-fit rounded-2xl border bg-card p-4">
-                                <h2 className="mb-4 font-semibold">Generate Certificate</h2>
-                                <div className="grid gap-3">
-                                    <label className="grid gap-1 text-xs font-medium">Student<select value={form.data.student_id} onChange={(event) => form.setData('student_id', event.target.value)} className="h-10 rounded-lg border bg-background px-3"><option value="">Select student</option>{props.students.data.map((student) => <option key={student.id} value={student.id}>{student.name}</option>)}</select></label>
-                                    <label className="grid gap-1 text-xs font-medium">Certificate type<select value={form.data.type} onChange={(event) => { form.setData('type', event.target.value); form.setData('title', event.target.options[event.target.selectedIndex].text + ' Certificate'); }} className="h-10 rounded-lg border bg-background px-3"><option value="character">Character</option><option value="school_leaving">School Leaving</option><option value="bonafide">Bonafide</option><option value="admission">Admission</option><option value="hifz_completion">Hifz Completion</option></select></label>
-                                    <label className="grid gap-1 text-xs font-medium">Title<input value={form.data.title} onChange={(event) => form.setData('title', event.target.value)} className="h-10 rounded-lg border bg-background px-3" /></label>
-                                    <label className="grid gap-1 text-xs font-medium">Content<textarea value={form.data.content} onChange={(event) => form.setData('content', event.target.value)} rows={5} className="rounded-lg border bg-background p-3" /></label>
-                                    <label className="grid gap-1 text-xs font-medium">Issue date<input type="date" value={form.data.issue_date} onChange={(event) => form.setData('issue_date', event.target.value)} className="h-10 rounded-lg border bg-background px-3" /></label>
-                                    {form.data.type === 'hifz_completion' && (
-                                        <>
-                                            <input type="date" value={form.data.hifz_completion_date} onChange={(event) => form.setData('hifz_completion_date', event.target.value)} className="h-10 rounded-lg border bg-background px-3" />
-                                            <input value={form.data.quran_status} onChange={(event) => form.setData('quran_status', event.target.value)} placeholder="Quran memorization status" className="h-10 rounded-lg border bg-background px-3" />
-                                            <input value={form.data.examiner_name} onChange={(event) => form.setData('examiner_name', event.target.value)} placeholder="Examiner name" className="h-10 rounded-lg border bg-background px-3" />
-                                        </>
-                                    )}
-                                    <button type="submit" disabled={form.processing} className="h-10 rounded-lg bg-brand text-sm font-semibold text-white disabled:opacity-60">{form.processing ? 'Generating…' : 'Generate Certificate'}</button>
+                        <div className="space-y-5">
+                            {flash.success && (
+                                <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+                                    <CheckCircle2 className="size-5 shrink-0" />
+                                    <span>{flash.success}</span>
                                 </div>
-                            </form>
-                            <section className="overflow-x-auto rounded-2xl border bg-card">
-                                <table className="w-full text-left text-sm"><thead className="bg-muted text-xs uppercase text-muted-foreground"><tr><th className="p-3">Certificate</th><th className="p-3">Student</th><th className="p-3">Date</th><th className="p-3">Action</th></tr></thead>
-                                    <tbody>{props.certificates.map((certificate) => <tr key={certificate.id} className="border-t"><td className="p-3"><p className="font-medium">{certificate.certificate_number}</p><p className="text-xs text-muted-foreground">{certificate.type.replace('_', ' ')}</p></td><td className="p-3">{certificate.student_name}</td><td className="p-3">{certificate.issue_date}</td><td className="p-3"><button type="button" onClick={() => openPrint(`/admin/documents/certificates/${certificate.id}/print`)} className="flex items-center gap-1 rounded-lg border px-3 py-1.5"><Printer className="size-3" /> Print</button></td></tr>)}</tbody>
-                                </table>
-                            </section>
+                            )}
+                            <div className="grid gap-5 xl:grid-cols-[380px_1fr]">
+                                <form
+                                    onSubmit={(event) => {
+                                        event.preventDefault();
+                                        form.post(
+                                            '/admin/documents/certificates',
+                                            {
+                                                preserveScroll: true,
+                                                onSuccess: () => form.reset(),
+                                            },
+                                        );
+                                    }}
+                                    className="h-fit overflow-hidden rounded-2xl border bg-card shadow-sm"
+                                >
+                                    <div className="border-b bg-muted/40 px-5 py-4">
+                                        <h2 className="font-semibold">
+                                            Generate Certificate
+                                        </h2>
+                                        <p className="mt-1 text-xs text-muted-foreground">
+                                            Create an official, verifiable
+                                            document.
+                                        </p>
+                                    </div>
+                                    <div className="grid gap-4 p-5">
+                                        <label className="grid gap-1.5 text-xs font-semibold">
+                                            Student *
+                                            <select
+                                                value={form.data.student_id}
+                                                onChange={(event) =>
+                                                    form.setData(
+                                                        'student_id',
+                                                        event.target.value,
+                                                    )
+                                                }
+                                                className="h-11 rounded-xl border bg-background px-3 text-sm"
+                                            >
+                                                <option value="">
+                                                    Select student
+                                                </option>
+                                                {props.students.data.map(
+                                                    (student) => (
+                                                        <option
+                                                            key={student.id}
+                                                            value={student.id}
+                                                        >
+                                                            {student.name}
+                                                            {student.admission_number
+                                                                ? ` · ${student.admission_number}`
+                                                                : student.roll_number
+                                                                  ? ` · ${student.roll_number}`
+                                                                  : ''}
+                                                            {student.class_name
+                                                                ? ` · ${student.class_name}`
+                                                                : ''}
+                                                        </option>
+                                                    ),
+                                                )}
+                                            </select>
+                                            {form.errors.student_id && (
+                                                <span className="text-xs text-red-600">
+                                                    {form.errors.student_id}
+                                                </span>
+                                            )}
+                                        </label>
+                                        <div className="-mt-3 space-y-1 text-[11px] text-muted-foreground">
+                                            <p>
+                                                Use search and class filters
+                                                above to find the student.
+                                            </p>
+                                            {props.students.last_page > 1 && (
+                                                <PaginationControls
+                                                    links={props.students.links}
+                                                    currentPage={
+                                                        props.students
+                                                            .current_page
+                                                    }
+                                                    lastPage={
+                                                        props.students.last_page
+                                                    }
+                                                    from={props.students.from}
+                                                    to={props.students.to}
+                                                    total={props.students.total}
+                                                />
+                                            )}
+                                        </div>
+                                        <label className="grid gap-1.5 text-xs font-semibold">
+                                            Certificate type *
+                                            <select
+                                                value={form.data.type}
+                                                onChange={(event) => {
+                                                    const type =
+                                                        event.target.value;
+                                                    const label =
+                                                        event.target.options[
+                                                            event.target
+                                                                .selectedIndex
+                                                        ].text;
+                                                    form.setData((data) => ({
+                                                        ...data,
+                                                        type,
+                                                        title: `${label} Certificate`,
+                                                    }));
+                                                }}
+                                                className="h-11 rounded-xl border bg-background px-3 text-sm"
+                                            >
+                                                <option value="character">
+                                                    Character
+                                                </option>
+                                                <option value="school_leaving">
+                                                    School Leaving
+                                                </option>
+                                                <option value="bonafide">
+                                                    Bonafide
+                                                </option>
+                                                <option value="admission">
+                                                    Admission
+                                                </option>
+                                                <option value="hifz_completion">
+                                                    Hifz Completion
+                                                </option>
+                                            </select>
+                                        </label>
+                                        <label className="grid gap-1.5 text-xs font-semibold">
+                                            Certificate title *
+                                            <input
+                                                value={form.data.title}
+                                                onChange={(event) =>
+                                                    form.setData(
+                                                        'title',
+                                                        event.target.value,
+                                                    )
+                                                }
+                                                className="h-11 rounded-xl border bg-background px-3 text-sm"
+                                            />
+                                            {form.errors.title && (
+                                                <span className="text-xs text-red-600">
+                                                    {form.errors.title}
+                                                </span>
+                                            )}
+                                        </label>
+                                        <label className="grid gap-1.5 text-xs font-semibold">
+                                            Certificate text *
+                                            <textarea
+                                                maxLength={5000}
+                                                value={form.data.content}
+                                                onChange={(event) =>
+                                                    form.setData(
+                                                        'content',
+                                                        event.target.value,
+                                                    )
+                                                }
+                                                rows={5}
+                                                placeholder="Describe the student and the purpose of this certificate…"
+                                                className="rounded-xl border bg-background p-3 text-sm"
+                                            />
+                                            <span className="text-right text-[11px] font-normal text-muted-foreground">
+                                                {form.data.content.length} /
+                                                5,000
+                                            </span>
+                                            {form.errors.content && (
+                                                <span className="text-xs text-red-600">
+                                                    {form.errors.content}
+                                                </span>
+                                            )}
+                                        </label>
+                                        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
+                                            <label className="grid gap-1.5 text-xs font-semibold">
+                                                Issue date *
+                                                <input
+                                                    type="date"
+                                                    value={form.data.issue_date}
+                                                    onChange={(event) =>
+                                                        form.setData(
+                                                            'issue_date',
+                                                            event.target.value,
+                                                        )
+                                                    }
+                                                    className="h-11 rounded-xl border bg-background px-3 text-sm"
+                                                />
+                                                {form.errors.issue_date && (
+                                                    <span className="text-xs text-red-600">
+                                                        {form.errors.issue_date}
+                                                    </span>
+                                                )}
+                                            </label>
+                                            <label className="grid gap-1.5 text-xs font-semibold">
+                                                Principal / Authorized signatory
+                                                <input
+                                                    value={
+                                                        form.data.principal_name
+                                                    }
+                                                    onChange={(event) =>
+                                                        form.setData(
+                                                            'principal_name',
+                                                            event.target.value,
+                                                        )
+                                                    }
+                                                    placeholder="Principal name"
+                                                    className="h-11 rounded-xl border bg-background px-3 text-sm"
+                                                />
+                                            </label>
+                                        </div>
+                                        {form.data.type ===
+                                            'hifz_completion' && (
+                                            <div className="grid gap-3 rounded-xl border bg-muted/30 p-3">
+                                                <p className="text-xs font-semibold">
+                                                    Hifz completion details{' '}
+                                                    <span className="font-normal text-muted-foreground">
+                                                        (all required)
+                                                    </span>
+                                                </p>
+                                                <label className="grid gap-1 text-xs">
+                                                    Completion date
+                                                    <input
+                                                        type="date"
+                                                        value={
+                                                            form.data
+                                                                .hifz_completion_date
+                                                        }
+                                                        onChange={(event) =>
+                                                            form.setData(
+                                                                'hifz_completion_date',
+                                                                event.target
+                                                                    .value,
+                                                            )
+                                                        }
+                                                        className="h-11 rounded-xl border bg-background px-3 text-sm"
+                                                    />
+                                                    {form.errors
+                                                        .hifz_completion_date && (
+                                                        <span className="text-red-600">
+                                                            {
+                                                                form.errors
+                                                                    .hifz_completion_date
+                                                            }
+                                                        </span>
+                                                    )}
+                                                </label>
+                                                <label className="grid gap-1 text-xs">
+                                                    Memorization status
+                                                    <input
+                                                        value={
+                                                            form.data
+                                                                .quran_status
+                                                        }
+                                                        onChange={(event) =>
+                                                            form.setData(
+                                                                'quran_status',
+                                                                event.target
+                                                                    .value,
+                                                            )
+                                                        }
+                                                        placeholder="For example: 30 Juz completed"
+                                                        className="h-11 rounded-xl border bg-background px-3 text-sm"
+                                                    />
+                                                    {form.errors
+                                                        .quran_status && (
+                                                        <span className="text-red-600">
+                                                            {
+                                                                form.errors
+                                                                    .quran_status
+                                                            }
+                                                        </span>
+                                                    )}
+                                                </label>
+                                                <label className="grid gap-1 text-xs">
+                                                    Examiner name
+                                                    <input
+                                                        value={
+                                                            form.data
+                                                                .examiner_name
+                                                        }
+                                                        onChange={(event) =>
+                                                            form.setData(
+                                                                'examiner_name',
+                                                                event.target
+                                                                    .value,
+                                                            )
+                                                        }
+                                                        placeholder="Name of the examiner"
+                                                        className="h-11 rounded-xl border bg-background px-3 text-sm"
+                                                    />
+                                                    {form.errors
+                                                        .examiner_name && (
+                                                        <span className="text-red-600">
+                                                            {
+                                                                form.errors
+                                                                    .examiner_name
+                                                            }
+                                                        </span>
+                                                    )}
+                                                </label>
+                                            </div>
+                                        )}
+                                        <button
+                                            type="submit"
+                                            disabled={form.processing}
+                                            className="h-11 rounded-xl bg-brand text-sm font-semibold text-white shadow-sm transition hover:opacity-90 disabled:opacity-60"
+                                        >
+                                            {form.processing
+                                                ? 'Generating…'
+                                                : 'Generate Certificate'}
+                                        </button>
+                                    </div>
+                                </form>
+
+                                <section className="min-w-0 overflow-hidden rounded-2xl border bg-card shadow-sm">
+                                    <div className="flex items-center justify-between gap-3 border-b px-5 py-4">
+                                        <div>
+                                            <h2 className="font-semibold">
+                                                Issued Certificates
+                                            </h2>
+                                            <p className="mt-1 text-xs text-muted-foreground">
+                                                {props.certificates.total}{' '}
+                                                matching certificate
+                                                {props.certificates.total === 1
+                                                    ? ''
+                                                    : 's'}
+                                            </p>
+                                        </div>
+                                        <Award className="size-5 text-brand" />
+                                    </div>
+                                    {props.certificates.data.length > 0 ? (
+                                        <>
+                                            <div className="hidden overflow-x-auto md:block">
+                                                <table className="w-full text-left text-sm">
+                                                    <thead className="bg-muted/50 text-[11px] tracking-wide text-muted-foreground uppercase">
+                                                        <tr>
+                                                            <th className="px-5 py-3">
+                                                                Certificate
+                                                            </th>
+                                                            <th className="px-5 py-3">
+                                                                Student
+                                                            </th>
+                                                            <th className="px-5 py-3">
+                                                                Issue date
+                                                            </th>
+                                                            <th className="px-5 py-3 text-right">
+                                                                Action
+                                                            </th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        {props.certificates.data.map(
+                                                            (certificate) => (
+                                                                <tr
+                                                                    key={
+                                                                        certificate.id
+                                                                    }
+                                                                    className="border-t"
+                                                                >
+                                                                    <td className="px-5 py-4">
+                                                                        <p className="font-semibold">
+                                                                            {
+                                                                                certificate.certificate_number
+                                                                            }
+                                                                        </p>
+                                                                        <p className="mt-1 text-xs text-muted-foreground capitalize">
+                                                                            {certificate.type.replaceAll(
+                                                                                '_',
+                                                                                ' ',
+                                                                            )}
+                                                                        </p>
+                                                                    </td>
+                                                                    <td className="px-5 py-4">
+                                                                        {certificate.student_name ??
+                                                                            '—'}
+                                                                    </td>
+                                                                    <td className="px-5 py-4">
+                                                                        {
+                                                                            certificate.issue_date
+                                                                        }
+                                                                    </td>
+                                                                    <td className="px-5 py-4 text-right">
+                                                                        <div className="inline-flex gap-2">
+                                                                            <a
+                                                                                href={`/documents/verify-certificate/${certificate.verification_token}`}
+                                                                                target="_blank"
+                                                                                rel="noreferrer"
+                                                                                className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold hover:bg-muted"
+                                                                            >
+                                                                                Verify{' '}
+                                                                                <ExternalLink className="size-3" />
+                                                                            </a>
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={() =>
+                                                                                    openPrint(
+                                                                                        `/admin/documents/certificates/${certificate.id}/print`,
+                                                                                    )
+                                                                                }
+                                                                                className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold hover:bg-muted"
+                                                                            >
+                                                                                <Printer className="size-3.5" />{' '}
+                                                                                Print
+                                                                            </button>
+                                                                        </div>
+                                                                    </td>
+                                                                </tr>
+                                                            ),
+                                                        )}
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                            <div className="divide-y md:hidden">
+                                                {props.certificates.data.map(
+                                                    (certificate) => (
+                                                        <article
+                                                            key={certificate.id}
+                                                            className="p-4"
+                                                        >
+                                                            <div className="flex items-start justify-between gap-3">
+                                                                <div>
+                                                                    <p className="font-semibold">
+                                                                        {
+                                                                            certificate.certificate_number
+                                                                        }
+                                                                    </p>
+                                                                    <p className="mt-1 text-xs text-muted-foreground capitalize">
+                                                                        {certificate.type.replaceAll(
+                                                                            '_',
+                                                                            ' ',
+                                                                        )}
+                                                                    </p>
+                                                                </div>
+                                                                <div className="flex gap-2">
+                                                                    <a
+                                                                        href={`/documents/verify-certificate/${certificate.verification_token}`}
+                                                                        target="_blank"
+                                                                        rel="noreferrer"
+                                                                        className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold"
+                                                                    >
+                                                                        Verify
+                                                                    </a>
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() =>
+                                                                            openPrint(
+                                                                                `/admin/documents/certificates/${certificate.id}/print`,
+                                                                            )
+                                                                        }
+                                                                        className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold"
+                                                                    >
+                                                                        <Printer className="size-3.5" />{' '}
+                                                                        Print
+                                                                    </button>
+                                                                </div>
+                                                            </div>
+                                                            <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">
+                                                                <div>
+                                                                    <dt className="text-muted-foreground">
+                                                                        Student
+                                                                    </dt>
+                                                                    <dd className="mt-1 font-medium">
+                                                                        {certificate.student_name ??
+                                                                            '—'}
+                                                                    </dd>
+                                                                </div>
+                                                                <div>
+                                                                    <dt className="text-muted-foreground">
+                                                                        Issue
+                                                                        date
+                                                                    </dt>
+                                                                    <dd className="mt-1 font-medium">
+                                                                        {
+                                                                            certificate.issue_date
+                                                                        }
+                                                                    </dd>
+                                                                </div>
+                                                            </dl>
+                                                        </article>
+                                                    ),
+                                                )}
+                                            </div>
+                                        </>
+                                    ) : (
+                                        <div className="grid min-h-64 place-items-center p-8 text-center">
+                                            <div>
+                                                <Award className="mx-auto size-10 text-muted-foreground" />
+                                                <h3 className="mt-3 font-semibold">
+                                                    No certificates issued
+                                                </h3>
+                                                <p className="mt-1 text-sm text-muted-foreground">
+                                                    Generate the first
+                                                    certificate using the form.
+                                                </p>
+                                            </div>
+                                        </div>
+                                    )}
+                                    <PaginationControls
+                                        links={props.certificates.links}
+                                        currentPage={
+                                            props.certificates.current_page
+                                        }
+                                        lastPage={props.certificates.last_page}
+                                        from={props.certificates.from}
+                                        to={props.certificates.to}
+                                        total={props.certificates.total}
+                                    />
+                                </section>
+                            </div>
                         </div>
                     )}
 
                     {props.section === 'student-reports' && (
                         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-                            {[['Students', props.summary.students], ['Active students', props.summary.active_students], ['Published exams', props.summary.published_exams], ['Open invoices', props.summary.open_invoices], ['Certificates', props.summary.certificates]].map(([label, value]) => (
-                                <article key={String(label)} className="rounded-2xl border bg-card p-5"><p className="text-xs uppercase text-muted-foreground">{label}</p><p className="mt-2 text-3xl font-bold">{value}</p></article>
+                            {[
+                                ['Students', props.summary.students],
+                                [
+                                    'Active students',
+                                    props.summary.active_students,
+                                ],
+                                [
+                                    'Published exams',
+                                    props.summary.published_exams,
+                                ],
+                                ['Open invoices', props.summary.open_invoices],
+                                ['Certificates', props.summary.certificates],
+                            ].map(([label, value]) => (
+                                <article
+                                    key={String(label)}
+                                    className="rounded-2xl border bg-card p-5"
+                                >
+                                    <p className="text-xs text-muted-foreground uppercase">
+                                        {label}
+                                    </p>
+                                    <p className="mt-2 text-3xl font-bold">
+                                        {value}
+                                    </p>
+                                </article>
                             ))}
                         </div>
                     )}

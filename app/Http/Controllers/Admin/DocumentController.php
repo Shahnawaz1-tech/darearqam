@@ -117,10 +117,23 @@ class DocumentController extends Controller
                 'paid_at' => $payment->paid_at?->toDateString(),
             ]);
 
-        $certificates = StudentCertificate::with(['student:id,name,admission_number,roll_number'])
-            ->whereHas('student', fn ($q) => app(StudentAccess::class)->scope($q, $request->user()))
-            ->latest()->limit(100)->get()
-            ->map(fn (StudentCertificate $certificate): array => [
+        $certificateStudentScope = fn ($query) => app(StudentAccess::class)->scope($query, $request->user());
+        $certificateQuery = StudentCertificate::with(['student:id,name,admission_number,roll_number'])
+            ->whereHas('student', $certificateStudentScope)
+            ->when($section === 'certificates' && $request->filled('search'), function ($query) use ($request, $certificateStudentScope): void {
+                $search = trim((string) $request->string('search'));
+                $query->where(fn ($match) => $match
+                    ->where('certificate_number', 'like', "%{$search}%")
+                    ->orWhere('title', 'like', "%{$search}%")
+                    ->orWhereHas('student', fn ($student) => $certificateStudentScope($student)->where(fn ($identity) => $identity
+                        ->where('name', 'like', "%{$search}%")
+                        ->orWhere('admission_number', 'like', "%{$search}%")
+                        ->orWhere('roll_number', 'like', "%{$search}%"))));
+            })
+            ->when($section === 'certificates' && $request->filled('class_id'), fn ($query) => $query->whereHas('student', fn ($student) => $certificateStudentScope($student)->where('class_id', $request->integer('class_id'))))
+            ->when($section === 'certificates' && $request->filled('certificate_type'), fn ($query) => $query->where('type', $request->string('certificate_type')->value()));
+        $certificates = (clone $certificateQuery)->latest()->paginate(15)->withQueryString()
+            ->through(fn (StudentCertificate $certificate): array => [
                 'id' => $certificate->id,
                 'certificate_number' => $certificate->certificate_number,
                 'type' => $certificate->type,
@@ -135,7 +148,7 @@ class DocumentController extends Controller
             'active_students' => app(StudentAccess::class)->scope(Student::query(), $request->user())->where('status', 'active')->count(),
             'published_exams' => $exams->count(),
             'open_invoices' => $invoices->whereIn('status', ['pending', 'partial'])->count(),
-            'certificates' => $certificates->count(),
+            'certificates' => (clone $certificateQuery)->count(),
         ];
 
         return Inertia::render('admin/documents/index', [
@@ -148,7 +161,7 @@ class DocumentController extends Controller
             'payments' => $payments,
             'certificates' => $certificates,
             'summary' => $reportSummary,
-            'filters' => $request->only(['search', 'class_id']),
+            'filters' => $request->only(['search', 'class_id', 'certificate_type']),
             'school' => [
                 'name' => $tenant->name,
                 'phone' => $tenant->contact_phone,
@@ -170,15 +183,16 @@ class DocumentController extends Controller
             'content' => ['required', 'string', 'max:5000'],
             'issue_date' => ['required', 'date'],
             'principal_name' => ['nullable', 'string', 'max:150'],
-            'hifz_completion_date' => ['nullable', 'date'],
-            'quran_status' => ['nullable', 'string', 'max:255'],
-            'examiner_name' => ['nullable', 'string', 'max:150'],
+            'hifz_completion_date' => ['nullable', 'required_if:type,hifz_completion', 'date'],
+            'quran_status' => ['nullable', 'required_if:type,hifz_completion', 'string', 'max:255'],
+            'examiner_name' => ['nullable', 'required_if:type,hifz_completion', 'string', 'max:150'],
         ]);
 
         $student = Student::findOrFail($validated['student_id']);
         abort_unless(app(StudentAccess::class)->canView($request->user(), $student), 403);
 
         $certificate = DB::transaction(function () use ($tenant, $student, $validated, $request): StudentCertificate {
+            $tenant->newQuery()->whereKey($tenant->id)->lockForUpdate()->firstOrFail();
             $sequence = StudentCertificate::where('tenant_id', $tenant->id)->count() + 1;
             $certificateNumber = 'CERT-'.$tenant->id.'-'.str_pad((string) $sequence, 6, '0', STR_PAD_LEFT);
 

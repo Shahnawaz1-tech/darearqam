@@ -57,6 +57,15 @@ test('admin can generate and print a student certificate', function () {
 
     $this->actingAs($admin)
         ->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.documents.index', ['section' => 'certificates', 'search' => 'Certificate', 'certificate_type' => 'character']))
+        ->assertOk()
+        ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+            ->component('admin/documents/index')
+            ->where('certificates.total', 1)
+            ->where('certificates.data.0.certificate_number', $certificate->certificate_number));
+
+    $this->actingAs($admin)
+        ->withSession(['current_tenant_id' => $tenant->id])
         ->get(route('admin.documents.certificates.print', $certificate))
         ->assertOk()
         ->assertSee($certificate->certificate_number)
