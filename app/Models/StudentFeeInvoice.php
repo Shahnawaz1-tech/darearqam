@@ -14,7 +14,10 @@ class StudentFeeInvoice extends TenantOwnedModel
 
     protected function casts(): array
     {
-        return ['due_date' => 'date'];
+        return [
+            'due_date' => 'date',
+            'overdue_at' => 'datetime',
+        ];
     }
 
     public function student(): BelongsTo

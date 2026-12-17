@@ -66,6 +66,7 @@
         ],
         "ci:check": [
             "Composer\\Config::disableProcessTimeout",
+            "@php scripts/check-production-config.php",
             "npm run check",
             "npm run types:check",
             "@test"

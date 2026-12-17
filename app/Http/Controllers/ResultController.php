@@ -5,20 +5,14 @@ namespace App\Http\Controllers;
 use App\Models\Exam;
 use App\Models\Scopes\TenantScope;
 use App\Models\Student;
+use App\Models\Tenant;
+use App\Tenancy\TenantContext;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 class ResultController extends Controller
 {
-    /**
-     * Look up an internal exam result by roll + registration number.
-     *
-     * Replace the stub data below with a real Eloquent query once the
-     * students/results tables exist. The shape returned must match the
-     * ResultData interface in welcome.tsx:
-     *
-     *   { name, father, course, subjects: [{ name, marks, total }] }
-     */
     public function internal(Request $request): RedirectResponse
     {
         $request->validate([
@@ -58,8 +52,6 @@ class ResultController extends Controller
         return back()->with('wifaq_data', $result);
     }
 
-    // ─── Stub lookup — replace with Eloquent queries ─────────────────────────
-
     private function findInternal(string $roll, string $reg): ?array
     {
         $tenantId = config('madrasa.public_tenant_id');
@@ -67,33 +59,35 @@ class ResultController extends Controller
             return null;
         }
 
-        $students = Student::withoutGlobalScope(TenantScope::class)
-            ->where('tenant_id', (int) $tenantId)
-            ->where(function ($query) use ($roll): void {
-                $query->where('roll_number', $roll)
-                    ->orWhere('admission_number', $roll);
-            })
-            ->where(function ($query) use ($reg): void {
-                $query->where('registration_number', $reg)
-                    ->orWhere('admission_number', $reg);
-            })
-            ->with(['class:id,name'])
-            ->get();
+        return $this->withinPublicTenant((int) $tenantId, function () use ($roll, $reg, $tenantId): ?array {
+            $students = Student::withoutGlobalScope(TenantScope::class)
+                ->where('tenant_id', (int) $tenantId)
+                ->where(function ($query) use ($roll): void {
+                    $query->where('roll_number', $roll)
+                        ->orWhere('admission_number', $roll);
+                })
+                ->where(function ($query) use ($reg): void {
+                    $query->where('registration_number', $reg)
+                        ->orWhere('admission_number', $reg);
+                })
+                ->with(['class:id,name'])
+                ->get();
 
-        if ($students->count() !== 1) {
-            return null;
-        }
-        $student = $students->first();
+            if ($students->count() !== 1) {
+                return null;
+            }
+            $student = $students->first();
 
-        $exam = Exam::withoutGlobalScope(TenantScope::class)
-            ->published()
-            ->where('tenant_id', $student->tenant_id)
-            ->where('class_id', $student->class_id)
-            ->whereIn('type', ['internal', 'midterm', 'annual', 'test'])
-            ->latest('exam_date')
-            ->first();
+            $exam = Exam::withoutGlobalScope(TenantScope::class)
+                ->published()
+                ->where('tenant_id', $student->tenant_id)
+                ->where('class_id', $student->class_id)
+                ->whereIn('type', ['internal', 'midterm', 'annual', 'test'])
+                ->latest('exam_date')
+                ->first();
 
-        return $this->publishedResultData($student, $exam);
+            return $this->publishedResultData($student, $exam);
+        });
     }
 
     private function findWifaq(string $roll, string $reg): ?array
@@ -103,33 +97,54 @@ class ResultController extends Controller
             return null;
         }
 
-        $students = Student::withoutGlobalScope(TenantScope::class)
-            ->where('tenant_id', (int) $tenantId)
-            ->where(function ($query) use ($roll): void {
-                $query->where('roll_number', $roll)
-                    ->orWhere('admission_number', $roll);
-            })
-            ->where(function ($query) use ($reg): void {
-                $query->where('registration_number', $reg)
-                    ->orWhere('admission_number', $reg);
-            })
-            ->with(['class:id,name'])
-            ->get();
+        return $this->withinPublicTenant((int) $tenantId, function () use ($roll, $reg, $tenantId): ?array {
+            $students = Student::withoutGlobalScope(TenantScope::class)
+                ->where('tenant_id', (int) $tenantId)
+                ->where(function ($query) use ($roll): void {
+                    $query->where('roll_number', $roll)
+                        ->orWhere('admission_number', $roll);
+                })
+                ->where(function ($query) use ($reg): void {
+                    $query->where('registration_number', $reg)
+                        ->orWhere('admission_number', $reg);
+                })
+                ->with(['class:id,name'])
+                ->get();
 
-        if ($students->count() !== 1) {
+            if ($students->count() !== 1) {
+                return null;
+            }
+            $student = $students->first();
+
+            $exam = Exam::withoutGlobalScope(TenantScope::class)
+                ->published()
+                ->where('tenant_id', $student->tenant_id)
+                ->where('class_id', $student->class_id)
+                ->where('type', 'wifaq')
+                ->latest('exam_date')
+                ->first();
+
+            return $this->publishedResultData($student, $exam);
+        });
+    }
+
+    private function withinPublicTenant(int $tenantId, \Closure $callback): ?array
+    {
+        $tenant = Tenant::query()->find($tenantId);
+        if ($tenant === null) {
             return null;
         }
-        $student = $students->first();
 
-        $exam = Exam::withoutGlobalScope(TenantScope::class)
-            ->published()
-            ->where('tenant_id', $student->tenant_id)
-            ->where('class_id', $student->class_id)
-            ->where('type', 'wifaq')
-            ->latest('exam_date')
-            ->first();
+        $context = app(TenantContext::class);
+        $previousTenant = $context->current();
+        $previousTenants = $context->tenants();
+        $context->initialize(new Collection([$tenant]), $tenant);
 
-        return $this->publishedResultData($student, $exam);
+        try {
+            return $callback();
+        } finally {
+            $context->initialize($previousTenants, $previousTenant);
+        }
     }
 
     private function publishedResultData(Student $student, ?Exam $exam): ?array

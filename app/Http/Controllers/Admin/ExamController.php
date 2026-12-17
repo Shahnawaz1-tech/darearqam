@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Exam;
+use App\Models\ExamResultAudit;
 use App\Models\MadrasaClass;
 use App\Models\Result;
 use App\Models\Student;
@@ -54,6 +55,10 @@ class ExamController extends Controller
         abort_unless($tenant !== null, 403);
         abort_unless((int) $exam->tenant_id === (int) $tenant->id, 404);
 
+        if ($exam->is_published && ! Gate::allows('unlockResults', $exam)) {
+            abort(422, 'Published results are locked. Unpublish the exam or request result edit access.');
+        }
+
         $validated = $request->validate([
             'student_id' => ['required', 'integer', Rule::exists('students', 'id')->where(fn ($query) => $query
                 ->where('tenant_id', $tenant->id)
@@ -63,24 +68,46 @@ class ExamController extends Controller
             'results.*.subject_id' => ['required', 'integer', Rule::exists('subjects', 'id')->where('tenant_id', $tenant->id)],
             'results.*.marks_obtained' => ['required', 'integer', 'min:0'],
             'results.*.grade' => ['nullable', Rule::in(['A+', 'A', 'B', 'C', 'D', 'F', 'absent'])],
+            'reason' => ['nullable', 'string', 'max:1000'],
         ]);
         $student = Student::findOrFail($validated['student_id']);
         Gate::authorize('manageExams', $student);
 
-        DB::transaction(function () use ($exam, $validated): void {
+        DB::transaction(function () use ($exam, $validated, $request): void {
             foreach ($validated['results'] as $row) {
                 $subject = Subject::findOrFail($row['subject_id']);
                 abort_unless((int) $subject->class_id === (int) $exam->class_id, 422);
                 abort_unless((int) $row['marks_obtained'] <= (int) $subject->total_marks, 422);
 
+                $result = Result::query()->where([
+                    'exam_id' => $exam->id,
+                    'student_id' => $validated['student_id'],
+                    'subject_id' => $row['subject_id'],
+                ])->lockForUpdate()->first();
+                $old = $result ? ['marks_obtained' => $result->marks_obtained, 'grade' => $result->grade] : null;
+                $values = [
+                    'marks_obtained' => $row['marks_obtained'],
+                    'grade' => $row['grade'] ?? null,
+                ];
                 Result::updateOrCreate([
                     'exam_id' => $exam->id,
                     'student_id' => $validated['student_id'],
                     'subject_id' => $row['subject_id'],
-                ], [
-                    'marks_obtained' => $row['marks_obtained'],
-                    'grade' => $row['grade'] ?? null,
-                ]);
+                ], $values);
+
+                if ($exam->is_published && $old !== $values) {
+                    ExamResultAudit::create([
+                        'tenant_id' => $exam->tenant_id,
+                        'exam_id' => $exam->id,
+                        'student_id' => $validated['student_id'],
+                        'subject_id' => $row['subject_id'],
+                        'action' => 'post_publish_edit',
+                        'old_value' => $old,
+                        'new_value' => $values,
+                        'reason' => $request->input('reason'),
+                        'user_id' => $request->user()?->id,
+                    ]);
+                }
             }
 
             $this->calculateSummary($exam);
@@ -97,13 +124,52 @@ class ExamController extends Controller
         abort_unless($tenant !== null, 403);
         abort_unless((int) $exam->tenant_id === (int) $tenant->id, 404);
 
+        $wasPublished = $exam->is_published;
         $this->calculateSummary($exam);
-        $exam->update([
-            'is_published' => true,
-            'published_at' => now(),
-        ]);
+        DB::transaction(function () use ($exam, $wasPublished): void {
+            $exam->update(['is_published' => true, 'published_at' => now()]);
+            ExamResultAudit::create([
+                'tenant_id' => $exam->tenant_id,
+                'exam_id' => $exam->id,
+                'student_id' => null,
+                'subject_id' => null,
+                'action' => 'publish',
+                'old_value' => ['is_published' => $wasPublished],
+                'new_value' => ['is_published' => true],
+                'reason' => null,
+                'user_id' => auth()->id(),
+            ]);
+        });
 
         return back()->with('success', 'Examination results published.');
+    }
+
+    public function unpublish(Request $request, Exam $exam): RedirectResponse
+    {
+        Gate::authorize('unpublish', $exam);
+        $tenant = app(TenantContext::class)->current();
+        abort_unless($tenant !== null, 403);
+        abort_unless((int) $exam->tenant_id === (int) $tenant->id, 404);
+        $validated = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:1000']]);
+
+        DB::transaction(function () use ($exam, $validated, $request): void {
+            $lockedExam = Exam::query()->whereKey($exam->id)->lockForUpdate()->firstOrFail();
+            $wasPublished = (bool) $lockedExam->is_published;
+            $lockedExam->update(['is_published' => false]);
+            ExamResultAudit::create([
+                'tenant_id' => $lockedExam->tenant_id,
+                'exam_id' => $lockedExam->id,
+                'student_id' => null,
+                'subject_id' => null,
+                'action' => 'unpublish',
+                'old_value' => ['is_published' => $wasPublished],
+                'new_value' => ['is_published' => false],
+                'reason' => $validated['reason'],
+                'user_id' => $request->user()?->id,
+            ]);
+        });
+
+        return back()->with('success', 'Examination results unpublished.');
     }
 
     public function reportCard(Exam $exam, Student $student): StreamedResponse

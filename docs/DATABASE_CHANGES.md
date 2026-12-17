@@ -12,6 +12,7 @@
 1. New academic pivots store `tenant_id` while their foreign keys independently reference classes, subjects, users and sessions. The database does not visibly prove that each referenced row has the same tenant.
 2. Application writes often filter allowed IDs by tenant, but imports, jobs or future code could bypass those checks. Use composite ownership constraints where supported and safe, plus service/request validation.
 3. Historical data and current migration ledger cannot be confirmed because configured `migrate:status` did not complete during baseline. Do not rename/reorder existing migration files.
+   The migration ledger is still unverified, so the 2027-prefixed migration files remain unchanged.
 4. Financial corrections are designed around reversal records; preserve posted payments and invoice history. Any accounting extension needs append-only posted entries and double-entry validation.
 5. `StudentFeeInvoice` derives paid balance from payment/reversal records; verify numeric precision, currency units and rounding policy before adding new financial calculations.
 
