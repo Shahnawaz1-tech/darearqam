@@ -147,6 +147,7 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::post('admin/exams', [ExamController::class, 'store'])->name('admin.exams.store');
         Route::post('admin/exams/{exam}/results', [ExamController::class, 'storeResult'])->name('admin.exams.results.store');
         Route::post('admin/exams/{exam}/publish', [ExamController::class, 'publish'])->name('admin.exams.publish');
+        Route::post('admin/exams/{exam}/unpublish', [ExamController::class, 'unpublish'])->name('admin.exams.unpublish');
         Route::get('admin/exams/{exam}/students/{student}/report-card', [ExamController::class, 'reportCard'])->name('admin.exams.report-card');
         Route::patch('admin/students/{student}/hifz/enrollment', [HifzController::class, 'updateEnrollment'])->name('admin.students.hifz.enrollment');
         Route::post('admin/students/{student}/hifz/logs', [HifzController::class, 'storeLog'])->name('admin.students.hifz.logs.store');

@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AcademicSession;
 use App\Models\Attendance;
 use App\Models\Branch;
 use App\Models\Madrasa;
@@ -134,6 +135,54 @@ test('attendance exports support an individual student and printable pdf report'
     ]))->assertOk()
         ->assertSee('Selected Report Student')
         ->assertSee('Save as PDF');
+});
+
+test('ID card listings include the student academic session and staff contact details', function () {
+    $admin = User::factory()->create();
+    $staff = User::factory()->create([
+        'name' => 'Card Staff Member',
+        'email' => 'card-staff@example.test',
+        'phone' => '555-0101',
+    ]);
+    $tenant = Tenant::create(['name' => 'ID Card Madrasa']);
+    $tenant->users()->attach($admin->id, ['role' => Tenant::ROLE_OWNER]);
+    $tenant->users()->attach($staff->id, ['role' => Tenant::ROLE_STAFF]);
+    initializeAttendanceTenant($tenant);
+
+    $session = AcademicSession::create([
+        'name' => '1448-1449 AH',
+        'code' => '1448-1449',
+        'is_active' => true,
+        'is_current' => true,
+    ]);
+    $class = createAttendanceClass('ID Card Hifz');
+    Student::create([
+        'class_id' => $class->id,
+        'academic_session_id' => $session->id,
+        'name' => 'Session Student',
+        'email' => 'session-student@example.test',
+        'admission_number' => 'ID-001',
+        'status' => 'active',
+    ]);
+
+    $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id]);
+    $this->get(route('admin.attendance.id-cards'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/attendance/id-cards')
+            ->where('people.data.0.name', 'Session Student')
+            ->where('people.data.0.email', 'session-student@example.test')
+            ->where('people.data.0.session_name', '1448-1449 AH')
+        );
+
+    $this->get(route('admin.attendance.id-cards', ['type' => 'staff']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/attendance/id-cards')
+            ->where('people.data.0.name', 'Card Staff Member')
+            ->where('people.data.0.email', 'card-staff@example.test')
+            ->where('people.data.0.phone', '555-0101')
+        );
 });
 
 test('attendance export IDs cannot widen a branch admin report', function () {

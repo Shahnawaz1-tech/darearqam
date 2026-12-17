@@ -25,6 +25,30 @@ This guide records verified requirements and rollout safeguards; it is not a com
 - Do not run destructive reset/refresh commands against an institution database.
 - Keep uploaded student/admission documents on private storage and verify authorized download paths.
 
+## Scheduler and queue
+
+Add Laravel's scheduler cron entry on the application host (replace the project path and PHP executable for that host):
+
+```cron
+* * * * * cd /path/to/darearqam && php artisan schedule:run >> /dev/null 2>&1
+```
+
+Run a supervised queue worker continuously:
+
+```sh
+php artisan queue:work --tries=3
+```
+
+Create a source release archive with Git so paths marked `export-ignore` are omitted:
+
+```sh
+git archive --format=zip --output=release.zip HEAD
+```
+
+The archive rules omit `.env`, `storage/*.key`, and `tmp/`. Review the archive contents before deployment and provide secrets through the host's environment or secret manager.
+
+The scheduled overdue-invoice marker, previous-month Hifz summary refresh, and retention pruning are queued and use overlap and single-server locks. Set `ATTENDANCE_ALERT_LOG_RETENTION_DAYS` to configure alert-log retention; it defaults to 180 days. Offline devices are pruned when their expiry time has passed. The queue connection and cache store must be shared by all application nodes for the locks and jobs to work reliably.
+
 ## Still to document before production approval
 
 MySQL-specific migration results, queue worker and scheduler supervision, Reverb health, email/SMS/WhatsApp provider setup and delivery reporting, backup retention/restore drill, log/failed-job alerting, HTTPS/session settings, incident response, and verified RTL/mobile acceptance are not established by this source audit.

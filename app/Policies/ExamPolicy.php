@@ -86,6 +86,16 @@ class ExamPolicy
             || ($user->isBranchAdmin() && $this->canAccessExam($user, $exam));
     }
 
+    public function unpublish(User $user, Exam $exam): bool
+    {
+        return $this->publish($user, $exam);
+    }
+
+    public function unlockResults(User $user, Exam $exam): bool
+    {
+        return $this->publish($user, $exam);
+    }
+
     /**
      * Determine if the user can enter exam results.
      */

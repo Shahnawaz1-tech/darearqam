@@ -7,6 +7,10 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RequireTenantRole;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\SetTenantContext;
+use App\Jobs\MarkOverdueFeeInvoices;
+use App\Jobs\PruneExpiredTenantData;
+use App\Jobs\RefreshHifzMonthlySummaries;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -22,6 +26,22 @@ return Application::configure(basePath: dirname(__DIR__))
         channels: __DIR__.'/../routes/channels.php',
         health: '/up',
     )
+    ->withSchedule(function (Schedule $schedule): void {
+        $schedule->job(new MarkOverdueFeeInvoices)
+            ->dailyAt('01:00')
+            ->withoutOverlapping()
+            ->onOneServer();
+
+        $schedule->job(new RefreshHifzMonthlySummaries(now()->subMonthNoOverflow()->format('Y-m')))
+            ->monthlyOn(1, '02:00')
+            ->withoutOverlapping()
+            ->onOneServer();
+
+        $schedule->job(new PruneExpiredTenantData)
+            ->dailyAt('03:00')
+            ->withoutOverlapping()
+            ->onOneServer();
+    })
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
