@@ -33,6 +33,7 @@ class DashboardController extends Controller
             Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN => 'admin.dashboard',
             Tenant::ROLE_ACCOUNTANT => 'admin.fees.index',
             Tenant::ROLE_MEMBER, Tenant::ROLE_STAFF => 'staff.dashboard',
+            Tenant::ROLE_COMPUTER_OPERATOR => 'operator.syllabus.index',
             Tenant::ROLE_STUDENT => 'student.dashboard',
             Tenant::ROLE_PARENT => 'parent.dashboard',
             default => abort(403),

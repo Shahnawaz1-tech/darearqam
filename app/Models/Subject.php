@@ -31,6 +31,7 @@ class Subject extends Model
     protected $fillable = [
         'class_id', 'name', 'code', 'description', 'category', 'weekly_periods',
         'teacher_id', 'is_active', 'total_marks', 'passing_marks',
+        'unit_type', 'total_units',
     ];
 
     protected $casts = [
@@ -38,6 +39,7 @@ class Subject extends Model
         'passing_marks' => 'integer',
         'weekly_periods' => 'integer',
         'is_active' => 'boolean',
+        'total_units' => 'integer',
     ];
 
     /** @return BelongsTo<MadrasaClass, $this> */
@@ -68,6 +70,12 @@ class Subject extends Model
     {
         return $this->belongsToMany(User::class, 'teacher_subject', 'subject_id', 'teacher_id')
             ->withTimestamps();
+    }
+
+    /** @return HasMany<SyllabusTarget, $this> */
+    public function syllabusTargets(): HasMany
+    {
+        return $this->hasMany(SyllabusTarget::class);
     }
 
     /** @return HasMany<Result, $this> */

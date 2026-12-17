@@ -164,6 +164,27 @@ const GROUPS: NavGroup[] = [
                 requires: ['staff.dashboard'],
             },
             {
+                key: 'syllabus-admin',
+                label: 'nav.syllabusCoverage',
+                href: '/admin/syllabus',
+                icon: ClipboardCheck,
+                requires: ['syllabus.admin'],
+            },
+            {
+                key: 'syllabus-teacher',
+                label: 'nav.mySyllabus',
+                href: '/teacher/syllabus',
+                icon: BookMarked,
+                requires: ['syllabus.teacher'],
+            },
+            {
+                key: 'syllabus-operator',
+                label: 'nav.syllabusEntry',
+                href: '/operator/syllabus',
+                icon: ClipboardCheck,
+                requires: ['syllabus.operator'],
+            },
+            {
                 key: 'teacher-timetable',
                 label: 'nav.timetable',
                 href: `${staffDashboardUrl}#timetable`,

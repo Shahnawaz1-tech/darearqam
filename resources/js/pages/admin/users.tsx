@@ -69,6 +69,7 @@ const roles: [string, string][] = [
     ['student', 'Student'],
     ['parent', 'Parent'],
     ['accountant', 'Accountant'],
+    ['computer_operator', 'Computer Operator'],
 ];
 
 /** Groups shown as tabs, with their display info */
@@ -120,6 +121,14 @@ const roleGroups: {
         color: 'text-amber-700 dark:text-amber-400',
         iconBg: 'bg-amber-100 dark:bg-amber-900/40',
     },
+    {
+        key: 'computer_operator',
+        label: 'Computer Operators',
+        roles: ['computer_operator'],
+        icon: UserCog,
+        color: 'text-cyan-700 dark:text-cyan-400',
+        iconBg: 'bg-cyan-100 dark:bg-cyan-900/40',
+    },
 ];
 
 const statusStyle: Record<string, string> = {
@@ -135,10 +144,14 @@ const roleStyle: Record<string, string> = {
     staff: 'bg-violet-100 text-violet-800 dark:bg-violet-900/40 dark:text-violet-300',
     member: 'bg-violet-100 text-violet-800 dark:bg-violet-900/40 dark:text-violet-300',
     parent: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300',
-    accountant: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
+    accountant:
+        'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
+    computer_operator:
+        'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/40 dark:text-cyan-300',
     admin: 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300',
     owner: 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300',
-    branch_admin: 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300',
+    branch_admin:
+        'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300',
 };
 
 const roleLabel: Record<string, string> = {
@@ -147,6 +160,7 @@ const roleLabel: Record<string, string> = {
     member: 'Staff',
     parent: 'Parent',
     accountant: 'Accountant',
+    computer_operator: 'Computer Operator',
     admin: 'Admin',
     owner: 'Owner',
     branch_admin: 'Branch Admin',
@@ -183,13 +197,12 @@ export default function UsersPage({
     const { t } = useTranslation();
 
     // Client-side group filter on current page data
-    const group = roleGroups.find((g) => g.key === activeGroup) ?? roleGroups[0];
+    const group =
+        roleGroups.find((g) => g.key === activeGroup) ?? roleGroups[0];
     const visibleUsers =
         group.roles.length === 0
             ? users.data
-            : users.data.filter((u) =>
-                  group.roles.includes(u.role ?? ''),
-              );
+            : users.data.filter((u) => group.roles.includes(u.role ?? ''));
 
     // Per-group counts from current page
     const groupCounts = Object.fromEntries(
@@ -197,7 +210,8 @@ export default function UsersPage({
             g.key,
             g.roles.length === 0
                 ? users.data.length
-                : users.data.filter((u) => g.roles.includes(u.role ?? '')).length,
+                : users.data.filter((u) => g.roles.includes(u.role ?? ''))
+                      .length,
         ]),
     );
 
@@ -236,7 +250,11 @@ export default function UsersPage({
                             ['Pending', counts.pending, 'text-warning-ink'],
                             ['Approved', counts.approved, 'text-success-ink'],
                             ['Rejected', counts.rejected, 'text-danger-ink'],
-                            ['Suspended', counts.suspended, 'text-foreground-tertiary'],
+                            [
+                                'Suspended',
+                                counts.suspended,
+                                'text-foreground-tertiary',
+                            ],
                         ] as const
                     ).map(([label, value, color]) => (
                         <div
@@ -264,7 +282,7 @@ export default function UsersPage({
                         defaultValue={filters.search}
                         placeholder="Search name or email…"
                         aria-label="Search name or email"
-                        className="h-9 min-w-48 flex-1 rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand/40"
+                        className="h-9 min-w-48 flex-1 rounded-lg border border-input bg-background px-3 text-sm focus:ring-2 focus:ring-brand/40 focus:outline-none"
                     />
                     <select
                         name="role"
@@ -350,8 +368,18 @@ export default function UsersPage({
 
                     {visibleUsers.length === 0 ? (
                         <div className="flex flex-col items-center gap-3 px-5 py-14 text-center">
-                            <span className={`flex size-14 items-center justify-center rounded-2xl ${group.iconBg}`}>
-                                {(() => { const Icon = group.icon; return <Icon className={`size-7 ${group.color}`} aria-hidden="true" />; })()}
+                            <span
+                                className={`flex size-14 items-center justify-center rounded-2xl ${group.iconBg}`}
+                            >
+                                {(() => {
+                                    const Icon = group.icon;
+                                    return (
+                                        <Icon
+                                            className={`size-7 ${group.color}`}
+                                            aria-hidden="true"
+                                        />
+                                    );
+                                })()}
                             </span>
                             <p className="font-semibold text-foreground">
                                 No {group.label.toLowerCase()} found
@@ -383,13 +411,17 @@ export default function UsersPage({
                                 <Link
                                     key={i}
                                     href={link.url ?? '#'}
-                                    aria-current={link.active ? 'page' : undefined}
+                                    aria-current={
+                                        link.active ? 'page' : undefined
+                                    }
                                     className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition ${
                                         link.active
                                             ? 'border-brand bg-brand text-white'
                                             : 'border-border bg-card text-muted-foreground hover:bg-muted'
                                     } ${!link.url ? 'pointer-events-none opacity-40' : ''}`}
-                                    dangerouslySetInnerHTML={{ __html: link.label }}
+                                    dangerouslySetInnerHTML={{
+                                        __html: link.label,
+                                    }}
                                 />
                             ))}
                         </nav>
@@ -403,12 +435,17 @@ export default function UsersPage({
                     <DialogHeader className="border-b border-border px-6 py-5 text-left">
                         <div className="flex items-center gap-3">
                             <span className="flex size-10 items-center justify-center rounded-xl bg-brand/10">
-                                <UserPlus className="size-5 text-brand-ink" aria-hidden="true" />
+                                <UserPlus
+                                    className="size-5 text-brand-ink"
+                                    aria-hidden="true"
+                                />
                             </span>
                             <div>
                                 <DialogTitle>Create a user account</DialogTitle>
                                 <DialogDescription className="mt-0.5">
-                                    Creates an approved account. The user changes their temporary password after first sign-in.
+                                    Creates an approved account. The user
+                                    changes their temporary password after first
+                                    sign-in.
                                 </DialogDescription>
                             </div>
                         </div>
@@ -422,9 +459,24 @@ export default function UsersPage({
                     >
                         {({ errors, processing }) => (
                             <>
-                                <Field name="name" label="Full name" error={errors.name} required />
-                                <Field name="email" label="Email" type="email" error={errors.email} required />
-                                <Field name="phone" label="Phone" error={errors.phone} />
+                                <Field
+                                    name="name"
+                                    label="Full name"
+                                    error={errors.name}
+                                    required
+                                />
+                                <Field
+                                    name="email"
+                                    label="Email"
+                                    type="email"
+                                    error={errors.email}
+                                    required
+                                />
+                                <Field
+                                    name="phone"
+                                    label="Phone"
+                                    error={errors.phone}
+                                />
                                 <label className="block text-sm font-medium text-foreground">
                                     Account role
                                     <select
@@ -442,13 +494,29 @@ export default function UsersPage({
                                             </option>
                                         ))}
                                     </select>
-                                    {errors.role && <ErrorText>{errors.role}</ErrorText>}
+                                    {errors.role && (
+                                        <ErrorText>{errors.role}</ErrorText>
+                                    )}
                                 </label>
-                                <Field name="password" label="Temporary password" type="password" error={errors.password} required />
-                                <Field name="password_confirmation" label="Confirm password" type="password" required />
+                                <Field
+                                    name="password"
+                                    label="Temporary password"
+                                    type="password"
+                                    error={errors.password}
+                                    required
+                                />
+                                <Field
+                                    name="password_confirmation"
+                                    label="Confirm password"
+                                    type="password"
+                                    required
+                                />
                                 <DialogFooter className="gap-2 border-t border-border pt-4 sm:col-span-2 sm:flex-row sm:justify-end">
                                     <DialogClose asChild>
-                                        <button type="button" className="h-11 rounded-xl border border-border px-5 text-sm font-semibold transition hover:bg-muted">
+                                        <button
+                                            type="button"
+                                            className="h-11 rounded-xl border border-border px-5 text-sm font-semibold transition hover:bg-muted"
+                                        >
                                             Cancel
                                         </button>
                                     </DialogClose>
@@ -456,7 +524,9 @@ export default function UsersPage({
                                         disabled={processing}
                                         className="h-11 rounded-xl bg-brand px-5 text-sm font-semibold text-white transition hover:bg-brand-hover disabled:opacity-60"
                                     >
-                                        {processing ? 'Creating…' : 'Create user'}
+                                        {processing
+                                            ? 'Creating…'
+                                            : 'Create user'}
                                     </button>
                                 </DialogFooter>
                             </>
@@ -481,8 +551,11 @@ function UserCard({
 }) {
     const [editOpen, setEditOpen] = useState(false);
     const status =
-        !user.is_active && user.status === 'approved' ? 'inactive' : user.status;
-    const roleBadgeClass = roleStyle[user.role ?? ''] ?? 'bg-muted text-muted-foreground';
+        !user.is_active && user.status === 'approved'
+            ? 'inactive'
+            : user.status;
+    const roleBadgeClass =
+        roleStyle[user.role ?? ''] ?? 'bg-muted text-muted-foreground';
 
     return (
         <div className="flex flex-wrap items-start gap-4 px-5 py-4 transition-colors hover:bg-muted/40 sm:flex-nowrap">
@@ -496,11 +569,13 @@ function UserCard({
             {/* Main info */}
             <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-foreground leading-tight">
+                    <span className="leading-tight font-semibold text-foreground">
                         {user.name}
                     </span>
                     {user.role && (
-                        <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${roleBadgeClass}`}>
+                        <span
+                            className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${roleBadgeClass}`}
+                        >
                             {roleLabel[user.role] ?? user.role}
                         </span>
                     )}
@@ -528,7 +603,10 @@ function UserCard({
                 <span
                     className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${statusStyle[status] ?? 'bg-muted text-muted-foreground'}`}
                 >
-                    <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
+                    <span
+                        className="size-1.5 rounded-full bg-current"
+                        aria-hidden="true"
+                    />
                     {status}
                 </span>
                 <span
@@ -573,13 +651,23 @@ function UserCard({
                 {/* Approve / Reject for pending */}
                 {user.status === 'pending' && (
                     <>
-                        <Form action={`/admin/user-approvals/${user.id}`} method="patch">
-                            <input type="hidden" name="action" value="approve" />
+                        <Form
+                            action={`/admin/user-approvals/${user.id}`}
+                            method="patch"
+                        >
+                            <input
+                                type="hidden"
+                                name="action"
+                                value="approve"
+                            />
                             <button
                                 aria-label={`Approve ${user.name}`}
                                 className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-success-soft px-3 text-xs font-semibold text-success-ink transition hover:bg-success-soft/80"
                             >
-                                <Check className="size-3.5" aria-hidden="true" />
+                                <Check
+                                    className="size-3.5"
+                                    aria-hidden="true"
+                                />
                                 Approve
                             </button>
                         </Form>
@@ -588,7 +676,10 @@ function UserCard({
                             href={`/admin/user-approvals/${user.id}`}
                             className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground"
                         >
-                            <UserRound className="size-3.5" aria-hidden="true" />
+                            <UserRound
+                                className="size-3.5"
+                                aria-hidden="true"
+                            />
                             View
                         </Link>
                     </>
@@ -611,7 +702,11 @@ function UserCard({
                         action={`/admin/users/${user.id}`}
                         method="delete"
                         onSubmit={(e) => {
-                            if (!window.confirm(`Remove ${user.name} from this school?`))
+                            if (
+                                !window.confirm(
+                                    `Remove ${user.name} from this school?`,
+                                )
+                            )
                                 e.preventDefault();
                         }}
                     >
@@ -647,9 +742,27 @@ function UserCard({
                     >
                         {({ errors, processing }) => (
                             <>
-                                <Field name="name" label="Full name" defaultValue={user.name} error={errors.name} required />
-                                <Field name="email" label="Email" type="email" defaultValue={user.email} error={errors.email} required />
-                                <Field name="phone" label="Phone" defaultValue={user.phone ?? ''} error={errors.phone} />
+                                <Field
+                                    name="name"
+                                    label="Full name"
+                                    defaultValue={user.name}
+                                    error={errors.name}
+                                    required
+                                />
+                                <Field
+                                    name="email"
+                                    label="Email"
+                                    type="email"
+                                    defaultValue={user.email}
+                                    error={errors.email}
+                                    required
+                                />
+                                <Field
+                                    name="phone"
+                                    label="Phone"
+                                    defaultValue={user.phone ?? ''}
+                                    error={errors.phone}
+                                />
                                 {!user.is_privileged && (
                                     <label className="block text-sm font-medium text-foreground">
                                         Role
@@ -659,17 +772,25 @@ function UserCard({
                                             className="mt-1.5 h-11 w-full rounded-lg border border-input bg-background px-3 text-sm"
                                         >
                                             {roles.map(([value, label]) => (
-                                                <option key={value} value={value}>
+                                                <option
+                                                    key={value}
+                                                    value={value}
+                                                >
                                                     {label}
                                                 </option>
                                             ))}
                                         </select>
-                                        {errors.role && <ErrorText>{errors.role}</ErrorText>}
+                                        {errors.role && (
+                                            <ErrorText>{errors.role}</ErrorText>
+                                        )}
                                     </label>
                                 )}
                                 <DialogFooter className="gap-2 border-t border-border pt-4 sm:col-span-2 sm:flex-row sm:justify-end">
                                     <DialogClose asChild>
-                                        <button type="button" className="h-10 rounded-xl border border-border px-5 text-sm font-semibold transition hover:bg-muted">
+                                        <button
+                                            type="button"
+                                            className="h-10 rounded-xl border border-border px-5 text-sm font-semibold transition hover:bg-muted"
+                                        >
                                             Cancel
                                         </button>
                                     </DialogClose>
@@ -677,7 +798,9 @@ function UserCard({
                                         disabled={processing}
                                         className="h-10 rounded-xl bg-brand px-5 text-sm font-semibold text-white transition hover:bg-brand-hover disabled:opacity-60"
                                     >
-                                        {processing ? 'Saving…' : 'Save changes'}
+                                        {processing
+                                            ? 'Saving…'
+                                            : 'Save changes'}
                                     </button>
                                 </DialogFooter>
                             </>
@@ -691,7 +814,13 @@ function UserCard({
 
 // ─── Reject Popover ───────────────────────────────────────────────────────────
 
-function RejectPopover({ userId, userName }: { userId: number; userName: string }) {
+function RejectPopover({
+    userId,
+    userName,
+}: {
+    userId: number;
+    userName: string;
+}) {
     const [open, setOpen] = useState(false);
     return (
         <div className="relative">
@@ -718,7 +847,11 @@ function RejectPopover({ userId, userName }: { userId: number; userName: string 
                     >
                         {({ processing }) => (
                             <>
-                                <input type="hidden" name="action" value="reject" />
+                                <input
+                                    type="hidden"
+                                    name="action"
+                                    value="reject"
+                                />
                                 <label className="grid gap-1 text-xs font-semibold text-foreground">
                                     Rejection reason
                                     <input
@@ -733,8 +866,13 @@ function RejectPopover({ userId, userName }: { userId: number; userName: string 
                                     disabled={processing}
                                     className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-danger-soft px-3 text-xs font-semibold text-danger-ink transition hover:bg-danger-soft/80 disabled:opacity-60"
                                 >
-                                    <X className="size-3.5" aria-hidden="true" />
-                                    {processing ? 'Rejecting…' : 'Confirm reject'}
+                                    <X
+                                        className="size-3.5"
+                                        aria-hidden="true"
+                                    />
+                                    {processing
+                                        ? 'Rejecting…'
+                                        : 'Confirm reject'}
                                 </button>
                             </>
                         )}
@@ -776,7 +914,7 @@ function Field({
                         ? 'new-password'
                         : undefined
                 }
-                className="mt-1.5 h-11 w-full rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand/40"
+                className="mt-1.5 h-11 w-full rounded-lg border border-input bg-background px-3 text-sm focus:ring-2 focus:ring-brand/40 focus:outline-none"
             />
             {error && <ErrorText>{error}</ErrorText>}
         </label>

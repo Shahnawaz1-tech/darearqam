@@ -18,7 +18,7 @@ use Inertia\Response;
 
 class UserManagementController
 {
-    private const EDITABLE_ROLES = [Tenant::ROLE_MEMBER, Tenant::ROLE_STAFF, Tenant::ROLE_STUDENT, Tenant::ROLE_PARENT, Tenant::ROLE_ACCOUNTANT];
+    private const EDITABLE_ROLES = [Tenant::ROLE_MEMBER, Tenant::ROLE_STAFF, Tenant::ROLE_STUDENT, Tenant::ROLE_PARENT, Tenant::ROLE_ACCOUNTANT, Tenant::ROLE_COMPUTER_OPERATOR];
 
     public function index(Request $request, TenantContext $context): Response
     {

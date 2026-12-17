@@ -57,6 +57,8 @@ class UpdateSubjectRequest extends FormRequest
             'is_active' => ['required', 'boolean'],
             'total_marks' => ['required', 'integer', 'min:1', 'max:9999'],
             'passing_marks' => ['required', 'integer', 'min:0', 'max:9999'],
+            'unit_type' => ['sometimes', Rule::in(['para', 'page', 'chapter', 'lesson', 'hadith', 'custom'])],
+            'total_units' => ['nullable', 'integer', 'min:1', 'max:1000000'],
         ];
     }
 
@@ -80,6 +82,17 @@ class UpdateSubjectRequest extends FormRequest
                         || $subject->passing_marks !== $this->integer('passing_marks')) {
                         $validator->errors()->add('total_marks', 'Mark limits cannot be changed after exam results are recorded.');
                     }
+                }
+                if ($subject instanceof Subject && $this->filled('total_units') && $subject->syllabusTargets()->exists()) {
+                    $maxTarget = $subject->syllabusTargets()->selectRaw('MAX(CAST(to_unit AS DECIMAL(12,2))) as max_unit')->value('max_unit');
+                    if ($maxTarget !== null && (float) $this->input('total_units') < (float) $maxTarget) {
+                        $validator->errors()->add('total_units', 'Total units cannot be below an existing syllabus target.');
+                    }
+                }
+                if ($subject instanceof Subject && $this->filled('unit_type')
+                    && $subject->unit_type !== $this->input('unit_type')
+                    && $subject->syllabusTargets()->exists()) {
+                    $validator->errors()->add('unit_type', 'Unit type cannot be changed while syllabus targets use this book.');
                 }
                 if (! $validator->errors()->hasAny(['class_id', 'teacher_id']) && $this->filled('teacher_id')) {
                     $classBranchId = MadrasaClass::query()

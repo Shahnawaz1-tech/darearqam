@@ -50,6 +50,8 @@ class Tenant extends Model
 
     public const ROLE_BRANCH_ADMIN = 'branch_admin';
 
+    public const ROLE_COMPUTER_OPERATOR = 'computer_operator';
+
     /**
      * @return BelongsToMany<User, $this, TenantMembership, 'pivot'>
      */

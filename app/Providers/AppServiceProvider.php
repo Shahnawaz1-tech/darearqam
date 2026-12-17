@@ -14,6 +14,7 @@ use App\Models\Notice;
 use App\Models\StaffAttendance;
 use App\Models\Student;
 use App\Models\Subject;
+use App\Models\SyllabusTarget;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Policies\AcademicSessionPolicy;
@@ -29,6 +30,7 @@ use App\Policies\StaffAttendancePolicy;
 use App\Policies\StaffPolicy;
 use App\Policies\StudentPolicy;
 use App\Policies\SubjectPolicy;
+use App\Policies\SyllabusPolicy;
 use App\Policies\TenantPolicy;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
@@ -96,6 +98,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Tenant::class, TenantPolicy::class);
         Gate::policy(Subject::class, SubjectPolicy::class);
         Gate::policy(AcademicSession::class, AcademicSessionPolicy::class);
+        Gate::policy(SyllabusTarget::class, SyllabusPolicy::class);
     }
 
     /**
