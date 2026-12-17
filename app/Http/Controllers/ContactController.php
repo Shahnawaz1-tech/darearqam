@@ -2,31 +2,41 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ContactInquiry;
+use App\Models\Tenant;
+use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Database\Eloquent\Collection;
 
 class ContactController extends Controller
 {
-    /**
-     * Handle a contact form submission from the welcome page.
-     *
-     * Currently logs the message and flashes a success indicator back to the
-     * page. Replace the logger call with Mail::to(...)->send(...) or any other
-     * notification once the mail driver is configured.
-     */
     public function __invoke(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'name'    => ['required', 'string', 'max:100'],
-            'phone'   => ['required', 'string', 'max:30'],
-            'topic'   => ['required', 'string', 'max:50'],
+            'name' => ['required', 'string', 'max:100'],
+            'phone' => ['required', 'string', 'max:30'],
+            'topic' => ['required', 'string', 'max:50'],
             'message' => ['required', 'string', 'max:2000'],
         ]);
 
-        // TODO: dispatch a notification or queued job here, e.g.:
-        // Mail::to(config('mail.from.address'))->send(new ContactMessage($validated));
-        // For now, log it so nothing is silently lost.
-        logger()->info('Welcome page contact form submission', $validated);
+        $tenantId = config('madrasa.public_tenant_id');
+        $tenant = is_numeric($tenantId) ? Tenant::query()->find((int) $tenantId) : null;
+
+        if (! $tenant instanceof Tenant) {
+            return back()->with('contact_error', 'The contact form is temporarily unavailable. Please contact the school directly.');
+        }
+
+        $context = app(TenantContext::class);
+        $previousTenant = $context->current();
+        $previousTenants = $context->tenants();
+        $context->initialize(new Collection([$tenant]), $tenant);
+
+        try {
+            ContactInquiry::create($validated);
+        } finally {
+            $context->initialize($previousTenants, $previousTenant);
+        }
 
         return back()->with('contact_success', true);
     }

@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\ContactInquiry;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class ContactInquiryController extends Controller
+{
+    public function index(): Response
+    {
+        $inquiries = ContactInquiry::query()
+            ->latest()
+            ->paginate(25)
+            ->through(fn (ContactInquiry $inquiry): array => [
+                'id' => $inquiry->id,
+                'name' => $inquiry->name,
+                'phone' => $inquiry->phone,
+                'topic' => $inquiry->topic,
+                'message' => $inquiry->message,
+                'status' => $inquiry->status,
+                'created_at' => $inquiry->created_at?->toIso8601String(),
+            ]);
+
+        return Inertia::render('admin/contact-inquiries', ['inquiries' => $inquiries]);
+    }
+
+    public function update(Request $request, ContactInquiry $inquiry): RedirectResponse
+    {
+        $validated = $request->validate([
+            'status' => ['required', 'in:new,in_progress,resolved'],
+        ]);
+
+        $inquiry->update([
+            'status' => $validated['status'],
+            'handled_by_id' => $validated['status'] === 'new' ? null : $request->user()->id,
+            'handled_at' => $validated['status'] === 'new' ? null : now(),
+        ]);
+
+        return back()->with('success', 'Contact inquiry updated.');
+    }
+}

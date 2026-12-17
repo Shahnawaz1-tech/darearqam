@@ -375,6 +375,13 @@ const GROUPS: NavGroup[] = [
                 requires: ['notices.manage'],
             },
             {
+                key: 'contact-inquiries',
+                label: 'nav.contactInquiries',
+                href: '/admin/contact-inquiries',
+                icon: MessageCircle,
+                requires: ['notices.manage'],
+            },
+            {
                 key: 'student-notices',
                 label: 'nav.notices',
                 href: studentNotices.url(),

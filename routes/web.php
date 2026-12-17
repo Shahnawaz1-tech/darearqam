@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\AttendanceAlertSettingsController;
 use App\Http\Controllers\Admin\AttendanceController;
 use App\Http\Controllers\Admin\BrandingController;
 use App\Http\Controllers\Admin\ClassController;
+use App\Http\Controllers\Admin\ContactInquiryController;
 use App\Http\Controllers\Admin\ClearApplicationCachesController;
 use App\Http\Controllers\Admin\DashboardStatsController;
 use App\Http\Controllers\Admin\ExamController;
@@ -202,6 +203,8 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
 
         // Notices
         Route::get('admin/notices', [NoticeController::class, 'index'])->name('admin.notices.index');
+        Route::get('admin/contact-inquiries', [ContactInquiryController::class, 'index'])->name('admin.contact-inquiries.index');
+        Route::patch('admin/contact-inquiries/{inquiry}', [ContactInquiryController::class, 'update'])->name('admin.contact-inquiries.update');
         Route::post('admin/notices', [NoticeController::class, 'store'])->name('admin.notices.store');
         Route::patch('admin/notices/{notice}', [NoticeController::class, 'update'])->name('admin.notices.update');
         Route::delete('admin/notices/{notice}', [NoticeController::class, 'destroy'])->name('admin.notices.destroy');
