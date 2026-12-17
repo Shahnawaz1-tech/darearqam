@@ -71,10 +71,29 @@ test('admin can generate and print a student certificate', function () {
         ->assertSee($certificate->certificate_number)
         ->assertSee('Print / Save PDF');
 
+    app(TenantContext::class)->initialize(new Collection, null);
+    $this->app['auth']->guard()->logout();
+
+    expect(parse_url(route('documents.verify-certificate', ['token' => $certificate->verification_token]), PHP_URL_PATH))
+        ->toBe('/documents/verify-certificate/'.$certificate->verification_token);
+
     $this->get(route('documents.verify-certificate', ['token' => $certificate->verification_token]))
         ->assertOk()
-        ->assertSee('Verified Certificate')
+        ->assertSee('Certificate verified')
         ->assertSee('Certificate Student');
+
+    $this->get(route('documents.verify-certificate.legacy', ['token' => $certificate->verification_token]))
+        ->assertOk()
+        ->assertSee($certificate->certificate_number);
+
+    expect(\Illuminate\Support\Facades\DB::table('certificate_verification_logs')
+        ->where('certificate_id', $certificate->id)
+        ->count())->toBe(2);
+
+    $this->get('/documents/verify-certificate/'.str_repeat('z', 64))
+        ->assertNotFound()
+        ->assertSee('Certificate could not be verified')
+        ->assertDontSee('Certificate Student');
 });
 
 test('documents index and certificate route isolate another tenant', function () {

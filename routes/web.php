@@ -69,9 +69,13 @@ Route::post('locale', [LocaleController::class, 'update'])
     ->name('locale.update');
 Route::get('offline-shell', fn () => response()->view('offline-shell')->header('Cache-Control', 'no-store'))
     ->name('offline.shell');
-Route::get('verify/certificate/{token}', [DocumentVerificationController::class, 'certificate'])
+Route::get('documents/verify-certificate/{token}', [DocumentVerificationController::class, 'certificate'])
     ->middleware('throttle:30,1')
     ->name('documents.verify-certificate');
+// Keep existing printed QR codes working after moving to the clearer document URL.
+Route::get('verify/certificate/{token}', [DocumentVerificationController::class, 'certificate'])
+    ->middleware('throttle:30,1')
+    ->name('documents.verify-certificate.legacy');
 Route::get('verify/id-card/{token}', [DocumentVerificationController::class, 'idCard'])
     ->middleware('throttle:30,1')
     ->name('documents.verify-id-card');

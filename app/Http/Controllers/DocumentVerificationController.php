@@ -4,29 +4,72 @@ namespace App\Http\Controllers;
 
 use App\Models\CertificateVerificationLog;
 use App\Models\AttendanceQrCredential;
+use App\Models\AcademicSession;
+use App\Models\MadrasaClass;
 use App\Models\Student;
 use App\Models\StudentCertificate;
+use App\Models\Scopes\TenantScope;
 use App\Models\Tenant;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
+use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\Response;
 
 class DocumentVerificationController extends Controller
 {
-    public function certificate(Request $request, string $token): View
+    public function certificate(Request $request, string $token): Response
     {
-        $certificate = StudentCertificate::with(['student.class', 'student.academicSession'])
-            ->where('verification_token', $token)
-            ->firstOrFail();
+        $certificate = strlen($token) === 64 && ctype_alnum($token)
+            ? StudentCertificate::withoutGlobalScope(TenantScope::class)->where('verification_token', $token)->first()
+            : null;
 
-        CertificateVerificationLog::create([
-            'tenant_id' => $certificate->tenant_id,
-            'certificate_id' => $certificate->id,
-            'ip_hash' => hash('sha256', $request->ip()),
-            'user_agent_hash' => hash('sha256', (string) $request->userAgent()),
-        ]);
+        if (! $certificate instanceof StudentCertificate) {
+            return response()->view('documents.verify-certificate', [
+                'status' => 'invalid', 'certificate' => null, 'student' => null,
+                'tenant' => null, 'className' => null, 'sessionName' => null,
+            ], 404);
+        }
 
-        return view('documents.verify-certificate', [
+        $tenant = Tenant::query()->find($certificate->tenant_id);
+        $student = Student::withoutGlobalScope(TenantScope::class)
+            ->where('tenant_id', $certificate->tenant_id)
+            ->whereKey($certificate->student_id)
+            ->first();
+
+        if ($tenant === null || $student === null) {
+            return response()->view('documents.verify-certificate', [
+                'status' => 'invalid', 'certificate' => null, 'student' => null,
+                'tenant' => null, 'className' => null, 'sessionName' => null,
+            ], 404);
+        }
+
+        $className = $student->class_id
+            ? MadrasaClass::withoutGlobalScope(TenantScope::class)->where('tenant_id', $tenant->id)->whereKey($student->class_id)->value('name')
+            : null;
+        $sessionName = $student->academic_session_id
+            ? AcademicSession::withoutGlobalScope(TenantScope::class)->where('tenant_id', $tenant->id)->whereKey($student->academic_session_id)->value('name')
+            : ($student->academic_year ?: $student->session);
+
+        try {
+            DB::table((new CertificateVerificationLog)->getTable())->insert([
+                'tenant_id' => $tenant->id,
+                'certificate_id' => $certificate->id,
+                'ip_hash' => hash('sha256', (string) $request->ip()),
+                'user_agent_hash' => hash('sha256', (string) $request->userAgent()),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        } catch (QueryException $exception) {
+            report($exception);
+        }
+
+        return response()->view('documents.verify-certificate', [
+            'status' => 'valid',
             'certificate' => $certificate,
+            'student' => $student,
+            'tenant' => $tenant,
+            'className' => $className,
+            'sessionName' => $sessionName,
         ]);
     }
 
