@@ -55,6 +55,7 @@ class HandleInertiaRequests extends Middleware
                 'can' => app(NavigationPermissions::class)->for($request->user()),
             ],
             'flash' => [
+                'success' => $request->session()->get('success'),
                 'contact_success' => $request->session()->get('contact_success'),
                 'contact_error' => $request->session()->get('contact_error'),
                 'result_data' => $request->session()->get('result_data'),

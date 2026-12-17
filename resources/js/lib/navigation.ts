@@ -129,13 +129,6 @@ const GROUPS: NavGroup[] = [
                 icon: GraduationCap,
                 requires: ['students.view'],
             },
-            {
-                key: 'admin-student-id-cards',
-                label: 'nav.studentIdCards',
-                href: adminIdCards.url(),
-                icon: IdCard,
-                requires: ['attendance.view'],
-            },
         ],
     },
     {
@@ -321,9 +314,9 @@ const GROUPS: NavGroup[] = [
             {
                 key: 'id-cards',
                 label: 'nav.documents.idCards',
-                href: '/admin/documents/id-cards',
+                href: adminIdCards.url(),
                 icon: IdCard,
-                requires: ['admin.dashboard'],
+                requires: ['attendance.view'],
             },
             {
                 key: 'result-cards',
