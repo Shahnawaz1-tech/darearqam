@@ -27,6 +27,9 @@ export type Permission =
     | 'staff.dashboard'
     | 'student.portal'
     | 'parent.dashboard'
+    | 'syllabus.admin'
+    | 'syllabus.teacher'
+    | 'syllabus.operator'
     | 'offline.prepare';
 
 export type Auth = {

@@ -49,6 +49,8 @@ class StoreSubjectRequest extends FormRequest
             'is_active' => ['required', 'boolean'],
             'total_marks' => ['required', 'integer', 'min:1', 'max:9999'],
             'passing_marks' => ['required', 'integer', 'min:0', 'max:9999'],
+            'unit_type' => ['sometimes', Rule::in(['para', 'page', 'chapter', 'lesson', 'hadith', 'custom'])],
+            'total_units' => ['nullable', 'integer', 'min:1', 'max:1000000'],
         ];
     }
 

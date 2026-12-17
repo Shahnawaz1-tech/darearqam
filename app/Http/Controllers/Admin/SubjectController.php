@@ -93,6 +93,8 @@ class SubjectController extends Controller
                     'is_active' => $subject->is_active,
                     'total_marks' => $subject->total_marks,
                     'passing_marks' => $subject->passing_marks,
+                    'unit_type' => $subject->unit_type,
+                    'total_units' => $subject->total_units,
                     'created_at' => $subject->created_at?->toDateString(),
                 ];
             });

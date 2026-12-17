@@ -18,6 +18,7 @@ use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\Admin\ReportsController;
 use App\Http\Controllers\Admin\StaffAttendanceController;
 use App\Http\Controllers\Admin\StaffController;
+use App\Http\Controllers\Admin\SyllabusController;
 use App\Http\Controllers\Admin\StudentController;
 use App\Http\Controllers\Admin\StudentEnrollmentController;
 use App\Http\Controllers\Admin\StudentProfileController;
@@ -41,6 +42,7 @@ use App\Http\Controllers\Student\DashboardController as StudentDashboardControll
 use App\Http\Controllers\Student\PrivateStudentFileController;
 use App\Http\Controllers\Student\StudentActionController;
 use App\Http\Controllers\Student\StudentDocumentController;
+use App\Http\Controllers\SyllabusCoverageController;
 use App\Http\Controllers\Teacher\ActionController as TeacherActionController;
 use App\Http\Controllers\Teacher\DashboardController as TeacherDashboardController;
 use App\Http\Controllers\Teacher\HifzController as TeacherHifzController;
@@ -188,6 +190,18 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::get('admin/academic-sessions/{session}/classes', [ClassController::class, 'bySession'])->name('admin.academic-sessions.classes');
         Route::get('admin/classes/{class}/subjects', [ClassController::class, 'subjects'])->name('admin.classes.subjects');
 
+        Route::get('admin/syllabus', [SyllabusController::class, 'index'])->name('admin.syllabus.index');
+        Route::patch('admin/syllabus/terms/{year}/{term}/lock', [SyllabusController::class, 'lockTerm'])->name('admin.syllabus.terms.lock');
+        Route::patch('admin/syllabus/terms/{year}/{term}/unlock', [SyllabusController::class, 'unlockTerm'])->name('admin.syllabus.terms.unlock');
+        Route::post('admin/syllabus/targets', [SyllabusController::class, 'store'])->name('admin.syllabus.targets.store');
+        Route::patch('admin/syllabus/targets/{target}', [SyllabusController::class, 'update'])->name('admin.syllabus.targets.update');
+        Route::delete('admin/syllabus/targets/{target}', [SyllabusController::class, 'destroy'])->name('admin.syllabus.targets.destroy');
+        Route::patch('admin/syllabus/targets/{target}/lock', [SyllabusController::class, 'lock'])->name('admin.syllabus.targets.lock');
+        Route::patch('admin/syllabus/targets/{target}/unlock', [SyllabusController::class, 'unlock'])->name('admin.syllabus.targets.unlock');
+        Route::post('admin/syllabus/targets/{target}/remind', [SyllabusCoverageController::class, 'reminder'])->name('admin.syllabus.targets.remind');
+        Route::post('admin/syllabus/copy', [SyllabusController::class, 'copy'])->name('admin.syllabus.copy');
+        Route::get('admin/syllabus/export', [SyllabusController::class, 'export'])->name('admin.syllabus.export');
+
         // Attendance
         Route::get('admin/attendance', [AttendanceController::class, 'index'])->name('admin.attendance.index');
         Route::post('admin/attendance', [AttendanceController::class, 'store'])->name('admin.attendance.store');
@@ -250,6 +264,8 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
     Route::middleware(RequireTenantRole::class.':staff,member')->group(function (): void {
         Route::get('teacher/hifz', [TeacherHifzController::class, 'index'])->name('teacher.hifz.index');
         Route::get('teacher/subjects', [TeacherSubjectController::class, 'index'])->name('teacher.subjects.index');
+        Route::get('teacher/syllabus', [SyllabusCoverageController::class, 'teacher'])->middleware(RequireTenantRole::class.':staff')->name('teacher.syllabus.index');
+        Route::post('teacher/syllabus/targets/{target}/coverage', [SyllabusCoverageController::class, 'storeOwn'])->middleware(RequireTenantRole::class.':staff')->name('teacher.syllabus.coverage.store');
         Route::get('teacher/subjects/{subject}/students', [TeacherSubjectController::class, 'students'])->name('teacher.subjects.students');
         Route::patch('teacher/subjects/{subject}', [TeacherSubjectController::class, 'update'])->name('teacher.subjects.update');
         Route::get('teacher/homework-submissions/{submission}/download', [PrivateStudentFileController::class, 'teacherSubmission'])
@@ -264,6 +280,10 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::post('teacher/class-diary', [TeacherActionController::class, 'classDiary'])->name('teacher.class-diary.store');
         Route::get('teacher/export/attendance', [TeacherActionController::class, 'exportAttendance'])->name('teacher.export.attendance');
         Route::get('teacher/export/marks', [TeacherActionController::class, 'exportMarks'])->name('teacher.export.marks');
+    });
+    Route::middleware(RequireTenantRole::class.':computer_operator')->group(function (): void {
+        Route::get('operator/syllabus', [SyllabusCoverageController::class, 'operator'])->name('operator.syllabus.index');
+        Route::post('operator/syllabus/targets/{target}/teachers/{teacher}/coverage', [SyllabusCoverageController::class, 'storeForTeacher'])->name('operator.syllabus.coverage.store');
     });
     Route::get('student/dashboard', StudentDashboardController::class)
         ->middleware(RequireTenantRole::class.':student')

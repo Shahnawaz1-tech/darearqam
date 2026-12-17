@@ -38,6 +38,8 @@ type Subject = {
     is_active: boolean;
     total_marks: number;
     passing_marks: number;
+    unit_type: string;
+    total_units: number | null;
     created_at: string | null;
 };
 
@@ -77,6 +79,8 @@ type SubjectForm = {
     is_active: boolean;
     total_marks: string;
     passing_marks: string;
+    unit_type: string;
+    total_units: string;
 };
 
 type SubjectErrors = Partial<Record<keyof SubjectForm, string>>;
@@ -92,6 +96,8 @@ const emptyForm = (): SubjectForm => ({
     is_active: true,
     total_marks: '100',
     passing_marks: '40',
+    unit_type: 'custom',
+    total_units: '',
 });
 
 const fieldClass =
@@ -154,6 +160,8 @@ export default function SubjectsPage({
             is_active: subject.is_active,
             total_marks: String(subject.total_marks),
             passing_marks: String(subject.passing_marks),
+            unit_type: subject.unit_type,
+            total_units: subject.total_units?.toString() ?? '',
         });
         setErrors({});
         setDialogOpen(true);
@@ -321,9 +329,13 @@ export default function SubjectsPage({
                                                     {subject.name}
                                                 </p>
                                                 <p className="mt-0.5 text-xs text-muted-foreground">
-                                                    {[subject.code, subject.category]
+                                                    {[
+                                                        subject.code,
+                                                        subject.category,
+                                                    ]
                                                         .filter(Boolean)
-                                                        .join(' · ') || 'No code or category'}
+                                                        .join(' · ') ||
+                                                        'No code or category'}
                                                 </p>
                                             </td>
                                             <td className="px-3 py-3">
@@ -360,7 +372,8 @@ export default function SubjectsPage({
                                                 {subject.passing_marks} pass
                                                 {subject.weekly_periods && (
                                                     <span className="mt-1 block">
-                                                        {subject.weekly_periods} periods / week
+                                                        {subject.weekly_periods}{' '}
+                                                        periods / week
                                                     </span>
                                                 )}
                                             </td>
@@ -516,7 +529,10 @@ export default function SubjectsPage({
                                 max={60}
                                 value={form.weekly_periods}
                                 onChange={(event) =>
-                                    setField('weekly_periods', event.target.value)
+                                    setField(
+                                        'weekly_periods',
+                                        event.target.value,
+                                    )
                                 }
                                 placeholder="Optional"
                             />
@@ -561,6 +577,40 @@ export default function SubjectsPage({
                                 ))}
                             </select>
                             <InputError message={errors.teacher_id} />
+                        </label>
+                        <label className="grid gap-1.5 text-sm font-medium">
+                            Syllabus unit type
+                            <select
+                                className={fieldClass}
+                                value={form.unit_type}
+                                onChange={(event) =>
+                                    setField('unit_type', event.target.value)
+                                }
+                            >
+                                <option value="para">Para / Juz</option>
+                                <option value="page">Page</option>
+                                <option value="chapter">Chapter / Bab</option>
+                                <option value="lesson">Lesson / Sabaq</option>
+                                <option value="hadith">Hadith number</option>
+                                <option value="custom">Custom text</option>
+                            </select>
+                            <InputError message={errors.unit_type} />
+                        </label>
+                        <label className="grid gap-1.5 text-sm font-medium">
+                            Total units{' '}
+                            <span className="font-normal text-muted-foreground">
+                                (optional)
+                            </span>
+                            <Input
+                                type="number"
+                                min={1}
+                                value={form.total_units}
+                                onChange={(event) =>
+                                    setField('total_units', event.target.value)
+                                }
+                                placeholder="e.g. 30 paras or 604 pages"
+                            />
+                            <InputError message={errors.total_units} />
                         </label>
                         <label className="grid gap-1.5 text-sm font-medium">
                             Total marks

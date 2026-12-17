@@ -74,6 +74,7 @@ class TenantController extends Controller
                 Tenant::ROLE_STAFF,
                 Tenant::ROLE_STUDENT,
                 Tenant::ROLE_PARENT,
+                Tenant::ROLE_COMPUTER_OPERATOR,
             ])],
         ]);
 
@@ -102,6 +103,7 @@ class TenantController extends Controller
                 Tenant::ROLE_STAFF,
                 Tenant::ROLE_STUDENT,
                 Tenant::ROLE_PARENT,
+                Tenant::ROLE_COMPUTER_OPERATOR,
             ])],
         ]);
 

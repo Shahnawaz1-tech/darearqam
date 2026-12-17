@@ -36,6 +36,13 @@ Set `MADRASA_PUBLIC_TENANT_ID` to the tenant whose content appears on the public
 website. Contact form submissions are stored in that tenant's **Contact inquiries**
 admin inbox, available to tenant owners, admins, and branch admins.
 
+Books are configured under **Academic Management → Subjects** using the syllabus unit
+type and optional total units. To load optional Urdu syllabus examples into the demo
+madrasa in a non-production environment, run `php artisan db:seed
+--class=SyllabusDemoSeeder` after running `MadrasaDemoSeeder`. Syllabus coverage exports
+as CSV (Excel-compatible); the admin view can also
+be printed or saved as PDF from the browser.
+
 Do not copy `public/hot` or `node_modules` between laptops. The built frontend lives in
 `public/build`, which is generated with `npm run build`.
 
