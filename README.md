@@ -32,6 +32,10 @@ bootstrap the first administrator, set `BOOTSTRAP_ADMIN_EMAIL` and a unique
 `BOOTSTRAP_ADMIN_PASSWORD` (at least 14 characters) in the environment before running
 `php artisan db:seed`. The bootstrap seeder never changes an existing account.
 
+Set `MADRASA_PUBLIC_TENANT_ID` to the tenant whose content appears on the public
+website. Contact form submissions are stored in that tenant's **Contact inquiries**
+admin inbox, available to tenant owners, admins, and branch admins.
+
 Do not copy `public/hot` or `node_modules` between laptops. The built frontend lives in
 `public/build`, which is generated with `npm run build`.
 

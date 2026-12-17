@@ -23,6 +23,9 @@ class SetTenantContext
         $user = $request->user();
 
         if (! $user instanceof User) {
+            // Clear a prior request's tenant when running in a long-lived worker.
+            $this->tenantContext->initialize(new \Illuminate\Database\Eloquent\Collection, null);
+
             return $next($request);
         }
 
