@@ -56,7 +56,7 @@ export default function MobileAppLayout({ children }: { children: ReactNode }) {
 
     return (
         <MobileLayoutContext.Provider value={context}>
-            <div className="min-h-svh bg-butter-cream-100 text-foreground">
+            <div className="min-h-svh bg-page text-foreground">
                 {customHeaders === 0 && (
                     <MobileHeader onMenu={() => setDrawerOpen(true)} />
                 )}

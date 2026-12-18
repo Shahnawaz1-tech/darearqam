@@ -15,8 +15,8 @@ export function MobileStatCard({ icon: Icon, value, label, tone = 'plum', classN
             className={cn(
                 'flex flex-col items-center gap-1 rounded-2xl p-4 text-center shadow-sm',
                 tone === 'plum'
-                    ? 'bg-plum-100 text-plum'
-                    : 'bg-spring-green-100 text-spring-green-600',
+                    ? 'bg-iris-soft text-iris-ink'
+                    : 'bg-success-soft text-success-ink',
                 className,
             )}
         >

@@ -9,6 +9,7 @@ import {
     ClipboardCheck,
     CloudDownload,
     FileText,
+    FlaskConical,
     ReceiptText,
     GraduationCap,
     IdCard,
@@ -32,6 +33,7 @@ import { index as adminFees } from '@/routes/admin/fees';
 import { index as adminHifz } from '@/routes/admin/hifz';
 import { index as adminNotices } from '@/routes/admin/notices';
 import { edit as adminSettings } from '@/routes/admin/settings';
+import demoData from '@/routes/admin/settings/demo-data';
 import { index as adminStaff } from '@/routes/admin/staff';
 import { index as adminStudents } from '@/routes/admin/students';
 import { index as adminUsers } from '@/routes/admin/users';
@@ -456,6 +458,13 @@ const GROUPS: NavGroup[] = [
                 label: 'nav.attendanceAlerts',
                 href: '/admin/settings/attendance-alerts',
                 icon: Bell,
+                requires: ['branding.update'],
+            },
+            {
+                key: 'demo-data',
+                label: 'nav.demoData',
+                href: demoData.index.url(),
+                icon: FlaskConical,
                 requires: ['branding.update'],
             },
         ],

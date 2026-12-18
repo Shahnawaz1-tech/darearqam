@@ -212,10 +212,10 @@ export function MobileAdminDashboard({
                             <Link
                                 key={key}
                                 href={href}
-                                className="flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-xl bg-plum-50 px-1 py-2 text-center text-[11px] leading-tight font-medium text-foreground shadow-sm ring-1 ring-plum-100 active:bg-plum-100"
+                                className="flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-1 py-2 text-center text-[11px] leading-tight font-medium text-foreground shadow-sm active:bg-subtle"
                             >
                                 <Icon
-                                    className="size-6 text-plum"
+                                    className="size-6 text-brand-ink"
                                     aria-hidden
                                 />
                                 {t(label)}

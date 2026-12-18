@@ -10,18 +10,20 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('academic_sessions', function (Blueprint $table): void {
-            $table->id();
-            $table->foreignId('tenant_id')->constrained()->cascadeOnDelete();
-            $table->string('name', 30);
-            $table->string('code', 30);
-            $table->date('starts_at')->nullable();
-            $table->date('ends_at')->nullable();
-            $table->boolean('is_active')->default(true);
-            $table->boolean('is_current')->default(false);
-            $table->timestamps();
-            $table->unique(['tenant_id', 'code']);
-        });
+        if (! Schema::hasTable('academic_sessions')) {
+            Schema::create('academic_sessions', function (Blueprint $table): void {
+                $table->id();
+                $table->foreignId('tenant_id')->constrained()->cascadeOnDelete();
+                $table->string('name', 30);
+                $table->string('code', 30);
+                $table->date('starts_at')->nullable();
+                $table->date('ends_at')->nullable();
+                $table->boolean('is_active')->default(true);
+                $table->boolean('is_current')->default(false);
+                $table->timestamps();
+                $table->unique(['tenant_id', 'code']);
+            });
+        }
 
         Schema::create('class_academic_session', function (Blueprint $table): void {
             $table->id();
@@ -153,6 +155,5 @@ return new class extends Migration
         Schema::dropIfExists('teacher_subject');
         Schema::dropIfExists('class_subject');
         Schema::dropIfExists('class_academic_session');
-        Schema::dropIfExists('academic_sessions');
     }
 };

@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\ClassController;
 use App\Http\Controllers\Admin\ContactInquiryController;
 use App\Http\Controllers\Admin\ClearApplicationCachesController;
 use App\Http\Controllers\Admin\DashboardStatsController;
+use App\Http\Controllers\Admin\DemoDataController;
 use App\Http\Controllers\Admin\ExamController;
 use App\Http\Controllers\Admin\FeeController;
 use App\Http\Controllers\Admin\GlobalSearchController;
@@ -126,6 +127,17 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
             ->name('admin.settings.attendance-alerts.edit');
         Route::patch('admin/settings/attendance-alerts', [AttendanceAlertSettingsController::class, 'update'])
             ->name('admin.settings.attendance-alerts.update');
+
+        // Demo data management (owner-only enforced inside controller)
+        Route::get('admin/settings/demo-data', [DemoDataController::class, 'index'])
+            ->name('admin.settings.demo-data.index');
+        Route::get('admin/settings/demo-data/status', [DemoDataController::class, 'status'])
+            ->name('admin.settings.demo-data.status');
+        Route::post('admin/settings/demo-data/generate', [DemoDataController::class, 'generate'])
+            ->middleware('throttle:3,1')
+            ->name('admin.settings.demo-data.generate');
+        Route::delete('admin/settings/demo-data', [DemoDataController::class, 'destroy'])
+            ->name('admin.settings.demo-data.destroy');
         Route::get('admin/attendance/id-cards', [AttendanceQrController::class, 'index'])->name('admin.attendance.id-cards');
         Route::post('admin/attendance/id-cards/{type}/{subjectId}/reissue', [AttendanceQrController::class, 'reissue'])
             ->middleware('throttle:10,1')->name('admin.attendance.id-cards.reissue');

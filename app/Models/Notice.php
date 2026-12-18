@@ -17,7 +17,7 @@ class Notice extends Model
 
     use BelongsToTenant;
 
-    protected $fillable = ['title', 'body', 'type', 'is_published', 'published_at', 'created_by'];
+    protected $fillable = ['title', 'body', 'type', 'is_published', 'published_at', 'created_by', 'is_demo'];
 
     protected $casts = [
         'is_published' => 'boolean',

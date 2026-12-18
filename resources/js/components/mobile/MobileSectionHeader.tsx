@@ -17,7 +17,7 @@ export function MobileSectionHeader({
             {href && (
                 <Link
                     href={href}
-                    className="flex items-center gap-1 text-xs font-semibold text-plum"
+                    className="flex items-center gap-1 text-xs font-semibold text-brand-ink"
                 >
                     {t('mobile.viewAll')}
                     <ArrowRight className="size-3.5 rtl:rotate-180" aria-hidden />
