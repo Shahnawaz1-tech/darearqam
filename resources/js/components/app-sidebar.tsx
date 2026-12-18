@@ -45,7 +45,11 @@ export function AppSidebar() {
 
     useEffect(() => {
         if (activeGroup) {
-            setOpenGroups((current) => ({ ...current, [activeGroup]: true }));
+            setOpenGroups(
+                Object.fromEntries(
+                    groups.map((g) => [g.key, g.key === activeGroup]),
+                ),
+            );
         }
     }, [activeGroup]);
 
@@ -154,10 +158,14 @@ export function AppSidebar() {
                                 <Collapsible
                                     open={open}
                                     onOpenChange={(nextOpen) =>
-                                        setOpenGroups((current) => ({
-                                            ...current,
-                                            [group.key]: nextOpen,
-                                        }))
+                                        setOpenGroups((current) =>
+                                            Object.fromEntries(
+                                                groups.map((g) => [
+                                                    g.key,
+                                                    g.key === group.key ? nextOpen : false,
+                                                ]),
+                                            ),
+                                        )
                                     }
                                 >
                                     <CollapsibleTrigger asChild>
