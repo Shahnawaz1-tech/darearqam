@@ -21,6 +21,7 @@ class Fee extends Model
         'paid_date',
         'month',
         'note',
+        'is_demo',
     ];
 
     protected $casts = [

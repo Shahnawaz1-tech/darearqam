@@ -31,7 +31,7 @@ class Subject extends Model
     protected $fillable = [
         'class_id', 'name', 'code', 'description', 'category', 'weekly_periods',
         'teacher_id', 'is_active', 'total_marks', 'passing_marks',
-        'unit_type', 'total_units',
+        'unit_type', 'total_units', 'is_demo',
     ];
 
     protected $casts = [

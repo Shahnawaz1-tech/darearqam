@@ -20,7 +20,7 @@ class Exam extends Model
 
     protected $fillable = [
         'class_id', 'title', 'type', 'exam_date', 'session', 'academic_year',
-        'starts_at', 'ends_at', 'hall', 'is_published', 'published_at',
+        'starts_at', 'ends_at', 'hall', 'is_published', 'published_at', 'is_demo',
     ];
 
     protected $casts = [

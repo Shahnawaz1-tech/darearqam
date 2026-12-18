@@ -13,6 +13,7 @@ use App\Models\MadrasaClass;
 use App\Models\Notice;
 use App\Models\StaffAttendance;
 use App\Models\Student;
+use App\Services\DemoDataService;
 use App\Models\StudentFeePayment;
 use App\Models\StudentHifzEnrollment;
 use App\Models\StudentSection;
@@ -30,6 +31,8 @@ use Inertia\Response;
 
 class DashboardStatsController extends Controller
 {
+    public function __construct(private readonly DemoDataService $demoDataService) {}
+
     public function __invoke(Request $request, TenantContext $tenantContext): Response
     {
         $tenant = $tenantContext->current();
@@ -381,6 +384,7 @@ class DashboardStatsController extends Controller
             'students' => $studentsList,
             'activities' => $activities,
             'attendanceTrend' => $trend,
+            'hasDemo' => $this->demoDataService->status()['has_demo'] === 1,
             'filters' => [
                 'academic_session_id' => $sessionId === null ? '' : (string) $sessionId,
                 'branch_id' => $filters['branch_id'] ?? '',

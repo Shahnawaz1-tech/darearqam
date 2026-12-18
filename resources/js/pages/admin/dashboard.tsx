@@ -79,6 +79,7 @@ interface Stats {
 interface Props extends Record<string, unknown> {
     tenantName: string;
     userName: string;
+    hasDemo: boolean;
     stats: Stats;
     students: StudentRow[];
     activities: ActivityItem[];
@@ -153,6 +154,7 @@ function StatusBadge({ status }: { status: string }) {
 function AdminDashboardDesktop({
     tenantName,
     userName,
+    hasDemo,
     stats,
     students = [],
     activities = [],
@@ -376,6 +378,22 @@ function AdminDashboardDesktop({
                         )}
                     </div>
                 </section>
+
+                {/* Demo data banner */}
+                {hasDemo && (
+                    <div
+                        role="alert"
+                        className="flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300"
+                    >
+                        <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                        <p className="leading-6">
+                            <strong>DEMO DATA ACTIVE</strong> — These records are sample data.{' '}
+                            <Link href="/admin/settings/demo-data" className="underline underline-offset-2 hover:no-underline">
+                                Remove from Settings → Demo Data Management
+                            </Link>.
+                        </p>
+                    </div>
+                )}
 
                 {/* ════════════════════════════════════════════════════
                     KPI CARDS — every figure comes from DashboardStatsController

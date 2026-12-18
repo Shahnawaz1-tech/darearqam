@@ -21,6 +21,7 @@ class Attendance extends Model
         'note',
         'marked_by',
         'marked_at',
+        'is_demo',
     ];
 
     protected $casts = [

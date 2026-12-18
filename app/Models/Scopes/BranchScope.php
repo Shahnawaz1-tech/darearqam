@@ -3,7 +3,6 @@
 namespace App\Models\Scopes;
 
 use App\Support\StudentAccess;
-use App\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Scope;
@@ -36,12 +35,10 @@ class BranchScope implements Scope
             return;
         }
 
-        // If the model has a branch_id column, filter by it
+        // Unassigned records are not visible to a branch user. A missing
+        // branch assignment must never widen branch access.
         if (Schema::hasColumn($model->getTable(), 'branch_id')) {
-            $builder->where(function ($query) use ($model, $branchId) {
-                $query->where($model->getTable() . '.branch_id', $branchId)
-                      ->orWhereNull($model->getTable() . '.branch_id');
-            });
+            $builder->where($model->qualifyColumn('branch_id'), $branchId);
         }
     }
 }

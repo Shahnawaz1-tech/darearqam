@@ -28,6 +28,7 @@ class Student extends Model
     use BelongsToTenant, SoftDeletes;
 
     protected $fillable = [
+        'is_demo',
         'class_id', 'user_id', 'name', 'father_name', 'roll_number',
         'registration_number', 'date_of_birth', 'gender', 'phone',
         'address', 'photo', 'b_form', 'status', 'admission_date', 'session',

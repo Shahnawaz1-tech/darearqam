@@ -43,7 +43,7 @@ export function MobileBottomNavigation({ onMore }: { onMore: () => void }) {
     const itemClass = (active: boolean) =>
         cn(
             'flex min-h-14 w-full flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[10px] leading-tight font-semibold',
-            active ? 'text-plum' : 'text-foreground-tertiary',
+            active ? 'text-brand-ink' : 'text-foreground-tertiary',
         );
 
     return (

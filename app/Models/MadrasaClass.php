@@ -27,7 +27,7 @@ class MadrasaClass extends Model
 
     protected $fillable = [
         'name', 'code', 'description', 'capacity', 'type', 'session',
-        'academic_session_id', 'branch_id', 'department_id', 'is_active',
+        'academic_session_id', 'branch_id', 'department_id', 'is_active', 'is_demo',
     ];
 
     protected $casts = ['is_active' => 'boolean'];

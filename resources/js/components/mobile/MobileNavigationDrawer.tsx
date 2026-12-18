@@ -84,8 +84,8 @@ export function MobileNavigationDrawer({
                     className={cn(
                         'mx-2 flex items-center gap-4 rounded-xl px-4 py-3 text-[15px]',
                         active
-                            ? 'bg-emerald-100 font-semibold text-emerald-900'
-                            : 'text-foreground hover:bg-subtle',
+                            ? 'bg-success-soft font-semibold text-success-ink'
+                            : 'text-foreground-secondary hover:bg-subtle',
                     )}
                 >
                     <Icon className="size-5 shrink-0" aria-hidden />
@@ -112,14 +112,14 @@ export function MobileNavigationDrawer({
                 aria-modal="true"
                 aria-label={t('mobile.navigation')}
                 className={cn(
-                    'absolute inset-y-0 start-0 flex w-[82%] max-w-[340px] flex-col bg-butter-cream-100 shadow-2xl transition-transform duration-250 ease-out',
+                    'absolute inset-y-0 start-0 flex w-[82%] max-w-[340px] flex-col bg-card text-foreground shadow-2xl transition-transform duration-250 ease-out',
                     open
                         ? 'translate-x-0'
                         : 'ltr:-translate-x-full rtl:translate-x-full',
                 )}
             >
-                <div className="flex items-center gap-3 bg-[#111b2e] px-4 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-5 text-white">
-                    <span className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-butter-cream p-1 ring-2 ring-spring-green-400">
+                <div className="flex items-center gap-3 bg-sidebar px-4 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-5 text-sidebar-foreground">
+                    <span className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-card p-1 ring-2 ring-sidebar-ring">
                         {tenant?.logo_url ? (
                             <img
                                 src={tenant.logo_url}
@@ -134,7 +134,7 @@ export function MobileNavigationDrawer({
                         <p className="line-clamp-2 text-base leading-tight font-bold">
                             {tenant?.name ?? t('brand.name')}
                         </p>
-                        <p className="mt-1 flex items-center gap-1.5 text-xs text-white/80 capitalize">
+                        <p className="mt-1 flex items-center gap-1.5 text-xs text-sidebar-foreground/80 capitalize">
                             <span className="size-1.5 rounded-full bg-spring-green-400" />
                             {role}
                         </p>
@@ -149,11 +149,11 @@ export function MobileNavigationDrawer({
                     </button>
                 </div>
 
-                <nav className="flex-1 overflow-y-auto bg-butter-cream-50 py-2">
+                <nav className="flex-1 overflow-y-auto bg-card py-2">
                     <ul className="space-y-0.5">{primary.map(renderItem)}</ul>
                     {secondary.length > 0 && (
                         <>
-                            <p className="px-6 pt-4 pb-1 text-xs font-semibold tracking-wide text-foreground-faint uppercase">
+                            <p className="px-6 pt-4 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                                 {t('mobile.moreModules')}
                             </p>
                             <ul className="space-y-0.5">
@@ -163,12 +163,12 @@ export function MobileNavigationDrawer({
                     )}
                 </nav>
 
-                <div className="border-t border-border bg-butter-cream-50 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
+                <div className="border-t border-border bg-card py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
                     <button
                         type="button"
                         onClick={() => setLanguageOpen((value) => !value)}
                         aria-expanded={languageOpen}
-                        className="mx-2 flex w-[calc(100%-1rem)] items-center gap-4 rounded-xl px-4 py-3 text-[15px] hover:bg-subtle"
+                        className="mx-2 flex w-[calc(100%-1rem)] items-center gap-4 rounded-xl px-4 py-3 text-[15px] text-foreground-secondary hover:bg-subtle"
                     >
                         <Globe className="size-5" aria-hidden />
                         {t('mobile.changeLanguage')}
