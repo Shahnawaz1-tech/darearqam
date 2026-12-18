@@ -147,6 +147,45 @@ export function AppSidebar() {
                         const active = group.items.some((item) =>
                             isNavItemActive(item, page.url),
                         );
+
+                        // Overview (dashboard) group: render as plain link, no collapsible
+                        if (group.key === 'overview') {
+                            return (
+                                <SidebarGroup key={group.key} className="p-0">
+                                    <SidebarMenu className="gap-1 py-1">
+                                        {group.items.map((item) => {
+                                            const itemActive = isNavItemActive(item, page.url);
+                                            const label = t(item.label);
+                                            return (
+                                                <SidebarMenuItem key={item.key}>
+                                                    <SidebarMenuButton
+                                                        asChild
+                                                        isActive={itemActive}
+                                                        tooltip={{ children: label }}
+                                                        className={`h-10 rounded-xl px-3 text-[13px] font-medium transition-colors ${
+                                                            itemActive
+                                                                ? '!bg-emerald-600 !text-white shadow-sm shadow-emerald-950/20 hover:!bg-emerald-500 hover:!text-white'
+                                                                : 'text-slate-300 hover:!bg-white/8 hover:!text-white'
+                                                        }`}
+                                                    >
+                                                        <Link
+                                                            href={item.href}
+                                                            aria-current={itemActive ? 'page' : undefined}
+                                                        >
+                                                            <item.icon
+                                                                className={`size-4 shrink-0 ${itemActive ? 'text-white' : 'text-slate-400'}`}
+                                                            />
+                                                            <span className="truncate">{label}</span>
+                                                        </Link>
+                                                    </SidebarMenuButton>
+                                                </SidebarMenuItem>
+                                            );
+                                        })}
+                                    </SidebarMenu>
+                                </SidebarGroup>
+                            );
+                        }
+
                         const open =
                             isCollapsed ||
                             Boolean(query) ||
