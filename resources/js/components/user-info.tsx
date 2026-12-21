@@ -45,7 +45,7 @@ export function UserInfo({
                         className={cn(
                             'truncate text-xs',
                             inSidebar
-                                ? 'text-sidebar-foreground/70'
+                                ? 'text-white'
                                 : 'text-muted-foreground',
                         )}
                     >
@@ -57,7 +57,7 @@ export function UserInfo({
                         className={cn(
                             'truncate text-xs',
                             inSidebar
-                                ? 'text-sidebar-foreground/70'
+                                ? 'text-white'
                                 : 'text-muted-foreground',
                         )}
                     >

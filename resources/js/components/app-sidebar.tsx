@@ -100,7 +100,7 @@ export function AppSidebar() {
                         <span className="block truncate text-sm font-bold tracking-tight text-white">
                             {tenancy.current?.name ?? t('brand.name')}
                         </span>
-                        <span className="mt-0.5 block truncate text-[11px] font-medium text-slate-400">
+                        <span className="mt-0.5 block truncate text-[11px] font-medium text-white">
                             {tenancy.current
                                 ? t(
                                       `role.${tenancy.current.role}` as Parameters<
@@ -115,14 +115,14 @@ export function AppSidebar() {
                 <label className="relative block group-data-[collapsible=icon]:hidden">
                     <Search
                         aria-hidden="true"
-                        className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-slate-400"
+                        className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-white"
                     />
                     <SidebarInput
                         value={search}
                         onChange={(event) => setSearch(event.target.value)}
                         placeholder={t('nav.searchPlaceholder')}
                         aria-label={t('nav.searchPlaceholder')}
-                        className="h-10 rounded-xl border-white/10 bg-white/5 ps-9 pe-9 text-sm text-white placeholder:text-slate-400 focus-visible:border-emerald-400 focus-visible:ring-emerald-400/30"
+                        className="h-10 rounded-xl border-white/10 bg-white/5 ps-9 pe-9 text-sm text-white placeholder:text-white focus-visible:border-emerald-400 focus-visible:ring-emerald-400/30"
                     />
                     {search && (
                         <button
@@ -139,7 +139,7 @@ export function AppSidebar() {
 
             <SidebarContent className="gap-1 px-2 pt-1 pb-3">
                 {filteredGroups.length === 0 ? (
-                    <p className="px-3 py-6 text-center text-xs text-slate-400 group-data-[collapsible=icon]:hidden">
+                    <p className="px-3 py-6 text-center text-xs text-white group-data-[collapsible=icon]:hidden">
                         {t('nav.noMatches')}
                     </p>
                 ) : (
@@ -165,7 +165,7 @@ export function AppSidebar() {
                                                         className={`h-10 rounded-xl px-3 text-[13px] font-medium transition-colors ${
                                                             itemActive
                                                                 ? '!bg-emerald-600 !text-white shadow-sm shadow-emerald-950/20 hover:!bg-emerald-500 hover:!text-white'
-                                                                : 'text-slate-300 hover:!bg-white/8 hover:!text-white'
+                                                                : 'text-white hover:!bg-white/8 hover:!text-white'
                                                         }`}
                                                     >
                                                         <Link
@@ -212,7 +212,7 @@ export function AppSidebar() {
                                             type="button"
                                             aria-label={t(group.label)}
                                             aria-expanded={open}
-                                            className="group/section flex h-9 w-full items-center gap-2 rounded-lg px-3 text-start text-[11px] font-bold tracking-[0.11em] text-slate-400 uppercase transition-colors group-data-[collapsible=icon]:hidden hover:bg-white/5 hover:text-slate-200 focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:outline-none"
+                                            className="group/section flex h-9 w-full items-center gap-2 rounded-lg px-3 text-start text-[11px] font-bold tracking-[0.11em] text-white uppercase transition-colors group-data-[collapsible=icon]:hidden hover:bg-white/5 hover:text-white focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:outline-none"
                                         >
                                             <group.icon className="size-3.5 shrink-0 text-emerald-300/80" />
                                             <span className="min-w-0 flex-1 truncate">
@@ -249,7 +249,7 @@ export function AppSidebar() {
                                                             className={`h-10 rounded-xl px-3 text-[13px] font-medium transition-colors ${
                                                                 itemActive
                                                                     ? '!bg-emerald-600 !text-white shadow-sm shadow-emerald-950/20 hover:!bg-emerald-500 hover:!text-white'
-                                                                    : 'text-slate-300 hover:!bg-white/8 hover:!text-white'
+                                                                    : 'text-white hover:!bg-white/8 hover:!text-white'
                                                             }`}
                                                         >
                                                             <Link
