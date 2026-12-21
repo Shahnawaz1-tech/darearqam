@@ -90,19 +90,23 @@ export default function MadrasaRulesPage({ initialVersions = [] }: { initialVers
                 </div>
             )}
             <Dialog open={!!editing} onOpenChange={(open) => { if (!open) setEditing(null); }}>
-                <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-3xl">
-                    <DialogHeader><DialogTitle>{t('rules.editDraft')}</DialogTitle><DialogDescription>{t('rules.emptyDescription')}</DialogDescription></DialogHeader>
-                    {editing && <div dir={dir} className="space-y-5">
+                <DialogContent className="max-h-[92dvh] min-w-0 gap-4 overflow-y-auto p-4 sm:max-w-3xl sm:p-6">
+                    <DialogHeader className="pe-8"><DialogTitle>{t('rules.editDraft')}</DialogTitle><DialogDescription>{t('rules.emptyDescription')}</DialogDescription></DialogHeader>
+                    {editing && <div dir={dir} className="min-w-0 space-y-5">
+                        <section className="grid min-w-0 gap-4 rounded-xl border border-border bg-muted/30 p-4 sm:grid-cols-2">
                         <div className="space-y-2"><label htmlFor="rules-title">{t('rules.documentTitle')}</label>
                             <Input id="rules-title" value={editing.title} aria-invalid={!!errors.title} onChange={(event) => setEditing({ ...editing, title: event.target.value })} />
                             {errors.title && <p className="text-sm text-destructive">{errors.title}</p>}
                         </div>
                         <div className="space-y-2"><label htmlFor="rules-description">{t('rules.descriptionLabel')}</label><Input id="rules-description" value={editing.description} onChange={(event) => setEditing({ ...editing, description: event.target.value })} /></div>
                         <div className="space-y-2"><label htmlFor="rules-date">{t('rules.effectiveDate')}</label><Input id="rules-date" type="date" value={editing.effective_date} onChange={(event) => setEditing({ ...editing, effective_date: event.target.value })} /></div>
+                        </section>
+                        <section className="space-y-4">
                         {editing.rules.map((rule, index) => <MadrasaRuleEditor key={rule.id} rule={rule} index={index} total={editing.rules.length} errors={{ number: errors[`${rule.id}.number`], ur: errors[`${rule.id}.ur`] }} onChange={updateRule} onMove={(direction) => move(index, direction)} onRemove={() => setRemoveId(rule.id)} />)}
                         <Button variant="outline" onClick={() => setEditing({ ...editing, rules: [...editing.rules, emptyRule(Math.max(0, ...editing.rules.map((rule) => rule.rule_number)) + 1)] })}><Plus />{t('rules.addRule')}</Button>
+                        </section>
                     </div>}
-                    <DialogFooter><Button variant="outline" onClick={() => setEditing(null)}>{t('rules.cancel')}</Button><Button onClick={save}>{t('rules.saveLocal')}</Button></DialogFooter>
+                    <DialogFooter className="sticky bottom-0 border-t border-border bg-background py-2 sm:flex-row [&>button]:min-h-11"><Button variant="outline" onClick={() => setEditing(null)}>{t('rules.cancel')}</Button><Button onClick={save}>{t('rules.saveLocal')}</Button></DialogFooter>
                 </DialogContent>
             </Dialog>
             <Dialog open={!!removeId} onOpenChange={(open) => { if (!open) setRemoveId(null); }}>

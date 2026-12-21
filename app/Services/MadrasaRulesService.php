@@ -6,10 +6,23 @@ use App\Models\MadrasaRuleVersion;
 use DomainException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Contracts\View\View;
 
 /** Version lifecycle operations. Callers must establish the permitted context before use. */
 class MadrasaRulesService
 {
+    public function printDocument(MadrasaRuleVersion $version, string $locale, string $institutionName, ?string $logo, array $labels): View
+    {
+        return view('documents.madrasa-rules', [
+            'version' => $version,
+            'rules' => $version->rules()->get(),
+            'locale' => $locale,
+            'institutionName' => $institutionName,
+            'logo' => $logo,
+            'labels' => $labels,
+        ]);
+    }
+
     public function forDisplay(MadrasaRuleVersion $version): array
     {
         $version->loadMissing('rules');
@@ -65,11 +78,12 @@ class MadrasaRulesService
             $version = MadrasaRuleVersion::lockForUpdate()->findOrFail($version->id);
             $this->requireDraft($version);
             $version->update([
-                'title' => $data['title'],
-                'description' => $data['description'] ?? null,
-                'effective_date' => $data['effective_date'] ?? null,
+                ...array_intersect_key($data, array_flip(['title', 'description', 'effective_date'])),
                 'updated_by' => $actorId,
             ]);
+            if (! array_key_exists('rules', $data)) {
+                return $version->load('rules');
+            }
             $existing = $version->rules()->get()->keyBy('id');
             $rows = $this->ruleRows($data['rules'] ?? []);
             $ids = collect($rows)->pluck('id')->filter()->values();
