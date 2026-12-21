@@ -1195,7 +1195,7 @@ function StudentsDesktop({
                                 transform: 'none',
                             } : undefined}>
                             <DialogHeader className={admissionMode
-                                ? 'w-full border-b border-border pb-4 text-start'
+                                ? 'mx-auto w-full max-w-6xl border-b border-border pb-3 text-start sm:pb-4'
                                 : 'shrink-0 flex-row items-center gap-3 space-y-0 border-b border-border px-4 py-4 pr-12 text-left sm:px-6'}>
                                 {!admissionMode && <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand-ink"><UserPlus className="size-5" aria-hidden="true" /></span>}
                                 <div className="space-y-1">
@@ -1213,7 +1213,7 @@ function StudentsDesktop({
                             }}>
                                 <div className={admissionMode ? 'space-y-5' : 'min-h-0 flex-1 overflow-y-auto overscroll-contain'}>
                                     <div className={admissionMode ? 'space-y-5' : 'space-y-5 px-4 py-4 sm:px-6 sm:py-5'}>
-                                        {admissionMode && <AdmissionStepper step={admissionStep} locale={admissionLang} />}
+                                        {admissionMode && <AdmissionStepper step={admissionStep} locale={admissionLang} onStepChange={setAdmissionStep} />}
                                         {admissionMode && Object.keys(addErrors).length > 0 && (
                                             <div role="alert" className="rounded-xl border border-destructive/40 bg-card p-4 text-sm">
                                                 <p className="mb-2 font-semibold text-destructive">{admissionText(admissionLang, 'reviewErrors')}</p>
@@ -1252,7 +1252,7 @@ function StudentsDesktop({
                                                 photoFile={addPhoto}
                                                 onPhotoSelect={setAddPhoto}
                                                 admissionNumber={admissionStudent?.admission_number}
-                                                className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+                                                className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 [&>div]:min-w-0"
                                                 lang={admissionLang}
                                                 step={admissionStep}
                                             />
@@ -1284,7 +1284,7 @@ function StudentsDesktop({
                                         </section>}
                                     </div>
                                 </div>
-                                <DialogFooter className={admissionMode ? 'sticky bottom-0 z-10 grid grid-cols-2 gap-2 border-t border-border bg-background py-2 sm:static sm:flex sm:flex-row [&>button]:min-h-11' : 'shrink-0 gap-2 border-t border-border bg-muted px-4 py-3 sm:flex-row sm:px-6 sm:py-4'}>
+                                <DialogFooter className={admissionMode ? 'sticky bottom-0 z-10 flex flex-row flex-wrap justify-end gap-2 border-t border-border bg-background py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:static [&>button]:min-h-11 [&>button]:flex-1 sm:[&>button]:flex-none' : 'shrink-0 gap-2 border-t border-border bg-muted px-4 py-3 sm:flex-row sm:px-6 sm:py-4'}>
                                     {admissionMode && admissionStep > 0 && <Button type="button" variant="outline" disabled={addProcessing} onClick={() => setAdmissionStep((step) => Math.max(0, step - 1))}>
                                         {admissionAction(admissionLang, 'previous')}
                                     </Button>}

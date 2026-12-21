@@ -87,6 +87,31 @@ class MadrasaRulesServiceTest extends TestCase
         $this->rules->updateDraft($version, 1, $this->draftData());
     }
 
+    public function test_metadata_update_keeps_rules_when_omitted(): void
+    {
+        $draft = $this->rules->createDraft(1, 1, $this->draftData());
+        $updated = $this->rules->updateDraft($draft, 1, ['title' => 'Updated title']);
+        $this->assertSame('Updated title', $updated->title);
+        $this->assertCount(2, $updated->rules);
+    }
+
+    public function test_print_document_uses_selected_version_and_language(): void
+    {
+        $data = $this->draftData();
+        $data['rules'][0]['content_en'] = 'First rule';
+        $data['rules'][1]['is_active'] = false;
+        $version = $this->rules->createDraft(1, 1, $data);
+        $html = $this->rules->printDocument($version, 'en', 'Test Madrasa', null, ['version' => 'Edition'])->render();
+
+        $this->assertStringContainsString('dir="ltr"', $html);
+        $this->assertStringContainsString('First rule', $html);
+        $this->assertStringContainsString('Edition', $html);
+        $this->assertStringNotContainsString('دوسرا متن', $html);
+        $rtl = $this->rules->printDocument($version, 'ur', 'Test Madrasa', null, [])->render();
+        $this->assertStringContainsString('dir="rtl"', $rtl);
+        $this->assertStringContainsString('پہلا متن', $rtl);
+    }
+
     public function test_duplicate_numbers_and_empty_urdu_are_rejected(): void
     {
         $data = $this->draftData();

@@ -4,7 +4,7 @@
     $documentRules = collect($rules ?? data_get($version, 'rules', []))
         ->filter(fn ($rule) => (bool) data_get($rule, 'is_active', true))
         ->sortBy('rule_number');
-    $label = fn ($key, $fallback) => data_get($labels ?? [], $key, $fallback);
+    $label = fn ($key, $fallback) => $labels[$key] ?? $fallback;
 @endphp
 <!doctype html>
 <html lang="{{ $documentLocale }}" dir="{{ $documentLocale === 'en' ? 'ltr' : 'rtl' }}">

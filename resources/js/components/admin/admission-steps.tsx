@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { Check } from 'lucide-react';
+import { useRef, type ReactNode } from 'react';
+import { Check, ChevronDown } from 'lucide-react';
 import type { AppLocale } from '@/hooks/use-app-locale';
 import { admissionText } from '@/components/admin/admission-form-data';
 
@@ -18,8 +18,28 @@ export const AcademicDetails = (props: SectionProps) => <StepSection {...props} 
 export const AdmissionDetails = (props: SectionProps) => <StepSection {...props} index={5} />;
 export const DocumentsUpload = (props: SectionProps) => <StepSection {...props} index={6} />;
 
-export function AdmissionStepper({ step, locale }: { step: number; locale: AppLocale }) {
+export function AdmissionStepper({ step, locale, onStepChange }: {
+    step: number;
+    locale: AppLocale;
+    onStepChange: (step: number) => void;
+}) {
     const items = admissionLabels(locale);
+    const detailsRef = useRef<HTMLDetailsElement>(null);
+    const selectStep = (index: number) => {
+        if (detailsRef.current) detailsRef.current.open = false;
+        onStepChange(index);
+    };
+    const steps = (className: string) => <ol className={className}>
+        {items.map((label, index) => <li key={label} aria-current={index === step ? 'step' : undefined}>
+            <button type="button" disabled={index > step} onClick={() => selectStep(index)}
+                className={`flex min-h-11 w-full min-w-0 items-center gap-2 rounded-lg px-2 py-2 text-start text-xs ${index === step ? 'bg-primary font-semibold text-primary-foreground' : index < step ? 'text-foreground hover:bg-muted' : 'text-muted-foreground'}`}>
+                <span className={`flex size-6 shrink-0 items-center justify-center rounded-full ${index < step ? 'bg-spring-green-600 text-white' : index === step ? 'bg-white/20' : 'bg-muted'}`}>
+                    {index < step ? <Check className="size-3.5" /> : index + 1}
+                </span>
+                <span className="min-w-0 break-words">{label}</span>
+            </button>
+        </li>)}
+    </ol>;
     return (
         <nav aria-label={admissionText(locale, 'steps')} className="min-w-0 rounded-2xl border border-border bg-card p-3 sm:p-4">
             <div className="mb-3 flex items-center justify-between gap-2 text-sm">
@@ -29,16 +49,13 @@ export function AdmissionStepper({ step, locale }: { step: number; locale: AppLo
             <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-muted">
                 <div className="h-full rounded-full bg-spring-green-600 transition-all" style={{ width: `${((step + 1) / items.length) * 100}%` }} />
             </div>
-            <ol className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 xl:grid-cols-8">
-                {items.map((label, index) => (
-                    <li key={label} aria-current={index === step ? 'step' : undefined} className={`flex min-w-0 items-center gap-1.5 rounded-lg px-1.5 py-2 text-xs ${index === step ? 'bg-primary text-primary-foreground font-semibold' : 'text-muted-foreground'}`}>
-                        <span className={`flex size-6 shrink-0 items-center justify-center rounded-full ${index < step ? 'bg-spring-green-600 text-white' : index === step ? 'bg-white/20' : 'bg-muted'}`}>
-                            {index < step ? <Check className="size-3.5" /> : index + 1}
-                        </span>
-                        <span className="min-w-0 break-words">{label}</span>
-                    </li>
-                ))}
-            </ol>
+            <details ref={detailsRef} className="lg:hidden">
+                <summary className="flex min-h-11 cursor-pointer items-center justify-between rounded-lg px-2 text-sm text-muted-foreground">
+                    {admissionText(locale, 'steps')} <ChevronDown className="size-4" />
+                </summary>
+                {steps('grid grid-cols-2 gap-1.5')}
+            </details>
+            {steps('hidden gap-1.5 lg:grid lg:grid-cols-4 2xl:grid-cols-8')}
         </nav>
     );
 }
