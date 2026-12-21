@@ -51,6 +51,11 @@ function useSidebar() {
   return context
 }
 
+// Pages shared with the mobile shell can render without a desktop sidebar.
+function useOptionalSidebar() {
+  return React.useContext(SidebarContext)
+}
+
 function SidebarProvider({
   defaultOpen = true,
   open: openProp,
@@ -705,4 +710,5 @@ export {
   SidebarSeparator,
   SidebarTrigger,
   useSidebar,
+  useOptionalSidebar,
 }
