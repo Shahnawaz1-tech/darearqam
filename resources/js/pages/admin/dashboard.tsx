@@ -352,7 +352,7 @@ function AdminDashboardDesktop({
                         {can['staff.view'] && (
                             <Link
                                 href="/admin/staff"
-                                className="inline-flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-muted"
+                                className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"
                             >
                                 <UserPlus className="size-4" />
                                 {t('dash.addTeacher')}
@@ -361,7 +361,7 @@ function AdminDashboardDesktop({
                         {can['attendance.view'] && (
                             <Link
                                 href="/admin/attendance"
-                                className="inline-flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-muted"
+                                className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"
                             >
                                 <CalendarCheck className="size-4" />
                                 {t('nav.attendance')}
@@ -370,7 +370,7 @@ function AdminDashboardDesktop({
                         {can['fees.view'] && (
                             <Link
                                 href="/admin/fees"
-                                className="inline-flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-muted"
+                                className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"
                             >
                                 <Wallet className="size-4" />
                                 {t('nav.fees')}
