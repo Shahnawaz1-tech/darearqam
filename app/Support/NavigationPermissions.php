@@ -60,7 +60,8 @@ class NavigationPermissions
             'syllabus.admin' => $isAdminRole,
             'syllabus.teacher' => $role === Tenant::ROLE_STAFF,
             'syllabus.operator' => $role === Tenant::ROLE_COMPUTER_OPERATOR,
-            'offline.prepare' => true,
+            // Matches the roles allowed on the offline routes.
+            'offline.prepare' => $role !== Tenant::ROLE_COMPUTER_OPERATOR,
         ];
     }
 }

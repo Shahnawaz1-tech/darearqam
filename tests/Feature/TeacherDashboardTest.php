@@ -228,3 +228,31 @@ test('teacher can record morning and evening attendance separately and admin can
                 ->where('students.0.status', $status));
     }
 });
+
+test('teacher dashboard survives a reload and shows attendance as soon as it is saved', function () {
+    // The database store serialises what it keeps; the default test store does not.
+    config(['cache.default' => 'database']);
+    $teacher = User::factory()->create();
+    $tenant = Tenant::create(['name' => 'Reload Madrasa']);
+    $tenant->users()->attach($teacher->id, ['role' => Tenant::ROLE_STAFF]);
+    app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
+    $class = MadrasaClass::create(['name' => 'Reload Class', 'type' => 'general', 'session' => '2026', 'is_active' => true]);
+    DB::table('teacher_class')->insert(['tenant_id' => $tenant->id, 'user_id' => $teacher->id, 'class_id' => $class->id]);
+    $student = Student::create(['class_id' => $class->id, 'name' => 'Reload Student', 'status' => 'active']);
+    $this->actingAs($teacher)->withSession(['current_tenant_id' => $tenant->id]);
+
+    $this->get(route('staff.dashboard'))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('attendanceWeek.classes.0.name', 'Reload Class')
+        ->where('attendanceRoster.0.morningStatus', null));
+
+    $this->post(route('teacher.attendance.store'), [
+        'class_id' => $class->id,
+        'date' => now($tenant->timezone ?: 'Asia/Karachi')->toDateString(),
+        'session' => 'morning',
+        'entries' => [['student_id' => $student->id, 'status' => 'present']],
+    ])->assertRedirect();
+
+    $this->get(route('staff.dashboard'))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('attendanceWeek.classes.0.name', 'Reload Class')
+        ->where('attendanceRoster.0.morningStatus', 'present'));
+});

@@ -52,7 +52,6 @@ function OfflineWorkspace() {
         'branch_admin',
         'staff',
         'member',
-        'student',
     ].includes(role);
     const activeClass = useMemo(
         () => snapshot?.classes.find((item) => item.id === Number(classId)),

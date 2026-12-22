@@ -22,7 +22,7 @@ class OfflineAccessController extends Controller
         $tenant = $context->current();
         abort_unless($tenant instanceof Tenant, 403);
         $role = (string) $tenant->pivot->role;
-        $classes = $this->availableClasses($request, $tenant)->get(['id', 'name']);
+        $classes = $this->availableClasses($request, $tenant);
 
         return Inertia::render('offline/setup', [
             'classes' => $classes->map(fn ($class): array => ['id' => (int) $class->id, 'name' => $class->name])->values(),
@@ -32,7 +32,7 @@ class OfflineAccessController extends Controller
                 'userId' => (int) $request->user()->id,
                 'role' => $role,
                 'locale' => app()->getLocale(),
-                'canRecordAttendance' => in_array($role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN, Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER, Tenant::ROLE_STUDENT], true),
+                'canRecordAttendance' => in_array($role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN, Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER], true),
             ],
             'existingDevices' => OfflineAccessDevice::query()->where('tenant_id', $tenant->id)
                 ->where('user_id', $request->user()->id)->whereNull('revoked_at')->orderByDesc('updated_at')

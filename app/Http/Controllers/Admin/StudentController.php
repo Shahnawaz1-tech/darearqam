@@ -111,11 +111,15 @@ class StudentController extends Controller
             'student_id' => ['nullable', 'integer'],
         ]);
 
-        $studentQuery = app(StudentAccess::class)->scope(
-            Student::query(),
-            $request->user(),
-            ($filters['trashed'] ?? '0') === '1',
-        );
+        // Archive and restore are reserved for the owner and admin.
+        $canArchive = $request->user()->isMadrasaAdmin();
+        $showArchived = ($filters['trashed'] ?? '0') === '1';
+        abort_if($showArchived && ! $canArchive, 403);
+
+        $studentQuery = app(StudentAccess::class)->scope(Student::query(), $request->user());
+        if ($showArchived) {
+            $studentQuery->onlyTrashed();
+        }
         $studentQuery
             ->with(['class:id,name', 'section:id,name', 'user:id,email,is_active', 'guardians.user:id,name,email,is_active']);
 
@@ -341,6 +345,7 @@ class StudentController extends Controller
             'teachers' => $teachers,
             'canManageStudents' => Gate::allows('create', Student::class),
             'canOverrideCapacity' => $request->user()->isMadrasaAdmin(),
+            'canArchive' => $canArchive,
             'admissionStudent' => $admissionStudent,
             'overview' => [
                 'total_students' => app(StudentAccess::class)->scope(Student::query(), $request->user())->count(),

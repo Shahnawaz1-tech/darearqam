@@ -100,7 +100,9 @@ test('parent portal hides unpublished exam results for a linked child', function
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->has('results', 1)
-            ->where('results.0.id', $publishedResult->id));
+            ->where('results.0.id', $publishedResult->id)
+            ->where('results.0.exam.title', 'Published Exam')
+            ->missing('results.0.exam.name'));
 });
 
 test('parent Hifz detail is limited to the currently linked child', function () {

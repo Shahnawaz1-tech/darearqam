@@ -8,7 +8,9 @@ use App\Models\Student;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\AttendanceService;
+use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,7 +18,7 @@ use Illuminate\Validation\Rule;
 
 class OfflineAttendanceSyncController extends Controller
 {
-    public function __invoke(Request $request, AttendanceService $attendance): JsonResponse
+    public function __invoke(Request $request, AttendanceService $attendance, TenantContext $context): JsonResponse
     {
         $validated = $request->validate([
             'device_token' => ['required', 'string', 'size:64'],
@@ -39,11 +41,20 @@ class OfflineAttendanceSyncController extends Controller
         $role = DB::table('tenant_user')->where('tenant_id', $tenant->id)->where('user_id', $user->id)->value('role');
         abort_unless(is_string($role), 403, 'Your account no longer has access to this school.');
 
-        $results = [];
-        foreach ($validated['operations'] as $operation) {
-            $results[] = $this->syncOne($device, $tenant, $user, $role, $operation, $attendance);
+        // This route has no session, so the enrolled device decides the madrasa.
+        // Tenant-scoped models return nothing until that context is set.
+        [$previousTenants, $previousTenant] = [$context->tenants(), $context->current()];
+        $context->initialize(new Collection([$tenant]), $tenant);
+
+        try {
+            $results = [];
+            foreach ($validated['operations'] as $operation) {
+                $results[] = $this->syncOne($device, $tenant, $user, $role, $operation, $attendance);
+            }
+            $device->update(['last_sync_at' => now()]);
+        } finally {
+            $context->initialize($previousTenants, $previousTenant);
         }
-        $device->update(['last_sync_at' => now()]);
 
         return response()->json(['results' => $results])->header('Cache-Control', 'no-store, private');
     }
@@ -140,8 +151,7 @@ class OfflineAttendanceSyncController extends Controller
                 ? null : 'Your class assignment no longer permits attendance changes.';
         }
         if ($role === Tenant::ROLE_STUDENT) {
-            if ($operation['status'] !== 'present') return 'Students may only sync their own present check-in.';
-            return (int) $student->user_id === (int) $user->id ? null : 'Students may only check in their own account.';
+            return 'Self check-in is not available. Show your ID card to the attendance operator.';
         }
 
         return 'This account can view offline data but cannot submit attendance.';
