@@ -7,7 +7,6 @@ use App\Models\Tenant;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
@@ -34,11 +33,8 @@ class DashboardController extends Controller
             ->merge(DB::table('courses as c')->join('classes as cl', 'cl.id', '=', 'c.class_id')->where('c.tenant_id', $tenantId)->where('c.teacher_id', $user->id)->where('cl.tenant_id', $tenantId)->when($user->branch_id !== null, fn ($query) => $query->where('cl.branch_id', $user->branch_id))->pluck('c.class_id'))
             ->unique()->values();
 
-        $props = Cache::remember(
-            "teacher-dashboard:v4:{$tenantId}:{$user->id}:{$user->branch_id}",
-            now()->addSeconds(15),
-            fn (): array => $this->payload($tenantId, $tenant, (int) $user->id, $classIds, $today, $user->branch_id),
-        );
+        // Not cached: a teacher must see attendance as soon as it is saved.
+        $props = $this->payload($tenantId, $tenant, (int) $user->id, $classIds, $today, $user->branch_id);
 
         return Inertia::render('teacher/dashboard', $props);
     }
