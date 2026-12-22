@@ -12,8 +12,10 @@ class StudentPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->isMadrasaAdmin()
-            || app(StudentAccess::class)->authorizedBranchId($user) !== null
+        $access = app(StudentAccess::class);
+
+        return $access->seesWholeMadrasa($user)
+            || $access->authorizedBranchId($user) !== null
                 && ($user->isBranchAdmin() || $user->isTenantAccountant());
     }
 
