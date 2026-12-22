@@ -11,12 +11,14 @@ use App\Models\Student;
 use App\Models\StudentHifzEnrollment;
 use App\Models\StudentHifzMonthlySummary;
 use App\Models\Tenant;
+use App\Services\ExamResultService;
 use App\Support\SafeCsv;
 use App\Services\AttendanceService;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 class ActionController extends Controller
 {
@@ -83,18 +85,19 @@ class ActionController extends Controller
         return back()->with('success', 'Homework graded.');
     }
 
-    public function marks(Request $request, TenantContext $context)
+    public function marks(Request $request, TenantContext $context, ExamResultService $results)
     {
+        $tenant = $context->current();
+        abort_unless($tenant instanceof Tenant, 403);
         $validated = $request->validate([
-            'exam_id' => ['required', 'integer', 'exists:exams,id'],
-            'subject_id' => ['required', 'integer', 'exists:subjects,id'],
-            'class_id' => ['required', 'integer', 'exists:classes,id'],
+            'exam_id' => ['required', 'integer', Rule::exists('exams', 'id')->where('tenant_id', $tenant->id)],
+            'subject_id' => ['required', 'integer', Rule::exists('subjects', 'id')->where('tenant_id', $tenant->id)],
+            'class_id' => ['required', 'integer', Rule::exists('classes', 'id')->where('tenant_id', $tenant->id)],
             'entries' => ['required', 'array'],
-            'entries.*.student_id' => ['required', 'integer', 'exists:students,id'],
+            'entries.*.student_id' => ['required', 'integer', Rule::exists('students', 'id')->where('tenant_id', $tenant->id)],
             'entries.*.marks' => ['required', 'integer', 'min:0'],
             'publish' => ['sometimes', 'boolean'],
         ]);
-        $tenant = $context->current();
         abort_unless(in_array((int) $validated['class_id'], $this->assignedClassIds($request, $tenant), true), 403);
         $exam = Exam::query()->where('tenant_id', $tenant->id)->where('class_id', $validated['class_id'])->whereKey($validated['exam_id'])->first();
         abort_unless($exam !== null, 403);
@@ -103,24 +106,17 @@ class ActionController extends Controller
         if ($request->boolean('publish')) {
             Gate::authorize('publish', $exam);
         }
-        abort_unless(DB::table('subjects')->where('tenant_id', $tenant->id)->where('id', $validated['subject_id'])->where('class_id', $validated['class_id'])->exists(), 403);
-        $totalMarks = (int) DB::table('subjects')->where('tenant_id', $tenant->id)->where('id', $validated['subject_id'])->value('total_marks');
-        abort_unless($totalMarks >= 0, 403);
-        foreach ($validated['entries'] as $entry) {
-            abort_unless((int) $entry['marks'] <= $totalMarks, 422);
-        }
-        DB::transaction(function () use ($validated, $tenant, $request): void {
-            foreach ($validated['entries'] as $entry) {
-                $student = DB::table('students')->where('tenant_id', $tenant->id)->where('id', $entry['student_id'])->where('class_id', $validated['class_id'])
-                    ->when($request->user()->branch_id !== null, fn ($query) => $query->where('branch_id', $request->user()->branch_id))->first();
-                abort_unless($student !== null, 403);
-                DB::table('results')->updateOrInsert(
-                    ['tenant_id' => $tenant->id, 'exam_id' => $validated['exam_id'], 'student_id' => $entry['student_id'], 'subject_id' => $validated['subject_id']],
-                    ['marks_obtained' => $entry['marks'], 'updated_at' => now(), 'created_at' => now()],
-                );
-            }
-            if ($validated['publish'] ?? false) {
-                DB::table('exams')->where('tenant_id', $tenant->id)->where('id', $validated['exam_id'])->where('class_id', $validated['class_id'])->update(['is_published' => true]);
+
+        DB::transaction(function () use ($validated, $request, $exam, $results): void {
+            $results->saveMarks($exam, array_values(array_map(fn (array $entry): array => [
+                'student_id' => (int) $entry['student_id'],
+                'subject_id' => (int) $validated['subject_id'],
+                'marks' => (int) $entry['marks'],
+                'absent' => false,
+            ], $validated['entries'])), $request->user());
+
+            if ($request->boolean('publish')) {
+                $results->publish($exam, $request->user());
             }
         });
 

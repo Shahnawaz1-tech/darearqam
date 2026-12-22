@@ -3,10 +3,12 @@
 namespace App\Policies;
 
 use App\Models\Exam;
+use App\Models\MadrasaClass;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
+use Illuminate\Support\Facades\DB;
 
 class ExamPolicy
 {
@@ -49,6 +51,28 @@ class ExamPolicy
     }
 
     /**
+     * A branch admin may only set exams for a class of their own branch.
+     */
+    public function createForClass(User $user, MadrasaClass $class): bool
+    {
+        $tenant = app(TenantContext::class)->current();
+
+        if ($tenant === null || (int) $class->tenant_id !== (int) $tenant->getKey()) {
+            return false;
+        }
+
+        return $user->isMadrasaAdmin() || ($user->isBranchAdmin() && $this->ownsBranch($user, $class));
+    }
+
+    /**
+     * The madrasa-wide grade and pass rules.
+     */
+    public function manageRules(User $user): bool
+    {
+        return $user->isMadrasaAdmin();
+    }
+
+    /**
      * Determine if the user can update the exam.
      */
     public function update(User $user, Exam $exam): bool
@@ -57,8 +81,11 @@ class ExamPolicy
             return false;
         }
 
-        return $user->isMadrasaAdmin() 
-            || ($user->isBranchAdmin() && $this->canAccessExam($user, $exam));
+        // Changing or publishing an exam affects every student in it, so a
+        // branch admin needs the class to be their branch's own. A class with
+        // no branch is left to the owner and admin.
+        return $user->isMadrasaAdmin()
+            || ($user->isBranchAdmin() && $exam->class !== null && $this->ownsBranch($user, $exam->class));
     }
 
     /**
@@ -78,22 +105,17 @@ class ExamPolicy
      */
     public function publish(User $user, Exam $exam): bool
     {
-        if (! $this->belongsToCurrentTenant($exam)) {
-            return false;
-        }
-
-        return $user->isMadrasaAdmin() 
-            || ($user->isBranchAdmin() && $this->canAccessExam($user, $exam));
+        return $this->update($user, $exam);
     }
 
     public function unpublish(User $user, Exam $exam): bool
     {
-        return $this->publish($user, $exam);
+        return $this->update($user, $exam);
     }
 
     public function unlockResults(User $user, Exam $exam): bool
     {
-        return $this->publish($user, $exam);
+        return $this->update($user, $exam);
     }
 
     /**
@@ -105,9 +127,15 @@ class ExamPolicy
             return false;
         }
 
-        return $user->isMadrasaAdmin() 
-            || ($user->isBranchAdmin() && $this->canAccessExam($user, $exam))
-            || ($this->hasStaffTenantRole($user) && $this->canAccessExam($user, $exam));
+        return $user->isMadrasaAdmin()
+            || (($user->isBranchAdmin() || $this->hasStaffTenantRole($user)) && $this->canAccessExam($user, $exam));
+    }
+
+    private function ownsBranch(User $user, MadrasaClass $class): bool
+    {
+        $branchId = app(StudentAccess::class)->authorizedBranchId($user);
+
+        return $branchId !== null && (int) $class->branch_id === $branchId;
     }
 
     /**
@@ -155,11 +183,13 @@ class ExamPolicy
                 return false;
             }
 
-            return \Illuminate\Support\Facades\DB::table('teacher_class')
-                ->where('tenant_id', $tenant->getKey())
-                ->where('user_id', $user->id)
-                ->where('class_id', $class->id)
-                ->exists();
+            // The same assignments that decide which students a teacher sees.
+            return collect(['teacher_class' => 'user_id', 'timetable_slots' => 'teacher_id', 'courses' => 'teacher_id'])
+                ->contains(fn (string $column, string $table): bool => DB::table($table)
+                    ->where('tenant_id', $tenant->getKey())
+                    ->where($column, $user->id)
+                    ->where('class_id', $class->id)
+                    ->exists());
         }
 
         return false;

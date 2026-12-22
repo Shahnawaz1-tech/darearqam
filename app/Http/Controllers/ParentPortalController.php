@@ -9,12 +9,16 @@ use App\Models\HifzLog;
 use App\Models\Notice;
 use App\Models\Result;
 use App\Models\Student;
+use App\Models\StudentExamSummary;
 use App\Models\StudentFeeInvoice;
 use App\Models\StudentGuardian;
 use App\Models\StudentRemark;
 use App\Models\Tenant;
+use App\Services\ExamResultService;
+use App\Services\ResultCardPrinter;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -37,16 +41,10 @@ class ParentPortalController extends Controller
         ]);
     }
 
-    public function show(Request $request, Student $student, TenantContext $context): Response
+    public function show(Request $request, Student $student, TenantContext $context, ExamResultService $examResults): Response
     {
         $tenant = $context->current();
-        abort_unless($tenant instanceof Tenant && (int) $student->tenant_id === (int) $tenant->id, 404);
-        abort_unless(StudentGuardian::query()
-            ->where('tenant_id', $tenant->id)
-            ->where('student_id', $student->id)
-            ->where('user_id', $request->user()->id)
-            ->exists(), 404);
-        Gate::authorize('view', $student);
+        $this->authorizeChild($request, $student, $tenant);
 
         $student->load(['class:id,name', 'section:id,name', 'academicSession:id,name']);
         $summary = $this->childSummary($student);
@@ -66,11 +64,29 @@ class ParentPortalController extends Controller
                 ->orderByRaw("CASE session WHEN 'morning' THEN 0 WHEN 'evening' THEN 1 ELSE 2 END")
                 ->limit(30)
                 ->get(['date', 'session', 'status']),
-            'results' => Result::query()->where('student_id', $student->id)
+            'results' => $this->publishedResults($student, $examResults),
+            'resultCards' => StudentExamSummary::query()
+                ->where('student_id', $student->id)
                 ->whereHas('exam', fn ($query) => $query->where('is_published', true))
-                ->with(['exam:id,title,exam_date', 'subject:id,name'])
-                ->latest()->limit(20)->get(['id', 'exam_id', 'subject_id', 'marks_obtained', 'grade']),
-            'exams' => Exam::query()->where('class_id', $student->class_id)->published()->whereDate('exam_date', '>=', now()->toDateString())->orderBy('exam_date')->limit(20)->get(['id', 'title', 'type', 'exam_date', 'starts_at', 'ends_at', 'hall']),
+                ->with('exam:id,title')
+                ->latest('exam_id')
+                ->limit(10)
+                ->get()
+                ->map(fn (StudentExamSummary $summary): array => [
+                    'examId' => $summary->exam_id,
+                    'title' => $summary->exam?->title,
+                    'percentage' => (float) $summary->percentage,
+                    'grade' => $summary->grade,
+                    'passed' => $summary->passed,
+                    'position' => $summary->position,
+                ])->values(),
+            'exams' => Exam::query()->where('class_id', $student->class_id)->notCancelled()
+                ->where(fn ($query) => $query->whereNotNull('datesheet_announced_at')->orWhere('is_published', true))
+                ->whereDate('exam_date', '>=', now()->toDateString())->orderBy('exam_date')->limit(20)->get()
+                ->map(fn (Exam $exam): array => [
+                    'id' => $exam->id, 'title' => $exam->title, 'type' => $exam->type,
+                    'exam_date' => $exam->exam_date?->toDateString(), 'hall' => $exam->hall,
+                ])->values(),
             'fees' => Fee::query()->where('student_id', $student->id)->orderByDesc('due_date')->limit(20)->get(['title', 'amount', 'paid_amount', 'status', 'due_date']),
             'invoices' => StudentFeeInvoice::query()->where('student_id', $student->id)->with('payments:id,invoice_id,receipt_number,amount,paid_at')->orderByDesc('created_at')->limit(20)->get(['id', 'invoice_number', 'title', 'total', 'due_date', 'status']),
             'remarks' => StudentRemark::query()->where('student_id', $student->id)->orderByDesc('date')->limit(20)->get(['category', 'body', 'date']),
@@ -80,6 +96,55 @@ class ParentPortalController extends Controller
     }
 
     /** @return array<string, mixed> */
+    public function resultCard(Request $request, Student $student, Exam $exam, TenantContext $context, ResultCardPrinter $printer): HttpResponse
+    {
+        $this->authorizeChild($request, $student, $context->current());
+
+        return $printer->cards($exam, [$student]);
+    }
+
+    /** A parent may open only a child they are linked to as guardian. */
+    private function authorizeChild(Request $request, Student $student, ?Tenant $tenant): void
+    {
+        abort_unless($tenant instanceof Tenant && (int) $student->tenant_id === (int) $tenant->id, 404);
+        abort_unless(StudentGuardian::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('student_id', $student->id)
+            ->where('user_id', $request->user()->id)
+            ->exists(), 404);
+        Gate::authorize('view', $student);
+    }
+
+    /**
+     * Subject marks from the latest published exams.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function publishedResults(Student $student, ExamResultService $examResults): array
+    {
+        $exams = Exam::query()->published()
+            ->whereIn('id', Result::query()->where('student_id', $student->id)->select('exam_id'))
+            ->orderByDesc('exam_date')->orderByDesc('id')->limit(5)->get();
+        $rows = [];
+
+        foreach ($exams as $exam) {
+            foreach ($examResults->rows($exam, $student) as $row) {
+                if ($row['obtained'] === null && ! $row['absent']) {
+                    continue;
+                }
+                $rows[] = [
+                    'id' => $row['result_id'],
+                    'exam' => ['id' => $exam->id, 'title' => $exam->title],
+                    'subject' => ['name' => $row['subject']],
+                    'marks_obtained' => $row['obtained'],
+                    'grade' => $row['absent'] ? __('Absent') : $row['grade'],
+                ];
+            }
+        }
+
+        return $rows;
+    }
+
     private function childSummary(Student $student): array
     {
         $attendances = Attendance::query()->where('student_id', $student->id)->where('date', '>=', now()->subDays(30)->toDateString());

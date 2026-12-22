@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Exam;
+use App\Models\Result;
 use App\Models\Scopes\TenantScope;
 use App\Models\Student;
 use App\Models\Tenant;
+use App\Services\ExamResultService;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
@@ -81,7 +83,8 @@ class ResultController extends Controller
             $exam = Exam::withoutGlobalScope(TenantScope::class)
                 ->published()
                 ->where('tenant_id', $student->tenant_id)
-                ->where('class_id', $student->class_id)
+                // The latest exam the student sat, which may be from an earlier class.
+                ->whereIn('id', Result::query()->where('student_id', $student->id)->select('exam_id'))
                 ->whereIn('type', ['internal', 'midterm', 'annual', 'test'])
                 ->latest('exam_date')
                 ->first();
@@ -119,7 +122,7 @@ class ResultController extends Controller
             $exam = Exam::withoutGlobalScope(TenantScope::class)
                 ->published()
                 ->where('tenant_id', $student->tenant_id)
-                ->where('class_id', $student->class_id)
+                ->whereIn('id', Result::query()->where('student_id', $student->id)->select('exam_id'))
                 ->where('type', 'wifaq')
                 ->latest('exam_date')
                 ->first();
@@ -153,10 +156,8 @@ class ResultController extends Controller
             return null;
         }
 
-        $results = $student->results()
-            ->where('exam_id', $exam->id)
-            ->with('subject:id,name,total_marks')
-            ->get();
+        $results = collect(app(ExamResultService::class)->rows($exam, $student))
+            ->filter(fn (array $row): bool => $row['obtained'] !== null || $row['absent']);
 
         if ($results->isEmpty()) {
             return null;
@@ -165,11 +166,11 @@ class ResultController extends Controller
         return [
             'name' => $student->name,
             'father' => $student->father_name ?? '',
-            'course' => $student->class?->name ?? '',
-            'subjects' => $results->map(fn ($result): array => [
-                'name' => $result->subject?->name ?? '',
-                'marks' => (int) $result->marks_obtained,
-                'total' => (int) ($result->subject?->total_marks ?? 100),
+            'course' => $exam->class?->name ?? '',
+            'subjects' => $results->map(fn (array $row): array => [
+                'name' => $row['subject'],
+                'marks' => (int) $row['obtained'],
+                'total' => $row['total'],
             ])->values()->all(),
         ];
     }

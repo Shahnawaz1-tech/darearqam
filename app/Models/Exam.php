@@ -21,6 +21,7 @@ class Exam extends Model
     protected $fillable = [
         'class_id', 'title', 'type', 'exam_date', 'session', 'academic_year',
         'starts_at', 'ends_at', 'hall', 'is_published', 'published_at', 'is_demo',
+        'result_rules', 'cancelled_at', 'cancel_reason', 'datesheet_announced_at',
     ];
 
     protected $casts = [
@@ -29,6 +30,9 @@ class Exam extends Model
         'starts_at' => 'datetime',
         'ends_at' => 'datetime',
         'published_at' => 'datetime',
+        'result_rules' => 'array',
+        'cancelled_at' => 'datetime',
+        'datesheet_announced_at' => 'datetime',
     ];
 
     public function class(): BelongsTo
@@ -44,5 +48,10 @@ class Exam extends Model
     public function scopePublished($query)
     {
         return $query->where('is_published', true);
+    }
+
+    public function scopeNotCancelled($query)
+    {
+        return $query->whereNull('cancelled_at');
     }
 }

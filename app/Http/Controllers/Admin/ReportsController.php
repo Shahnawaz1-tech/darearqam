@@ -57,7 +57,7 @@ class ReportsController extends Controller
 
         // Upcoming exams
         $upcomingExams = Exam::whereDate('exam_date', '>=', $today)
-            ->where('is_published', true)
+            ->notCancelled()
             ->orderBy('exam_date')
             ->limit(5)
             ->get(['id', 'title', 'exam_date'])

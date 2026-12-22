@@ -8,9 +8,9 @@ use App\Models\Exam;
 use App\Models\MadrasaClass;
 use App\Models\Student;
 use App\Models\StudentCertificate;
-use App\Models\StudentExamSummary;
 use App\Models\StudentFeeInvoice;
 use App\Models\StudentFeePayment;
+use App\Services\ResultCardPrinter;
 use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
@@ -218,7 +218,7 @@ class DocumentController extends Controller
         return back()->with('success', 'Certificate generated: '.$certificate->certificate_number);
     }
 
-    public function printResultCard(Request $request, Exam $exam, Student $student): SymfonyResponse
+    public function printResultCard(Request $request, Exam $exam, Student $student, ResultCardPrinter $printer): SymfonyResponse
     {
         Gate::authorize('view', $student);
         Gate::authorize('view', $exam);
@@ -227,21 +227,10 @@ class DocumentController extends Controller
         abort_unless($tenant !== null, 403);
         abort_unless((int) $exam->tenant_id === (int) $tenant->id, 404);
         abort_unless((int) $student->tenant_id === (int) $tenant->id, 404);
-        abort_unless($exam->is_published, 404);
-        abort_unless((int) $student->class_id === (int) $exam->class_id, 404);
         abort_unless(app(StudentAccess::class)->canView($request->user(), $student), 403);
 
-        $summary = StudentExamSummary::where('exam_id', $exam->id)->where('student_id', $student->id)->firstOrFail();
-        $results = $exam->results()->with('subject:id,name,total_marks,passing_marks')
-            ->where('student_id', $student->id)->get();
-
-        return response()->view('documents.result-card', [
-            'tenant' => $tenant,
-            'exam' => $exam,
-            'student' => $student,
-            'summary' => $summary,
-            'results' => $results,
-        ]);
+        // A card exists for whoever sat the exam, even after promotion.
+        return $printer->cards($exam, [$student]);
     }
 
     public function printVoucher(Request $request, StudentFeeInvoice $invoice): SymfonyResponse

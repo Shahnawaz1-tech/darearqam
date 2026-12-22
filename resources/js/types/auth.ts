@@ -32,6 +32,8 @@ export type Permission =
     | 'syllabus.admin'
     | 'syllabus.teacher'
     | 'syllabus.operator'
+    | 'exams.manage'
+    | 'exams.teach'
     | 'offline.prepare';
 
 export type Auth = {

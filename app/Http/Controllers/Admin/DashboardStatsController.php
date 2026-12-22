@@ -196,8 +196,9 @@ class DashboardStatsController extends Controller
                 'class_name' => $attendance->class?->name,
             ])->values();
 
+        // "Published" means results are out, so an upcoming exam is any not cancelled.
         $upcomingExams = Exam::whereDate('exam_date', '>=', $today)
-            ->where('is_published', true)
+            ->notCancelled()
             ->whereIn('class_id', (clone $studentQuery)->select('class_id')->whereNotNull('class_id'))
             ->when(isset($filters['class_id']), fn ($q) => $q->where('class_id', $filters['class_id']))
             ->orderBy('exam_date')

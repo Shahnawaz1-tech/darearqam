@@ -162,6 +162,20 @@ const GROUPS: NavGroup[] = [
                 requires: ['staff.dashboard'],
             },
             {
+                key: 'exams',
+                label: 'nav.exams',
+                href: '/admin/exams',
+                icon: FileText,
+                requires: ['exams.manage'],
+            },
+            {
+                key: 'teacher-exams',
+                label: 'nav.exams',
+                href: '/teacher/exams',
+                icon: FileText,
+                requires: ['exams.teach'],
+            },
+            {
                 key: 'syllabus-admin',
                 label: 'nav.syllabusCoverage',
                 href: '/admin/syllabus',

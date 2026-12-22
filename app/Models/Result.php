@@ -10,10 +10,11 @@ class Result extends Model
 {
     use BelongsToTenant;
 
-    protected $fillable = ['exam_id', 'student_id', 'subject_id', 'marks_obtained', 'grade', 'is_demo'];
+    protected $fillable = ['exam_id', 'student_id', 'subject_id', 'marks_obtained', 'grade', 'is_absent', 'is_demo'];
 
     protected $casts = [
         'marks_obtained' => 'integer',
+        'is_absent' => 'boolean',
     ];
 
     public function exam(): BelongsTo

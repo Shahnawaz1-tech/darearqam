@@ -4,10 +4,11 @@ namespace App\Http\Controllers\Student;
 
 use App\Http\Controllers\Controller;
 use App\Models\Exam;
-use App\Models\Result;
 use App\Models\Student;
 use App\Models\Tenant;
 use App\Services\AttendanceQrCredentialService;
+use App\Services\ResultCardPrinter;
+use Illuminate\Http\Response;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -85,17 +86,13 @@ class StudentDocumentController extends Controller
         );
     }
 
-    public function result(Exam $exam): StreamedResponse
+    /**
+     * The student's own result card, printed from the browser so that Urdu
+     * names are kept.
+     */
+    public function result(Exam $exam, ResultCardPrinter $printer): Response
     {
-        $student = $this->student();
-        abort_unless($exam->is_published && (int) $exam->class_id === (int) $student->class_id, 404);
-        $results = Result::query()->with('subject')->where('exam_id', $exam->id)->where('student_id', $student->id)->get();
-        abort_if($results->isEmpty(), 404);
-        $lines = ['MADRASA DAR-E-ARQAM GURGURI', 'RESULT CARD: '.$exam->title, 'Student: '.$student->name];
-        foreach ($results as $result) {
-            $lines[] = ($result->subject?->name ?? 'Subject').': '.$result->marks_obtained.' / '.($result->subject?->total_marks ?? 0);
-        }
-        return $this->pdf($lines, 'result-card-'.$exam->id.'.pdf');
+        return $printer->cards($exam, [$this->student()]);
     }
 
     private function student(): Student
