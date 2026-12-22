@@ -1,8 +1,10 @@
 # Progress: madrasa SaaS plan
 
-Start here in a new session. Last updated: 22 December 2026, branch `shan_darearqam`, after Phase 0 (code at `da5da72`, committed locally, not pushed).
+Start here in a new session. Last updated: 22 December 2026, branch `shan_darearqam`, after Phase 1 (committed locally, not pushed).
 
-**Status: the owner approved the plan. Phase 0 is done. Next is Phase 1, which needs decision C.**
+**Status: Phases 0 and 1 are done. Next is Phase 2, which needs decisions B, E and F.**
+
+**Before using the exam screens on any existing database, run `php artisan migrate`.** Phase 1 adds columns that the dashboards and exam pages read, so those pages fail until it has run.
 
 Older files in `docs/` are history. Where they differ from this file, this file is newer.
 
@@ -102,11 +104,11 @@ Order follows your sidebar.
 | Progress, reports | Yes | Hifz | Hifz | Yes | Yes | Yes | Partial |
 | Nazra | Shared with Hifz | Hifz | Hifz | Flag only | Basic | Partly | Partial |
 | **6. Imtihanat** | | | | | | | |
-| Exams | POST only | Exam | Exam | Yes | None | Policy, lock | Backend |
-| Date sheet | No | None | None | Table only | None | No | Missing |
-| Marks | POST only | Exam, Teacher\Action | Exam | Yes | None | Lock only | Backend |
-| Results publish | POST only | Exam | Exam | Yes | None | Partly | Backend |
-| Result cards | Yes | Document, Exam | Exam, Student | Yes | Print and CSV | Partly | Partial (Urdu lost in PDF, per audit) |
+| Exams | Yes | Exam | Exam | Yes | Yes | Yes | Works (cancel, not delete) |
+| Date sheet | Yes | Exam | Exam | Yes | Yes | Yes | Works |
+| Marks | Yes | Exam, Teacher\Action | Exam | Yes | Yes | Yes | Works |
+| Results publish | Yes | Exam | Exam | Yes | Yes | Yes | Works |
+| Result cards | Yes | Exam, Document, ParentPortal, StudentDocument | Exam, Student, child link | Yes | Print (English, Urdu) | Yes | Works (printing not tried on a printer) |
 | Public result lookup | Yes | Result | Throttle | Yes | Yes | Yes | Partial (one madrasa) |
 | **7. Maliyat** | | | | | | | |
 | Fee structure | No | None | None | None | None | No | Missing |
@@ -175,15 +177,34 @@ Left open from Phase 0:
 - At 1024px the fee payment form is squeezed inside the table and clipped. Phase 4, or earlier if it is in your way.
 - The students screen on desktop has English-only labels, including "Archived" and "Restore". With the Urdu pass.
 
-### Phase 1: exams, marks, results, result cards
+### Phase 1: exams, marks, results, result cards (done, 22 December 2026)
 
-1. One result service for saving, publishing and locking: missing subjects, absent students, pass rule, subjects shared between classes, madrasa and branch limits.
-2. Exam list, create, edit, cancel.
-3. Date sheet (additive column linking `exam_subjects` to `subjects`).
-4. Marks entry for admin and assigned teachers.
-5. Publish, unpublish with reason, audit history.
-6. Result cards for print, with Urdu names, for admin, student and parent.
-7. An Imtihanat sidebar link once these work.
+| Item | What changed |
+|---|---|
+| One result service | `app/Services/ExamResultService.php` does saving, publishing, ranking and cards for admin, teacher, parent and student |
+| Exam list | Search, filters, create, edit, cancel with a reason, reopen |
+| Date sheet | Papers per subject with date, time, hall, total and pass marks; print; hidden from families until "Show to students" |
+| Marks | One subject at a time, absent box, works on a phone. Changing published marks needs a reason and is audited |
+| Publish | Blocked while a student has some marks missing. Unpublish needs a reason |
+| Result cards | Printable HTML in English and Urdu for admin, student and parent |
+| Result rules | Grade names and bands, pass percentage, position by class or section, set per madrasa. A published exam keeps the rules it was published with |
+| Menu | "Exams" under Academic for admin and teacher |
+| Found and fixed | Totals counted only entered subjects (false 100%); students who changed class lost old result cards; the student PDF lost Urdu names |
+
+How results are worked out now: absent counts as 0 and fails; a student with no marks at all gets no result; a failed student still gets a grade (by percentage) and a position. See decision J.
+
+Database: one additive migration, `2027_12_23_000001_add_exam_result_workflow.php`. Tested on SQLite only.
+
+Checks after Phase 1 (SQLite): Pest **498 tests, 496 passed, 2 skipped** (14 new in `ExamWorkflowTest`); type check and build passed; PHPStan 710 errors (765 before, none on new lines). Pint still fails on some edited files for style that was there before.
+
+Browser check on a throwaway database: create exam, enter marks (including over the total and absent), publish, result card (English and Urdu), teacher read-only view after publishing, parent result card link, admin exam page at 360px in English and Urdu.
+
+Not checked: MySQL, the live database, 768px, a real phone or printer, the date sheet, rules and history screens in a browser, a teacher entering marks in a browser, the student portal in a browser (tests cover the server side of these).
+
+Limits:
+
+- A teacher assigned to a class (Staff screen, timetable or course) can enter marks for all its subjects. Marks are not limited to one subject per teacher.
+- Exams published before this change keep their old grades. An exam without stored totals has no result card until its marks are saved again.
 
 ### Phase 2: sidebar and daily work
 
@@ -238,13 +259,14 @@ The database stays shared. A separate database per madrasa (CLAUDE.md section 5)
 |---|---|---|---|
 | A | Approve this plan, including Phase 0? | **Approved** 22 December 2026 | Done |
 | B | Approve the Tenant design in section 5? | Yes | Phase 2 |
-| C | Grade names, pass marks, and whether position is per class or section? Today the code uses A+ to F, pass mark 40 if unset, position per class | Settings per madrasa | Phase 1 |
+| C | Grade names, pass marks, and whether position is per class or section? | **Approved** 22 December 2026: each madrasa sets its own under Exams, Result rules | Done |
 | D | Is an accountant for the whole madrasa or one branch? | **Applied in Phase 0:** whole madrasa unless a branch is set. Say if you want it otherwise | Done |
 | E | Does "no branch" mean shared or unassigned? | Unassigned: owner and admin only | Phase 2 |
 | F | Hide or build courses, resources, points? | Hide | Phase 2 |
 | G | Which phase gets public admission applications? | Phase 3 | Phase 3 |
 | H | Is the app live with real data anywhere? | Tell us | Now |
-| I | May a throwaway MySQL database be created in Laragon for testing? | Yes (Phase 0 was checked on SQLite only) | Phase 1 |
+| I | May a throwaway MySQL database be created in Laragon for testing? | Yes (Phases 0 and 1 were checked on SQLite only) | Before going live |
+| J | Should a student who failed still get a grade and a position? Today they get both | Tell us | Before first real results |
 
 ## 7. Shariah questions to confirm with a mufti
 
@@ -265,3 +287,4 @@ These are questions only. Nothing here is decided.
 |---|---|
 | 22 December 2026 | Baseline, gap check, module matrix and this plan. No application code changed |
 | 22 December 2026 | Plan approved. Phase 0 done |
+| 22 December 2026 | Phase 1 done: exams, date sheet, marks, results, result cards |
