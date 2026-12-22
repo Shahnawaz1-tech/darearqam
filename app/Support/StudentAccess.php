@@ -30,7 +30,7 @@ class StudentAccess
      */
     public function scope(Builder $query, User $user): Builder
     {
-        if ($user->isMadrasaAdmin()) {
+        if ($this->seesWholeMadrasa($user)) {
             return $query;
         }
 
@@ -65,7 +65,7 @@ class StudentAccess
             return false;
         }
 
-        if ($user->isMadrasaAdmin()) {
+        if ($this->seesWholeMadrasa($user)) {
             return true;
         }
 
@@ -76,6 +76,16 @@ class StudentAccess
         }
 
         return $this->scope(Student::query(), $user)->whereKey($student->getKey())->exists();
+    }
+
+    /**
+     * Owners, admins, and an accountant who has not been given a branch.
+     * A branch that is set but belongs elsewhere grants nothing.
+     */
+    public function seesWholeMadrasa(User $user): bool
+    {
+        return $user->isMadrasaAdmin()
+            || ($user->branch_id === null && $user->isTenantAccountant());
     }
 
     public function authorizedBranchId(User $user): ?int

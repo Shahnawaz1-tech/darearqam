@@ -1,12 +1,12 @@
 # Progress: madrasa SaaS plan
 
-Start here in a new session. Last updated: 22 December 2026, branch `shan_darearqam`, commit `103f133`.
+Start here in a new session. Last updated: 22 December 2026, branch `shan_darearqam`, after Phase 0 (code at `da5da72`, committed locally, not pushed).
 
-**Status: the plan below is waiting for the owner's approval. No application code has been changed.**
+**Status: the owner approved the plan. Phase 0 is done. Next is Phase 1, which needs decision C.**
 
 Older files in `docs/` are history. Where they differ from this file, this file is newer.
 
-## 1. Baseline (22 December 2026)
+## 1. Baseline (22 December 2026, before Phase 0, commit `103f133`)
 
 Working tree was clean before this file was added.
 
@@ -51,12 +51,12 @@ $env:PATH = "C:\laragon\bin\php\php-8.4.27-1-Win32-vs17-x64;$env:PATH"
 | Problem | Evidence |
 |---|---|
 | Exam totals count only subjects with marks. A student with 1 of 5 subjects entered shows 100% and passed | Reproduced |
-| Teacher dashboard data breaks on a second load within 15 seconds with the database cache | Reproduced |
-| Offline setup page returns a server error | Reproduced (owner, teacher) |
-| Offline attendance sync rejects a valid record | Reproduced |
-| Accountants get 403 on fees | Reproduced |
-| Parent's child page asks for `exams.name`, which does not exist. SQLite hides it; MySQL should fail | Code |
-| Archived students never appear in the list | Code |
+| Teacher dashboard data breaks on a second load within 15 seconds with the database cache (**fixed in Phase 0**) | Reproduced |
+| Offline setup page returns a server error (**fixed in Phase 0**) | Reproduced (owner, teacher) |
+| Offline attendance sync rejects a valid record (**fixed in Phase 0**) | Reproduced |
+| Accountants get 403 on fees (**fixed in Phase 0**) | Reproduced |
+| Parent's child page asks for `exams.name`, which does not exist. SQLite hides it; MySQL should fail (**fixed in Phase 0**) | Code |
+| Archived students never appear in the list (**fixed in Phase 0**) | Code |
 | Parents cannot send messages, so a teacher reply screen alone would have nothing to reply to | Code |
 | Fresh installs have no uniqueness rule on invoice numbers, receipt numbers, exam summaries, sections or guardians | Reproduced (schema) |
 | Some `exists` rules are not limited to the madrasa, against your security rule. Teacher and staff actions check ownership later in the code paths read | Code |
@@ -74,13 +74,13 @@ Order follows your sidebar.
 |---|---|---|---|---|---|---|---|
 | **1. Dashboard** | | | | | | | |
 | Admin dashboard | Yes | DashboardStats | Role | n/a | Yes | Yes | Works |
-| Teacher dashboard | Yes | Teacher\Dashboard | Role | n/a | Yes | Yes | Broken |
+| Teacher dashboard | Yes | Teacher\Dashboard | Role | n/a | Yes | Yes | Partial (sections without data entry) |
 | Student portal | Yes | Student\Dashboard | Role | n/a | Yes | Yes | Partial |
 | Parent portal | Yes | ParentPortal | Role + child link | n/a | Yes | Yes | Partial |
 | **2. Dakhla & Talaba** | | | | | | | |
 | Applications | No | None | None | Yes | Unrouted | Service only | Missing |
 | New admission | Yes | Student | Student | Yes | Yes | Yes | Works |
-| Students | Yes | Student, StudentProfile | Student | Yes | Yes | Yes | Partial (archive) |
+| Students | Yes | Student, StudentProfile | Student | Yes | Yes | Yes | Works |
 | Promotion, transfer | Yes | StudentEnrollment | Student | Yes | Yes | Yes | Partial (no branch transfer) |
 | Guardians | Via student | Student | Student | Yes | Inside student | Partly | Partial (no list) |
 | Admission settings | Yes | AdmissionSettings | Role | Yes | Yes | Yes | Works |
@@ -95,7 +95,7 @@ Order follows your sidebar.
 | Students | Yes | Attendance, Teacher\Action | Attendance | Yes | Yes | Yes | Works |
 | Staff | Yes | StaffAttendance | StaffAttendance | Yes | Yes | Policy | Works |
 | QR, ID cards | Yes | AttendanceQr | Role | Yes | Yes | Yes | Works (no real camera) |
-| Offline attendance | Yes | OfflineAccess, OfflineSync | Role | Yes | Yes | Hides the fault | Broken |
+| Offline attendance | Yes | OfflineAccess, OfflineSync | Role | Yes | Yes | Yes | Works (device download not tried in a browser) |
 | Leave | Student request, teacher decide | Student, Teacher\Action | Role | Yes | Request only | No | Backend |
 | **5. Hifz & Nazra** | | | | | | | |
 | Sabaq, sabqi, manzil | Yes | Hifz, Teacher\Action | Hifz | Yes | Yes | Yes | Partial (two copies of logic) |
@@ -111,7 +111,7 @@ Order follows your sidebar.
 | **7. Maliyat** | | | | | | | |
 | Fee structure | No | None | None | None | None | No | Missing |
 | Monthly challans (bulk) | No | None | None | None | None | No | Missing |
-| Single fees, payments, discounts, reversals | Yes | Fee | Fee | Yes | Yes | Yes | Partial (accountant blocked) |
+| Single fees, payments, discounts, reversals | Yes | Fee | Fee | Yes | Yes | Yes | Partial (no uniqueness rules) |
 | Expenses, salaries | No | None | None | None | None | No | Missing |
 | Zakat, sadaqat, atiyat | No | None | None | None | None | No | Missing |
 | **8. Asatiza & Staff** | Yes | Staff | Staff | Yes | Yes | Yes | Works |
@@ -146,14 +146,34 @@ Urdu: the files hold 963 Urdu and 965 English keys, but many admin screens do no
 
 Each step is one module, with its own tests and small commits. Every screen is built in English and Urdu, at 360px, 768px and desktop. After each phase: stop and report.
 
-### Phase 0: repair what is broken (proposed addition, small)
+### Phase 0: repair what was broken (done, 22 December 2026)
 
-1. Teacher dashboard cache.
-2. Parent child page column.
-3. Offline setup and sync.
-4. Archived student list and restore.
-5. Accountant access to fees (needs decision D).
-6. Hide the dead dashboard buttons.
+| Item | What changed |
+|---|---|
+| Teacher dashboard cache | Cache removed. Reload works and saved attendance shows at once |
+| Parent child page | Reads the exam `title` |
+| Offline attendance | Setup page opens; sync accepts valid records; students cannot mark themselves present; link hidden from the computer operator |
+| Archived students | List and restore work on desktop and phone layouts; owner and admin only |
+| Accountant and fees | No branch = whole madrasa (decision D default); a branch = that branch only. The same accountant can read the student list and profiles, not private documents |
+| Dead buttons | Removed from the teacher dashboard; the Hifz entry buttons now open the Quran lessons page |
+| Found while checking | Archived students stayed on the teacher roster, so that class could not save attendance. The phone layout had no archived view. The accountant's menu showed two links that returned 403. All fixed |
+| Found while checking | `users.role` defaults to `branch_staff`, so every account read from the database counted as branch staff. Parents got 403 on their child's page, parents and students could not load the photo, and a parent with a branch set could view every student in it. The student rules now ignore that column |
+
+Checks after Phase 0 (SQLite): Pest **484 tests, 482 passed, 2 skipped**; type check and build passed; PHPStan 765 errors (768 before, none on new lines); formatting failures are older than this phase.
+
+Browser check on a throwaway database: teacher dashboard (save and reload), offline download, record and sync, archived list and restore (desktop and 375px), accountant fees and one payment, parent child page.
+
+Not checked: MySQL, the live database, 768px, Urdu layout of these screens, a real phone, printing.
+
+Left open from Phase 0:
+
+- Deleting a branch empties `users.branch_id` (the database does this), which would widen a branch accountant to the whole madrasa. Handle it when branches are built (Phase 2). Nothing can delete a branch today.
+- The teacher dashboard is hard to read in dark mode (fixed grey text). Phase 2, with the sidebar work.
+- Sidebar links for timetable, homework and messages still lead to read-only dashboard sections. Phase 2.
+- In tests, a user made by the factory lacks database defaults such as `users.role`. Use `->fresh()` when testing who may see what.
+- The parent child page shows raw dates (`2026-12-22T00:00:00.000000Z`) and is English only. With the Urdu pass.
+- At 1024px the fee payment form is squeezed inside the table and clipped. Phase 4, or earlier if it is in your way.
+- The students screen on desktop has English-only labels, including "Archived" and "Restore". With the Urdu pass.
 
 ### Phase 1: exams, marks, results, result cards
 
@@ -216,15 +236,15 @@ The database stays shared. A separate database per madrasa (CLAUDE.md section 5)
 
 | | Question | Suggested | Needed by |
 |---|---|---|---|
-| A | Approve this plan, including Phase 0? | Yes | Now |
+| A | Approve this plan, including Phase 0? | **Approved** 22 December 2026 | Done |
 | B | Approve the Tenant design in section 5? | Yes | Phase 2 |
 | C | Grade names, pass marks, and whether position is per class or section? Today the code uses A+ to F, pass mark 40 if unset, position per class | Settings per madrasa | Phase 1 |
-| D | Is an accountant for the whole madrasa or one branch? | Whole madrasa unless a branch is set | Phase 0 |
+| D | Is an accountant for the whole madrasa or one branch? | **Applied in Phase 0:** whole madrasa unless a branch is set. Say if you want it otherwise | Done |
 | E | Does "no branch" mean shared or unassigned? | Unassigned: owner and admin only | Phase 2 |
 | F | Hide or build courses, resources, points? | Hide | Phase 2 |
 | G | Which phase gets public admission applications? | Phase 3 | Phase 3 |
 | H | Is the app live with real data anywhere? | Tell us | Now |
-| I | May a throwaway MySQL database be created in Laragon for testing? | Yes | Phase 0 |
+| I | May a throwaway MySQL database be created in Laragon for testing? | Yes (Phase 0 was checked on SQLite only) | Phase 1 |
 
 ## 7. Shariah questions to confirm with a mufti
 
@@ -244,3 +264,4 @@ These are questions only. Nothing here is decided.
 | Date | Work |
 |---|---|
 | 22 December 2026 | Baseline, gap check, module matrix and this plan. No application code changed |
+| 22 December 2026 | Plan approved. Phase 0 done |

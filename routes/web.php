@@ -190,7 +190,20 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::post('admin/students/{student}/transfer', [StudentEnrollmentController::class, 'transfer'])->name('admin.students.transfer');
         Route::post('admin/students/{student}/re-admit', [StudentEnrollmentController::class, 'reAdmit'])->name('admin.students.re-admit');
         Route::post('admin/students/bulk-promote', [StudentEnrollmentController::class, 'bulkPromote'])->name('admin.students.bulk-promote');
+        Route::get('admin/exams', [ExamController::class, 'index'])->name('admin.exams.index');
+        Route::get('admin/exams/rules', [ExamController::class, 'editRules'])->name('admin.exams.rules.edit');
+        Route::patch('admin/exams/rules', [ExamController::class, 'updateRules'])->name('admin.exams.rules.update');
         Route::post('admin/exams', [ExamController::class, 'store'])->name('admin.exams.store');
+        Route::get('admin/exams/{exam}', [ExamController::class, 'show'])->name('admin.exams.show');
+        Route::patch('admin/exams/{exam}', [ExamController::class, 'update'])->name('admin.exams.update');
+        Route::post('admin/exams/{exam}/cancel', [ExamController::class, 'cancel'])->name('admin.exams.cancel');
+        Route::post('admin/exams/{exam}/reopen', [ExamController::class, 'reopen'])->name('admin.exams.reopen');
+        Route::put('admin/exams/{exam}/date-sheet', [ExamController::class, 'updatePapers'])->name('admin.exams.date-sheet.update');
+        Route::post('admin/exams/{exam}/announce', [ExamController::class, 'announce'])->name('admin.exams.announce');
+        Route::get('admin/exams/{exam}/date-sheet/print', [ExamController::class, 'printDateSheet'])->name('admin.exams.date-sheet.print');
+        Route::post('admin/exams/{exam}/marks', [ExamController::class, 'saveMarks'])->name('admin.exams.marks.store');
+        Route::get('admin/exams/{exam}/export', [ExamController::class, 'export'])->name('admin.exams.export');
+        Route::get('admin/exams/{exam}/result-cards/print', [ExamController::class, 'printCards'])->name('admin.exams.result-cards.print');
         Route::post('admin/exams/{exam}/results', [ExamController::class, 'storeResult'])->name('admin.exams.results.store');
         Route::post('admin/exams/{exam}/publish', [ExamController::class, 'publish'])->name('admin.exams.publish');
         Route::post('admin/exams/{exam}/unpublish', [ExamController::class, 'unpublish'])->name('admin.exams.unpublish');
@@ -319,6 +332,11 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         ->middleware(RequireTenantRole::class.':staff,member')
         ->name('staff.dashboard');
     Route::middleware(RequireTenantRole::class.':staff,member')->group(function (): void {
+        Route::get('teacher/exams', [ExamController::class, 'index'])->name('teacher.exams.index');
+        Route::get('teacher/exams/{exam}', [ExamController::class, 'show'])->name('teacher.exams.show');
+        Route::post('teacher/exams/{exam}/marks', [ExamController::class, 'saveMarks'])->name('teacher.exams.marks.store');
+        Route::get('teacher/exams/{exam}/export', [ExamController::class, 'export'])->name('teacher.exams.export');
+        Route::get('teacher/exams/{exam}/date-sheet/print', [ExamController::class, 'printDateSheet'])->name('teacher.exams.date-sheet.print');
         Route::get('teacher/hifz', [TeacherHifzController::class, 'index'])->name('teacher.hifz.index');
         Route::get('teacher/subjects', [TeacherSubjectController::class, 'index'])->name('teacher.subjects.index');
         Route::get('teacher/syllabus', [SyllabusCoverageController::class, 'teacher'])->middleware(RequireTenantRole::class.':staff')->name('teacher.syllabus.index');
@@ -405,6 +423,10 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
     Route::get('parent/children/{student}', [ParentPortalController::class, 'show'])
         ->middleware(RequireTenantRole::class.':parent')
         ->name('parent.children.show');
+
+    Route::get('parent/children/{student}/results/{exam}/print', [ParentPortalController::class, 'resultCard'])
+        ->middleware(RequireTenantRole::class.':parent')
+        ->name('parent.children.result-card');
 
     Route::get('invitations', [InvitationController::class, 'index'])->name('invitations.index');
     Route::post('invitations/{invitation}/accept', [InvitationController::class, 'accept'])->middleware('throttle:10,1')->name('invitations.accept');

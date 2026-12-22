@@ -79,7 +79,6 @@ export function HomeworkStatus({ items, t }: { items: {id:number;title:string;cl
         <span className="flex size-9 items-center justify-center rounded-lg bg-amber-50 text-amber-700"><CheckSquare className="size-4" /></span>
         <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{item.title}</p><p className="text-[11px] text-slate-500">{item.className} · {t.submitted} {item.submitted}/{item.total}</p></div>
         <span className={`rounded-full px-2 py-1 text-[9px] ${item.status === 'submitted' ? 'bg-emerald-50 text-emerald-700' : item.status === 'overdue' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'}`}>{t[item.status as 'submitted'|'pending'|'overdue']}</span>
-        <button type="button" className="rounded-md bg-[var(--brand-soft)] px-2.5 py-1.5 text-[10px] font-semibold text-[var(--brand)]">{t.gradeNow}</button>
     </li>)}</ul>;
 }
 
@@ -143,6 +142,6 @@ export function TopStudents({ items }: { items: {id:number;name:string;percent:n
 export function ParentComms({ items, t }: { items: {id:number;guardian:string;channel:string;subject:string;body:string;date:string|null}[]; t: TeacherCopy }) {
     if (!items.length) return <p className="py-8 text-center text-sm text-slate-500">{t.noMessages}</p>;
     return <ul className="space-y-3">{items.slice(0,3).map((item) => <li key={item.id} className="border-b border-slate-100 pb-3 last:border-0">
-        <div className="flex items-center gap-2"><span className="flex size-8 items-center justify-center rounded-full bg-[var(--brand-soft)] text-[var(--brand)]">{item.channel==='email'?<Mail className="size-4"/>:<MessageCircle className="size-4"/>}</span><div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold">{item.guardian}</p><p className="truncate text-[10px] text-slate-400">{item.subject}</p></div></div><p className="ms-10 mt-1 line-clamp-3 text-[11px] text-slate-600">{item.body}</p><button type="button" className="ms-10 mt-2 rounded-md bg-[var(--brand-soft)] px-2 py-1 text-[10px] font-semibold text-[var(--brand)]">{t.reply}</button>
+        <div className="flex items-center gap-2"><span className="flex size-8 items-center justify-center rounded-full bg-[var(--brand-soft)] text-[var(--brand)]">{item.channel==='email'?<Mail className="size-4"/>:<MessageCircle className="size-4"/>}</span><div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold">{item.guardian}</p><p className="truncate text-[10px] text-slate-400">{item.subject}</p></div></div><p className="ms-10 mt-1 line-clamp-3 text-[11px] text-slate-600">{item.body}</p>
     </li>)}</ul>;
 }

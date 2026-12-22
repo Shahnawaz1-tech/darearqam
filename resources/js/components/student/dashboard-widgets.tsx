@@ -1377,13 +1377,15 @@ export function ExamResult({
                             {result.marks}/{result.total}
                         </span>
                     </div>
-                    <Link
+                    <a
                         href={`/student/result/${result.examId}/print`}
+                        target="_blank"
+                        rel="noreferrer"
                         className="mt-2 inline-flex items-center gap-1 text-xs text-[var(--brand)]"
                     >
                         <Download className="size-3.5" />
                         {t.viewResults}
-                    </Link>
+                    </a>
                 </div>
             )}
             {exams.length > 0 && (
@@ -1475,12 +1477,14 @@ export function ExamHistory({
                                 </span>
                             </td>
                             <td className="px-3 py-3">
-                                <Link
+                                <a
                                     href={`/student/result/${item.examId}/print`}
+                                    target="_blank"
+                                    rel="noreferrer"
                                     className="text-xs font-semibold text-[var(--brand)] hover:underline"
                                 >
                                     {t.viewResults}
-                                </Link>
+                                </a>
                             </td>
                         </tr>
                     ))}

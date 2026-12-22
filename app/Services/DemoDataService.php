@@ -237,6 +237,11 @@ class DemoDataService
             }
         }
 
+        // Result cards and positions need the totals, as for any published exam.
+        foreach ($examsByClass as $exam) {
+            app(ExamResultService::class)->recalculate($exam);
+        }
+
         // 6. Attendance (last 30 days, skip Fridays)
         $today = Carbon::today();
         foreach ($activeStudents as $student) {

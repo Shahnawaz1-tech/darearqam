@@ -162,6 +162,20 @@ const GROUPS: NavGroup[] = [
                 requires: ['staff.dashboard'],
             },
             {
+                key: 'exams',
+                label: 'nav.exams',
+                href: '/admin/exams',
+                icon: FileText,
+                requires: ['exams.manage'],
+            },
+            {
+                key: 'teacher-exams',
+                label: 'nav.exams',
+                href: '/teacher/exams',
+                icon: FileText,
+                requires: ['exams.teach'],
+            },
+            {
                 key: 'syllabus-admin',
                 label: 'nav.syllabusCoverage',
                 href: '/admin/syllabus',
@@ -335,14 +349,14 @@ const GROUPS: NavGroup[] = [
                 label: 'nav.documents.feeVouchers',
                 href: '/admin/documents/fee-vouchers',
                 icon: ReceiptText,
-                requires: ['admin.dashboard', 'fees.view'],
+                requires: ['admin.dashboard'],
             },
             {
                 key: 'fee-receipts',
                 label: 'nav.documents.feeReceipts',
                 href: '/admin/documents/fee-receipts',
                 icon: Wallet,
-                requires: ['admin.dashboard', 'fees.view'],
+                requires: ['admin.dashboard'],
             },
             {
                 key: 'certificates',

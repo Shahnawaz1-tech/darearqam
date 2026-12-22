@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Student;
 use App\Http\Controllers\Controller;
 use App\Models\Student;
 use App\Models\StudentHifzEnrollment;
+use App\Models\StudentExamSummary;
 use App\Models\StudentHifzMonthlySummary;
 use App\Models\Subject;
 use App\Models\Tenant;
@@ -240,12 +241,20 @@ class DashboardController extends Controller
         $examRows = DB::table('results as r')
             ->join('exams as e', 'e.id', '=', 'r.exam_id')
             ->join('subjects as s', 's.id', '=', 'r.subject_id')
+            ->leftJoin('exam_subjects as es', fn ($join) => $join->on('es.exam_id', '=', 'r.exam_id')->on('es.subject_id', '=', 'r.subject_id'))
             ->where('r.tenant_id', $tenantId)->where('r.student_id', $studentId)->where('e.tenant_id', $tenantId)
-            ->where('e.is_published', true)->when($classId, fn ($q) => $q->where('e.class_id', $classId))
-            ->select('e.id as exam_id', 'e.title as exam_title', 'e.exam_date', 's.name as subject', 's.total_marks as total', 'r.marks_obtained as marks')
-            ->orderByDesc('e.exam_date')->get();
+            // Results from an earlier class stay visible after promotion.
+            ->where('e.is_published', true)
+            ->select('e.id as exam_id', 'e.title as exam_title', 'e.exam_date', 's.name as subject', DB::raw('COALESCE(es.total_marks, s.total_marks) as total'), 'r.marks_obtained as marks')
+            ->orderByDesc('e.exam_date')->orderByDesc('e.id')->get();
         $groupedExams = $examRows->groupBy('exam_id')->values();
-        $examAverage = static function ($rows): float {
+        // Published totals and grades follow the madrasa's own rules.
+        $summaries = StudentExamSummary::query()->where('student_id', $studentId)->get()->keyBy('exam_id');
+        $examAverage = static function ($rows) use ($summaries): float {
+            $summary = $summaries->get($rows->first()?->exam_id);
+            if ($summary !== null) {
+                return round((float) $summary->percentage, 1);
+            }
             $total = (int) $rows->sum('total');
 
             return $total > 0 ? round(((int) $rows->sum('marks') / $total) * 100, 1) : 0.0;
@@ -254,7 +263,7 @@ class DashboardController extends Controller
         $previousExamRows = $groupedExams->get(1, collect());
         $latestPct = $examAverage($latestExamRows);
         $previousPct = $examAverage($previousExamRows);
-        $resultGrade = $this->grade($latestPct);
+        $resultGrade = $summaries->get($latestExamRows->first()?->exam_id)->grade ?? $this->grade($latestPct);
         $latestResult = $latestExamRows->isEmpty() ? null : [
             'exam' => $latestExamRows->first()->exam_title, 'date' => $latestExamRows->first()->exam_date,
             'marks' => (int) $latestExamRows->sum('marks'), 'total' => (int) $latestExamRows->sum('total'),
@@ -262,7 +271,7 @@ class DashboardController extends Controller
             'subjects' => $latestExamRows->map(fn ($row): array => ['name' => $row->subject, 'marks' => (int) $row->marks, 'total' => (int) $row->total])->values(),
             'examId' => (int) $latestExamRows->first()->exam_id,
         ];
-        $resultHistory = $groupedExams->map(function ($rows) use ($examAverage): array {
+        $resultHistory = $groupedExams->map(function ($rows) use ($examAverage, $summaries): array {
             $percent = $examAverage($rows);
 
             return [
@@ -271,7 +280,7 @@ class DashboardController extends Controller
                 'marks' => (int) $rows->sum('marks'),
                 'total' => (int) $rows->sum('total'),
                 'percent' => $percent,
-                'grade' => $this->grade($percent),
+                'grade' => $summaries->get($rows->first()->exam_id)->grade ?? $this->grade($percent),
                 'examId' => (int) $rows->first()->exam_id,
                 'subjects' => $rows->map(fn ($row): array => [
                     'name' => $row->subject,
@@ -312,8 +321,11 @@ class DashboardController extends Controller
         $feeHistory = (clone $feesQuery)->orderByDesc('month')->limit(4)->get(['id', 'title', 'amount', 'paid_amount', 'due_date', 'status', 'month'])->map(fn ($fee): array => ['id' => (int) $fee->id, 'title' => $fee->title, 'amount' => (int) $fee->amount, 'paid' => (int) $fee->paid_amount, 'dueDate' => $fee->due_date, 'status' => $fee->status]);
 
         $upcomingExams = $classId ? DB::table('exams as e')->leftJoin('exam_subjects as es', fn ($join) => $join->on('es.exam_id', '=', 'e.id')->where('es.tenant_id', '=', $tenantId))
-            ->where('e.tenant_id', $tenantId)->where('e.class_id', $classId)->where('e.is_published', true)->whereDate('e.exam_date', '>=', $today->toDateString())
-            ->orderBy('e.exam_date')->limit(12)->get(['e.id', 'e.title', 'e.exam_date', 'es.subject', 'es.time', 'es.hall'])
+            ->where('e.tenant_id', $tenantId)->where('e.class_id', $classId)->whereNull('e.cancelled_at')
+            ->where(fn ($query) => $query->whereNotNull('e.datesheet_announced_at')->orWhere('e.is_published', true))
+            ->whereRaw('date(COALESCE(es.date, e.exam_date)) >= ?', [$today->toDateString()])
+            ->orderByRaw('COALESCE(es.date, e.exam_date)')->orderBy('es.time')->limit(12)
+            ->get(['e.id', 'e.title', DB::raw('COALESCE(es.date, e.exam_date) as exam_date'), 'es.subject', 'es.time', 'es.hall'])
             ->map(fn ($exam): array => ['id' => (int) $exam->id, 'title' => $exam->title, 'date' => $exam->exam_date, 'subject' => $exam->subject, 'time' => $exam->time, 'hall' => $exam->hall])->values() : collect();
 
         $hifzEnrollment = StudentHifzEnrollment::query()

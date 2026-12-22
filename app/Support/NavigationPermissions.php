@@ -57,6 +57,8 @@ class NavigationPermissions
             'staff.dashboard' => in_array($role, [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER], true),
             'student.portal' => $role === Tenant::ROLE_STUDENT,
             'parent.dashboard' => $role === Tenant::ROLE_PARENT,
+            'exams.manage' => $isAdminRole,
+            'exams.teach' => in_array($role, [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER], true),
             'syllabus.admin' => $isAdminRole,
             'syllabus.teacher' => $role === Tenant::ROLE_STAFF,
             'syllabus.operator' => $role === Tenant::ROLE_COMPUTER_OPERATOR,

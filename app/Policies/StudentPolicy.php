@@ -12,8 +12,10 @@ class StudentPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->isMadrasaAdmin()
-            || app(StudentAccess::class)->authorizedBranchId($user) !== null
+        $access = app(StudentAccess::class);
+
+        return $access->seesWholeMadrasa($user)
+            || $access->authorizedBranchId($user) !== null
                 && ($user->isBranchAdmin() || $user->isTenantAccountant());
     }
 
@@ -28,14 +30,8 @@ class StudentPolicy
             return app(StudentAccess::class)->canView($user, $student);
         }
 
-        if ($user->isBranchStaff()) {
-            $branchId = app(StudentAccess::class)->authorizedBranchId($user);
-
-            return $branchId !== null
-                && (int) $student->branch_id === $branchId
-                && (int) $student->tenant_id === (int) $tenant->getKey();
-        }
-
+        // The role for this madrasa decides. The legacy users.role column is not
+        // consulted: it defaults to "branch_staff" on every account.
         if (app(StudentAccess::class)->canView($user, $student)) {
             return true;
         }

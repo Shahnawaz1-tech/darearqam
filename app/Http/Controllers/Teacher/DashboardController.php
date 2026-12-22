@@ -45,12 +45,13 @@ class DashboardController extends Controller
     private function payload(int $tenantId, Tenant $tenant, int $teacherId, $classIds, CarbonImmutable $today, ?int $branchId): array
     {
         $studentIds = $classIds->isEmpty() ? collect() : DB::table('students')
-            ->where('tenant_id', $tenantId)->whereIn('class_id', $classIds->all())->where('status', 'active')
+            ->where('tenant_id', $tenantId)->whereIn('class_id', $classIds->all())->where('status', 'active')->whereNull('deleted_at')
             ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))->pluck('id');
         $studentsTrend = $classIds->isEmpty() ? 0 : DB::table('students')
             ->where('tenant_id', $tenantId)
             ->whereIn('class_id', $classIds->all())
             ->where('status', 'active')
+            ->whereNull('deleted_at')
             ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
             ->whereBetween('admission_date', [$today->subDays(30)->toDateString(), $today->toDateString()])
             ->count();
@@ -109,6 +110,7 @@ class DashboardController extends Controller
                     ->whereColumn('class_students.class_id', 'h.class_id')
                     ->where('class_students.tenant_id', $tenantId)
                     ->where('class_students.status', 'active')
+                    ->whereNull('class_students.deleted_at')
                     ->when($branchId !== null, fn ($query) => $query->where('class_students.branch_id', $branchId)),
                 'class_students'
             )
@@ -159,7 +161,7 @@ class DashboardController extends Controller
 
         $topStudents = $classIds->isEmpty() ? collect() : DB::table('results as r')
             ->join('students as st', 'st.id', '=', 'r.student_id')->join('exams as e', 'e.id', '=', 'r.exam_id')
-            ->join('subjects as s', 's.id', '=', 'r.subject_id')->where('r.tenant_id', $tenantId)->whereIn('e.class_id', $classIds->all())
+            ->join('subjects as s', 's.id', '=', 'r.subject_id')->where('r.tenant_id', $tenantId)->whereIn('e.class_id', $classIds->all())->whereNull('st.deleted_at')
             ->when($branchId !== null, fn ($query) => $query->where('st.branch_id', $branchId))
             ->select('st.id', 'st.name')->selectRaw('SUM(r.marks_obtained) * 100.0 / NULLIF(SUM(s.total_marks), 0) as percent')
             ->groupBy('st.id', 'st.name')->orderByDesc('percent')->limit(5)->get()
@@ -220,7 +222,8 @@ class DashboardController extends Controller
             ->leftJoin('students as st', function ($join) use ($tenantId): void {
                 $join->on('st.class_id', '=', 'cl.id')
                     ->where('st.tenant_id', $tenantId)
-                    ->where('st.status', 'active');
+                    ->where('st.status', 'active')
+                    ->whereNull('st.deleted_at');
             })
             ->where('cl.tenant_id', $tenantId)
             ->when($branchId !== null, fn ($query) => $query->where('st.branch_id', $branchId))
@@ -241,6 +244,7 @@ class DashboardController extends Controller
             ->where('tenant_id', $tenantId)
             ->whereIn('class_id', $classIds->all())
             ->where('status', 'active')
+            ->whereNull('deleted_at')
             ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
             ->orderBy('class_id')->orderBy('roll_number')->orderBy('name')
             ->get(['id', 'name', 'roll_number', 'class_id', 'section_id']);
