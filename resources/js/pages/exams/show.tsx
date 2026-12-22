@@ -305,9 +305,9 @@ export default function ExamShow({
                                                 >
                                                     {student.summary?.position}
                                                 </span>
-                                                <bdi className="min-w-40 flex-1 font-medium">
-                                                    {student.name}
-                                                </bdi>
+                                                <span className="min-w-40 flex-1 font-medium">
+                                                    <bdi>{student.name}</bdi>
+                                                </span>
                                                 <span dir="ltr">
                                                     {student.summary?.obtained}/
                                                     {student.summary?.total}

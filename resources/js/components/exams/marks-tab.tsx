@@ -202,9 +202,9 @@ export function MarksTab({
                             className="flex flex-wrap items-center gap-3 py-2"
                         >
                             <span className="min-w-40 flex-1">
-                                <bdi className="block font-medium">
-                                    {student.name}
-                                </bdi>
+                                <span className="block font-medium">
+                                    <bdi>{student.name}</bdi>
+                                </span>
                                 <span className="text-xs text-muted-foreground">
                                     {student.number ?? '—'}
                                 </span>
