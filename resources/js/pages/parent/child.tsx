@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, CalendarDays, Wallet } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useI18n } from '@/lib/i18n';
 
 type Child = { id: number; name: string; admissionNumber: string | null; class: string | null; section: string | null; session: string | null; attendance: { present: number; sessions: number; percent: number | null }; fees: { total: number; paid: number } };
 type Row = {
@@ -15,9 +16,12 @@ type Row = {
 };
 
 type Profile = { fatherName: string | null; motherName: string | null; dateOfBirth: string | null; gender: string | null; address: string | null; phone: string | null };
+type ResultCard = { examId: number; title: string | null; percentage: number; grade: string | null; passed: boolean; position: number | null };
 type Invoice = { invoice_number: string; title: string; total: number; due_date: string | null; status: string; payments: { receipt_number: string; amount: number; paid_at: string }[] };
 
-export default function ParentChild({ child, profile, attendance, results, exams, fees, invoices, remarks, hifz, notices }: { child: Child; profile: Profile; attendance: Row[]; results: Row[]; exams: Row[]; fees: Row[]; invoices: Invoice[]; remarks: Row[]; hifz: Row[]; notices: Row[] }) {
+export default function ParentChild({ child, profile, attendance, results, exams, fees, invoices, remarks, hifz, notices, resultCards }: { child: Child; profile: Profile; attendance: Row[]; results: Row[]; exams: Row[]; fees: Row[]; invoices: Invoice[]; remarks: Row[]; hifz: Row[]; notices: Row[]; resultCards: ResultCard[] }) {
+    const { t } = useI18n();
+
     return (
         <>
             <Head title={`${child.name} · Parent portal`} />
@@ -34,6 +38,27 @@ export default function ParentChild({ child, profile, attendance, results, exams
                     <DataSection title="Recent attendance" rows={attendance.map((row) => ({ label: String(row.date ?? ''), detail: String(row.session ?? 'daily'), value: String(row.status ?? '') }))} />
                     <DataSection title="Upcoming examinations" rows={exams.map((row) => ({ label: String(row.title ?? ''), detail: `${row.exam_date ?? ''}${row.hall ? ` · ${row.hall}` : ''}`, value: String(row.starts_at ?? '') }))} />
                     <DataSection title="Examination results" rows={results.map((row) => ({ label: String(row.exam?.title ?? 'Examination'), detail: String(row.subject?.name ?? ''), value: `${row.marks_obtained ?? '—'}${row.grade ? ` · ${row.grade}` : ''}` }))} />
+                    {resultCards.length > 0 && (
+                        <section className="rounded-xl border border-border bg-card p-5">
+                            <h2 className="font-semibold">{t('exams.resultCards')}</h2>
+                            <ul className="mt-3 divide-y divide-border">
+                                {resultCards.map((card) => (
+                                    <li key={card.examId} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+                                        <span>
+                                            <bdi className="font-medium">{card.title}</bdi>
+                                            <span className="block text-xs text-foreground-tertiary">
+                                                {card.percentage}% · <bdi>{card.grade}</bdi> · {card.passed ? t('exams.pass') : t('exams.fail')}
+                                                {card.position ? ` · ${t('exams.position')} ${card.position}` : ''}
+                                            </span>
+                                        </span>
+                                        <a className="font-semibold text-brand underline" href={`/parent/children/${child.id}/results/${card.examId}/print`} target="_blank" rel="noreferrer">
+                                            {t('exams.card')}
+                                        </a>
+                                    </li>
+                                ))}
+                            </ul>
+                        </section>
+                    )}
                     <DataSection title="Fee details" rows={fees.map((row) => ({ label: String(row.title ?? 'Fee'), detail: String(row.due_date ?? ''), value: `Balance ${Math.max(0, Number(row.amount ?? 0) - Number(row.paid_amount ?? 0)).toLocaleString()}` }))} />
                     <DataSection title="Payment receipts" rows={invoices.flatMap((invoice) => invoice.payments.map((payment) => ({ label: payment.receipt_number, detail: `${invoice.title} · ${payment.paid_at}`, value: payment.amount.toLocaleString() })))} />
                     <DataSection title="Teacher remarks" rows={remarks.map((row) => ({ label: String(row.category ?? 'Remark'), detail: String(row.date ?? ''), value: String(row.body ?? '') }))} />
