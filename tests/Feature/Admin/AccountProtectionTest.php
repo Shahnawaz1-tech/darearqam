@@ -54,9 +54,10 @@ test('a new madrasa owner cannot take over an account from another madrasa', fun
 
     actingInSchool($attacker, $attackerSchool)
         ->patch(route('admin.users.update', $victim), protectionPayload($victim, ['email' => 'attacker@example.com']))
-        ->assertForbidden();
+        ->assertNotFound();
 
-    expect($victim->fresh()->email)->toBe($originalEmail);
+    expect($victim->fresh()->email)->toBe($originalEmail)
+        ->and($attackerSchool->users()->whereKey($victim->id)->exists())->toBeFalse();
 });
 
 test('an admin cannot change another persons login email', function () {

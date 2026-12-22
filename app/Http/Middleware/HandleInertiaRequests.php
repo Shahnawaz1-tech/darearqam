@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Tenant;
+use App\Models\TenantInvitation;
 use App\Support\LocaleManager;
 use App\Support\NavigationPermissions;
 use App\Tenancy\TenantContext;
@@ -82,6 +83,9 @@ class HandleInertiaRequests extends Middleware
                     ]
                     : null,
             ],
+            'pendingInvitations' => fn (): int => $request->user()
+                ? TenantInvitation::query()->forUser($request->user())->pending()->count()
+                : 0,
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

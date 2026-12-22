@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Tenant;
+use App\Models\TenantInvitation;
 use App\Models\User;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Collection;
@@ -15,6 +16,13 @@ function createTenantWithOwner(User $owner, string $name): Tenant
     $tenant->users()->attach($owner->id, ['role' => Tenant::ROLE_OWNER]);
 
     return $tenant;
+}
+
+function acceptInvitationAs(User $invitee): void
+{
+    $invitation = TenantInvitation::query()->where('email', mb_strtolower($invitee->email))->sole();
+
+    test()->actingAs($invitee)->post(route('invitations.accept', $invitation))->assertRedirect(route('dashboard'));
 }
 
 test('guests cannot create tenants', function () {
@@ -141,6 +149,7 @@ test('owners can add existing accounts and transfer ownership', function () {
             'role' => Tenant::ROLE_ADMIN,
         ])
         ->assertRedirect(route('dashboard'));
+    acceptInvitationAs($newMember);
 
     $this->assertDatabaseHas('tenant_user', [
         'tenant_id' => $tenant->id,
@@ -148,7 +157,7 @@ test('owners can add existing accounts and transfer ownership', function () {
         'role' => Tenant::ROLE_ADMIN,
     ]);
 
-    $this->patch(route('tenants.members.update', [$tenant, $newMember]), [
+    $this->actingAs($owner)->patch(route('tenants.members.update', [$tenant, $newMember]), [
         'role' => Tenant::ROLE_OWNER,
     ])->assertRedirect(route('dashboard'));
 
@@ -175,6 +184,7 @@ test('owners can assign staff student and parent roles', function (string $role)
             'role' => $role,
         ])
         ->assertRedirect(route('dashboard'));
+    acceptInvitationAs($member);
 
     $this->assertDatabaseHas('tenant_user', [
         'tenant_id' => $tenant->id,
@@ -198,6 +208,7 @@ test('owners can link registered parent accounts to a tenant', function () {
             'role' => Tenant::ROLE_PARENT,
         ])
         ->assertRedirect(route('dashboard'));
+    acceptInvitationAs($parent);
 
     $this->assertDatabaseHas('tenant_user', [
         'tenant_id' => $tenant->id,

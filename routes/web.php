@@ -48,6 +48,7 @@ use App\Http\Controllers\Teacher\ActionController as TeacherActionController;
 use App\Http\Controllers\Teacher\DashboardController as TeacherDashboardController;
 use App\Http\Controllers\Teacher\HifzController as TeacherHifzController;
 use App\Http\Controllers\Teacher\SubjectController as TeacherSubjectController;
+use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\TenantController;
 use App\Http\Controllers\WelcomeController;
 use App\Http\Middleware\EnsureActiveAccount;
@@ -248,6 +249,7 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::post('admin/users', [UserManagementController::class, 'store'])->name('admin.users.store');
         Route::patch('admin/users/{user}', [UserManagementController::class, 'update'])->name('admin.users.update');
         Route::delete('admin/users/{user}', [UserManagementController::class, 'destroy'])->name('admin.users.destroy');
+        Route::delete('admin/invitations/{invitation}', [UserManagementController::class, 'cancelInvitation'])->name('admin.invitations.destroy');
 
         Route::get('admin/user-approvals', [UserApprovalController::class, 'index'])->name('admin.user-approvals.index');
         Route::get('admin/user-approvals/{user}', [UserApprovalController::class, 'show'])->name('admin.user-approvals.show');
@@ -365,10 +367,15 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         ->middleware(RequireTenantRole::class.':parent')
         ->name('parent.children.show');
 
+    Route::get('invitations', [InvitationController::class, 'index'])->name('invitations.index');
+    Route::post('invitations/{invitation}/accept', [InvitationController::class, 'accept'])->middleware('throttle:10,1')->name('invitations.accept');
+    Route::post('invitations/{invitation}/decline', [InvitationController::class, 'decline'])->middleware('throttle:10,1')->name('invitations.decline');
+
     Route::post('tenants', [TenantController::class, 'store'])->name('tenants.store');
     Route::post('tenants/{tenant}/switch', [TenantController::class, 'switchTenant'])
         ->name('tenants.switch');
     Route::post('tenants/{tenant}/members', [TenantController::class, 'storeMember'])
+        ->middleware('throttle:20,1')
         ->name('tenants.members.store');
     Route::patch('tenants/{tenant}/members/{user}', [TenantController::class, 'updateMember'])
         ->name('tenants.members.update');

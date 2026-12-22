@@ -57,5 +57,12 @@
     "admissionPrint_date": "التاريخ",
     "Only the account holder can change their login email, from their profile settings.": "لا يمكن تغيير بريد تسجيل الدخول إلا من صاحب الحساب من إعدادات ملفه الشخصي.",
     "This account is also used outside this madrasa, so only its owner can change the name or phone.": "هذا الحساب مستخدم خارج هذه المدرسة، لذا لا يغيّر الاسم أو الهاتف إلا صاحبه.",
-    "This account is also used outside this madrasa and cannot be suspended or reactivated here.": "هذا الحساب مستخدم خارج هذه المدرسة ولا يمكن إيقافه أو إعادة تفعيله من هنا."
+    "This account is also used outside this madrasa and cannot be suspended or reactivated here.": "هذا الحساب مستخدم خارج هذه المدرسة ولا يمكن إيقافه أو إعادة تفعيله من هنا.",
+    "Invitation sent. The account joins when its owner accepts.": "تم إرسال الدعوة. ينضم الحساب عندما يقبلها صاحبه.",
+    "Invitation cancelled.": "تم إلغاء الدعوة.",
+    "Student admitted. The parent was invited and sees this child after accepting.": "تم قبول الطالب. تمت دعوة ولي الأمر وسيرى الطفل بعد القبول.",
+    "You are invited to join :madrasa": "أنت مدعو للانضمام إلى :madrasa",
+    ":madrasa has invited your account to join. Nothing changes unless you accept.": "دعت :madrasa حسابك للانضمام. لن يتغير شيء ما لم تقبل.",
+    "Review invitation": "مراجعة الدعوة",
+    "The invitation expires in :days days. Ignore this email if you do not know this madrasa.": "تنتهي صلاحية الدعوة خلال :days أيام. تجاهل هذه الرسالة إن كنت لا تعرف هذه المدرسة."
 }

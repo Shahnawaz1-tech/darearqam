@@ -1,6 +1,6 @@
 # Production Readiness Roadmap
 
-Date: 22 December 2026. Status: **phase 1a approved and implemented, not deployed. See [progress](IMPLEMENTATION_PROGRESS.md). Later phases await approval.**
+Date: 22 December 2026. Status: **phases 1a and 1b approved and implemented, not deployed. See [progress](IMPLEMENTATION_PROGRESS.md). Later phases await approval.**
 
 Finding ids refer to the [master audit](MASTER_PROJECT_AUDIT.md), [security audit](SECURITY_AND_TENANCY_AUDIT.md) and [UI audit](UI_UX_AUDIT.md).
 

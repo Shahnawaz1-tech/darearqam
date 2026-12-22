@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Models\Tenant;
+use App\Models\TenantInvitation;
 use App\Models\Student;
 use App\Models\User;
 use App\Support\AccountProtection;
@@ -100,6 +101,14 @@ class UserManagementController
                 'suspended' => (clone $baseQuery)->where('registration_status', 'suspended')->count(),
             ],
             'canManageAdmissions' => Gate::allows('create', Student::class),
+            'invitations' => $teacher ? [] : TenantInvitation::query()->where('tenant_id', $tenant->id)->pending()
+                ->latest('id')->get()
+                ->map(fn (TenantInvitation $invitation): array => [
+                    'id' => $invitation->id,
+                    'email' => $invitation->email,
+                    'role' => $invitation->role,
+                    'expires_at' => $invitation->expires_at->toDateString(),
+                ]),
         ]);
     }
 
@@ -226,6 +235,19 @@ class UserManagementController
         });
 
         return to_route('admin.users.index')->with('success', 'User removed from this school.');
+    }
+
+    public function cancelInvitation(Request $request, TenantInvitation $invitation, TenantContext $context): RedirectResponse
+    {
+        $tenant = $this->adminTenant($context);
+        abort_unless((int) $invitation->tenant_id === (int) $tenant->id, 404);
+        if ($invitation->role === Tenant::ROLE_ADMIN) {
+            abort_unless($request->user()->tenants()->whereKey($tenant->id)->wherePivot('role', Tenant::ROLE_OWNER)->exists(), 403);
+        }
+
+        $invitation->delete();
+
+        return to_route('admin.users.index')->with('success', __('Invitation cancelled.'));
     }
 
     private function adminTenant(TenantContext $context): Tenant

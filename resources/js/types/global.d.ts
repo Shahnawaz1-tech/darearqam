@@ -21,6 +21,7 @@ declare module '@inertiajs/core' {
             auth: Auth;
             tenancy: Tenancy;
             sidebarOpen: boolean;
+            pendingInvitations: number;
             [key: string]: unknown;
         };
     }

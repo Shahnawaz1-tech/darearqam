@@ -77,5 +77,12 @@
     "admissionPrint_date": "تاریخ",
     "Only the account holder can change their login email, from their profile settings.": "لاگ اِن ای میل صرف اکاؤنٹ کا مالک اپنی پروفائل کی ترتیبات سے تبدیل کر سکتا ہے۔",
     "This account is also used outside this madrasa, so only its owner can change the name or phone.": "یہ اکاؤنٹ اس مدرسے سے باہر بھی استعمال ہوتا ہے، اس لیے نام اور فون صرف اس کا مالک تبدیل کر سکتا ہے۔",
-    "This account is also used outside this madrasa and cannot be suspended or reactivated here.": "یہ اکاؤنٹ اس مدرسے سے باہر بھی استعمال ہوتا ہے اور یہاں سے معطل یا بحال نہیں کیا جا سکتا۔"
+    "This account is also used outside this madrasa and cannot be suspended or reactivated here.": "یہ اکاؤنٹ اس مدرسے سے باہر بھی استعمال ہوتا ہے اور یہاں سے معطل یا بحال نہیں کیا جا سکتا۔",
+    "Invitation sent. The account joins when its owner accepts.": "دعوت بھیج دی گئی۔ اکاؤنٹ اس کے مالک کے قبول کرنے پر شامل ہوگا۔",
+    "Invitation cancelled.": "دعوت منسوخ کر دی گئی۔",
+    "Student admitted. The parent was invited and sees this child after accepting.": "طالب علم کا داخلہ ہو گیا۔ سرپرست کو دعوت بھیجی گئی ہے، قبول کرنے کے بعد وہ بچے کو دیکھ سکیں گے۔",
+    "You are invited to join :madrasa": "آپ کو :madrasa میں شامل ہونے کی دعوت ہے",
+    ":madrasa has invited your account to join. Nothing changes unless you accept.": ":madrasa نے آپ کے اکاؤنٹ کو شامل ہونے کی دعوت دی ہے۔ آپ کے قبول کرنے تک کچھ تبدیل نہیں ہوگا۔",
+    "Review invitation": "دعوت دیکھیں",
+    "The invitation expires in :days days. Ignore this email if you do not know this madrasa.": "دعوت :days دن میں ختم ہو جائے گی۔ اگر آپ اس مدرسے کو نہیں جانتے تو اس ای میل کو نظر انداز کریں۔"
 }

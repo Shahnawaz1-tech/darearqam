@@ -16,4 +16,11 @@ The teacher screen (`/admin/staff`) acts only on `staff` and `member` membership
 
 **Consequence:** an admin who mistypes an email while creating an account cannot correct it. They create a new account with the right address and remove the wrong one.
 
-**Not covered yet:** consent before an existing account is added (phase 1b); teacher permissions, madrasa approval and per-madrasa suspension (phase 1c).
+**Not covered yet:** teacher permissions, madrasa approval and per-madrasa suspension (phase 1c).
+
+## 2026-12-22: Existing accounts join by invitation
+
+- The invitation is matched to the signed-in account's verified email, so no secret link is needed.
+- `tenant_invitations` is not tenant-scoped, because the invited person is not yet a member. Every query filters by that person's email or by the authorized madrasa.
+- One row per madrasa and email; inviting again renews it.
+- Accounts created by a madrasa are new, so they are still added directly.

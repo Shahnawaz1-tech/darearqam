@@ -34,7 +34,7 @@ Basic isolation between madrasas is good. Ten direct attempts by one madrasa's o
 | SEC-14 | Low | Legacy `users.role` is still read by a policy path | Code review |
 | SEC-15 | Low | Two-factor authentication is not enabled | Code review |
 
-**Update, phase 1a:** the email change step of SEC-01, and SEC-02, are fixed in the working tree (see [progress](IMPLEMENTATION_PROGRESS.md)). Adding an account without consent is still open. The text below describes commit `1ca4bda`.
+**Update, phase 1a:** the email change step of SEC-01, and SEC-02, are fixed in the working tree (see [progress](IMPLEMENTATION_PROGRESS.md)). Phase 1b then added invitations, so adding an account now needs its owner's consent. The text below describes commit `1ca4bda`.
 
 ## Findings
 

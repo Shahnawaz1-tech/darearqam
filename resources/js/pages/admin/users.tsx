@@ -47,7 +47,15 @@ type UserRow = {
     admission_student_id: number | null;
 };
 
+type PendingInvitation = {
+    id: number;
+    email: string;
+    role: string;
+    expires_at: string;
+};
+
 type Props = {
+    invitations: PendingInvitation[];
     users: {
         data: UserRow[];
         links: { url: string | null; label: string; active: boolean }[];
@@ -193,6 +201,7 @@ export default function UsersPage({
     filters,
     counts,
     canManageAdmissions,
+    invitations,
 }: Props) {
     const [createOpen, setCreateOpen] = useState(false);
     const [activeGroup, setActiveGroup] = useState('all');
@@ -272,6 +281,43 @@ export default function UsersPage({
                         </div>
                     ))}
                 </section>
+
+                {invitations.length > 0 && (
+                    <section className="rounded-2xl border border-border bg-card p-4 shadow-xs">
+                        <h2 className="text-sm font-semibold text-brand-ink">
+                            {t('invitations.pendingTitle')}
+                        </h2>
+                        <ul className="mt-2 divide-y divide-border-subtle">
+                            {invitations.map((invitation) => (
+                                <li
+                                    key={invitation.id}
+                                    className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
+                                >
+                                    <span className="min-w-0 break-all">
+                                        <bdi>{invitation.email}</bdi>
+                                        <span className="text-muted-foreground">
+                                            {' · '}
+                                            {t(
+                                                `invitations.roles.${invitation.role}`,
+                                            )}
+                                            {' · '}
+                                            {t('invitations.expires')}:{' '}
+                                            <bdi>{invitation.expires_at}</bdi>
+                                        </span>
+                                    </span>
+                                    <Form
+                                        action={`/admin/invitations/${invitation.id}`}
+                                        method="delete"
+                                    >
+                                        <button className="h-9 rounded-lg border border-danger-border px-3 text-xs font-semibold text-danger-ink hover:bg-danger-soft">
+                                            {t('invitations.cancel')}
+                                        </button>
+                                    </Form>
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
+                )}
 
                 {/* ── Filter bar ── */}
                 <Form

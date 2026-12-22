@@ -25,3 +25,28 @@ Status: implemented and tested on SQLite. Not deployed.
 - Teachers can still edit and remove student and parent accounts; suspension is still global for accounts used by one madrasa (phase 1c).
 - Existing data has not been checked for emails that were already changed this way.
 - The fix protects a live site only after it is deployed.
+
+## Phase 1b: invitations for existing accounts (2026-12-22)
+
+Status: implemented and tested on SQLite. Not committed, not deployed.
+
+**Deployment step:** run `php artisan migrate` before serving this code. It adds `tenant_invitations`; every signed-in page queries that table.
+
+**Changes**
+- Adding an existing account, by an owner or during admission, now sends an invitation. The account joins only when its owner accepts.
+- Invitations last 7 days, work once, and can be declined or cancelled from the Users screen.
+- New invitations page, a notice for signed-in users, and a redirect to the page after sign-in.
+- A parent invited during admission sees the child only after accepting.
+- Existing members are unchanged.
+
+**Tests**
+- New `TenantInvitationTest`, 7 tests, all failing before the change.
+- `TenantManagementTest` and `AccountProtectionTest` updated for the invitation step.
+- Full suite: 395 tests, 384 passed, 9 failed (the same baseline 9), 2 skipped.
+- TypeScript check passed.
+- Not run: browser and Urdu layout checks, MySQL, the migration on a real database, email delivery, PHPStan, production build.
+
+**Still open**
+- The invitation email is queued, so it needs a queue worker.
+- A deactivated account cannot sign in, so it cannot accept. Reactivation belongs with per-madrasa suspension (phase 1c).
+- There is still no screen for an owner to add a member; only admission and the existing endpoint send invitations.

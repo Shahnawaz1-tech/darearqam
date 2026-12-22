@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\AdmissionCatalogDefaults;
+use App\Services\TenantInvitations;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -64,9 +65,9 @@ class TenantController extends Controller
         return to_route('dashboard');
     }
 
-    public function storeMember(Request $request, Tenant $tenant): RedirectResponse
+    public function storeMember(Request $request, Tenant $tenant, TenantInvitations $invitations): RedirectResponse
     {
-        $this->authorizeTenantOwner($request, $tenant);
+        $owner = $this->authorizeTenantOwner($request, $tenant);
         $validated = $request->validate([
             'email' => ['required', 'email', 'exists:users,email'],
             'role' => ['required', Rule::in([
@@ -86,9 +87,9 @@ class TenantController extends Controller
             ]);
         }
 
-        $tenant->users()->attach($member->id, ['role' => $validated['role']]);
+        $invitations->invite($tenant, $member, $validated['role'], $owner);
 
-        return to_route('dashboard');
+        return to_route('dashboard')->with('success', __('Invitation sent. The account joins when its owner accepts.'));
     }
 
     public function updateMember(Request $request, Tenant $tenant, User $user): RedirectResponse
