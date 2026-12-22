@@ -21,6 +21,7 @@ use App\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -251,7 +252,7 @@ class ExamController extends Controller
 
             foreach ($validated['papers'] as $paper) {
                 $subjectId = (int) $paper['subject_id'];
-                $name = $classSubjects->get($subjectId)?->name ?? $current->get($subjectId)['name'] ?? null;
+                $name = $classSubjects->get($subjectId)->name ?? $current->get($subjectId)['name'] ?? null;
                 if ($name === null) {
                     throw ValidationException::withMessages(['papers' => __('This subject is not taught in the class.')]);
                 }
@@ -279,9 +280,9 @@ class ExamController extends Controller
             }
             ExamSubject::query()->where('exam_id', $exam->id)->whereIn('subject_id', $removed)->delete();
 
-            $first = collect($validated['papers'])->pluck('date')->filter()->min();
-            if ($first !== null) {
-                $exam->update(['exam_date' => $first]);
+            $dates = array_filter(array_column($validated['papers'], 'date'));
+            if ($dates !== []) {
+                $exam->update(['exam_date' => min($dates)]);
             }
         });
 
@@ -348,7 +349,7 @@ class ExamController extends Controller
             'results.*.is_absent' => ['nullable', 'boolean'],
             'reason' => ['nullable', 'string', 'max:1000'],
         ]);
-        $student = Student::findOrFail($validated['student_id']);
+        $student = Student::query()->whereKey($validated['student_id'])->firstOrFail();
         Gate::authorize('manageExams', $student);
 
         $this->results->saveMarks($exam, array_values(array_map(fn (array $row): array => [
@@ -393,6 +394,9 @@ class ExamController extends Controller
 
         return response()->streamDownload(function () use ($papers, $students, $marks, $summaries): void {
             $output = fopen('php://output', 'w');
+            if ($output === false) {
+                return;
+            }
             // Tells spreadsheet programs the file is UTF-8, so Urdu names stay readable.
             fwrite($output, "\xEF\xBB\xBF");
             fputcsv($output, SafeCsv::row(['Student', 'Admission Number', ...$papers->map(fn (array $paper): string => $paper['name'].' ('.$paper['total_marks'].')')->all(), 'Obtained', 'Total', 'Percentage', 'Grade', 'Result', 'Position']));
@@ -473,6 +477,9 @@ class ExamController extends Controller
 
         return response()->streamDownload(function () use ($card, $summary, $student, $exam, $madrasa): void {
             $output = fopen('php://output', 'w');
+            if ($output === false) {
+                return;
+            }
             fwrite($output, "\xEF\xBB\xBF");
             fputcsv($output, SafeCsv::row([$madrasa.' - Report Card']));
             fputcsv($output, SafeCsv::row(['Student', $student->name]));
@@ -516,7 +523,7 @@ class ExamController extends Controller
         ]);
 
         // Without a grade starting at zero, low scores would have no grade.
-        if (! collect($validated['grades'])->contains(fn (array $grade): bool => (float) $grade['min'] === 0.0)) {
+        if (! in_array(0.0, array_map('floatval', array_column($validated['grades'], 'min')), true)) {
             throw ValidationException::withMessages(['grades' => __('One grade must start at 0%.')]);
         }
 
@@ -553,15 +560,15 @@ class ExamController extends Controller
         ];
     }
 
-    /** @return \Illuminate\Support\Collection<int, array<string, mixed>> */
-    private function history(Exam $exam): \Illuminate\Support\Collection
+    /** @return list<array<string, mixed>> */
+    private function history(Exam $exam): array
     {
         $entries = ExamResultAudit::query()->where('exam_id', $exam->id)->latest('id')->limit(100)->get();
         $users = User::query()->whereIn('id', $entries->pluck('user_id')->filter())->pluck('name', 'id');
         $students = Student::withTrashed()->whereIn('id', $entries->pluck('student_id')->filter())->pluck('name', 'id');
         $subjects = $this->results->papers($exam)->pluck('name', 'subject_id');
 
-        return $entries->map(fn (ExamResultAudit $entry): array => [
+        return array_values(array_map(fn (ExamResultAudit $entry): array => [
             'id' => $entry->id,
             'action' => $entry->action,
             'by' => $users[$entry->user_id] ?? null,
@@ -569,17 +576,22 @@ class ExamController extends Controller
             'reason' => $entry->reason,
             'student' => $students[$entry->student_id] ?? null,
             'subject' => $subjects[$entry->subject_id] ?? null,
-            'old' => $entry->old_value['marks_obtained'] ?? null,
-            'new' => $entry->new_value['marks_obtained'] ?? null,
-        ])->toBase();
+            'old' => $this->auditedMarks($entry->getAttribute('old_value')),
+            'new' => $this->auditedMarks($entry->getAttribute('new_value')),
+        ], $entries->all()));
+    }
+
+    private function auditedMarks(mixed $value): ?int
+    {
+        return is_array($value) && isset($value['marks_obtained']) ? (int) $value['marks_obtained'] : null;
     }
 
     /**
      * Classes whose exams this user may open.
      *
-     * @return \Illuminate\Support\Collection<int, MadrasaClass>
+     * @return Collection<int, MadrasaClass>
      */
-    private function visibleClasses(User $user): \Illuminate\Support\Collection
+    private function visibleClasses(User $user): Collection
     {
         $classes = MadrasaClass::query()->orderBy('name')->get();
         if ($user->isMadrasaAdmin()) {

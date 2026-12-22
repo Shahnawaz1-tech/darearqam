@@ -17,8 +17,8 @@ class ExamPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->isMadrasaAdmin() 
-            || $user->isBranchAdmin() 
+        return $user->isMadrasaAdmin()
+            || $user->isBranchAdmin()
             || $this->hasStaffTenantRole($user);
     }
 
@@ -155,14 +155,14 @@ class ExamPolicy
     {
         // Load the class to check branch_id
         $class = $exam->class;
-        
+
         if ($class === null) {
             return false;
         }
 
         if ($user->isBranchAdmin()) {
             $branchId = app(StudentAccess::class)->authorizedBranchId($user);
-            
+
             if ($branchId === null) {
                 return false;
             }
@@ -178,7 +178,7 @@ class ExamPolicy
         // For staff, check if they're assigned to the class
         if ($this->hasStaffTenantRole($user)) {
             $tenant = app(TenantContext::class)->current();
-            
+
             if ($tenant === null) {
                 return false;
             }

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToTenant;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -35,6 +36,7 @@ class Exam extends Model
         'datesheet_announced_at' => 'datetime',
     ];
 
+    /** @return BelongsTo<MadrasaClass, $this> */
     public function class(): BelongsTo
     {
         return $this->belongsTo(MadrasaClass::class, 'class_id');
@@ -50,7 +52,11 @@ class Exam extends Model
         return $query->where('is_published', true);
     }
 
-    public function scopeNotCancelled($query)
+    /**
+     * @param  Builder<Exam>  $query
+     * @return Builder<Exam>
+     */
+    public function scopeNotCancelled(Builder $query): Builder
     {
         return $query->whereNull('cancelled_at');
     }

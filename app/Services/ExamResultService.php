@@ -81,7 +81,8 @@ class ExamResultService
             ->get();
 
         if ($saved->isNotEmpty()) {
-            return $saved->map(fn (ExamSubject $paper): array => [
+            /** @var list<Paper> $rows */
+            $rows = array_values(array_map(fn (ExamSubject $paper): array => [
                 'id' => (int) $paper->id,
                 'subject_id' => (int) $paper->subject_id,
                 'name' => (string) $paper->subject,
@@ -90,7 +91,9 @@ class ExamResultService
                 'date' => $paper->date?->toDateString(),
                 'time' => $paper->time === null ? null : substr((string) $paper->time, 0, 5),
                 'hall' => $paper->hall,
-            ])->values()->toBase();
+            ], $saved->all()));
+
+            return collect($rows);
         }
 
         $marked = Result::query()->where('exam_id', $exam->id)->distinct()->pluck('subject_id')->map(fn ($id): int => (int) $id);
@@ -101,7 +104,8 @@ class ExamResultService
                 ->unique('id')
                 ->values();
 
-        return $subjects->map(fn (Subject $subject): array => [
+        /** @var list<Paper> $rows */
+        $rows = array_values(array_map(fn (Subject $subject): array => [
             'id' => null,
             'subject_id' => (int) $subject->id,
             'name' => (string) $subject->name,
@@ -110,7 +114,9 @@ class ExamResultService
             'date' => null,
             'time' => null,
             'hall' => null,
-        ])->values()->toBase();
+        ], $subjects->all()));
+
+        return collect($rows);
     }
 
     /**
@@ -346,7 +352,7 @@ class ExamResultService
 
             foreach ($papers as $paper) {
                 $result = $marks->get($paper['subject_id']);
-                $obtained += (int) ($result?->marks_obtained ?? 0);
+                $obtained += $result === null ? 0 : (int) $result->marks_obtained;
                 $passed = $passed && $result !== null && ! $result->is_absent && (int) $result->marks_obtained >= $paper['passing_marks'];
             }
 
@@ -424,7 +430,7 @@ class ExamResultService
                 'total' => $paper['total_marks'],
                 'passing' => $paper['passing_marks'],
                 // Results published before rules were stored keep the grade typed at the time.
-                'grade' => $exam->result_rules === null ? ($result?->grade ?? $computed) : $computed,
+                'grade' => $exam->result_rules === null && $result !== null && $result->grade !== null ? (string) $result->grade : $computed,
                 'absent' => $absent,
                 'passed' => $obtained !== null && $obtained >= $paper['passing_marks'],
             ];

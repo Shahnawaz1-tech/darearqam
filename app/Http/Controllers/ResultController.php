@@ -166,7 +166,7 @@ class ResultController extends Controller
         return [
             'name' => $student->name,
             'father' => $student->father_name ?? '',
-            'course' => $exam->class?->name ?? '',
+            'course' => $exam->class->name ?? '',
             'subjects' => $results->map(fn (array $row): array => [
                 'name' => $row['subject'],
                 'marks' => (int) $row['obtained'],

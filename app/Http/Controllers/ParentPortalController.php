@@ -95,7 +95,6 @@ class ParentPortalController extends Controller
         ]);
     }
 
-    /** @return array<string, mixed> */
     public function resultCard(Request $request, Student $student, Exam $exam, TenantContext $context, ResultCardPrinter $printer): HttpResponse
     {
         $this->authorizeChild($request, $student, $context->current());
@@ -145,6 +144,7 @@ class ParentPortalController extends Controller
         return $rows;
     }
 
+    /** @return array<string, mixed> */
     private function childSummary(Student $student): array
     {
         $attendances = Attendance::query()->where('student_id', $student->id)->where('date', '>=', now()->subDays(30)->toDateString());

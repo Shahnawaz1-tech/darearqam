@@ -263,7 +263,7 @@ class DashboardController extends Controller
         $previousExamRows = $groupedExams->get(1, collect());
         $latestPct = $examAverage($latestExamRows);
         $previousPct = $examAverage($previousExamRows);
-        $resultGrade = $summaries->get($latestExamRows->first()?->exam_id)?->grade ?? $this->grade($latestPct);
+        $resultGrade = $summaries->get($latestExamRows->first()?->exam_id)->grade ?? $this->grade($latestPct);
         $latestResult = $latestExamRows->isEmpty() ? null : [
             'exam' => $latestExamRows->first()->exam_title, 'date' => $latestExamRows->first()->exam_date,
             'marks' => (int) $latestExamRows->sum('marks'), 'total' => (int) $latestExamRows->sum('total'),
@@ -280,7 +280,7 @@ class DashboardController extends Controller
                 'marks' => (int) $rows->sum('marks'),
                 'total' => (int) $rows->sum('total'),
                 'percent' => $percent,
-                'grade' => $summaries->get($rows->first()->exam_id)?->grade ?? $this->grade($percent),
+                'grade' => $summaries->get($rows->first()->exam_id)->grade ?? $this->grade($percent),
                 'examId' => (int) $rows->first()->exam_id,
                 'subjects' => $rows->map(fn ($row): array => [
                     'name' => $row->subject,

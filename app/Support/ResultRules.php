@@ -73,6 +73,9 @@ final class ResultRules
             }
         }
 
-        return $rules['grades'][array_key_last($rules['grades'])]['name'];
+        $grades = $rules['grades'];
+        $lowest = end($grades);
+
+        return $lowest === false ? '' : $lowest['name'];
     }
 }

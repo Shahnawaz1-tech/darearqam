@@ -15,6 +15,7 @@ use App\Services\ExamResultService;
 use App\Support\SafeCsv;
 use App\Services\AttendanceService;
 use App\Tenancy\TenantContext;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -85,7 +86,7 @@ class ActionController extends Controller
         return back()->with('success', 'Homework graded.');
     }
 
-    public function marks(Request $request, TenantContext $context, ExamResultService $results)
+    public function marks(Request $request, TenantContext $context, ExamResultService $results): RedirectResponse
     {
         $tenant = $context->current();
         abort_unless($tenant instanceof Tenant, 403);
