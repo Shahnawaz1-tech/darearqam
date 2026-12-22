@@ -152,6 +152,7 @@ interface Props extends Record<string, unknown> {
     filters: Filters;
     canManageStudents: boolean;
     canOverrideCapacity: boolean;
+    canArchive: boolean;
     admissionStudent: (StudentFormData & { id: number; admission_number: string | null }) | null;
 }
 
@@ -441,6 +442,7 @@ function StudentsDesktop({
     filters,
     canManageStudents,
     canOverrideCapacity,
+    canArchive,
     admissionStudent,
 }: Props) {
     const { url } = usePage();
@@ -1407,20 +1409,22 @@ function StudentsDesktop({
                         <option value="withdrawn">Withdrawn</option>
                     </select>
 
-                    <label className="flex h-9 items-center gap-2 rounded-md border border-input px-3 text-sm">
-                        <input
-                            type="checkbox"
-                            checked={trashed === '1'}
-                            onChange={(event) => {
-                                const value = event.target.checked ? '1' : '0';
-                                setTrashed(value);
-                                applyFilters({
-                                    trashed: value === '1' ? '1' : undefined,
-                                });
-                            }}
-                        />
-                        Archived
-                    </label>
+                    {canArchive && (
+                        <label className="flex h-9 items-center gap-2 rounded-md border border-input px-3 text-sm">
+                            <input
+                                type="checkbox"
+                                checked={trashed === '1'}
+                                onChange={(event) => {
+                                    const value = event.target.checked ? '1' : '0';
+                                    setTrashed(value);
+                                    applyFilters({
+                                        trashed: value === '1' ? '1' : undefined,
+                                    });
+                                }}
+                            />
+                            Archived
+                        </label>
+                    )}
 
                     {/* Clear filters */}
                     {hasFilters && (
@@ -1602,14 +1606,18 @@ function StudentsDesktop({
                                                                     </span>
                                                                 </div>
                                                                 <div>
-                                                                    <Link
-                                                                        href={show.url({
-                                                                            student: student.id,
-                                                                        })}
-                                                                        className="font-semibold hover:underline"
-                                                                    >
-                                                                        {student.name}
-                                                                    </Link>
+                                                                    {student.deleted_at ? (
+                                                                        <span className="font-semibold">{student.name}</span>
+                                                                    ) : (
+                                                                        <Link
+                                                                            href={show.url({
+                                                                                student: student.id,
+                                                                            })}
+                                                                            className="font-semibold hover:underline"
+                                                                        >
+                                                                            {student.name}
+                                                                        </Link>
+                                                                    )}
                                                                     <div className="mt-1 flex flex-wrap gap-1.5 text-[10px] font-medium">
                                                                         <span className={`rounded-full px-2 py-0.5 ${student.student_login?.active ? 'bg-success-soft text-success-ink' : 'bg-subtle text-foreground-tertiary'}`}>Student login {student.student_login ? (student.student_login.active ? 'active' : 'disabled') : 'not created'}</span>
                                                                         <span className={`rounded-full px-2 py-0.5 ${student.parent_login?.active ? 'bg-success-soft text-success-ink' : 'bg-subtle text-foreground-tertiary'}`}>Parent login {student.parent_login ? (student.parent_login.active ? 'active' : 'disabled') : 'not created'}</span>
@@ -1637,43 +1645,43 @@ function StudentsDesktop({
                                                             <div className="flex items-center justify-end gap-2">
                                                                 {canManageStudents && (
                                                                     <>
-                                                                        {student.student_login && <><Button type="button" size="sm" variant="outline" onClick={() => accountAction(student, 'student', 'reset')}>Email student password link</Button><Button type="button" size="sm" variant="ghost" onClick={() => accountAction(student, 'student', student.student_login?.active ? 'disable' : 'enable')}>{student.student_login.active ? 'Disable' : 'Enable'}</Button></>}
-                                                                        {student.parent_login && <><Button type="button" size="sm" variant="outline" onClick={() => accountAction(student, 'parent', 'reset')}>Email parent password link</Button><Button type="button" size="sm" variant="ghost" onClick={() => accountAction(student, 'parent', student.parent_login?.active ? 'disable' : 'enable')}>{student.parent_login.active ? 'Disable' : 'Enable'}</Button></>}
-                                                                        {editingId ===
-                                                                        student.id ? (
-                                                                            <Button
-                                                                                type="button"
-                                                                                size="sm"
-                                                                                variant="outline"
-                                                                                onClick={
-                                                                                    cancelEdit
-                                                                                }
-                                                                            >
-                                                                                <X
-                                                                                    className="size-3.5"
-                                                                                    aria-hidden="true"
-                                                                                />
-                                                                                Cancel
-                                                                            </Button>
-                                                                        ) : (
-                                                                            <Button
-                                                                                type="button"
-                                                                                size="sm"
-                                                                                variant="outline"
-                                                                                onClick={() =>
-                                                                                    startEdit(
-                                                                                        student,
-                                                                                    )
-                                                                                }
-                                                                            >
-                                                                                <UserPen
-                                                                                    className="size-3.5"
-                                                                                    aria-hidden="true"
-                                                                                />
-                                                                                Edit
-                                                                            </Button>
-                                                                        )}
-                                                                        {student.deleted_at ? (
+                                                                        {!student.deleted_at && student.student_login && <><Button type="button" size="sm" variant="outline" onClick={() => accountAction(student, 'student', 'reset')}>Email student password link</Button><Button type="button" size="sm" variant="ghost" onClick={() => accountAction(student, 'student', student.student_login?.active ? 'disable' : 'enable')}>{student.student_login.active ? 'Disable' : 'Enable'}</Button></>}
+                                                                        {!student.deleted_at && student.parent_login && <><Button type="button" size="sm" variant="outline" onClick={() => accountAction(student, 'parent', 'reset')}>Email parent password link</Button><Button type="button" size="sm" variant="ghost" onClick={() => accountAction(student, 'parent', student.parent_login?.active ? 'disable' : 'enable')}>{student.parent_login.active ? 'Disable' : 'Enable'}</Button></>}
+                                                                        {!student.deleted_at &&
+                                                                            (editingId === student.id ? (
+                                                                                <Button
+                                                                                    type="button"
+                                                                                    size="sm"
+                                                                                    variant="outline"
+                                                                                    onClick={
+                                                                                        cancelEdit
+                                                                                    }
+                                                                                >
+                                                                                    <X
+                                                                                        className="size-3.5"
+                                                                                        aria-hidden="true"
+                                                                                    />
+                                                                                    Cancel
+                                                                                </Button>
+                                                                            ) : (
+                                                                                <Button
+                                                                                    type="button"
+                                                                                    size="sm"
+                                                                                    variant="outline"
+                                                                                    onClick={() =>
+                                                                                        startEdit(
+                                                                                            student,
+                                                                                        )
+                                                                                    }
+                                                                                >
+                                                                                    <UserPen
+                                                                                        className="size-3.5"
+                                                                                        aria-hidden="true"
+                                                                                    />
+                                                                                    Edit
+                                                                                </Button>
+                                                                        ))}
+                                                                        {!canArchive ? null : student.deleted_at ? (
                                                                             <Button
                                                                                 type="button"
                                                                                 size="sm"
