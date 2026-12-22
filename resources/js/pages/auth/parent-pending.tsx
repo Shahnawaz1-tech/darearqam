@@ -16,8 +16,12 @@ export default function ParentPending() {
                     <Clock3 className="size-7" aria-hidden="true" />
                 </div>
                 <div className="space-y-2">
-                    <h2 className="text-lg font-semibold text-foreground">{t('auth.pending.heading')}</h2>
-                    <p className="text-sm leading-relaxed text-muted-foreground">{t('auth.pending.body')}</p>
+                    <h2 className="text-lg font-semibold text-foreground">
+                        {t('auth.pending.heading')}
+                    </h2>
+                    <p className="text-sm leading-relaxed text-muted-foreground">
+                        {t('auth.pending.body')}
+                    </p>
                 </div>
                 <Button asChild variant="outline" className="h-10 rounded-xl">
                     <Link href={logout()} method="post" as="button">

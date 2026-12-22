@@ -23,7 +23,22 @@
             })();
         </script>
 
-        <title inertia>{{ config('app.name', 'Madrasa Dar e Arqam') }}</title>
+        {{-- Metadata is rendered on the server so crawlers and link previews see it. --}}
+        @php($seo = $page['props']['seo'] ?? null)
+        @if ($seo)
+            <meta name="description" content="{{ $seo['description'] }}">
+            <link rel="canonical" href="{{ $seo['url'] }}">
+            <meta property="og:type" content="website">
+            <meta property="og:title" content="{{ $seo['title'] }}">
+            <meta property="og:description" content="{{ $seo['description'] }}">
+            <meta property="og:url" content="{{ $seo['url'] }}">
+            <meta property="og:image" content="{{ $seo['image'] }}">
+            <meta name="twitter:card" content="summary">
+        @else
+            <meta name="robots" content="noindex, nofollow">
+        @endif
+
+        <title inertia>{{ $seo['title'] ?? config('app.name', 'Madrasa Dar e Arqam') }}</title>
 
         @viteReactRefresh
         @vite(['resources/css/app.css', 'resources/js/app.tsx'])

@@ -24,8 +24,8 @@ class EnsureActiveAccount
             $request->session()->regenerateToken();
 
             return redirect()->route('login')->withErrors(['email' => $user?->registration_status === 'pending'
-                ? 'Your registration is awaiting administrator approval.'
-                : 'This account is disabled.']);
+                ? __('Your registration is awaiting administrator approval.')
+                : __('This account is disabled.')]);
         }
 
         return $next($request);

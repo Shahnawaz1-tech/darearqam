@@ -18,6 +18,8 @@ use App\Models\StudentSection;
 use App\Models\StudentStatusHistory;
 use App\Models\Subject;
 use App\Models\Tenant;
+use App\Models\TenantInvitation;
+use App\Services\TenantInvitations;
 use App\Models\User;
 use App\Services\StudentPlacementCapacity;
 use App\Services\StudentRollNumberGenerator;
@@ -401,8 +403,9 @@ class StudentController extends Controller
         $photoPath = $photo?->store("tenants/{$tenant->id}/students/photos", 'private');
 
         $accountsToNotify = [];
+        $parentInvited = false;
         try {
-            DB::transaction(function () use ($tenant, $validated, $photoPath, $request, $generator, &$accountsToNotify): void {
+            DB::transaction(function () use ($tenant, $validated, $photoPath, $request, $generator, &$accountsToNotify, &$parentInvited): void {
                 if (
                     $request->boolean('admission_mode')
                     && ($validated['status'] ?? 'active') === 'active'
@@ -503,7 +506,14 @@ class StudentController extends Controller
                             abort(422, 'That email is linked to a non-parent role in this madrasa.');
                         }
                         if ($membership === null) {
-                            $tenant->users()->attach($parentUser->id, ['role' => Tenant::ROLE_PARENT]);
+                            // Someone else's account: link it only after its owner accepts.
+                            $pending = TenantInvitation::query()->where('tenant_id', $tenant->id)->forUser($parentUser)->pending()->first();
+                            if ($pending !== null && $pending->role !== Tenant::ROLE_PARENT) {
+                                abort(422, 'That email has a pending invitation for another role in this madrasa.');
+                            }
+                            app(TenantInvitations::class)->invite($tenant, $parentUser, Tenant::ROLE_PARENT, $request->user());
+                            $parentInvited = true;
+                            $parentUser = null;
                         }
                     }
                     if ($parentUser === null && $createParentAccount) {
@@ -606,11 +616,15 @@ class StudentController extends Controller
             Inertia::flash('admissionAccountSetupSent', ['student' => $validated['name'], 'emails' => $sentTo, 'failed' => $failedTo]);
         }
 
+        $message = $parentInvited
+            ? __('Student admitted. The parent was invited and sees this child after accepting.')
+            : __('Student admitted successfully.');
+
         if ($request->boolean('admission_mode')) {
-            return to_route('admin.students.index')->with('success', __('Student admitted successfully.'));
+            return to_route('admin.students.index')->with('success', $message);
         }
 
-        return back()->with('success', __('Student admitted successfully.'));
+        return back()->with('success', $message);
     }
 
     public function update(

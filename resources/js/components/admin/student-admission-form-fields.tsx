@@ -120,6 +120,16 @@ export function StudentFormFields({
 
     const studyPrograms = ['programNazra', 'programHifz', 'programTajweed', 'programDars', 'other'];
     const isOtherProgram = ['en', 'ur', 'ar'].some((locale) => data.study_program === admissionText(locale as AdmissionLang, 'other'));
+    const age = (() => {
+        if (!data.date_of_birth) return '';
+        const birthDate = new Date(`${data.date_of_birth}T00:00:00`);
+        if (Number.isNaN(birthDate.getTime())) return '';
+        const today = new Date();
+        let years = today.getFullYear() - birthDate.getFullYear();
+        const monthDifference = today.getMonth() - birthDate.getMonth();
+        if (monthDifference < 0 || (monthDifference === 0 && today.getDate() < birthDate.getDate())) years--;
+        return years >= 0 ? String(years) : '';
+    })();
 
     return (
         <div className="space-y-5">
@@ -133,6 +143,7 @@ export function StudentFormFields({
                     <div><label className="mb-1.5 block text-sm font-medium">{copy.studentName} *</label><Input required maxLength={100} placeholder={copy.studentName} {...field('name')} /><InputError message={errors.name} className="mt-1" /></div>
                     <div><label className="mb-1.5 block text-sm font-medium">{copy.fatherName} *</label><Input required maxLength={100} {...field('father_name')} /><InputError message={errors.father_name} className="mt-1" /></div>
                     <div><label className="mb-1.5 block text-sm font-medium">{copy.dob} *</label><Input required type="date" max={new Date().toISOString().slice(0, 10)} {...field('date_of_birth')} /><InputError message={errors.date_of_birth} className="mt-1" /></div>
+                    <div><label className="mb-1.5 block text-sm font-medium">{copy.age}</label><Input readOnly value={age} /></div>
                     <div>
                         <span className="mb-1.5 block text-sm font-medium">{copy.gender} *</span>
                         <div className="flex gap-4 pt-2">
@@ -142,6 +153,7 @@ export function StudentFormFields({
                         <InputError message={errors.gender} className="mt-1" />
                     </div>
                     <div><label className="mb-1.5 block text-sm font-medium">{copy.bform}</label><Input {...field('b_form')} /><InputError message={errors.b_form} className="mt-1" /></div>
+                    <div><label className="mb-1.5 block text-sm font-medium">{copy.mark}</label><Input maxLength={255} {...field('distinguishing_mark')} /><InputError message={errors.distinguishing_mark} className="mt-1" /></div>
                     <div><label className="mb-1.5 block text-sm font-medium">{copy.mobile} *</label><Input required type="tel" {...field('phone')} /><InputError message={errors.phone} className="mt-1" /></div>
                     <div><label className="mb-1.5 block text-sm font-medium">{copy.admissionDate} *</label><Input required type="date" {...field('admission_date')} /><InputError message={errors.admission_date} className="mt-1" /></div>
                 </div>

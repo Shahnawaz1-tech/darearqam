@@ -26,13 +26,21 @@ class NavigationPermissions
     {
         $role = app(TenantContext::class)->current()?->pivot?->role;
 
-        if ($user === null || $role === null) {
+        if ($user === null) {
             return [];
+        }
+
+        // Platform administration does not depend on a madrasa membership.
+        $platform = $user->isPlatformAdmin() ? ['platform.manage' => true] : [];
+
+        if ($role === null) {
+            return $platform;
         }
 
         $isAdminRole = in_array($role, self::ADMIN_ROLES, true);
 
         return [
+            ...$platform,
             'admin.dashboard' => $isAdminRole,
             'admission.manage' => $isAdminRole,
             'students.view' => in_array($role, self::FINANCE_ROLES, true),

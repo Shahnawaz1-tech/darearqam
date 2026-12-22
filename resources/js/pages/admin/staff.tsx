@@ -1,6 +1,7 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import { Pencil, Plus, Trash2, UserRound } from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 type StaffMember = {
@@ -10,6 +11,8 @@ type StaffMember = {
     role: 'staff' | 'member';
     class_ids: number[];
     subject_ids: number[];
+    is_protected: boolean;
+    is_shared: boolean;
 };
 
 type ClassOption = {
@@ -39,6 +42,8 @@ export default function StaffPage({ staff, classes, subjects }: Props) {
     const [role, setRole] = useState<'staff' | 'member'>('staff');
     const [classIds, setClassIds] = useState<number[]>([]);
     const [subjectIds, setSubjectIds] = useState<number[]>([]);
+    const { t } = useTranslation();
+    const { errors } = usePage().props;
 
     const openCreate = () => {
         setEditing(null);
@@ -110,10 +115,14 @@ export default function StaffPage({ staff, classes, subjects }: Props) {
                             <form onSubmit={submit}>
                             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                                 <label className="text-xs font-medium text-foreground-tertiary">Name
-                                    <input required value={name} onChange={(event) => setName(event.target.value)} className="mt-1 h-10 w-full rounded-md border px-3 text-sm" />
+                                    <input required readOnly={editing?.is_shared} value={name} onChange={(event) => setName(event.target.value)} className="mt-1 h-10 w-full rounded-md border px-3 text-sm read-only:bg-muted read-only:text-muted-foreground" />
+                                    {editing?.is_shared && <span className="mt-1 block font-normal">{t('users.sharedAccount')}</span>}
+                                    {errors.name && <span className="mt-1 block font-normal text-destructive">{errors.name}</span>}
                                 </label>
                                 <label className="text-xs font-medium text-foreground-tertiary">Email
-                                    <input required type="email" value={email} onChange={(event) => setEmail(event.target.value)} className="mt-1 h-10 w-full rounded-md border px-3 text-sm" />
+                                    <input required type="email" readOnly={editing !== null} value={email} onChange={(event) => setEmail(event.target.value)} className="mt-1 h-10 w-full rounded-md border px-3 text-sm read-only:bg-muted read-only:text-muted-foreground" />
+                                    {editing !== null && <span className="mt-1 block font-normal">{t('users.emailOwnerOnly')}</span>}
+                                    {errors.email && <span className="mt-1 block font-normal text-destructive">{errors.email}</span>}
                                 </label>
                                 {creating && <p className="text-xs text-foreground-tertiary md:col-span-2">The teacher will receive a secure password setup link at this email address.</p>}
                                 <label className="text-xs font-medium text-foreground-tertiary">Role
@@ -166,7 +175,7 @@ export default function StaffPage({ staff, classes, subjects }: Props) {
                                         <td className="px-4 py-3"><div className="flex items-center gap-3"><span className="flex size-9 items-center justify-center rounded-full bg-iris-soft text-iris-ink"><UserRound className="size-4" /></span><div><p className="font-semibold">{member.name}</p><p className="text-xs text-muted-foreground">{member.email}</p></div></div></td>
                                         <td className="px-4 py-3"><span className="rounded-full bg-subtle px-2 py-1 text-xs">{member.role}</span></td>
                                         <td className="px-4 py-3 text-xs text-foreground-tertiary">{member.class_ids.length ? classes.filter((item) => member.class_ids.includes(item.id)).map((item) => item.name).join(', ') : 'No classes assigned'}</td>
-                                        <td className="px-4 py-3"><div className="flex justify-end gap-2"><button type="button" title="Edit teacher" onClick={() => openEdit(member)} className="rounded-md border p-2 text-foreground-tertiary hover:border-violet-500 hover:text-iris-ink"><Pencil className="size-4" /></button><button type="button" title="Remove teacher" onClick={() => confirm('Remove this teacher from the madrasa?') && router.delete(`/admin/staff/${member.id}`)} className="rounded-md border p-2 text-foreground-tertiary hover:border-rose-500 hover:text-danger-ink"><Trash2 className="size-4" /></button></div></td>
+                                        <td className="px-4 py-3"><div className="flex justify-end gap-2">{member.is_protected ? <span className="text-xs text-muted-foreground">{t('users.protectedAccount')}</span> : <><button type="button" title="Edit teacher" onClick={() => openEdit(member)} className="rounded-md border p-2 text-foreground-tertiary hover:border-violet-500 hover:text-iris-ink"><Pencil className="size-4" /></button><button type="button" title="Remove teacher" onClick={() => confirm('Remove this teacher from the madrasa?') && router.delete(`/admin/staff/${member.id}`)} className="rounded-md border p-2 text-foreground-tertiary hover:border-rose-500 hover:text-danger-ink"><Trash2 className="size-4" /></button></>}</div></td>
                                     </tr>
                                 ))}
                             </tbody>

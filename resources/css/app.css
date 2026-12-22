@@ -168,6 +168,27 @@ html[lang='ur'] body {
     --color-spring-green-200: #dce9d3;
 }
 
+/* Nastaliq and Naskh headings need more line height than Latin ones. */
+html[lang='ur'] .public-site :is(h1, h2) {
+    line-height: 1.9;
+}
+html[lang='ur'] .public-site header .leading-tight > span {
+    line-height: 1.9;
+}
+html[lang='ar'] .public-site :is(h1, h2) {
+    line-height: 1.6;
+}
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto !important;
+    }
+    .public-site *,
+    .auth-shell * {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+    }
+}
+
 html[lang='ar'] body {
     font-family: 'Noto Naskh Arabic', serif;
     line-height: 1.8;
