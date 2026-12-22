@@ -17,7 +17,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type NoticeType = 'general' | 'exam' | 'holiday' | 'fee' | 'admission' | 'urgent';
+type NoticeType = 'general' | 'exam' | 'holiday' | 'fee' | 'admission' | 'urgent' | 'news' | 'event';
 
 interface NoticeItem extends Record<string, unknown> {
     id: number;
@@ -41,6 +41,8 @@ const NOTICE_TYPES: { value: NoticeType; label: string }[] = [
     { value: 'fee', label: 'Fee' },
     { value: 'admission', label: 'Admission' },
     { value: 'urgent', label: 'Urgent' },
+    { value: 'news', label: 'News' },
+    { value: 'event', label: 'Event' },
 ];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────

@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Public;
 
 use App\Http\Controllers\Controller;
+use App\Services\MadrasaSite;
 use App\Services\SiteContent;
+use App\Support\Homepage\PublicTenant;
 use Illuminate\Http\Response;
 
 class CrawlerController extends Controller
@@ -19,14 +21,14 @@ class CrawlerController extends Controller
         return response(implode("\n", $lines)."\n", 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
     }
 
-    public function sitemap(SiteContent $content): Response
+    public function sitemap(SiteContent $content, MadrasaSite $madrasa): Response
     {
         $base = rtrim((string) config('app.url'), '/');
         $site = $content->all();
         $paths = ['/'];
 
-        if (is_numeric(config('madrasa.public_tenant_id'))) {
-            $paths[] = '/madrasa';
+        if ($tenant = PublicTenant::find()) {
+            $paths = [...$paths, ...PublicTenant::run($tenant, fn (): array => $madrasa->sitemapPaths($tenant))];
         }
         foreach (['privacy', 'terms'] as $document) {
             if (array_filter($site[$document]) !== []) {

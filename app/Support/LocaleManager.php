@@ -35,7 +35,12 @@ final class LocaleManager
         if (! $user) {
             $guestLocale = $request->session()->get('locale');
 
-            return self::isSupported($guestLocale) ? $guestLocale : 'en';
+            if (self::isSupported($guestLocale)) {
+                return $guestLocale;
+            }
+
+            // The madrasa's own website opens in Urdu until a visitor chooses.
+            return $request->routeIs('madrasa.*') ? 'ur' : 'en';
         }
 
         if ($user instanceof User && self::isSupported($user->locale)) {

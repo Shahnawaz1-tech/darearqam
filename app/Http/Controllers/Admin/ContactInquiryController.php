@@ -20,6 +20,7 @@ class ContactInquiryController extends Controller
                 'id' => $inquiry->id,
                 'name' => $inquiry->name,
                 'phone' => $inquiry->phone,
+                'email' => $inquiry->email,
                 'topic' => $inquiry->topic,
                 'message' => $inquiry->message,
                 'status' => $inquiry->status,

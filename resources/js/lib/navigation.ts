@@ -11,6 +11,7 @@ import {
     FileText,
     FlaskConical,
     ReceiptText,
+    Globe,
     GraduationCap,
     IdCard,
     LayoutDashboard,
@@ -385,6 +386,13 @@ const GROUPS: NavGroup[] = [
         label: 'nav.group.communication',
         icon: Bell,
         items: [
+            {
+                key: 'homepage',
+                label: 'nav.homepage',
+                href: '/admin/homepage',
+                icon: Globe,
+                requires: ['homepage.manage'],
+            },
             {
                 key: 'notices',
                 label: 'nav.notices',

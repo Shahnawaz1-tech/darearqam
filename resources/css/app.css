@@ -35,6 +35,14 @@
     --radius-md: calc(var(--radius) - 2px);
     --radius-sm: calc(var(--radius) - 4px);
 
+    /* Madrasa public website palette */
+    --color-forest: #124b3d;
+    --color-forest-deep: #0b352c;
+    --color-ivory: #f7f7f2;
+    --color-gold: #c6a45c;
+    --color-charcoal: #242b27;
+    --color-sage: #6c746e;
+
     --color-plum: #673b67;
     --color-butter-cream: #f5eedc;
     --color-spring-green: #8dbf72;
@@ -149,6 +157,22 @@
 html[lang='ur'] body {
     font-family: 'Noto Nastaliq Urdu', serif;
     line-height: 2.1;
+}
+
+/* Madrasa website: always light, whatever the dashboard theme is. */
+.madrasa-site {
+    --foreground: #242b27;
+    --foreground-faint: #777f79;
+    --card: #ffffff;
+    --popover: #ffffff;
+    --popover-foreground: #242b27;
+    --border: #dfe5e0;
+    color-scheme: light;
+}
+
+/* Eight-pointed Islamic star lattice. */
+.pattern {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64' fill='none' stroke='%23c6a45c' stroke-opacity='.13'%3E%3Cpath d='M18 18h28v28H18z'/%3E%3Cpath d='M32 12l20 20-20 20-20-20z'/%3E%3Cpath d='M0 32h12M52 32h12M32 0v12M32 52v12'/%3E%3C/svg%3E");
 }
 
 /* Public welcome page identity: emerald, ivory and restrained brass. */

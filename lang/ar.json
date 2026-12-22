@@ -79,5 +79,17 @@
     "This card is not valid. It may have been replaced.": "هذه البطاقة غير صالحة. ربما تم استبدالها.",
     "This person is not active.": "هذا الشخص غير نشط.",
     "You are not allowed to record attendance for this person.": "لا يُسمح لك بتسجيل حضور هذا الشخص.",
-    "This student needs a class before attendance can be recorded.": "يجب تعيين فصل لهذا الطالب قبل تسجيل الحضور."
+    "This student needs a class before attendance can be recorded.": "يجب تعيين فصل لهذا الطالب قبل تسجيل الحضور.",
+    "Departments": "الأقسام",
+    "News": "الأخبار",
+    "Questions": "الأسئلة",
+    "Articles": "المقالات",
+    "Library": "المكتبة",
+    "Gallery": "معرض الصور",
+    "About": "التعريف",
+    "Contact": "اتصل بنا",
+    "Admissions": "القبول",
+    "Academics": "النظام التعليمي",
+    "Privacy": "الخصوصية",
+    "Terms": "الشروط"
 }

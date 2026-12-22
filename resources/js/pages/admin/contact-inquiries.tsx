@@ -5,6 +5,7 @@ type Inquiry = {
     id: number;
     name: string;
     phone: string;
+    email: string | null;
     topic: string;
     message: string;
     status: 'new' | 'in_progress' | 'resolved';
@@ -107,6 +108,14 @@ export default function ContactInquiries({ inquiries }: Props) {
                                             <Phone className="size-3.5" />
                                             {inquiry.phone}
                                         </a>
+                                        {inquiry.email && (
+                                            <a
+                                                href={`mailto:${inquiry.email}`}
+                                                className="break-all hover:text-foreground"
+                                            >
+                                                {inquiry.email}
+                                            </a>
+                                        )}
                                         {inquiry.created_at && (
                                             <span className="inline-flex items-center gap-1.5">
                                                 <Clock3 className="size-3.5" />
