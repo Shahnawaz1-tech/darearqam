@@ -489,6 +489,8 @@
     "admission.form.description": "Enter the student and guardian details below. Fields marked with * are required.",
     "admission.form.reviewErrors": "Please review these fields",
     "admission.form.errorMessage": "Please check the highlighted admission details.",
+    "admission.form.rulesHeading": "Rules & Regulations",
+    "admission.form.rulesDescription": "Please read and accept the madrasa rules before submitting the admission.",
     "admission.form.mother": "Mother’s name",
     "admission.form.guardian": "Guardian name",
     "admission.form.relationship": "Relationship",

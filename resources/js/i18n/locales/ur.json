@@ -487,6 +487,8 @@
     "admission.form.description": "طالب علم اور سرپرست کی معلومات درج کریں۔ * والے خانے لازمی ہیں۔",
     "admission.form.reviewErrors": "براہ کرم درج معلومات چیک کریں",
     "admission.form.errorMessage": "براہ کرم نمایاں کردہ داخلے کی معلومات چیک کریں۔",
+    "admission.form.rulesHeading": "قواعد و ضوابط",
+    "admission.form.rulesDescription": "داخلہ جمع کرانے سے پہلے مدرسہ کے قواعد و ضوابط پڑھیں اور ان سے متفق ہوں۔",
     "admission.form.mother": "والدہ کا نام",
     "admission.form.guardian": "سرپرست کا نام",
     "admission.form.relationship": "رشتہ",

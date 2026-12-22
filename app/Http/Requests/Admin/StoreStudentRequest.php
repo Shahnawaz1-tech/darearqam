@@ -90,7 +90,7 @@ class StoreStudentRequest extends FormRequest
             'province' => ['nullable', 'string', 'max:80'],
             'district' => ['nullable', 'string', 'max:80'],
             'country' => ['nullable', 'string', 'max:80'],
-            'admission_date' => ['nullable', 'date'],
+            'admission_date' => [Rule::requiredIf(fn (): bool => $this->boolean('admission_mode')), 'nullable', 'date'],
             'session' => ['nullable', 'string', 'max:20'],
             'academic_year' => ['nullable', 'string', 'max:20'],
             'academic_session_id' => [Rule::requiredIf(fn (): bool => $this->boolean('admission_mode')), 'nullable', 'integer', Rule::exists('academic_sessions', 'id')->where('tenant_id', $tenantId)],

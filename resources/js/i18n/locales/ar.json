@@ -639,6 +639,8 @@
     "admission.form.description": "أدخل معلومات الطالب وولي الأمر أدناه. الحقول المعلّمة بـ * إلزامية.",
     "admission.form.reviewErrors": "يرجى مراجعة هذه الحقول",
     "admission.form.errorMessage": "يرجى مراجعة معلومات القبول المميزة.",
+    "admission.form.rulesHeading": "القواعد واللوائح",
+    "admission.form.rulesDescription": "يرجى قراءة قواعد المدرسة وقبولها قبل إرسال طلب القبول.",
     "admission.form.mother": "اسم الأم",
     "admission.form.guardian": "اسم ولي الأمر",
     "admission.form.relationship": "صلة القرابة",
