@@ -39,6 +39,8 @@ import { index as adminStudents } from '@/routes/admin/students';
 import { index as adminUsers } from '@/routes/admin/users';
 import { index as userApprovals } from '@/routes/admin/user-approvals';
 import { dashboard as parentDashboard } from '@/routes/parent';
+import { index as platformDemoRequests } from '@/routes/platform/demo-requests';
+import { edit as platformSite } from '@/routes/platform/site';
 import { edit as profileEdit } from '@/routes/profile';
 import {
     attendance as studentAttendance,
@@ -466,6 +468,27 @@ const GROUPS: NavGroup[] = [
                 href: demoData.index.url(),
                 icon: FlaskConical,
                 requires: ['branding.update'],
+            },
+        ],
+    },
+    {
+        key: 'platform',
+        label: 'nav.group.platform',
+        icon: ShieldCheck,
+        items: [
+            {
+                key: 'demo-requests',
+                label: 'nav.demoRequests',
+                href: platformDemoRequests.url(),
+                icon: MessageCircle,
+                requires: ['platform.manage'],
+            },
+            {
+                key: 'website-content',
+                label: 'nav.websiteContent',
+                href: platformSite.url(),
+                icon: Palette,
+                requires: ['platform.manage'],
             },
         ],
     },

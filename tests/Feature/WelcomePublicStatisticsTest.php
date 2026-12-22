@@ -44,7 +44,7 @@ test('public welcome statistics and departments reflect admin-managed records fo
 
     config(['madrasa.public_tenant_id' => $publicTenant->id]);
 
-    $this->get(route('home'))->assertOk()->assertInertia(fn (Assert $page) => $page
+    $this->get(route('madrasa.site'))->assertOk()->assertInertia(fn (Assert $page) => $page
         ->where('stats.students', 2)
         ->where('stats.teachers', 2)
         ->where('stats.classes', 3)
@@ -58,7 +58,7 @@ test('public welcome statistics and departments reflect admin-managed records fo
 test('public welcome page does not combine madrasa data when no public tenant is configured', function () {
     config(['madrasa.public_tenant_id' => null]);
 
-    $this->get(route('home'))->assertOk()->assertInertia(fn (Assert $page) => $page
+    $this->get(route('madrasa.site'))->assertOk()->assertInertia(fn (Assert $page) => $page
         ->where('stats.students', 0)
         ->where('stats.teachers', 0)
         ->where('stats.classes', 0)

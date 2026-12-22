@@ -6,10 +6,11 @@ use App\Http\Controllers\Admin\AttendanceAlertSettingsController;
 use App\Http\Controllers\Admin\AttendanceController;
 use App\Http\Controllers\Admin\BrandingController;
 use App\Http\Controllers\Admin\ClassController;
-use App\Http\Controllers\Admin\ContactInquiryController;
 use App\Http\Controllers\Admin\ClearApplicationCachesController;
+use App\Http\Controllers\Admin\ContactInquiryController;
 use App\Http\Controllers\Admin\DashboardStatsController;
 use App\Http\Controllers\Admin\DemoDataController;
+use App\Http\Controllers\Admin\DocumentController;
 use App\Http\Controllers\Admin\ExamController;
 use App\Http\Controllers\Admin\FeeController;
 use App\Http\Controllers\Admin\GlobalSearchController;
@@ -19,24 +20,30 @@ use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\Admin\ReportsController;
 use App\Http\Controllers\Admin\StaffAttendanceController;
 use App\Http\Controllers\Admin\StaffController;
-use App\Http\Controllers\Admin\SyllabusController;
 use App\Http\Controllers\Admin\StudentController;
 use App\Http\Controllers\Admin\StudentEnrollmentController;
 use App\Http\Controllers\Admin\StudentProfileController;
 use App\Http\Controllers\Admin\StudentSectionController;
 use App\Http\Controllers\Admin\SubjectController;
+use App\Http\Controllers\Admin\SyllabusController;
 use App\Http\Controllers\Admin\UserApprovalController;
 use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\AttendanceQrController;
-use App\Http\Controllers\DocumentVerificationController;
-use App\Http\Controllers\Admin\DocumentController;
 use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\RegistrationSuccessController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DocumentVerificationController;
+use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\OfflineAccessController;
 use App\Http\Controllers\ParentPortalController;
+use App\Http\Controllers\Platform\DemoRequestController as PlatformDemoRequestController;
+use App\Http\Controllers\Platform\SiteSettingsController;
+use App\Http\Controllers\Public\CrawlerController;
+use App\Http\Controllers\Public\DemoRequestController as PublicDemoRequestController;
+use App\Http\Controllers\Public\HomeController;
+use App\Http\Controllers\Public\LegalController;
 use App\Http\Controllers\ResultController;
 use App\Http\Controllers\Settings\ProfileController as SettingsProfileController;
 use App\Http\Controllers\Student\DashboardController as StudentDashboardController;
@@ -48,15 +55,24 @@ use App\Http\Controllers\Teacher\ActionController as TeacherActionController;
 use App\Http\Controllers\Teacher\DashboardController as TeacherDashboardController;
 use App\Http\Controllers\Teacher\HifzController as TeacherHifzController;
 use App\Http\Controllers\Teacher\SubjectController as TeacherSubjectController;
-use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\TenantController;
 use App\Http\Controllers\WelcomeController;
 use App\Http\Middleware\EnsureActiveAccount;
+use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\RequirePasswordChange;
 use App\Http\Middleware\RequireTenantRole;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', WelcomeController::class)->name('home');
+// Public product website. The configured madrasa's own website lives at /madrasa.
+Route::get('/', HomeController::class)->name('home');
+Route::get('madrasa', WelcomeController::class)->name('madrasa.site');
+Route::post('demo-request', PublicDemoRequestController::class)
+    ->middleware('throttle:demo-request')
+    ->name('demo-requests.store');
+Route::get('privacy', [LegalController::class, 'privacy'])->name('legal.privacy');
+Route::get('terms', [LegalController::class, 'terms'])->name('legal.terms');
+Route::get('robots.txt', [CrawlerController::class, 'robots'])->name('robots');
+Route::get('sitemap.xml', [CrawlerController::class, 'sitemap'])->name('sitemap');
 Route::get('registration/success', RegistrationSuccessController::class)->name('registration.success');
 Route::get('email/verify/{id}/{hash}', EmailVerificationController::class)
     ->middleware(['signed:relative', 'throttle:6,1'])
@@ -382,5 +398,16 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
     Route::delete('tenants/{tenant}/members/{user}', [TenantController::class, 'destroyMember'])
         ->name('tenants.members.destroy');
 });
+
+// Platform administration: not tied to any madrasa membership.
+Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswordChange::class, EnsurePlatformAdmin::class])
+    ->prefix('platform')
+    ->name('platform.')
+    ->group(function (): void {
+        Route::get('demo-requests', [PlatformDemoRequestController::class, 'index'])->name('demo-requests.index');
+        Route::patch('demo-requests/{demoRequest}', [PlatformDemoRequestController::class, 'update'])->name('demo-requests.update');
+        Route::get('site', [SiteSettingsController::class, 'edit'])->name('site.edit');
+        Route::put('site', [SiteSettingsController::class, 'update'])->name('site.update');
+    });
 
 require __DIR__.'/settings.php';

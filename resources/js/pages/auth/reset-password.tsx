@@ -1,10 +1,8 @@
 import { Form, Head } from '@inertiajs/react';
-import InputError from '@/components/input-error';
+import { AuthButton } from '@/components/auth/auth-button';
+import { AuthField } from '@/components/auth/auth-field';
 import PasswordInput from '@/components/password-input';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Spinner } from '@/components/ui/spinner';
 import { authInputClass } from '@/layouts/auth/auth-simple-layout';
 import { useI18n } from '@/lib/i18n';
 import { update } from '@/routes/password';
@@ -22,37 +20,73 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
         <>
             <Head title={t('auth.reset.title')} />
 
-            <Form {...update.form()} transform={(data) => ({ ...data, token, email })} resetOnSuccess={['password', 'password_confirmation']}>
+            <Form
+                {...update.form()}
+                transform={(data) => ({ ...data, token, email })}
+                resetOnSuccess={['password', 'password_confirmation']}
+            >
                 {({ processing, errors }) => (
                     <div className="grid gap-5">
-                        <div className="grid gap-1.5">
-                            <Label htmlFor="email">{t('auth.email')}</Label>
-                            <Input id="email" type="email" name="email" autoComplete="email" value={email} dir="ltr" readOnly className={`${authInputClass} bg-muted text-muted-foreground`} />
-                            <InputError message={errors.email} />
-                        </div>
+                        <AuthField
+                            id="email"
+                            label={t('auth.email')}
+                            error={errors.email}
+                        >
+                            {(field) => (
+                                <Input
+                                    {...field}
+                                    type="email"
+                                    autoComplete="email"
+                                    value={email}
+                                    dir="ltr"
+                                    readOnly
+                                    className={`${authInputClass} bg-muted text-muted-foreground`}
+                                />
+                            )}
+                        </AuthField>
 
-                        <div className="grid gap-1.5">
-                            <Label htmlFor="password">{t('auth.newPassword')}</Label>
-                            <PasswordInput id="password" name="password" autoComplete="new-password" autoFocus required placeholder={t('auth.createPlaceholder')} passwordrules={passwordRules} aria-invalid={!!errors.password} className={authInputClass} />
-                            <InputError message={errors.password} />
-                        </div>
+                        <AuthField
+                            id="password"
+                            label={t('auth.newPassword')}
+                            error={errors.password}
+                        >
+                            {(field) => (
+                                <PasswordInput
+                                    {...field}
+                                    autoComplete="new-password"
+                                    autoFocus
+                                    required
+                                    placeholder={t('auth.createPlaceholder')}
+                                    passwordrules={passwordRules}
+                                    className={authInputClass}
+                                />
+                            )}
+                        </AuthField>
 
-                        <div className="grid gap-1.5">
-                            <Label htmlFor="password_confirmation">{t('auth.confirmPassword')}</Label>
-                            <PasswordInput id="password_confirmation" name="password_confirmation" autoComplete="new-password" required placeholder={t('auth.confirmPlaceholder')} passwordrules={passwordRules} aria-invalid={!!errors.password_confirmation} className={authInputClass} />
-                            <InputError message={errors.password_confirmation} />
-                        </div>
+                        <AuthField
+                            id="password_confirmation"
+                            label={t('auth.confirmPassword')}
+                            error={errors.password_confirmation}
+                        >
+                            {(field) => (
+                                <PasswordInput
+                                    {...field}
+                                    autoComplete="new-password"
+                                    required
+                                    placeholder={t('auth.confirmPlaceholder')}
+                                    passwordrules={passwordRules}
+                                    className={authInputClass}
+                                />
+                            )}
+                        </AuthField>
 
-                        <Button
-                            type="submit"
-                            className="h-11 w-full rounded-xl bg-brand font-semibold text-brand-foreground shadow-md hover:bg-brand-hover"
-                            disabled={processing}
-                            aria-busy={processing}
+                        <AuthButton
+                            processing={processing}
+                            busyLabel={t('auth.resetting')}
                             data-test="reset-password-button"
                         >
-                            {processing && <Spinner />}
-                            {processing ? t('auth.resetting') : t('auth.resetPassword')}
-                        </Button>
+                            {t('auth.resetPassword')}
+                        </AuthButton>
                     </div>
                 )}
             </Form>

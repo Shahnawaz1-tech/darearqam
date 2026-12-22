@@ -5,22 +5,29 @@ namespace App\Providers;
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Enums\RegistrationAccountType;
+use App\Http\Controllers\Auth\NeutralPasswordResetLinkResponse;
 use App\Http\Controllers\Auth\RegisteredPendingResponse;
 use App\Http\Controllers\Auth\RoleBasedLoginResponse;
-use App\Models\User;
 use App\Models\Tenant;
+use App\Models\User;
+use App\Support\FormThrottle;
 use App\Tenancy\TenantContext;
-use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
+use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse;
+use Laravel\Fortify\Contracts\LoginResponse;
+use Laravel\Fortify\Contracts\RegisterResponse;
+use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
 
@@ -56,6 +63,7 @@ class FortifyServiceProvider extends ServiceProvider
         $this->configureActions();
         $this->configureViews();
         $this->configureRateLimiting();
+        $this->configurePasswordReset();
     }
 
     /**
@@ -65,8 +73,8 @@ class FortifyServiceProvider extends ServiceProvider
     {
         Fortify::createUsersUsing(CreateNewUser::class);
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
-        $this->app->singleton(\Laravel\Fortify\Contracts\RegisterResponse::class, RegisteredPendingResponse::class);
-        $this->app->singleton(\Laravel\Fortify\Contracts\LoginResponse::class, RoleBasedLoginResponse::class);
+        $this->app->singleton(RegisterResponse::class, RegisteredPendingResponse::class);
+        $this->app->singleton(LoginResponse::class, RoleBasedLoginResponse::class);
 
         Fortify::authenticateUsing(function (Request $request): ?User {
             $email = $request->input('email');
@@ -85,13 +93,13 @@ class FortifyServiceProvider extends ServiceProvider
             }
 
             if ($user->registration_status === 'pending') {
-                throw \Illuminate\Validation\ValidationException::withMessages(['email' => 'Your registration is awaiting administrator approval.']);
+                throw ValidationException::withMessages(['email' => __('Your registration is awaiting administrator approval.')]);
             }
             if ($user->registration_status === 'rejected') {
-                throw \Illuminate\Validation\ValidationException::withMessages(['email' => 'This registration was not approved. Contact the school office for assistance.']);
+                throw ValidationException::withMessages(['email' => __('This registration was not approved. Contact the school office for assistance.')]);
             }
             if ($user->registration_status === 'suspended' || ! $user->is_active) {
-                throw \Illuminate\Validation\ValidationException::withMessages(['email' => 'This account is suspended or inactive. Contact the school office for assistance.']);
+                throw ValidationException::withMessages(['email' => __('This account is suspended or inactive. Contact the school office for assistance.')]);
             }
 
             $madrasa = app(TenantContext::class)->current();
@@ -101,6 +109,22 @@ class FortifyServiceProvider extends ServiceProvider
             }
 
             return $user;
+        });
+    }
+
+    /**
+     * Forgot password must not reveal whether an account exists, and must not
+     * be usable to send unlimited mail from one address.
+     */
+    private function configurePasswordReset(): void
+    {
+        $this->app->bind(SuccessfulPasswordResetLinkRequestResponse::class, NeutralPasswordResetLinkResponse::class);
+        $this->app->bind(FailedPasswordResetLinkRequestResponse::class, NeutralPasswordResetLinkResponse::class);
+
+        $this->app->booted(function (): void {
+            // Name lookups for package routes are only built after boot.
+            Route::getRoutes()->refreshNameLookups();
+            Route::getRoutes()->getByName('password.email')?->middleware('throttle:password-email');
         });
     }
 
@@ -130,6 +154,8 @@ class FortifyServiceProvider extends ServiceProvider
             'status' => $request->session()->get('status'),
         ]));
 
+        Fortify::confirmPasswordView(fn () => Inertia::render('auth/confirm-password'));
+
         Fortify::verifyEmailView(fn (Request $request) => Inertia::render('auth/verify-email', [
             'status' => $request->session()->get('status'),
         ]));
@@ -145,8 +171,17 @@ class FortifyServiceProvider extends ServiceProvider
         RateLimiter::for('login', function (Request $request) {
             $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());
 
-            return Limit::perMinute(5)->by($throttleKey);
+            return Limit::perMinute(5)->by($throttleKey)->response(FormThrottle::response('email'));
         });
+
+        RateLimiter::for('password-email', fn (Request $request) => Limit::perMinute(6)
+            ->by((string) $request->ip())
+            ->response(FormThrottle::response('email')));
+
+        RateLimiter::for('demo-request', fn (Request $request) => [
+            Limit::perMinute(5)->by('minute:'.$request->ip())->response(FormThrottle::response('form')),
+            Limit::perHour(20)->by('hour:'.$request->ip())->response(FormThrottle::response('form')),
+        ]);
 
     }
 }

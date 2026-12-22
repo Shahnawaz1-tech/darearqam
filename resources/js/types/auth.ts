@@ -12,6 +12,7 @@ export type User = {
 
 /** Navigation capabilities shared by App\Support\NavigationPermissions. */
 export type Permission =
+    | 'platform.manage'
     | 'admin.dashboard'
     | 'admission.manage'
     | 'students.view'

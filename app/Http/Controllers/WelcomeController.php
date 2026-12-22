@@ -7,6 +7,7 @@ use App\Models\MadrasaClass;
 use App\Models\Notice;
 use App\Models\PositionHolder;
 use App\Models\Student;
+use App\Support\PublicSeo;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -86,6 +87,7 @@ class WelcomeController extends Controller
             'notices' => $notices->values(),
             'positionHolders' => $positionHolders->values(),
             'gallery' => $gallery->values(),
+            'seo' => PublicSeo::for('madrasa', 'Madrasa Dar-e-Arqam Gurguri', 'Admissions, notices and results for Madrasa Dar-e-Arqam Gurguri.'),
         ]);
     }
 }

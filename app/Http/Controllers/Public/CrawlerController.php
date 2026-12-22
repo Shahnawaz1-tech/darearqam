@@ -1,0 +1,48 @@
+<?php
+
+namespace App\Http\Controllers\Public;
+
+use App\Http\Controllers\Controller;
+use App\Services\SiteContent;
+use Illuminate\Http\Response;
+
+class CrawlerController extends Controller
+{
+    public function robots(): Response
+    {
+        $lines = ['User-agent: *'];
+        foreach (['admin', 'platform', 'dashboard', 'settings', 'student', 'teacher', 'parent', 'staff', 'operator', 'offline', 'attendance', 'invitations', 'reset-password', 'email', 'verify'] as $path) {
+            $lines[] = "Disallow: /{$path}";
+        }
+        $lines[] = 'Sitemap: '.rtrim((string) config('app.url'), '/').'/sitemap.xml';
+
+        return response(implode("\n", $lines)."\n", 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
+    }
+
+    public function sitemap(SiteContent $content): Response
+    {
+        $base = rtrim((string) config('app.url'), '/');
+        $site = $content->all();
+        $paths = ['/'];
+
+        if (is_numeric(config('madrasa.public_tenant_id'))) {
+            $paths[] = '/madrasa';
+        }
+        foreach (['privacy', 'terms'] as $document) {
+            if (array_filter($site[$document]) !== []) {
+                $paths[] = '/'.$document;
+            }
+        }
+
+        $urls = implode('', array_map(
+            fn (string $path): string => '<url><loc>'.e($base.$path).'</loc></url>',
+            $paths,
+        ));
+
+        return response(
+            '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'.$urls.'</urlset>',
+            200,
+            ['Content-Type' => 'application/xml; charset=UTF-8'],
+        );
+    }
+}

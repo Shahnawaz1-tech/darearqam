@@ -84,5 +84,13 @@
     "You are invited to join :madrasa": "آپ کو :madrasa میں شامل ہونے کی دعوت ہے",
     ":madrasa has invited your account to join. Nothing changes unless you accept.": ":madrasa نے آپ کے اکاؤنٹ کو شامل ہونے کی دعوت دی ہے۔ آپ کے قبول کرنے تک کچھ تبدیل نہیں ہوگا۔",
     "Review invitation": "دعوت دیکھیں",
-    "The invitation expires in :days days. Ignore this email if you do not know this madrasa.": "دعوت :days دن میں ختم ہو جائے گی۔ اگر آپ اس مدرسے کو نہیں جانتے تو اس ای میل کو نظر انداز کریں۔"
+    "The invitation expires in :days days. Ignore this email if you do not know this madrasa.": "دعوت :days دن میں ختم ہو جائے گی۔ اگر آپ اس مدرسے کو نہیں جانتے تو اس ای میل کو نظر انداز کریں۔",
+    "If an account exists for that email address, we have sent a password reset link.": "اگر اس ای میل کا اکاؤنٹ موجود ہے تو ہم نے پاس ورڈ ری سیٹ کا لنک بھیج دیا ہے۔",
+    "Your registration is awaiting administrator approval.": "آپ کی رجسٹریشن منتظم کی منظوری کی منتظر ہے۔",
+    "This registration was not approved. Contact the school office for assistance.": "یہ رجسٹریشن منظور نہیں ہوئی۔ مدد کے لیے مدرسہ کے دفتر سے رابطہ کریں۔",
+    "This account is suspended or inactive. Contact the school office for assistance.": "یہ اکاؤنٹ معطل یا غیر فعال ہے۔ مدرسہ کے دفتر سے رابطہ کریں۔",
+    "This account is disabled.": "یہ اکاؤنٹ غیر فعال ہے۔",
+    "We could not save your request. Please try again later.": "آپ کی درخواست محفوظ نہ ہو سکی۔ بعد میں دوبارہ کوشش کریں۔",
+    "Website content saved.": "ویب سائٹ کا مواد محفوظ ہوگیا۔",
+    "Too many attempts. Please try again in :seconds seconds.": "بہت زیادہ کوششیں۔ :seconds سیکنڈ بعد دوبارہ کوشش کریں۔"
 }
