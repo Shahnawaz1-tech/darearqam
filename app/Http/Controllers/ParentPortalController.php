@@ -68,7 +68,7 @@ class ParentPortalController extends Controller
                 ->get(['date', 'session', 'status']),
             'results' => Result::query()->where('student_id', $student->id)
                 ->whereHas('exam', fn ($query) => $query->where('is_published', true))
-                ->with(['exam:id,name,exam_date', 'subject:id,name'])
+                ->with(['exam:id,title,exam_date', 'subject:id,name'])
                 ->latest()->limit(20)->get(['id', 'exam_id', 'subject_id', 'marks_obtained', 'grade']),
             'exams' => Exam::query()->where('class_id', $student->class_id)->published()->whereDate('exam_date', '>=', now()->toDateString())->orderBy('exam_date')->limit(20)->get(['id', 'title', 'type', 'exam_date', 'starts_at', 'ends_at', 'hall']),
             'fees' => Fee::query()->where('student_id', $student->id)->orderByDesc('due_date')->limit(20)->get(['title', 'amount', 'paid_amount', 'status', 'due_date']),
