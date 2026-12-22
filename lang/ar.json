@@ -54,5 +54,8 @@
     "admissionPrint_previous_class": "الصف السابق",
     "admissionPrint_guardianSignature": "توقيع ولي الأمر",
     "admissionPrint_administratorSignature": "توقيع المسؤول",
-    "admissionPrint_date": "التاريخ"
+    "admissionPrint_date": "التاريخ",
+    "Only the account holder can change their login email, from their profile settings.": "لا يمكن تغيير بريد تسجيل الدخول إلا من صاحب الحساب من إعدادات ملفه الشخصي.",
+    "This account is also used outside this madrasa, so only its owner can change the name or phone.": "هذا الحساب مستخدم خارج هذه المدرسة، لذا لا يغيّر الاسم أو الهاتف إلا صاحبه.",
+    "This account is also used outside this madrasa and cannot be suspended or reactivated here.": "هذا الحساب مستخدم خارج هذه المدرسة ولا يمكن إيقافه أو إعادة تفعيله من هنا."
 }

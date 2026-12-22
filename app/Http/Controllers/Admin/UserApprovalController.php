@@ -6,6 +6,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Notifications\RegistrationStatusNotification;
 use App\Services\StudentAccountProvisioner;
+use App\Support\AccountProtection;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -80,6 +81,14 @@ class UserApprovalController
             'reason' => ['required_if:action,reject,suspend', 'nullable', 'string', 'max:2000'],
         ]);
         $actor = $request->user();
+        $tenant = $context->current();
+        abort_unless($tenant instanceof Tenant, 403);
+        $roleInTenant = $tenant->users()->whereKey($user->id)->first()?->pivot?->role;
+        abort_if($user->is($actor) || AccountProtection::isProtected($user, $roleInTenant), 403);
+        // Suspension is stored on the global account, so it would reach other madrasas.
+        if (in_array($data['action'], ['suspend', 'reactivate'], true) && AccountProtection::isShared($user, $tenant)) {
+            throw ValidationException::withMessages(['action' => __('This account is also used outside this madrasa and cannot be suspended or reactivated here.')]);
+        }
         $from = $user->registration_status;
         $action = $data['action'];
         $to = match ($action) {

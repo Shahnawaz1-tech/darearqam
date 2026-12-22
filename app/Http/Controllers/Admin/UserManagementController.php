@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Models\Tenant;
 use App\Models\Student;
 use App\Models\User;
+use App\Support\AccountProtection;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -60,8 +61,9 @@ class UserManagementController
             ->where('status', 'pending_admission')
             ->get(['id', 'user_id', 'branch_id'])
             ->keyBy('user_id');
-        $users->through(function (User $user) use ($tenant, $pendingAdmissionStudents): array {
+        $users->through(function (User $user) use ($request, $tenant, $pendingAdmissionStudents): array {
             $membership = $user->tenants->first();
+            $isSelf = $user->is($request->user());
             $pendingStudent = $pendingAdmissionStudents->get($user->id);
 
             return [
@@ -75,7 +77,9 @@ class UserManagementController
                 'is_member' => $membership !== null,
                 'has_registration' => (int) $user->registration_tenant_id === (int) $tenant->id,
                 'is_privileged' => $membership !== null && in_array($membership->pivot->role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN], true),
-                'is_self' => (int) $user->id === (int) request()->user()->id,
+                'is_self' => $isSelf,
+                'is_protected' => ! $isSelf && AccountProtection::isProtected($user, $membership?->pivot?->role),
+                'is_shared' => ! $isSelf && AccountProtection::isShared($user, $tenant),
                 'created_at' => $user->created_at?->toISOString(),
                 'admission_student_id' => $user->registration_role === Tenant::ROLE_STUDENT
                     && $pendingStudent !== null
@@ -143,6 +147,8 @@ class UserManagementController
         $membership = $tenant->users()->whereKey($user->id)->first();
         abort_unless($membership !== null || (int) $user->registration_tenant_id === (int) $tenant->id, 404);
         $this->authorizeUserManagement($request, $tenant, 'update', $membership?->pivot?->role ?? $user->registration_role, $user);
+        $isSelf = $user->is($request->user());
+        abort_if(! $isSelf && AccountProtection::isProtected($user, $membership?->pivot?->role), 403);
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -153,23 +159,29 @@ class UserManagementController
 
         if (isset($data['role']) && $membership !== null && in_array($membership->pivot->role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN], true)) {
             abort_unless($request->user()->tenants()->whereKey($tenant->id)->wherePivot('role', Tenant::ROLE_OWNER)->exists(), 403);
-            if ($membership->pivot->role === Tenant::ROLE_OWNER) {
-                throw ValidationException::withMessages(['role' => 'Transfer ownership before changing an owner account.']);
-            }
         }
-        if ($user->is($request->user()) && isset($data['role'])) {
+        if ($isSelf && isset($data['role'])) {
             throw ValidationException::withMessages(['role' => 'You cannot change your own role here.']);
         }
 
-        DB::transaction(function () use ($tenant, $user, $data, $membership): void {
-            $user->name = $data['name'];
-            $user->email = mb_strtolower($data['email']);
-            $user->phone = $data['phone'] ?? null;
-            if (isset($data['role'])) {
-                $user->registration_role = $data['role'];
-                $user->is_parent_account = $data['role'] === Tenant::ROLE_PARENT;
+        if (mb_strtolower($data['email']) !== mb_strtolower($user->email)) {
+            throw ValidationException::withMessages(['email' => __('Only the account holder can change their login email, from their profile settings.')]);
+        }
+        $isShared = ! $isSelf && AccountProtection::isShared($user, $tenant);
+        if ($isShared && ($data['name'] !== $user->name || (array_key_exists('phone', $data) && $data['phone'] !== $user->phone))) {
+            throw ValidationException::withMessages(['name' => __('This account is also used outside this madrasa, so only its owner can change the name or phone.')]);
+        }
+
+        DB::transaction(function () use ($tenant, $user, $data, $membership, $isShared): void {
+            if (! $isShared) {
+                $user->name = $data['name'];
+                $user->phone = $data['phone'] ?? null;
+                if (isset($data['role'])) {
+                    $user->registration_role = $data['role'];
+                    $user->is_parent_account = $data['role'] === Tenant::ROLE_PARENT;
+                }
+                $user->save();
             }
-            $user->save();
             if (isset($data['role']) && $membership !== null) {
                 $tenant->users()->updateExistingPivot($user->id, ['role' => $data['role']]);
             }
@@ -185,14 +197,14 @@ class UserManagementController
         abort_unless($membership !== null || (int) $user->registration_tenant_id === (int) $tenant->id, 404);
         $this->authorizeUserManagement($request, $tenant, 'delete', $membership?->pivot?->role ?? $user->registration_role, $user);
         abort_if($user->is($request->user()), 403, 'You cannot remove your own account.');
-        if ($membership?->pivot?->role === Tenant::ROLE_OWNER) {
-            throw ValidationException::withMessages(['user' => 'Transfer ownership before removing an owner.']);
-        }
+        abort_if(AccountProtection::isProtected($user, $membership?->pivot?->role), 403);
         if ($membership !== null && in_array($membership->pivot->role, [Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN], true)) {
             abort_unless($request->user()->tenants()->whereKey($tenant->id)->wherePivot('role', Tenant::ROLE_OWNER)->exists(), 403);
         }
 
-        DB::transaction(function () use ($tenant, $user, $request): void {
+        $isShared = AccountProtection::isShared($user, $tenant);
+
+        DB::transaction(function () use ($tenant, $user, $request, $isShared): void {
             $previous = $user->registration_status;
             $tenant->users()->detach($user->id);
             $registrationBelongsToTenant = (int) $user->registration_tenant_id === (int) $tenant->id;
@@ -200,7 +212,7 @@ class UserManagementController
                 $user->registration_tenant_id = null;
             }
             $hasOtherMemberships = $user->tenants()->exists();
-            if (! $hasOtherMemberships) {
+            if (! $hasOtherMemberships && ! $isShared) {
                 $user->is_active = false;
                 if ($registrationBelongsToTenant) {
                     $user->registration_status = 'removed';

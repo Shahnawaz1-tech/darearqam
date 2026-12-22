@@ -74,5 +74,8 @@
     "admissionPrint_previous_class": "سابقہ کلاس",
     "admissionPrint_guardianSignature": "سرپرست کے دستخط",
     "admissionPrint_administratorSignature": "منتظم کے دستخط",
-    "admissionPrint_date": "تاریخ"
+    "admissionPrint_date": "تاریخ",
+    "Only the account holder can change their login email, from their profile settings.": "لاگ اِن ای میل صرف اکاؤنٹ کا مالک اپنی پروفائل کی ترتیبات سے تبدیل کر سکتا ہے۔",
+    "This account is also used outside this madrasa, so only its owner can change the name or phone.": "یہ اکاؤنٹ اس مدرسے سے باہر بھی استعمال ہوتا ہے، اس لیے نام اور فون صرف اس کا مالک تبدیل کر سکتا ہے۔",
+    "This account is also used outside this madrasa and cannot be suspended or reactivated here.": "یہ اکاؤنٹ اس مدرسے سے باہر بھی استعمال ہوتا ہے اور یہاں سے معطل یا بحال نہیں کیا جا سکتا۔"
 }

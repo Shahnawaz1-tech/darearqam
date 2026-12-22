@@ -41,6 +41,8 @@ type UserRow = {
     has_registration: boolean;
     is_privileged: boolean;
     is_self: boolean;
+    is_protected: boolean;
+    is_shared: boolean;
     created_at: string | null;
     admission_student_id: number | null;
 };
@@ -639,14 +641,16 @@ function UserCard({
                 )}
 
                 {/* Edit button */}
-                <button
-                    type="button"
-                    onClick={() => setEditOpen(true)}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-semibold transition hover:bg-muted"
-                >
-                    <Pencil className="size-3.5" aria-hidden="true" />
-                    Edit
-                </button>
+                {!user.is_protected && (
+                    <button
+                        type="button"
+                        onClick={() => setEditOpen(true)}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-semibold transition hover:bg-muted"
+                    >
+                        <Pencil className="size-3.5" aria-hidden="true" />
+                        Edit
+                    </button>
+                )}
 
                 {/* Approve / Reject for pending */}
                 {user.status === 'pending' && (
@@ -697,7 +701,11 @@ function UserCard({
                 )}
 
                 {/* Delete */}
-                {!user.is_self ? (
+                {user.is_protected ? (
+                    <span className="inline-flex min-h-8 max-w-56 items-center px-2 text-xs text-muted-foreground">
+                        {t('users.protectedAccount')}
+                    </span>
+                ) : !user.is_self ? (
                     <Form
                         action={`/admin/users/${user.id}`}
                         method="delete"
@@ -747,6 +755,12 @@ function UserCard({
                                     label="Full name"
                                     defaultValue={user.name}
                                     error={errors.name}
+                                    readOnly={user.is_shared}
+                                    hint={
+                                        user.is_shared
+                                            ? t('users.sharedAccount')
+                                            : undefined
+                                    }
                                     required
                                 />
                                 <Field
@@ -755,6 +769,8 @@ function UserCard({
                                     type="email"
                                     defaultValue={user.email}
                                     error={errors.email}
+                                    readOnly
+                                    hint={t('users.emailOwnerOnly')}
                                     required
                                 />
                                 <Field
@@ -762,6 +778,7 @@ function UserCard({
                                     label="Phone"
                                     defaultValue={user.phone ?? ''}
                                     error={errors.phone}
+                                    readOnly={user.is_shared}
                                 />
                                 {!user.is_privileged && (
                                     <label className="block text-sm font-medium text-foreground">
@@ -892,6 +909,8 @@ function Field({
     type = 'text',
     defaultValue,
     required = false,
+    readOnly = false,
+    hint,
 }: {
     name: string;
     label: string;
@@ -899,6 +918,8 @@ function Field({
     type?: string;
     defaultValue?: string;
     required?: boolean;
+    readOnly?: boolean;
+    hint?: string;
 }) {
     return (
         <label className="block text-sm font-medium text-foreground">
@@ -909,13 +930,19 @@ function Field({
                 type={type}
                 defaultValue={defaultValue}
                 required={required}
+                readOnly={readOnly}
                 autoComplete={
                     name === 'password' || name === 'password_confirmation'
                         ? 'new-password'
                         : undefined
                 }
-                className="mt-1.5 h-11 w-full rounded-lg border border-input bg-background px-3 text-sm focus:ring-2 focus:ring-brand/40 focus:outline-none"
+                className="mt-1.5 h-11 w-full rounded-lg border border-input bg-background px-3 text-sm read-only:bg-muted read-only:text-muted-foreground focus:ring-2 focus:ring-brand/40 focus:outline-none"
             />
+            {hint && (
+                <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                    {hint}
+                </span>
+            )}
             {error && <ErrorText>{error}</ErrorText>}
         </label>
     );

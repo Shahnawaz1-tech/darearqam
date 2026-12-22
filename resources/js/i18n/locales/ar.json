@@ -395,6 +395,9 @@
         "admission.setupClasses": "إدارة الصفوف",
         "users.admissionPending": "استمارة القبول قيد الانتظار"
     },
+    "users.protectedAccount": "حساب محمي",
+    "users.emailOwnerOnly": "لا يمكن تغيير بريد تسجيل الدخول إلا من صاحب الحساب في إعدادات الملف الشخصي.",
+    "users.sharedAccount": "هذا الحساب مستخدم خارج هذه المدرسة، لذا لا يغيّر الاسم أو الهاتف إلا صاحبه.",
     "dash.noAcademicSession": "لا توجد جلسة دراسية حالية",
     "dash.hifzStudents": "طلاب الحفظ",
     "dash.nazraStudents": "طلاب الناظرة",

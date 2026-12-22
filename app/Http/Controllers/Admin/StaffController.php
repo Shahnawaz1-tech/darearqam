@@ -7,6 +7,7 @@ use App\Models\MadrasaClass;
 use App\Models\Subject;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\AccountProtection;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,13 +15,14 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Throwable;
 
 class StaffController extends Controller
 {
-    public function index(TenantContext $context): Response
+    public function index(Request $request, TenantContext $context): Response
     {
         Gate::authorize('viewAny', User::class);
 
@@ -30,7 +32,8 @@ class StaffController extends Controller
         $staff = $tenant->users()
             ->wherePivotIn('role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])
             ->get(['users.id', 'users.name', 'users.email'])
-            ->map(function (User $user) use ($tenant): array {
+            ->map(function (User $user) use ($request, $tenant): array {
+                $isSelf = $user->is($request->user());
                 $classIds = DB::table('teacher_class')
                     ->where('tenant_id', $tenant->id)
                     ->where('user_id', $user->id)
@@ -42,6 +45,8 @@ class StaffController extends Controller
                     'name' => $user->name,
                     'email' => $user->email,
                     'role' => $user->pivot->role,
+                    'is_protected' => ! $isSelf && AccountProtection::isProtected($user, $user->pivot->role),
+                    'is_shared' => ! $isSelf && AccountProtection::isShared($user, $tenant),
                     'class_ids' => $classIds->map(fn ($id) => (int) $id)->values(),
                     'subject_ids' => DB::table('teacher_subject')
                         ->where('tenant_id', $tenant->id)
@@ -115,7 +120,7 @@ class StaffController extends Controller
 
         $tenant = $context->current();
         abort_unless($tenant instanceof Tenant, 403);
-        abort_unless($tenant->users()->whereKey($staff->id)->exists(), 403);
+        $this->authorizeTeacherAccount($request, $tenant, $staff);
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
@@ -127,7 +132,16 @@ class StaffController extends Controller
             'subject_ids.*' => ['integer', 'distinct', 'exists:subjects,id'],
         ]);
 
-        $staff->update(['name' => $validated['name'], 'email' => $validated['email']]);
+        if (mb_strtolower($validated['email']) !== mb_strtolower($staff->email)) {
+            throw ValidationException::withMessages(['email' => __('Only the account holder can change their login email, from their profile settings.')]);
+        }
+        if (! $staff->is($request->user()) && AccountProtection::isShared($staff, $tenant)) {
+            if ($validated['name'] !== $staff->name) {
+                throw ValidationException::withMessages(['name' => __('This account is also used outside this madrasa, so only its owner can change the name or phone.')]);
+            }
+        } else {
+            $staff->update(['name' => $validated['name']]);
+        }
         $tenant->users()->updateExistingPivot($staff->id, ['role' => $validated['role']]);
         $this->syncAssignments($tenant, $staff, $validated['class_ids']);
         $this->syncSubjectAssignments($tenant, $staff, $validated['subject_ids'] ?? [], $validated['class_ids']);
@@ -135,19 +149,28 @@ class StaffController extends Controller
         return back()->with('success', 'Teacher assignments updated.');
     }
 
-    public function destroy(TenantContext $context, User $staff): RedirectResponse
+    public function destroy(Request $request, TenantContext $context, User $staff): RedirectResponse
     {
         Gate::authorize('delete', $staff);
 
         $tenant = $context->current();
         abort_unless($tenant instanceof Tenant, 403);
-        abort_unless($tenant->users()->whereKey($staff->id)->exists(), 403);
+        $this->authorizeTeacherAccount($request, $tenant, $staff);
 
         DB::table('teacher_class')->where('tenant_id', $tenant->id)->where('user_id', $staff->id)->delete();
         DB::table('teacher_subject')->where('tenant_id', $tenant->id)->where('teacher_id', $staff->id)->delete();
         $tenant->users()->detach($staff->id);
 
         return back()->with('success', 'Teacher removed from madrasa.');
+    }
+
+    /** The teacher screen may only act on teacher and staff memberships. */
+    private function authorizeTeacherAccount(Request $request, Tenant $tenant, User $staff): void
+    {
+        $role = $tenant->users()->whereKey($staff->id)->first()?->pivot?->role;
+
+        abort_unless(in_array($role, [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER], true), 403);
+        abort_if(! $staff->is($request->user()) && AccountProtection::isProtected($staff, $role), 403);
     }
 
     /** @param array<int, int|string> $classIds */

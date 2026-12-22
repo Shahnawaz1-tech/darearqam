@@ -106,7 +106,7 @@ test('admin can update a tenant member role and remove only the current school m
 
     $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])
         ->patch(route('admin.users.update', $user), [
-            'name' => 'Updated Name', 'email' => $user->email, 'phone' => '03001112222', 'role' => Tenant::ROLE_PARENT,
+            'name' => $user->name, 'email' => $user->email, 'phone' => $user->phone, 'role' => Tenant::ROLE_PARENT,
         ])->assertRedirect(route('admin.users.index', absolute: false));
     $this->assertDatabaseHas('tenant_user', ['tenant_id' => $tenant->id, 'user_id' => $user->id, 'role' => Tenant::ROLE_PARENT]);
 
