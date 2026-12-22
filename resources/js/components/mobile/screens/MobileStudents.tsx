@@ -167,7 +167,7 @@ export function MobileStudents({ students, filters, overview, canManage, canArch
                                     <button
                                         type="button"
                                         onClick={() => router.post(restore.url({ student: student.id }), {}, { preserveScroll: true })}
-                                        className="h-11 shrink-0 rounded-xl border border-plum px-4 text-sm font-semibold text-plum"
+                                        className="h-11 shrink-0 rounded-xl bg-plum px-4 text-sm font-semibold text-white"
                                     >
                                         {t('mobile.restore')}
                                     </button>
