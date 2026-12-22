@@ -256,3 +256,23 @@ test('teacher dashboard survives a reload and shows attendance as soon as it is 
         ->where('attendanceWeek.classes.0.name', 'Reload Class')
         ->where('attendanceRoster.0.morningStatus', 'present'));
 });
+
+test('archived students are left off the teacher roster so attendance can be saved', function () {
+    $teacher = User::factory()->create();
+    $tenant = Tenant::create(['name' => 'Archived Roster Madrasa']);
+    $tenant->users()->attach($teacher->id, ['role' => Tenant::ROLE_STAFF]);
+    app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
+    $class = MadrasaClass::create(['name' => 'Roster Class', 'type' => 'general', 'session' => '2026', 'is_active' => true]);
+    DB::table('teacher_class')->insert(['tenant_id' => $tenant->id, 'user_id' => $teacher->id, 'class_id' => $class->id]);
+    Student::create(['class_id' => $class->id, 'name' => 'Present Student', 'status' => 'active']);
+    Student::create(['class_id' => $class->id, 'name' => 'Archived Student', 'status' => 'active'])->delete();
+
+    $this->actingAs($teacher)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('staff.dashboard'))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('attendanceRoster', 1)
+            ->where('attendanceRoster.0.name', 'Present Student')
+            ->where('kpis.totalStudents', 1)
+            ->where('attendanceWeek.classes.0.studentCount', 1)
+            ->has('hifzPending', 1));
+});
