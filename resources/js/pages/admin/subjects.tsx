@@ -295,7 +295,7 @@ export default function SubjectsPage({
                         </form>
 
                         <div className="mt-4 overflow-x-auto">
-                            <table className="w-full min-w-[760px] text-left text-sm">
+                            <table className="table-stack w-full min-w-[760px] text-left text-sm">
                                 <thead>
                                     <tr className="border-b border-border text-xs text-muted-foreground">
                                         <th className="px-3 py-3 font-medium">
@@ -338,7 +338,7 @@ export default function SubjectsPage({
                                                         'No code or category'}
                                                 </p>
                                             </td>
-                                            <td className="px-3 py-3">
+                                            <td data-label="Class" className="px-3 py-3">
                                                 <p className="font-medium">
                                                     {subject.class_name}
                                                 </p>
@@ -351,10 +351,10 @@ export default function SubjectsPage({
                                                     {subject.class_type}
                                                 </p>
                                             </td>
-                                            <td className="px-3 py-3">
+                                            <td data-label="Teacher" className="px-3 py-3">
                                                 {subject.teacher_name}
                                             </td>
-                                            <td className="px-3 py-3">
+                                            <td data-label="Status" className="px-3 py-3">
                                                 <span
                                                     className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${subject.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-muted text-muted-foreground'}`}
                                                 >
@@ -367,7 +367,7 @@ export default function SubjectsPage({
                                                         : 'Inactive'}
                                                 </span>
                                             </td>
-                                            <td className="px-3 py-3 text-xs text-muted-foreground">
+                                            <td data-label="Marks" className="px-3 py-3 text-xs text-muted-foreground">
                                                 {subject.total_marks} /{' '}
                                                 {subject.passing_marks} pass
                                                 {subject.weekly_periods && (

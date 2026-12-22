@@ -65,8 +65,10 @@ use App\Http\Middleware\RequirePasswordChange;
 use App\Http\Middleware\RequireTenantRole;
 use Illuminate\Support\Facades\Route;
 
-// Public product website. The configured madrasa's own website lives at /madrasa.
+// "/" is the configured madrasa's website (also at /madrasa), or the software page
+// when none is configured. The software page is always at /software.
 Route::get('/', HomeController::class)->name('home');
+Route::get('software', [HomeController::class, 'product'])->name('product');
 Route::get('madrasa', WelcomeController::class)->name('madrasa.site');
 Route::get('madrasa/search', [MadrasaSiteController::class, 'search'])->middleware('throttle:30,1')->name('madrasa.search');
 Route::get('madrasa/page/{page}', [MadrasaSiteController::class, 'page'])->name('madrasa.page');

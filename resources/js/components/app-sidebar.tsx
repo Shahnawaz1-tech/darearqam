@@ -97,7 +97,7 @@ export function AppSidebar() {
                         />
                     </span>
                     <span className="min-w-0 group-data-[collapsible=icon]:hidden">
-                        <span className="block truncate text-sm font-bold tracking-tight text-white">
+                        <span className="line-clamp-2 text-sm leading-tight font-bold tracking-tight text-white">
                             {tenancy.current?.name ?? t('brand.name')}
                         </span>
                         <span className="mt-0.5 block truncate text-[11px] font-medium text-white">
@@ -212,10 +212,10 @@ export function AppSidebar() {
                                             type="button"
                                             aria-label={t(group.label)}
                                             aria-expanded={open}
-                                            className="group/section flex h-9 w-full items-center gap-2 rounded-lg px-3 text-start text-[11px] font-bold tracking-[0.11em] text-white uppercase transition-colors group-data-[collapsible=icon]:hidden hover:bg-white/5 hover:text-white focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:outline-none"
+                                            className="group/section flex min-h-9 w-full items-center gap-2 rounded-lg px-3 py-1.5 text-start text-[11px] font-bold tracking-[0.05em] text-white uppercase transition-colors group-data-[collapsible=icon]:hidden hover:bg-white/5 hover:text-white focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:outline-none"
                                         >
                                             <group.icon className="size-3.5 shrink-0 text-emerald-300/80" />
-                                            <span className="min-w-0 flex-1 truncate">
+                                            <span className="min-w-0 flex-1 leading-snug">
                                                 {t(group.label)}
                                             </span>
                                             <ChevronDown

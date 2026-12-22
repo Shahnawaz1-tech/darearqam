@@ -20,6 +20,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
+import { getEcho } from '@/lib/echo';
 
 export interface NotificationItem {
     id: string;
@@ -124,13 +125,10 @@ export function AdminHeaderNotifications() {
     }, [fetchNotifications]);
 
     useEffect(() => {
-        const echo = (window as Window & {
-            Echo?: {
-                private: (name: string) => { notification: (callback: (payload: unknown) => void) => unknown };
-                leave: (name: string) => void;
-            };
-        }).Echo;
-        if (!echo || !auth.user?.id) return;
+        if (!auth.user?.id) return;
+
+        const echo = getEcho();
+        if (!echo) return;
 
         const channel = `App.Models.User.${auth.user.id}`;
         echo.private(channel).notification(() => { void fetchNotifications(true); });

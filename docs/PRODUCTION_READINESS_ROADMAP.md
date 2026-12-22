@@ -134,7 +134,9 @@ Phases 1 to 6 and 16 are the minimum before real madrasa data is used on a publi
 
 ## Phase 5: Result protection (High)
 
-**Current status:** SEC-04 and BUG-09 reproduced.
+**Current status:** SEC-04 and BUG-09 reproduced. 2026-12-22: the teacher marks route now
+refuses changes to published exams and refuses publishing by teachers, with tests. Still open:
+the shared service, BUG-10, and tests for every role and for two users saving at once.
 
 **Required improvements:** one service for saving, publishing and unlocking results; audit every change after publishing; always calculate summaries; decide who may publish; fix the subject link rule (BUG-10).
 

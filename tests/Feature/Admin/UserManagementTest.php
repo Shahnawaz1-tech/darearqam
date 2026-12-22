@@ -152,7 +152,7 @@ test('users page links approved student accounts with pending admission to their
         ->get(route('admin.users.index'));
     $response->assertOk()->assertInertia(fn (Assert $page) => $page
         ->where('canManageAdmissions', true)
-        ->where('users.data', fn (array $rows): bool => collect($rows)->contains(
+        ->where('users.data', fn ($rows): bool => collect($rows)->contains(
             fn (array $row): bool => $row['id'] === $studentUser->id && $row['admission_student_id'] === $student->id,
         )));
 
@@ -160,4 +160,39 @@ test('users page links approved student accounts with pending admission to their
         ->get(route('admin.admission.create', ['student_id' => $student->id]))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page->where('admissionStudent.id', $student->id));
+});
+
+test('a teacher sees student and parent accounts but not staff in the user list', function () {
+    [$tenant] = userManagementContext();
+    $teacher = User::factory()->create();
+    $student = User::factory()->create(['email' => 'listed-student@example.com']);
+    $parent = User::factory()->create(['email' => 'listed-parent@example.com']);
+    $colleague = User::factory()->create(['email' => 'colleague@example.com']);
+    $tenant->users()->attach($teacher->id, ['role' => Tenant::ROLE_STAFF]);
+    $tenant->users()->attach($student->id, ['role' => Tenant::ROLE_STUDENT]);
+    $tenant->users()->attach($parent->id, ['role' => Tenant::ROLE_PARENT]);
+    $tenant->users()->attach($colleague->id, ['role' => Tenant::ROLE_STAFF]);
+
+    $this->actingAs($teacher)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.users.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('counts.total', 2)
+            ->where('users.data', fn ($rows): bool => collect($rows)->pluck('email')->sort()->values()->all()
+                === ['listed-parent@example.com', 'listed-student@example.com']));
+});
+
+test('the user list can be filtered by the role held in this madrasa', function () {
+    [$tenant, $admin] = userManagementContext();
+    $parent = User::factory()->create(['email' => 'filtered-parent@example.com']);
+    $student = User::factory()->create();
+    $tenant->users()->attach($parent->id, ['role' => Tenant::ROLE_PARENT]);
+    $tenant->users()->attach($student->id, ['role' => Tenant::ROLE_STUDENT]);
+
+    $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.users.index', ['role' => Tenant::ROLE_PARENT]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('users.data', 1)
+            ->where('users.data.0.email', 'filtered-parent@example.com'));
 });

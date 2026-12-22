@@ -107,3 +107,20 @@ Status: implemented. Not deployed.
 - A staff record marked for the whole day does not block a morning or evening scan (phase A3).
 - `npm audit` reports a critical advisory in the existing `vite-plus` package. It affects the build tool and development server, and needs its own upgrade.
 
+## Phase 1c (part): teachers and accounts (2026-12-22)
+
+Status: implemented and tested on SQLite. Not committed, not deployed.
+
+**Changes**
+- Teachers can no longer edit, remove, suspend or reactivate accounts, or cancel invitations (SEC-03). The Users and approval screens hide those actions.
+- Fixed: the teacher's user list and the role filter on the Users screen queried columns that do not exist (`pivot_in`, `pivot`). SQLite returned nothing; MySQL would return an error.
+- Decided by the project owner: teachers keep adding student and parent accounts and approving or rejecting new sign-ups.
+- Database changes: none.
+
+**Tests**
+- New `tests/Feature/Admin/TeacherAccountRestrictionTest.php` and two tests in `UserManagementTest`.
+- One assertion changed in `AccountProtectionTest`: a teacher changing a student's email is now refused outright.
+
+**Still open**
+- Teachers see every student and parent account in the madrasa, not only their classes.
+- Suspension by an admin is still global for accounts used by one madrasa.

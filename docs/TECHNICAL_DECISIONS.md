@@ -4,7 +4,7 @@
 
 User accounts are global; madrasa admins manage them per madrasa. The rules live in `app/Support/AccountProtection.php` and apply to other people's accounts.
 
-| Target | Admin or teacher may |
+| Target | An admin may |
 |---|---|
 | Anyone | Never change the login email. Only the account holder can, from profile settings |
 | Owner of this madrasa, or platform admin | Nothing: no edit, suspension or removal |
@@ -16,7 +16,14 @@ The teacher screen (`/admin/staff`) acts only on `staff` and `member` membership
 
 **Consequence:** an admin who mistypes an email while creating an account cannot correct it. They create a new account with the right address and remove the wrong one.
 
-**Not covered yet:** teacher permissions, madrasa approval and per-madrasa suspension (phase 1c).
+**Not covered yet:** madrasa approval and per-madrasa suspension (phase 1c).
+
+## 2026-12-22: Teachers do not change accounts
+
+Decided by the project owner.
+
+- Teachers may not edit, remove, suspend or reactivate any account, or cancel an invitation.
+- Teachers may still see student and parent accounts, add a new one, and approve or reject a new sign-up.
 
 ## 2026-12-22: Existing accounts join by invitation
 

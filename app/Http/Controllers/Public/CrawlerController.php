@@ -28,7 +28,15 @@ class CrawlerController extends Controller
         $paths = ['/'];
 
         if ($tenant = PublicTenant::find()) {
-            $paths = [...$paths, ...PublicTenant::run($tenant, fn (): array => $madrasa->sitemapPaths($tenant))];
+            $schoolPaths = PublicTenant::run($tenant, fn (): array => $madrasa->sitemapPaths($tenant));
+
+            if (PublicTenant::isHomepage()) {
+                // "/" and "/madrasa" are one page, and the software page moved.
+                $schoolPaths = array_diff($schoolPaths, ['/madrasa']);
+                $paths[] = '/software';
+            }
+
+            $paths = [...$paths, ...array_values($schoolPaths)];
         }
         foreach (['privacy', 'terms'] as $document) {
             if (array_filter($site[$document]) !== []) {

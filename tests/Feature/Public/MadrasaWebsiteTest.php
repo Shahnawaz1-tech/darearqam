@@ -260,3 +260,37 @@ test('editing a notice title elsewhere replaces its website translation', functi
         expect($notice->fresh()->translations)->toBe(['summary' => ['en' => 'Kept']]);
     });
 });
+
+test('a configured madrasa website is the home page, in Urdu', function () {
+    $this->get('/')->assertOk()
+        ->assertSee('<link rel="canonical" href="https://example.test/">', false)
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('welcome')->where('locale', 'ur')->where('direction', 'rtl')
+            ->where('site.name', 'Public Madrasa'));
+
+    // The same page stays at /madrasa and names "/" as its one address.
+    $this->get('/madrasa')->assertOk()->assertSee('<link rel="canonical" href="https://example.test/">', false);
+
+    $this->get('/software')->assertOk()
+        ->assertSee('<link rel="canonical" href="https://example.test/software">', false)
+        ->assertInertia(fn (Assert $page) => $page->component('landing')->where('locale', 'en'));
+
+    $this->get('/sitemap.xml')->assertOk()
+        ->assertSee('<loc>https://example.test/</loc>', false)
+        ->assertSee('<loc>https://example.test/software</loc>', false)
+        ->assertDontSee('<loc>https://example.test/madrasa</loc>', false);
+});
+
+test('the home page keeps the software page when switched off or misconfigured', function (array $settings) {
+    config($settings);
+
+    $this->get('/')->assertOk()->assertInertia(fn (Assert $page) => $page->component('landing')->where('locale', 'en'));
+})->with([
+    'switched off' => [['madrasa.site_is_home' => false]],
+    'no tenant set' => [['madrasa.public_tenant_id' => null]],
+    'tenant does not exist' => [['madrasa.public_tenant_id' => 999999]],
+]);
+
+test('signed in users opening the home page go to the dashboard', function () {
+    $this->actingAs(memberOf($this->tenant, Tenant::ROLE_ADMIN))->get('/')->assertRedirect(route('dashboard'));
+});

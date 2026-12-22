@@ -69,6 +69,7 @@ type Props = {
         suspended: number;
     };
     canManageAdmissions: boolean;
+    canEditAccounts: boolean;
 };
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -201,6 +202,7 @@ export default function UsersPage({
     filters,
     counts,
     canManageAdmissions,
+    canEditAccounts,
     invitations,
 }: Props) {
     const [createOpen, setCreateOpen] = useState(false);
@@ -239,6 +241,11 @@ export default function UsersPage({
                         <p className="mt-0.5 text-sm text-muted-foreground">
                             Manage school accounts and registration requests.
                         </p>
+                        {!canEditAccounts && (
+                            <p className="mt-1 text-sm text-muted-foreground">
+                                {t('users.adminOnlyChanges')}
+                            </p>
+                        )}
                     </div>
                     <button
                         type="button"
@@ -443,6 +450,7 @@ export default function UsersPage({
                                     key={user.id}
                                     user={user}
                                     canManageAdmissions={canManageAdmissions}
+                                    canEditAccounts={canEditAccounts}
                                     t={t}
                                 />
                             ))}
@@ -536,11 +544,21 @@ export default function UsersPage({
                                         <option value="" disabled>
                                             Choose a role
                                         </option>
-                                        {roles.map(([value, label]) => (
-                                            <option key={value} value={value}>
-                                                {label}
-                                            </option>
-                                        ))}
+                                        {roles
+                                            .filter(
+                                                ([value]) =>
+                                                    canEditAccounts ||
+                                                    value === 'student' ||
+                                                    value === 'parent',
+                                            )
+                                            .map(([value, label]) => (
+                                                <option
+                                                    key={value}
+                                                    value={value}
+                                                >
+                                                    {label}
+                                                </option>
+                                            ))}
                                     </select>
                                     {errors.role && (
                                         <ErrorText>{errors.role}</ErrorText>
@@ -591,10 +609,12 @@ export default function UsersPage({
 function UserCard({
     user,
     canManageAdmissions,
+    canEditAccounts,
     t,
 }: {
     user: UserRow;
     canManageAdmissions: boolean;
+    canEditAccounts: boolean;
     t: (key: string) => string;
 }) {
     const [editOpen, setEditOpen] = useState(false);
@@ -687,7 +707,7 @@ function UserCard({
                 )}
 
                 {/* Edit button */}
-                {!user.is_protected && (
+                {canEditAccounts && !user.is_protected && (
                     <button
                         type="button"
                         onClick={() => setEditOpen(true)}
@@ -747,7 +767,7 @@ function UserCard({
                 )}
 
                 {/* Delete */}
-                {user.is_protected ? (
+                {!canEditAccounts ? null : user.is_protected ? (
                     <span className="inline-flex min-h-8 max-w-56 items-center px-2 text-xs text-muted-foreground">
                         {t('users.protectedAccount')}
                     </span>

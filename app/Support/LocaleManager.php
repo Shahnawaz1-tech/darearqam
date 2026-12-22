@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\Homepage\PublicTenant;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\Request;
 
@@ -40,7 +41,10 @@ final class LocaleManager
             }
 
             // The madrasa's own website opens in Urdu until a visitor chooses.
-            return $request->routeIs('madrasa.*') ? 'ur' : 'en';
+            $onMadrasaSite = $request->routeIs('madrasa.*')
+                || ($request->routeIs('home') && PublicTenant::isHomepage());
+
+            return $onMadrasaSite ? 'ur' : 'en';
         }
 
         if ($user instanceof User && self::isSupported($user->locale)) {

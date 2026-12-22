@@ -165,7 +165,7 @@ export default function StaffPage({ staff, classes, subjects }: Props) {
                     </Dialog>
 
                     <div className="overflow-x-auto rounded-xl border border-border bg-card">
-                        <table className="w-full min-w-[760px] text-left text-sm">
+                        <table className="table-stack w-full min-w-[760px] text-left text-sm">
                             <thead className="bg-muted text-xs uppercase text-muted-foreground">
                                 <tr><th className="px-4 py-3">Teacher</th><th className="px-4 py-3">Role</th><th className="px-4 py-3">Assigned classes</th><th className="px-4 py-3 text-right">Actions</th></tr>
                             </thead>
@@ -173,8 +173,8 @@ export default function StaffPage({ staff, classes, subjects }: Props) {
                                 {staff.map((member) => (
                                     <tr key={member.id} className="border-t">
                                         <td className="px-4 py-3"><div className="flex items-center gap-3"><span className="flex size-9 items-center justify-center rounded-full bg-iris-soft text-iris-ink"><UserRound className="size-4" /></span><div><p className="font-semibold">{member.name}</p><p className="text-xs text-muted-foreground">{member.email}</p></div></div></td>
-                                        <td className="px-4 py-3"><span className="rounded-full bg-subtle px-2 py-1 text-xs">{member.role}</span></td>
-                                        <td className="px-4 py-3 text-xs text-foreground-tertiary">{member.class_ids.length ? classes.filter((item) => member.class_ids.includes(item.id)).map((item) => item.name).join(', ') : 'No classes assigned'}</td>
+                                        <td data-label="Role" className="px-4 py-3"><span className="rounded-full bg-subtle px-2 py-1 text-xs">{member.role}</span></td>
+                                        <td data-label="Classes" className="px-4 py-3 text-xs text-foreground-tertiary">{member.class_ids.length ? classes.filter((item) => member.class_ids.includes(item.id)).map((item) => item.name).join(', ') : 'No classes assigned'}</td>
                                         <td className="px-4 py-3"><div className="flex justify-end gap-2">{member.is_protected ? <span className="text-xs text-muted-foreground">{t('users.protectedAccount')}</span> : <><button type="button" title="Edit teacher" onClick={() => openEdit(member)} className="rounded-md border p-2 text-foreground-tertiary hover:border-violet-500 hover:text-iris-ink"><Pencil className="size-4" /></button><button type="button" title="Remove teacher" onClick={() => confirm('Remove this teacher from the madrasa?') && router.delete(`/admin/staff/${member.id}`)} className="rounded-md border p-2 text-foreground-tertiary hover:border-rose-500 hover:text-danger-ink"><Trash2 className="size-4" /></button></>}</div></td>
                                     </tr>
                                 ))}

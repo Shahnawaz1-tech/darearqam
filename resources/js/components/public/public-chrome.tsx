@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import LanguageSwitcher from '@/components/language-switcher';
 import { useI18n } from '@/lib/i18n';
 import type { TranslationKey } from '@/lib/i18n';
-import { dashboard, home, login, register } from '@/routes';
+import { dashboard, login, product, register } from '@/routes';
 import { privacy, terms } from '@/routes/legal';
 import { site as schoolSite } from '@/routes/madrasa';
 import type { SiteContent } from '@/types/site';
@@ -27,12 +27,20 @@ export const secondaryButton =
 const navLink =
     'rounded-lg px-2 py-2 text-sm font-medium text-foreground-tertiary transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring';
 
+/** In-page on the software page; from elsewhere, a link back to that page. */
+function useSectionHref() {
+    const { component } = usePage();
+    const base = component === 'landing' ? '' : product.url();
+
+    return (id: string) => `${base}#${id}`;
+}
+
 export function BrandMark() {
     const { t } = useI18n();
 
     return (
         <Link
-            href={home()}
+            href={product()}
             className="flex min-w-0 items-center gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-ring"
         >
             <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#f7f4e8] p-1 ring-1 ring-border">
@@ -63,6 +71,7 @@ export function PublicHeader({
     const { auth } = usePage<{ auth: { user: unknown } }>().props;
     const [open, setOpen] = useState(false);
     const toggle = useRef<HTMLButtonElement>(null);
+    const sectionHref = useSectionHref();
 
     useEffect(() => {
         if (!open) return;
@@ -86,7 +95,7 @@ export function PublicHeader({
                 {t('site.nav.login')}
             </Link>
             <a
-                href="/#contact"
+                href={sectionHref('contact')}
                 onClick={() => setOpen(false)}
                 className={primaryButton}
             >
@@ -106,7 +115,7 @@ export function PublicHeader({
                     {SECTIONS.map((section) => (
                         <a
                             key={section.id}
-                            href={`/#${section.id}`}
+                            href={sectionHref(section.id)}
                             className={navLink}
                         >
                             {t(section.key)}
@@ -145,7 +154,7 @@ export function PublicHeader({
                         {SECTIONS.map((section) => (
                             <li key={section.id}>
                                 <a
-                                    href={`/#${section.id}`}
+                                    href={sectionHref(section.id)}
                                     onClick={() => setOpen(false)}
                                     className={`block ${navLink}`}
                                 >
@@ -173,6 +182,7 @@ export function PublicHeader({
 
 export function PublicFooter({ site, hasSchoolWebsite }: ChromeProps) {
     const { t, locale } = useI18n();
+    const sectionHref = useSectionHref();
     const has = (text: Record<string, string>) =>
         Object.values(text).some(Boolean);
     const address = site.contact_address[locale] || site.contact_address.en;
@@ -194,7 +204,7 @@ export function PublicFooter({ site, hasSchoolWebsite }: ChromeProps) {
                     <ul>
                         {SECTIONS.slice(1, 5).map((section) => (
                             <li key={section.id}>
-                                <a href={`/#${section.id}`} className={link}>
+                                <a href={sectionHref(section.id)} className={link}>
                                     {t(section.key)}
                                 </a>
                             </li>
@@ -227,7 +237,7 @@ export function PublicFooter({ site, hasSchoolWebsite }: ChromeProps) {
                     <h2 className={heading}>{t('site.nav.contact')}</h2>
                     <ul>
                         <li>
-                            <a href="/#contact" className={link}>
+                            <a href={sectionHref('contact')} className={link}>
                                 {t('site.form.type.demo')}
                             </a>
                         </li>
