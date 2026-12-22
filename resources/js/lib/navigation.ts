@@ -335,14 +335,14 @@ const GROUPS: NavGroup[] = [
                 label: 'nav.documents.feeVouchers',
                 href: '/admin/documents/fee-vouchers',
                 icon: ReceiptText,
-                requires: ['admin.dashboard', 'fees.view'],
+                requires: ['admin.dashboard'],
             },
             {
                 key: 'fee-receipts',
                 label: 'nav.documents.feeReceipts',
                 href: '/admin/documents/fee-receipts',
                 icon: Wallet,
-                requires: ['admin.dashboard', 'fees.view'],
+                requires: ['admin.dashboard'],
             },
             {
                 key: 'certificates',
