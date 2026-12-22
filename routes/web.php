@@ -15,6 +15,7 @@ use App\Http\Controllers\Admin\ExamController;
 use App\Http\Controllers\Admin\FeeController;
 use App\Http\Controllers\Admin\GlobalSearchController;
 use App\Http\Controllers\Admin\HifzController;
+use App\Http\Controllers\Admin\HomepageController;
 use App\Http\Controllers\Admin\NoticeController;
 use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\Admin\ReportsController;
@@ -44,6 +45,7 @@ use App\Http\Controllers\Public\CrawlerController;
 use App\Http\Controllers\Public\DemoRequestController as PublicDemoRequestController;
 use App\Http\Controllers\Public\HomeController;
 use App\Http\Controllers\Public\LegalController;
+use App\Http\Controllers\Public\MadrasaSiteController;
 use App\Http\Controllers\ResultController;
 use App\Http\Controllers\Settings\ProfileController as SettingsProfileController;
 use App\Http\Controllers\Student\DashboardController as StudentDashboardController;
@@ -66,6 +68,12 @@ use Illuminate\Support\Facades\Route;
 // Public product website. The configured madrasa's own website lives at /madrasa.
 Route::get('/', HomeController::class)->name('home');
 Route::get('madrasa', WelcomeController::class)->name('madrasa.site');
+Route::get('madrasa/search', [MadrasaSiteController::class, 'search'])->middleware('throttle:30,1')->name('madrasa.search');
+Route::get('madrasa/page/{page}', [MadrasaSiteController::class, 'page'])->name('madrasa.page');
+Route::get('madrasa/library/{entry}/file/{mode}', [MadrasaSiteController::class, 'file'])
+    ->whereNumber('entry')->whereIn('mode', ['read', 'download'])->middleware('throttle:30,1')->name('madrasa.file');
+Route::get('madrasa/{section}', [MadrasaSiteController::class, 'section'])->name('madrasa.section');
+Route::get('madrasa/{section}/{entry}', [MadrasaSiteController::class, 'show'])->name('madrasa.show');
 Route::post('demo-request', PublicDemoRequestController::class)
     ->middleware('throttle:demo-request')
     ->name('demo-requests.store');
@@ -248,6 +256,17 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::delete('admin/attendance/staff/{staffAttendance}', [StaffAttendanceController::class, 'destroy'])
             ->name('admin.attendance.staff.destroy');
 
+        // Public website content: owners and admins only, not branch admins.
+        Route::middleware(RequireTenantRole::class.':owner,admin')->prefix('admin/homepage')->name('admin.homepage.')->group(function (): void {
+            Route::get('/', [HomepageController::class, 'index'])->name('index');
+            Route::put('settings', [HomepageController::class, 'updateSettings'])->name('settings');
+            Route::post('settings/images/{slot}', [HomepageController::class, 'updateImage'])->name('image');
+            Route::post('starter', [HomepageController::class, 'starter'])->name('starter');
+            Route::post('entries/{type}', [HomepageController::class, 'store'])->name('entries.store');
+            Route::post('entries/{type}/{id}', [HomepageController::class, 'update'])->whereNumber('id')->name('entries.update');
+            Route::delete('entries/{type}/{id}', [HomepageController::class, 'destroy'])->whereNumber('id')->name('entries.destroy');
+        });
+
         // Notices
         Route::get('admin/notices', [NoticeController::class, 'index'])->name('admin.notices.index');
         Route::get('admin/contact-inquiries', [ContactInquiryController::class, 'index'])->name('admin.contact-inquiries.index');
@@ -259,7 +278,9 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
 
     Route::middleware(RequireTenantRole::class.':owner,admin,branch_admin,staff,member')->group(function (): void {
         Route::get('attendance/scan', [AttendanceQrController::class, 'scanPage'])->name('attendance.qr.scan-page');
-        Route::post('attendance/qr/scan', [AttendanceQrController::class, 'scan'])->middleware('throttle:30,1')->name('attendance.qr.scan');
+        // One scan a second, so a queue of students is not blocked.
+        Route::post('attendance/qr/scan', [AttendanceQrController::class, 'scan'])->middleware('throttle:60,1')->name('attendance.qr.scan');
+        Route::post('attendance/qr/manual', [AttendanceQrController::class, 'manual'])->middleware('throttle:60,1')->name('attendance.qr.manual');
         Route::get('staff/id-card', [AttendanceQrController::class, 'staffCard'])->name('staff.id-card');
         Route::get('admin/users', [UserManagementController::class, 'index'])->name('admin.users.index');
         Route::post('admin/users', [UserManagementController::class, 'store'])->name('admin.users.store');

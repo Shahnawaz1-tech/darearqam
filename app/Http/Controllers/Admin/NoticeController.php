@@ -37,7 +37,7 @@ class NoticeController extends Controller
         $validated = $request->validate([
             'title'        => ['required', 'string', 'max:200'],
             'body'         => ['nullable', 'string', 'max:5000'],
-            'type'         => ['required', 'in:general,exam,holiday,fee,admission,urgent'],
+            'type'         => ['required', 'in:general,exam,holiday,fee,admission,urgent,news,event'],
             'is_published' => ['boolean'],
             'published_at' => ['nullable', 'date'],
         ]);
@@ -54,7 +54,7 @@ class NoticeController extends Controller
         $validated = $request->validate([
             'title'        => ['required', 'string', 'max:200'],
             'body'         => ['nullable', 'string', 'max:5000'],
-            'type'         => ['required', 'in:general,exam,holiday,fee,admission,urgent'],
+            'type'         => ['required', 'in:general,exam,holiday,fee,admission,urgent,news,event'],
             'is_published' => ['boolean'],
             'published_at' => ['nullable', 'date'],
         ]);

@@ -50,6 +50,7 @@ class NavigationPermissions
             'attendance.view' => $isAdminRole,
             'fees.view' => in_array($role, self::FINANCE_ROLES, true),
             'notices.manage' => $isAdminRole,
+            'homepage.manage' => in_array($role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN], true),
             'branding.update' => $isAdminRole && Gate::forUser($user)->allows('update', Tenant::class),
             'search.use' => $isAdminRole,
             'notifications.view' => $isAdminRole,

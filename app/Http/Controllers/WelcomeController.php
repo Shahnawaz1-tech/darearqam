@@ -2,24 +2,26 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\GalleryImage;
 use App\Models\MadrasaClass;
-use App\Models\Notice;
 use App\Models\PositionHolder;
 use App\Models\Student;
+use App\Models\Tenant;
+use App\Services\MadrasaSite;
+use App\Support\Homepage\PublicTenant;
 use App\Support\PublicSeo;
+use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class WelcomeController extends Controller
 {
-    public function __invoke(Request $request): Response|RedirectResponse
+    public function __invoke(Request $request, MadrasaSite $site): Response|RedirectResponse
     {
-        if ($request->user()) {
+        // Signed-in people go to their dashboard. Website editors can ask for a preview.
+        if ($request->user() && ! ($request->boolean('preview') && $this->canPreview($request))) {
             return to_route('dashboard');
         }
 
@@ -28,9 +30,7 @@ class WelcomeController extends Controller
 
         $stats = ['students' => 0, 'teachers' => 0, 'classes' => 0, 'depts' => 0];
         $departments = collect();
-        $notices = collect();
         $positionHolders = collect();
-        $gallery = collect();
 
         if ($tenantId !== null) {
             $classQuery = MadrasaClass::withoutGlobalScopes()
@@ -56,38 +56,41 @@ class WelcomeController extends Controller
                 'depts' => $departments->count(),
             ];
 
-            $notices = Notice::withoutGlobalScopes()
-                ->where('tenant_id', $tenantId)
-                ->where('is_published', true)
-                ->latest('published_at')
-                ->limit(5)
-                ->get(['id', 'title', 'type', 'published_at'])
-                ->map(fn (Notice $notice): array => [
-                    'id' => $notice->id,
-                    'title' => $notice->title,
-                    'type' => $notice->type,
-                    'date' => $notice->published_at?->toDateString(),
-                    'is_new' => $notice->published_at !== null && $notice->published_at->greaterThanOrEqualTo(Carbon::today()->subDays(7)),
-                ]);
-
             $positionHolders = PositionHolder::withoutGlobalScopes()
                 ->where('tenant_id', $tenantId)->where('is_published', true)
                 ->orderByDesc('is_featured')->orderBy('rank')->limit(4)
                 ->get()->map(fn (PositionHolder $holder): array => $holder->toPublicArray());
+        }
 
-            $gallery = GalleryImage::withoutGlobalScopes()
-                ->where('tenant_id', $tenantId)->where('is_published', true)
-                ->orderBy('sort')->limit(12)
-                ->get()->map(fn (GalleryImage $image): array => $image->toPublicArray());
+        $tenant = PublicTenant::find();
+        [$chrome, $sections] = $tenant === null
+            ? [$site->chrome(null), []]
+            : PublicTenant::run($tenant, fn (): array => [$site->chrome($tenant), $site->home($tenant, $stats)]);
+
+        $seo = PublicSeo::for('madrasa', $chrome['name'], $chrome['intro'] ?: $chrome['name']);
+        foreach ($sections as $section) {
+            $image = $section['key'] === 'hero' ? ($section['data']->slides[0]['image'] ?? null) : null;
+            if ($image) {
+                $seo['image'] = rtrim((string) config('app.url'), '/').$image;
+            }
         }
 
         return Inertia::render('welcome', [
             'stats' => $stats,
             'departments' => $departments->values(),
-            'notices' => $notices->values(),
             'positionHolders' => $positionHolders->values(),
-            'gallery' => $gallery->values(),
-            'seo' => PublicSeo::for('madrasa', 'Madrasa Dar-e-Arqam Gurguri', 'Admissions, notices and results for Madrasa Dar-e-Arqam Gurguri.'),
+            'site' => $chrome,
+            'sections' => $sections,
+            'seo' => $seo,
         ]);
+    }
+
+    private function canPreview(Request $request): bool
+    {
+        $membership = app(TenantContext::class)->current();
+
+        return $membership !== null
+            && (int) $membership->getKey() === (int) config('madrasa.public_tenant_id')
+            && in_array($membership->pivot->role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN], true);
     }
 }

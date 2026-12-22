@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { QrScanner } from '@/components/attendance/qr-scanner';
 import { useStudentShell } from '@/layouts/student-layout';
 import { dashboard } from '@/routes/student';
 import type { Auth } from '@/types';
@@ -23,7 +22,6 @@ type StudentIdCard = {
     photoUrl: string | null;
     downloadUrl: string;
     qrSvg: string;
-    checkInUrl: string;
 };
 
 export default function StudentProfile() {
@@ -78,7 +76,7 @@ export default function StudentProfile() {
                         </div>
                     </section>
 
-                    <QrScanner endpoint={idCard.checkInUrl} title="Check in with your student ID" />
+                    <p className="rounded-xl border border-[var(--student-border)] bg-white p-4 text-sm text-slate-600">{t.selfCheckInOff}</p>
 
                     <section className="rounded-xl border border-[var(--student-border)] bg-white p-5 shadow-[var(--student-shadow)] sm:p-7">
                         <div className="mb-6 flex items-center gap-4">

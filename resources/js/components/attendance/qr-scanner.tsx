@@ -1,78 +1,267 @@
-import { useEffect, useRef, useState } from 'react';
-import { router } from '@inertiajs/react';
 import { Camera, CameraOff } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 
-type DetectedCode = { rawValue: string };
-type Detector = { detect: (source: HTMLVideoElement) => Promise<DetectedCode[]> };
-type DetectorConstructor = new (options?: { formats?: string[] }) => Detector;
+type Detector = {
+    detect: (source: HTMLVideoElement) => Promise<{ rawValue: string }[]>;
+};
+type DetectorConstructor = {
+    new (options: { formats: string[] }): Detector;
+    getSupportedFormats?: () => Promise<string[]>;
+};
+type Decode = (video: HTMLVideoElement) => Promise<string | null>;
 
-export function QrScanner({ endpoint, title = 'Scan an ID card QR code' }: { endpoint: string; title?: string }) {
+/** A card held in front of the camera must be read once, not on every frame. */
+const SAME_CARD_PAUSE_MS = 4000;
+
+/** Some browsers have no built-in QR reader, so jsQR is loaded for them. */
+async function createDecoder(): Promise<Decode> {
+    const Native = (window as { BarcodeDetector?: DetectorConstructor })
+        .BarcodeDetector;
+
+    if (Native) {
+        const formats = (await Native.getSupportedFormats?.()) ?? [];
+
+        if (formats.includes('qr_code')) {
+            const detector = new Native({ formats: ['qr_code'] });
+
+            return async (video) =>
+                (await detector.detect(video))[0]?.rawValue ?? null;
+        }
+    }
+
+    const { default: jsQR } = await import('jsqr');
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+
+    return async (video) => {
+        if (!context || !video.videoWidth) {
+            return null;
+        }
+
+        const scale = Math.min(1, 640 / video.videoWidth);
+        canvas.width = Math.round(video.videoWidth * scale);
+        canvas.height = Math.round(video.videoHeight * scale);
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const frame = context.getImageData(0, 0, canvas.width, canvas.height);
+
+        return jsQR(frame.data, frame.width, frame.height)?.data || null;
+    };
+}
+
+function cameraProblem(error: unknown): string {
+    const name = error instanceof DOMException ? error.name : '';
+
+    if (name === 'NotAllowedError' || name === 'SecurityError') {
+        return 'scanner.denied';
+    }
+
+    if (name === 'NotFoundError' || name === 'OverconstrainedError') {
+        return 'scanner.noCamera';
+    }
+
+    return 'scanner.busy';
+}
+
+export function QrScanner({ onCode }: { onCode: (value: string) => void }) {
+    const { t } = useTranslation();
     const video = useRef<HTMLVideoElement>(null);
     const stream = useRef<MediaStream | null>(null);
-    const sending = useRef(false);
-    const [cameraOn, setCameraOn] = useState(false);
-    const [token, setToken] = useState('');
-    const [message, setMessage] = useState('');
-    const [error, setError] = useState('');
+    const timer = useRef<number | undefined>(undefined);
+    // Each start or stop gets a new number, so a slow, outdated start gives up.
+    const run = useRef(0);
+    const lastSeen = useRef({ value: '', at: 0 });
+    const handler = useRef(onCode);
+    const [state, setState] = useState<'off' | 'starting' | 'on'>('off');
+    const [problem, setProblem] = useState('');
+    const [cameras, setCameras] = useState<MediaDeviceInfo[]>([]);
+    const [cameraId, setCameraId] = useState('');
 
-    useEffect(() => () => stream.current?.getTracks().forEach((track) => track.stop()), []);
     useEffect(() => {
-        if (cameraOn && video.current && stream.current) video.current.srcObject = stream.current;
-    }, [cameraOn]);
+        handler.current = onCode;
+    }, [onCode]);
 
-    async function submit(value: string) {
-        const clean = value.trim();
-        if (!clean || sending.current) return;
-        sending.current = true;
-        setError('');
-        router.post(endpoint, { token: clean }, {
-            preserveScroll: true,
-            onSuccess: () => { setMessage('Scan submitted. Check the result message above.'); setToken(''); },
-            onError: () => setError('This QR code could not be accepted. Check the person, session and class permissions.'),
-            onFinish: () => { sending.current = false; },
-        });
+    function release() {
+        run.current += 1;
+        window.clearTimeout(timer.current);
+        stream.current?.getTracks().forEach((track) => track.stop());
+        stream.current = null;
     }
 
-    async function toggleCamera() {
-        if (stream.current) {
-            stream.current.getTracks().forEach((track) => track.stop());
-            stream.current = null;
-            setCameraOn(false);
+    useEffect(() => release, []);
+
+    function stop() {
+        release();
+        setState('off');
+    }
+
+    async function start(deviceId?: string) {
+        release();
+        const current = run.current;
+        setProblem('');
+
+        if (!navigator.mediaDevices?.getUserMedia) {
+            setState('off');
+            setProblem(
+                window.isSecureContext
+                    ? 'scanner.noCamera'
+                    : 'scanner.insecure',
+            );
+
             return;
         }
-        const DetectorImpl = (window as Window & { BarcodeDetector?: DetectorConstructor }).BarcodeDetector;
-        if (!DetectorImpl) { setError('QR camera scanning is not supported in this browser. Use a USB QR scanner or enter the card code.'); return; }
+
+        setState('starting');
+
         try {
-            const media = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+            const media = await navigator.mediaDevices.getUserMedia({
+                video: deviceId
+                    ? { deviceId: { exact: deviceId } }
+                    : { facingMode: 'environment' },
+            });
+
+            if (current !== run.current || !video.current) {
+                media.getTracks().forEach((track) => track.stop());
+
+                return;
+            }
+
             stream.current = media;
-            setCameraOn(true);
-            const detector = new DetectorImpl({ formats: ['qr_code'] });
-            const scan = async () => {
-                if (!stream.current || !video.current || sending.current) return;
+            video.current.srcObject = media;
+            await video.current.play();
+            const decode = await createDecoder();
+            const devices = await navigator.mediaDevices.enumerateDevices();
+
+            if (current !== run.current) {
+                return;
+            }
+
+            setCameras(
+                devices.filter(
+                    (device) => device.kind === 'videoinput' && device.deviceId,
+                ),
+            );
+            setCameraId(
+                media.getVideoTracks()[0]?.getSettings().deviceId ?? '',
+            );
+            setState('on');
+
+            const read = async () => {
+                if (current !== run.current || !video.current) {
+                    return;
+                }
+
                 try {
-                    const codes = await detector.detect(video.current);
-                    if (codes[0]?.rawValue) { await submit(codes[0].rawValue); }
-                } catch { /* Wait for the next camera frame. */ }
-                if (stream.current) window.setTimeout(scan, 450);
+                    const value = await decode(video.current);
+
+                    if (value && current === run.current) {
+                        const now = Date.now();
+                        const repeated =
+                            value === lastSeen.current.value &&
+                            now - lastSeen.current.at < SAME_CARD_PAUSE_MS;
+                        lastSeen.current = { value, at: now };
+
+                        if (!repeated) {
+                            navigator.vibrate?.(80);
+                            handler.current(value);
+                        }
+                    }
+                } catch {
+                    // A frame that cannot be read is skipped.
+                }
+
+                if (current === run.current) {
+                    timer.current = window.setTimeout(read, 300);
+                }
             };
-            window.setTimeout(scan, 450);
-        } catch {
-            setError('Camera access failed. Allow camera access or use a USB QR scanner.');
+
+            void read();
+        } catch (error) {
+            if (current !== run.current) {
+                return;
+            }
+
+            release();
+            setState('off');
+            setProblem(cameraProblem(error));
         }
     }
 
-    return <section className="grid gap-3 rounded-xl border bg-card p-4 sm:p-5">
-        <div><h3 className="font-semibold">{title}</h3><p className="text-sm text-muted-foreground">Use the rear camera on a phone or a USB scanner connected to this device.</p></div>
-        {cameraOn && <video ref={video} autoPlay muted playsInline className="mx-auto max-h-72 w-full rounded-lg bg-black object-cover" />}
-        <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" onClick={toggleCamera}>{cameraOn ? <CameraOff className="mr-2 size-4" /> : <Camera className="mr-2 size-4" />}{cameraOn ? 'Stop camera' : 'Open camera'}</Button>
+    return (
+        <div className="grid gap-3">
+            <div
+                className={
+                    state === 'off'
+                        ? 'hidden'
+                        : 'relative overflow-hidden rounded-xl bg-black'
+                }
+            >
+                <video
+                    ref={video}
+                    muted
+                    playsInline
+                    className="mx-auto aspect-[4/3] max-h-[55vh] w-full object-cover"
+                />
+                <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 m-auto aspect-square h-2/3 rounded-2xl border-4 border-white/80"
+                />
+            </div>
+            {state === 'on' && (
+                <p className="text-sm text-muted-foreground">
+                    {t('scanner.aim')}
+                </p>
+            )}
+            <div className="flex flex-col gap-2 sm:flex-row">
+                {state === 'off' ? (
+                    <Button
+                        type="button"
+                        className="h-12 sm:flex-1"
+                        onClick={() => void start(cameraId || undefined)}
+                    >
+                        <Camera className="size-5" aria-hidden="true" />
+                        {t('scanner.start')}
+                    </Button>
+                ) : (
+                    <Button
+                        type="button"
+                        variant="outline"
+                        className="h-12 sm:flex-1"
+                        onClick={stop}
+                    >
+                        <CameraOff className="size-5" aria-hidden="true" />
+                        {state === 'starting'
+                            ? t('scanner.starting')
+                            : t('scanner.stop')}
+                    </Button>
+                )}
+                {state === 'on' && cameras.length > 1 && (
+                    <select
+                        aria-label={t('scanner.chooseCamera')}
+                        value={cameraId}
+                        onChange={(event) => void start(event.target.value)}
+                        className="h-12 min-w-0 rounded-md border bg-background px-3 text-sm sm:flex-1"
+                    >
+                        {cameras.map((camera, index) => (
+                            <option
+                                key={camera.deviceId}
+                                value={camera.deviceId}
+                            >
+                                {camera.label ||
+                                    t('scanner.cameraNumber', {
+                                        number: index + 1,
+                                    })}
+                            </option>
+                        ))}
+                    </select>
+                )}
+            </div>
+            {problem && (
+                <p role="alert" className="text-sm text-destructive">
+                    {t(problem)}
+                </p>
+            )}
         </div>
-        <form className="flex flex-col gap-2 sm:flex-row" onSubmit={(event) => { event.preventDefault(); void submit(token); }}>
-            <input value={token} onChange={(event) => setToken(event.target.value)} autoComplete="off" aria-label="QR token from scanner" placeholder="USB scanner input / QR token" className="h-10 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm" />
-            <Button type="submit" disabled={!token.trim() || sending.current}>Submit scan</Button>
-        </form>
-        {message && <p role="status" className="text-sm text-emerald-700">{message}</p>}
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-    </section>;
+    );
 }

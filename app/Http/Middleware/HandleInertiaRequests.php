@@ -57,6 +57,7 @@ class HandleInertiaRequests extends Middleware
             ],
             'flash' => [
                 'success' => $request->session()->get('success'),
+                'scan' => $request->session()->get('scan'),
                 'demo_success' => $request->session()->get('demo_success'),
                 'contact_success' => $request->session()->get('contact_success'),
                 'contact_error' => $request->session()->get('contact_error'),

@@ -10,6 +10,7 @@ use App\Models\Student;
 use App\Models\StudentCertificate;
 use App\Models\Scopes\TenantScope;
 use App\Models\Tenant;
+use Illuminate\Contracts\View\View;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -81,8 +82,14 @@ class DocumentVerificationController extends Controller
             ->firstOrFail();
 
         abort_unless($credential->subject_type === 'student', 404);
-        $student = Student::query()
-            ->with(['class:id,name', 'academicSession:id,name'])
+        // The visitor has no active madrasa, so the card's own madrasa is applied by hand.
+        $inCardTenant = fn ($query) => $query->withoutGlobalScope(TenantScope::class)
+            ->where('tenant_id', $credential->tenant_id);
+        $student = Student::withoutGlobalScope(TenantScope::class)
+            ->with([
+                'class' => fn ($query) => $inCardTenant($query)->select('id', 'name'),
+                'academicSession' => fn ($query) => $inCardTenant($query)->select('id', 'name'),
+            ])
             ->where('tenant_id', $credential->tenant_id)
             ->whereKey($credential->subject_id)
             ->where('status', 'active')

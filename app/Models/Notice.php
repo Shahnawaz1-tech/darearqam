@@ -7,21 +7,50 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use App\Models\Scopes\TenantScope;
 
+/**
+ * @property int $id
+ * @property string $title
+ * @property string|null $body
+ * @property string $type
+ * @property array<string, array<string, string|null>>|null $translations
+ * @property string|null $image_path
+ * @property bool $is_featured
+ * @property bool $is_published
+ * @property \Illuminate\Support\Carbon|null $published_at
+ * @property int|null $created_by
+ */
 class Notice extends Model
 {
 
     protected static function booted(): void
     {
         static::addGlobalScope(new TenantScope());
+
+        // Editing the plain title or body (Notices screen) replaces the website's
+        // translations of it, so the website never keeps showing the old text.
+        static::updating(function (self $notice): void {
+            if ($notice->isDirty('translations')) {
+                return;
+            }
+            $translations = $notice->translations;
+            foreach (['title', 'body'] as $field) {
+                if ($notice->isDirty($field)) {
+                    unset($translations[$field]);
+                }
+            }
+            $notice->translations = $translations;
+        });
     }
 
     use BelongsToTenant;
 
-    protected $fillable = ['title', 'body', 'type', 'is_published', 'published_at', 'created_by', 'is_demo'];
+    protected $fillable = ['title', 'body', 'type', 'is_published', 'published_at', 'created_by', 'is_demo', 'translations', 'image_path', 'is_featured'];
 
     protected $casts = [
         'is_published' => 'boolean',
         'published_at' => 'date',
+        'translations' => 'array',
+        'is_featured' => 'boolean',
     ];
 
     public function creator(): BelongsTo

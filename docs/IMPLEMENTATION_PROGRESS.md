@@ -50,3 +50,60 @@ Status: implemented and tested on SQLite. Not committed, not deployed.
 - The invitation email is queued, so it needs a queue worker.
 - A deactivated account cannot sign in, so it cannot accept. Reactivation belongs with per-madrasa suspension (phase 1c).
 - There is still no screen for an owner to add a member; only admission and the existing endpoint send invitations.
+
+## Advanced features phase A1: QR scanning and card verification (2026-12-22)
+
+Status: implemented and tested on SQLite. Not deployed. Plan: [roadmap](ADVANCED_FEATURES_ROADMAP.md).
+
+**Problems**
+- Every issued QR card was rejected (BUG-02).
+- Scanning a staff card failed with a server error, `ambiguous column name: role` (found now; hidden by BUG-02).
+- ID card verification gave guests 404 and signed-in users 500 (BUG-06).
+
+**Changes**
+- The scanner accepts issued codes as they are. Printed cards keep working; no reissue needed.
+- Verification reads the card's own madrasa, class and session without a signed-in madrasa.
+- **Self check-in is off** (QR-01): students cannot check in, and teachers cannot scan their own card. Fixing the scanner alone would have allowed check-in from anywhere. The student profile explains this. Turning it on again needs decision 1.
+- The scanner shows the server's reason when it refuses a code.
+- Database changes: none.
+
+**Tests**
+- New `tests/Feature/AttendanceQrScanTest.php`, 10 tests. Before the fix, 9 failed.
+- Full suite: 423 tests, 412 passed, 9 failed (the same baseline 9), 2 skipped.
+- TypeScript check passed.
+- PHP and most front-end files touched already failed the format checks before this change; they were not reformatted.
+- Not run: browser, camera, printed card, Urdu layout, MySQL, PHPStan, production build. `public/build` needs rebuilding before the screen changes appear outside the dev server.
+
+**Still open**
+- A scan of someone marked absent still says "already checked in" (phase A2).
+- A branch admin with no branch still sees every card (SEC-05, phase B1).
+- Every scan records "present"; there are no late rules (phase A3).
+
+## Advanced features phase A2: scanner (2026-12-22)
+
+Status: implemented. Not deployed.
+
+**Changes**
+- Result panel with name, number, class, photo, time and operator, and separate states for recorded, already recorded, not changed (absent or leave) and refused.
+- Refused cards show a reason on the page instead of an error window. Permission is checked before anything about the person is said.
+- Camera start and stop, camera choice, a message for each camera problem, and a 4 second pause so a held card is read once.
+- Fixed: the camera stopped reading after the first scan.
+- Manual search by name or number, with the same rules as card scans.
+- Scan limit raised from 30 to 60 a minute.
+- English, Urdu and Arabic text.
+- New package `jsqr` 1.4.0 (approved), loaded only when the browser has no QR reader.
+- Check-in rules moved to `app/Services/QrCheckInService.php`.
+- Database changes: none.
+
+**Tests**
+- `AttendanceQrScanTest` has 17 tests. Full suite: 430 tests, 419 passed, 9 failed (the same baseline 9), 2 skipped.
+- TypeScript check, lint of the two new front-end files and the production build passed.
+- Local copy on a throwaway SQLite database: a card read by jsQR from a simulated camera, a held card read once, manual record, repeat, invalid code, and Urdu at phone width.
+
+**Not checked**
+- A real camera, Android, iPhone, printed card, USB scanner, the Arabic layout, MySQL.
+
+**Still open**
+- A staff record marked for the whole day does not block a morning or evening scan (phase A3).
+- `npm audit` reports a critical advisory in the existing `vite-plus` package. It affects the build tool and development server, and needs its own upgrade.
+
