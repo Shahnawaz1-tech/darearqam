@@ -80,7 +80,7 @@ test('a teacher cannot change a students login email', function () {
 
     actingInSchool($teacher, $tenant)
         ->patch(route('admin.users.update', $student), protectionPayload($student, ['email' => 'new@example.com']))
-        ->assertSessionHasErrors('email');
+        ->assertForbidden();
 
     expect($student->fresh()->email)->toBe($originalEmail);
 });

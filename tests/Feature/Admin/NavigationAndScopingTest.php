@@ -70,7 +70,7 @@ test('admin dashboard omits setup checklist while keeping academic setup navigat
             ->missing('setupChecklist')
             ->has('academicSessions')
             ->has('currentAcademicSession')
-            ->where('auth.can.classes.view', true));
+            ->where('auth.can', fn (Collection $can) => $can->get('classes.view') === true));
 });
 
 test('navigation capabilities are empty for guests', function () {

@@ -95,7 +95,7 @@ function TopBar({ site }: { site: Site }) {
                         <a
                             href={telHref(site.contact.phone)}
                             aria-label={site.contact.phone}
-                            className="flex items-center gap-1 hover:text-gold"
+                            className="flex min-h-8 min-w-8 items-center justify-center gap-1 hover:text-gold"
                         >
                             <Phone className="size-3.5" />
                             <span dir="ltr" className="hidden sm:inline">
@@ -107,7 +107,7 @@ function TopBar({ site }: { site: Site }) {
                         <a
                             href={`mailto:${site.contact.email}`}
                             aria-label={site.contact.email}
-                            className="hover:text-gold"
+                            className="flex size-8 items-center justify-center hover:text-gold"
                         >
                             <Mail className="size-3.5" />
                         </a>
@@ -238,7 +238,7 @@ function Header({ site }: { site: Site }) {
                         aria-expanded={menu}
                         aria-controls="madrasa-mobile-nav"
                         aria-label={t('madrasa.menu')}
-                        className="flex size-11 items-center justify-center rounded-lg border border-forest/15 xl:hidden"
+                        className="flex size-11 items-center justify-center rounded-lg border border-forest/15 lg:hidden"
                     >
                         {menu ? (
                             <X className="size-5" />
@@ -251,9 +251,9 @@ function Header({ site }: { site: Site }) {
 
             <nav
                 aria-label={t('madrasa.menu')}
-                className="hidden border-t border-forest/10 xl:block"
+                className="hidden border-t border-forest/10 lg:block"
             >
-                <div className="mx-auto flex max-w-7xl justify-center gap-8 px-8">
+                <div className="mx-auto flex max-w-7xl flex-wrap justify-center gap-x-5 px-4 xl:gap-x-8 xl:px-8">
                     {site.nav.map((item) => (
                         <DesktopItem key={item.label + item.url} item={item} />
                     ))}
@@ -292,7 +292,7 @@ function Header({ site }: { site: Site }) {
                 <nav
                     id="madrasa-mobile-nav"
                     aria-label={t('madrasa.menu')}
-                    className="max-h-[70vh] overflow-y-auto border-t border-forest/10 bg-white px-4 py-3 xl:hidden"
+                    className="max-h-[70vh] overflow-y-auto border-t border-forest/10 bg-white px-4 py-3 lg:hidden"
                 >
                     {site.nav.map((item) => (
                         <div

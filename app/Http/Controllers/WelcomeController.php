@@ -67,7 +67,9 @@ class WelcomeController extends Controller
             ? [$site->chrome(null), []]
             : PublicTenant::run($tenant, fn (): array => [$site->chrome($tenant), $site->home($tenant, $stats)]);
 
-        $seo = PublicSeo::for('madrasa', $chrome['name'], $chrome['intro'] ?: $chrome['name']);
+        // "/" and "/madrasa" can be the same page; search engines get one address.
+        $path = PublicTenant::isHomepage() ? '/' : 'madrasa';
+        $seo = PublicSeo::for($path, $chrome['name'], $chrome['intro'] ?: $chrome['name']);
         foreach ($sections as $section) {
             $image = $section['key'] === 'hero' ? ($section['data']->slides[0]['image'] ?? null) : null;
             if ($image) {

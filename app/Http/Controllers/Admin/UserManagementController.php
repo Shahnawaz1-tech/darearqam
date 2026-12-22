@@ -32,7 +32,7 @@ class UserManagementController
                     ->orWhere('registration_tenant_id', $tenant->id);
             })
             ->when($teacher, fn ($users) => $users->where(function ($visible) use ($tenant): void {
-                $visible->whereHas('tenants', fn ($members) => $members->where('tenants.id', $tenant->id)->wherePivotIn('role', [Tenant::ROLE_STUDENT, Tenant::ROLE_PARENT]))
+                $visible->whereHas('tenants', fn ($members) => $members->where('tenants.id', $tenant->id)->whereIn('tenant_user.role', [Tenant::ROLE_STUDENT, Tenant::ROLE_PARENT]))
                     ->orWhere(fn ($registration) => $registration
                         ->where('registration_tenant_id', $tenant->id)
                         ->whereIn('registration_role', [Tenant::ROLE_STUDENT, Tenant::ROLE_PARENT])
@@ -47,7 +47,7 @@ class UserManagementController
         }
         if ($role = $request->query('role')) {
             $query->where(function ($users) use ($role, $tenant): void {
-                $users->whereHas('tenants', fn ($members) => $members->where('tenants.id', $tenant->id)->wherePivot('role', $role))
+                $users->whereHas('tenants', fn ($members) => $members->where('tenants.id', $tenant->id)->where('tenant_user.role', $role))
                     ->orWhere('registration_role', $role);
             });
         }
@@ -101,6 +101,7 @@ class UserManagementController
                 'suspended' => (clone $baseQuery)->where('registration_status', 'suspended')->count(),
             ],
             'canManageAdmissions' => Gate::allows('create', Student::class),
+            'canEditAccounts' => ! $teacher,
             'invitations' => $teacher ? [] : TenantInvitation::query()->where('tenant_id', $tenant->id)->pending()
                 ->latest('id')->get()
                 ->map(fn (TenantInvitation $invitation): array => [
@@ -155,7 +156,7 @@ class UserManagementController
         $tenant = $this->adminTenant($context);
         $membership = $tenant->users()->whereKey($user->id)->first();
         abort_unless($membership !== null || (int) $user->registration_tenant_id === (int) $tenant->id, 404);
-        $this->authorizeUserManagement($request, $tenant, 'update', $membership?->pivot?->role ?? $user->registration_role, $user);
+        $this->authorizeUserManagement($request, $tenant, 'update', $user);
         $isSelf = $user->is($request->user());
         abort_if(! $isSelf && AccountProtection::isProtected($user, $membership?->pivot?->role), 403);
 
@@ -163,7 +164,7 @@ class UserManagementController
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'phone' => ['nullable', 'string', 'max:32'],
-            'role' => ['nullable', Rule::in($this->isTeacher($request, $tenant) ? [Tenant::ROLE_STUDENT, Tenant::ROLE_PARENT] : self::EDITABLE_ROLES)],
+            'role' => ['nullable', Rule::in(self::EDITABLE_ROLES)],
         ]);
 
         if (isset($data['role']) && $membership !== null && in_array($membership->pivot->role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN], true)) {
@@ -204,7 +205,7 @@ class UserManagementController
         $tenant = $this->adminTenant($context);
         $membership = $tenant->users()->whereKey($user->id)->first();
         abort_unless($membership !== null || (int) $user->registration_tenant_id === (int) $tenant->id, 404);
-        $this->authorizeUserManagement($request, $tenant, 'delete', $membership?->pivot?->role ?? $user->registration_role, $user);
+        $this->authorizeUserManagement($request, $tenant, 'delete', $user);
         abort_if($user->is($request->user()), 403, 'You cannot remove your own account.');
         abort_if(AccountProtection::isProtected($user, $membership?->pivot?->role), 403);
         if ($membership !== null && in_array($membership->pivot->role, [Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN], true)) {
@@ -241,6 +242,7 @@ class UserManagementController
     {
         $tenant = $this->adminTenant($context);
         abort_unless((int) $invitation->tenant_id === (int) $tenant->id, 404);
+        abort_if($this->isTeacher($request, $tenant), 403);
         if ($invitation->role === Tenant::ROLE_ADMIN) {
             abort_unless($request->user()->tenants()->whereKey($tenant->id)->wherePivot('role', Tenant::ROLE_OWNER)->exists(), 403);
         }
@@ -263,11 +265,11 @@ class UserManagementController
         return $request->user()->tenants()->whereKey($tenant->id)->wherePivotIn('role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])->exists();
     }
 
-    private function authorizeUserManagement(Request $request, Tenant $tenant, string $ability, ?string $targetRole = null, ?User $target = null): void
+    private function authorizeUserManagement(Request $request, Tenant $tenant, string $ability, ?User $target = null): void
     {
         if ($this->isTeacher($request, $tenant)) {
-            abort_unless(in_array($targetRole, [null, Tenant::ROLE_STUDENT, Tenant::ROLE_PARENT], true), 403);
-            abort_unless(in_array($ability, ['create', 'update', 'delete', 'viewAny'], true), 403);
+            // Teachers may list and add student or parent accounts, never change or remove one.
+            abort_unless(in_array($ability, ['create', 'viewAny'], true), 403);
 
             return;
         }

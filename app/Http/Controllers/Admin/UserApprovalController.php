@@ -70,6 +70,7 @@ class UserApprovalController
         return Inertia::render('admin/user-approval-detail', [
             'user' => $user->only(['id', 'name', 'email', 'phone', 'registration_role', 'registration_status', 'created_at', 'approved_at', 'rejected_at', 'rejection_reason', 'suspension_reason']),
             'history' => DB::table('user_approval_logs')->where('user_id', $user->id)->latest()->get(),
+            'canSuspend' => ! $this->isTeacher($request, $context->current()),
         ]);
     }
 
@@ -83,6 +84,8 @@ class UserApprovalController
         $actor = $request->user();
         $tenant = $context->current();
         abort_unless($tenant instanceof Tenant, 403);
+        // Teachers review new registrations only; an existing account is changed by an admin.
+        abort_if(in_array($data['action'], ['suspend', 'reactivate'], true) && $this->isTeacher($request, $tenant), 403);
         $roleInTenant = $tenant->users()->whereKey($user->id)->first()?->pivot?->role;
         abort_if($user->is($actor) || AccountProtection::isProtected($user, $roleInTenant), 403);
         // Suspension is stored on the global account, so it would reach other madrasas.

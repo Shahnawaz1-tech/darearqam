@@ -393,7 +393,7 @@ export default function SectionsPage({
                 </Dialog>
 
                 <div className="overflow-x-auto rounded-2xl border bg-card">
-                    <table className="w-full min-w-[760px] text-left text-sm">
+                    <table className="table-stack w-full min-w-[760px] text-left text-sm">
                         <thead className="bg-muted text-xs text-muted-foreground uppercase">
                             <tr>
                                 <th className="px-4 py-3">Section</th>
@@ -413,7 +413,7 @@ export default function SectionsPage({
                                     <td className="px-4 py-3 font-semibold">
                                         {section.name}
                                     </td>
-                                    <td className="px-4 py-3">
+                                    <td data-label="Class" className="px-4 py-3">
                                         <span>{section.class_name}</span>
                                         {section.class_session && (
                                             <span className="mt-0.5 block text-xs text-muted-foreground">
@@ -421,13 +421,13 @@ export default function SectionsPage({
                                             </span>
                                         )}
                                     </td>
-                                    <td className="px-4 py-3">
+                                    <td data-label="Branch" className="px-4 py-3">
                                         {branches.find(
                                             (branch) =>
                                                 branch.id === section.branch_id,
                                         )?.name ?? 'Main / all branches'}
                                     </td>
-                                    <td className="px-4 py-3">
+                                    <td data-label="Teacher / room" className="px-4 py-3">
                                         <span>{section.teacher_name ?? '—'}</span>
                                         <span className="mt-0.5 block text-xs text-muted-foreground">
                                             {section.room_number ?? 'No room'} ·{' '}
@@ -436,10 +436,10 @@ export default function SectionsPage({
                                                 : `${section.students_count} / ${section.capacity}`}
                                         </span>
                                     </td>
-                                    <td className="px-4 py-3">
+                                    <td data-label="Students" className="px-4 py-3">
                                         {section.students_count}
                                     </td>
-                                    <td className="px-4 py-3">
+                                    <td data-label="Status" className="px-4 py-3">
                                         {section.is_active
                                             ? 'Active'
                                             : 'Inactive'}

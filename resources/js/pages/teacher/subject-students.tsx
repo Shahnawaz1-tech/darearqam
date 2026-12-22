@@ -76,7 +76,7 @@ export default function TeacherSubjectStudentsPage({
                         </div>
                         {students.data.length ? (
                             <div className="overflow-x-auto">
-                                <table className="w-full min-w-[420px] text-left text-sm">
+                                <table className="w-full text-left text-sm">
                                     <thead>
                                         <tr className="border-b border-slate-200 text-xs text-slate-500">
                                             <th className="px-3 py-3 font-medium">

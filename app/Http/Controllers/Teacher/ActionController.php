@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Teacher;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Teacher\BulkAttendanceRequest;
+use App\Models\Exam;
 use App\Models\HifzLog;
 use App\Models\HomeworkSubmission;
 use App\Models\Student;
@@ -95,7 +96,13 @@ class ActionController extends Controller
         ]);
         $tenant = $context->current();
         abort_unless(in_array((int) $validated['class_id'], $this->assignedClassIds($request, $tenant), true), 403);
-        abort_unless(DB::table('exams')->where('tenant_id', $tenant->id)->where('id', $validated['exam_id'])->where('class_id', $validated['class_id'])->exists(), 403);
+        $exam = Exam::query()->where('tenant_id', $tenant->id)->where('class_id', $validated['class_id'])->whereKey($validated['exam_id'])->first();
+        abort_unless($exam !== null, 403);
+        // Published marks may only change on the admin screen, which records an audit entry.
+        abort_if((bool) $exam->is_published, 422, 'Published results are locked. Ask an admin to correct or unpublish them.');
+        if ($request->boolean('publish')) {
+            Gate::authorize('publish', $exam);
+        }
         abort_unless(DB::table('subjects')->where('tenant_id', $tenant->id)->where('id', $validated['subject_id'])->where('class_id', $validated['class_id'])->exists(), 403);
         $totalMarks = (int) DB::table('subjects')->where('tenant_id', $tenant->id)->where('id', $validated['subject_id'])->value('total_marks');
         abort_unless($totalMarks >= 0, 403);

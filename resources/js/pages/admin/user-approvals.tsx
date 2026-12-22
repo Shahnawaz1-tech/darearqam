@@ -100,7 +100,7 @@ export default function UserApprovals({ users, counts, filters }: Props) {
                 </Form>
                 <div className="overflow-hidden rounded-xl border bg-card">
                     <div className="overflow-x-auto">
-                        <table className="w-full min-w-[780px] text-left text-sm">
+                        <table className="table-stack w-full min-w-[780px] text-left text-sm">
                             <thead className="bg-muted/60">
                                 <tr>
                                     {[
@@ -127,23 +127,23 @@ export default function UserApprovals({ users, counts, filters }: Props) {
                                         <td className="px-4 py-3 font-medium">
                                             {user.name}
                                         </td>
-                                        <td className="px-4 py-3">
+                                        <td data-label="Email" className="px-4 py-3">
                                             {user.email}
                                         </td>
-                                        <td className="px-4 py-3">
+                                        <td data-label="Phone" className="px-4 py-3">
                                             {user.phone || '—'}
                                         </td>
-                                        <td className="px-4 py-3 capitalize">
+                                        <td data-label="Account type" className="px-4 py-3 capitalize">
                                             {user.role}
                                         </td>
-                                        <td className="px-4 py-3">
+                                        <td data-label="Registered" className="px-4 py-3">
                                             {user.created_at
                                                 ? new Date(
                                                       user.created_at,
                                                   ).toLocaleDateString()
                                                 : '—'}
                                         </td>
-                                        <td className="px-4 py-3">
+                                        <td data-label="Status" className="px-4 py-3">
                                             <span
                                                 className={`rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${badge[user.status] ?? ''}`}
                                             >

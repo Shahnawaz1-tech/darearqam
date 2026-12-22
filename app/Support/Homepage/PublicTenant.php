@@ -17,6 +17,12 @@ final class PublicTenant
         return is_numeric($id) && (int) $id > 0 ? Tenant::query()->find((int) $id) : null;
     }
 
+    /** Whether the madrasa's website is also what visitors get at "/". */
+    public static function isHomepage(): bool
+    {
+        return (bool) config('madrasa.site_is_home') && self::find() !== null;
+    }
+
     /**
      * Run tenant-scoped queries as the given madrasa, then restore the caller's
      * context. Guests have no context of their own.

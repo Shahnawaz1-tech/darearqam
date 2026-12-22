@@ -320,6 +320,7 @@
     "users.protectedAccount": "Protected account",
     "users.emailOwnerOnly": "Only the account holder can change the login email, in Profile settings.",
     "users.sharedAccount": "Used outside this madrasa, so only its owner can change the name or phone.",
+    "users.adminOnlyChanges": "Only an admin can edit, remove or suspend an account.",
     "invitations.title": "Invitations",
     "invitations.intro": "Accept only if you know the madrasa. Accepting lets it see your name, email and phone.",
     "invitations.empty": "You have no pending invitations.",

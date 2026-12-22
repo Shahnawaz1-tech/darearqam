@@ -130,6 +130,10 @@ export function MobileFees({ fees, summary, filters, onManage }: Props) {
                     <ul className="space-y-2">
                         {fees.data.map((fee) => {
                             const settled = fee.status === 'paid';
+                            // What is still owed, matching the desktop balance column.
+                            const shown = settled || fee.status === 'waived'
+                                ? fee.amount
+                                : Math.max(fee.amount - fee.paid_amount, 0);
 
                             return (
                                 <li key={fee.id} className="flex items-center gap-3 rounded-xl bg-card px-3 py-3 shadow-sm">
@@ -148,7 +152,7 @@ export function MobileFees({ fees, summary, filters, onManage }: Props) {
                                                 settled ? 'bg-spring-green-100 text-spring-green-600' : 'bg-warning-soft text-warning-ink',
                                             )}
                                         >
-                                            {money(settled ? fee.amount : fee.paid_amount)}
+                                            {money(shown)}
                                         </span>
                                         <p className="mt-0.5 text-[10px] text-foreground-tertiary capitalize">{fee.status}</p>
                                     </div>

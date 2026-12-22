@@ -230,17 +230,17 @@ export default function AcademicSessionsPage({ sessions, overview }: Props) {
                     </Dialog>
 
                     <div className="overflow-x-auto rounded-2xl border bg-card">
-                        <table className="w-full min-w-[820px] text-left text-sm">
+                        <table className="table-stack w-full min-w-[820px] text-left text-sm">
                             <thead className="bg-muted text-xs uppercase text-muted-foreground"><tr><th className="px-4 py-3">Session</th><th className="px-4 py-3">Dates / Hijri</th><th className="px-4 py-3">Admission window</th><th className="px-4 py-3">Classes</th><th className="px-4 py-3">Enrollments</th><th className="px-4 py-3">Status</th><th className="px-4 py-3 text-right">Actions</th></tr></thead>
                             <tbody>
                                 {sessions.map((session) => (
                                     <tr key={session.id} className="border-t">
                                         <td className="px-4 py-3"><div className="flex items-center gap-3"><span className="flex size-9 items-center justify-center rounded-lg bg-iris-soft text-iris-ink"><CalendarDays className="size-4" /></span><div><p className="font-semibold">{session.name}</p><p className="text-xs text-muted-foreground">{session.code}</p></div></div></td>
-                                        <td className="px-4 py-3">{dateValue(session.starts_at) || '—'} — {dateValue(session.ends_at) || '—'}<span className="mt-1 block text-xs text-muted-foreground">{session.hijri_label || '—'}</span></td>
-                                        <td className="px-4 py-3">{dateValue(session.admissions_open_at) || '—'} — {dateValue(session.admissions_close_at) || '—'}</td>
-                                        <td className="px-4 py-3">{session.classes_count}</td>
-                                        <td className="px-4 py-3">{session.enrollments_count}</td>
-                                        <td className="px-4 py-3"><span className="rounded-full bg-subtle px-2 py-1 text-xs capitalize">{session.operational_status}</span>{session.is_current && <span className="ml-1 rounded-full bg-success-soft px-2 py-1 text-xs text-success-ink">Current</span>}</td>
+                                        <td data-label="Dates / Hijri" className="px-4 py-3">{dateValue(session.starts_at) || '—'} — {dateValue(session.ends_at) || '—'}<span className="mt-1 block text-xs text-muted-foreground">{session.hijri_label || '—'}</span></td>
+                                        <td data-label="Admissions" className="px-4 py-3">{dateValue(session.admissions_open_at) || '—'} — {dateValue(session.admissions_close_at) || '—'}</td>
+                                        <td data-label="Classes" className="px-4 py-3">{session.classes_count}</td>
+                                        <td data-label="Enrollments" className="px-4 py-3">{session.enrollments_count}</td>
+                                        <td data-label="Status" className="px-4 py-3"><span className="rounded-full bg-subtle px-2 py-1 text-xs capitalize">{session.operational_status}</span>{session.is_current && <span className="ml-1 rounded-full bg-success-soft px-2 py-1 text-xs text-success-ink">Current</span>}</td>
                                         <td className="px-4 py-3"><div className="flex justify-end gap-2"><button type="button" title="Edit" onClick={() => edit(session)} className="rounded-md border p-2"><Pencil className="size-4" /></button><button type="button" title="Delete" onClick={() => remove(session)} className="rounded-md border p-2 text-danger-ink"><Trash2 className="size-4" /></button></div></td>
                                     </tr>
                                 ))}

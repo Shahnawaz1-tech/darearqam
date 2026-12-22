@@ -1,5 +1,6 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { AdminPageContent } from '@/components/admin/admin-page-content';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
 
@@ -24,8 +25,14 @@ type Props = {
         reason: string | null;
         created_at: string;
     }[];
+    canSuspend: boolean;
 };
-export default function UserApprovalDetail({ user, history }: Props) {
+export default function UserApprovalDetail({
+    user,
+    history,
+    canSuspend,
+}: Props) {
+    const { t } = useTranslation();
     const [action, setAction] = useState(
         user.registration_status === 'approved'
             ? 'suspend'
@@ -34,6 +41,9 @@ export default function UserApprovalDetail({ user, history }: Props) {
               : 'approve',
     );
     const needsReason = action === 'reject' || action === 'suspend';
+    const canReview =
+        user.registration_status === 'pending' ||
+        (canSuspend && user.registration_status !== 'rejected');
     return (
         <>
             <Head title={`Registration: ${user.name}`} />
@@ -64,13 +74,23 @@ export default function UserApprovalDetail({ user, history }: Props) {
                                 <dt className="text-sm text-muted-foreground">
                                     {k}
                                 </dt>
-                                <dd className="mt-1 font-medium capitalize">
+                                <dd
+                                    className={`mt-1 font-medium ${k === 'Email' ? 'break-all' : 'capitalize'}`}
+                                >
                                     {v}
                                 </dd>
                             </div>
                         ))}
                     </dl>
-                    {user.registration_status !== 'rejected' && (
+                    {!canSuspend &&
+                        ['approved', 'suspended'].includes(
+                            user.registration_status,
+                        ) && (
+                            <p className="mt-8 border-t pt-5 text-sm text-muted-foreground">
+                                {t('users.adminOnlyChanges')}
+                            </p>
+                        )}
+                    {canReview && (
                         <Form
                             action={`/admin/user-approvals/${user.id}`}
                             method="patch"

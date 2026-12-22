@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AcademicSession;
 use App\Models\AdmissionDepartment;
 use App\Models\Branch;
 use App\Models\MadrasaClass;
@@ -13,6 +14,14 @@ beforeEach(function () {
     app(TenantContext::class)->initialize(new Collection([$this->tenant]), $this->tenant);
     $this->department = AdmissionDepartment::create(['name' => 'Hifz', 'code' => 'HIFZ']);
     $this->branch = Branch::factory()->create(['tenant_id' => $this->tenant->id]);
+    $this->academicSession = AcademicSession::create([
+        'name' => '2026',
+        'code' => '2026',
+        'starts_at' => '2026-01-01',
+        'ends_at' => '2026-12-31',
+        'is_current' => true,
+        'is_active' => true,
+    ]);
 
     $this->admin = User::factory()->create();
     $this->tenant->users()->attach($this->admin->id, ['role' => Tenant::ROLE_OWNER]);
@@ -54,7 +63,7 @@ test('ClassController: store returns 403 for branch admins', function () {
             'name' => 'New Class',
             'type' => 'hifz',
             'department_id' => $this->department->id,
-            'session' => '2026',
+            'academic_session_id' => $this->academicSession->id,
             'is_active' => true,
         ])
         ->assertForbidden();
@@ -67,7 +76,7 @@ test('ClassController: store allows madrasa admin', function () {
             'name' => 'New Class',
             'type' => 'hifz',
             'department_id' => $this->department->id,
-            'session' => '2026',
+            'academic_session_id' => $this->academicSession->id,
             'is_active' => true,
         ])
         ->assertRedirect();
@@ -82,7 +91,7 @@ test('ClassController: stores a class assigned to a branch', function () {
             'name' => 'Branch Class',
             'type' => 'hifz',
             'department_id' => $this->department->id,
-            'session' => '2026',
+            'academic_session_id' => $this->academicSession->id,
             'branch_id' => $this->branch->id,
             'is_active' => true,
         ])
@@ -105,7 +114,7 @@ test('ClassController: rejects a branch from another tenant', function () {
             'name' => 'Invalid Branch Class',
             'type' => 'hifz',
             'department_id' => $this->department->id,
-            'session' => '2026',
+            'academic_session_id' => $this->academicSession->id,
             'branch_id' => $otherBranch->id,
             'is_active' => true,
         ])
@@ -121,7 +130,7 @@ test('ClassController: update returns 403 for unauthorized users', function () {
             'name' => 'Updated Class',
             'type' => 'hifz',
             'department_id' => $this->department->id,
-            'session' => '2026',
+            'academic_session_id' => $this->academicSession->id,
             'is_active' => true,
         ])
         ->assertForbidden();
@@ -141,7 +150,7 @@ test('ClassController: authorized admin access works (preservation)', function (
             'name' => 'Updated Class',
             'type' => 'hifz',
             'department_id' => $this->department->id,
-            'session' => '2026',
+            'academic_session_id' => $this->academicSession->id,
             'is_active' => true,
         ])
         ->assertRedirect();

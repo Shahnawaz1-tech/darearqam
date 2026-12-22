@@ -36,6 +36,8 @@ Basic isolation between madrasas is good. Ten direct attempts by one madrasa's o
 
 **Update, phase 1a:** the email change step of SEC-01, and SEC-02, are fixed in the working tree (see [progress](IMPLEMENTATION_PROGRESS.md)). Phase 1b then added invitations, so adding an account now needs its owner's consent. The text below describes commit `1ca4bda`.
 
+**Update, phase 1c (part):** SEC-03 and SEC-04 are fixed in the working tree. Teachers can no longer edit, remove, suspend or reactivate accounts, or change published marks. They can still add student and parent accounts and review new sign-ups; the project owner decided to keep this.
+
 ## Findings
 
 ### SEC-01 Critical: cross-madrasa account takeover
