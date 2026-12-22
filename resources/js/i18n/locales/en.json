@@ -390,6 +390,8 @@
     "mobile.roll": "Roll",
     "mobile.active": "Active",
     "mobile.inactive": "Inactive",
+    "mobile.archived": "Archived",
+    "mobile.restore": "Restore",
     "mobile.present": "Present",
     "mobile.absent": "Absent",
     "mobile.greeting": "Assalam-o-Alaikum!",

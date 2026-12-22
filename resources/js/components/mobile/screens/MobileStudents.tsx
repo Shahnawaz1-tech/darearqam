@@ -1,6 +1,7 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { restore } from '@/actions/App/Http/Controllers/Admin/StudentController';
 import { show } from '@/actions/App/Http/Controllers/Admin/StudentProfileController';
 import { MobilePageHeader } from '@/components/mobile/MobilePageHeader';
 import { MobileSearchBar } from '@/components/mobile/MobileSearchBar';
@@ -18,20 +19,22 @@ export interface MobileStudentRow {
 
 type Props = {
     students: { data: MobileStudentRow[]; current_page: number; last_page: number };
-    filters: { search?: string; status?: string; class_id?: string };
+    filters: { search?: string; status?: string; class_id?: string; trashed?: string };
     overview: { total_students: number; active_students: number };
     canManage: boolean;
+    canArchive: boolean;
 };
 
 const LIST_URL = '/admin/students';
 
-export function MobileStudents({ students, filters, overview, canManage }: Props) {
+export function MobileStudents({ students, filters, overview, canManage, canArchive }: Props) {
     const { t, n } = useI18n();
     const [search, setSearch] = useState(filters.search ?? '');
     const [items, setItems] = useState(students.data);
     const [loadingMore, setLoadingMore] = useState(false);
     const firstRun = useRef(true);
-    const status = filters.status ?? '';
+    const archived = filters.trashed === '1';
+    const selectedTab = archived ? 'archived' : (filters.status ?? '');
 
     // Page 1 replaces the list (filters changed); later pages are appended.
     useEffect(() => {
@@ -72,8 +75,9 @@ export function MobileStudents({ students, filters, overview, canManage }: Props
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [search]);
 
-    function setStatus(next: string) {
-        router.get(LIST_URL, query({ status: next || undefined, page: undefined }), {
+    function selectTab(next: string) {
+        const filter = next === 'archived' ? { status: undefined, trashed: '1' } : { status: next || undefined, trashed: undefined };
+        router.get(LIST_URL, query({ ...filter, page: undefined }), {
             preserveState: true,
             preserveScroll: true,
             replace: true,
@@ -96,6 +100,7 @@ export function MobileStudents({ students, filters, overview, canManage }: Props
         { value: '', label: `${t('mobile.all')} (${n(overview.total_students)})` },
         { value: 'active', label: `${t('mobile.active')} (${n(overview.active_students)})` },
         { value: 'inactive', label: t('mobile.inactive') },
+        ...(canArchive ? [{ value: 'archived', label: t('mobile.archived') }] : []),
     ];
 
     return (
@@ -127,11 +132,11 @@ export function MobileStudents({ students, filters, overview, canManage }: Props
                             key={tab.value}
                             type="button"
                             role="tab"
-                            aria-selected={status === tab.value}
-                            onClick={() => setStatus(tab.value)}
+                            aria-selected={selectedTab === tab.value}
+                            onClick={() => selectTab(tab.value)}
                             className={cn(
                                 'shrink-0 rounded-xl px-4 py-2 text-sm font-semibold',
-                                status === tab.value
+                                selectedTab === tab.value
                                     ? 'bg-plum text-white'
                                     : 'border border-border bg-card text-foreground-secondary',
                             )}
@@ -147,16 +152,37 @@ export function MobileStudents({ students, filters, overview, canManage }: Props
                     </p>
                 ) : (
                     <div className="space-y-2.5">
-                        {items.map((student) => (
-                            <MobileStudentCard
-                                key={student.id}
-                                href={show.url({ student: student.id })}
-                                name={student.name}
-                                className={student.class?.name}
-                                roll={student.roll_number}
-                                status={student.status}
-                            />
-                        ))}
+                        {items.map((student) =>
+                            // An archived record has no profile page; it can only be restored.
+                            archived ? (
+                                <div key={student.id} className="flex items-center gap-3 rounded-2xl bg-card p-3 shadow-sm">
+                                    <div className="min-w-0 flex-1 text-sm">
+                                        <p className="truncate font-bold">{student.name}</p>
+                                        {student.class && (
+                                            <p className="truncate text-xs text-foreground-tertiary">
+                                                {t('mobile.class')}: {student.class.name}
+                                            </p>
+                                        )}
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => router.post(restore.url({ student: student.id }), {}, { preserveScroll: true })}
+                                        className="h-11 shrink-0 rounded-xl border border-plum px-4 text-sm font-semibold text-plum"
+                                    >
+                                        {t('mobile.restore')}
+                                    </button>
+                                </div>
+                            ) : (
+                                <MobileStudentCard
+                                    key={student.id}
+                                    href={show.url({ student: student.id })}
+                                    name={student.name}
+                                    className={student.class?.name}
+                                    roll={student.roll_number}
+                                    status={student.status}
+                                />
+                            ),
+                        )}
                     </div>
                 )}
 

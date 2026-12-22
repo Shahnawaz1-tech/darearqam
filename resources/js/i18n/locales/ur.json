@@ -388,6 +388,8 @@
     "mobile.roll": "رول",
     "mobile.active": "فعال",
     "mobile.inactive": "غیر فعال",
+    "mobile.archived": "آرکائیو شدہ",
+    "mobile.restore": "بحال کریں",
     "mobile.present": "حاضر",
     "mobile.absent": "غیر حاضر",
     "mobile.greeting": "السلام علیکم!",

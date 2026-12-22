@@ -1921,6 +1921,7 @@ export default function Students(props: Props) {
                 filters={props.filters}
                 overview={props.overview}
                 canManage={props.canManageStudents}
+                canArchive={props.canArchive}
             />
         );
     }

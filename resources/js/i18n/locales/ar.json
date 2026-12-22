@@ -540,6 +540,8 @@
     "mobile.roll": "القيد",
     "mobile.active": "نشط",
     "mobile.inactive": "غير نشط",
+    "mobile.archived": "مؤرشف",
+    "mobile.restore": "استعادة",
     "mobile.present": "حاضر",
     "mobile.absent": "غائب",
     "mobile.greeting": "السلام عليكم!",
