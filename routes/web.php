@@ -259,7 +259,9 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
 
     Route::middleware(RequireTenantRole::class.':owner,admin,branch_admin,staff,member')->group(function (): void {
         Route::get('attendance/scan', [AttendanceQrController::class, 'scanPage'])->name('attendance.qr.scan-page');
-        Route::post('attendance/qr/scan', [AttendanceQrController::class, 'scan'])->middleware('throttle:30,1')->name('attendance.qr.scan');
+        // One scan a second, so a queue of students is not blocked.
+        Route::post('attendance/qr/scan', [AttendanceQrController::class, 'scan'])->middleware('throttle:60,1')->name('attendance.qr.scan');
+        Route::post('attendance/qr/manual', [AttendanceQrController::class, 'manual'])->middleware('throttle:60,1')->name('attendance.qr.manual');
         Route::get('staff/id-card', [AttendanceQrController::class, 'staffCard'])->name('staff.id-card');
         Route::get('admin/users', [UserManagementController::class, 'index'])->name('admin.users.index');
         Route::post('admin/users', [UserManagementController::class, 'store'])->name('admin.users.store');

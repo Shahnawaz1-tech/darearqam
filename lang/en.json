@@ -71,5 +71,12 @@
     "admissionPrint_previous_class": "Previous class",
     "admissionPrint_guardianSignature": "Guardian signature",
     "admissionPrint_administratorSignature": "Administrator signature",
-    "admissionPrint_date": "Date"
+    "admissionPrint_date": "Date",
+    "Self check-in is not available. Show your ID card to the attendance operator.": "Self check-in is not available. Show your ID card to the attendance operator.",
+    "You cannot check yourself in. Ask an administrator to scan your card.": "You cannot check yourself in. Ask an administrator to scan your card.",
+    "The QR code is invalid.": "The QR code is invalid.",
+    "This card is not valid. It may have been replaced.": "This card is not valid. It may have been replaced.",
+    "This person is not active.": "This person is not active.",
+    "You are not allowed to record attendance for this person.": "You are not allowed to record attendance for this person.",
+    "This student needs a class before attendance can be recorded.": "This student needs a class before attendance can be recorded."
 }

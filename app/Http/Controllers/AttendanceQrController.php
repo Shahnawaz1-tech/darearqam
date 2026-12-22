@@ -2,21 +2,18 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Attendance;
 use App\Models\AttendanceQrCredential;
 use App\Models\MadrasaClass;
-use App\Models\StaffAttendance;
 use App\Models\Student;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\AttendanceQrCredentialService;
-use App\Services\AttendanceService;
+use App\Services\QrCheckInService;
 use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
-use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -123,9 +120,18 @@ class AttendanceQrController extends Controller
         ]);
     }
 
-    public function scanPage(): Response
+    public function scanPage(Request $request, TenantContext $context, QrCheckInService $checkIn): Response
     {
-        return Inertia::render('admin/attendance/scan', ['scanUrl' => route('attendance.qr.scan')]);
+        $tenant = $context->current();
+        abort_unless($tenant instanceof Tenant, 403);
+        $search = trim((string) ($request->validate(['search' => ['nullable', 'string', 'max:60']])['search'] ?? ''));
+
+        return Inertia::render('admin/attendance/scan', [
+            'scanUrl' => route('attendance.qr.scan'),
+            'manualUrl' => route('attendance.qr.manual'),
+            'search' => $search,
+            'matches' => $checkIn->search($tenant, $request->user(), $search),
+        ]);
     }
 
     public function reissue(Request $request, TenantContext $context, AttendanceQrCredentialService $credentials, string $type, int $subjectId): RedirectResponse
@@ -147,98 +153,65 @@ class AttendanceQrController extends Controller
         return back()->with('success', 'QR ID reissued. The previous card no longer works.');
     }
 
-    public function scan(Request $request, TenantContext $context, AttendanceQrCredentialService $credentials, AttendanceService $attendance): RedirectResponse
-    {
-        return $this->recordScan($request, $context, $credentials, $attendance, false);
-    }
-
-    public function studentCheckIn(Request $request, TenantContext $context, AttendanceQrCredentialService $credentials, AttendanceService $attendance): RedirectResponse
-    {
-        return $this->recordScan($request, $context, $credentials, $attendance, true);
-    }
-
-    private function recordScan(Request $request, TenantContext $context, AttendanceQrCredentialService $credentials, AttendanceService $attendance, bool $selfOnly): RedirectResponse
+    public function scan(Request $request, TenantContext $context, QrCheckInService $checkIn): RedirectResponse
     {
         $data = $request->validate([
             'token' => ['required', 'string', function (string $attribute, mixed $value, \Closure $fail): void {
-                $token = is_string($value) ? trim($value) : '';
-                $segment = str_starts_with($token, 'http://') || str_starts_with($token, 'https://')
-                    ? basename(parse_url($token, PHP_URL_PATH) ?: '')
-                    : $token;
-                if (! preg_match('/^[a-fA-F0-9]{64}$/', $segment)) {
-                    $fail('The QR code is invalid.');
+                if (! preg_match('/^[A-Za-z0-9]{64}$/', $this->tokenFrom($value))) {
+                    $fail(__('The QR code is invalid.'));
                 }
             }],
         ]);
-        $rawToken = trim((string) $data['token']);
-        $token = str_starts_with($rawToken, 'http://') || str_starts_with($rawToken, 'https://')
-            ? basename(parse_url($rawToken, PHP_URL_PATH) ?: '')
-            : $rawToken;
         $tenant = $context->current();
         abort_unless($tenant instanceof Tenant, 403);
         $credential = AttendanceQrCredential::query()->where('tenant_id', $tenant->id)
-            ->where('token_hash', hash('sha256', strtolower($token)))->where('is_active', true)->firstOrFail();
-        abort_unless(! $selfOnly || $credential->subject_type === 'student', 403);
-        $now = CarbonImmutable::now($tenant->timezone ?: 'Asia/Karachi');
-        $date = $now->toDateString();
-        $session = $now->hour < 12 ? 'morning' : 'evening';
-        $actor = $request->user();
-        $membershipRole = $actor->tenants()->whereKey($tenant->id)->first()?->pivot?->role;
-        $isTenantAdmin = in_array($membershipRole, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN], true);
-        $isBranchAdmin = $membershipRole === Tenant::ROLE_BRANCH_ADMIN;
-
-        if ($credential->subject_type === 'student') {
-            $student = Student::query()->where('tenant_id', $tenant->id)->where('id', $credential->subject_id)->where('status', 'active')->firstOrFail();
-            if ($selfOnly) {
-                abort_unless((int) $student->user_id === (int) $actor->id, 403);
-            } elseif ($isBranchAdmin) {
-                abort_unless($actor->branch_id !== null && (int) $student->branch_id === (int) $actor->branch_id, 403);
-            } elseif (! $isTenantAdmin) {
-                abort_unless($this->assignedToClass($tenant, $actor, (int) $student->class_id), 403);
-            }
-            $existing = Attendance::query()->where('tenant_id', $tenant->id)->where('student_id', $student->id)
-                ->where('class_id', $student->class_id)->whereDate('date', $date)->where('session', $session)->first();
-            if ($existing) {
-                return back()->with('success', $student->name.' was already checked in for '.$session.'.');
-            }
-            abort_unless($student->class_id !== null, 422, 'This student needs a class assignment before attendance can be recorded.');
-            $attendance->saveStudentAttendance($tenant, $date, $session, [[
-                'student_id' => (int) $student->id, 'class_id' => (int) $student->class_id,
-                'section_id' => $student->section_id, 'status' => 'present', 'note' => 'QR check-in',
-            ]], (int) $actor->id);
-            $credential->update(['last_used_at' => now()]);
-            return back()->with('success', $student->name.' checked in for '.$session.'.');
+            ->where('token_hash', hash('sha256', $this->tokenFrom($data['token'])))->where('is_active', true)->first();
+        if ($credential === null || ! in_array($credential->subject_type, ['student', 'user'], true)) {
+            throw ValidationException::withMessages(['token' => __('This card is not valid. It may have been replaced.')]);
         }
 
-        abort_unless($credential->subject_type === 'user', 404);
-        $person = User::query()->findOrFail($credential->subject_id);
-        abort_unless($tenant->users()->whereKey($person->id)->wherePivotIn('role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])->exists(), 404);
-        if ($isBranchAdmin) {
-            abort_unless($actor->branch_id !== null && (int) $person->branch_id === (int) $actor->branch_id, 403);
-        } else {
-            abort_unless($isTenantAdmin || (int) $person->id === (int) $actor->id, 403);
-        }
-        $existing = StaffAttendance::query()->where('tenant_id', $tenant->id)->where('user_id', $person->id)
-            ->whereDate('date', $date)->where('session', $session)->first();
-        if ($existing) {
-            return back()->with('success', $person->name.' was already checked in for '.$session.'.');
-        }
-        $attendance->saveStaffAttendance($tenant, $date, $session, [[
-            'user_id' => (int) $person->id, 'status' => 'present', 'note' => 'QR check-in',
-            'role_snapshot' => $tenant->users()->whereKey($person->id)->value('role'),
-        ]], (int) $actor->id);
+        $result = $credential->subject_type === 'student'
+            ? $checkIn->student($tenant, $request->user(), (int) $credential->subject_id, 'QR check-in')
+            : $checkIn->staff($tenant, $request->user(), (int) $credential->subject_id, 'QR check-in');
         $credential->update(['last_used_at' => now()]);
-        return back()->with('success', $person->name.' checked in for '.$session.'.');
+
+        return back()->with('scan', $result);
     }
 
-    private function assignedToClass(Tenant $tenant, User $teacher, int $classId): bool
+    /** Record a person found by name, for a missing or unreadable card. */
+    public function manual(Request $request, TenantContext $context, QrCheckInService $checkIn): RedirectResponse
     {
-        if ($classId < 1) return false;
-        $branchId = $teacher->branch_id;
-        return DB::table('teacher_class as tc')->where('tc.tenant_id', $tenant->id)->where('tc.user_id', $teacher->id)->where('tc.class_id', $classId)
-            ->whereExists(fn ($query) => $query->selectRaw('1')->from('classes')->whereColumn('classes.id', 'tc.class_id')->where('classes.tenant_id', $tenant->id)->when($branchId !== null, fn ($q) => $q->where('classes.branch_id', $branchId)))
-            ->exists()
-            || DB::table('timetable_slots as ts')->join('classes as cl', 'cl.id', '=', 'ts.class_id')->where('ts.tenant_id', $tenant->id)->where('ts.teacher_id', $teacher->id)->where('ts.class_id', $classId)->where('cl.tenant_id', $tenant->id)->when($branchId !== null, fn ($q) => $q->where('cl.branch_id', $branchId))->exists()
-            || DB::table('courses as c')->join('classes as cl', 'cl.id', '=', 'c.class_id')->where('c.tenant_id', $tenant->id)->where('c.teacher_id', $teacher->id)->where('c.class_id', $classId)->where('cl.tenant_id', $tenant->id)->when($branchId !== null, fn ($q) => $q->where('cl.branch_id', $branchId))->exists();
+        $data = $request->validate([
+            'type' => ['required', 'in:student,staff'],
+            'id' => ['required', 'integer', 'min:1'],
+        ]);
+        $tenant = $context->current();
+        abort_unless($tenant instanceof Tenant, 403);
+        $note = 'Manual check-in at scanner';
+
+        return back()->with('scan', $data['type'] === 'student'
+            ? $checkIn->student($tenant, $request->user(), (int) $data['id'], $note)
+            : $checkIn->staff($tenant, $request->user(), (int) $data['id'], $note));
+    }
+
+    /**
+     * Self check-in is off: a person can read their own QR code anywhere,
+     * so it does not show that they are at the madrasa.
+     */
+    public function studentCheckIn(): never
+    {
+        throw ValidationException::withMessages([
+            'token' => __('Self check-in is not available. Show your ID card to the attendance operator.'),
+        ]);
+    }
+
+    /** A card holds either the token itself or a verification link ending in it. */
+    private function tokenFrom(mixed $value): string
+    {
+        $value = is_string($value) ? trim($value) : '';
+
+        return str_starts_with($value, 'http://') || str_starts_with($value, 'https://')
+            ? basename(parse_url($value, PHP_URL_PATH) ?: '')
+            : $value;
     }
 }

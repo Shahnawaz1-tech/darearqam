@@ -92,5 +92,12 @@
     "This account is disabled.": "یہ اکاؤنٹ غیر فعال ہے۔",
     "We could not save your request. Please try again later.": "آپ کی درخواست محفوظ نہ ہو سکی۔ بعد میں دوبارہ کوشش کریں۔",
     "Website content saved.": "ویب سائٹ کا مواد محفوظ ہوگیا۔",
-    "Too many attempts. Please try again in :seconds seconds.": "بہت زیادہ کوششیں۔ :seconds سیکنڈ بعد دوبارہ کوشش کریں۔"
+    "Too many attempts. Please try again in :seconds seconds.": "بہت زیادہ کوششیں۔ :seconds سیکنڈ بعد دوبارہ کوشش کریں۔",
+    "Self check-in is not available. Show your ID card to the attendance operator.": "خود حاضری لگانا دستیاب نہیں۔ اپنا شناختی کارڈ حاضری لینے والے کو دکھائیں۔",
+    "You cannot check yourself in. Ask an administrator to scan your card.": "آپ اپنی حاضری خود نہیں لگا سکتے۔ کسی منتظم سے اپنا کارڈ اسکین کروائیں۔",
+    "The QR code is invalid.": "کیو آر کوڈ درست نہیں ہے۔",
+    "This card is not valid. It may have been replaced.": "یہ کارڈ کارآمد نہیں ہے۔ ممکن ہے اسے تبدیل کر دیا گیا ہو۔",
+    "This person is not active.": "یہ فرد فعال نہیں ہے۔",
+    "You are not allowed to record attendance for this person.": "آپ کو اس فرد کی حاضری لگانے کی اجازت نہیں ہے۔",
+    "This student needs a class before attendance can be recorded.": "حاضری لگانے سے پہلے اس طالب علم کو کسی جماعت میں شامل کرنا ضروری ہے۔"
 }

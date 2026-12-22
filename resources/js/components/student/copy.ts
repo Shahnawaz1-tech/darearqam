@@ -29,6 +29,8 @@ export const COPY = {
         profileDescription: 'اپنا نام، رابطہ معلومات اور تصویر اپ ڈیٹ کریں۔',
         studentIdCard: 'طالب علم کا شناختی کارڈ',
         downloadIdCard: 'شناختی کارڈ ڈاؤن لوڈ کریں',
+        selfCheckInOff:
+            'اپنی حاضری کے لیے اپنا شناختی کارڈ حاضری لینے والے کو دکھائیں۔',
         rollNumber: 'رول نمبر',
         admissionNumber: 'داخلہ نمبر',
         sectionName: 'سیکشن',
@@ -200,6 +202,8 @@ export const COPY = {
             'Update your name, contact details and profile photo.',
         studentIdCard: 'Student ID card',
         downloadIdCard: 'Download ID card',
+        selfCheckInOff:
+            'To mark attendance, show your ID card to the attendance operator.',
         rollNumber: 'Roll number',
         admissionNumber: 'Admission number',
         sectionName: 'Section',
