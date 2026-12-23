@@ -5,6 +5,7 @@ import {
     Bell,
     BookMarked,
     BookOpen,
+    BookText,
     Building2,
     CalendarCheck,
     CalendarDays,
@@ -44,6 +45,7 @@ import { index as adminAdmissionApplications } from '@/routes/admin/admission-ap
 import { index as adminAcademicSessions } from '@/routes/admin/academic-sessions';
 import { idCards as adminIdCards } from '@/routes/admin/attendance';
 import { index as adminAttendance } from '@/routes/admin/attendance';
+import { index as adminCashBook } from '@/routes/admin/cash-book';
 import { index as adminDonations } from '@/routes/admin/donations';
 import { index as adminExpenses } from '@/routes/admin/expenses';
 import { index as adminFees, setup as adminFeeSetup } from '@/routes/admin/fees';
@@ -509,6 +511,13 @@ const GROUPS: NavGroup[] = [
                 label: 'finance.donations.title',
                 href: adminDonations.url(),
                 icon: HeartHandshake,
+                requires: ['money.record'],
+            },
+            {
+                key: 'cash-book',
+                label: 'finance.book.title',
+                href: adminCashBook.url(),
+                icon: BookText,
                 requires: ['money.record'],
             },
             {

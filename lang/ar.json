@@ -389,5 +389,22 @@
     "Donor": "المتبرع",
     "Donation receipt": "إيصال تبرع",
     "Received from": "استُلم من",
-    "A well-wisher": "فاعل خير"
+    "A well-wisher": "فاعل خير",
+    "Cancelled.": "أُلغي.",
+    "Funds": "الصناديق",
+    "At the start": "في البداية",
+    "At the end": "في النهاية",
+    "Money in": "الداخل",
+    "Money out": "الخارج",
+    "Kind": "النوع",
+    "Day by day": "يوميًا",
+    "Number": "الرقم",
+    "Cash in hand": "النقد الموجود",
+    "In the bank": "في البنك",
+    "Cash book and month report": "دفتر الصندوق وتقرير الشهر",
+    "Fee received": "رسوم مستلمة",
+    "Fee payment reversed": "رسوم معكوسة",
+    "Donation": "تبرع",
+    "Expense": "مصروف",
+    "Cash and bank transfer": "تحويل نقد وبنك"
 }
