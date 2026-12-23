@@ -77,6 +77,7 @@ class Student extends Model
         return $this->belongsTo(MadrasaClass::class, 'class_id');
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
@@ -111,6 +112,7 @@ class Student extends Model
         return $this->belongsTo(StudentSection::class, 'section_id');
     }
 
+    /** @return HasMany<StudentGuardian, $this> */
     public function guardians(): HasMany
     {
         return $this->hasMany(StudentGuardian::class);

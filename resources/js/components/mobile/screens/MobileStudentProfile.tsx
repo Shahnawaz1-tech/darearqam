@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useState } from 'react';
+import { StudentLogins, type Logins } from '@/components/admin/student-logins';
 import { MobileAvatar } from '@/components/mobile/MobileAvatar';
 import { MobilePageHeader } from '@/components/mobile/MobilePageHeader';
 import { useI18n } from '@/lib/i18n';
@@ -23,6 +24,7 @@ type Guardian = Record<string, any>;
 type Props = {
     student: Student;
     guardians: Guardian[];
+    logins: Logins | null;
     enrollments: Record<string, any>[];
     attendancePercentage: number | null;
 };
@@ -41,7 +43,7 @@ function Row({ icon: Icon, label, value }: { icon: LucideIcon; label: string; va
     );
 }
 
-export function MobileStudentProfile({ student, guardians, enrollments, attendancePercentage }: Props) {
+export function MobileStudentProfile({ student, guardians, logins, enrollments, attendancePercentage }: Props) {
     const { t } = useI18n();
     const [tab, setTab] = useState<Tab>('details');
     const can = usePage().props.auth.can as Partial<Record<Permission, boolean>>;
@@ -177,6 +179,12 @@ export function MobileStudentProfile({ student, guardians, enrollments, attendan
                         </>
                     )}
                 </section>
+
+                {tab === 'parents' && logins && (
+                    <div className="mt-4">
+                        <StudentLogins studentId={student.id} logins={logins} />
+                    </div>
+                )}
 
                 <button
                     type="button"

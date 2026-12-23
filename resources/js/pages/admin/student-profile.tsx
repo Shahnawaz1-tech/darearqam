@@ -1,5 +1,6 @@
 import { useI18n } from '@/lib/i18n';
 import { RemarkList, type Remark } from '@/components/classwork/remark-list';
+import { StudentLogins, type Logins } from '@/components/admin/student-logins';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { ArrowLeft, Download, Trash2, Upload } from 'lucide-react';
 import { useState } from 'react';
@@ -43,6 +44,7 @@ type DocumentRecord = {
 type Props = Record<string, unknown> & {
     student: Record<string, any>;
     guardians: Record<string, any>[];
+    logins: Logins | null;
     documents: DocumentRecord[];
     attendance: Record<string, any>;
     fees: Record<string, any>[];
@@ -81,6 +83,7 @@ const tabs = [
     'Overview',
     'Personal',
     'Guardian',
+    'Logins',
     'Academic',
     'Attendance',
     'Fees',
@@ -94,6 +97,7 @@ const tabs = [
 function StudentProfileDesktop({
     student,
     guardians,
+    logins,
     documents,
     attendance,
     fees,
@@ -203,9 +207,9 @@ function StudentProfileDesktop({
                 </div>
 
                 <nav className="mb-5 flex gap-2 overflow-x-auto border-b pb-2">
-                    {tabs.map((name) => (
+                    {tabs.filter((name) => name !== 'Logins' || logins !== null).map((name) => (
                         <button key={name} type="button" onClick={() => setTab(name)} className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm ${tab === name ? 'bg-brand text-white' : 'hover:bg-subtle'}`}>
-                            {name}
+                            {name === 'Logins' ? t('logins.title') : name}
                         </button>
                     ))}
                 </nav>
@@ -254,6 +258,8 @@ function StudentProfileDesktop({
                         ))}
                     </div>
                 )}
+
+                {tab === 'Logins' && logins && <StudentLogins studentId={student.id} logins={logins} />}
 
                 {tab === 'Academic' && (
                     <div className="space-y-3">
@@ -647,6 +653,7 @@ export default function StudentProfile(props: Props) {
             <MobileStudentProfile
                 student={props.student}
                 guardians={props.guardians ?? []}
+                logins={props.logins ?? null}
                 enrollments={props.enrollments ?? []}
                 attendancePercentage={props.attendance?.percentage ?? null}
             />

@@ -199,5 +199,16 @@
     "Class diary saved.": "ڈائری محفوظ ہو گئی۔",
     "Class diary entry deleted.": "ڈائری کی تحریر حذف ہو گئی۔",
     "The diary of this class is already written for this day. Change that entry instead.": "اس دن کی ڈائری اس درجے کے لیے پہلے سے لکھی ہوئی ہے۔ اسی کو تبدیل کریں۔",
-    "Write what was taught, or the homework.": "لکھیں کہ کیا پڑھایا، یا گھر کی تیاری۔"
+    "Write what was taught, or the homework.": "لکھیں کہ کیا پڑھایا، یا گھر کی تیاری۔",
+    "Login linked.": "لاگ اِن جڑ گیا۔",
+    "Login removed from this student.": "لاگ اِن اس طالب علم سے ہٹا دیا گیا۔",
+    "This login is already linked to this student.": "یہ لاگ اِن پہلے سے اس طالب علم سے جڑا ہے۔",
+    "This parent already has a login. Remove it first.": "اس سرپرست کا لاگ اِن پہلے سے موجود ہے۔ پہلے اسے ہٹائیں۔",
+    "This student already has a login. Remove it first.": "اس طالب علم کا لاگ اِن پہلے سے موجود ہے۔ پہلے اسے ہٹائیں۔",
+    "This login belongs to an archived student. Restore that student and remove the login there first.": "یہ لاگ اِن ایک آرکائیو شدہ طالب علم کا ہے۔ پہلے اس طالب علم کو بحال کر کے وہاں سے لاگ اِن ہٹائیں۔",
+    "This login already belongs to another student. Remove it there first.": "یہ لاگ اِن پہلے سے کسی اور طالب علم کا ہے۔ پہلے وہاں سے ہٹائیں۔",
+    "This login has an unfinished admission. Ask the owner or an admin to link it.": "اس لاگ اِن کا داخلہ ابھی نامکمل ہے۔ مالک یا ایڈمن سے کہیں کہ وہ اسے جوڑیں۔",
+    "The student record has the same email as this login, so it would link itself again. Change the email on the student record first.": "طالب علم کے ریکارڈ میں یہی ای میل درج ہے، اس لیے لاگ اِن خود بخود دوبارہ جڑ جائے گا۔ پہلے طالب علم کے ریکارڈ میں ای میل بدلیں۔",
+    "No parent login with this email was found in this madrasa.": "اس مدرسے میں اس ای میل کا کوئی سرپرست لاگ اِن نہیں ملا۔",
+    "No student login with this email was found in this madrasa.": "اس مدرسے میں اس ای میل کا کوئی طالب علم لاگ اِن نہیں ملا۔"
 }

@@ -179,5 +179,16 @@
     "Class diary saved.": "تم حفظ دفتر الصف.",
     "Class diary entry deleted.": "تم حذف مدخل الدفتر.",
     "The diary of this class is already written for this day. Change that entry instead.": "دفتر هذا الصف مكتوب لهذا اليوم من قبل. عدّل ذلك المدخل.",
-    "Write what was taught, or the homework.": "اكتب ما دُرّس أو التحضير المطلوب."
+    "Write what was taught, or the homework.": "اكتب ما دُرّس أو التحضير المطلوب.",
+    "Login linked.": "تم ربط الحساب.",
+    "Login removed from this student.": "أُزيل الحساب من هذا الطالب.",
+    "This login is already linked to this student.": "هذا الحساب مرتبط بهذا الطالب بالفعل.",
+    "This parent already has a login. Remove it first.": "لولي الأمر هذا حساب مرتبط بالفعل. أزله أولًا.",
+    "This student already has a login. Remove it first.": "لهذا الطالب حساب مرتبط بالفعل. أزله أولًا.",
+    "This login belongs to an archived student. Restore that student and remove the login there first.": "هذا الحساب لطالب مؤرشف. استعد ذلك الطالب وأزل الحساب منه أولًا.",
+    "This login already belongs to another student. Remove it there first.": "هذا الحساب لطالب آخر. أزله من هناك أولًا.",
+    "This login has an unfinished admission. Ask the owner or an admin to link it.": "لهذا الحساب طلب قبول غير مكتمل. اطلب من المالك أو المدير ربطه.",
+    "The student record has the same email as this login, so it would link itself again. Change the email on the student record first.": "سجل الطالب يحمل البريد نفسه، فسيرتبط الحساب من جديد تلقائيًا. غيّر البريد في سجل الطالب أولًا.",
+    "No parent login with this email was found in this madrasa.": "لم يُعثر في هذه المدرسة على حساب ولي أمر بهذا البريد.",
+    "No student login with this email was found in this madrasa.": "لم يُعثر في هذه المدرسة على حساب طالب بهذا البريد."
 }

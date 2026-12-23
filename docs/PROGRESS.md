@@ -94,7 +94,7 @@ Order follows your sidebar.
 | New admission | Yes | Student | Student | Yes | Yes | Yes | Works |
 | Students | Yes | Student, StudentProfile | Student | Yes | Yes | Yes | Works |
 | Promotion, transfer | Yes | StudentEnrollment | Student | Yes | Yes | Yes | Partial (no branch transfer) |
-| Guardians | Via student | Student | Student | Yes | Inside student | Partly | Partial (no list) |
+| Guardians, linked logins | Via student | Student, StudentLogin | Student | Yes | Inside student | Yes | Partial (no list of guardians) |
 | Admission settings | Yes | AdmissionSettings | Role | Yes | Yes | Yes | Works |
 | **3. Taleemi Nizam** | | | | | | | |
 | Taleemi saal | Yes | AcademicSession | AcademicSession | Yes | Yes | Yes | Works (no Shawwal–Shaban preset) |
@@ -256,6 +256,20 @@ After the migrations, the list and detail pages were opened by script as owner, 
 
 Not checked: saving on MySQL, the live database, a real phone or printer, Arabic screens, and signing in as branch admin, accountant or computer operator in a browser. Also not tried in a browser: moving classes and people between branches, editing and deleting entries, a student's reply in a class discussion.
 
+**Added after Phase 2 (23 December 2026): linking logins.** The student profile has a "Logins" section (on a phone, under Parents). It links a parent or student login that already exists in the madrasa to a student already admitted, and removes it again. Before this, a login could only be linked in the admission form.
+
+- Owner and admin search by name, email or phone. A branch admin must type the full email, and only for students of their branch.
+- A login that belongs to another student, also an archived one, is refused. If the login only has the empty application that the portal creates at first sign-in, that application is archived; only the owner or an admin may do this.
+- A student login with the same email as the student record cannot be removed until that email is changed, because the portal links by email at the next sign-in.
+- Every link and removal is in the student's activity log.
+- Fixed with it: "disable login" on the students list could switch off an account that another madrasa also uses. It is now refused.
+
+Checks: Pest **585 tests, 583 passed, 2 skipped** (17 new in `StudentLoginLinkTest`), type check, build, PHPStan 646 errors with none on new lines. Browser, throwaway database, Urdu, 360px and 1280px: linked a parent and a student login, removed the student login. On the local MySQL database the page and search were only opened, nothing was linked.
+
+Known limits: the "disable login" and "reset" buttons on the students list act on the first linked parent only. A person who is staff cannot also be a parent in the same madrasa, because an account has one role per madrasa.
+
+To run the suite faster, start `php vendor/bin/pest --shard=1/3`, `2/3` and `3/3` side by side, each with its own `TEST_TOKEN` (1, 2, 3). `php artisan test --parallel` stops on an unneeded import in `DemoAccountsSeederTest.php`.
+
 Still English only, for a separate Urdu pass: students list and student profile, pending admission page, "Select teacher" on the syllabus page, the header search window, and other older admin screens. Arabic lacks many older texts.
 
 ### Phase 3: SaaS
@@ -331,3 +345,4 @@ These are questions only. Nothing here is decided.
 | 22 December 2026 | Phase 1 done: exams, date sheet, marks, results, result cards |
 | 23 December 2026 | Remaining Phase 1 screens checked in a browser; small layout and Urdu fixes |
 | 23 December 2026 | Phase 2 done: branches, menu, timetable, homework, leave, messages, remarks, class diary, parent pages |
+| 23 December 2026 | Existing parent and student logins can be linked from the student profile |

@@ -24,6 +24,7 @@ use App\Http\Controllers\Admin\StaffAttendanceController;
 use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Admin\StudentController;
 use App\Http\Controllers\Admin\StudentEnrollmentController;
+use App\Http\Controllers\Admin\StudentLoginController;
 use App\Http\Controllers\Admin\StudentProfileController;
 use App\Http\Controllers\Admin\StudentSectionController;
 use App\Http\Controllers\Admin\SubjectController;
@@ -189,6 +190,10 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::post('admin/students', [StudentController::class, 'store'])->name('admin.students.store');
         Route::get('admin/students/{student}/edit', [StudentController::class, 'edit'])->name('admin.students.edit');
         Route::post('admin/students/{student}/account', [StudentController::class, 'account'])->name('admin.students.account');
+        Route::get('admin/students/{student}/logins', [StudentLoginController::class, 'index'])->middleware('throttle:60,1')->name('admin.students.logins.index');
+        Route::post('admin/students/{student}/logins', [StudentLoginController::class, 'store'])->middleware('throttle:30,1')->name('admin.students.logins.store');
+        Route::delete('admin/students/{student}/logins/student', [StudentLoginController::class, 'destroyStudent'])->name('admin.students.logins.destroy-student');
+        Route::delete('admin/students/{student}/logins/parents/{guardian}', [StudentLoginController::class, 'destroyParent'])->name('admin.students.logins.destroy-parent');
         Route::patch('admin/students/{student}', [StudentController::class, 'update'])->name('admin.students.update');
         Route::delete('admin/students/{student}', [StudentController::class, 'destroy'])->name('admin.students.destroy');
         Route::post('admin/students/{student}/restore', [StudentController::class, 'restore'])->name('admin.students.restore');

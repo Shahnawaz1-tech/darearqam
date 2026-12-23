@@ -11,10 +11,14 @@ use App\Models\StudentAttendanceHistory;
 use App\Models\StudentDocument;
 use App\Models\StudentExamSummary;
 use App\Models\StudentFeeInvoice;
+use App\Models\StudentGuardian;
 use App\Models\StudentHifzMonthlySummary;
 use App\Models\StudentSection;
+use App\Models\Tenant;
+use App\Services\StudentLoginLinks;
 use App\Support\SafeOriginalFilename;
 use App\Support\StudentAccess;
+use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -247,7 +251,8 @@ class StudentProfileController extends Controller
                 'section' => $student->section ? ['id' => $student->section->id, 'name' => $student->section->name] : null,
                 'branch_id' => $student->branch_id,
             ],
-            'guardians' => $student->guardians,
+            'guardians' => $student->guardians->map(fn (StudentGuardian $guardian): array => $guardian->withoutRelations()->toArray()),
+            'logins' => $this->logins($request, $student),
             'documents' => Gate::allows('viewSensitiveDocuments', $student)
                 ? $student->documents->map(fn (StudentDocument $document): array => [
                     'id' => $document->id,
@@ -399,6 +404,33 @@ class StudentProfileController extends Controller
             ],
             in_array($actualMimeType, ['application/pdf', 'image/jpeg', 'image/png'], true) ? 'inline' : 'attachment',
         );
+    }
+
+    /**
+     * Which logins open this student's pages. Only for people who may change them.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function logins(Request $request, Student $student): ?array
+    {
+        $tenant = app(TenantContext::class)->current();
+        if (! $tenant instanceof Tenant || Gate::denies('update', $student)) {
+            return null;
+        }
+        $links = app(StudentLoginLinks::class);
+        $student->loadMissing(['user', 'guardians.user']);
+
+        return [
+            'student' => $links->describe($tenant, $student->user, Tenant::ROLE_STUDENT),
+            'parents' => $student->guardians->map(fn (StudentGuardian $guardian): array => [
+                'guardianId' => $guardian->id,
+                'name' => $guardian->name,
+                'relationship' => $guardian->relationship,
+                'login' => $links->describe($tenant, $guardian->user, Tenant::ROLE_PARENT),
+            ])->values(),
+            // A branch admin may not browse the accounts of other branches.
+            'exactEmailOnly' => ! app(StudentAccess::class)->seesWholeMadrasa($request->user()),
+        ];
     }
 
     private function safeDownloadName(string $title, string $path): string

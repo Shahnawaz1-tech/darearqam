@@ -36,11 +36,13 @@ class StudentGuardian extends TenantOwnedModel
             ->where('tenant_user.role', Tenant::ROLE_PARENT));
     }
 
+    /** @return BelongsTo<Student, $this> */
     public function student(): BelongsTo
     {
         return $this->belongsTo(Student::class);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

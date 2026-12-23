@@ -23,6 +23,7 @@ use App\Services\TenantInvitations;
 use App\Models\User;
 use App\Services\StudentPlacementCapacity;
 use App\Services\StudentRollNumberGenerator;
+use App\Support\AccountProtection;
 use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
@@ -61,6 +62,13 @@ class StudentController extends Controller
             }
             $emailSent = $emailStatus === Password::RESET_LINK_SENT && config('mail.default') !== 'log';
         } else {
+            // The switch is on the whole account, so one madrasa may not turn off a login used in another.
+            $tenant = app(TenantContext::class)->current();
+            if (! $tenant instanceof Tenant || AccountProtection::isShared($user, $tenant)) {
+                Inertia::flash('toast', ['type' => 'error', 'message' => __('This account is also used outside this madrasa and cannot be suspended or reactivated here.')]);
+
+                return back();
+            }
             $user->forceFill(['is_active' => $data['action'] === 'enable'])->save();
             $emailSent = null;
         }
