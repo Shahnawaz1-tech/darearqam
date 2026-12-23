@@ -114,7 +114,7 @@ class EvaluateAttendanceAlerts implements ShouldQueue
                 if ($student->branch_id !== null) {
                     $admins = $admins->concat($tenant->users()
                         ->wherePivot('role', Tenant::ROLE_BRANCH_ADMIN)
-                        ->where('users.branch_id', $student->branch_id)
+                        ->wherePivot('branch_id', $student->branch_id)
                         ->get());
                 }
                 foreach ($admins as $admin) {

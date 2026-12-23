@@ -1,5 +1,9 @@
 <?php
 
+use App\Models\Branch;
+use App\Models\Tenant;
+use App\Models\User;
+use App\Support\BranchMembership;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -44,7 +48,12 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+/** Assign a branch on the membership the user already has in the branch's madrasa. */
+function giveBranch(User $user, Branch $branch): void
 {
-    // ..
+    $madrasa = Tenant::query()->findOrFail($branch->tenant_id);
+
+    expect($madrasa->users()->whereKey($user->getKey())->exists())->toBeTrue('The user must join the madrasa first.');
+
+    app(BranchMembership::class)->assign($madrasa, $user, $branch);
 }

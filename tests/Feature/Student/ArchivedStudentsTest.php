@@ -48,8 +48,8 @@ test('a branch admin can neither list nor restore archived students', function (
     $mine = archiveFixture('Branch');
     $madrasa = Madrasa::create(['name' => 'Parent', 'slug' => 'parent']);
     $branch = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $mine['tenant']->id]);
-    $admin = User::factory()->create(['branch_id' => $branch->id]);
-    $mine['tenant']->users()->attach($admin->id, ['role' => Tenant::ROLE_BRANCH_ADMIN]);
+    $admin = User::factory()->create();
+    $mine['tenant']->users()->attach($admin->id, ['role' => Tenant::ROLE_BRANCH_ADMIN, 'branch_id' => $branch->id]);
     $mine['archived']->forceFill(['branch_id' => $branch->id])->save();
     $this->actingAs($admin)->withSession(['current_tenant_id' => $mine['tenant']->id]);
 

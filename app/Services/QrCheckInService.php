@@ -163,7 +163,7 @@ class QrCheckInService
 
         return $tenant->users()
             ->wherePivotIn('role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])
-            ->when($isBranchAdmin, fn ($query) => $query->where('users.branch_id', $actor->branch_id));
+            ->when($isBranchAdmin, fn ($query) => $query->where('tenant_user.branch_id', $actor->branch_id));
     }
 
     /** @return list<int> */

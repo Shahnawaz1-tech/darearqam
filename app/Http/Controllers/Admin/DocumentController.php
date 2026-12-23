@@ -67,7 +67,7 @@ class DocumentController extends Controller
                 'photo' => $student->photo ? route('student-files.students.photo', $student) : null,
             ]);
 
-        $branchId = app(StudentAccess::class)->authorizedBranchId($request->user());
+        $branchId = app(StudentAccess::class)->branchLimit($request->user());
         $classes = MadrasaClass::active()->where('tenant_id', $tenant->id)
             ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId))
             ->orderBy('name')->get(['id', 'name']);

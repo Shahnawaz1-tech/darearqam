@@ -213,8 +213,7 @@ class StudentController extends Controller
         $admissionWindowOpen = $currentAcademicSession?->admissionsAreOpen() ?? false;
         $classes = MadrasaClass::query()
             ->when($request->user()->isBranchAdmin(), function ($query) use ($request): void {
-                $branchId = app(StudentAccess::class)->authorizedBranchId($request->user());
-                $query->where(fn ($branches) => $branches->whereNull('branch_id')->orWhere('branch_id', $branchId ?? 0));
+                $query->where('branch_id', app(StudentAccess::class)->branchLimit($request->user()) ?? 0);
             })
             ->select(['id', 'name', 'is_active', 'academic_session_id', 'session', 'branch_id', 'capacity'])
             ->with(['academicSession:id,name', 'academicSessions:id', 'assignedSubjects:id,name'])
@@ -244,22 +243,20 @@ class StudentController extends Controller
             })
             ->values();
 
-        $authorizedBranchId = $request->user()->isBranchAdmin()
-            ? app(StudentAccess::class)->authorizedBranchId($request->user())
-            : null;
+        $authorizedBranchId = app(StudentAccess::class)->branchLimit($request->user());
         $branches = Branch::query()
             ->when($authorizedBranchId !== null, fn ($query) => $query->whereKey($authorizedBranchId))
             ->orderBy('name')->get(['id', 'name'])
             ->map(fn (Branch $branch) => ['id' => $branch->id, 'name' => $branch->name])->values();
         $sections = StudentSection::query()
-            ->when($authorizedBranchId !== null, fn ($query) => $query->where(fn ($nested) => $nested->whereNull('branch_id')->orWhere('branch_id', $authorizedBranchId)))
+            ->when($authorizedBranchId !== null, fn ($query) => app(StudentAccess::class)->scopeSections($query, (int) $authorizedBranchId))
             ->withCount(['students as active_students_count' => fn ($query) => $query->where('status', 'active')])
             ->where('is_active', true)->orderBy('name')->get(['id', 'name', 'class_id', 'branch_id', 'capacity'])
             ->map(fn (StudentSection $section) => ['id' => $section->id, 'name' => $section->name, 'class_id' => $section->class_id, 'branch_id' => $section->branch_id, 'capacity' => $section->capacity, 'active_students_count' => $section->active_students_count])->values();
         $teacherClassAssignments = DB::table('teacher_class')->where('tenant_id', $tenant->id)->get(['user_id', 'class_id'])->groupBy('user_id');
         $teachers = $tenant->users()
             ->wherePivotIn('role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])
-            ->when($authorizedBranchId !== null, fn ($query) => $query->where('users.branch_id', $authorizedBranchId))
+            ->when($authorizedBranchId !== null, fn ($query) => $query->where('tenant_user.branch_id', $authorizedBranchId))
             ->orderBy('users.name')->get(['users.id', 'users.name'])
             ->map(fn (User $user) => [
                 'id' => $user->id,

@@ -371,7 +371,7 @@ class AttendanceService
 
         $members = $tenant->users()
             ->wherePivotIn('role', $roles)
-            ->when($branchId !== null, fn ($query) => $query->where('users.branch_id', $branchId))
+            ->when($branchId !== null, fn ($query) => $query->where('tenant_user.branch_id', $branchId))
             ->when($search !== '', fn ($q) => $q->where(function ($q) use ($search) {
                 $q->where('users.name', 'like', "%{$search}%")
                   ->orWhere('users.email', 'like', "%{$search}%");

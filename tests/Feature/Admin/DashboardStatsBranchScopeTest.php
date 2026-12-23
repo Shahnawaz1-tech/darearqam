@@ -17,7 +17,7 @@ test('branch admin dashboard counts and student lists include only the assigned 
     $madrasa = Madrasa::factory()->create();
     $branchA = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Dashboard A', 'is_active' => true]);
     $branchB = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Dashboard B', 'is_active' => true]);
-    $branchAdmin->forceFill(['branch_id' => $branchA->id])->save();
+    giveBranch($branchAdmin, $branchA);
     app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
 
     Student::create(['name' => 'Visible Dashboard Student', 'gender' => 'male', 'status' => 'active', 'branch_id' => $branchA->id]);

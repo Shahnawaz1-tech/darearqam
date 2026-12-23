@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\StudentAccess;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicSession;
 use App\Models\AdmissionApplication;
@@ -32,7 +33,10 @@ class ClassController extends Controller
             ->orderByDesc('starts_at')
             ->get(['id', 'name', 'code', 'is_current', 'is_active']);
 
-        $classes = MadrasaClass::with(['academicSession', 'department'])->withCount([
+        $branchId = app(StudentAccess::class)->branchLimit(request()->user());
+        $classes = MadrasaClass::with(['academicSession', 'department'])
+            ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
+            ->withCount([
             'enrollments as students_count' => fn ($query) => $query
                 ->active()
                 ->whereHas('student', fn ($studentQuery) => $studentQuery->active()),

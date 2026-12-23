@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Support\BranchMembership;
 use App\Tenancy\TenantContext;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -115,6 +117,23 @@ class User extends Authenticatable implements MustVerifyEmail
     public function isBranchStaff(): bool
     {
         return in_array((string) $this->getAttribute('role'), ['branch_staff', 'staff'], true);
+    }
+
+    /**
+     * The branch in the current madrasa, read from the membership. The old
+     * users.branch_id column is no longer read; with no madrasa there is no branch.
+     *
+     * @return Attribute<int|null, int|null>
+     */
+    protected function branchId(): Attribute
+    {
+        return Attribute::make(get: function (): ?int {
+            $tenant = app(TenantContext::class)->current();
+
+            return $tenant === null || $this->getKey() === null
+                ? null
+                : app(BranchMembership::class)->of($this, (int) $tenant->getKey());
+        });
     }
 
     public function branch(): BelongsTo

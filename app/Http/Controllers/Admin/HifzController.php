@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Models\User;
+use App\Support\BranchMembership;
 use App\Http\Controllers\Controller;
 use App\Models\HifzLog;
 use App\Models\Student;
@@ -127,7 +129,7 @@ class HifzController extends Controller
         ) {
             $branchId = app(StudentAccess::class)->authorizedBranchId($request->user());
             abort_unless($branchId !== null, 403);
-            $teacherBranchId = DB::table('users')->where('id', $validated['assigned_hifz_teacher_id'])->value('branch_id');
+            $teacherBranchId = app(BranchMembership::class)->of(User::query()->findOrFail((int) $validated['assigned_hifz_teacher_id']), (int) app(TenantContext::class)->current()?->getKey());
             if ($teacherBranchId !== null && (int) $teacherBranchId !== $branchId) {
                 throw ValidationException::withMessages([
                     'assigned_hifz_teacher_id' => 'Select a Hifz teacher assigned to this branch.',

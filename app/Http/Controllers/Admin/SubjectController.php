@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\StudentAccess;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreSubjectRequest;
 use App\Http\Requests\Admin\UpdateSubjectRequest;
@@ -35,7 +36,9 @@ class SubjectController extends Controller
             'status' => ['nullable', Rule::in(['all', 'active', 'inactive'])],
         ]);
 
+        $branchId = app(StudentAccess::class)->branchLimit($request->user());
         $classes = MadrasaClass::query()
+            ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
             ->with('academicSession:id,name')
             ->orderBy('name')
             ->get(['id', 'name', 'type', 'is_active', 'academic_session_id', 'session'])
@@ -51,6 +54,7 @@ class SubjectController extends Controller
             ->join('users', 'users.id', '=', 'tenant_user.user_id')
             ->where('tenant_user.tenant_id', $tenantId)
             ->whereIn('tenant_user.role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])
+            ->when($branchId !== null, fn ($query) => $query->where('tenant_user.branch_id', $branchId))
             ->orderBy('users.name')
             ->get(['users.id', 'users.name']);
 

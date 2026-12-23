@@ -155,7 +155,7 @@ test('fee export is branch-scoped while tenant admins retain tenant-wide access'
     $madrasa = Madrasa::factory()->create();
     $branchA = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Fee Export A']);
     $branchB = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Fee Export B']);
-    $branchAdmin->forceFill(['branch_id' => $branchA->id])->save();
+    giveBranch($branchAdmin, $branchA);
 
     foreach ([[$branchA, 'Fee Branch A Student', 'INV-BRANCH-A'], [$branchB, 'Fee Branch B Secret', 'INV-BRANCH-B']] as [$branch, $name, $invoiceNumber]) {
         $student = Student::create(['name' => $name, 'gender' => 'male', 'status' => 'active', 'branch_id' => $branch->id]);

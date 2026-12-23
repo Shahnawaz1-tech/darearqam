@@ -60,9 +60,9 @@ test('branch admins cannot assign a Hifz teacher from another branch', function 
     $madrasa = Madrasa::factory()->create();
     $branchA = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Hifz Branch A']);
     $branchB = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Hifz Branch B']);
-    $branchAdmin->forceFill(['branch_id' => $branchA->id])->save();
-    $teacher = User::factory()->create(['branch_id' => $branchB->id]);
-    $tenant->users()->attach($teacher->id, ['role' => Tenant::ROLE_STAFF]);
+    giveBranch($branchAdmin, $branchA);
+    $teacher = User::factory()->create();
+    $tenant->users()->attach($teacher->id, ['role' => Tenant::ROLE_STAFF, 'branch_id' => $branchB->id]);
     $student = Student::create([
         'name' => 'Hifz Branch Student', 'gender' => 'male', 'status' => 'active', 'branch_id' => $branchA->id,
     ]);
@@ -130,7 +130,7 @@ test('Hifz report and export respect branch scope and reject foreign student log
     $madrasa = Madrasa::factory()->create();
     $branchA = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Hifz Report A']);
     $branchB = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Hifz Report B']);
-    $branchAdmin->forceFill(['branch_id' => $branchA->id])->save();
+    giveBranch($branchAdmin, $branchA);
     $studentA = Student::create(['name' => 'Hifz Branch A Student', 'gender' => 'male', 'status' => 'active', 'branch_id' => $branchA->id]);
     $studentB = Student::create(['name' => 'Hifz Branch B Secret', 'gender' => 'female', 'status' => 'active', 'branch_id' => $branchB->id]);
     foreach ([$studentA, $studentB] as $student) {

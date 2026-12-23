@@ -44,7 +44,7 @@ class SyllabusController extends Controller
             ->when(app(TenantContext::class)->current()?->pivot?->role === Tenant::ROLE_BRANCH_ADMIN, function ($q) use ($request): void {
                 $branchId = app(\App\Support\StudentAccess::class)->authorizedBranchId($request->user());
                 abort_unless($branchId !== null, 403);
-                $q->whereHas('madrasaClass', fn ($classQuery) => $classQuery->whereNull('branch_id')->orWhere('branch_id', $branchId));
+                $q->whereHas('madrasaClass', fn ($classQuery) => $classQuery->where('branch_id', $branchId));
             })
             ->orderByDesc('academic_year_id')->orderBy('term')->orderBy('class_id');
         $targets = $query->get();
@@ -121,12 +121,12 @@ class SyllabusController extends Controller
                 ->when(app(TenantContext::class)->current()?->pivot?->role === Tenant::ROLE_BRANCH_ADMIN, function ($q) use ($request): void {
                     $branchId = app(\App\Support\StudentAccess::class)->authorizedBranchId($request->user());
                     abort_unless($branchId !== null, 403);
-                    $q->where(fn ($classes) => $classes->whereNull('branch_id')->orWhere('branch_id', $branchId));
+                    $q->where('branch_id', $branchId);
                 })->orderBy('name')->get(['id', 'name']),
             'subjects' => Subject::query()->where('is_active', true)->whereHas('class', fn ($q) => $q
                 ->when(app(TenantContext::class)->current()?->pivot?->role === Tenant::ROLE_BRANCH_ADMIN, function ($classes) use ($request): void {
                     $branchId = app(\App\Support\StudentAccess::class)->authorizedBranchId($request->user());
-                    $classes->where(fn ($nested) => $nested->whereNull('branch_id')->orWhere('branch_id', $branchId));
+                    $classes->where('branch_id', $branchId ?? 0);
                 }))->orderBy('name')->get(['id', 'name', 'class_id', 'unit_type', 'total_units']),
             'teachers' => DB::table('tenant_user')->join('users', 'users.id', '=', 'tenant_user.user_id')
                 ->where('tenant_user.tenant_id', app(TenantContext::class)->current()?->id)
@@ -313,7 +313,6 @@ class SyllabusController extends Controller
         }
         $branchId = app(\App\Support\StudentAccess::class)->authorizedBranchId($request->user());
         abort_unless($branchId !== null, 403);
-        $query->whereHas('madrasaClass', fn ($classQuery) => $classQuery
-            ->whereNull('branch_id')->orWhere('branch_id', $branchId));
+        $query->whereHas('madrasaClass', fn ($classQuery) => $classQuery->where('branch_id', $branchId));
     }
 }

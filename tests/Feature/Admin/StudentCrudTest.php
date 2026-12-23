@@ -283,7 +283,7 @@ test('branch admin cannot assign a student to another branch class or section', 
     $madrasa = Madrasa::factory()->create();
     $branchA = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Branch A']);
     $branchB = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Branch B']);
-    $branchAdmin->forceFill(['branch_id' => $branchA->id])->save();
+    giveBranch($branchAdmin, $branchA);
     $class = MadrasaClass::create([
         'name' => 'Branch B Class', 'type' => 'general', 'session' => '2026', 'branch_id' => $branchB->id, 'is_active' => true,
     ]);
@@ -293,37 +293,51 @@ test('branch admin cannot assign a student to another branch class or section', 
             'name' => 'Wrong Branch Student', 'class_id' => $class->id, 'gender' => 'male', 'status' => 'active',
         ])->assertSessionHasErrors('class_id');
 
-    $sharedClass = MadrasaClass::create([
-        'name' => 'Shared Class', 'type' => 'general', 'session' => '2026', 'is_active' => true,
+    // A class with no branch is for the owner and admins only.
+    $unassigned = MadrasaClass::create([
+        'name' => 'Unassigned Class', 'type' => 'general', 'session' => '2026', 'is_active' => true,
+    ]);
+    $this->actingAs($branchAdmin)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.admission.create'))
+        ->assertInertia(fn ($page) => $page->has('classes', 0));
+    $this->actingAs($branchAdmin)->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('admin.students.store'), [
+            'name' => 'Unassigned Class Student', 'class_id' => $unassigned->id, 'gender' => 'male', 'status' => 'active',
+        ])->assertSessionHasErrors('class_id');
+
+    $ownClass = MadrasaClass::create([
+        'name' => 'Branch A Class', 'type' => 'general', 'session' => '2026', 'branch_id' => $branchA->id, 'is_active' => true,
+    ]);
+    $wrongSection = StudentSection::create([
+        'tenant_id' => $tenant->id, 'branch_id' => $branchB->id, 'class_id' => $ownClass->id, 'name' => 'B', 'is_active' => true,
+    ]);
+    $this->actingAs($branchAdmin)->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('admin.students.store'), [
+            'name' => 'Wrong Branch Section Student', 'class_id' => $ownClass->id, 'section_id' => $wrongSection->id,
+            'gender' => 'male', 'status' => 'active',
+        ])->assertSessionHasErrors('section_id');
+
+    // A section without its own branch belongs to the branch of its class.
+    $plainSection = StudentSection::create([
+        'tenant_id' => $tenant->id, 'branch_id' => null, 'class_id' => $ownClass->id, 'name' => 'A', 'is_active' => true,
     ]);
     $this->actingAs($branchAdmin)->withSession(['current_tenant_id' => $tenant->id])
         ->get(route('admin.admission.create'))
         ->assertInertia(fn ($page) => $page
             ->has('classes', 1)
-            ->where('classes.0.name', 'Shared Class'));
-
-    $wrongSection = StudentSection::create([
-        'tenant_id' => $tenant->id, 'branch_id' => $branchB->id, 'class_id' => $sharedClass->id, 'name' => 'B', 'is_active' => true,
-    ]);
-
+            ->where('classes.0.name', 'Branch A Class')
+            ->has('sections', 1)
+            ->where('sections.0.name', 'A'));
     $this->actingAs($branchAdmin)->withSession(['current_tenant_id' => $tenant->id])
         ->post(route('admin.students.store'), [
-            'name' => 'Wrong Branch Section Student', 'class_id' => $sharedClass->id, 'section_id' => $wrongSection->id,
-            'gender' => 'male', 'status' => 'active',
-        ])->assertSessionHasErrors('section_id');
-
-    $sharedSection = StudentSection::create([
-        'tenant_id' => $tenant->id, 'branch_id' => null, 'class_id' => $sharedClass->id, 'name' => 'Shared', 'is_active' => true,
-    ]);
-    $this->actingAs($branchAdmin)->withSession(['current_tenant_id' => $tenant->id])
-        ->post(route('admin.students.store'), [
-            'name' => 'Shared Section Student', 'class_id' => $sharedClass->id, 'section_id' => $sharedSection->id,
+            'name' => 'Own Section Student', 'class_id' => $ownClass->id, 'section_id' => $plainSection->id,
             'gender' => 'male', 'status' => 'active',
         ])->assertSessionHasNoErrors();
 
-    $student = Student::query()->where('name', 'Shared Section Student')->firstOrFail();
+    $student = Student::query()->where('name', 'Own Section Student')->firstOrFail();
     expect($student->branch_id)->toBe($branchA->id)
-        ->and($student->section_id)->toBe($sharedSection->id);
+        ->and($student->section_id)->toBe($plainSection->id);
+    expect(Student::query()->whereIn('name', ['Wrong Branch Student', 'Unassigned Class Student', 'Wrong Branch Section Student'])->exists())->toBeFalse();
 });
 
 test('roll number sequences increment independently by class and academic session', function () {

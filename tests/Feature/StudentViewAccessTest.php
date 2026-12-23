@@ -67,7 +67,7 @@ test('a branch on a parent account does not open the other students of that bran
     $madrasa = Madrasa::create(['name' => 'View Parent', 'slug' => 'view-parent']);
     $branch = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $data['tenant']->id]);
     $data['other']->forceFill(['branch_id' => $branch->id])->save();
-    $data['parent']->forceFill(['branch_id' => $branch->id])->save();
+    giveBranch($data['parent'], $branch);
 
     expect(Gate::forUser($data['parent']->fresh())->allows('view', $data['other']))->toBeFalse();
 });

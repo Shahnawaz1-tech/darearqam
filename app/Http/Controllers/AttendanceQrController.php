@@ -31,7 +31,7 @@ class AttendanceQrController extends Controller
         $type    = $filters['type'] ?? 'student';
         $search  = trim($filters['search'] ?? '');
         $classId = isset($filters['class_id']) ? (int) $filters['class_id'] : null;
-        $branchId = app(StudentAccess::class)->authorizedBranchId($request->user());
+        $branchId = app(StudentAccess::class)->branchLimit($request->user());
 
         $classes = MadrasaClass::active()
             ->where('tenant_id', $tenant->id)
@@ -72,7 +72,7 @@ class AttendanceQrController extends Controller
             });
         } else {
             $people = $tenant->users()->wherePivotIn('role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])
-                ->when($branchId !== null, fn ($query) => $query->where('users.branch_id', $branchId))
+                ->when($branchId !== null, fn ($query) => $query->where('tenant_user.branch_id', $branchId))
                 ->when($search !== '', fn ($query) => $query->where(fn ($sub) => $sub->where('users.name', 'like', "%{$search}%")
                     ->orWhere('users.email', 'like', "%{$search}%")))
                 ->orderBy('users.name')->paginate(50)->withQueryString();

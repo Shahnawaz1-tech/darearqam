@@ -161,18 +161,7 @@ class ExamPolicy
         }
 
         if ($user->isBranchAdmin()) {
-            $branchId = app(StudentAccess::class)->authorizedBranchId($user);
-
-            if ($branchId === null) {
-                return false;
-            }
-
-            // If class has no branch_id, accessible to all branch admins in tenant
-            if ($class->branch_id === null) {
-                return true;
-            }
-
-            return (int) $class->branch_id === $branchId;
+            return $this->ownsBranch($user, $class);
         }
 
         // For staff, check if they're assigned to the class

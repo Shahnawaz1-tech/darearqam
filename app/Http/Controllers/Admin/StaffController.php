@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\StudentAccess;
 use App\Http\Controllers\Controller;
 use App\Models\MadrasaClass;
 use App\Models\Subject;
@@ -29,8 +30,10 @@ class StaffController extends Controller
         $tenant = $context->current();
         abort_unless($tenant instanceof Tenant, 403);
 
+        $branchId = app(StudentAccess::class)->branchLimit($request->user());
         $staff = $tenant->users()
             ->wherePivotIn('role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])
+            ->when($branchId !== null, fn ($query) => $query->where('tenant_user.branch_id', $branchId))
             ->get(['users.id', 'users.name', 'users.email'])
             ->map(function (User $user) use ($request, $tenant): array {
                 $isSelf = $user->is($request->user());
@@ -60,6 +63,7 @@ class StaffController extends Controller
             ->values();
 
         $classes = MadrasaClass::active()
+            ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
             ->get(['id', 'name', 'type', 'session'])
             ->map(fn (MadrasaClass $class): array => [
                 'id' => $class->id,
