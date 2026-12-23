@@ -59,9 +59,16 @@ class AcademicSessionController extends Controller
     {
         Gate::authorize('create', AcademicSession::class);
         $tenantId = app(TenantContext::class)->current()?->getKey();
+        $request->merge([
+            'code' => $request->filled('code') ? $request->input('code') : $request->input('name'),
+            'hijri_label' => $request->filled('hijri_label') ? $request->input('hijri_label') : $request->input('name'),
+            'is_current' => $request->has('is_current')
+                ? $request->boolean('is_current')
+                : $request->boolean('is_active'),
+        ]);
 
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:30'],
+            'name' => ['required', 'string', 'max:30', Rule::unique('academic_sessions', 'name')->where('tenant_id', $tenantId)],
             'code' => ['required', 'string', 'max:30', Rule::unique('academic_sessions', 'code')->where('tenant_id', $tenantId)],
             'hijri_label' => ['nullable', 'string', 'max:30'],
             'starts_at' => ['nullable', 'date'],
@@ -95,9 +102,16 @@ class AcademicSessionController extends Controller
     {
         Gate::authorize('update', $session);
         $tenantId = app(TenantContext::class)->current()?->getKey();
+        $request->merge([
+            'code' => $request->filled('code') ? $request->input('code') : $request->input('name'),
+            'hijri_label' => $request->filled('hijri_label') ? $request->input('hijri_label') : $request->input('name'),
+            'is_current' => $request->has('is_current')
+                ? $request->boolean('is_current')
+                : $request->boolean('is_active'),
+        ]);
 
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:30'],
+            'name' => ['required', 'string', 'max:30', Rule::unique('academic_sessions', 'name')->where('tenant_id', $tenantId)->ignore($session->id)],
             'code' => ['required', 'string', 'max:30', Rule::unique('academic_sessions', 'code')->where('tenant_id', $tenantId)->ignore($session->id)],
             'hijri_label' => ['nullable', 'string', 'max:30'],
             'starts_at' => ['nullable', 'date'],

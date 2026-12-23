@@ -13,7 +13,7 @@ import {
     UsersRound,
     X,
 } from 'lucide-react';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useI18n } from '@/lib/i18n';
 import type { LoginLinks } from '@/components/students/login-links-dialog';
 import { LoginLinksDialog } from '@/components/students/login-links-dialog';
@@ -43,7 +43,6 @@ import { useOptionalSidebar } from '@/components/ui/sidebar';
 import { MobileStudents } from '@/components/mobile/screens/MobileStudents';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useAppLocale } from '@/hooks/use-app-locale';
-import { AdmissionStepper, AdmissionReview, admissionFieldStep, admissionAction } from '@/components/admin/admission-steps';
 import { StudentFormFields } from '@/components/admin/student-admission-form-fields';
 import { admissionCopy, admissionText, emptyForm, classAccents } from '@/components/admin/admission-form-data';
 import type {
@@ -147,6 +146,7 @@ interface Props extends Record<string, unknown> {
     academicSessions: AcademicSessionOption[];
     currentAcademicSessionId: number | null;
     admissionReady: boolean;
+    admissionWindowOpen: boolean;
     branches: BranchOption[];
     sections: SectionOption[];
     teachers: TeacherOption[];
@@ -437,6 +437,7 @@ function StudentsDesktop({
     academicSessions,
     currentAcademicSessionId,
     admissionReady,
+    admissionWindowOpen,
     branches,
     sections,
     teachers,
@@ -459,25 +460,19 @@ function StudentsDesktop({
     // Add form state
     const [showAdd, setShowAdd] = useState(admissionMode);
     const [addData, setAddData] = useState<StudentFormData>(() =>
-        admissionStudent ?? (admissionMode ? { ...emptyForm, create_student_account: '0' } : emptyForm),
+        admissionStudent ?? (admissionMode ? { ...emptyForm, create_student_account: '1' } : emptyForm),
     );
     const [addErrors, setAddErrors] = useState<FormErrors>({});
     const [addProcessing, setAddProcessing] = useState(false);
-    const [addPhoto, setAddPhoto] = useState<File | null>(null);
-    const [admissionStep, setAdmissionStep] = useState(0);
-    const admissionFormRef = useRef<HTMLFormElement>(null);
-
-    useEffect(() => {
-        if (admissionMode) {
-            admissionFormRef.current?.closest('[data-slot="dialog-content"]')?.scrollTo({ top: 0 });
-        }
-    }, [admissionMode, admissionStep]);
-
     useEffect(() => {
         if (admissionMode) {
             if (admissionStudent) {
                 const { id: _studentId, ...studentData } = admissionStudent;
-                setAddData({ ...emptyForm, ...studentData, create_student_account: '0' });
+                setAddData({
+                    ...emptyForm,
+                    ...studentData,
+                    create_student_account: '1',
+                });
                 setAddErrors({});
                 setShowAdd(true);
             } else {
@@ -686,14 +681,13 @@ function StudentsDesktop({
     // ── Add form ────────────────────────────────────────────────────────────
 
     function openAdd() {
-        setAdmissionStep(0);
         // Pre-select the class being browsed: the most likely target.
         const selectedClass = classes.find((item) => String(item.id) === classId);
         const branch = branches.length === 1 ? String(branches[0].id) : '';
         const eligibleSections = sections.filter((section) => String(section.class_id) === classId && (!section.branch_id || String(section.branch_id) === branch));
         const today = new Date();
         const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-        setAddData({ ...emptyForm, admission_date: todayIso, declaration_date: todayIso, create_student_account: admissionMode ? '0' : emptyForm.create_student_account, requested_class: selectedClass?.name ?? '', class_id: classId, branch_id: branch, roll_number: '', academic_session_id: currentAcademicSessionId ? String(currentAcademicSessionId) : '', session: '', section_id: eligibleSections.length === 1 ? String(eligibleSections[0].id) : '' });
+        setAddData({ ...emptyForm, admission_date: todayIso, declaration_date: todayIso, create_student_account: admissionMode ? '1' : emptyForm.create_student_account, requested_class: selectedClass?.name ?? '', class_id: classId, branch_id: branch, roll_number: '', academic_session_id: currentAcademicSessionId ? String(currentAcademicSessionId) : '', session: '', section_id: eligibleSections.length === 1 ? String(eligibleSections[0].id) : '' });
         setAddErrors({});
         setShowAdd(true);
     }
@@ -701,7 +695,6 @@ function StudentsDesktop({
     function closeAdd() {
         setShowAdd(false);
         setAddData(emptyForm);
-        setAddPhoto(null);
         setAddErrors({});
     }
 
@@ -719,12 +712,9 @@ function StudentsDesktop({
         e.preventDefault();
         setAddProcessing(true);
         const payload = new FormData();
-        const formData = admissionMode
-            ? { ...addData, create_student_account: '0' }
-            : addData;
+        const formData = addData;
         Object.entries(formData).forEach(([key, value]) => payload.append(key, value));
         if (admissionMode) payload.append('admission_mode', '1');
-        if (addPhoto) payload.append('photo', addPhoto);
         if (admissionStudent) payload.append('_method', 'patch');
         router.post(admissionStudent ? update.url({ student: admissionStudent.id }) : store.url(), payload, {
             preserveScroll: true,
@@ -738,8 +728,6 @@ function StudentsDesktop({
             onError: (errs) => {
                 setAddErrors(errs as FormErrors);
                 if (admissionMode) {
-                    const steps = Object.keys(errs).map(admissionFieldStep);
-                    setAdmissionStep(steps.length ? Math.min(...steps) : 7);
                     toast.error(admissionText(admissionLang, 'errorMessage'));
                 }
             },
@@ -1207,40 +1195,19 @@ function StudentsDesktop({
                                     <DialogDescription>{admissionMode ? admissionText(admissionLang, 'description') : "Enter the student's details and class placement."}</DialogDescription>
                                 </div>
                             </DialogHeader>
-                            {!admissionMode || admissionReady ? <form ref={admissionFormRef} lang={admissionLang} dir={admissionLang === 'en' ? 'ltr' : 'rtl'} className={admissionMode ? 'mx-auto flex w-full max-w-6xl flex-col gap-5 pb-8' : 'flex min-h-0 flex-1 flex-col overflow-hidden'} onSubmit={(event) => {
-                                if (admissionMode && admissionStep < 7) {
-                                    event.preventDefault();
-                                    setAdmissionStep((step) => Math.min(7, step + 1));
-                                    return;
-                                }
-                                submitAdd(event);
-                            }}>
+                            {!admissionMode || admissionReady ? <form lang={admissionLang} dir={admissionLang === 'en' ? 'ltr' : 'rtl'} className={admissionMode ? 'mx-auto flex w-full max-w-6xl flex-col gap-5 pb-8' : 'flex min-h-0 flex-1 flex-col overflow-hidden'} onSubmit={submitAdd}>
                                 <div className={admissionMode ? 'space-y-5' : 'min-h-0 flex-1 overflow-y-auto overscroll-contain'}>
                                     <div className={admissionMode ? 'space-y-5' : 'space-y-5 px-4 py-4 sm:px-6 sm:py-5'}>
-                                        {admissionMode && <AdmissionStepper step={admissionStep} locale={admissionLang} onStepChange={setAdmissionStep} />}
                                         {admissionMode && Object.keys(addErrors).length > 0 && (
                                             <div role="alert" className="rounded-xl border border-destructive/40 bg-card p-4 text-sm">
                                                 <p className="mb-2 font-semibold text-destructive">{admissionText(admissionLang, 'reviewErrors')}</p>
                                                 <ul className="space-y-1">
                                                     {Object.entries(addErrors).map(([key, message]) => message && (
-                                                        <li key={key}><button type="button" className="text-start text-destructive underline" onClick={() => setAdmissionStep(admissionFieldStep(key))}>{message}</button></li>
+                                                        <li key={key} className="text-destructive">{message}</li>
                                                     ))}
                                                 </ul>
                                             </div>
                                         )}
-                                        {admissionMode && admissionStep === 7 && <AdmissionReview
-                                            data={addData}
-                                            locale={admissionLang}
-                                            photoName={addPhoto?.name}
-                                            onEdit={setAdmissionStep}
-                                            displayValues={{
-                                                class_id: classes.find((item) => String(item.id) === addData.class_id)?.name ?? '',
-                                                section_id: sections.find((item) => String(item.id) === addData.section_id)?.name ?? '',
-                                                branch_id: branches.find((item) => String(item.id) === addData.branch_id)?.name ?? '',
-                                                academic_session_id: academicSessions.find((item) => String(item.id) === addData.academic_session_id)?.name ?? '',
-                                                assigned_teacher_id: teachers.find((item) => String(item.id) === addData.assigned_teacher_id)?.name ?? '',
-                                            }}
-                                        />}
                                         {admissionMode ? (
                                             <StudentFormFields
                                                 data={addData}
@@ -1248,17 +1215,12 @@ function StudentsDesktop({
                                                 classes={classes}
                                                 academicSessions={academicSessions}
                                                 currentAcademicSessionId={currentAcademicSessionId}
-                                                canOverrideCapacity={canOverrideCapacity}
                                                 branches={branches}
                                                 sections={sections}
-                                                teachers={teachers}
                                                 onChange={handleAddField}
-                                                photoFile={addPhoto}
-                                                onPhotoSelect={setAddPhoto}
                                                 admissionNumber={admissionStudent?.admission_number}
                                                 className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 [&>div]:min-w-0"
                                                 lang={admissionLang}
-                                                step={admissionStep}
                                             />
                                         ) : (
                                             <QuickStudentFormFields
@@ -1289,9 +1251,6 @@ function StudentsDesktop({
                                     </div>
                                 </div>
                                 <DialogFooter className={admissionMode ? 'sticky bottom-0 z-10 flex flex-row flex-wrap justify-end gap-2 border-t border-border bg-background py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:static [&>button]:min-h-11 [&>button]:flex-1 sm:[&>button]:flex-none' : 'shrink-0 gap-2 border-t border-border bg-muted px-4 py-3 sm:flex-row sm:px-6 sm:py-4'}>
-                                    {admissionMode && admissionStep > 0 && <Button type="button" variant="outline" disabled={addProcessing} onClick={() => setAdmissionStep((step) => Math.max(0, step - 1))}>
-                                        {admissionAction(admissionLang, 'previous')}
-                                    </Button>}
                                     <Button
                                         type="button"
                                         variant="outline"
@@ -1299,14 +1258,14 @@ function StudentsDesktop({
                                         disabled={addProcessing}
                                         className={admissionMode ? undefined : 'w-full sm:w-auto'}
                                     >
-                                        {admissionMode ? admissionAction(admissionLang, 'cancel') : admissionCopy[admissionLang].cancel}
+                                        {admissionCopy[admissionLang].cancel}
                                     </Button>
                                     <Button
                                         type="submit"
                                         disabled={addProcessing}
                                         className={`bg-brand text-white hover:bg-brand-hover ${admissionMode ? '' : 'w-full sm:w-auto'}`}
                                     >
-                                        {admissionMode && admissionStep < 7 ? <ChevronRight className="size-4 rtl:rotate-180" /> : addProcessing ? (
+                                        {addProcessing ? (
                                             <Loader2
                                                 className="size-4 animate-spin"
                                                 aria-hidden="true"
@@ -1317,14 +1276,18 @@ function StudentsDesktop({
                                                 aria-hidden="true"
                                             />
                                         )}
-                                        {admissionMode
-                                            ? admissionAction(admissionLang, admissionStep < 7 ? 'next' : addProcessing ? 'saving' : 'save')
-                                            : addProcessing ? 'Saving…' : admissionStudent ? 'Save Changes' : 'Save Student'}
+                                        {addProcessing ? 'Saving…' : admissionStudent ? 'Save Changes' : 'Save Student'}
                                     </Button>
                                 </DialogFooter>
                             </form> : <section className="w-full space-y-4 rounded-xl border border-border bg-card p-6" lang={admissionLang} dir={admissionLang === 'en' ? 'ltr' : 'rtl'}>
                                 <h2 className="text-lg font-semibold">{t('admission.setupRequired')}</h2>
-                                <p className="text-sm text-muted-foreground">{t(currentAcademicSessionId ? 'admission.classSetupRequired' : 'admission.sessionSetupRequired')}</p>
+                                <p className="text-sm text-muted-foreground">{t(
+                                    currentAcademicSessionId
+                                        ? admissionWindowOpen
+                                            ? 'admission.classSetupRequired'
+                                            : 'admission.closed'
+                                        : 'admission.sessionSetupRequired',
+                                )}</p>
                                 <div className="flex flex-wrap gap-3">
                                     <Button asChild variant="outline"><Link href="/admin/academic-sessions">{t('admission.setupSessions')}</Link></Button>
                                     <Button asChild><Link href="/admin/classes">{t('admission.setupClasses')}</Link></Button>
@@ -1761,10 +1724,8 @@ function StudentsDesktop({
                                                                                 academicSessions
                                                                             }
                                                                             currentAcademicSessionId={currentAcademicSessionId}
-                                                                            canOverrideCapacity={canOverrideCapacity}
                                                                             branches={branches}
                                                                             sections={sections}
-                                                                            teachers={teachers}
                                                                             onChange={
                                                                                 handleEditField
                                                                             }

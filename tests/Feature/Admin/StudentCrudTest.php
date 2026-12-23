@@ -6,6 +6,7 @@ use App\Models\Madrasa;
 use App\Models\MadrasaClass;
 use App\Models\Student;
 use App\Models\StudentEnrollment;
+use App\Models\StudentGuardian;
 use App\Models\StudentSection;
 use App\Models\StudentStatusHistory;
 use App\Models\Subject;
@@ -59,7 +60,7 @@ test('admin creates a student with an admission number and status history', func
     expect(StudentStatusHistory::where('student_id', $student->id)->count())->toBe(1);
 });
 
-test('admission form creates an active student enrollment without a portal account', function () {
+test('admission form creates an active student enrollment and portal account', function () {
     $admin = User::factory()->create();
     $tenant = createStudentCrudTenant($admin);
     $class = MadrasaClass::create([
@@ -88,10 +89,12 @@ test('admission form creates an active student enrollment without a portal accou
             'admission_date' => '2026-12-07',
             'date_of_birth' => '2015-03-15',
             'phone' => '03001234567',
+            'email' => 'admission-form-student@example.test',
+            'guardian_phone' => '03001234567',
             'emergency_contact' => '03007654321',
             'address' => '12 School Road',
             'parent_declaration_accepted' => '1',
-            'create_student_account' => '0',
+            'create_student_account' => '1',
         ])
         ->assertSessionHasNoErrors()
         ->assertRedirect(route('admin.students.index'));
@@ -102,7 +105,13 @@ test('admission form creates an active student enrollment without a portal accou
     expect($student->status)->toBe('active')
         ->and($student->tenant_id)->toBe($tenant->id)
         ->and($student->admission_number)->toStartWith("ADM-{$tenant->id}-2026-")
-        ->and($student->user_id)->toBeNull();
+        ->and($student->user_id)->not->toBeNull()
+        ->and($student->user->email)->toBe('admission-form-student@example.test');
+    expect($tenant->users()->whereKey($student->user_id)->firstOrFail()->pivot->role)
+        ->toBe(Tenant::ROLE_STUDENT);
+    expect(StudentGuardian::query()->where('student_id', $student->id)->count())->toBe(1)
+        ->and(StudentGuardian::query()->where('student_id', $student->id)->value('phone'))
+        ->toBe('03001234567');
     expect($student->academic_session_id)->toBe($academicSession->id)
         ->and($student->roll_number)->toStartWith('R-2026-27-');
 
@@ -134,6 +143,55 @@ test('admission requires a current academic session and guides administrators to
             'phone' => '03001234567', 'emergency_contact' => '03007654321', 'address' => 'School Road',
             'parent_declaration_accepted' => '1',
         ])->assertSessionHasErrors(['academic_session_id']);
+});
+
+test('admission rejects invalid and duplicate student login emails', function () {
+    $admin = User::factory()->create();
+    $tenant = createStudentCrudTenant($admin);
+    $session = AcademicSession::create([
+        'name' => '2026-27',
+        'code' => '2026-27',
+        'is_active' => true,
+        'is_current' => true,
+    ]);
+    $class = MadrasaClass::create([
+        'name' => 'Email Admission Class',
+        'type' => 'general',
+        'session' => '2026-27',
+        'academic_session_id' => $session->id,
+        'is_active' => true,
+    ]);
+    $base = [
+        'name' => 'Email Admission Student',
+        'father_name' => 'Guardian',
+        'class_id' => $class->id,
+        'academic_session_id' => $session->id,
+        'gender' => 'male',
+        'status' => 'active',
+        'admission_mode' => '1',
+        'admission_date' => '2026-12-07',
+        'date_of_birth' => '2015-03-15',
+        'address' => 'School Road',
+        'create_student_account' => '1',
+    ];
+
+    $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('admin.students.store'), [
+            ...$base,
+            'email' => 'not-an-email',
+        ])
+        ->assertSessionHasErrors('email');
+
+    User::factory()->create(['email' => 'existing@example.test']);
+    $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('admin.students.store'), [
+            ...$base,
+            'email' => 'existing@example.test',
+        ])
+        ->assertSessionHasErrors('email');
+
+    expect(Student::query()->where('name', 'Email Admission Student')->exists())
+        ->toBeFalse();
 });
 
 test('admission form is ready when the current active session window and class are configured', function () {
@@ -222,6 +280,8 @@ test('admission rejects a class that has reached capacity', function () {
             'admission_date' => '2026-12-07',
             'date_of_birth' => '2015-03-15',
             'phone' => '03001234567',
+            'email' => 'at-capacity@example.test',
+            'create_student_account' => '1',
             'emergency_contact' => '03007654321',
             'address' => 'School Road',
             'parent_declaration_accepted' => '1',
@@ -392,6 +452,7 @@ test('completing a pending student admission assigns their login to the class se
             'gender' => 'other', 'status' => 'pending_admission', 'admission_mode' => '1',
             'admission_date' => '2026-12-07', 'date_of_birth' => '2015-03-15',
             'phone' => '03001234567', 'emergency_contact' => '03007654321', 'address' => 'School Road',
+            'email' => $student->email,
             'parent_declaration_accepted' => '1',
         ])->assertSessionHasNoErrors();
 
@@ -419,6 +480,55 @@ test('completing a pending student admission assigns their login to the class se
             ->where('currentDarja.name', 'Assigned Class')
             ->where('currentDarja.academicYear', '2026-27')
             ->where('subjects.0.name', 'Fiqh'));
+});
+
+test('completing a pending admission creates one student login after approval', function () {
+    $admin = User::factory()->create();
+    $tenant = createStudentCrudTenant($admin);
+    $session = AcademicSession::create([
+        'name' => '2026-27',
+        'code' => '2026-27',
+        'is_active' => true,
+        'is_current' => true,
+    ]);
+    $class = MadrasaClass::create([
+        'name' => 'Pending Admission Class',
+        'type' => 'general',
+        'session' => '2026-27',
+        'is_active' => true,
+    ]);
+    $class->academicSessions()->attach($session->id, ['tenant_id' => $tenant->id]);
+    $student = Student::create([
+        'name' => 'Pending Admission Student',
+        'gender' => 'female',
+        'status' => 'pending_admission',
+    ]);
+
+    $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])
+        ->patch(route('admin.students.update', $student), [
+            'name' => $student->name,
+            'father_name' => 'Guardian',
+            'class_id' => $class->id,
+            'academic_session_id' => $session->id,
+            'gender' => 'female',
+            'status' => 'pending_admission',
+            'admission_mode' => '1',
+            'admission_date' => '2026-12-07',
+            'date_of_birth' => '2015-03-15',
+            'email' => 'pending-admission@example.test',
+            'create_student_account' => '1',
+            'address' => 'School Road',
+        ])
+        ->assertSessionHasNoErrors();
+
+    $student->refresh();
+    expect($student->status)->toBe('active')
+        ->and($student->user_id)->not->toBeNull()
+        ->and($student->user->email)->toBe('pending-admission@example.test');
+    expect($tenant->users()->whereKey($student->user_id)->firstOrFail()->pivot->role)
+        ->toBe(Tenant::ROLE_STUDENT);
+    expect(User::query()->where('email', 'pending-admission@example.test')->count())
+        ->toBe(1);
 });
 
 test('student dashboard preserves a null current darja when there is no active enrollment', function () {

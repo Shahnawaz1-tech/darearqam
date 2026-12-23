@@ -50,10 +50,11 @@ test('admission stores one student with placement guardian photo and document', 
         'admission_mode' => '1', 'class_id' => $class->id, 'section_id' => $section->id,
         'academic_session_id' => $session->id, 'admission_date' => '2026-12-07',
         'date_of_birth' => '2015-03-15', 'phone' => '03007654321',
+        'email' => 'integration-student@example.test',
         'emergency_contact' => '03001234567', 'address' => 'Test address',
         'b_form' => '12345-1234567-1', 'distinguishing_mark' => 'Small scar on left cheek',
         'parent_declaration_accepted' => '1',
-        'create_student_account' => '0', 'photo' => UploadedFile::fake()->image('student.jpg'),
+        'create_student_account' => '1', 'photo' => UploadedFile::fake()->image('student.jpg'),
     ];
     $this->post(route('admin.students.store'), $payload)
         ->assertSessionHasNoErrors()
@@ -65,7 +66,10 @@ test('admission stores one student with placement guardian photo and document', 
         ->and($student->class_id)->toBe($class->id)
         ->and($student->section_id)->toBe($section->id)
         ->and($student->academic_session_id)->toBe($session->id)
-        ->and($student->distinguishing_mark)->toBe('Small scar on left cheek');
+        ->and($student->distinguishing_mark)->toBe('Small scar on left cheek')
+        ->and($student->user->email)->toBe('integration-student@example.test');
+    expect($tenant->users()->whereKey($student->user_id)->firstOrFail()->pivot->role)
+        ->toBe(Tenant::ROLE_STUDENT);
     Storage::disk('private')->assertExists($student->photo);
     expect(StudentGuardian::where('student_id', $student->id)->sole()->name)->toBe('Test Guardian');
     $enrollment = StudentEnrollment::where('student_id', $student->id)->sole();
@@ -82,10 +86,12 @@ test('admission stores one student with placement guardian photo and document', 
 
     unset($payload['photo']);
     unset($payload['admission_date']);
+    $payload['email'] = 'missing-date@example.test';
     $this->post(route('admin.students.store'), $payload)
         ->assertSessionHasErrors(['admission_date']);
 
     $payload['admission_date'] = '2026-12-07';
+    $payload['email'] = 'duplicate-bform@example.test';
     $this->post(route('admin.students.store'), $payload)->assertSessionHasErrors(['b_form']);
 
     $payload['name'] = 'Integration Student Updated';

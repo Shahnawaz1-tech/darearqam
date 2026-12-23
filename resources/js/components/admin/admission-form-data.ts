@@ -98,6 +98,7 @@ export interface FormErrors {
 
 export type StudentSelectField =
     | 'gender'
+    | 'guardian_relationship'
     | 'class_id'
     | 'section_id'
     | 'branch_id'
