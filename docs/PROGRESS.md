@@ -328,9 +328,41 @@ Limits:
 - The sign-in, sign-up and "madrasa closed" pages are shared by all madrasas and show the name "Madrasa Dar-e-Arqam, Gurguri". See decision K.
 - Still English only: the website editor and the Users screen, besides the list at the end of Phase 2.
 
-### Phase 4: finance
+### Phase 4: finance (planned 23 December 2026, waiting for the owner's approval)
 
-First add the missing uniqueness rules after a duplicate check. Then fee structure, bulk monthly challans that cannot repeat, concessions, expenses, salaries and donations with separate funds. No Shariah rule is coded until a mufti answers section 7.
+Faults in today's fee module, proven with a temporary test on 23 December 2026:
+
+| Fault | Result of the test |
+|---|---|
+| The same student can be charged twice for one month | Two bills made |
+| Pressing "Save" twice records a payment twice | Two payments made |
+| A payment dated next year is accepted, and any text is accepted as a month | Accepted |
+| "Overdue" on the dashboard and in reports leaves out part-paid bills | 2 counted out of 3 |
+| An accountant takes payments but cannot print the bill or receipt | Refused (403) |
+| Deleting an office account erases who recorded a payment | Name lost |
+| Permanently deleting a student deletes the payments too. Only "Remove demo data" does this today | 0 payments left |
+| Correcting a bill, giving a discount and reversing a payment have no screen | Server only |
+| The fee screens and prints are mostly English | Seen in the code |
+| The student's "monthly fee" field is used by nothing, and the shorter admission form no longer asks for it | Seen in the code |
+
+What will be built, in this order:
+
+1. **Safe base.** The faults above. A money record can no longer be deleted with a student or an account; it keeps the name of the person who made it. A wrong record is cancelled with a reason, never erased.
+2. **Fee structure.** Fees by class (and branch): monthly, yearly or once, with a start date. A concession per student: full, percent or a fixed amount, with a reason and end date.
+3. **Monthly challans.** Make them for a class, a branch or everyone, with a preview first. A second run skips students who already have one; the database itself refuses a duplicate. Unpaid older months appear as arrears. Print one or many, English and Urdu.
+4. **Payments.** Collect, print a numbered receipt, reverse with a reason. Defaulters list. Parents and students see the same figures.
+5. **Expenses.** Category, payee, voucher number, bill photo in private storage, paid from which fund.
+6. **Salaries.** Monthly pay per person, salary sheet per month (once only), additions and deductions typed by hand, pay slip. Teachers see only their own slips.
+7. **Donations and funds.** Zakat, wajib sadaqat, nafl sadaqat and atiyat, each in its own fund with its own balance and receipts. No screen moves money between funds.
+8. **Cash book and month report.** Money in and out by day, by cash or bank, and by fund.
+
+Rules for all of it:
+
+- Whole rupees. English calendar months; the due day can be set (10th to begin with).
+- No late fee is added. That is question 9 for the mufti.
+- Every query is limited to the madrasa and branch, with tests against another madrasa, another branch and each wrong role.
+- Existing double bills are listed for the office. Nothing is merged or changed on its own.
+- This is not a full accounting system: no ledger, balance sheet or audit report.
 
 ### Phase 5: Darul Iqama, library
 
@@ -378,6 +410,9 @@ The database stays shared. A separate database per madrasa (CLAUDE.md section 5)
 | L | What happens when a trial or plan ends? | **7 days of warnings, then read-only.** Decided 23 December 2026 | Done |
 | M | How does a new madrasa join? | **Public form, the platform owner approves.** Decided 23 December 2026 | Done |
 | O | Must every admitted student have an email address? | **No, it is optional.** With an email the student gets a login; it can be added later by editing the student. Decided 23 December 2026 | Done |
+| P | Who may give a concession, cancel a bill or reverse a payment? | The owner and admins. The accountant records and collects | Phase 4, step 1 |
+| Q | What happens to zakat until the mufti answers? | It is received into its own fund; spending from it stays locked | Phase 4, step 7 |
+| R | Are salaries cut for absence automatically? | No. The office types additions and deductions | Phase 4, step 6 |
 | N | Where is each madrasa's website? | **`/m/name` on one domain;** subdomains may come later. Decided 23 December 2026 | Done |
 
 ## 7. Shariah questions to confirm with a mufti
@@ -392,6 +427,8 @@ These are questions only. Nothing here is decided.
 6. May a donation given for one purpose be moved to another?
 7. How are qurbani hide proceeds to be handled?
 8. May an eligible student's fee be settled from zakat, and by what procedure?
+9. May the madrasa charge extra when a fee is paid late?
+10. May one fund lend to another for a time, for example atiyat to salaries when fees are late?
 
 ## 8. Log
 
@@ -406,3 +443,4 @@ These are questions only. Nothing here is decided.
 | 23 December 2026 | Phase 3 done: approval, plans, trial, limits, platform area, own website per madrasa, online admission |
 | 23 December 2026 | Local database found rebuilt with the Phase 3 migrations; pages checked on MySQL. The shorter admission form (`455ba73`) makes a student email compulsory. Tests: 630, 628 passed, 2 skipped |
 | 23 December 2026 | Student email made optional on the admission form. The window with the login link now also appears on phones. Tests: 631, 629 passed, 2 skipped |
+| 23 December 2026 | Phase 4 planned: ten faults found in the fee module, eight steps proposed. Nothing built yet |
