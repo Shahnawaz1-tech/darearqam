@@ -42,8 +42,12 @@ export default function Hero({
             style: 'bg-gold text-forest-deep hover:brightness-105',
         },
         {
-            label: current?.button2_label || t('madrasa.admissionCta'),
-            url: current?.button2_url || '/madrasa/page/admissions',
+            label:
+                current?.button2_label ||
+                t(site.apply ? 'apply.title' : 'madrasa.admissionCta'),
+            url:
+                current?.button2_url ||
+                (site.apply ? '/madrasa/apply' : '/madrasa/page/admissions'),
             style: 'border border-white/60 text-white hover:bg-white hover:text-forest-deep',
         },
     ];

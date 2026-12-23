@@ -34,6 +34,8 @@ export interface Site {
     base: string;
     /** Seen by its owner before it is open to visitors. */
     preview: boolean;
+    /** Families can apply for admission online. */
+    apply: boolean;
     name: string;
     names: { ur?: string; en?: string; ar?: string };
     tagline: string;

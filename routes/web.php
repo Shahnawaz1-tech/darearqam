@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AcademicSessionController;
+use App\Http\Controllers\Admin\AdmissionApplicationController;
 use App\Http\Controllers\Admin\AdmissionSettingsController;
 use App\Http\Controllers\Admin\AttendanceAlertSettingsController;
 use App\Http\Controllers\Admin\AttendanceController;
@@ -55,6 +56,7 @@ use App\Http\Controllers\Platform\MadrasaController as PlatformMadrasaController
 use App\Http\Controllers\Platform\OverviewController;
 use App\Http\Controllers\Platform\PlanController;
 use App\Http\Controllers\Platform\SiteSettingsController;
+use App\Http\Controllers\Public\AdmissionApplyController;
 use App\Http\Controllers\Public\CrawlerController;
 use App\Http\Controllers\Public\DemoRequestController as PublicDemoRequestController;
 use App\Http\Controllers\Public\HomeController;
@@ -92,6 +94,11 @@ Route::get('madrasa/search', [MadrasaSiteController::class, 'search'])->middlewa
 Route::get('madrasa/page/{page}', [MadrasaSiteController::class, 'page'])->name('madrasa.page');
 Route::get('madrasa/library/{entry}/file/{mode}', [MadrasaSiteController::class, 'file'])
     ->whereNumber('entry')->whereIn('mode', ['read', 'download'])->middleware('throttle:30,1')->name('madrasa.file');
+Route::get('madrasa/apply', [AdmissionApplyController::class, 'create'])->name('madrasa.apply');
+Route::post('madrasa/apply', [AdmissionApplyController::class, 'store'])->middleware('throttle:admission-apply')->name('madrasa.apply.store');
+Route::get('madrasa/apply/status', [AdmissionApplyController::class, 'status'])->name('madrasa.apply.status');
+Route::post('madrasa/apply/status', [AdmissionApplyController::class, 'find'])->middleware('throttle:admission-status')->name('madrasa.apply.find');
+Route::delete('madrasa/apply/status', [AdmissionApplyController::class, 'forget'])->name('madrasa.apply.forget');
 Route::get('madrasa/{section}', [MadrasaSiteController::class, 'section'])->name('madrasa.section');
 Route::get('madrasa/{section}/{entry}', [MadrasaSiteController::class, 'show'])->name('madrasa.show');
 Route::post('demo-request', PublicDemoRequestController::class)
@@ -109,6 +116,11 @@ Route::prefix('m/{site}')->where(['site' => '[a-z0-9-]+'])->middleware(OpenMadra
     Route::post('results/wifaq', [ResultController::class, 'wifaq'])->middleware(['throttle:10,1', 'throttle:result-roll'])->name('results.wifaq');
     Route::get('library/{entry}/file/{mode}', [MadrasaSiteController::class, 'file'])
         ->whereNumber('entry')->whereIn('mode', ['read', 'download'])->middleware('throttle:30,1')->name('file');
+    Route::get('apply', [AdmissionApplyController::class, 'create'])->name('apply');
+    Route::post('apply', [AdmissionApplyController::class, 'store'])->middleware('throttle:admission-apply')->name('apply.store');
+    Route::get('apply/status', [AdmissionApplyController::class, 'status'])->name('apply.status');
+    Route::post('apply/status', [AdmissionApplyController::class, 'find'])->middleware('throttle:admission-status')->name('apply.find');
+    Route::delete('apply/status', [AdmissionApplyController::class, 'forget'])->name('apply.forget');
     Route::get('{section}', [MadrasaSiteController::class, 'section'])->name('section');
     Route::get('{section}/{entry}', [MadrasaSiteController::class, 'show'])->name('show');
 });
@@ -344,6 +356,19 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
             Route::post('entries/{type}', [HomepageController::class, 'store'])->name('entries.store');
             Route::post('entries/{type}/{id}', [HomepageController::class, 'update'])->whereNumber('id')->name('entries.update');
             Route::delete('entries/{type}/{id}', [HomepageController::class, 'destroy'])->whereNumber('id')->name('entries.destroy');
+        });
+
+        // Applications sent from the website
+        Route::prefix('admin/admission-applications')->name('admin.admission-applications.')->group(function (): void {
+            Route::get('/', [AdmissionApplicationController::class, 'index'])->name('index');
+            Route::put('online', [AdmissionApplicationController::class, 'toggle'])->middleware(RequireTenantRole::class.':owner,admin')->name('online');
+            Route::get('{application}', [AdmissionApplicationController::class, 'show'])->whereNumber('application')->name('show');
+            Route::patch('{application}', [AdmissionApplicationController::class, 'update'])->whereNumber('application')->name('update');
+            Route::patch('{application}/status', [AdmissionApplicationController::class, 'status'])->whereNumber('application')->name('status');
+            Route::post('{application}/accept', [AdmissionApplicationController::class, 'accept'])->whereNumber('application')->name('accept');
+            Route::get('{application}/print', [AdmissionApplicationController::class, 'print'])->whereNumber('application')->name('print');
+            Route::get('{application}/documents/{document}', [AdmissionApplicationController::class, 'document'])
+                ->whereNumber(['application', 'document'])->name('document');
         });
 
         // Notices

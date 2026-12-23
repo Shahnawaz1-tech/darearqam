@@ -1,29 +1,30 @@
 import {
-    BarChart3,
     Award,
+    BarChart3,
     Bell,
     BookMarked,
     BookOpen,
     Building2,
     CalendarCheck,
-    CalendarOff,
     CalendarDays,
+    CalendarOff,
     ClipboardCheck,
     CloudDownload,
     FileText,
     FlaskConical,
-    Layers,
-    ReceiptText,
-    ScanLine,
-    School,
     Globe,
     GraduationCap,
     IdCard,
+    Inbox,
+    Layers,
     LayoutDashboard,
     MessageCircle,
     MessageSquareText,
     NotebookPen,
     Palette,
+    ReceiptText,
+    ScanLine,
+    School,
     ShieldCheck,
     UserRound,
     Users,
@@ -34,6 +35,7 @@ import type { TranslationKey } from '@/lib/i18n';
 import type { Permission } from '@/types';
 import { dashboard as adminDashboard } from '@/routes/admin';
 import { create as adminAdmission } from '@/routes/admin/admission';
+import { index as adminAdmissionApplications } from '@/routes/admin/admission-applications';
 import { index as adminAcademicSessions } from '@/routes/admin/academic-sessions';
 import { idCards as adminIdCards } from '@/routes/admin/attendance';
 import { index as adminAttendance } from '@/routes/admin/attendance';
@@ -131,6 +133,13 @@ const GROUPS: NavGroup[] = [
         label: 'nav.group.studentLifecycle',
         icon: GraduationCap,
         items: [
+            {
+                key: 'admission-applications',
+                label: 'nav.admissionApplications',
+                href: adminAdmissionApplications.url(),
+                icon: Inbox,
+                requires: ['admission.manage'],
+            },
             {
                 key: 'admission',
                 label: 'nav.admission',

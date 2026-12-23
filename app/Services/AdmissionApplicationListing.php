@@ -3,8 +3,9 @@
 namespace App\Services;
 
 use App\Models\AdmissionApplication;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use App\Support\Admissions\ApplicationRules;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Validator;
 
 class AdmissionApplicationListing
@@ -63,6 +64,8 @@ class AdmissionApplicationListing
             'status' => ['nullable', 'string', 'in:draft,pending,under_review,correction_requested,approved,rejected'],
             'academic_session_id' => ['nullable', 'integer', 'min:1'],
             'class_id' => ['nullable', 'integer', 'min:1'],
+            'department_id' => ['nullable', 'integer', 'min:1'],
+            'branch_id' => ['nullable', 'integer', 'min:1'],
             'date_from' => ['nullable', 'date_format:Y-m-d'],
             'date_to' => ['nullable', 'date_format:Y-m-d', ...(! empty($filters['date_from']) ? ['after_or_equal:date_from'] : [])],
             'page' => ['nullable', 'integer', 'min:1'],
@@ -76,10 +79,14 @@ class AdmissionApplicationListing
                     ->orWhere('student_name_ur', 'like', "%{$search}%")
                     ->orWhere('father_name', 'like', "%{$search}%")
                     ->orWhere('admission_number', 'like', "%{$search}%");
+                $phone = ApplicationRules::normalMobile($search);
+                if ($phone !== null && mb_strlen($phone) >= 7) {
+                    $query->orWhere('father_mobile', 'like', "%{$phone}%");
+                }
             });
         }
 
-        foreach (['status', 'academic_session_id', 'class_id'] as $field) {
+        foreach (['status', 'academic_session_id', 'class_id', 'department_id', 'branch_id'] as $field) {
             if (isset($filters[$field]) && $filters[$field] !== '') {
                 $query->where($field, $filters[$field]);
             }

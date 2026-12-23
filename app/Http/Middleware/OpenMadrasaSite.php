@@ -14,7 +14,7 @@ class OpenMadrasaSite
     public function handle(Request $request, Closure $next): Response
     {
         $route = $request->route();
-        $madrasa = Tenant::query()->where('slug', (string) $route->parameter('site'))->first();
+        $madrasa = Tenant::query()->where('slug', $request->route('site'))->first();
 
         abort_if($madrasa === null, 404);
         abort_unless(PublicTenant::isOpen($madrasa) || PublicTenant::canPreview($request, $madrasa), 404);

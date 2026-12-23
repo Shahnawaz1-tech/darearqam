@@ -39,6 +39,7 @@ class MadrasaSite
         return [
             'configured' => $tenant !== null,
             'base' => PublicTenant::base(),
+            'apply' => $tenant !== null && app(OnlineAdmissions::class)->isOpen($tenant),
             // Its owner is looking before visitors can.
             'preview' => $tenant !== null && ! PublicTenant::isOpen($tenant),
             'name' => $p($s['identity']['name']) ?: ($tenant->name ?? (string) config('app.name')),

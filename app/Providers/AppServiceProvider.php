@@ -71,6 +71,12 @@ class AppServiceProvider extends ServiceProvider
                 ->wherePivotIn('role', [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])
                 ->exists();
         });
+        // Many families share one mobile-network address, so the number itself is limited too.
+        RateLimiter::for('admission-apply', fn (Request $request): Limit => Limit::perHour(30)->by('apply|'.$request->ip()));
+        RateLimiter::for('admission-status', fn (Request $request): array => [
+            Limit::perMinute(10)->by('status|'.$request->ip()),
+            Limit::perHour(10)->by('status|'.hash('sha256', mb_strtoupper(trim((string) $request->input('number', ''))).'|'.$request->route('site'))),
+        ]);
         RateLimiter::for('result-roll', function (Request $request): array {
             $roll = mb_strtolower(trim((string) $request->input('roll', '')));
             // Two madrasas can use the same roll number.

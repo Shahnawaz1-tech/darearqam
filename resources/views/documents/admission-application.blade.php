@@ -10,9 +10,9 @@
     };
     $sections = [
         ['student', 'Student information', ['student_name' => 'Student name', 'father_name' => 'Father’s name', 'date_of_birth' => 'Date of birth', 'gender' => 'Gender']],
-        ['guardian', 'Guardian information', ['guardian_name' => 'Guardian name', 'guardian_relationship' => 'Relationship', 'guardian_whatsapp' => 'Guardian contact', 'emergency_contact' => 'Emergency contact']],
+        ['guardian', 'Guardian information', ['father_mobile' => 'Contact number', 'guardian_name' => 'Guardian name', 'guardian_relationship' => 'Relationship', 'guardian_whatsapp' => 'Guardian contact', 'emergency_contact' => 'Emergency contact']],
         ['address', 'Address', ['permanent_address' => 'Permanent address', 'current_address' => 'Current address']],
-        ['academic', 'Academic information', ['academic_session' => 'Academic session', 'class_name' => 'Class', 'section_name' => 'Section', 'previous_school' => 'Previous school', 'previous_class' => 'Previous class']],
+        ['academic', 'Academic information', ['academic_session' => 'Academic session', 'department' => 'Department', 'class_name' => 'Class', 'section_name' => 'Section', 'previous_school' => 'Previous school', 'previous_class' => 'Previous class']],
     ];
 @endphp
 <!doctype html>
