@@ -1,7 +1,9 @@
 import {
+    ArrowLeftRight,
     Award,
     Banknote,
     BarChart3,
+    BedDouble,
     Bell,
     BookMarked,
     BookOpen,
@@ -22,6 +24,7 @@ import {
     Inbox,
     Layers,
     LayoutDashboard,
+    Library,
     ListX,
     MessageCircle,
     MessageSquareText,
@@ -55,6 +58,10 @@ import {
 import { index as adminDefaulters } from '@/routes/admin/fees/defaulters';
 import { index as adminSalaries } from '@/routes/admin/salaries';
 import { index as mySalary } from '@/routes/my/salary';
+import { index as hostelIndex } from '@/routes/hostel';
+import { index as libraryIndex } from '@/routes/library';
+import { index as libraryLoans } from '@/routes/library/loans';
+import { hostel as myHostel, library as myLibrary } from '@/routes/my';
 import { index as adminHifz } from '@/routes/admin/hifz';
 import { index as adminNotices } from '@/routes/admin/notices';
 import { edit as adminSettings } from '@/routes/admin/settings';
@@ -564,6 +571,55 @@ const GROUPS: NavGroup[] = [
                 href: adminStaff.url(),
                 icon: Users,
                 requires: ['staff.view'],
+            },
+        ],
+    },
+    {
+        key: 'hostel',
+        label: 'nav.group.hostel',
+        icon: BedDouble,
+        items: [
+            {
+                key: 'hostel',
+                label: 'hostel.title',
+                href: hostelIndex.url(),
+                icon: BedDouble,
+                requires: ['hostel.work'],
+            },
+            {
+                key: 'my-hostel',
+                label: 'hostel.myTitle',
+                href: myHostel.url(),
+                icon: BedDouble,
+                requires: ['hostel.own'],
+            },
+        ],
+    },
+    {
+        key: 'library',
+        label: 'nav.group.library',
+        icon: Library,
+        items: [
+            {
+                key: 'library',
+                label: 'library.books',
+                href: libraryIndex.url(),
+                icon: Library,
+                requires: ['library.work'],
+            },
+            {
+                key: 'library-loans',
+                label: 'library.loans',
+                href: libraryLoans.url(),
+                icon: ArrowLeftRight,
+                requires: ['library.work'],
+            },
+            {
+                key: 'my-library',
+                label: 'library.myTitle',
+                href: myLibrary.url(),
+                icon: BookOpen,
+                requires: ['library.own'],
             },
         ],
     },

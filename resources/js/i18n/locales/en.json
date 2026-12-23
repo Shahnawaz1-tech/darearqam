@@ -2019,5 +2019,10 @@
     "library.myTitle": "My books",
     "library.myDescription": "Books you have from the library, and what you have returned.",
     "library.myEmpty": "You have not borrowed any book.",
-    "library.lost": "Lost"
+    "library.lost": "Lost",
+    "nav.group.hostel": "Darul Iqama",
+    "nav.group.library": "Library",
+    "hostel.myTitle": "Hostel room",
+    "hostel.myDescription": "Where you or your child live in the madrasa hostel.",
+    "hostel.myEmpty": "Nobody is living in a hostel."
 }

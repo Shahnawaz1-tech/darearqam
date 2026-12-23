@@ -2019,5 +2019,10 @@
     "library.myTitle": "میری کتابیں",
     "library.myDescription": "کتب خانے سے لی ہوئی اور واپس کی ہوئی کتابیں۔",
     "library.myEmpty": "آپ نے کوئی کتاب نہیں لی۔",
-    "library.lost": "گم"
+    "library.lost": "گم",
+    "nav.group.hostel": "دارالاقامہ",
+    "nav.group.library": "کتب خانہ",
+    "hostel.myTitle": "ہاسٹل کا کمرہ",
+    "hostel.myDescription": "مدرسے کے ہاسٹل میں آپ کا یا آپ کے بچے کا کمرہ۔",
+    "hostel.myEmpty": "کوئی ہاسٹل میں مقیم نہیں۔"
 }

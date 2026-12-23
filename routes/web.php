@@ -60,6 +60,8 @@ use App\Http\Controllers\LibraryController;
 use App\Http\Controllers\LibraryLoanController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\MadrasaClosedController;
+use App\Http\Controllers\MyHostelController;
+use App\Http\Controllers\MyLibraryController;
 use App\Http\Controllers\MySalaryController;
 use App\Http\Controllers\OfflineAccessController;
 use App\Http\Controllers\ParentMessageController;
@@ -427,6 +429,12 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::post('library/librarians', [LibraryController::class, 'storeLibrarian'])->name('library.librarians.store');
         Route::delete('library/librarians/{librarian}', [LibraryController::class, 'destroyLibrarian'])->whereNumber('librarian')->name('library.librarians.destroy');
     });
+
+    // A person's own room and books.
+    Route::get('my/hostel', [MyHostelController::class, 'index'])
+        ->middleware(RequireTenantRole::class.':student,parent')->name('my.hostel');
+    Route::get('my/library', [MyLibraryController::class, 'index'])
+        ->middleware(RequireTenantRole::class.':owner,admin,branch_admin,accountant,staff,member,computer_operator,student')->name('my.library');
 
     // Whoever is paid here reads their own slips.
     Route::middleware(RequireTenantRole::class.':owner,admin,branch_admin,accountant,staff,member,computer_operator')->group(function (): void {

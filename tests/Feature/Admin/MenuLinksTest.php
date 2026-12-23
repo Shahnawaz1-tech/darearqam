@@ -1,8 +1,16 @@
 <?php
 
 use App\Models\Branch;
+use App\Models\Hostel;
+use App\Models\HostelResidency;
+use App\Models\HostelRoom;
+use App\Models\LibraryBook;
+use App\Models\LibraryCopy;
+use App\Models\LibraryLibrarian;
+use App\Models\LibraryLoan;
 use App\Models\SalaryPerson;
 use App\Models\Student;
+use App\Models\StudentGuardian;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\NavigationPermissions;
@@ -42,6 +50,10 @@ const MENU = [
     'users.manage' => ['/admin/users'],
     'registrations.review' => ['/admin/user-approvals'],
     'offline.prepare' => ['/offline/setup'],
+    'hostel.work' => ['/hostel'],
+    'hostel.own' => ['/my/hostel'],
+    'library.work' => ['/library', '/library/loans'],
+    'library.own' => ['/my/library'],
 ];
 
 /** @return array{0: User, 1: Tenant} */
@@ -66,7 +78,35 @@ function menuUser(string $role): array
         (new SalaryPerson(['name' => 'Paid here', 'monthly_amount' => 100]))->forceFill(['tenant_id' => $madrasa->id, 'user_id' => $user->id])->save();
     }
 
+    giveSomethingToShow($user, $madrasa, $role);
+
     return [$user->fresh(), $madrasa];
+}
+
+/** A hostel stay and a lent book, so the pages that show only then are checked too. */
+function giveSomethingToShow(User $user, Tenant $madrasa, string $role): void
+{
+    app(TenantContext::class)->initialize($user->tenants()->get(), $madrasa);
+    $staffSide = ! in_array($role, [Tenant::ROLE_STUDENT, Tenant::ROLE_PARENT], true);
+    $student = $role === Tenant::ROLE_STUDENT
+        ? Student::query()->where('user_id', $user->id)->firstOrFail()
+        : Student::create(['name' => 'Resident', 'status' => 'active']);
+    if ($role === Tenant::ROLE_PARENT) {
+        StudentGuardian::create(['student_id' => $student->id, 'user_id' => $user->id, 'name' => 'Father', 'relationship' => 'father']);
+    }
+    $hostel = Hostel::create(['name' => 'Boys', 'gender' => 'male', 'warden_id' => $staffSide ? $user->id : null]);
+    $room = HostelRoom::create(['hostel_id' => $hostel->id, 'name' => '1', 'beds' => 2]);
+    HostelResidency::create(['hostel_id' => $hostel->id, 'room_id' => $room->id, 'student_id' => $student->id, 'joined_on' => '2026-01-01', 'current_key' => $student->id]);
+
+    $book = LibraryBook::create(['title' => 'Nahw Meer']);
+    $copy = LibraryCopy::create(['book_id' => $book->id, 'number' => 'K-1', 'status' => 'available']);
+    LibraryLoan::create([
+        'copy_id' => $copy->id, 'open_key' => $copy->id, 'borrower_name' => $user->name, 'borrowed_on' => '2026-01-01', 'due_on' => '2026-01-15',
+        'user_id' => $staffSide ? $user->id : null, 'student_id' => $staffSide ? null : $student->id,
+    ]);
+    if ($staffSide) {
+        LibraryLibrarian::create(['user_id' => $user->id]);
+    }
 }
 
 test('every menu link opens for the roles that see it', function (string $role) {

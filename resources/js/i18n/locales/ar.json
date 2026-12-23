@@ -2181,5 +2181,10 @@
     "library.myTitle": "كتبي",
     "library.myDescription": "الكتب التي استعرتها وما أعدته.",
     "library.myEmpty": "لم تستعر أي كتاب.",
-    "library.lost": "مفقود"
+    "library.lost": "مفقود",
+    "nav.group.hostel": "السكن الداخلي",
+    "nav.group.library": "المكتبة",
+    "hostel.myTitle": "غرفة السكن",
+    "hostel.myDescription": "مكان إقامتك أو إقامة ولدك في سكن المدرسة.",
+    "hostel.myEmpty": "لا أحد يسكن في السكن."
 }
