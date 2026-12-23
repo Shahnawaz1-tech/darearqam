@@ -5,9 +5,9 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Attendance;
 use App\Models\Exam;
-use App\Models\Fee;
 use App\Models\StaffAttendance;
 use App\Models\Student;
+use App\Models\StudentFeeInvoice;
 use App\Models\StudentFeePayment;
 use App\Support\NavigationPermissions;
 use App\Support\StudentAccess;
@@ -45,13 +45,13 @@ class ReportsController extends Controller
 
         // Fee summary this month
         $thisMonth = $today->format('Y-m');
-        $feeSummary = $canViewFees ? Fee::where('month', $thisMonth)
+        $feeSummary = $canViewFees ? StudentFeeInvoice::live()->where('billing_month', $thisMonth)
             ->whereHas('student', fn ($q) => $scopeStudents($q))
-            ->selectRaw('COALESCE(SUM(amount),0) as total, COALESCE(SUM(paid_amount),0) as collected')
+            ->selectRaw('COALESCE(SUM(total),0) as total, COALESCE(SUM(paid_amount),0) as collected')
             ->first() : null;
 
         // Overdue fees
-        $overdueCount = $canViewFees ? Fee::overdue()
+        $overdueCount = $canViewFees ? StudentFeeInvoice::overdue()
             ->whereHas('student', fn ($q) => $scopeStudents($q))->count() : 0;
 
         // Students summary

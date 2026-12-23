@@ -3,10 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Fee;
 use App\Models\MadrasaClass;
 use App\Models\Notice;
 use App\Models\Student;
+use App\Models\StudentFeeInvoice;
 use App\Models\Tenant;
 use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
@@ -214,25 +214,26 @@ class GlobalSearchController extends Controller
 
         // 4. Fees Search
         if ($category === 'all' || $category === 'fees') {
-            $results['fees'] = Fee::query()
+            $results['fees'] = StudentFeeInvoice::live()
                 ->with('student:id,name,roll_number')
                 // Branch admins / accountants only see fees of students they may view.
                 ->whereHas('student', fn ($sq) => app(StudentAccess::class)->scope($sq, $request->user()))
                 ->where(function ($query) use ($q) {
-                    $query->where('month', 'like', "%{$q}%")
+                    $query->where('billing_month', 'like', "%{$q}%")
+                        ->orWhere('invoice_number', 'like', "%{$q}%")
                         ->orWhere('status', 'like', "%{$q}%")
                         ->orWhereHas('student', fn ($sq) => $sq->where('name', 'like', "%{$q}%"));
                 })
                 ->latest()
                 ->limit(5)
                 ->get()
-                ->map(fn ($f) => [
+                ->map(fn (StudentFeeInvoice $f): array => [
                     'id'       => "fee-{$f->id}",
                     'title'    => ($f->student?->name ?? 'Student').' Fee',
-                    'subtitle' => 'Month: '.$f->month.' • Rs. '.number_format($f->amount).' (Paid: '.number_format($f->paid_amount).')',
+                    'subtitle' => $f->invoice_number.' • '.$f->title.' • Rs. '.number_format($f->total).' (Paid: '.number_format($f->paid_amount).')',
                     'category' => 'fees',
-                    'url'      => '/admin/fees',
-                    'badge'    => ucfirst($f->status ?? 'pending'),
+                    'url'      => route('admin.fees.show', $f, false),
+                    'badge'    => ucfirst($f->status),
                     'icon'     => 'Wallet',
                 ])
                 ->all();

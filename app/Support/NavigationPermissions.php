@@ -3,7 +3,9 @@
 namespace App\Support;
 
 use App\Models\AcademicSession;
+use App\Models\HostelResidency;
 use App\Models\MadrasaClass;
+use App\Models\SalaryPerson;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Tenancy\TenantContext;
@@ -39,6 +41,9 @@ class NavigationPermissions
         }
 
         $isAdminRole = in_array($role, self::ADMIN_ROLES, true);
+        // Works here: anyone but students and parents.
+        $isStaffSide = ! in_array($role, [Tenant::ROLE_STUDENT, Tenant::ROLE_PARENT], true);
+        $own = app(OwnStudents::class);
 
         return [
             ...$platform,
@@ -55,6 +60,15 @@ class NavigationPermissions
             'attendance.view' => $isAdminRole,
             'attendance.scan' => $isAdminRole || in_array($role, [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER], true),
             'fees.view' => in_array($role, self::FINANCE_ROLES, true),
+            'money.record' => in_array($role, self::FINANCE_ROLES, true) && app(FinanceAccess::class)->canRecord($user),
+            'salary.own' => $isStaffSide && SalaryPerson::query()->where('user_id', $user->id)->exists(),
+            // A warden or librarian is named, not a role of its own.
+            'hostel.work' => $isStaffSide && app(HostelAccess::class)->canOpenAny($user),
+            'library.work' => $isStaffSide && app(LibraryAccess::class)->canWork($user),
+            // Own pages show only when there is something on them.
+            'hostel.own' => ! $isStaffSide
+                && HostelResidency::query()->current()->whereIn('student_id', $own->of($user)->select('id'))->exists(),
+            'library.own' => $role !== Tenant::ROLE_PARENT && $own->loans($user)->exists(),
             'notices.manage' => $isAdminRole,
             'homepage.manage' => in_array($role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN], true),
             'branches.manage' => in_array($role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN], true),

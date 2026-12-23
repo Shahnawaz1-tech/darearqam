@@ -1,7 +1,7 @@
 <?php
 
-use App\Models\Fee;
 use App\Models\Student;
+use App\Models\StudentFeeInvoice;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Tenancy\TenantContext;
@@ -28,13 +28,12 @@ beforeEach(function () {
         'status' => 'active',
     ]);
 
-    $this->fee = Fee::create([
-        'tenant_id' => $this->tenant1->id,
+    $this->fee = StudentFeeInvoice::create([
         'student_id' => $this->student->id,
+        'invoice_number' => 'CH-000001',
         'title' => 'Monthly Fee',
-        'amount' => 5000,
-        'paid_amount' => 0,
-        'status' => 'pending',
+        'subtotal' => 5000,
+        'total' => 5000,
         'due_date' => now()->addDays(30),
     ]);
 
@@ -42,26 +41,33 @@ beforeEach(function () {
 });
 
 test('FeePolicy: viewAny allows madrasa admin', function () {
-    expect(Gate::forUser($this->madrasaAdmin)->allows('viewAny', Fee::class))->toBeTrue();
+    expect(Gate::forUser($this->madrasaAdmin)->allows('viewAny', StudentFeeInvoice::class))->toBeTrue();
 });
 
 test('FeePolicy: viewAny allows accountant', function () {
-    expect(Gate::forUser($this->accountant)->allows('viewAny', Fee::class))->toBeTrue();
+    expect(Gate::forUser($this->accountant)->allows('viewAny', StudentFeeInvoice::class))->toBeTrue();
 });
 
 test('FeePolicy: viewAny denies staff', function () {
-    expect(Gate::forUser($this->staff)->allows('viewAny', Fee::class))->toBeFalse();
+    expect(Gate::forUser($this->staff)->allows('viewAny', StudentFeeInvoice::class))->toBeFalse();
 });
 
 test('FeePolicy: create allows madrasa admin', function () {
-    expect(Gate::forUser($this->madrasaAdmin)->allows('create', Fee::class))->toBeTrue();
+    expect(Gate::forUser($this->madrasaAdmin)->allows('create', StudentFeeInvoice::class))->toBeTrue();
 });
 
 test('FeePolicy: create allows accountant', function () {
-    expect(Gate::forUser($this->accountant)->allows('create', Fee::class))->toBeTrue();
+    expect(Gate::forUser($this->accountant)->allows('create', StudentFeeInvoice::class))->toBeTrue();
 });
 
 test('FeePolicy: delete always denies (business rule)', function () {
     expect(Gate::forUser($this->madrasaAdmin)->allows('delete', $this->fee))->toBeFalse();
     expect(Gate::forUser($this->accountant)->allows('delete', $this->fee))->toBeFalse();
+});
+
+test('FeePolicy: only an approver may cancel, reverse or take money off', function () {
+    expect(Gate::forUser($this->madrasaAdmin)->allows('approve', $this->fee))->toBeTrue()
+        ->and(Gate::forUser($this->accountant)->allows('recordPayment', $this->fee))->toBeTrue()
+        ->and(Gate::forUser($this->accountant)->allows('approve', $this->fee))->toBeFalse()
+        ->and(Gate::forUser($this->staff)->allows('approve', $this->fee))->toBeFalse();
 });

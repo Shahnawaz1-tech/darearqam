@@ -6,7 +6,6 @@ use App\Http\Requests\Student\LeaveRequestForm;
 use App\Models\Attendance;
 use App\Models\ClassDiary;
 use App\Models\Exam;
-use App\Models\Fee;
 use App\Models\HifzLog;
 use App\Models\LeaveRequest;
 use App\Models\Notice;
@@ -97,8 +96,7 @@ class ParentPortalController extends Controller
                     'id' => $exam->id, 'title' => $exam->title, 'type' => $exam->type,
                     'exam_date' => $exam->exam_date?->toDateString(), 'hall' => $exam->hall,
                 ])->values(),
-            'fees' => Fee::query()->where('student_id', $student->id)->orderByDesc('due_date')->limit(20)->get(['title', 'amount', 'paid_amount', 'status', 'due_date']),
-            'invoices' => StudentFeeInvoice::query()->where('student_id', $student->id)->with('payments:id,invoice_id,receipt_number,amount,paid_at')->orderByDesc('created_at')->limit(20)->get(['id', 'invoice_number', 'title', 'total', 'due_date', 'status']),
+            'bills' => StudentFeeInvoice::forFamily($student->id, 24),
             'leave' => LeaveRequest::query()->where('student_id', $student->id)->orderByDesc('id')->limit(20)->get()
                 ->map(fn (LeaveRequest $leave): array => $leave->forFamily())->values(),
             'remarks' => StudentRemark::query()->with('teacher:id,name')->where('student_id', $student->id)->orderByDesc('date')->orderByDesc('id')->limit(20)->get()
@@ -248,7 +246,7 @@ class ParentPortalController extends Controller
         $sessions = (clone $attendances)->count();
         $present = (clone $attendances)->whereIn('status', ['present', 'late'])->count();
         $halfDays = (clone $attendances)->where('status', 'half_day')->count();
-        $fees = Fee::query()->where('student_id', $student->id);
+        $fees = StudentFeeInvoice::live()->where('student_id', $student->id);
 
         return [
             'id' => (int) $student->id,
@@ -263,7 +261,7 @@ class ParentPortalController extends Controller
                 'sessions' => $sessions,
                 'percent' => $sessions ? round(($present + $halfDays * 0.5) / $sessions * 100, 1) : null,
             ],
-            'fees' => ['total' => (int) (clone $fees)->sum('amount'), 'paid' => (int) (clone $fees)->sum('paid_amount')],
+            'fees' => ['total' => (int) (clone $fees)->sum('total'), 'paid' => (int) (clone $fees)->sum('paid_amount')],
         ];
     }
 }

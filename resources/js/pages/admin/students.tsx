@@ -508,12 +508,6 @@ function StudentsDesktop({
     });
     const [bulkErrors, setBulkErrors] = useState<Record<string, string>>({});
     const [bulkProcessing, setBulkProcessing] = useState(false);
-    const [credentialFlash, setCredentialFlash] = useState<LoginLinks | null>(null);
-
-    useEffect(() => router.on('flash', (event) => {
-        const data = (event as CustomEvent).detail?.flash?.admissionAccountSetupSent;
-        if (data) setCredentialFlash(data);
-    }), []);
 
     // ── Filter helpers ──────────────────────────────────────────────────────
 
@@ -1219,6 +1213,7 @@ function StudentsDesktop({
                                                 sections={sections}
                                                 onChange={handleAddField}
                                                 admissionNumber={admissionStudent?.admission_number}
+                                                hasLogin={admissionStudent?.create_student_account === '1'}
                                                 className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 [&>div]:min-w-0"
                                                 lang={admissionLang}
                                             />
@@ -1276,7 +1271,7 @@ function StudentsDesktop({
                                                 aria-hidden="true"
                                             />
                                         )}
-                                        {addProcessing ? 'Saving…' : admissionStudent ? 'Save Changes' : 'Save Student'}
+                                        {addProcessing ? admissionText(admissionLang, 'saving') : admissionStudent ? t('common.save') : admissionCopy[admissionLang].save}
                                     </Button>
                                 </DialogFooter>
                             </form> : <section className="w-full space-y-4 rounded-xl border border-border bg-card p-6" lang={admissionLang} dir={admissionLang === 'en' ? 'ltr' : 'rtl'}>
@@ -1295,13 +1290,6 @@ function StudentsDesktop({
                             </section>}
                         </DialogContent>
                     </Dialog>
-                )}
-
-                {credentialFlash && (
-                    <LoginLinksDialog
-                        {...credentialFlash}
-                        onClose={() => setCredentialFlash(null)}
-                    />
                 )}
 
                 {!admissionMode && <>
@@ -1871,18 +1859,38 @@ export default function Students(props: Props) {
     const isMobile = useIsMobile();
     const { url } = usePage();
     const admissionMode = url.split('?')[0] === '/admin/admission';
+    const [newLogins, setNewLogins] = useState<LoginLinks | null>(null);
 
-    if (isMobile && !admissionMode) {
-        return (
-            <MobileStudents
-                students={props.students}
-                filters={props.filters}
-                overview={props.overview}
-                canManage={props.canManageStudents}
-                canArchive={props.canArchive}
-            />
-        );
-    }
+    // Kept here because saving on a phone swaps the form for the phone list.
+    useEffect(
+        () =>
+            router.on('flash', (event) => {
+                const data = (event as CustomEvent).detail?.flash
+                    ?.admissionAccountSetupSent;
+                if (data) setNewLogins(data);
+            }),
+        [],
+    );
 
-    return <StudentsDesktop {...props} />;
+    return (
+        <>
+            {isMobile && !admissionMode ? (
+                <MobileStudents
+                    students={props.students}
+                    filters={props.filters}
+                    overview={props.overview}
+                    canManage={props.canManageStudents}
+                    canArchive={props.canArchive}
+                />
+            ) : (
+                <StudentsDesktop {...props} />
+            )}
+            {newLogins && (
+                <LoginLinksDialog
+                    {...newLogins}
+                    onClose={() => setNewLogins(null)}
+                />
+            )}
+        </>
+    );
 }

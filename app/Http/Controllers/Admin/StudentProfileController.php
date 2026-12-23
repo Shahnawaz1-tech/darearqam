@@ -81,10 +81,6 @@ class StudentProfileController extends Controller
             ->limit(100)
             ->get();
 
-        $fees = $student->fees()
-            ->latest('due_date')
-            ->limit(100)
-            ->get(['id', 'title', 'amount', 'paid_amount', 'status', 'due_date', 'paid_date', 'month', 'note']);
         $feeInvoices = StudentFeeInvoice::with(['payments.reversals'])
             ->where('student_id', $student->id)
             ->latest('due_date')
@@ -273,7 +269,6 @@ class StudentProfileController extends Controller
                 'leave' => $attendance->whereIn('status', ['excused', 'leave'])->count(),
                 'percentage' => $attendancePercent,
             ],
-            'fees' => $fees,
             'feeInvoices' => $feeInvoices->map(fn (StudentFeeInvoice $invoice): array => [
                 'id' => $invoice->id,
                 'invoice_number' => $invoice->invoice_number,

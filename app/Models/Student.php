@@ -108,9 +108,28 @@ class Student extends Model
         return $this->belongsTo(User::class);
     }
 
-    public function fees(): HasMany
+    /** @return HasMany<StudentFeeInvoice, $this> */
+    public function feeInvoices(): HasMany
     {
-        return $this->hasMany(Fee::class);
+        return $this->hasMany(StudentFeeInvoice::class);
+    }
+
+    /** @return HasMany<StudentFeeConcession, $this> */
+    public function feeConcessions(): HasMany
+    {
+        return $this->hasMany(StudentFeeConcession::class);
+    }
+
+    /** @return HasMany<HostelResidency, $this> */
+    public function hostelStays(): HasMany
+    {
+        return $this->hasMany(HostelResidency::class);
+    }
+
+    /** @return HasMany<LibraryLoan, $this> */
+    public function bookLoans(): HasMany
+    {
+        return $this->hasMany(LibraryLoan::class);
     }
 
     /**

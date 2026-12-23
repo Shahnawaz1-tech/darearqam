@@ -5,17 +5,21 @@ namespace App\Services;
 use App\Models\Attendance;
 use App\Models\Exam;
 use App\Models\Fee;
+use App\Models\FeeStructure;
 use App\Models\MadrasaClass;
 use App\Models\Notice;
 use App\Models\Result;
 use App\Models\Student;
+use App\Models\StudentFeeDiscount;
+use App\Models\StudentFeeInvoice;
+use App\Models\StudentFeePayment;
 use App\Models\Subject;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\Finance\FeeLedger;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 
 class DemoDataService
@@ -59,7 +63,7 @@ class DemoDataService
             'classes' => MadrasaClass::where('tenant_id', $tenant->id)->where('is_demo', true)->count(),
             'subjects' => Subject::where('tenant_id', $tenant->id)->where('is_demo', true)->count(),
             'attendance' => Attendance::where('tenant_id', $tenant->id)->where('is_demo', true)->count(),
-            'fees' => Fee::where('tenant_id', $tenant->id)->where('is_demo', true)->count(),
+            'fees' => StudentFeeInvoice::where('tenant_id', $tenant->id)->where('is_demo', true)->count(),
             'exams' => Exam::where('tenant_id', $tenant->id)->where('is_demo', true)->count(),
             'results' => Result::where('tenant_id', $tenant->id)->where('is_demo', true)->count(),
             'notices' => Notice::where('tenant_id', $tenant->id)->where('is_demo', true)->count(),
@@ -96,7 +100,7 @@ class DemoDataService
             throw new \RuntimeException('No active tenant.');
         }
 
-        DB::transaction(function () use ($tenant, $actor): void {
+        DB::transaction(function () use ($tenant): void {
             $this->deleteDemoData($tenant);
         });
 
@@ -270,25 +274,43 @@ class DemoDataService
         }
 
         // 7. Fees (last 3 months)
-        $feeAmounts = [150000, 200000, 250000, 300000]; // paisa
+        $feeAmounts = [1500, 2000, 2500, 3000]; // whole rupees
         foreach ($activeStudents as $student) {
             for ($m = 2; $m >= 0; $m--) {
                 $month = $today->copy()->subMonths($m)->format('Y-m');
                 $isPaid = random_int(0, 1) === 1;
                 $amount = $feeAmounts[array_rand($feeAmounts)];
                 $dueDate = Carbon::createFromFormat('Y-m', $month)->endOfMonth()->toDateString();
-                Fee::create([
-                    'tenant_id' => $tenant->id,
+                $bill = StudentFeeInvoice::create([
                     'student_id' => $student->id,
+                    'branch_id' => $student->branch_id,
+                    'invoice_number' => "DEMO-{$student->id}-{$month}",
                     'title' => 'ماہانہ فیس — '.Carbon::createFromFormat('Y-m', $month)->format('M Y').' (Demo)',
-                    'amount' => $amount,
+                    'subtotal' => $amount,
+                    'total' => $amount,
                     'paid_amount' => $isPaid ? $amount : 0,
                     'status' => $isPaid ? 'paid' : 'pending',
                     'due_date' => $dueDate,
-                    'paid_date' => $isPaid ? $dueDate : null,
-                    'month' => $month,
+                    'billing_month' => $month,
+                    'charge_key' => FeeLedger::monthKey($month),
+                    'created_by' => $actor->id,
+                    'created_by_name' => $actor->name,
                     'is_demo' => true,
                 ]);
+                if ($isPaid) {
+                    StudentFeePayment::create([
+                        'student_id' => $student->id,
+                        'branch_id' => $student->branch_id,
+                        'invoice_id' => $bill->id,
+                        'receipt_number' => "DEMO-{$bill->id}",
+                        'amount' => $amount,
+                        'paid_at' => min($dueDate, $today->toDateString()),
+                        'method' => 'cash',
+                        'recorded_by' => $actor->id,
+                        'recorded_by_name' => $actor->name,
+                        'is_demo' => true,
+                    ]);
+                }
             }
         }
 
@@ -319,15 +341,25 @@ class DemoDataService
         // Delete in dependency order (children before parents)
         Result::where('tenant_id', $tenant->id)->where('is_demo', true)->delete();
         Attendance::where('tenant_id', $tenant->id)->where('is_demo', true)->delete();
+        // Only money rows made as demo go. One that was entered by hand stays,
+        // and so do its bill and its student.
+        $entered = StudentFeePayment::where('is_demo', false)->select('invoice_id')
+            ->union(StudentFeeDiscount::select('invoice_id')->toBase());
+        $demoBills = StudentFeeInvoice::where('is_demo', true)->whereNotIn('id', $entered)->pluck('id');
+        StudentFeePayment::where('is_demo', true)->whereIn('invoice_id', $demoBills)->whereDoesntHave('reversals')->delete();
+        StudentFeeInvoice::whereIn('id', $demoBills)->whereDoesntHave('payments')->delete();
         Fee::where('tenant_id', $tenant->id)->where('is_demo', true)->delete();
         Notice::where('tenant_id', $tenant->id)->where('is_demo', true)->delete();
         Exam::where('tenant_id', $tenant->id)->where('is_demo', true)->delete();
 
         // Students with soft-deletes: force delete
-        Student::withTrashed()->where('tenant_id', $tenant->id)->where('is_demo', true)->forceDelete();
+        Student::withTrashed()->where('tenant_id', $tenant->id)->where('is_demo', true)
+            ->whereDoesntHave('feeInvoices')->whereDoesntHave('feeConcessions')
+            ->whereDoesntHave('hostelStays')->whereDoesntHave('bookLoans')->forceDelete();
 
         Subject::where('tenant_id', $tenant->id)->where('is_demo', true)->delete();
-        MadrasaClass::where('tenant_id', $tenant->id)->where('is_demo', true)->delete();
+        MadrasaClass::where('tenant_id', $tenant->id)->where('is_demo', true)
+            ->whereNotIn('id', FeeStructure::query()->whereNotNull('class_id')->select('class_id'))->delete();
     }
 
     /** @return array<string, int|null> */

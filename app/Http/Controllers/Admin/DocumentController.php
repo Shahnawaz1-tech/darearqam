@@ -10,9 +10,15 @@ use App\Models\Student;
 use App\Models\StudentCertificate;
 use App\Models\StudentFeeInvoice;
 use App\Models\StudentFeePayment;
+use App\Services\Finance\FeePrinter;
 use App\Services\ResultCardPrinter;
 use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
+use BaconQrCode\Renderer\Image\SvgImageBackEnd;
+use BaconQrCode\Renderer\ImageRenderer;
+use BaconQrCode\Renderer\RendererStyle\RendererStyle;
+use BaconQrCode\Writer;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -233,33 +239,18 @@ class DocumentController extends Controller
         return $printer->cards($exam, [$student]);
     }
 
-    public function printVoucher(Request $request, StudentFeeInvoice $invoice): SymfonyResponse
+    public function printVoucher(StudentFeeInvoice $invoice, FeePrinter $printer): SymfonyResponse
     {
-        $tenant = app(TenantContext::class)->current();
-        abort_unless($tenant !== null, 403);
-        abort_unless((int) $invoice->tenant_id === (int) $tenant->id, 404);
-        abort_unless(app(StudentAccess::class)->canView($request->user(), $invoice->student), 403);
+        Gate::authorize('manageFees', $invoice->student);
 
-        return response()->view('documents.fee-voucher', [
-            'tenant' => $tenant,
-            'invoice' => $invoice->load(['student.class', 'fee', 'discounts', 'payments']),
-        ]);
+        return $printer->challans(new Collection([$invoice]));
     }
 
-    public function printReceipt(Request $request, StudentFeePayment $payment): SymfonyResponse
+    public function printReceipt(StudentFeePayment $payment, FeePrinter $printer): SymfonyResponse
     {
-        $tenant = app(TenantContext::class)->current();
-        abort_unless($tenant !== null, 403);
-        abort_unless((int) $payment->tenant_id === (int) $tenant->id, 404);
-        abort_unless(app(StudentAccess::class)->canView($request->user(), $payment->student), 403);
+        Gate::authorize('manageFees', $payment->student);
 
-        $invoice = $payment->invoice()->with(['student.class'])->firstOrFail();
-
-        return response()->view('documents.fee-receipt', [
-            'tenant' => $tenant,
-            'payment' => $payment->load(['recordedBy']),
-            'invoice' => $invoice,
-        ]);
+        return $printer->receipt($payment);
     }
 
     public function printCertificate(Request $request, StudentCertificate $certificate): SymfonyResponse
@@ -269,11 +260,11 @@ class DocumentController extends Controller
         abort_unless((int) $certificate->tenant_id === (int) $tenant->id, 404);
         abort_unless(app(StudentAccess::class)->canView($request->user(), $certificate->student), 403);
 
-        $renderer = new \BaconQrCode\Renderer\ImageRenderer(
-            new \BaconQrCode\Renderer\RendererStyle\RendererStyle(180),
-            new \BaconQrCode\Renderer\Image\SvgImageBackEnd()
+        $renderer = new ImageRenderer(
+            new RendererStyle(180),
+            new SvgImageBackEnd
         );
-        $writer = new \BaconQrCode\Writer($renderer);
+        $writer = new Writer($renderer);
         $qrSvg = $writer->writeString(route('documents.verify-certificate', ['token' => $certificate->verification_token]));
 
         return response()->view('documents.certificate', [

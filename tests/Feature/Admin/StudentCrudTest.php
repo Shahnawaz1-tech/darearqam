@@ -16,6 +16,7 @@ use App\Services\StudentRollNumberGenerator;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 
 function createStudentCrudTenant(User $user): Tenant
 {
@@ -192,6 +193,50 @@ test('admission rejects invalid and duplicate student login emails', function ()
 
     expect(Student::query()->where('name', 'Email Admission Student')->exists())
         ->toBeFalse();
+});
+
+test('a student without an email is admitted without a login and gets one when an email is added', function () {
+    Mail::fake();
+    $admin = User::factory()->create();
+    $tenant = createStudentCrudTenant($admin);
+    $session = AcademicSession::create(['name' => '2026-27', 'code' => '2026-27', 'is_active' => true, 'is_current' => true]);
+    $class = MadrasaClass::create([
+        'name' => 'No Email Class', 'type' => 'general', 'session' => '2026-27',
+        'academic_session_id' => $session->id, 'is_active' => true,
+    ]);
+    // The form always sends the login option; without an email it must not matter.
+    $form = [
+        'name' => 'No Email Student', 'father_name' => 'Guardian', 'class_id' => $class->id,
+        'academic_session_id' => $session->id, 'gender' => 'male', 'status' => 'active',
+        'admission_mode' => '1', 'admission_date' => '2026-12-07', 'date_of_birth' => '2015-03-15',
+        'address' => 'School Road', 'email' => ' ', 'create_student_account' => '1',
+    ];
+    $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id]);
+
+    $this->post(route('admin.students.store'), $form)
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('admin.students.index'));
+    $student = Student::query()->where('name', 'No Email Student')->sole();
+    expect($student->only(['status', 'email', 'user_id']))->toBe(['status' => 'active', 'email' => null, 'user_id' => null])
+        ->and(StudentEnrollment::query()->where('student_id', $student->id)->where('status', 'active')->count())->toBe(1)
+        ->and(User::query()->count())->toBe(1);
+
+    $this->patch(route('admin.students.update', $student), [...$form, 'father_name' => 'Corrected Name'])->assertSessionHasNoErrors();
+    expect($student->refresh()->father_name)->toBe('Corrected Name')->and($student->user_id)->toBeNull();
+    Mail::assertNothingOutgoing();
+
+    $this->patch(route('admin.students.update', $student), [...$form, 'email' => 'wrong'])->assertSessionHasErrors('email');
+    $this->patch(route('admin.students.update', $student), [...$form, 'email' => $admin->email])->assertSessionHasErrors('email');
+    expect($student->refresh()->user_id)->toBeNull();
+
+    $this->patch(route('admin.students.update', $student), [...$form, 'email' => 'Later@Example.test'])->assertSessionHasNoErrors();
+    expect($student->refresh()->user?->email)->toBe('later@example.test')
+        ->and($tenant->users()->whereKey($student->user_id)->sole()->pivot->role)->toBe(Tenant::ROLE_STUDENT);
+
+    // Outside the admission form the login is a tick box, and ticking it still needs an email.
+    $this->post(route('admin.students.store'), [
+        'name' => 'Ticked Student', 'gender' => 'male', 'status' => 'active', 'create_student_account' => '1',
+    ])->assertSessionHasErrors('email');
 });
 
 test('admission form is ready when the current active session window and class are configured', function () {

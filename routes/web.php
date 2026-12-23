@@ -7,21 +7,29 @@ use App\Http\Controllers\Admin\AttendanceAlertSettingsController;
 use App\Http\Controllers\Admin\AttendanceController;
 use App\Http\Controllers\Admin\BranchController;
 use App\Http\Controllers\Admin\BrandingController;
+use App\Http\Controllers\Admin\CashBookController;
+use App\Http\Controllers\Admin\ChallanController;
 use App\Http\Controllers\Admin\ClassController;
 use App\Http\Controllers\Admin\ClearApplicationCachesController;
 use App\Http\Controllers\Admin\ContactInquiryController;
 use App\Http\Controllers\Admin\DashboardStatsController;
+use App\Http\Controllers\Admin\DefaulterController;
 use App\Http\Controllers\Admin\DemoDataController;
 use App\Http\Controllers\Admin\DismissSetupController;
 use App\Http\Controllers\Admin\DocumentController;
+use App\Http\Controllers\Admin\DonationController;
 use App\Http\Controllers\Admin\ExamController;
+use App\Http\Controllers\Admin\ExpenseController;
 use App\Http\Controllers\Admin\FeeController;
+use App\Http\Controllers\Admin\FeePaymentController;
+use App\Http\Controllers\Admin\FeeSetupController;
 use App\Http\Controllers\Admin\GlobalSearchController;
 use App\Http\Controllers\Admin\HifzController;
 use App\Http\Controllers\Admin\HomepageController;
 use App\Http\Controllers\Admin\NoticeController;
 use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\Admin\ReportsController;
+use App\Http\Controllers\Admin\SalaryController;
 use App\Http\Controllers\Admin\StaffAttendanceController;
 use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Admin\StudentController;
@@ -44,10 +52,17 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DiscussionController;
 use App\Http\Controllers\DocumentVerificationController;
 use App\Http\Controllers\HomeworkController;
+use App\Http\Controllers\HostelController;
+use App\Http\Controllers\HostelRollCallController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LeaveRequestController;
+use App\Http\Controllers\LibraryController;
+use App\Http\Controllers\LibraryLoanController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\MadrasaClosedController;
+use App\Http\Controllers\MyHostelController;
+use App\Http\Controllers\MyLibraryController;
+use App\Http\Controllers\MySalaryController;
 use App\Http\Controllers\OfflineAccessController;
 use App\Http\Controllers\ParentMessageController;
 use App\Http\Controllers\ParentPortalController;
@@ -181,8 +196,6 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::get('admin/documents/{section}', [DocumentController::class, 'index'])->name('admin.documents.index');
         Route::post('admin/documents/certificates', [DocumentController::class, 'storeCertificate'])->name('admin.documents.certificates.store');
         Route::get('admin/documents/result-cards/{exam}/{student}/print', [DocumentController::class, 'printResultCard'])->name('admin.documents.result-cards.print');
-        Route::get('admin/documents/fee-vouchers/{invoice}/print', [DocumentController::class, 'printVoucher'])->name('admin.documents.fee-vouchers.print');
-        Route::get('admin/documents/fee-receipts/{payment}/print', [DocumentController::class, 'printReceipt'])->name('admin.documents.fee-receipts.print');
         Route::get('admin/documents/certificates/{certificate}/print', [DocumentController::class, 'printCertificate'])->name('admin.documents.certificates.print');
         Route::get('admin/dashboard', DashboardStatsController::class)
             ->name('admin.dashboard');
@@ -380,6 +393,55 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::delete('admin/notices/{notice}', [NoticeController::class, 'destroy'])->name('admin.notices.destroy');
     });
 
+    // Darul Iqama. Who may open which hostel is decided in the controllers:
+    // a warden can be any staff member.
+    Route::middleware(RequireTenantRole::class.':owner,admin,branch_admin,accountant,staff,member,computer_operator')->group(function (): void {
+        Route::get('hostel', [HostelController::class, 'index'])->name('hostel.index');
+        Route::post('hostel', [HostelController::class, 'store'])->name('hostel.store');
+        Route::put('hostel/rooms/{room}', [HostelController::class, 'updateRoom'])->whereNumber('room')->name('hostel.rooms.update');
+        Route::delete('hostel/rooms/{room}', [HostelController::class, 'destroyRoom'])->whereNumber('room')->name('hostel.rooms.destroy');
+        Route::post('hostel/residents/{residency}/move', [HostelController::class, 'move'])->whereNumber('residency')->name('hostel.residents.move');
+        Route::post('hostel/residents/{residency}/leave', [HostelController::class, 'leave'])->whereNumber('residency')->name('hostel.residents.leave');
+        Route::get('hostel/{hostel}', [HostelController::class, 'show'])->whereNumber('hostel')->name('hostel.show');
+        Route::put('hostel/{hostel}', [HostelController::class, 'update'])->whereNumber('hostel')->name('hostel.update');
+        Route::delete('hostel/{hostel}', [HostelController::class, 'destroy'])->whereNumber('hostel')->name('hostel.destroy');
+        Route::post('hostel/{hostel}/rooms', [HostelController::class, 'storeRoom'])->whereNumber('hostel')->name('hostel.rooms.store');
+        Route::post('hostel/{hostel}/residents', [HostelController::class, 'place'])->whereNumber('hostel')->name('hostel.residents.store');
+        Route::get('hostel/{hostel}/roll-call', [HostelRollCallController::class, 'show'])->whereNumber('hostel')->name('hostel.roll-call.show');
+        Route::post('hostel/{hostel}/roll-call', [HostelRollCallController::class, 'store'])->whereNumber('hostel')->name('hostel.roll-call.store');
+    });
+
+    // Kutub Khana: owners, admins, branch admins and named librarians. The
+    // controllers decide.
+    Route::middleware(RequireTenantRole::class.':owner,admin,branch_admin,accountant,staff,member,computer_operator')->group(function (): void {
+        Route::get('library', [LibraryController::class, 'index'])->name('library.index');
+        Route::post('library/books', [LibraryController::class, 'store'])->name('library.books.store');
+        Route::get('library/books/{book}', [LibraryController::class, 'show'])->whereNumber('book')->name('library.books.show');
+        Route::put('library/books/{book}', [LibraryController::class, 'update'])->whereNumber('book')->name('library.books.update');
+        Route::delete('library/books/{book}', [LibraryController::class, 'destroy'])->whereNumber('book')->name('library.books.destroy');
+        Route::post('library/books/{book}/copies', [LibraryController::class, 'storeCopies'])->whereNumber('book')->name('library.copies.store');
+        Route::put('library/copies/{copy}', [LibraryController::class, 'updateCopy'])->whereNumber('copy')->name('library.copies.update');
+        Route::delete('library/copies/{copy}', [LibraryController::class, 'destroyCopy'])->whereNumber('copy')->name('library.copies.destroy');
+        Route::get('library/loans', [LibraryLoanController::class, 'index'])->name('library.loans.index');
+        Route::post('library/loans', [LibraryLoanController::class, 'store'])->name('library.loans.store');
+        Route::post('library/loans/{loan}/return', [LibraryLoanController::class, 'giveBack'])->whereNumber('loan')->name('library.loans.return');
+        Route::post('library/loans/{loan}/lost', [LibraryLoanController::class, 'lost'])->whereNumber('loan')->name('library.loans.lost');
+        Route::post('library/librarians', [LibraryController::class, 'storeLibrarian'])->name('library.librarians.store');
+        Route::delete('library/librarians/{librarian}', [LibraryController::class, 'destroyLibrarian'])->whereNumber('librarian')->name('library.librarians.destroy');
+    });
+
+    // A person's own room and books.
+    Route::get('my/hostel', [MyHostelController::class, 'index'])
+        ->middleware(RequireTenantRole::class.':student,parent')->name('my.hostel');
+    Route::get('my/library', [MyLibraryController::class, 'index'])
+        ->middleware(RequireTenantRole::class.':owner,admin,branch_admin,accountant,staff,member,computer_operator,student')->name('my.library');
+
+    // Whoever is paid here reads their own slips.
+    Route::middleware(RequireTenantRole::class.':owner,admin,branch_admin,accountant,staff,member,computer_operator')->group(function (): void {
+        Route::get('my/salary', [MySalaryController::class, 'index'])->name('my.salary.index');
+        Route::get('my/salary/{slip}/print', [MySalaryController::class, 'print'])->whereNumber('slip')->name('my.salary.print');
+    });
+
     Route::middleware(RequireTenantRole::class.':owner,admin,branch_admin,staff,member')->group(function (): void {
         Route::get('attendance/scan', [AttendanceQrController::class, 'scanPage'])->name('attendance.qr.scan-page');
         // One scan a second, so a queue of students is not blocked.
@@ -410,12 +472,58 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
     Route::middleware(RequireTenantRole::class.':owner,admin,branch_admin,accountant')->group(function (): void {
         Route::get('admin/fees', [FeeController::class, 'index'])->name('admin.fees.index');
         Route::post('admin/fees', [FeeController::class, 'store'])->name('admin.fees.store');
-        Route::patch('admin/fees/{fee}', [FeeController::class, 'update'])->name('admin.fees.update');
-        Route::delete('admin/fees/{fee}', [FeeController::class, 'destroy'])->name('admin.fees.destroy');
-        Route::post('admin/fees/invoices/{invoice}/payments', [FeeController::class, 'recordPayment'])->name('admin.fees.payments.store');
-        Route::post('admin/fees/payments/{payment}/reverse', [FeeController::class, 'reversePayment'])->name('admin.fees.payments.reverse');
-        Route::post('admin/fees/invoices/{invoice}/discount', [FeeController::class, 'applyDiscount'])->name('admin.fees.discounts.store');
         Route::get('admin/fees/export', [FeeController::class, 'exportReport'])->name('admin.fees.export');
+        Route::get('admin/fees/setup', [FeeSetupController::class, 'index'])->name('admin.fees.setup');
+        Route::get('admin/fees/defaulters', [DefaulterController::class, 'index'])->name('admin.fees.defaulters.index');
+        Route::get('admin/fees/defaulters/export', [DefaulterController::class, 'export'])->name('admin.fees.defaulters.export');
+        Route::get('admin/fees/defaulters/print', [DefaulterController::class, 'print'])->name('admin.fees.defaulters.print');
+        Route::post('admin/fees/structures', [FeeSetupController::class, 'store'])->name('admin.fees.structures.store');
+        Route::put('admin/fees/structures/{structure}', [FeeSetupController::class, 'update'])->name('admin.fees.structures.update');
+        Route::delete('admin/fees/structures/{structure}', [FeeSetupController::class, 'destroy'])->name('admin.fees.structures.destroy');
+        Route::post('admin/fees/concessions', [FeeSetupController::class, 'storeConcession'])->name('admin.fees.concessions.store');
+        Route::post('admin/fees/concessions/{concession}/end', [FeeSetupController::class, 'endConcession'])->name('admin.fees.concessions.end');
+        Route::put('admin/fees/settings', [FeeSetupController::class, 'settings'])->name('admin.fees.settings.update');
+        Route::post('admin/fees/challans', [ChallanController::class, 'store'])->name('admin.fees.challans.store');
+        Route::get('admin/cash-book', [CashBookController::class, 'index'])->name('admin.cash-book.index');
+        Route::get('admin/cash-book/export', [CashBookController::class, 'export'])->name('admin.cash-book.export');
+        Route::get('admin/cash-book/print', [CashBookController::class, 'print'])->name('admin.cash-book.print');
+        Route::post('admin/cash-book/transfers', [CashBookController::class, 'store'])->name('admin.cash-book.transfers.store');
+        Route::post('admin/cash-book/transfers/{transfer}/cancel', [CashBookController::class, 'cancel'])->name('admin.cash-book.transfers.cancel');
+        Route::get('admin/donations', [DonationController::class, 'index'])->name('admin.donations.index');
+        Route::post('admin/donations', [DonationController::class, 'store'])->name('admin.donations.store');
+        Route::get('admin/donations/export', [DonationController::class, 'export'])->name('admin.donations.export');
+        Route::put('admin/donations/opening', [DonationController::class, 'opening'])->name('admin.donations.opening.update');
+        Route::post('admin/donations/{donation}/cancel', [DonationController::class, 'cancel'])->name('admin.donations.cancel');
+        Route::get('admin/donations/{donation}/receipt', [DonationController::class, 'receipt'])->name('admin.donations.receipt');
+        Route::get('admin/salaries', [SalaryController::class, 'index'])->name('admin.salaries.index');
+        Route::get('admin/salaries/export', [SalaryController::class, 'export'])->name('admin.salaries.export');
+        Route::get('admin/salaries/print', [SalaryController::class, 'print'])->name('admin.salaries.print');
+        Route::post('admin/salaries/people', [SalaryController::class, 'storePerson'])->name('admin.salaries.people.store');
+        Route::put('admin/salaries/people/{person}', [SalaryController::class, 'updatePerson'])->name('admin.salaries.people.update');
+        Route::post('admin/salaries/slips', [SalaryController::class, 'store'])->name('admin.salaries.slips.store');
+        Route::post('admin/salaries/pay', [SalaryController::class, 'payAll'])->name('admin.salaries.pay');
+        Route::put('admin/salaries/slips/{slip}', [SalaryController::class, 'update'])->name('admin.salaries.slips.update');
+        Route::post('admin/salaries/slips/{slip}/pay', [SalaryController::class, 'pay'])->name('admin.salaries.slips.pay');
+        Route::post('admin/salaries/slips/{slip}/cancel', [SalaryController::class, 'cancel'])->name('admin.salaries.slips.cancel');
+        Route::get('admin/salaries/slips/{slip}/print', [SalaryController::class, 'printSlip'])->name('admin.salaries.slips.print');
+        Route::get('admin/expenses', [ExpenseController::class, 'index'])->name('admin.expenses.index');
+        Route::post('admin/expenses', [ExpenseController::class, 'store'])->name('admin.expenses.store');
+        Route::get('admin/expenses/export', [ExpenseController::class, 'export'])->name('admin.expenses.export');
+        Route::get('admin/expenses/print', [ExpenseController::class, 'print'])->name('admin.expenses.print');
+        Route::post('admin/expenses/{expense}', [ExpenseController::class, 'update'])->name('admin.expenses.update');
+        Route::post('admin/expenses/{expense}/cancel', [ExpenseController::class, 'cancel'])->name('admin.expenses.cancel');
+        Route::get('admin/expenses/{expense}/bill', [ExpenseController::class, 'bill'])->name('admin.expenses.bill');
+        Route::get('admin/fees/challans/print', [ChallanController::class, 'print'])->name('admin.fees.challans.print');
+        Route::get('admin/fees/invoices/{invoice}', [FeeController::class, 'show'])->name('admin.fees.show');
+        Route::patch('admin/fees/invoices/{invoice}', [FeeController::class, 'update'])->name('admin.fees.update');
+        Route::post('admin/fees/invoices/{invoice}/cancel', [FeeController::class, 'cancel'])->name('admin.fees.cancel');
+        Route::post('admin/fees/invoices/{invoice}/payments', [FeePaymentController::class, 'store'])->name('admin.fees.payments.store');
+        Route::post('admin/fees/invoices/{invoice}/discount', [FeePaymentController::class, 'discount'])->name('admin.fees.discounts.store');
+        Route::post('admin/fees/discounts/{discount}/cancel', [FeePaymentController::class, 'cancelDiscount'])->name('admin.fees.discounts.cancel');
+        Route::post('admin/fees/payments/{payment}/reverse', [FeePaymentController::class, 'reverse'])->name('admin.fees.payments.reverse');
+        Route::post('admin/fees/students/{student}/payments', [FeePaymentController::class, 'storeForStudent'])->whereNumber('student')->name('admin.fees.students.payments.store');
+        Route::get('admin/documents/fee-vouchers/{invoice}/print', [DocumentController::class, 'printVoucher'])->name('admin.documents.fee-vouchers.print');
+        Route::get('admin/documents/fee-receipts/{payment}/print', [DocumentController::class, 'printReceipt'])->name('admin.documents.fee-receipts.print');
     });
 
     // The day to day work of a class. Admins and teachers share the pages; each

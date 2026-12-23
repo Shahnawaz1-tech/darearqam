@@ -5,10 +5,10 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AdmissionApplication;
 use App\Models\Attendance;
-use App\Models\Fee;
 use App\Models\MadrasaClass;
 use App\Models\Notice;
 use App\Models\Student;
+use App\Models\StudentFeeInvoice;
 use App\Models\User;
 use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
@@ -175,7 +175,7 @@ class NotificationController extends Controller
         $now = Carbon::now();
         $alerts = collect();
 
-        $overdue = Fee::overdue()->whereHas('student', $scopeStudents)->count();
+        $overdue = StudentFeeInvoice::overdue()->whereHas('student', $scopeStudents)->count();
         if ($overdue > 0) {
             $alerts->push($this->alert(
                 "overdue-fees-{$overdue}",

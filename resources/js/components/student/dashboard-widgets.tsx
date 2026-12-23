@@ -1142,7 +1142,10 @@ export function ResourceTiles({
 export function FeeWidget({
     fees,
     t,
+    full = false,
 }: {
+    /** Every bill with its receipts, on the fee page. */
+    full?: boolean;
     fees: {
         month: string;
         amount: number;
@@ -1157,6 +1160,7 @@ export function FeeWidget({
             paid: number;
             dueDate: string | null;
             status: string;
+            receipts: { number: string; amount: number; paidOn: string }[];
         }[];
     };
     t: StudentCopy;
@@ -1200,15 +1204,33 @@ export function FeeWidget({
             {fees.history.length > 0 && (
                 <div className="mt-3 border-t border-border pt-2">
                     <p className="mb-1 text-xs font-semibold">{t.feeHistory}</p>
-                    {fees.history.slice(0, 3).map((item) => (
+                    {fees.history.slice(0, full ? undefined : 3).map((item) => (
                         <div
                             key={item.id}
-                            className="flex justify-between gap-2 py-1 text-[10px] text-muted-foreground"
+                            className={`py-1 text-muted-foreground ${full ? 'border-b border-border text-sm last:border-0' : 'text-[10px]'}`}
                         >
-                            <span className="truncate">{item.title}</span>
-                            <span dir="ltr">
-                                {money(item.paid)} / {money(item.amount)}
-                            </span>
+                            <div className="flex justify-between gap-2">
+                                <span
+                                    className={
+                                        full ? 'break-words' : 'truncate'
+                                    }
+                                >
+                                    <bdi>{item.title}</bdi>
+                                </span>
+                                <span dir="ltr" className="shrink-0">
+                                    {money(item.paid)} / {money(item.amount)}
+                                </span>
+                            </div>
+                            {full &&
+                                item.receipts.map((receipt) => (
+                                    <p key={receipt.number} className="text-xs">
+                                        <bdi dir="ltr">{receipt.number}</bdi> ·{' '}
+                                        {dateText(receipt.paidOn)} ·{' '}
+                                        <bdi dir="ltr">
+                                            {money(receipt.amount)}
+                                        </bdi>
+                                    </p>
+                                ))}
                         </div>
                     ))}
                 </div>

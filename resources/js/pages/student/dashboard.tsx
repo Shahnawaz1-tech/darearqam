@@ -157,6 +157,7 @@ export type Props = Record<string, unknown> & {
             paid: number;
             dueDate: string | null;
             status: string;
+            receipts: { number: string; amount: number; paidOn: string }[];
         }[];
     };
     latestResult: {
