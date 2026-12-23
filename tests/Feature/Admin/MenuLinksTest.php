@@ -16,13 +16,13 @@ use App\Tenancy\TenantContext;
 /** Permission => the pages the menu links to with it. */
 const MENU = [
     'admin.dashboard' => ['/admin/dashboard', '/admin/reports', '/admin/documents/result-cards', '/admin/documents/fee-vouchers', '/admin/documents/fee-receipts', '/admin/documents/student-reports', '/admin/documents/certificates'],
-    'staff.dashboard' => ['/staff/dashboard', '/teacher/subjects', '/teacher/hifz', '/staff/id-card'],
+    'staff.dashboard' => ['/staff/dashboard', '/teacher/timetable', '/teacher/subjects', '/teacher/hifz', '/staff/id-card'],
     'student.portal' => ['/student/dashboard', '/student/courses', '/student/timetable', '/student/homework', '/student/attendance', '/student/id-card', '/student/results', '/student/fees', '/student/notices', '/student/profile'],
     'parent.dashboard' => ['/parent/dashboard'],
     'admission.manage' => ['/admin/admission', '/admin/hifz'],
     'students.view' => ['/admin/students'],
     'sessions.view' => ['/admin/academic-sessions'],
-    'classes.view' => ['/admin/classes', '/admin/sections', '/admin/subjects'],
+    'classes.view' => ['/admin/classes', '/admin/sections', '/admin/subjects', '/admin/timetable'],
     'syllabus.admin' => ['/admin/syllabus'],
     'syllabus.teacher' => ['/teacher/syllabus'],
     'syllabus.operator' => ['/operator/syllabus'],
@@ -73,7 +73,7 @@ test('every menu link opens for the roles that see it', function (string $role) 
             continue;
         }
         foreach ($pages as $page) {
-            $status = $this->actingAs($user)->withSession(['current_tenant_id' => $madrasa->id])->get($page)->status();
+            $status = $this->actingAs($user)->withSession(['current_tenant_id' => $madrasa->id])->get($page)->baseResponse->getStatusCode();
             if ($status !== 200) {
                 $refused[] = "{$page} ({$status})";
             }

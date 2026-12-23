@@ -197,6 +197,20 @@ const GROUPS: NavGroup[] = [
                 requires: ['student.portal'],
             },
             {
+                key: 'timetable',
+                label: 'nav.timetable',
+                href: '/admin/timetable',
+                icon: CalendarDays,
+                requires: ['classes.view'],
+            },
+            {
+                key: 'teacher-timetable',
+                label: 'nav.timetable',
+                href: '/teacher/timetable',
+                icon: CalendarDays,
+                requires: ['staff.dashboard'],
+            },
+            {
                 key: 'student-timetable',
                 label: 'nav.timetable',
                 href: studentTimetable.url(),

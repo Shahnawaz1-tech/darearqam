@@ -153,5 +153,10 @@
     "Class branch saved. Students moved: :count": "حُفظ فرع الصف. الطلاب المنقولون: :count",
     "A branch admin needs a branch.": "يلزم مدير الفرع فرعٌ.",
     "This branch is inactive.": "هذا الفرع غير نشط.",
-    "Saved.": "تم الحفظ."
+    "Saved.": "تم الحفظ.",
+    "Timetable saved.": "تم حفظ الجدول.",
+    "Period removed.": "تم حذف الحصة.",
+    "Choose a class from the list.": "اختر صفًا من القائمة.",
+    "This class already has a period on :day at :time.": "لدى هذا الصف حصة يوم :day الساعة :time.",
+    "This teacher already has a class on :day at :time.": "لدى هذا المعلم حصة يوم :day الساعة :time."
 }

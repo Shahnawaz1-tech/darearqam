@@ -143,11 +143,17 @@ class DashboardController extends Controller
                 ->values()
             : collect();
 
+        // A period without a section is for the whole class.
+        $forSection = fn (string $column) => fn ($query) => $query->whereNull($column)
+            ->when($student->section_id !== null, fn ($own) => $own->orWhere($column, $student->section_id));
+
         $upcoming = $classId ? DB::table('timetable_slots as s')
             ->leftJoin('courses as c', 'c.id', '=', 's.course_id')
+            ->leftJoin('subjects as sub', 'sub.id', '=', 's.subject_id')
             ->leftJoin('users as u', 'u.id', '=', 's.teacher_id')
             ->where('s.tenant_id', $tenantId)->where('s.class_id', $classId)->where('s.weekday', $today->dayOfWeek)
-            ->select('s.id', 's.starts_at', 's.ends_at', 's.room', 's.live_url', 'c.title as subject', 'u.name as teacher')
+            ->where($forSection('s.section_id'))
+            ->select('s.id', 's.starts_at', 's.ends_at', 's.room', 's.live_url', DB::raw('COALESCE(sub.name, c.title) as subject'), 'u.name as teacher')
             ->orderBy('s.starts_at')->limit(10)->get()->map(function ($slot) use ($today): array {
                 $start = CarbonImmutable::parse($today->toDateString().' '.$slot->starts_at, $today->timezone);
                 $end = CarbonImmutable::parse($today->toDateString().' '.$slot->ends_at, $today->timezone);
@@ -164,9 +170,11 @@ class DashboardController extends Controller
 
         $weeklyTimetable = $classId ? DB::table('timetable_slots as s')
             ->leftJoin('courses as c', 'c.id', '=', 's.course_id')
+            ->leftJoin('subjects as sub', 'sub.id', '=', 's.subject_id')
             ->leftJoin('users as u', 'u.id', '=', 's.teacher_id')
             ->where('s.tenant_id', $tenantId)->where('s.class_id', $classId)
-            ->select('s.id', 's.weekday', 's.starts_at', 's.ends_at', 's.room', 's.live_url', 'c.title as subject', 'u.name as teacher')
+            ->where($forSection('s.section_id'))
+            ->select('s.id', 's.weekday', 's.starts_at', 's.ends_at', 's.room', 's.live_url', DB::raw('COALESCE(sub.name, c.title) as subject'), 'u.name as teacher')
             ->orderBy('s.weekday')->orderBy('s.starts_at')->limit(70)->get()
             ->map(function ($slot) use ($today): array {
                 $slotDate = $today->subDays($today->dayOfWeek)->addDays((int) $slot->weekday);
@@ -206,7 +214,10 @@ class DashboardController extends Controller
         $absent = (int) $attendanceRows->where('status', 'absent')->sum('total');
         $halfDays = (int) $attendanceRows->where('status', 'half_day')->sum('total');
         $attendanceTotal = (int) $attendanceRows->sum('total');
-        $slotsByDay = DB::table('timetable_slots')->where('tenant_id', $tenantId)->when($classId, fn ($q) => $q->where('class_id', $classId))->get(['weekday', 'starts_at', 'ends_at'])->groupBy('weekday');
+        $slotsByDay = $classId === null ? collect() : DB::table('timetable_slots')->where('tenant_id', $tenantId)->where('class_id', $classId)
+            ->where($forSection('section_id'))->get(['weekday', 'starts_at', 'ends_at'])->groupBy('weekday');
+        $hoursOn = fn (int $weekday): float => (float) $slotsByDay->get($weekday, collect())
+            ->sum(fn ($slot) => max(0, CarbonImmutable::parse($slot->starts_at)->diffInMinutes(CarbonImmutable::parse($slot->ends_at))) / 60);
         $attendedByDate = DB::table('attendances')->where('tenant_id', $tenantId)->where('student_id', $studentId)
             ->whereIn('status', ['present', 'late'])->whereBetween('date', [$lastWeekStart->toDateString(), $weekEnd->toDateString()])
             ->selectRaw('DATE(date) as day, COUNT(*) as total')->groupBy('day')->pluck('total', 'day');
@@ -215,14 +226,14 @@ class DashboardController extends Controller
         $lastWeekHours = 0.0;
         for ($i = 0; $i < 7; $i++) {
             $day = $weekStart->addDays($i);
-            $slotHours = (float) $slotsByDay->get($day->dayOfWeek, collect())->sum(fn ($slot) => max(0, CarbonImmutable::parse($slot->ends_at)->diffInMinutes(CarbonImmutable::parse($slot->starts_at))) / 60);
+            $slotHours = $hoursOn($day->dayOfWeek);
             $hours = $attendedByDate->has($day->toDateString()) ? $slotHours : 0.0;
             $thisWeekHours += $hours;
             $days[] = ['label' => $day->format('D'), 'date' => $day->toDateString(), 'hours' => round($hours, 1), 'lastWeekHours' => 0];
         }
         for ($i = 0; $i < 7; $i++) {
             $day = $lastWeekStart->addDays($i);
-            $slotHours = (float) $slotsByDay->get($day->dayOfWeek, collect())->sum(fn ($slot) => max(0, CarbonImmutable::parse($slot->ends_at)->diffInMinutes(CarbonImmutable::parse($slot->starts_at))) / 60);
+            $slotHours = $hoursOn($day->dayOfWeek);
             $dayHours = $attendedByDate->has($day->toDateString()) ? $slotHours : 0.0;
             $lastWeekHours += $dayHours;
             $days[$i]['lastWeekHours'] = round($dayHours, 1);

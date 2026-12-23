@@ -67,6 +67,7 @@ class DashboardController extends Controller
             ->leftJoin('courses as c', function ($join) use ($tenantId): void {
                 $join->on('c.id', '=', 's.course_id')->where('c.tenant_id', $tenantId);
             })
+            ->leftJoin('subjects as sub', 'sub.id', '=', 's.subject_id')
             ->join('classes as cl', function ($join) use ($tenantId, $branchId): void {
                 $join->on('cl.id', '=', 's.class_id')->where('cl.tenant_id', $tenantId);
                 if ($branchId !== null) {
@@ -74,7 +75,7 @@ class DashboardController extends Controller
                 }
             })
             ->where('s.tenant_id', $tenantId)->where('s.teacher_id', $teacherId)->whereIn('s.class_id', $classIds->all())
-            ->select('s.id', 's.weekday', 's.starts_at', 's.ends_at', 's.room', 's.topic', 's.live_url', 'c.title as subject', 'cl.name as class_name')
+            ->select('s.id', 's.weekday', 's.starts_at', 's.ends_at', 's.room', 's.topic', 's.live_url', DB::raw('COALESCE(sub.name, c.title) as subject'), 'cl.name as class_name')
             ->orderBy('s.weekday')->orderBy('s.starts_at')->get()->map(function ($slot) use ($today): array {
                 $classDate = $today->startOfWeek(CarbonImmutable::SUNDAY)->addDays((int) $slot->weekday);
                 $start = CarbonImmutable::parse($classDate->toDateString().' '.$slot->starts_at, $today->timezone);

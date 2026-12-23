@@ -4,13 +4,13 @@ use App\Http\Controllers\Admin\AcademicSessionController;
 use App\Http\Controllers\Admin\AdmissionSettingsController;
 use App\Http\Controllers\Admin\AttendanceAlertSettingsController;
 use App\Http\Controllers\Admin\AttendanceController;
+use App\Http\Controllers\Admin\BranchController;
 use App\Http\Controllers\Admin\BrandingController;
 use App\Http\Controllers\Admin\ClassController;
 use App\Http\Controllers\Admin\ClearApplicationCachesController;
 use App\Http\Controllers\Admin\ContactInquiryController;
 use App\Http\Controllers\Admin\DashboardStatsController;
 use App\Http\Controllers\Admin\DemoDataController;
-use App\Http\Controllers\Admin\BranchController;
 use App\Http\Controllers\Admin\DocumentController;
 use App\Http\Controllers\Admin\ExamController;
 use App\Http\Controllers\Admin\FeeController;
@@ -59,6 +59,7 @@ use App\Http\Controllers\Teacher\DashboardController as TeacherDashboardControll
 use App\Http\Controllers\Teacher\HifzController as TeacherHifzController;
 use App\Http\Controllers\Teacher\SubjectController as TeacherSubjectController;
 use App\Http\Controllers\TenantController;
+use App\Http\Controllers\TimetableController;
 use App\Http\Controllers\WelcomeController;
 use App\Http\Middleware\EnsureActiveAccount;
 use App\Http\Middleware\EnsurePlatformAdmin;
@@ -282,6 +283,14 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
             Route::delete('{branch}', [BranchController::class, 'destroy'])->name('destroy');
         });
 
+        // Weekly timetable
+        Route::prefix('admin/timetable')->name('admin.timetable.')->group(function (): void {
+            Route::get('/', [TimetableController::class, 'index'])->name('index');
+            Route::post('/', [TimetableController::class, 'store'])->name('store');
+            Route::patch('{slot}', [TimetableController::class, 'update'])->name('update');
+            Route::delete('{slot}', [TimetableController::class, 'destroy'])->name('destroy');
+        });
+
         // Public website content: owners and admins only, not branch admins.
         Route::middleware(RequireTenantRole::class.':owner,admin')->prefix('admin/homepage')->name('admin.homepage.')->group(function (): void {
             Route::get('/', [HomepageController::class, 'index'])->name('index');
@@ -348,6 +357,7 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::post('teacher/exams/{exam}/marks', [ExamController::class, 'saveMarks'])->name('teacher.exams.marks.store');
         Route::get('teacher/exams/{exam}/export', [ExamController::class, 'export'])->name('teacher.exams.export');
         Route::get('teacher/exams/{exam}/date-sheet/print', [ExamController::class, 'printDateSheet'])->name('teacher.exams.date-sheet.print');
+        Route::get('teacher/timetable', [TimetableController::class, 'mine'])->name('teacher.timetable.index');
         Route::get('teacher/hifz', [TeacherHifzController::class, 'index'])->name('teacher.hifz.index');
         Route::get('teacher/subjects', [TeacherSubjectController::class, 'index'])->name('teacher.subjects.index');
         Route::get('teacher/syllabus', [SyllabusCoverageController::class, 'teacher'])->middleware(RequireTenantRole::class.':staff')->name('teacher.syllabus.index');

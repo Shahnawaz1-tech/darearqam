@@ -173,5 +173,10 @@
     "Class branch saved. Students moved: :count": "درجے کی شاخ محفوظ ہو گئی۔ منتقل ہونے والے طلبہ: :count",
     "A branch admin needs a branch.": "برانچ ایڈمن کے لیے شاخ ضروری ہے۔",
     "This branch is inactive.": "یہ شاخ غیر فعال ہے۔",
-    "Saved.": "محفوظ ہو گیا۔"
+    "Saved.": "محفوظ ہو گیا۔",
+    "Timetable saved.": "ٹائم ٹیبل محفوظ ہو گیا۔",
+    "Period removed.": "پیریڈ ہٹا دیا گیا۔",
+    "Choose a class from the list.": "فہرست میں سے درجہ منتخب کریں۔",
+    "This class already has a period on :day at :time.": "اس درجے کا :day کو :time بجے پہلے سے ایک پیریڈ ہے۔",
+    "This teacher already has a class on :day at :time.": "یہ استاد :day کو :time بجے پہلے سے ایک کلاس لے رہے ہیں۔"
 }

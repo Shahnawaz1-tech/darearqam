@@ -40,7 +40,7 @@ const sectionDetails: Record<
     StudentSection,
     { title: keyof StudentCopy; icon: typeof BookOpen }
 > = {
-    courses: { title: 'learningPath', icon: BookOpen },
+    courses: { title: 'subjectsTitle', icon: BookOpen },
     timetable: {
         title: 'upcomingClasses',
         icon: CalendarDays,
