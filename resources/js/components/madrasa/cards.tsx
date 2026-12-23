@@ -1,4 +1,3 @@
-import { Link } from '@inertiajs/react';
 import {
     BookOpen,
     ChevronLeft,
@@ -18,6 +17,7 @@ import {
     BTN_OUTLINE,
     BTN_PRIMARY,
     SmartLink,
+    useSiteHref,
     useDateFormat,
     useLabel,
 } from './ui';
@@ -104,9 +104,9 @@ export function EntryCard({ item, section }: { item: Entry; section: string }) {
     return (
         <article className={CARD}>
             {section !== 'questions' && (
-                <Link href={href} tabIndex={-1} aria-hidden="true">
+                <SmartLink href={href} tabIndex={-1} aria-hidden="true">
                     <Cover item={item} className="aspect-video w-full" />
-                </Link>
+                </SmartLink>
             )}
             <div className="flex flex-1 flex-col p-5">
                 <div className="flex flex-wrap items-center gap-x-3 text-xs text-sage">
@@ -128,9 +128,9 @@ export function EntryCard({ item, section }: { item: Entry; section: string }) {
                     )}
                 </div>
                 <h3 className="mt-2 text-lg font-bold text-forest">
-                    <Link href={href} className="hover:underline">
+                    <SmartLink href={href} className="hover:underline">
                         {item.title}
-                    </Link>
+                    </SmartLink>
                 </h3>
                 {section === 'departments' && other && other !== item.title && (
                     <p className="text-sm text-sage">{other}</p>
@@ -148,14 +148,14 @@ export function EntryCard({ item, section }: { item: Entry; section: string }) {
                 <p className="mt-2 line-clamp-3 flex-1 text-sm text-sage">
                     {item.summary}
                 </p>
-                <Link
+                <SmartLink
                     href={href}
                     className="mt-4 self-start text-sm font-semibold text-forest underline-offset-4 hover:underline"
                 >
                     {section === 'departments'
                         ? t('madrasa.learnMore')
                         : t('madrasa.readMore')}
-                </Link>
+                </SmartLink>
             </div>
         </article>
     );
@@ -166,7 +166,7 @@ export function BookCard({ item }: { item: Entry }) {
 
     return (
         <article className={CARD}>
-            <Link
+            <SmartLink
                 href={href}
                 tabIndex={-1}
                 aria-hidden="true"
@@ -176,12 +176,12 @@ export function BookCard({ item }: { item: Entry }) {
                     item={item}
                     className="mx-auto aspect-[2/3] w-full max-w-44 rounded-md shadow-lg transition group-hover:scale-[1.03]"
                 />
-            </Link>
+            </SmartLink>
             <div className="flex flex-1 flex-col p-4 text-center">
                 <h3 className="font-bold text-forest">
-                    <Link href={href} className="hover:underline">
+                    <SmartLink href={href} className="hover:underline">
                         {item.title}
-                    </Link>
+                    </SmartLink>
                 </h3>
                 {item.author && (
                     <p className="text-sm text-charcoal">{item.author}</p>
@@ -200,13 +200,16 @@ export function BookCard({ item }: { item: Entry }) {
 
 export function BookActions({ item }: { item: Entry }) {
     const { t } = useI18n();
+    const siteHref = useSiteHref();
     if (!item.can_read && !item.can_download) return null;
 
     return (
         <div className="mt-4 flex flex-wrap justify-center gap-2">
             {item.can_read && (
                 <a
-                    href={`/madrasa/library/${item.id}/file/read`}
+                    href={siteHref(
+                        `/madrasa/library/${item.id}/file/read`,
+                    )}
                     target="_blank"
                     rel="noopener"
                     className={BTN_PRIMARY}
@@ -216,7 +219,9 @@ export function BookActions({ item }: { item: Entry }) {
             )}
             {item.can_download && (
                 <a
-                    href={`/madrasa/library/${item.id}/file/download`}
+                    href={siteHref(
+                        `/madrasa/library/${item.id}/file/download`,
+                    )}
                     className={BTN_OUTLINE}
                 >
                     {t('madrasa.download')}

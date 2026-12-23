@@ -6,10 +6,8 @@ use App\Models\Exam;
 use App\Models\Result;
 use App\Models\Scopes\TenantScope;
 use App\Models\Student;
-use App\Models\Tenant;
 use App\Services\ExamResultService;
-use App\Tenancy\TenantContext;
-use Illuminate\Database\Eloquent\Collection;
+use App\Support\Homepage\PublicTenant;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -56,14 +54,14 @@ class ResultController extends Controller
 
     private function findInternal(string $roll, string $reg): ?array
     {
-        $tenantId = config('madrasa.public_tenant_id');
-        if (! is_numeric($tenantId)) {
+        $tenant = PublicTenant::find();
+        if ($tenant === null) {
             return null;
         }
 
-        return $this->withinPublicTenant((int) $tenantId, function () use ($roll, $reg, $tenantId): ?array {
+        return PublicTenant::run($tenant, function () use ($roll, $reg, $tenant): ?array {
             $students = Student::withoutGlobalScope(TenantScope::class)
-                ->where('tenant_id', (int) $tenantId)
+                ->where('tenant_id', $tenant->id)
                 ->where(function ($query) use ($roll): void {
                     $query->where('roll_number', $roll)
                         ->orWhere('admission_number', $roll);
@@ -95,14 +93,14 @@ class ResultController extends Controller
 
     private function findWifaq(string $roll, string $reg): ?array
     {
-        $tenantId = config('madrasa.public_tenant_id');
-        if (! is_numeric($tenantId)) {
+        $tenant = PublicTenant::find();
+        if ($tenant === null) {
             return null;
         }
 
-        return $this->withinPublicTenant((int) $tenantId, function () use ($roll, $reg, $tenantId): ?array {
+        return PublicTenant::run($tenant, function () use ($roll, $reg, $tenant): ?array {
             $students = Student::withoutGlobalScope(TenantScope::class)
-                ->where('tenant_id', (int) $tenantId)
+                ->where('tenant_id', $tenant->id)
                 ->where(function ($query) use ($roll): void {
                     $query->where('roll_number', $roll)
                         ->orWhere('admission_number', $roll);
@@ -129,25 +127,6 @@ class ResultController extends Controller
 
             return $this->publishedResultData($student, $exam);
         });
-    }
-
-    private function withinPublicTenant(int $tenantId, \Closure $callback): ?array
-    {
-        $tenant = Tenant::query()->find($tenantId);
-        if ($tenant === null) {
-            return null;
-        }
-
-        $context = app(TenantContext::class);
-        $previousTenant = $context->current();
-        $previousTenants = $context->tenants();
-        $context->initialize(new Collection([$tenant]), $tenant);
-
-        try {
-            return $callback();
-        } finally {
-            $context->initialize($previousTenants, $previousTenant);
-        }
     }
 
     private function publishedResultData(Student $student, ?Exam $exam): ?array

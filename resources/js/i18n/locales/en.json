@@ -1495,5 +1495,17 @@
     "setup.session": "Add the academic year",
     "setup.classes": "Add classes and sections",
     "setup.teachers": "Add teachers",
-    "setup.students": "Admit the first student"
+    "setup.students": "Admit the first student",
+    "madrasa.previewOnly": "Only you can see this website. Turn it on in the office to open it to visitors.",
+    "website.title": "Website for visitors",
+    "website.on": "Open",
+    "website.off": "Closed",
+    "website.offHint": "Visitors cannot see your website yet. You can preview it first.",
+    "website.onHint": "Visitors can read your website, look up results and write to you at this address:",
+    "website.always": "The server settings always keep this madrasa’s website open.",
+    "website.address": "Website address",
+    "website.addressHint": "Small English letters, numbers and hyphens. If you change it, links you shared before stop working, and it is also the code people use to register.",
+    "website.open": "Open to visitors",
+    "website.close": "Close to visitors",
+    "website.saveAddress": "Save address"
 }

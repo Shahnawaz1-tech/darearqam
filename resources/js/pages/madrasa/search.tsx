@@ -26,7 +26,7 @@ export default function MadrasaSearch({
     function submit(event: FormEvent) {
         event.preventDefault();
         router.get(
-            '/madrasa/search',
+            `${site.base}/search`,
             { q: term.trim() },
             { preserveState: true },
         );

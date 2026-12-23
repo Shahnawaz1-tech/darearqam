@@ -54,7 +54,7 @@ class MadrasaSiteController extends Controller
                     ->through(fn (Model $record): array => $this->content->present($type, $record)),
                 'categories' => $categories,
                 'filters' => ['q' => $term, 'category' => $category],
-                'seo' => PublicSeo::for("madrasa/{$section}", __(ucfirst($section)).' · '.$site['name'], $site['intro'] ?: $site['name']),
+                'seo' => PublicSeo::for(PublicTenant::canonicalPath($tenant, $section), __(ucfirst($section)).' · '.$site['name'], $site['intro'] ?: $site['name']),
             ]);
         });
     }
@@ -68,7 +68,7 @@ class MadrasaSiteController extends Controller
             $record = $this->content->query($type)->findOrFail((int) $entry);
             $item = $this->content->present($type, $record, withBody: true);
             $site = $this->site->chrome($tenant);
-            $seo = PublicSeo::for("madrasa/{$section}/{$item['slug']}", $item['title'].' · '.$site['name'], $item['summary'] ?: $site['name']);
+            $seo = PublicSeo::for(PublicTenant::canonicalPath($tenant, "{$section}/{$item['slug']}"), $item['title'].' · '.$site['name'], $item['summary'] ?: $site['name']);
             if ($item['image']) {
                 $seo['image'] = rtrim((string) config('app.url'), '/').$item['image'];
             }
@@ -92,7 +92,7 @@ class MadrasaSiteController extends Controller
                 'site' => $site,
                 'page' => $page,
                 ...$data,
-                'seo' => PublicSeo::for("madrasa/page/{$page}", __(ucfirst($page)).' · '.$site['name'], $site['intro'] ?: $site['name']),
+                'seo' => PublicSeo::for(PublicTenant::canonicalPath($tenant, "page/{$page}"), __(ucfirst($page)).' · '.$site['name'], $site['intro'] ?: $site['name']),
             ]);
         });
     }

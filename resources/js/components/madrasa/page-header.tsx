@@ -1,6 +1,5 @@
-import { Link } from '@inertiajs/react';
 import { useI18n } from '@/lib/i18n';
-import { Ornament } from './ui';
+import { Ornament, SmartLink } from './ui';
 
 export default function PageHeader({ title }: { title: string }) {
     const { t } = useI18n();
@@ -11,12 +10,12 @@ export default function PageHeader({ title }: { title: string }) {
                 {title}
             </h1>
             <Ornament className="my-3" />
-            <Link
+            <SmartLink
                 href="/madrasa"
                 className="text-sm text-white/75 hover:text-white"
             >
                 {t('madrasa.backHome')}
-            </Link>
+            </SmartLink>
         </div>
     );
 }

@@ -78,6 +78,7 @@ use App\Http\Controllers\TimetableController;
 use App\Http\Controllers\WelcomeController;
 use App\Http\Middleware\EnsureActiveAccount;
 use App\Http\Middleware\EnsurePlatformAdmin;
+use App\Http\Middleware\OpenMadrasaSite;
 use App\Http\Middleware\RequirePasswordChange;
 use App\Http\Middleware\RequireTenantRole;
 use Illuminate\Support\Facades\Route;
@@ -98,6 +99,19 @@ Route::post('demo-request', PublicDemoRequestController::class)
     ->name('demo-requests.store');
 Route::get('privacy', [LegalController::class, 'privacy'])->name('legal.privacy');
 Route::get('terms', [LegalController::class, 'terms'])->name('legal.terms');
+// Every other madrasa's website, once its owner has turned it on. Same pages as /madrasa.
+Route::prefix('m/{site}')->where(['site' => '[a-z0-9-]+'])->middleware(OpenMadrasaSite::class)->name('madrasa-site.')->group(function (): void {
+    Route::get('/', WelcomeController::class)->name('home');
+    Route::get('search', [MadrasaSiteController::class, 'search'])->middleware('throttle:30,1')->name('search');
+    Route::get('page/{page}', [MadrasaSiteController::class, 'page'])->name('page');
+    Route::post('contact', ContactController::class)->middleware('throttle:10,1')->name('contact');
+    Route::post('results/internal', [ResultController::class, 'internal'])->middleware(['throttle:10,1', 'throttle:result-roll'])->name('results.internal');
+    Route::post('results/wifaq', [ResultController::class, 'wifaq'])->middleware(['throttle:10,1', 'throttle:result-roll'])->name('results.wifaq');
+    Route::get('library/{entry}/file/{mode}', [MadrasaSiteController::class, 'file'])
+        ->whereNumber('entry')->whereIn('mode', ['read', 'download'])->middleware('throttle:30,1')->name('file');
+    Route::get('{section}', [MadrasaSiteController::class, 'section'])->name('section');
+    Route::get('{section}/{entry}', [MadrasaSiteController::class, 'show'])->name('show');
+});
 Route::get('robots.txt', [CrawlerController::class, 'robots'])->name('robots');
 Route::get('sitemap.xml', [CrawlerController::class, 'sitemap'])->name('sitemap');
 Route::middleware('guest')->group(function (): void {
@@ -324,6 +338,7 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::middleware(RequireTenantRole::class.':owner,admin')->prefix('admin/homepage')->name('admin.homepage.')->group(function (): void {
             Route::get('/', [HomepageController::class, 'index'])->name('index');
             Route::put('settings', [HomepageController::class, 'updateSettings'])->name('settings');
+            Route::put('website', [HomepageController::class, 'publish'])->name('website');
             Route::post('settings/images/{slot}', [HomepageController::class, 'updateImage'])->name('image');
             Route::post('starter', [HomepageController::class, 'starter'])->name('starter');
             Route::post('entries/{type}', [HomepageController::class, 'store'])->name('entries.store');

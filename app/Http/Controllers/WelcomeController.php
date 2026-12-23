@@ -5,11 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\MadrasaClass;
 use App\Models\PositionHolder;
 use App\Models\Student;
-use App\Models\Tenant;
 use App\Services\MadrasaSite;
 use App\Support\Homepage\PublicTenant;
 use App\Support\PublicSeo;
-use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,12 +19,15 @@ class WelcomeController extends Controller
     public function __invoke(Request $request, MadrasaSite $site): Response|RedirectResponse
     {
         // Signed-in people go to their dashboard. Website editors can ask for a preview.
-        if ($request->user() && ! ($request->boolean('preview') && $this->canPreview($request))) {
+        // A madrasa's own address (/m/...) is open to everyone, signed in or not.
+        $tenant = PublicTenant::find();
+        $onOwnAddress = PublicTenant::base() !== '/madrasa';
+        if ($request->user() && ! $onOwnAddress
+            && ! ($request->boolean('preview') && $tenant !== null && PublicTenant::canPreview($request, $tenant))) {
             return to_route('dashboard');
         }
 
-        $tenantId = config('madrasa.public_tenant_id');
-        $tenantId = is_numeric($tenantId) && (int) $tenantId > 0 ? (int) $tenantId : null;
+        $tenantId = $tenant?->id;
 
         $stats = ['students' => 0, 'teachers' => 0, 'classes' => 0, 'depts' => 0];
         $departments = collect();
@@ -62,13 +63,12 @@ class WelcomeController extends Controller
                 ->get()->map(fn (PositionHolder $holder): array => $holder->toPublicArray());
         }
 
-        $tenant = PublicTenant::find();
         [$chrome, $sections] = $tenant === null
             ? [$site->chrome(null), []]
             : PublicTenant::run($tenant, fn (): array => [$site->chrome($tenant), $site->home($tenant, $stats)]);
 
-        // "/" and "/madrasa" can be the same page; search engines get one address.
-        $path = PublicTenant::isHomepage() ? '/' : 'madrasa';
+        // Several addresses can show the same page; search engines get one.
+        $path = $tenant === null ? 'madrasa' : PublicTenant::canonicalPath($tenant);
         $seo = PublicSeo::for($path, $chrome['name'], $chrome['intro'] ?: $chrome['name']);
         foreach ($sections as $section) {
             $image = $section['key'] === 'hero' ? ($section['data']->slides[0]['image'] ?? null) : null;
@@ -85,14 +85,5 @@ class WelcomeController extends Controller
             'sections' => $sections,
             'seo' => $seo,
         ]);
-    }
-
-    private function canPreview(Request $request): bool
-    {
-        $membership = app(TenantContext::class)->current();
-
-        return $membership !== null
-            && (int) $membership->getKey() === (int) config('madrasa.public_tenant_id')
-            && in_array($membership->pivot->role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN], true);
     }
 }

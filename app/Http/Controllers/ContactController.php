@@ -3,11 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\ContactInquiry;
-use App\Models\Tenant;
-use App\Tenancy\TenantContext;
+use App\Support\Homepage\PublicTenant;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Database\Eloquent\Collection;
 
 class ContactController extends Controller
 {
@@ -26,23 +24,13 @@ class ContactController extends Controller
             'message' => ['required', 'string', 'max:2000'],
         ]);
 
-        $tenantId = config('madrasa.public_tenant_id');
-        $tenant = is_numeric($tenantId) ? Tenant::query()->find((int) $tenantId) : null;
+        $tenant = PublicTenant::find();
 
-        if (! $tenant instanceof Tenant) {
-            return back()->with('contact_error', 'The contact form is temporarily unavailable. Please contact the school directly.');
+        if ($tenant === null || ! $tenant->isWritable()) {
+            return back()->with('contact_error', __('The contact form is closed at the moment. Please contact the madrasa directly.'));
         }
 
-        $context = app(TenantContext::class);
-        $previousTenant = $context->current();
-        $previousTenants = $context->tenants();
-        $context->initialize(new Collection([$tenant]), $tenant);
-
-        try {
-            ContactInquiry::create($validated);
-        } finally {
-            $context->initialize($previousTenants, $previousTenant);
-        }
+        PublicTenant::run($tenant, fn () => ContactInquiry::create($validated));
 
         return back()->with('contact_success', true);
     }

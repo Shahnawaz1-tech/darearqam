@@ -15,7 +15,7 @@ import LanguageSwitcher from '@/components/language-switcher';
 import { useI18n } from '@/lib/i18n';
 import { dashboard, login } from '@/routes';
 import type { NavItem, Site } from './types';
-import { BTN, FIELD, Ornament, SmartLink, useLabel } from './ui';
+import { BTN, FIELD, Ornament, SmartLink, useLabel, useSiteHref } from './ui';
 
 const telHref = (number: string) => `tel:${number.replace(/[^+\d]/g, '')}`;
 export const whatsappHref = (number: string) =>
@@ -155,6 +155,7 @@ function DesktopItem({ item }: { item: NavItem }) {
 function Header({ site }: { site: Site }) {
     const { t, locale } = useI18n();
     const { auth } = usePage<{ auth: { user: unknown } }>().props;
+    const siteHref = useSiteHref();
     const [menu, setMenu] = useState(false);
     const [search, setSearch] = useState(false);
     const [term, setTerm] = useState('');
@@ -173,7 +174,7 @@ function Header({ site }: { site: Site }) {
     function submit(event: FormEvent) {
         event.preventDefault();
         if (term.trim().length >= 2)
-            router.get('/madrasa/search', { q: term.trim() });
+            router.get(siteHref('/madrasa/search'), { q: term.trim() });
     }
 
     const portal = (
@@ -193,7 +194,7 @@ function Header({ site }: { site: Site }) {
             }
         >
             <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-8">
-                <Link
+                <SmartLink
                     href="/madrasa"
                     className="flex min-w-0 items-center gap-3"
                 >
@@ -212,7 +213,7 @@ function Header({ site }: { site: Site }) {
                             </span>
                         )}
                     </span>
-                </Link>
+                </SmartLink>
                 <div className="flex shrink-0 items-center gap-2 sm:gap-3">
                     <span className="hidden md:inline">{portal}</span>
                     <button
@@ -225,12 +226,12 @@ function Header({ site }: { site: Site }) {
                         <Search className="size-5" />
                     </button>
                     <span className="hidden sm:inline">
-                        <Link
+                        <SmartLink
                             href="/madrasa/page/contact"
                             className={`${BTN} bg-gold text-forest-deep hover:brightness-105`}
                         >
                             {t('madrasa.inquiry')}
-                        </Link>
+                        </SmartLink>
                     </span>
                     <button
                         type="button"
@@ -320,12 +321,12 @@ function Header({ site }: { site: Site }) {
                     ))}
                     <div className="flex items-center justify-between gap-3 py-3">
                         {portal}
-                        <Link
+                        <SmartLink
                             href="/madrasa/page/contact"
                             className={`${BTN} bg-gold text-forest-deep`}
                         >
                             {t('madrasa.inquiry')}
-                        </Link>
+                        </SmartLink>
                     </div>
                 </nav>
             )}
@@ -371,13 +372,13 @@ function Footer({ site }: { site: Site }) {
                     <div>
                         <h2 className={heading}>{t('madrasa.departments')}</h2>
                         {site.footerDepartments.map((d) => (
-                            <Link
+                            <SmartLink
                                 key={d.id}
                                 href={`/madrasa/departments/${d.slug}`}
                                 className={link}
                             >
                                 {d.title}
-                            </Link>
+                            </SmartLink>
                         ))}
                     </div>
                 )}
@@ -441,13 +442,13 @@ function Footer({ site }: { site: Site }) {
                     </p>
                     <div className="flex flex-wrap gap-4">
                         {site.legal.map((page) => (
-                            <Link
+                            <SmartLink
                                 key={page}
                                 href={`/madrasa/page/${page}`}
                                 className="hover:text-white"
                             >
                                 {t(`madrasa.page.${page}`)}
-                            </Link>
+                            </SmartLink>
                         ))}
                         <button
                             type="button"
@@ -490,6 +491,14 @@ export default function Chrome({
                 >
                     {t('madrasa.skip')}
                 </a>
+                {site.preview && (
+                    <p
+                        role="status"
+                        className="bg-gold px-4 py-2 text-center text-sm font-semibold text-charcoal"
+                    >
+                        {t('madrasa.previewOnly')}
+                    </p>
+                )}
                 <TopBar site={site} />
                 <Header site={site} />
                 <main id="main">{children}</main>

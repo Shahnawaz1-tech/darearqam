@@ -230,5 +230,10 @@
     "Assalamu alaikum :name,": "السلام عليكم :name،",
     ":madrasa has made a login for you. Your login email is:": "أنشأت :madrasa تسجيل دخول لك. بريد الدخول:",
     "Choose your password": "اختر كلمة المرور",
-    "This link works once and for :days days. If it stops working, ask the madrasa office for a new one.": "يعمل هذا الرابط مرة واحدة ولمدة :days أيام. إن لم يعمل فاطلب رابطًا جديدًا من مكتب المدرسة."
+    "This link works once and for :days days. If it stops working, ask the madrasa office for a new one.": "يعمل هذا الرابط مرة واحدة ولمدة :days أيام. إن لم يعمل فاطلب رابطًا جديدًا من مكتب المدرسة.",
+    "The contact form is closed at the moment. Please contact the madrasa directly.": "نموذج التواصل مغلق حاليًا. يرجى التواصل مع المدرسة مباشرة.",
+    "Use small English letters, numbers and single hyphens only.": "استخدم أحرفًا إنجليزية صغيرة وأرقامًا وشرطات مفردة فقط.",
+    "Another madrasa already uses this name.": "تستخدم مدرسة أخرى هذا الاسم بالفعل.",
+    "Your website is open to visitors.": "موقعك مفتوح للزوار.",
+    "Your website is closed to visitors.": "موقعك مغلق أمام الزوار."
 }

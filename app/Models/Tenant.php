@@ -26,6 +26,7 @@ use Illuminate\Support\Str;
  * @property Carbon|null $access_ends_on
  * @property int|null $student_limit_override
  * @property Carbon|null $setup_dismissed_at
+ * @property bool $website_enabled
  * @property-read Plan|null $plan
  * @property-read User|null $applicant
  * @property string|null $logo_path
@@ -60,6 +61,7 @@ class Tenant extends Model
             'access_ends_on' => 'date',
             'student_limit_override' => 'integer',
             'setup_dismissed_at' => 'datetime',
+            'website_enabled' => 'boolean',
         ];
     }
 

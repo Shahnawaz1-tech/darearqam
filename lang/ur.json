@@ -250,5 +250,10 @@
     "Assalamu alaikum :name,": "السلام علیکم :name،",
     ":madrasa has made a login for you. Your login email is:": ":madrasa نے آپ کے لیے لاگ اِن بنایا ہے۔ آپ کا لاگ اِن ای میل:",
     "Choose your password": "اپنا پاس ورڈ منتخب کریں",
-    "This link works once and for :days days. If it stops working, ask the madrasa office for a new one.": "یہ لنک ایک بار اور :days دن تک چلتا ہے۔ اگر کام نہ کرے تو مدرسے کے دفتر سے نیا لنک لیں۔"
+    "This link works once and for :days days. If it stops working, ask the madrasa office for a new one.": "یہ لنک ایک بار اور :days دن تک چلتا ہے۔ اگر کام نہ کرے تو مدرسے کے دفتر سے نیا لنک لیں۔",
+    "The contact form is closed at the moment. Please contact the madrasa directly.": "رابطہ فارم اس وقت بند ہے۔ براہِ کرم مدرسے سے براہِ راست رابطہ کریں۔",
+    "Use small English letters, numbers and single hyphens only.": "صرف چھوٹے انگریزی حروف، ہندسے اور ایک ڈیش استعمال کریں۔",
+    "Another madrasa already uses this name.": "یہ نام پہلے ہی کوئی دوسرا مدرسہ استعمال کر رہا ہے۔",
+    "Your website is open to visitors.": "آپ کی ویب سائٹ عوام کے لیے کھل گئی۔",
+    "Your website is closed to visitors.": "آپ کی ویب سائٹ عوام کے لیے بند ہے۔"
 }

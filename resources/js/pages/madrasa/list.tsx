@@ -42,7 +42,7 @@ export default function MadrasaList({
 
     const visit = (q: string, category: string) =>
         router.get(
-            `/madrasa/${section}`,
+            `${site.base}/${section}`,
             { ...(q ? { q } : {}), ...(category ? { category } : {}) },
             { preserveState: true, preserveScroll: true },
         );

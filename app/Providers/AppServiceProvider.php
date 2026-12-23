@@ -73,7 +73,8 @@ class AppServiceProvider extends ServiceProvider
         });
         RateLimiter::for('result-roll', function (Request $request): array {
             $roll = mb_strtolower(trim((string) $request->input('roll', '')));
-            $key = hash('sha256', $roll);
+            // Two madrasas can use the same roll number.
+            $key = hash('sha256', $roll.'|'.$request->route('site'));
 
             return [Limit::perMinute(10)->by($key)];
         });
