@@ -27,13 +27,13 @@ import {
     HomeworkList,
     HoursChart,
     KpiCard,
-    LeaveWidget,
     Notices,
     PrayerStrip,
     QuickActions,
     SectionTitle,
     UpcomingClasses,
 } from '@/components/student/dashboard-widgets';
+import { LeavePanel, type Leave } from '@/components/classwork/leave-panel';
 
 export type Props = Record<string, unknown> & {
     student: {
@@ -207,13 +207,7 @@ export type Props = Record<string, unknown> & {
         date: string;
         teacher: string;
     }[];
-    leave: {
-        id: number;
-        fromDate: string;
-        toDate: string;
-        reason: string;
-        status: string;
-    }[];
+    leave: Leave[];
     notices: {
         id: number;
         title: string;
@@ -563,7 +557,11 @@ export default function StudentDashboard(props: Props) {
                         </section>
                         <section id="leave" className={panel}>
                             <SectionTitle>{t.leaveRequests}</SectionTitle>
-                            <LeaveWidget items={props.leave} t={t} />
+                            <LeavePanel
+                                compact
+                                leave={props.leave}
+                                url="/student/leave-requests"
+                            />
                         </section>
                         <section id="notices" className={panel}>
                             <SectionTitle>{t.notices}</SectionTitle>

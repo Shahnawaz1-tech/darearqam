@@ -11,6 +11,7 @@ use App\Models\HomeworkSubmission;
 use App\Models\LeaveRequest;
 use App\Models\Student;
 use App\Models\Thread;
+use App\Services\LeaveRequestService;
 use App\Support\SafeOriginalFilename;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
@@ -107,12 +108,21 @@ class StudentActionController extends Controller
         );
     }
 
-    public function createLeave(LeaveRequestForm $request): RedirectResponse
+    public function createLeave(LeaveRequestForm $request, LeaveRequestService $leaves): RedirectResponse
     {
         $student = $this->student();
-        $student->leaveRequests()->create($request->validated());
+        $leaves->ask($student, $request->user(), $request->validated());
         $this->clearDashboard($student);
-        return back()->with('student_success', 'Your leave request was sent.');
+
+        return back()->with('success', __('Your leave request was sent.'));
+    }
+
+    public function withdrawLeave(LeaveRequest $leave, LeaveRequestService $leaves): RedirectResponse
+    {
+        abort_unless((int) $leave->student_id === (int) $this->student()->id, 404);
+        $leaves->withdraw($leave);
+
+        return back()->with('success', __('Leave request taken back.'));
     }
 
     public function reply(ThreadReplyRequest $request, Thread $thread, TenantContext $context): RedirectResponse

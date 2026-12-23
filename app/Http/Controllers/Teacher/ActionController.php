@@ -235,18 +235,6 @@ class ActionController extends Controller
         return back()->with('success', 'Remark saved.');
     }
 
-    public function leave(Request $request, TenantContext $context, int $leave)
-    {
-        $validated = $request->validate(['status' => ['required', 'in:approved,rejected'], 'note' => ['nullable', 'string', 'max:2000']]);
-        $tenant = $context->current();
-        $row = DB::table('leave_requests')->join('students', 'students.id', '=', 'leave_requests.student_id')->where('leave_requests.tenant_id', $tenant->id)->where('leave_requests.id', $leave)
-            ->when($request->user()->branch_id !== null, fn ($query) => $query->where('students.branch_id', $request->user()->branch_id))->select('leave_requests.*', 'students.class_id')->first();
-        abort_unless($row !== null && in_array((int) $row->class_id, $this->assignedClassIds($request, $tenant), true), 403);
-        DB::table('leave_requests')->where('id', $leave)->update(['status' => $validated['status'], 'decided_by' => $request->user()->id, 'decided_at' => now(), 'updated_at' => now()]);
-
-        return back()->with('success', 'Leave request updated.');
-    }
-
     public function reply(Request $request, TenantContext $context, int $message)
     {
         $validated = $request->validate(['body' => ['required', 'string', 'max:2000']]);

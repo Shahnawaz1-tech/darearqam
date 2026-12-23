@@ -6,6 +6,7 @@ import {
     BookOpen,
     CalendarCheck,
     CalendarDays,
+    CalendarOff,
     FileText,
     GraduationCap,
     Search,
@@ -22,6 +23,7 @@ import {
     SubjectGrid,
     WeeklyTimetable,
 } from '@/components/student/dashboard-widgets';
+import { LeavePanel } from '@/components/classwork/leave-panel';
 import type { StudentCopy } from '@/components/student/copy';
 import type { Props } from '@/pages/student/dashboard';
 import { dashboard } from '@/routes/student';
@@ -34,6 +36,7 @@ export type StudentSection =
     | 'homework'
     | 'results'
     | 'fees'
+    | 'leave'
     | 'notices';
 
 const sectionDetails: Record<
@@ -49,6 +52,7 @@ const sectionDetails: Record<
     homework: { title: 'assignments', icon: FileText },
     results: { title: 'results', icon: GraduationCap },
     fees: { title: 'fees', icon: Wallet },
+    leave: { title: 'leaveRequests', icon: CalendarOff },
     notices: { title: 'notices', icon: Bell },
 };
 
@@ -97,6 +101,7 @@ export default function StudentSectionPage(
                 'latestResult',
                 'resultsHistory',
                 'upcomingExams',
+                'leave',
                 'notices',
             ],
         },
@@ -156,6 +161,13 @@ export default function StudentSectionPage(
                 );
             case 'fees':
                 return <FeeWidget fees={props.fees} t={t} />;
+            case 'leave':
+                return (
+                    <LeavePanel
+                        leave={props.leave}
+                        url="/student/leave-requests"
+                    />
+                );
             case 'notices':
                 return <Notices items={filteredNotices} t={t} />;
         }

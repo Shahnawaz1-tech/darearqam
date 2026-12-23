@@ -38,6 +38,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DocumentVerificationController;
 use App\Http\Controllers\HomeworkController;
 use App\Http\Controllers\InvitationController;
+use App\Http\Controllers\LeaveRequestController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\OfflineAccessController;
 use App\Http\Controllers\ParentPortalController;
@@ -361,6 +362,9 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
             Route::put('homework/{homework}/students', [HomeworkController::class, 'check'])->name('homework.check');
             Route::get('homework/{homework}/attachment', [PrivateStudentFileController::class, 'staffHomeworkAttachment'])->name('homework.attachment');
             Route::get('homework-submissions/{submission}/download', [PrivateStudentFileController::class, 'teacherSubmission'])->name('homework-submissions.download');
+
+            Route::get('leave-requests', [LeaveRequestController::class, 'index'])->name('leave.index');
+            Route::patch('leave-requests/{leave}', [LeaveRequestController::class, 'update'])->name('leave.update');
         });
     }
 
@@ -384,7 +388,6 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::post('teacher/marks', [TeacherActionController::class, 'marks'])->name('teacher.marks.store');
         Route::post('teacher/hifz', [TeacherActionController::class, 'hifz'])->name('teacher.hifz.store');
         Route::post('teacher/remarks', [TeacherActionController::class, 'remark'])->name('teacher.remarks.store');
-        Route::patch('teacher/leave-requests/{leave}', [TeacherActionController::class, 'leave'])->name('teacher.leave.update');
         Route::post('teacher/messages/{message}/reply', [TeacherActionController::class, 'reply'])->name('teacher.messages.reply');
         Route::post('teacher/class-diary', [TeacherActionController::class, 'classDiary'])->name('teacher.class-diary.store');
         Route::get('teacher/export/attendance', [TeacherActionController::class, 'exportAttendance'])->name('teacher.export.attendance');
@@ -442,6 +445,12 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
     Route::post('student/leave-requests', [StudentActionController::class, 'createLeave'])
         ->middleware(RequireTenantRole::class.':student')
         ->name('student.leave.store');
+    Route::get('student/leave-requests', [StudentDashboardController::class, 'leave'])
+        ->middleware(RequireTenantRole::class.':student')
+        ->name('student.leave');
+    Route::delete('student/leave-requests/{leave}', [StudentActionController::class, 'withdrawLeave'])
+        ->middleware(RequireTenantRole::class.':student')
+        ->name('student.leave.destroy');
     Route::post('student/threads/{thread}/reply', [StudentActionController::class, 'reply'])
         ->middleware(RequireTenantRole::class.':student')
         ->name('student.thread.reply');
@@ -457,6 +466,12 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
     Route::get('parent/children/{student}', [ParentPortalController::class, 'show'])
         ->middleware(RequireTenantRole::class.':parent')
         ->name('parent.children.show');
+    Route::post('parent/children/{student}/leave-requests', [ParentPortalController::class, 'askLeave'])
+        ->middleware(RequireTenantRole::class.':parent')
+        ->name('parent.children.leave.store');
+    Route::delete('parent/children/{student}/leave-requests/{leave}', [ParentPortalController::class, 'withdrawLeave'])
+        ->middleware(RequireTenantRole::class.':parent')
+        ->name('parent.children.leave.destroy');
 
     Route::get('parent/children/{student}/results/{exam}/print', [ParentPortalController::class, 'resultCard'])
         ->middleware(RequireTenantRole::class.':parent')

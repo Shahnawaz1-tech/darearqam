@@ -182,5 +182,11 @@
     "Homework saved.": "ہوم ورک محفوظ ہو گیا۔",
     "Homework deleted.": "ہوم ورک حذف ہو گیا۔",
     "Homework checked.": "ہوم ورک چیک ہو گیا۔",
-    "Students have already sent work for this homework, so it cannot be deleted.": "طلبہ اس ہوم ورک کا کام جمع کرا چکے ہیں، اس لیے یہ حذف نہیں ہو سکتا۔"
+    "Students have already sent work for this homework, so it cannot be deleted.": "طلبہ اس ہوم ورک کا کام جمع کرا چکے ہیں، اس لیے یہ حذف نہیں ہو سکتا۔",
+    "Your leave request was sent.": "آپ کی چھٹی کی درخواست بھیج دی گئی۔",
+    "Leave request taken back.": "چھٹی کی درخواست واپس لے لی گئی۔",
+    "Leave has already been asked for on these days.": "ان دنوں کی چھٹی کی درخواست پہلے سے موجود ہے۔",
+    "This leave has already been answered.": "اس درخواست کا جواب دیا جا چکا ہے۔",
+    "Leave approved.": "چھٹی منظور ہو گئی۔",
+    "Leave refused.": "چھٹی نامنظور ہو گئی۔"
 }

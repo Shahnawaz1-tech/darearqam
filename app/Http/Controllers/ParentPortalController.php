@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Student\LeaveRequestForm;
 use App\Models\Attendance;
 use App\Models\Exam;
 use App\Models\Fee;
 use App\Models\HifzLog;
+use App\Models\LeaveRequest;
 use App\Models\Notice;
 use App\Models\Result;
 use App\Models\Student;
@@ -15,8 +17,10 @@ use App\Models\StudentGuardian;
 use App\Models\StudentRemark;
 use App\Models\Tenant;
 use App\Services\ExamResultService;
+use App\Services\LeaveRequestService;
 use App\Services\ResultCardPrinter;
 use App\Tenancy\TenantContext;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\Gate;
@@ -89,10 +93,29 @@ class ParentPortalController extends Controller
                 ])->values(),
             'fees' => Fee::query()->where('student_id', $student->id)->orderByDesc('due_date')->limit(20)->get(['title', 'amount', 'paid_amount', 'status', 'due_date']),
             'invoices' => StudentFeeInvoice::query()->where('student_id', $student->id)->with('payments:id,invoice_id,receipt_number,amount,paid_at')->orderByDesc('created_at')->limit(20)->get(['id', 'invoice_number', 'title', 'total', 'due_date', 'status']),
+            'leave' => LeaveRequest::query()->where('student_id', $student->id)->orderByDesc('id')->limit(20)->get()
+                ->map(fn (LeaveRequest $leave): array => $leave->forFamily())->values(),
             'remarks' => StudentRemark::query()->where('student_id', $student->id)->orderByDesc('date')->limit(20)->get(['category', 'body', 'date']),
             'hifz' => HifzLog::query()->where('student_id', $student->id)->where('status', 'completed')->whereDate('date', '>=', now()->subDays(6)->toDateString())->orderByDesc('date')->get(['date', 'type', 'surah', 'sabaq_para', 'sabaq_revision', 'remarks', 'grade', 'total_lines', 'mistakes', 'prompts']),
             'notices' => Notice::query()->published()->orderByDesc('published_at')->limit(20)->get(['id', 'title', 'body', 'type', 'published_at']),
         ]);
+    }
+
+    public function askLeave(LeaveRequestForm $request, Student $student, TenantContext $context, LeaveRequestService $leaves): RedirectResponse
+    {
+        $this->authorizeChild($request, $student, $context->current());
+        $leaves->ask($student, $request->user(), $request->validated());
+
+        return back()->with('success', __('Your leave request was sent.'));
+    }
+
+    public function withdrawLeave(Request $request, Student $student, LeaveRequest $leave, TenantContext $context, LeaveRequestService $leaves): RedirectResponse
+    {
+        $this->authorizeChild($request, $student, $context->current());
+        abort_unless($leave->student_id === (int) $student->id, 404);
+        $leaves->withdraw($leave);
+
+        return back()->with('success', __('Leave request taken back.'));
     }
 
     public function resultCard(Request $request, Student $student, Exam $exam, TenantContext $context, ResultCardPrinter $printer): HttpResponse

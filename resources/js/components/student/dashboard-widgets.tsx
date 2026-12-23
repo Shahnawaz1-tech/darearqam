@@ -1040,7 +1040,7 @@ export function QuickActions({ t }: { t: StudentCopy }) {
         [BookOpen, t.viewTimetable, 'timetable'],
         [GraduationCap, t.viewResults, 'results'],
         [Wallet, t.feeStatus, 'fees'],
-        [CalendarDays, t.applyLeave, 'leave'],
+        [CalendarDays, t.applyLeave, '/student/leave-requests'],
         [FileText, t.idCard, '/student/id-card'],
         [MessageCircle, t.contactTeacher, 'discussions'],
     ] as const;
@@ -1270,114 +1270,6 @@ export function HifzDiary({
                     ))}
                 </ul>
             )}
-        </div>
-    );
-}
-
-export function LeaveWidget({
-    items,
-    t,
-}: {
-    items: {
-        id: number;
-        fromDate: string;
-        toDate: string;
-        reason: string;
-        status: string;
-    }[];
-    t: StudentCopy;
-}) {
-    const [from, setFrom] = useState('');
-    const [to, setTo] = useState('');
-    const [reason, setReason] = useState('');
-    const [busy, setBusy] = useState(false);
-    function submit(event: FormEvent) {
-        event.preventDefault();
-        if (!from || !to || !reason.trim()) return;
-        setBusy(true);
-        router.post(
-            '/student/leave-requests',
-            { from_date: from, to_date: to, reason: reason.trim() },
-            {
-                preserveScroll: true,
-                onFinish: () => setBusy(false),
-                onSuccess: () => {
-                    setFrom('');
-                    setTo('');
-                    setReason('');
-                },
-            },
-        );
-    }
-    return (
-        <div>
-            <form onSubmit={submit} className="grid gap-2 sm:grid-cols-2">
-                <label className="text-xs">
-                    {t.from}
-                    <input
-                        type="date"
-                        min={new Date().toISOString().slice(0, 10)}
-                        value={from}
-                        onChange={(e) => setFrom(e.target.value)}
-                        className="mt-1 block h-9 w-full rounded-lg border border-slate-200 px-2 text-xs"
-                        required
-                    />
-                </label>
-                <label className="text-xs">
-                    {t.to}
-                    <input
-                        type="date"
-                        min={from || new Date().toISOString().slice(0, 10)}
-                        value={to}
-                        onChange={(e) => setTo(e.target.value)}
-                        className="mt-1 block h-9 w-full rounded-lg border border-slate-200 px-2 text-xs"
-                        required
-                    />
-                </label>
-                <label className="text-xs sm:col-span-2">
-                    {t.reason}
-                    <textarea
-                        value={reason}
-                        onChange={(e) => setReason(e.target.value)}
-                        rows={2}
-                        maxLength={2000}
-                        className="mt-1 block w-full rounded-lg border border-slate-200 p-2 text-xs"
-                        required
-                    />
-                </label>
-                <button
-                    disabled={busy}
-                    className="rounded-lg bg-[var(--brand)] px-3 py-2 text-xs font-semibold text-white disabled:opacity-60 sm:col-span-2"
-                >
-                    {t.sendLeave}
-                </button>
-            </form>
-            <ul className="mt-3 divide-y divide-slate-100">
-                {items.length ? (
-                    items.slice(0, 3).map((item) => (
-                        <li
-                            key={item.id}
-                            className="flex justify-between gap-2 py-2 text-[10px]"
-                        >
-                            <span>
-                                {dateText(item.fromDate)} –{' '}
-                                {dateText(item.toDate)}
-                            </span>
-                            <span className="text-slate-500">
-                                {item.status === 'pending'
-                                    ? t.statusPending
-                                    : item.status === 'approved'
-                                      ? t.approved
-                                      : t.rejected}
-                            </span>
-                        </li>
-                    ))
-                ) : (
-                    <li className="py-2 text-center text-xs text-slate-500">
-                        {t.noLeave}
-                    </li>
-                )}
-            </ul>
         </div>
     );
 }

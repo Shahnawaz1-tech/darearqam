@@ -162,5 +162,11 @@
     "Homework saved.": "تم حفظ الواجب.",
     "Homework deleted.": "تم حذف الواجب.",
     "Homework checked.": "تم تصحيح الواجب.",
-    "Students have already sent work for this homework, so it cannot be deleted.": "أرسل الطلاب أعمالهم لهذا الواجب، لذلك لا يمكن حذفه."
+    "Students have already sent work for this homework, so it cannot be deleted.": "أرسل الطلاب أعمالهم لهذا الواجب، لذلك لا يمكن حذفه.",
+    "Your leave request was sent.": "تم إرسال طلب الإجازة.",
+    "Leave request taken back.": "تم سحب طلب الإجازة.",
+    "Leave has already been asked for on these days.": "تم طلب إجازة لهذه الأيام من قبل.",
+    "This leave has already been answered.": "تم الرد على هذه الإجازة من قبل.",
+    "Leave approved.": "تم قبول الإجازة.",
+    "Leave refused.": "تم رفض الإجازة."
 }
