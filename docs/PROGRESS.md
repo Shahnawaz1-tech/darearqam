@@ -11,13 +11,13 @@ Start here in a new session. Last updated: 23 December 2026, branch `shan_darear
 | `2027_12_23_000001_add_exam_result_workflow` | 1 | Applied (checked 23 December 2026) |
 | `2027_12_24_000001_move_branch_to_membership` | 2 | Applied (found already applied on 23 December 2026) |
 | `2027_12_25_000001_complete_class_work_tables` | 2 | Applied 23 December 2026, after a backup |
-| `2027_12_26_000001_add_madrasa_lifecycle_and_plans` | 3 | **Not run.** Needs the owner's approval and a backup |
-| `2027_12_26_000002_add_website_switch_to_tenants` | 3 | **Not run** |
-| `2027_12_26_000003_add_online_admissions` | 3 | **Not run** |
+| `2027_12_26_000001_add_madrasa_lifecycle_and_plans` | 3 | Applied 23 December 2026, when the local database was rebuilt |
+| `2027_12_26_000002_add_website_switch_to_tenants` | 3 | Applied, same rebuild |
+| `2027_12_26_000003_add_online_admissions` | 3 | Applied, same rebuild |
 
 The two Phase 2 migrations were run up, down and up again on a throwaway SQLite database with no rows lost. On the local MySQL 8.0 database only "up" was run: no row counts changed and no broken references. Undoing them has not been tried on MySQL. The backup is in `storage/app/private/backups` (not in git); restoring it has not been tried.
 
-The three Phase 3 migrations were run up, down and up again on a throwaway SQLite database: every madrasa was kept, stayed active, and got no end date. They have not run on MySQL.
+The three Phase 3 migrations were run up, down and up again on a throwaway SQLite database: every madrasa was kept, stayed active, and got no end date. On the local MySQL database they ran as part of a rebuild from empty tables at 14:31 on 23 December 2026, so running them on MySQL tables that already hold records is still untested.
 
 Older files in `docs/` are history. Where they differ from this file, this file is newer.
 
@@ -317,7 +317,9 @@ Checks after Phase 3 (SQLite): Pest **624 tests, 622 passed, 2 skipped**; type c
 
 Browser check on a throwaway database: sign up, approval, email confirmation, setup list, opening the website and online admission, applying with a photo and a too-large file, status page, asking the family, accepting, the admission form to an active student, print view, 7-day warning, read-only, suspension, stopping a person, the login link used twice. Phone width mostly in Urdu; the office pages mostly at 1280px in English; the dashboard at 768px.
 
-Not checked: MySQL, real email, a real phone or printer, Arabic screens. Only tested by the test suite, not in a browser: correcting, refusing and reopening an application, saving a plan, results and contact form on `/m/name`, joining with a madrasa code, branch admin on applications.
+On MySQL every page without a record number in its address was loaded for each of the five local accounts and as a platform owner: no server errors. Saving on MySQL was not tested.
+
+Not checked: real email, a real phone or printer, Arabic screens. Only tested by the test suite, not in a browser: correcting, refusing and reopening an application, saving a plan, results and contact form on `/m/name`, joining with a madrasa code, branch admin on applications.
 
 Limits:
 
@@ -401,3 +403,4 @@ These are questions only. Nothing here is decided.
 | 23 December 2026 | Phase 2 done: branches, menu, timetable, homework, leave, messages, remarks, class diary, parent pages |
 | 23 December 2026 | Existing parent and student logins can be linked from the student profile |
 | 23 December 2026 | Phase 3 done: approval, plans, trial, limits, platform area, own website per madrasa, online admission |
+| 23 December 2026 | Local database found rebuilt with the Phase 3 migrations; pages checked on MySQL. The shorter admission form (`455ba73`) makes a student email compulsory. Tests: 630, 628 passed, 2 skipped |
