@@ -53,8 +53,8 @@ test('messages and results stay with the madrasa of the address', function () {
     $student = DB::table('students')->where('tenant_id', $this->south->id)->value('id');
     $class = DB::table('classes')->insertGetId(['tenant_id' => $this->south->id, 'name' => 'A', 'session' => '2026', 'created_at' => now(), 'updated_at' => now()]);
     $subject = DB::table('subjects')->insertGetId(['tenant_id' => $this->south->id, 'class_id' => $class, 'name' => 'Fiqh', 'created_at' => now(), 'updated_at' => now()]);
-    $exam = DB::table('exams')->insertGetId(['tenant_id' => $this->south->id, 'class_id' => $class, 'title' => 'Annual', 'type' => 'annual', 'exam_date' => '2026-05-01', 'published_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
-    DB::table('results')->insert(['tenant_id' => $this->south->id, 'exam_id' => $exam, 'student_id' => $student, 'subject_id' => $subject, 'marks_obtained' => 80, 'total_marks' => 100, 'created_at' => now(), 'updated_at' => now()]);
+    $exam = DB::table('exams')->insertGetId(['tenant_id' => $this->south->id, 'class_id' => $class, 'title' => 'Annual', 'type' => 'annual', 'exam_date' => '2026-05-01', 'is_published' => true, 'created_at' => now(), 'updated_at' => now()]);
+    DB::table('results')->insert(['tenant_id' => $this->south->id, 'exam_id' => $exam, 'student_id' => $student, 'subject_id' => $subject, 'marks_obtained' => 80, 'created_at' => now(), 'updated_at' => now()]);
     $this->south->forceFill(['website_enabled' => true])->save();
 
     $lookup = ['roll' => '101', 'reg' => 'R1'];
