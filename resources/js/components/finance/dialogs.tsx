@@ -92,7 +92,9 @@ export function PaymentDialog({
         <FormDialog
             title={t('finance.takePayment')}
             text={t(
-                oldestFirst ? 'finance.takePaymentAll' : 'finance.takePaymentOne',
+                oldestFirst
+                    ? 'finance.takePaymentAll'
+                    : 'finance.takePaymentOne',
                 { name, amount: money(owed) },
             )}
             onClose={onClose}

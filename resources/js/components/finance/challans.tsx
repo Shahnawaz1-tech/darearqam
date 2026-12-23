@@ -184,8 +184,8 @@ export function MakeChallans({
                                     className="flex justify-between gap-3 py-1"
                                 >
                                     <span className="break-words">
-                                        <bdi>{head.name}</bdi> ({n(head.students)}
-                                        )
+                                        <bdi>{head.name}</bdi> (
+                                        {n(head.students)})
                                     </span>
                                     <Money value={head.amount} />
                                 </li>

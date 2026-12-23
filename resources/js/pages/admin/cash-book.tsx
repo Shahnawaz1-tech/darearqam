@@ -152,9 +152,7 @@ export default function CashBook(props: Props) {
                     <select
                         className={inputClass}
                         value={fund}
-                        onChange={(event) =>
-                            show({ fund: event.target.value })
-                        }
+                        onChange={(event) => show({ fund: event.target.value })}
                     >
                         <option value="">{t('finance.all')}</option>
                         {kinds.map((kind) => (
@@ -268,9 +266,7 @@ export default function CashBook(props: Props) {
                     title={t('finance.book.moneyOut')}
                     rows={props.spending.map((row) => ({
                         key: `${row.type}-${row.category}`,
-                        label: row.category
-                            ? row.category
-                            : typeName(row.type),
+                        label: row.category ? row.category : typeName(row.type),
                         amount: row.amount,
                     }))}
                 />
@@ -307,8 +303,7 @@ export default function CashBook(props: Props) {
                             },
                             {
                                 label: t('finance.date'),
-                                cell: (entry) =>
-                                    formatDate(entry.date, locale),
+                                cell: (entry) => formatDate(entry.date, locale),
                             },
                             {
                                 label: t('finance.method'),
@@ -554,9 +549,7 @@ function TransferForm({
                     className={inputClass}
                     maxLength={100}
                     value={form.reference}
-                    onChange={(event) =>
-                        set({ reference: event.target.value })
-                    }
+                    onChange={(event) => set({ reference: event.target.value })}
                 />
             </Field>
             <FormButtons

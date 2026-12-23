@@ -46,13 +46,7 @@ import {
 } from '@/components/finance/shared';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
-import {
-    exportMethod,
-    index,
-    setup,
-    show,
-    store,
-} from '@/routes/admin/fees';
+import { exportMethod, index, setup, show, store } from '@/routes/admin/fees';
 import { index as defaulters } from '@/routes/admin/fees/defaulters';
 import { store as collect } from '@/routes/admin/fees/payments';
 
@@ -182,7 +176,11 @@ export default function Fees({
                             </Link>
                         </Button>
                         <Button variant="outline" asChild>
-                            <a href={exportMethod.url({ query: used(filters) })}>
+                            <a
+                                href={exportMethod.url({
+                                    query: used(filters),
+                                })}
+                            >
                                 <Download className="size-4" />
                                 {t('finance.download')}
                             </a>
@@ -333,9 +331,7 @@ export default function Fees({
 
             {bills.data.length === 0 ? (
                 <EmptyCard>
-                    {t(
-                        filtered ? 'finance.noMatches' : 'finance.bills.empty',
-                    )}
+                    {t(filtered ? 'finance.noMatches' : 'finance.bills.empty')}
                 </EmptyCard>
             ) : (
                 <Table

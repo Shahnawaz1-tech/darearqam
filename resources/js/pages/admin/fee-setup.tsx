@@ -280,15 +280,11 @@ export default function FeeSetup({
                     className="flex flex-wrap gap-2"
                     onSubmit={(event: FormEvent) => {
                         event.preventDefault();
-                        router.get(
-                            setup.url(),
-                            search ? { search } : {},
-                            {
-                                preserveState: true,
-                                preserveScroll: true,
-                                replace: true,
-                            },
-                        );
+                        router.get(setup.url(), search ? { search } : {}, {
+                            preserveState: true,
+                            preserveScroll: true,
+                            replace: true,
+                        });
                     }}
                 >
                     <input
@@ -523,7 +519,10 @@ function FeeForm({
                         onChange={(amount) => set({ amount })}
                     />
                 </Field>
-                <Field label={t('finance.setup.often')} error={errors.frequency}>
+                <Field
+                    label={t('finance.setup.often')}
+                    error={errors.frequency}
+                >
                     <select
                         className={inputClass}
                         value={form.frequency}
@@ -543,10 +542,7 @@ function FeeForm({
                     </select>
                 </Field>
                 {branches.length > 0 && (
-                    <Field
-                        label={t('finance.branch')}
-                        error={errors.branch_id}
-                    >
+                    <Field label={t('finance.branch')} error={errors.branch_id}>
                         <select
                             className={inputClass}
                             value={form.branch_id}

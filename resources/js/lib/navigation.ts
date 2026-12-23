@@ -48,7 +48,10 @@ import { index as adminAttendance } from '@/routes/admin/attendance';
 import { index as adminCashBook } from '@/routes/admin/cash-book';
 import { index as adminDonations } from '@/routes/admin/donations';
 import { index as adminExpenses } from '@/routes/admin/expenses';
-import { index as adminFees, setup as adminFeeSetup } from '@/routes/admin/fees';
+import {
+    index as adminFees,
+    setup as adminFeeSetup,
+} from '@/routes/admin/fees';
 import { index as adminDefaulters } from '@/routes/admin/fees/defaulters';
 import { index as adminSalaries } from '@/routes/admin/salaries';
 import { index as mySalary } from '@/routes/my/salary';

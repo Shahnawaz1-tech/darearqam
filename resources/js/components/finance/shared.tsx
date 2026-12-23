@@ -7,7 +7,12 @@ import { useI18n, type TranslationKey } from '@/lib/i18n';
 export const METHODS = ['cash', 'bank', 'mobile', 'card', 'other'] as const;
 export type Method = (typeof METHODS)[number];
 
-export type BillStatus = 'pending' | 'partial' | 'paid' | 'waived' | 'cancelled';
+export type BillStatus =
+    | 'pending'
+    | 'partial'
+    | 'paid'
+    | 'waived'
+    | 'cancelled';
 
 /**
  * A key for one form, so the server saves it once however often it is sent.
@@ -37,7 +42,9 @@ export function useMoney() {
     const { t, n } = useI18n();
 
     return (amount: number) =>
-        t('finance.rupees', { amount: `${amount < 0 ? '−' : ''}${n(Math.abs(amount))}` });
+        t('finance.rupees', {
+            amount: `${amount < 0 ? '−' : ''}${n(Math.abs(amount))}`,
+        });
 }
 
 /** An amount that keeps its order inside right-to-left text. */
@@ -144,7 +151,9 @@ export function Stat({
     return (
         <div className={`${cardClass} min-w-0`}>
             <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className={`mt-1 text-lg font-bold break-words sm:text-xl ${color}`}>
+            <dd
+                className={`mt-1 text-lg font-bold break-words sm:text-xl ${color}`}
+            >
                 {value}
             </dd>
             {hint && (
@@ -211,10 +220,11 @@ export function Table<Row extends { id: number | string }>({
     const main = columns.find((column) => column.main) ?? columns[0];
     const dim = (row: Row) => (faded?.(row) ? 'opacity-60' : '');
 
+    // Table or cards depends on the room here, not on the screen: the menu takes its share.
     return (
-        <>
+        <div className="@container min-w-0">
             <div
-                className={`${cardClass} hidden overflow-x-auto !p-0 md:block`}
+                className={`${cardClass} hidden overflow-x-auto !p-0 @2xl:block`}
             >
                 <table className="w-full text-sm">
                     <caption className="sr-only">{label}</caption>
@@ -261,7 +271,7 @@ export function Table<Row extends { id: number | string }>({
                     </tbody>
                 </table>
             </div>
-            <ul className="grid gap-3 md:hidden" aria-label={label}>
+            <ul className="grid gap-3 @2xl:hidden" aria-label={label}>
                 {rows.map((row) => (
                     <li
                         key={row.id}
@@ -292,7 +302,7 @@ export function Table<Row extends { id: number | string }>({
                     </li>
                 ))}
             </ul>
-        </>
+        </div>
     );
 }
 

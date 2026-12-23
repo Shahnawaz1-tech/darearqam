@@ -133,7 +133,11 @@ export default function Expenses({
                             </a>
                         </Button>
                         <Button asChild variant="outline">
-                            <a href={exportMethod.url({ query: used(filters) })}>
+                            <a
+                                href={exportMethod.url({
+                                    query: used(filters),
+                                })}
+                            >
                                 <Download className="size-4" />
                                 {t('finance.download')}
                             </a>
@@ -554,10 +558,7 @@ function ExpenseForm({
                         )}
                     </>
                 )}
-                <Field
-                    label={t('finance.reference')}
-                    error={errors.reference}
-                >
+                <Field label={t('finance.reference')} error={errors.reference}>
                     <input
                         className={inputClass}
                         maxLength={100}
@@ -583,9 +584,7 @@ function ExpenseForm({
                 />
             </Field>
             <FormButtons
-                label={t(
-                    row ? 'finance.saveChanges' : 'finance.expenses.save',
-                )}
+                label={t(row ? 'finance.saveChanges' : 'finance.expenses.save')}
                 processing={processing}
                 onCancel={onClose}
             />

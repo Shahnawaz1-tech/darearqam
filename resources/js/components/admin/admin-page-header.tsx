@@ -14,8 +14,9 @@ export function AdminPageHeader({
     eyebrow,
 }: AdminPageHeaderProps) {
     return (
-        <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div className="min-w-0">
+        <header className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+            {/* The title keeps a readable width; buttons that do not fit beside it drop below. */}
+            <div className="min-w-0 sm:min-w-64 sm:flex-1">
                 {eyebrow && (
                     <p className="mb-1 text-xs font-semibold tracking-wide text-emerald-700 uppercase dark:text-emerald-300">
                         {eyebrow}
@@ -31,7 +32,7 @@ export function AdminPageHeader({
                 )}
             </div>
             {actions && (
-                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     {actions}
                 </div>
             )}

@@ -33,7 +33,8 @@ export function History({ rows }: { rows: HistoryRow[] }) {
                             )}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                            <bdi>{row.by}</bdi> · {formatDateTime(row.at, locale)}
+                            <bdi>{row.by}</bdi> ·{' '}
+                            {formatDateTime(row.at, locale)}
                         </p>
                         {row.reason && (
                             <p className="mt-0.5 break-words">

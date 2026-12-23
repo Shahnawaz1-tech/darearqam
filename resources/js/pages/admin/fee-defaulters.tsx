@@ -101,7 +101,11 @@ export default function FeeDefaulters({
                             </a>
                         </Button>
                         <Button asChild variant="outline">
-                            <a href={exportMethod.url({ query: used(filters) })}>
+                            <a
+                                href={exportMethod.url({
+                                    query: used(filters),
+                                })}
+                            >
                                 <Download className="size-4" />
                                 {t('finance.download')}
                             </a>
@@ -111,7 +115,10 @@ export default function FeeDefaulters({
             />
 
             <Stats>
-                <Stat label={t('finance.owed.students')} value={n(totals.students)} />
+                <Stat
+                    label={t('finance.owed.students')}
+                    value={n(totals.students)}
+                />
                 <Stat
                     label={t('finance.left')}
                     value={<Money value={totals.owed} />}
@@ -151,7 +158,9 @@ export default function FeeDefaulters({
                         }
                     >
                         <option value="">{t('finance.owed.onlyLate')}</option>
-                        <option value="all">{t('finance.owed.everyone')}</option>
+                        <option value="all">
+                            {t('finance.owed.everyone')}
+                        </option>
                     </select>
                 </Field>
                 <Field label={t('classwork.class')}>

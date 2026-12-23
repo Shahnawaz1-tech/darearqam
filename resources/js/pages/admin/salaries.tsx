@@ -266,7 +266,8 @@ export default function Salaries({
                                     <>
                                         {slip.additions > 0 && (
                                             <p>
-                                                + <Money value={slip.additions} />
+                                                +{' '}
+                                                <Money value={slip.additions} />
                                                 <span className="block text-xs text-muted-foreground">
                                                     <bdi>
                                                         {slip.additionsNote}
@@ -276,7 +277,10 @@ export default function Salaries({
                                         )}
                                         {slip.deductions > 0 && (
                                             <p>
-                                                − <Money value={slip.deductions} />
+                                                −{' '}
+                                                <Money
+                                                    value={slip.deductions}
+                                                />
                                                 <span className="block text-xs text-muted-foreground">
                                                     <bdi>
                                                         {slip.deductionsNote}
@@ -586,10 +590,7 @@ function PayForm({
                         ))}
                     </select>
                 </Field>
-                <Field
-                    label={t('finance.reference')}
-                    error={errors.reference}
-                >
+                <Field label={t('finance.reference')} error={errors.reference}>
                     <input
                         className={inputClass}
                         maxLength={100}
@@ -628,10 +629,7 @@ function AdjustForm({ slip, onClose }: { slip: Slip; onClose: () => void }) {
         (Number(form.deductions) || 0);
     const part = (key: 'additions' | 'deductions') => (
         <div className="grid gap-3 sm:grid-cols-2">
-            <Field
-                label={t(`finance.salaries.${key}`)}
-                error={errors[key]}
-            >
+            <Field label={t(`finance.salaries.${key}`)} error={errors[key]}>
                 <AmountInput
                     min={0}
                     value={form[key]}
@@ -639,10 +637,7 @@ function AdjustForm({ slip, onClose }: { slip: Slip; onClose: () => void }) {
                     onChange={(value) => set({ [key]: value })}
                 />
             </Field>
-            <Field
-                label={t('finance.reason')}
-                error={errors[`${key}_note`]}
-            >
+            <Field label={t('finance.reason')} error={errors[`${key}_note`]}>
                 <input
                     className={inputClass}
                     maxLength={255}
@@ -709,7 +704,8 @@ function PersonForm({
     const set = (change: Partial<typeof form>) =>
         setForm((current) => ({ ...current, ...change }));
     const free = accounts.filter(
-        (account) => account.id === person?.userId || !taken.includes(account.id),
+        (account) =>
+            account.id === person?.userId || !taken.includes(account.id),
     );
 
     return (
@@ -792,10 +788,7 @@ function PersonForm({
                     />
                 </Field>
                 {branches.length > 0 && (
-                    <Field
-                        label={t('finance.branch')}
-                        error={errors.branch_id}
-                    >
+                    <Field label={t('finance.branch')} error={errors.branch_id}>
                         <select
                             className={inputClass}
                             value={form.branch_id}

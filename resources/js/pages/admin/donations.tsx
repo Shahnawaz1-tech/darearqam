@@ -128,7 +128,11 @@ export default function Donations({
                             {t('finance.donations.add')}
                         </Button>
                         <Button asChild variant="outline">
-                            <a href={exportMethod.url({ query: used(filters) })}>
+                            <a
+                                href={exportMethod.url({
+                                    query: used(filters),
+                                })}
+                            >
                                 <Download className="size-4" />
                                 {t('finance.download')}
                             </a>
@@ -156,7 +160,10 @@ export default function Donations({
                                 </p>
                                 {fund.locked && (
                                     <p className="flex items-center gap-1 text-xs text-warning-ink">
-                                        <Lock className="size-3.5" aria-hidden />
+                                        <Lock
+                                            className="size-3.5"
+                                            aria-hidden
+                                        />
                                         {t('finance.donations.locked')}
                                     </p>
                                 )}
@@ -291,9 +298,7 @@ export default function Donations({
                                         {row.phone && (
                                             <>
                                                 {' · '}
-                                                <bdi dir="ltr">
-                                                    {row.phone}
-                                                </bdi>
+                                                <bdi dir="ltr">{row.phone}</bdi>
                                             </>
                                         )}
                                         {row.branch && (
@@ -491,10 +496,7 @@ function DonationForm({
                         }
                     />
                 </Field>
-                <Field
-                    label={t('finance.reference')}
-                    error={errors.reference}
-                >
+                <Field label={t('finance.reference')} error={errors.reference}>
                     <input
                         className={inputClass}
                         maxLength={100}
@@ -505,10 +507,7 @@ function DonationForm({
                     />
                 </Field>
                 {branches.length > 0 && (
-                    <Field
-                        label={t('finance.branch')}
-                        error={errors.branch_id}
-                    >
+                    <Field label={t('finance.branch')} error={errors.branch_id}>
                         <select
                             className={inputClass}
                             value={form.branch_id}
