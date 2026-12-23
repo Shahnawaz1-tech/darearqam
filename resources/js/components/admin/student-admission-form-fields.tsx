@@ -27,6 +27,7 @@ export function StudentFormFields({
     sections,
     onChange,
     admissionNumber,
+    hasLogin = false,
     className = 'grid min-w-0 gap-4 grid-cols-1 sm:grid-cols-2 [&>div]:min-w-0',
     lang = 'en',
 }: {
@@ -39,6 +40,7 @@ export function StudentFormFields({
     sections: SectionOption[];
     onChange: (key: keyof StudentFormData, value: string) => void;
     admissionNumber?: string | null;
+    hasLogin?: boolean;
     className?: string;
     lang?: AdmissionLang;
 }) {
@@ -198,15 +200,32 @@ export function StudentFormFields({
                         <InputError message={errors.gender} />
                     </div>
                     <div>
-                        <label className="mb-1.5 block text-sm font-medium">
-                            {admissionText(lang, 'studentEmail')} *
+                        <label
+                            htmlFor="student-email"
+                            className="mb-1.5 block text-sm font-medium"
+                        >
+                            {admissionText(lang, 'studentEmail')}
                         </label>
                         <Input
-                            required
+                            id="student-email"
                             type="email"
+                            dir="ltr"
                             maxLength={150}
+                            readOnly={hasLogin}
+                            aria-describedby="student-email-help"
                             {...field('email')}
                         />
+                        <p
+                            id="student-email-help"
+                            className="mt-1 text-xs text-muted-foreground"
+                        >
+                            {admissionText(
+                                lang,
+                                hasLogin
+                                    ? 'studentEmailLogin'
+                                    : 'studentEmailHelp',
+                            )}
+                        </p>
                         <InputError message={errors.email} />
                     </div>
                     <div>

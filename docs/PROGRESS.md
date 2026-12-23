@@ -377,6 +377,7 @@ The database stays shared. A separate database per madrasa (CLAUDE.md section 5)
 | K | Which name and logo should the shared sign-in pages show? | A name for the software itself, not one madrasa | Before other madrasas join |
 | L | What happens when a trial or plan ends? | **7 days of warnings, then read-only.** Decided 23 December 2026 | Done |
 | M | How does a new madrasa join? | **Public form, the platform owner approves.** Decided 23 December 2026 | Done |
+| O | Must every admitted student have an email address? | **No, it is optional.** With an email the student gets a login; it can be added later by editing the student. Decided 23 December 2026 | Done |
 | N | Where is each madrasa's website? | **`/m/name` on one domain;** subdomains may come later. Decided 23 December 2026 | Done |
 
 ## 7. Shariah questions to confirm with a mufti
@@ -404,3 +405,4 @@ These are questions only. Nothing here is decided.
 | 23 December 2026 | Existing parent and student logins can be linked from the student profile |
 | 23 December 2026 | Phase 3 done: approval, plans, trial, limits, platform area, own website per madrasa, online admission |
 | 23 December 2026 | Local database found rebuilt with the Phase 3 migrations; pages checked on MySQL. The shorter admission form (`455ba73`) makes a student email compulsory. Tests: 630, 628 passed, 2 skipped |
+| 23 December 2026 | Student email made optional on the admission form. The window with the login link now also appears on phones. Tests: 631, 629 passed, 2 skipped |
