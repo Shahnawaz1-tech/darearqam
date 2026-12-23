@@ -27,6 +27,7 @@ use App\Http\Controllers\Admin\HomepageController;
 use App\Http\Controllers\Admin\NoticeController;
 use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\Admin\ReportsController;
+use App\Http\Controllers\Admin\SalaryController;
 use App\Http\Controllers\Admin\StaffAttendanceController;
 use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Admin\StudentController;
@@ -53,6 +54,7 @@ use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LeaveRequestController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\MadrasaClosedController;
+use App\Http\Controllers\MySalaryController;
 use App\Http\Controllers\OfflineAccessController;
 use App\Http\Controllers\ParentMessageController;
 use App\Http\Controllers\ParentPortalController;
@@ -383,6 +385,12 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::delete('admin/notices/{notice}', [NoticeController::class, 'destroy'])->name('admin.notices.destroy');
     });
 
+    // Whoever is paid here reads their own slips.
+    Route::middleware(RequireTenantRole::class.':owner,admin,branch_admin,accountant,staff,member,computer_operator')->group(function (): void {
+        Route::get('my/salary', [MySalaryController::class, 'index'])->name('my.salary.index');
+        Route::get('my/salary/{slip}/print', [MySalaryController::class, 'print'])->whereNumber('slip')->name('my.salary.print');
+    });
+
     Route::middleware(RequireTenantRole::class.':owner,admin,branch_admin,staff,member')->group(function (): void {
         Route::get('attendance/scan', [AttendanceQrController::class, 'scanPage'])->name('attendance.qr.scan-page');
         // One scan a second, so a queue of students is not blocked.
@@ -425,6 +433,17 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::post('admin/fees/concessions/{concession}/end', [FeeSetupController::class, 'endConcession'])->name('admin.fees.concessions.end');
         Route::put('admin/fees/settings', [FeeSetupController::class, 'settings'])->name('admin.fees.settings.update');
         Route::post('admin/fees/challans', [ChallanController::class, 'store'])->name('admin.fees.challans.store');
+        Route::get('admin/salaries', [SalaryController::class, 'index'])->name('admin.salaries.index');
+        Route::get('admin/salaries/export', [SalaryController::class, 'export'])->name('admin.salaries.export');
+        Route::get('admin/salaries/print', [SalaryController::class, 'print'])->name('admin.salaries.print');
+        Route::post('admin/salaries/people', [SalaryController::class, 'storePerson'])->name('admin.salaries.people.store');
+        Route::put('admin/salaries/people/{person}', [SalaryController::class, 'updatePerson'])->name('admin.salaries.people.update');
+        Route::post('admin/salaries/slips', [SalaryController::class, 'store'])->name('admin.salaries.slips.store');
+        Route::post('admin/salaries/pay', [SalaryController::class, 'payAll'])->name('admin.salaries.pay');
+        Route::put('admin/salaries/slips/{slip}', [SalaryController::class, 'update'])->name('admin.salaries.slips.update');
+        Route::post('admin/salaries/slips/{slip}/pay', [SalaryController::class, 'pay'])->name('admin.salaries.slips.pay');
+        Route::post('admin/salaries/slips/{slip}/cancel', [SalaryController::class, 'cancel'])->name('admin.salaries.slips.cancel');
+        Route::get('admin/salaries/slips/{slip}/print', [SalaryController::class, 'printSlip'])->name('admin.salaries.slips.print');
         Route::get('admin/expenses', [ExpenseController::class, 'index'])->name('admin.expenses.index');
         Route::post('admin/expenses', [ExpenseController::class, 'store'])->name('admin.expenses.store');
         Route::get('admin/expenses/export', [ExpenseController::class, 'export'])->name('admin.expenses.export');

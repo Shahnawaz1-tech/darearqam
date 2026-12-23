@@ -16,7 +16,7 @@ class BranchService
     /** Tables holding the people or history of a branch. A branch they use is kept. */
     private const USED_BY = [
         'classes', 'student_sections', 'students', 'student_enrollments', 'hifz_logs', 'tenant_user',
-        'student_fee_invoices', 'student_fee_payments', 'finance_audit_logs', 'fee_structures', 'expenses',
+        'student_fee_invoices', 'student_fee_payments', 'finance_audit_logs', 'fee_structures', 'expenses', 'salary_people', 'salary_slips',
     ];
 
     public function isUsed(Branch $branch): bool

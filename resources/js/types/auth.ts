@@ -21,6 +21,8 @@ export type Permission =
     | 'users.manage'
     | 'attendance.view'
     | 'fees.view'
+    | 'money.record'
+    | 'salary.own'
     | 'madrasa.member'
     | 'sessions.view'
     | 'registrations.review'

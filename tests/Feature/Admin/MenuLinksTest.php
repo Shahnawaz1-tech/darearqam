@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Branch;
+use App\Models\SalaryPerson;
 use App\Models\Student;
 use App\Models\Tenant;
 use App\Models\User;
@@ -30,7 +31,9 @@ const MENU = [
     'attendance.scan' => ['/attendance/scan'],
     'exams.manage' => ['/admin/exams'],
     'exams.teach' => ['/teacher/exams'],
-    'fees.view' => ['/admin/fees'],
+    'fees.view' => ['/admin/fees', '/admin/fees/setup', '/admin/fees/defaulters'],
+    'money.record' => ['/admin/expenses', '/admin/salaries'],
+    'salary.own' => ['/my/salary'],
     'staff.view' => ['/admin/staff'],
     'notices.manage' => ['/admin/notices', '/admin/contact-inquiries'],
     'homepage.manage' => ['/admin/homepage'],
@@ -56,6 +59,11 @@ function menuUser(string $role): array
         app(TenantContext::class)->initialize($user->tenants()->get(), $madrasa);
         $student = new Student(['name' => 'Bilal', 'status' => 'active']);
         $student->forceFill(['tenant_id' => $madrasa->id, 'user_id' => $user->id])->save();
+    }
+
+    if (! in_array($role, [Tenant::ROLE_STUDENT, Tenant::ROLE_PARENT], true)) {
+        app(TenantContext::class)->initialize($user->tenants()->get(), $madrasa);
+        (new SalaryPerson(['name' => 'Paid here', 'monthly_amount' => 100]))->forceFill(['tenant_id' => $madrasa->id, 'user_id' => $user->id])->save();
     }
 
     return [$user->fresh(), $madrasa];

@@ -4,6 +4,7 @@ namespace App\Services\Finance;
 
 use App\Models\Expense;
 use App\Models\Fund;
+use App\Models\SalarySlip;
 use App\Models\StudentFeePayment;
 use App\Models\StudentFeePaymentReversal;
 use Illuminate\Validation\ValidationException;
@@ -19,7 +20,9 @@ class FundBalances
             $balance += (int) StudentFeePayment::query()->sum('amount') - (int) StudentFeePaymentReversal::query()->sum('amount');
         }
 
-        return $balance - (int) Expense::query()->live()->where('fund_id', $fund->id)->sum('amount');
+        return $balance
+            - (int) Expense::query()->live()->where('fund_id', $fund->id)->sum('amount')
+            - (int) SalarySlip::query()->paid()->where('fund_id', $fund->id)->sum('net');
     }
 
     /**

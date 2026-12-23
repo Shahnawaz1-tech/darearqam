@@ -1,5 +1,6 @@
 import {
     Award,
+    Banknote,
     BarChart3,
     Bell,
     BookMarked,
@@ -14,10 +15,12 @@ import {
     FlaskConical,
     Globe,
     GraduationCap,
+    HandCoins,
     IdCard,
     Inbox,
     Layers,
     LayoutDashboard,
+    ListX,
     MessageCircle,
     MessageSquareText,
     NotebookPen,
@@ -25,6 +28,7 @@ import {
     ReceiptText,
     ScanLine,
     School,
+    Settings2,
     ShieldCheck,
     UserRound,
     Users,
@@ -39,7 +43,11 @@ import { index as adminAdmissionApplications } from '@/routes/admin/admission-ap
 import { index as adminAcademicSessions } from '@/routes/admin/academic-sessions';
 import { idCards as adminIdCards } from '@/routes/admin/attendance';
 import { index as adminAttendance } from '@/routes/admin/attendance';
-import { index as adminFees } from '@/routes/admin/fees';
+import { index as adminExpenses } from '@/routes/admin/expenses';
+import { index as adminFees, setup as adminFeeSetup } from '@/routes/admin/fees';
+import { index as adminDefaulters } from '@/routes/admin/fees/defaulters';
+import { index as adminSalaries } from '@/routes/admin/salaries';
+import { index as mySalary } from '@/routes/my/salary';
 import { index as adminHifz } from '@/routes/admin/hifz';
 import { index as adminNotices } from '@/routes/admin/notices';
 import { edit as adminSettings } from '@/routes/admin/settings';
@@ -458,11 +466,48 @@ const GROUPS: NavGroup[] = [
         icon: Wallet,
         items: [
             {
+                key: 'fee-setup',
+                label: 'finance.setup.title',
+                href: adminFeeSetup.url(),
+                icon: Settings2,
+                requires: ['fees.view'],
+            },
+            {
                 key: 'fees',
-                label: 'nav.fees',
+                label: 'finance.bills.title',
                 href: adminFees.url(),
                 icon: Wallet,
                 requires: ['fees.view'],
+                match: ['/admin/fees/invoices'],
+                exact: true,
+            },
+            {
+                key: 'fee-defaulters',
+                label: 'finance.owed.title',
+                href: adminDefaulters.url(),
+                icon: ListX,
+                requires: ['fees.view'],
+            },
+            {
+                key: 'expenses',
+                label: 'finance.expenses.title',
+                href: adminExpenses.url(),
+                icon: Banknote,
+                requires: ['money.record'],
+            },
+            {
+                key: 'salaries',
+                label: 'finance.salaries.title',
+                href: adminSalaries.url(),
+                icon: HandCoins,
+                requires: ['money.record'],
+            },
+            {
+                key: 'my-salary',
+                label: 'finance.mySalary.title',
+                href: mySalary.url(),
+                icon: HandCoins,
+                requires: ['salary.own'],
             },
             {
                 key: 'student-fees',
@@ -817,18 +862,18 @@ export function isNavItemActive(item: NavLink, url: string): boolean {
         return false;
     }
 
+    const matched = (item.match ?? []).some(
+        (m) => currentPath === m || currentPath.startsWith(`${m}/`),
+    );
+
+    // An exact item has other items below its own address.
     if (item.exact) {
-        return currentPath === itemPath;
+        return currentPath === itemPath || matched;
     }
 
-    if (
+    return (
         currentPath === itemPath ||
-        (item.match ?? []).some(
-            (m) => currentPath === m || currentPath.startsWith(`${m}/`),
-        )
-    ) {
-        return true;
-    }
-
-    return currentPath.startsWith(`${itemPath}/`);
+        matched ||
+        currentPath.startsWith(`${itemPath}/`)
+    );
 }

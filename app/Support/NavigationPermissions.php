@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\AcademicSession;
 use App\Models\MadrasaClass;
+use App\Models\SalaryPerson;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Tenancy\TenantContext;
@@ -55,6 +56,9 @@ class NavigationPermissions
             'attendance.view' => $isAdminRole,
             'attendance.scan' => $isAdminRole || in_array($role, [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER], true),
             'fees.view' => in_array($role, self::FINANCE_ROLES, true),
+            'money.record' => in_array($role, self::FINANCE_ROLES, true) && app(FinanceAccess::class)->canRecord($user),
+            'salary.own' => ! in_array($role, [Tenant::ROLE_STUDENT, Tenant::ROLE_PARENT], true)
+                && SalaryPerson::query()->where('user_id', $user->id)->exists(),
             'notices.manage' => $isAdminRole,
             'homepage.manage' => in_array($role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN], true),
             'branches.manage' => in_array($role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN], true),
