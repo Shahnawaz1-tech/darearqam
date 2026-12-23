@@ -301,3 +301,15 @@ test('access cannot be stopped by the wrong person or for a protected account', 
     $this->actingAs($teacher)->patch(route('admin.users.access', $admin), $stop)->assertForbidden();
     expect(DB::table('tenant_user')->whereNotNull('suspended_at')->exists())->toBeFalse();
 });
+
+test('only the command line makes an account a platform owner', function () {
+    $this->actingAs($this->owner)->get('/platform')->assertForbidden();
+
+    $this->artisan('platform:owner', ['email' => 'nobody@example.test'])->assertFailed();
+    $this->artisan('platform:owner', ['email' => mb_strtoupper($this->owner->email)])->assertSuccessful();
+    $this->actingAs($this->owner->fresh())->get('/platform')->assertOk();
+
+    $this->artisan('platform:owner', ['email' => $this->owner->email, '--remove' => true])->assertSuccessful();
+    $this->actingAs($this->owner->fresh())->get('/platform')->assertForbidden();
+    expect(PlatformAuditLog::query()->pluck('action')->all())->toBe(['owner_added', 'owner_removed']);
+});

@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\PlatformAuditLog;
+use App\Models\User;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -9,6 +11,31 @@ use Illuminate\Support\Facades\Storage;
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+// Only from the server's own command line: no screen can hand out this power.
+Artisan::command('platform:owner {email : The email of an existing account} {--remove : Take the platform area away again}', function () {
+    $user = User::query()->where('email', mb_strtolower(trim((string) $this->argument('email'))))->first();
+    if ($user === null) {
+        $this->error('No account has this email. Create the account first.');
+
+        return 1;
+    }
+
+    $owner = ! $this->option('remove');
+    if ($user->isPlatformAdmin() === $owner) {
+        $this->info('Nothing to change.');
+
+        return 0;
+    }
+
+    DB::transaction(function () use ($user, $owner): void {
+        $user->forceFill(['is_platform_admin' => $owner])->save();
+        PlatformAuditLog::query()->create(['action' => $owner ? 'owner_added' : 'owner_removed', 'note' => "Account {$user->id}, from the command line"]);
+    });
+    $this->info($owner ? 'This account can now open /platform.' : 'This account can no longer open /platform.');
+
+    return 0;
+})->purpose('Let an existing account manage all madrasas at /platform, or stop it');
 
 Artisan::command('student-files:secure-uploads {--apply : Back up, copy, verify, and remove eligible public student files} {--backup-dir= : Relative directory on private storage for the backup and manifest}', function () {
     $apply = (bool) $this->option('apply');

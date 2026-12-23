@@ -1,8 +1,8 @@
 # Progress: madrasa SaaS plan
 
-Start here in a new session. Last updated: 23 December 2026, branch `shan_darearqam`, after Phase 2 (committed locally, not pushed).
+Start here in a new session. Last updated: 23 December 2026, branch `shan_darearqam`, after Phase 3 (committed locally, not pushed).
 
-**Status: Phases 0, 1 and 2 are done. Next is Phase 3, which waits for the owner's go-ahead.**
+**Status: Phases 0 to 3 are done. Next is Phase 4 (finance), which waits for the owner's go-ahead.**
 
 **Before using this code on any existing database, back it up and run `php artisan migrate`.** The code reads columns that these migrations add, so pages fail until they have run:
 
@@ -11,8 +11,13 @@ Start here in a new session. Last updated: 23 December 2026, branch `shan_darear
 | `2027_12_23_000001_add_exam_result_workflow` | 1 | Applied (checked 23 December 2026) |
 | `2027_12_24_000001_move_branch_to_membership` | 2 | Applied (found already applied on 23 December 2026) |
 | `2027_12_25_000001_complete_class_work_tables` | 2 | Applied 23 December 2026, after a backup |
+| `2027_12_26_000001_add_madrasa_lifecycle_and_plans` | 3 | **Not run.** Needs the owner's approval and a backup |
+| `2027_12_26_000002_add_website_switch_to_tenants` | 3 | **Not run** |
+| `2027_12_26_000003_add_online_admissions` | 3 | **Not run** |
 
 The two Phase 2 migrations were run up, down and up again on a throwaway SQLite database with no rows lost. On the local MySQL 8.0 database only "up" was run: no row counts changed and no broken references. Undoing them has not been tried on MySQL. The backup is in `storage/app/private/backups` (not in git); restoring it has not been tried.
+
+The three Phase 3 migrations were run up, down and up again on a throwaway SQLite database: every madrasa was kept, stayed active, and got no end date. They have not run on MySQL.
 
 Older files in `docs/` are history. Where they differ from this file, this file is newer.
 
@@ -72,7 +77,7 @@ As found on 22 December 2026. The matrix in section 3 shows where each stands no
 | Parents cannot send messages, so a teacher reply screen alone would have nothing to reply to | Code |
 | Fresh installs have no uniqueness rule on invoice numbers, receipt numbers, exam summaries, sections or guardians | Reproduced (schema) |
 | Some `exists` rules are not limited to the madrasa, against your security rule. Teacher and staff actions check ownership later in the code paths read | Code |
-| Anyone who registers can create a madrasa, with no approval | Code |
+| Anyone who registers can create a madrasa, with no approval (**fixed in Phase 3**) | Code |
 
 ## 3. Module status matrix
 
@@ -90,7 +95,7 @@ Order follows your sidebar.
 | Student portal | Yes | Student\Dashboard | Role | n/a | Yes | Yes | Works |
 | Parent portal | Yes | ParentPortal | Role + child link | n/a | Yes | Yes | Works |
 | **2. Dakhla & Talaba** | | | | | | | |
-| Applications | No | None | None | Yes | Unrouted | Service only | Missing |
+| Applications | Yes | Public\AdmissionApply, AdmissionApplication | AdmissionApplication | Yes | Yes | Yes | Works |
 | New admission | Yes | Student | Student | Yes | Yes | Yes | Works |
 | Students | Yes | Student, StudentProfile | Student | Yes | Yes | Yes | Works |
 | Promotion, transfer | Yes | StudentEnrollment | Student | Yes | Yes | Yes | Partial (no branch transfer) |
@@ -119,7 +124,7 @@ Order follows your sidebar.
 | Marks | Yes | Exam, Teacher\Action | Exam | Yes | Yes | Yes | Works |
 | Results publish | Yes | Exam | Exam | Yes | Yes | Yes | Works |
 | Result cards | Yes | Exam, Document, ParentPortal, StudentDocument | Exam, Student, child link | Yes | Print (English, Urdu) | Yes | Works (printing not tried on a printer) |
-| Public result lookup | Yes | Result | Throttle | Yes | Yes | Yes | Partial (one madrasa) |
+| Public result lookup | Yes | Result | Throttle | Yes | Yes | Yes | Works (per madrasa) |
 | **7. Maliyat** | | | | | | | |
 | Fee structure | No | None | None | None | None | No | Missing |
 | Monthly challans (bulk) | No | None | None | None | None | No | Missing |
@@ -132,12 +137,12 @@ Order follows your sidebar.
 | **11. Rabta** | | | | | | | |
 | Notices | Yes | Notice | Notice | Yes | Yes | Yes | Works |
 | Messages, class discussions | Yes | ParentMessage, Discussion, Student\Discussion, ParentPortal | Role + class access, child link | Yes | Yes | Yes | Works (inside the app only) |
-| Inquiries | Yes | ContactInquiry | Role | Yes | Yes | Partly | Works (one madrasa) |
+| Inquiries | Yes | ContactInquiry | Role | Yes | Yes | Yes | Works (per madrasa) |
 | **12. Reports & Documents** | | | | | | | |
 | Reports | Yes | Reports | Role | n/a | Yes | No | Partial (branch rules) |
 | Certificates, vouchers, receipts | Yes | Document | Student | Yes | Yes | Yes | Partial (no revoke) |
 | Madrasa rules | No | None | None | Yes | Unrouted | Service only | Missing |
-| **13. Website** | Yes | Homepage, MadrasaSite | Role | Yes | Yes | Yes | Partial (one madrasa) |
+| **13. Website** | Yes | Homepage, MadrasaSite | Role | Yes | Yes | Yes | Works (own site per madrasa; the editor is English only) |
 | **14. Settings** | | | | | | | |
 | Madrasa branding | Yes | Branding | Tenant | Yes | Yes | Yes | Works |
 | Branches | Yes | Admin\Branch | Branch | Yes | Yes | Yes | Works |
@@ -149,10 +154,11 @@ Order follows your sidebar.
 | Courses, resources, points | Kept | Student\Dashboard | Role | Yes | Hidden (decision F) | Partly | Hidden |
 | **Platform super admin** | | | | | | | |
 | Demo requests, sales page | Yes | Platform\* | Platform flag | Yes | Yes | Yes | Works |
-| Activate or suspend madrasas | No | None | None | None | None | No | Missing |
-| Plans, trial, limits, onboarding | No | None | None | None | None | No | Missing |
+| Approve, activate, suspend madrasas | Yes | Platform\* | Platform flag | Yes | Yes | Yes | Works |
+| Plans, trial, student limits | Yes | Platform\* | Platform flag | Yes | Yes | Yes | Works (no payment recording) |
+| Onboarding | Yes | MadrasaApplication, dashboard list | Role | Yes | Yes | Yes | Works |
 
-Urdu: the files hold 963 Urdu and 965 English keys, but many admin screens do not use them (fees, classes, sections, subjects, sessions, notices, documents, student profile and others).
+Urdu: the files hold the same 1,605 keys in English and Urdu, but many admin screens do not use them (fees, classes, sections, subjects, sessions, notices, documents, student profile and others).
 
 ## 4. Phase plan
 
@@ -272,9 +278,53 @@ To run the suite faster, start `php vendor/bin/pest --shard=1/3`, `2/3` and `3/3
 
 Still English only, for a separate Urdu pass: students list and student profile, pending admission page, "Select teacher" on the syllabus page, the header search window, and other older admin screens. Arabic lacks many older texts.
 
-### Phase 3: SaaS
+### Phase 3: SaaS (done, 23 December 2026)
 
-Tenant status, super admin area with its own sidebar, approval before a madrasa goes live, per-madrasa suspension of users, plans, trial, student limits, onboarding, per-madrasa website, results and contact form, and the public admission application (decision G). Also: stop emailing temporary passwords and listing every madrasa on the registration page.
+| Item | What changed |
+|---|---|
+| Joining | `/register/madrasa` is open to anyone. The madrasa and its owner stay closed until the platform owner approves; the trial starts that day |
+| Platform area | `/platform` with its own menu: overview, madrasas (approve, refuse, suspend, reactivate, plan, end date, student limit, history), plans and trial rules |
+| Platform owner | An existing account gets `/platform` with `php artisan platform:owner email`, on the server only. `--remove` takes it away |
+| Plan ends | 7 days of warnings with everything working, then people can read but not change. Nothing is deleted. Trial and grace days can be changed under Plans |
+| Student limit | Checked where a student becomes active, so every way of admitting obeys it |
+| Stop one person | Users screen: stop or restore access to this madrasa only, with a reason |
+| New logins | A link that works once, for 7 days, instead of an emailed password. The office can also copy it |
+| Registration page | Asks for the madrasa's code. It no longer lists the madrasas |
+| Setup list | Five first steps on the dashboard of a new madrasa, ticked from real records |
+| Website per madrasa | `/m/name` with its own pages, results and contact form. Closed until the owner opens it; the owner can preview |
+| Online admission | `/m/name/apply`: form with papers, a number, and a status page. The office reads, corrects, asks, refuses or accepts. Accepting makes one waiting student, finished on the admission form |
+
+How it behaves now:
+
+- Existing madrasas stay active, with no end date and no limit.
+- The madrasa in `MADRASA_PUBLIC_TENANT_ID` keeps `/madrasa` and, if set, the home page. Its website is always open.
+- Families get no email, SMS or WhatsApp about an application. They open the status page with the number and their mobile number.
+- Papers are optional online and can be brought later. Only Pakistani mobile numbers are accepted. Ten applications a day from one number.
+- Accepting needs a current academic session with an open admission window and an active class.
+- Refusing is the "cancel" of an application. Nothing is deleted, and it can be opened again.
+
+Found and fixed while checking in a browser:
+
+- An accepted application showed a blank page.
+- After sending, a family on a phone landed at the page footer and did not see their number.
+- Every madrasa carried Dar-e-Arqam's seal and name in browser titles, and "Add starter content" filled in Dar-e-Arqam's phone, email and founder. A madrasa without a logo now gets a plain mark (`public/images/madrasa.svg`), and starter content uses its own details.
+- Admission numbers started with DEA for every madrasa. New madrasas get ADM; DEA goes on where it is in use.
+- Parent logins made at admission never received a password or link.
+
+Removed: `components/admin/admission-applications-panel.tsx` (never opened by any page, replaced) and the email with a password in it.
+
+Checks after Phase 3 (SQLite): Pest **624 tests, 622 passed, 2 skipped**; type check and build passed; PHPStan 631 errors (646 before, none on new lines).
+
+Browser check on a throwaway database: sign up, approval, email confirmation, setup list, opening the website and online admission, applying with a photo and a too-large file, status page, asking the family, accepting, the admission form to an active student, print view, 7-day warning, read-only, suspension, stopping a person, the login link used twice. Phone width mostly in Urdu; the office pages mostly at 1280px in English; the dashboard at 768px.
+
+Not checked: MySQL, real email, a real phone or printer, Arabic screens. Only tested by the test suite, not in a browser: correcting, refusing and reopening an application, saving a plan, results and contact form on `/m/name`, joining with a madrasa code, branch admin on applications.
+
+Limits:
+
+- Plan payments are not recorded. The price is a note; the end date is set by hand.
+- Large papers also need `upload_max_filesize` and `post_max_size` in PHP to be high enough. The form warns first.
+- The sign-in, sign-up and "madrasa closed" pages are shared by all madrasas and show the name "Madrasa Dar-e-Arqam, Gurguri". See decision K.
+- Still English only: the website editor and the Users screen, besides the list at the end of Phase 2.
 
 ### Phase 4: finance
 
@@ -318,10 +368,14 @@ The database stays shared. A separate database per madrasa (CLAUDE.md section 5)
 | D | Is an accountant for the whole madrasa or one branch? | **Applied in Phase 0:** whole madrasa unless a branch is set. Say if you want it otherwise | Done |
 | E | Does "no branch" mean shared or unassigned? | **Unassigned:** owner and admin only. Approved 23 December 2026 | Done |
 | F | Hide or build courses, resources, points? | **Hide.** Approved 23 December 2026 | Done |
-| G | Which phase gets public admission applications? | Phase 3 | Phase 3 |
+| G | Which phase gets public admission applications? | **Built in Phase 3** | Done |
 | H | Is the app live with real data anywhere? | Tell us | Now |
 | I | May a throwaway MySQL database be created in Laragon for testing? | Yes (the test suite has run on SQLite only) | Before going live |
 | J | Should a student who failed still get a grade and a position? | **Keep as it is:** they get both. Decided 23 December 2026 | Done |
+| K | Which name and logo should the shared sign-in pages show? | A name for the software itself, not one madrasa | Before other madrasas join |
+| L | What happens when a trial or plan ends? | **7 days of warnings, then read-only.** Decided 23 December 2026 | Done |
+| M | How does a new madrasa join? | **Public form, the platform owner approves.** Decided 23 December 2026 | Done |
+| N | Where is each madrasa's website? | **`/m/name` on one domain;** subdomains may come later. Decided 23 December 2026 | Done |
 
 ## 7. Shariah questions to confirm with a mufti
 
@@ -346,3 +400,4 @@ These are questions only. Nothing here is decided.
 | 23 December 2026 | Remaining Phase 1 screens checked in a browser; small layout and Urdu fixes |
 | 23 December 2026 | Phase 2 done: branches, menu, timetable, homework, leave, messages, remarks, class diary, parent pages |
 | 23 December 2026 | Existing parent and student logins can be linked from the student profile |
+| 23 December 2026 | Phase 3 done: approval, plans, trial, limits, platform area, own website per madrasa, online admission |
