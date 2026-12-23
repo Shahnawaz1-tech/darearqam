@@ -1,7 +1,5 @@
 export const COPY = {
     ur: {
-        brand: 'مدرسہ دارِ ارقم',
-        brandLatin: 'Dar-e-Arqam Gurguri',
         dashboard: 'طالب علم ڈیش بورڈ',
         dashboardNav: 'ڈیش بورڈ',
         academics: 'تعلیم',
@@ -169,13 +167,10 @@ export const COPY = {
         rejected: 'نامنظور',
         noMessages: 'ابھی کوئی گفتگو نہیں۔',
         new: 'نیا',
-        footer: 'مدرسہ دارِ ارقم گرگری',
         year: 'جملہ حقوق محفوظ ہیں',
         saved: 'آپ کی تبدیلی محفوظ ہوگئی۔',
     },
     en: {
-        brand: 'Madrasa Dar-e-Arqam',
-        brandLatin: 'Gurguri',
         dashboard: 'Student Dashboard',
         dashboardNav: 'Dashboard',
         academics: 'Academics',
@@ -344,7 +339,6 @@ export const COPY = {
         rejected: 'Rejected',
         noMessages: 'No discussion yet.',
         new: 'New',
-        footer: 'Madrasa Dar-e-Arqam Gurguri',
         year: 'All rights reserved',
         saved: 'Your update was saved.',
     },

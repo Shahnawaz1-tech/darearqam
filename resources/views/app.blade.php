@@ -32,7 +32,9 @@
             <meta property="og:title" content="{{ $seo['title'] }}">
             <meta property="og:description" content="{{ $seo['description'] }}">
             <meta property="og:url" content="{{ $seo['url'] }}">
-            <meta property="og:image" content="{{ $seo['image'] }}">
+            @if ($seo['image'])
+                <meta property="og:image" content="{{ $seo['image'] }}">
+            @endif
             <meta name="twitter:card" content="summary">
         @else
             <meta name="robots" content="noindex, nofollow">

@@ -29,7 +29,7 @@ type Props = {
 export default function TeacherDashboard(props: Props) {
     const { t, search, setSearch } = useTeacherShell();
     const { t: i18n } = useI18n();
-    const { auth } = usePage<{ auth: { user: { name: string } | null } }>().props;
+    const { auth, tenancy } = usePage<{ auth: { user: { name: string } | null } }>().props;
     usePoll(30000, { only: ['kpis', 'performance', 'announcements', 'upcoming', 'weeklyTimetable', 'currentWeekday', 'homeworkStatus', 'attendanceWeek', 'topStudents', 'parentMessages', 'notifications', 'hifzPending', 'leavePending', 'studentRemarks', 'atRisk'] }, { background: 'pause' });
     const query = search.trim().toLocaleLowerCase();
     const matches = (values: (string | null | undefined)[]) => !query || values.some((value) => value?.toLocaleLowerCase().includes(query));
@@ -44,7 +44,7 @@ export default function TeacherDashboard(props: Props) {
             <div className="mx-auto flex w-full max-w-[1680px] flex-col gap-4">
                 <section className="flex flex-col justify-between gap-5 rounded-2xl bg-brand px-5 py-5 text-white shadow-sm sm:flex-row sm:items-center sm:px-6 sm:py-6">
                     <div className="min-w-0">
-                        <p className="text-[11px] font-semibold tracking-[0.16em] text-white/75 uppercase">{t.brand}</p>
+                        <p className="text-[11px] font-semibold tracking-[0.16em] text-white/75 uppercase">{tenancy.current?.name}</p>
                         <h1 className="mt-1 text-xl font-bold sm:text-2xl">{t.welcomeBack}, {auth.user?.name ?? t.dashboardTitle}</h1>
                         <p className="mt-1 text-sm text-white/80">{t.dashboardSummary}</p>
                         <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs text-white/90">
@@ -107,7 +107,7 @@ export default function TeacherDashboard(props: Props) {
                     <section className={panel}><SectionTitle>{t.atRisk}</SectionTitle>{props.atRisk.length ? <ul className="space-y-2">{props.atRisk.map((student) => <li key={student.id} className="flex items-center justify-between rounded-lg bg-danger-soft px-3 py-2"><span className="text-xs font-semibold text-danger-ink">{student.name}</span></li>)}</ul> : <p className="py-6 text-center text-sm text-muted-foreground">{t.empty}</p>}</section>
                     <section id="remarks" className={`${panel} scroll-mt-20`}><SectionTitle href="/teacher/remarks">{t.recentRemarks}</SectionTitle>{studentRemarks.length ? <ul className="space-y-3">{studentRemarks.map((remark) => <li key={remark.id} className="border-b border-border pb-3 last:border-0"><div className="flex items-center justify-between gap-2"><p className="truncate text-xs font-semibold">{remark.studentName}</p><span className="shrink-0 rounded-full bg-[var(--brand-soft)] px-2 py-0.5 text-[10px] text-[var(--brand)]"><RemarkCategory value={remark.category} /></span></div><p className="mt-1 line-clamp-2 text-xs text-foreground/80">{remark.body}</p></li>)}</ul> : <p className="py-6 text-center text-sm text-muted-foreground">{t.empty}</p>}</section>
                 </div>
-                <footer className="flex flex-col justify-between gap-1 border-t border-[var(--student-border)] px-1 py-4 text-[11px] text-muted-foreground sm:flex-row"><span>{t.footer}</span><span>© {new Date().getFullYear()}</span></footer>
+                <footer className="flex flex-col justify-between gap-1 border-t border-[var(--student-border)] px-1 py-4 text-[11px] text-muted-foreground sm:flex-row"><span>{tenancy.current?.name}</span><span>© {new Date().getFullYear()}</span></footer>
             </div>
         </main>
     </>;

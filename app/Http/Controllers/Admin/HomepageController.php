@@ -7,6 +7,7 @@ use App\Http\Requests\HomepageEntryRequest;
 use App\Models\GalleryImage;
 use App\Models\HomepageEntry;
 use App\Models\Notice;
+use App\Models\Tenant;
 use App\Services\HomepageContent;
 use App\Services\HomepageSettings;
 use App\Support\Homepage\EntryTypes;
@@ -180,7 +181,7 @@ class HomepageController extends Controller
 
     public function starter(Request $request, StarterContent $starter): RedirectResponse
     {
-        $starter->apply($request->user());
+        $starter->apply($request->user(), Tenant::query()->findOrFail($this->tenantId()));
 
         return back()->with('success', 'Starter content added. Review it before publishing the website.');
     }

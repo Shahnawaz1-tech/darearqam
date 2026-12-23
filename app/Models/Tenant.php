@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Services\SubscriptionSettings;
+use App\Support\Homepage\PublicImage;
+use App\Support\Homepage\PublicTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -65,6 +67,16 @@ class Tenant extends Model
             'website_enabled' => 'boolean',
             'admissions_open' => 'boolean',
         ];
+    }
+
+    /**
+     * Its own logo. Without one a plain mark, because the seal in
+     * /madrasa-logo.png belongs to the madrasa named in the settings.
+     */
+    public function logoUrl(): string
+    {
+        return PublicImage::url($this->logo_path)
+            ?? (PublicTenant::isConfigured($this) ? '/madrasa-logo.png' : '/images/madrasa.svg');
     }
 
     /** Applied, waiting for the platform owner. Nobody can use it yet. */

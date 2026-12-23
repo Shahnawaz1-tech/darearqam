@@ -4,6 +4,7 @@ use App\Models\ContactInquiry;
 use App\Models\HomepageEntry;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\HomepageSettings;
 use App\Support\Homepage\PublicTenant;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -107,4 +108,39 @@ test('the owner opens the website and changes its address', function () {
 
 test('the sitemap lists open websites only', function () {
     $this->get('/sitemap.xml')->assertOk()->assertSee('https://example.test/m/north-madrasa')->assertDontSee('south-madrasa');
+});
+
+test('a madrasa never carries the logo, picture or details of another', function () {
+    config(['madrasa.public_tenant_id' => $this->north->id]);
+    $seal = '/madrasa-logo.png';
+
+    // The seal belongs to the madrasa named in the settings.
+    $this->get('/madrasa')->assertInertia(fn (Assert $page) => $page->where('site.logo', $seal));
+
+    $this->south->forceFill(['website_enabled' => true])->save();
+    $this->get('/m/south-madrasa')->assertOk()
+        ->assertDontSee('madrasa-logo.png')->assertDontSee('og:image', false)
+        ->assertInertia(fn (Assert $page) => $page->where('site.logo', '/images/madrasa.svg'));
+
+    $this->south->update(['logo_path' => 'tenants/2/logo.png']);
+    $this->get('/m/south-madrasa')
+        ->assertSee('<meta property="og:image" content="https://example.test/storage/tenants/2/logo.png">', false)
+        ->assertInertia(fn (Assert $page) => $page->where('site.logo', '/storage/tenants/2/logo.png'));
+});
+
+test('starter content uses the madrasa own details, never those of another', function () {
+    config(['madrasa.public_tenant_id' => $this->north->id]);
+    $this->south->update(['contact_phone' => '+92 311 2223334', 'contact_email' => 'office@south.test', 'address' => 'Multan']);
+
+    $this->actingAs($this->owner)->withSession(['current_tenant_id' => $this->south->id])
+        ->post('/admin/homepage/starter')->assertSessionHasNoErrors();
+
+    $settings = PublicTenant::run($this->south, fn () => app(HomepageSettings::class)->get());
+
+    expect($settings['contact'])->toMatchArray(['phone' => '+92 311 2223334', 'email' => 'office@south.test', 'whatsapp' => ''])
+        ->and($settings['contact']['address']['ur'])->toBe('Multan')
+        ->and(array_filter($settings['identity']['name']))->toBe([])
+        ->and(array_filter($settings['about']['founder']))->toBe([])
+        ->and($settings['about']['established'])->toBeEmpty()
+        ->and(array_filter($settings['footer']['text']))->not->toBe([]);
 });
