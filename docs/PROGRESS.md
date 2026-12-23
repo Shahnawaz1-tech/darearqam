@@ -4,7 +4,7 @@ Start here in a new session. Last updated: 23 December 2026, branch `shan_darear
 
 **Status: Phases 0 and 1 are done. Next is Phase 2, which needs decisions B, E and F.**
 
-**Before using the exam screens on any existing database, run `php artisan migrate`.** Phase 1 adds columns that the dashboards and exam pages read, so those pages fail until it has run.
+**Before using the exam screens on any existing database, run `php artisan migrate`.** Phase 1 adds columns that the dashboards and exam pages read, so those pages fail until it has run. The local MySQL database `darearqam_db` already has it (checked 23 December 2026).
 
 Older files in `docs/` are history. Where they differ from this file, this file is newer.
 
@@ -193,7 +193,7 @@ Left open from Phase 0:
 
 How results are worked out now: absent counts as 0 and fails; a student with no marks at all gets no result; a failed student still gets a grade (by percentage) and a position. See decision J.
 
-Database: one additive migration, `2027_12_23_000001_add_exam_result_workflow.php`. Tested on SQLite only.
+Database: one additive migration, `2027_12_23_000001_add_exam_result_workflow.php`. It applied on the local MySQL database; the tests run on SQLite only.
 
 Checks after Phase 1 (SQLite): Pest **498 tests, 496 passed, 2 skipped** (14 new in `ExamWorkflowTest`); type check and build passed; PHPStan 710 errors (765 before, none on new lines). Pint still fails on some edited files for style that was there before.
 
