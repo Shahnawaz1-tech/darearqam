@@ -81,12 +81,28 @@ test('a family applies in Urdu, keeps a number, and sees where the application s
     $this->flushSession();
     $this->get('/m/north-madrasa/apply/status')->assertInertia(fn (Assert $page) => $page->where('application', null));
     $this->post('/m/north-madrasa/apply/status', ['number' => $application->admission_number, 'phone' => '03009999999'])->assertSessionHasErrors('number');
+    // Copied by hand, typed on an Urdu keyboard.
+    $byHand = strtolower(str_replace('-', ' ', $application->admission_number));
+    $this->post('/m/north-madrasa/apply/status', ['number' => $byHand, 'phone' => '۰۳۰۰ ۱۲۳۴۵۶۷'])->assertSessionHasNoErrors();
+    $this->post('/m/north-madrasa/apply/status', ['number' => '---', 'phone' => '03001234567'])->assertSessionHasErrors('number');
     $this->post('/m/south-madrasa/apply/status', ['number' => $application->admission_number, 'phone' => '03001234567'])->assertSessionHasErrors('number');
     $this->post('/m/north-madrasa/apply/status', ['number' => mb_strtolower($application->admission_number), 'phone' => '0300 1234567'])->assertSessionHasNoErrors();
     $this->get('/m/north-madrasa/apply/status')->assertInertia(fn (Assert $page) => $page->where('sent', false)->where('application.student', 'Ali Khan'));
     $this->get('/m/south-madrasa/apply/status')->assertInertia(fn (Assert $page) => $page->where('application', null));
     $this->delete('/m/north-madrasa/apply/status');
     $this->get('/m/north-madrasa/apply/status')->assertInertia(fn (Assert $page) => $page->where('application', null));
+});
+
+test('guessing a phone number for an application stops after ten tries, however the number is written', function () {
+    $application = application($this->north);
+    $guess = fn (int $i) => $this->withServerVariables(['REMOTE_ADDR' => "10.0.0.{$i}"])->post('/m/north-madrasa/apply/status', [
+        'number' => str_replace('-', str_repeat(' ', $i), $application->admission_number), 'phone' => '0300999999'.($i % 10),
+    ]);
+
+    foreach (range(1, 10) as $i) {
+        $guess($i)->assertSessionHasErrors('number');
+    }
+    $guess(11)->assertTooManyRequests();
 });
 
 test('wrong details, foreign choices, bad files and repeats are refused', function () {
@@ -183,6 +199,10 @@ test('accepting makes one waiting student with guardian and papers, and the admi
     expect($paper->type)->toBe('b_form')->and(Storage::disk('private')->allFiles())->toHaveCount(4);
     $this->get(route('student-files.students.photo', $student))->assertOk();
     $this->get(route('admin.students.documents.download', [$student, $paper]))->assertOk();
+
+    // The page keeps the child's name and the student made from it apart.
+    $this->get(route('admin.admission-applications.show', $application))->assertInertia(fn (Assert $page) => $page
+        ->where('application.student', 'Ali Khan')->where('application.record', ['id' => $student->id, 'waiting' => true, 'archived' => false]));
 
     // An accepted application is closed; from here on the student's record is changed.
     $this->patch(route('admin.admission-applications.update', $application), familyForm($this->north))->assertSessionHasErrors('status');

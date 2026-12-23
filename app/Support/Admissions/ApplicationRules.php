@@ -54,9 +54,23 @@ final class ApplicationRules
     /** 0300-1234567 and +92 300 1234567 are the same number. */
     public static function normalMobile(?string $number): ?string
     {
-        $digits = preg_replace('/\D+/', '', (string) $number) ?? '';
+        $digits = preg_replace('/\D+/', '', self::englishDigits((string) $number)) ?? '';
 
         return $digits === '' ? null : (string) preg_replace('/^(?:00)?92(?=3\d{9}$)/', '0', $digits);
+    }
+
+    /** Families copy the application number by hand: dash, spaces and small letters do not matter. */
+    public static function plainNumber(string $number): string
+    {
+        return strtoupper((string) preg_replace('/[^A-Za-z0-9]+/', '', self::englishDigits($number)));
+    }
+
+    /** An Urdu or Arabic keyboard writes ۰۳۰۰ or ٠٣٠٠ for 0300. */
+    private static function englishDigits(string $text): string
+    {
+        $western = array_map(strval(...), range(0, 9));
+
+        return str_replace([...mb_str_split('۰۱۲۳۴۵۶۷۸۹'), ...mb_str_split('٠١٢٣٤٥٦٧٨٩')], [...$western, ...$western], $text);
     }
 
     private static function own(string $table, int $tenantId): mixed

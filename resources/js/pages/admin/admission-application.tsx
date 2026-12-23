@@ -28,7 +28,7 @@ import {
 import { create as admissionForm } from '@/routes/admin/admission';
 import type { ApplicationRow } from './admission-applications';
 
-type Application = ApplicationRow & {
+interface Application extends ApplicationRow {
     fields: ApplicationFields;
     session: string | null;
     message: string | null;
@@ -40,8 +40,9 @@ type Application = ApplicationRow & {
         remarks: string | null;
         at: string | null;
     }[];
-    student: { id: number; waiting: boolean; archived: boolean } | null;
-};
+    /** The student made from it, once accepted. */
+    record: { id: number; waiting: boolean; archived: boolean } | null;
+}
 type Props = {
     application: Application;
     departments: Option[];
@@ -205,22 +206,22 @@ export default function AdmissionApplicationPage({
                             {t('applications.reopen')}
                         </Button>
                     )}
-                    {application.student && !application.student.archived && (
+                    {application.record && !application.record.archived && (
                         <Button asChild>
                             <Link
                                 href={
-                                    application.student.waiting
+                                    application.record.waiting
                                         ? admissionForm.url({
                                               query: {
                                                   student_id:
-                                                      application.student.id,
+                                                      application.record.id,
                                               },
                                           })
-                                        : `/admin/students/${application.student.id}`
+                                        : `/admin/students/${application.record.id}`
                                 }
                             >
                                 {t(
-                                    application.student.waiting
+                                    application.record.waiting
                                         ? 'applications.finish'
                                         : 'applications.openStudent',
                                 )}
@@ -239,11 +240,8 @@ export default function AdmissionApplicationPage({
                             <dt className="text-sm text-muted-foreground">
                                 {t(label)}
                             </dt>
-                            <dd
-                                dir="auto"
-                                className="font-medium break-words whitespace-pre-line"
-                            >
-                                {value || '—'}
+                            <dd className="font-medium break-words whitespace-pre-line">
+                                <bdi>{value || '—'}</bdi>
                             </dd>
                         </div>
                     ))}

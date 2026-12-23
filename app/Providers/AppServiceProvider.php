@@ -33,6 +33,7 @@ use App\Policies\SubjectPolicy;
 use App\Policies\SyllabusPolicy;
 use App\Policies\TenantPolicy;
 use App\Services\SubscriptionSettings;
+use App\Support\Admissions\ApplicationRules;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -75,7 +76,7 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('admission-apply', fn (Request $request): Limit => Limit::perHour(30)->by('apply|'.$request->ip()));
         RateLimiter::for('admission-status', fn (Request $request): array => [
             Limit::perMinute(10)->by('status|'.$request->ip()),
-            Limit::perHour(10)->by('status|'.hash('sha256', mb_strtoupper(trim((string) $request->input('number', ''))).'|'.$request->route('site'))),
+            Limit::perHour(10)->by('status|'.hash('sha256', ApplicationRules::plainNumber((string) $request->input('number', '')).'|'.$request->route('site'))),
         ]);
         RateLimiter::for('result-roll', function (Request $request): array {
             $roll = mb_strtolower(trim((string) $request->input('roll', '')));

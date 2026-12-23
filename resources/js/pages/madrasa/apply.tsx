@@ -143,7 +143,7 @@ function ApplyForm({
         if (!filesFit()) return;
         form.post(`${site.base}/apply`, {
             forceFormData: true,
-            preserveScroll: true,
+            preserveScroll: 'errors',
             onError: showFirstError,
         });
     }

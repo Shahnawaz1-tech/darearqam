@@ -94,7 +94,7 @@ class AdmissionApplicationController extends Controller
                     'remarks' => $log->remarks,
                     'at' => $log->created_at?->toIso8601String(),
                 ])->values(),
-                'student' => $this->student($application),
+                'record' => $this->student($application),
             ],
             'departments' => $this->departments(),
             'branches' => $this->branches($user),

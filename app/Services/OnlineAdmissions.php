@@ -129,10 +129,12 @@ class OnlineAdmissions
     /** Needs both the number and the phone; says nothing about which was wrong. */
     public function find(string $number, string $phone): ?AdmissionApplication
     {
-        return AdmissionApplication::query()
-            ->where('admission_number', Str::upper(trim($number)))
+        $wanted = ApplicationRules::plainNumber($number);
+
+        return $wanted === '' ? null : AdmissionApplication::query()
             ->where('father_mobile', ApplicationRules::normalMobile($phone))
-            ->first();
+            ->get()
+            ->first(fn (AdmissionApplication $application): bool => ApplicationRules::plainNumber((string) $application->admission_number) === $wanted);
     }
 
     /** @param  array<string, mixed>  $data */
