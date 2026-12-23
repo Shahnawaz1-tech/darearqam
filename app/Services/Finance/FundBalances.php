@@ -2,6 +2,7 @@
 
 namespace App\Services\Finance;
 
+use App\Models\Donation;
 use App\Models\Expense;
 use App\Models\Fund;
 use App\Models\SalarySlip;
@@ -14,7 +15,8 @@ class FundBalances
 {
     public function of(Fund $fund): int
     {
-        $balance = $fund->opening_cash + $fund->opening_bank;
+        $balance = $fund->opening_cash + $fund->opening_bank
+            + (int) Donation::query()->live()->where('fund_id', $fund->id)->sum('amount');
         // Student fees are the madrasa's ordinary income.
         if ($fund->kind === Fund::GENERAL) {
             $balance += (int) StudentFeePayment::query()->sum('amount') - (int) StudentFeePaymentReversal::query()->sum('amount');

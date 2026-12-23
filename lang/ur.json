@@ -400,5 +400,14 @@
     "Net pay": "قابلِ ادا تنخواہ",
     "Salary slip": "تنخواہ سلپ",
     "This account is not one of your staff.": "یہ اکاؤنٹ آپ کے عملے کا نہیں۔",
-    "You cannot set your own salary.": "آپ اپنی تنخواہ خود مقرر نہیں کر سکتے۔"
+    "You cannot set your own salary.": "آپ اپنی تنخواہ خود مقرر نہیں کر سکتے۔",
+    "Donation saved. Receipt :number": "عطیہ محفوظ ہو گیا۔ رسید :number",
+    "Donation cancelled.": "عطیہ منسوخ ہو گیا۔",
+    "Part of this money has already been paid out, so the donation cannot be cancelled.": "اس رقم کا کچھ حصہ خرچ ہو چکا ہے اس لیے عطیہ منسوخ نہیں ہو سکتا۔",
+    "Opening balance saved.": "ابتدائی رقم محفوظ ہو گئی۔",
+    "More than this has already been paid out of this fund.": "اس فنڈ سے اس سے زیادہ پہلے ہی خرچ ہو چکا ہے۔",
+    "Donor": "عطیہ دہندہ",
+    "Donation receipt": "عطیہ رسید",
+    "Received from": "وصول از",
+    "A well-wisher": "ایک خیر خواہ"
 }

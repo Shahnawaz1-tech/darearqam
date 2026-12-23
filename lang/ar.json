@@ -380,5 +380,14 @@
     "Net pay": "صافي الراتب",
     "Salary slip": "قسيمة الراتب",
     "This account is not one of your staff.": "هذا الحساب ليس من موظفيك.",
-    "You cannot set your own salary.": "لا يمكنك تحديد راتبك بنفسك."
+    "You cannot set your own salary.": "لا يمكنك تحديد راتبك بنفسك.",
+    "Donation saved. Receipt :number": "حُفظ التبرع. الإيصال :number",
+    "Donation cancelled.": "أُلغي التبرع.",
+    "Part of this money has already been paid out, so the donation cannot be cancelled.": "صُرف جزء من هذا المال فلا يمكن إلغاء التبرع.",
+    "Opening balance saved.": "حُفظ الرصيد الافتتاحي.",
+    "More than this has already been paid out of this fund.": "صُرف من هذا الصندوق أكثر من ذلك بالفعل.",
+    "Donor": "المتبرع",
+    "Donation receipt": "إيصال تبرع",
+    "Received from": "استُلم من",
+    "A well-wisher": "فاعل خير"
 }

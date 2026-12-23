@@ -16,6 +16,7 @@ import {
     Globe,
     GraduationCap,
     HandCoins,
+    HeartHandshake,
     IdCard,
     Inbox,
     Layers,
@@ -43,6 +44,7 @@ import { index as adminAdmissionApplications } from '@/routes/admin/admission-ap
 import { index as adminAcademicSessions } from '@/routes/admin/academic-sessions';
 import { idCards as adminIdCards } from '@/routes/admin/attendance';
 import { index as adminAttendance } from '@/routes/admin/attendance';
+import { index as adminDonations } from '@/routes/admin/donations';
 import { index as adminExpenses } from '@/routes/admin/expenses';
 import { index as adminFees, setup as adminFeeSetup } from '@/routes/admin/fees';
 import { index as adminDefaulters } from '@/routes/admin/fees/defaulters';
@@ -500,6 +502,13 @@ const GROUPS: NavGroup[] = [
                 label: 'finance.salaries.title',
                 href: adminSalaries.url(),
                 icon: HandCoins,
+                requires: ['money.record'],
+            },
+            {
+                key: 'donations',
+                label: 'finance.donations.title',
+                href: adminDonations.url(),
+                icon: HeartHandshake,
                 requires: ['money.record'],
             },
             {
