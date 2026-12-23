@@ -178,5 +178,9 @@
     "Period removed.": "پیریڈ ہٹا دیا گیا۔",
     "Choose a class from the list.": "فہرست میں سے درجہ منتخب کریں۔",
     "This class already has a period on :day at :time.": "اس درجے کا :day کو :time بجے پہلے سے ایک پیریڈ ہے۔",
-    "This teacher already has a class on :day at :time.": "یہ استاد :day کو :time بجے پہلے سے ایک کلاس لے رہے ہیں۔"
+    "This teacher already has a class on :day at :time.": "یہ استاد :day کو :time بجے پہلے سے ایک کلاس لے رہے ہیں۔",
+    "Homework saved.": "ہوم ورک محفوظ ہو گیا۔",
+    "Homework deleted.": "ہوم ورک حذف ہو گیا۔",
+    "Homework checked.": "ہوم ورک چیک ہو گیا۔",
+    "Students have already sent work for this homework, so it cannot be deleted.": "طلبہ اس ہوم ورک کا کام جمع کرا چکے ہیں، اس لیے یہ حذف نہیں ہو سکتا۔"
 }

@@ -158,5 +158,9 @@
     "Period removed.": "تم حذف الحصة.",
     "Choose a class from the list.": "اختر صفًا من القائمة.",
     "This class already has a period on :day at :time.": "لدى هذا الصف حصة يوم :day الساعة :time.",
-    "This teacher already has a class on :day at :time.": "لدى هذا المعلم حصة يوم :day الساعة :time."
+    "This teacher already has a class on :day at :time.": "لدى هذا المعلم حصة يوم :day الساعة :time.",
+    "Homework saved.": "تم حفظ الواجب.",
+    "Homework deleted.": "تم حذف الواجب.",
+    "Homework checked.": "تم تصحيح الواجب.",
+    "Students have already sent work for this homework, so it cannot be deleted.": "أرسل الطلاب أعمالهم لهذا الواجب، لذلك لا يمكن حذفه."
 }

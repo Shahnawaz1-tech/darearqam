@@ -106,6 +106,8 @@ export type Props = Record<string, unknown> & {
         submissionFile: string | null;
         feedback: string | null;
         marks: number | null;
+        totalMarks: number | null;
+        overdue: boolean;
     }[];
     studyHours: {
         thisWeek: number;

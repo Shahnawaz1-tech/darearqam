@@ -50,6 +50,8 @@ type Homework = {
     submissionFile: string | null;
     feedback: string | null;
     marks: number | null;
+    totalMarks: number | null;
+    overdue: boolean;
 };
 type ThreadItem = {
     id: number;
@@ -639,21 +641,60 @@ export function HomeworkList({
                                     {item.course || '—'} · {t.due}:{' '}
                                     {dateText(item.dueAt)}
                                 </p>
-                                {item.marks !== null && (
-                                    <p className="mt-1 text-[11px] text-[var(--ok)]">
-                                        {t.graded}: {item.marks}
+                                {item.description && (
+                                    <p className="mt-1 line-clamp-3 text-xs break-words whitespace-pre-line text-slate-600">
+                                        {item.description}
                                     </p>
                                 )}
+                                {item.marks !== null && (
+                                    <p className="mt-1 text-xs font-semibold text-[var(--ok)]">
+                                        {t.graded}:{' '}
+                                        <bdi>
+                                            {item.marks}
+                                            {item.totalMarks !== null &&
+                                                ` / ${item.totalMarks}`}
+                                        </bdi>
+                                    </p>
+                                )}
+                                {item.feedback && (
+                                    <p className="mt-1 text-xs break-words text-slate-600">
+                                        {t.teacherNote}:{' '}
+                                        <bdi>{item.feedback}</bdi>
+                                    </p>
+                                )}
+                                <p className="flex flex-wrap gap-x-4">
+                                    {item.attachment && (
+                                        <a
+                                            href={item.attachment}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="mt-1 text-xs font-medium text-[var(--brand)] underline"
+                                        >
+                                            {t.openFile}
+                                        </a>
+                                    )}
+                                    {item.submissionFile && (
+                                        <a
+                                            href={item.submissionFile}
+                                            className="mt-1 text-xs font-medium text-[var(--brand)] underline"
+                                        >
+                                            {t.myFile}
+                                        </a>
+                                    )}
+                                </p>
                             </div>
                             <span
-                                className={`shrink-0 rounded-full px-2 py-1 text-[10px] ${item.status === 'graded' || item.status === 'submitted' ? 'bg-emerald-50 text-emerald-700' : item.status === 'late' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'}`}
+                                className={`shrink-0 rounded-full px-2 py-1 text-[10px] ${item.status === 'graded' || item.status === 'submitted' ? 'bg-emerald-50 text-emerald-700' : item.status === 'late' || item.overdue ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'}`}
                             >
                                 {statusLabel(item.status)}
                             </span>
                             {item.status !== 'graded' && (
                                 <button
                                     type="button"
-                                    onClick={() => setSelected(item)}
+                                    onClick={() => {
+                                        setSelected(item);
+                                        setText(item.submissionText ?? '');
+                                    }}
                                     className="rounded-md p-1 text-[var(--brand)] hover:bg-[var(--brand-soft)]"
                                 >
                                     {t.submit}
@@ -707,7 +748,7 @@ export function HomeworkList({
                                 className="mt-4 inline-flex items-center gap-2 text-sm text-[var(--brand)]"
                             >
                                 <Download className="size-4" />
-                                {t.chooseFile}
+                                {t.openFile}
                             </a>
                         )}
                         <label className="mt-4 block text-sm font-medium">

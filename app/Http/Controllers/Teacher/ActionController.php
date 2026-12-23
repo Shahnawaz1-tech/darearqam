@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Teacher\BulkAttendanceRequest;
 use App\Models\Exam;
 use App\Models\HifzLog;
-use App\Models\HomeworkSubmission;
 use App\Models\Student;
 use App\Models\StudentHifzEnrollment;
 use App\Models\StudentHifzMonthlySummary;
@@ -72,18 +71,6 @@ class ActionController extends Controller
         );
 
         return back()->with('success', 'Attendance saved.');
-    }
-
-    public function grade(Request $request, HomeworkSubmission $submission)
-    {
-        $validated = $request->validate(['marks' => ['nullable', 'integer', 'min:0'], 'feedback' => ['nullable', 'string', 'max:2000']]);
-        $tenant = app(TenantContext::class)->current();
-        abort_unless($tenant instanceof Tenant && (int) $submission->tenant_id === (int) $tenant->id, 403);
-        $homework = DB::table('homework')->where('tenant_id', $tenant->id)->where('id', $submission->homework_id)->first();
-        abort_unless($homework !== null && in_array((int) $homework->class_id, $this->assignedClassIds($request, $tenant), true), 403);
-        $submission->update(['status' => 'graded', 'marks' => $validated['marks'] ?? null, 'feedback' => $validated['feedback'] ?? null]);
-
-        return back()->with('success', 'Homework graded.');
     }
 
     public function marks(Request $request, TenantContext $context, ExamResultService $results): RedirectResponse

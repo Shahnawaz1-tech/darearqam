@@ -45,7 +45,7 @@ class StudentActionController extends Controller
     public function submitHomework(HomeworkSubmissionRequest $request, Homework $homework): RedirectResponse
     {
         $student = $this->student();
-        abort_unless($student->class_id !== null && (int) $homework->class_id === (int) $student->class_id, 404);
+        abort_unless($homework->isFor($student), 404);
 
         $data = $request->validated();
         $existing = HomeworkSubmission::query()->where('homework_id', $homework->id)->where('student_id', $student->id)->first();

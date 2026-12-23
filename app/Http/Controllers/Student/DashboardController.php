@@ -195,13 +195,19 @@ class DashboardController extends Controller
 
         $homework = $classId ? DB::table('homework as h')
             ->leftJoin('courses as c', 'c.id', '=', 'h.course_id')
+            ->leftJoin('subjects as sub', 'sub.id', '=', 'h.subject_id')
             ->leftJoin('homework_submissions as hs', fn ($join) => $join->on('hs.homework_id', '=', 'h.id')->where('hs.student_id', '=', $studentId)->where('hs.tenant_id', '=', $tenantId))
             ->where('h.tenant_id', $tenantId)->where('h.class_id', $classId)
-            ->select('h.id', 'h.title', 'h.description', 'h.due_at', 'h.attachment_path', 'c.title as course', 'hs.id as submission_id', 'hs.status', 'hs.text as submission_text', 'hs.file_path as submission_file', 'hs.feedback', 'hs.marks')
-            ->orderByRaw('h.due_at is null')->orderBy('h.due_at')->limit(10)->get()
+            ->where($forSection('h.section_id'))
+            ->select('h.id', 'h.title', 'h.description', 'h.due_at', 'h.attachment_path', 'h.total_marks', DB::raw('COALESCE(sub.name, c.title) as course'), 'hs.id as submission_id', 'hs.status', 'hs.text as submission_text', 'hs.file_path as submission_file', 'hs.feedback', 'hs.marks')
+            // Newest first, so old work does not push out what is due now.
+            ->orderByDesc('h.created_at')->orderByDesc('h.id')->limit(30)->get()
             ->map(fn ($item): array => [
                 'id' => (int) $item->id, 'title' => $item->title, 'description' => $item->description ?? '',
-                'course' => $item->course ?? '', 'dueAt' => $item->due_at,
+                'course' => $item->course ?? '',
+                'dueAt' => $item->due_at === null ? null : CarbonImmutable::parse($item->due_at, config('app.timezone'))->setTimezone($timezone)->toDateString(),
+                'overdue' => ($item->status ?? 'pending') === 'pending' && $item->due_at !== null && CarbonImmutable::parse($item->due_at, config('app.timezone'))->isPast(),
+                'totalMarks' => $item->total_marks === null ? null : (int) $item->total_marks,
                 'status' => $item->status ?? 'pending', 'attachment' => $item->attachment_path ? route('student.homework.attachment', ['homework' => $item->id]) : null,
                 'submissionText' => $item->submission_text, 'submissionFile' => $item->submission_file && $item->submission_id ? route('student.homework-submissions.download', ['submission' => $item->submission_id]) : null,
                 'feedback' => $item->feedback, 'marks' => $item->marks === null ? null : (int) $item->marks,
@@ -291,8 +297,8 @@ class DashboardController extends Controller
             ];
         })->values();
 
-        $homeworkPending = $homework->filter(fn ($item) => in_array($item['status'], ['pending', 'late'], true));
-        $overdueHomework = $homeworkPending->filter(fn ($item) => $item['dueAt'] && CarbonImmutable::parse($item['dueAt'], $timezone)->isPast())->count();
+        $homeworkPending = $homework->filter(fn ($item) => $item['status'] === 'pending');
+        $overdueHomework = $homeworkPending->where('overdue', true)->count();
         $threads = $classId ? DB::table('threads as t')->leftJoin('users as author', 'author.id', '=', 't.author_id')
             ->where('t.tenant_id', $tenantId)->where('t.class_id', $classId)->orderByDesc('t.updated_at')->limit(3)
             ->select('t.id', 't.title', 't.tag', 'author.id as author_id', 'author.name as author', 't.created_at')->get() : collect();

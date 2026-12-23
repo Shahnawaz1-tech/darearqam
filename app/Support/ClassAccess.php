@@ -55,6 +55,33 @@ class ClassAccess
     }
 
     /**
+     * Active classes with their sections and subjects, for a form.
+     *
+     * @return list<array{id: int, name: string, sections: list<array{id: int, name: string}>, subjects: list<array{id: int, name: string}>}>
+     */
+    public function options(User $user): array
+    {
+        $classes = $this->query($user)->active()->orderBy('name')->get(['id', 'name']);
+        $ids = $classes->pluck('id');
+        $sections = StudentSection::query()->whereIn('class_id', $ids)->where('is_active', true)->orderBy('name')->get(['id', 'name', 'class_id']);
+        $shared = DB::table('class_subject')->whereIn('class_id', $ids)->get(['class_id', 'subject_id']);
+        $subjects = Subject::query()->active()
+            ->where(fn (Builder $query) => $query->whereIn('class_id', $ids)->orWhereIn('id', $shared->pluck('subject_id')))
+            ->orderBy('name')->get(['id', 'name', 'class_id']);
+        $option = fn (StudentSection|Subject $item): array => ['id' => (int) $item->getKey(), 'name' => (string) $item->getAttribute('name')];
+
+        return array_values($classes->map(fn (MadrasaClass $class): array => [
+            'id' => $class->id,
+            'name' => $class->name,
+            'sections' => array_values($sections->where('class_id', $class->id)->map($option)->all()),
+            'subjects' => array_values($subjects
+                ->filter(fn (Subject $subject): bool => $subject->class_id === $class->id
+                    || $shared->contains(fn ($row): bool => (int) $row->class_id === $class->id && (int) $row->subject_id === $subject->id))
+                ->map($option)->all()),
+        ])->all());
+    }
+
+    /**
      * Active subjects taught in a class.
      *
      * @return Builder<Subject>

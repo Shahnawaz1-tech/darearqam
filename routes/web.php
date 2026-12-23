@@ -36,6 +36,7 @@ use App\Http\Controllers\Auth\RegistrationSuccessController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DocumentVerificationController;
+use App\Http\Controllers\HomeworkController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\OfflineAccessController;
@@ -348,6 +349,21 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::get('admin/fees/export', [FeeController::class, 'exportReport'])->name('admin.fees.export');
     });
 
+    // The day to day work of a class. Admins and teachers share the pages; each
+    // person reaches only the classes they may work in (App\Support\ClassAccess).
+    foreach (['admin' => 'owner,admin,branch_admin', 'teacher' => 'staff,member'] as $area => $roles) {
+        Route::middleware(RequireTenantRole::class.':'.$roles)->prefix($area)->name($area.'.')->group(function (): void {
+            Route::get('homework', [HomeworkController::class, 'index'])->name('homework.index');
+            Route::post('homework', [HomeworkController::class, 'store'])->name('homework.store');
+            Route::get('homework/{homework}', [HomeworkController::class, 'show'])->name('homework.show');
+            Route::patch('homework/{homework}', [HomeworkController::class, 'update'])->name('homework.update');
+            Route::delete('homework/{homework}', [HomeworkController::class, 'destroy'])->name('homework.destroy');
+            Route::put('homework/{homework}/students', [HomeworkController::class, 'check'])->name('homework.check');
+            Route::get('homework/{homework}/attachment', [PrivateStudentFileController::class, 'staffHomeworkAttachment'])->name('homework.attachment');
+            Route::get('homework-submissions/{submission}/download', [PrivateStudentFileController::class, 'teacherSubmission'])->name('homework-submissions.download');
+        });
+    }
+
     Route::get('staff/dashboard', TeacherDashboardController::class)
         ->middleware(RequireTenantRole::class.':staff,member')
         ->name('staff.dashboard');
@@ -364,10 +380,7 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::post('teacher/syllabus/targets/{target}/coverage', [SyllabusCoverageController::class, 'storeOwn'])->middleware(RequireTenantRole::class.':staff')->name('teacher.syllabus.coverage.store');
         Route::get('teacher/subjects/{subject}/students', [TeacherSubjectController::class, 'students'])->name('teacher.subjects.students');
         Route::patch('teacher/subjects/{subject}', [TeacherSubjectController::class, 'update'])->name('teacher.subjects.update');
-        Route::get('teacher/homework-submissions/{submission}/download', [PrivateStudentFileController::class, 'teacherSubmission'])
-            ->name('teacher.homework-submissions.download');
         Route::post('teacher/attendance', [TeacherActionController::class, 'attendance'])->name('teacher.attendance.store');
-        Route::patch('teacher/submissions/{submission}/grade', [TeacherActionController::class, 'grade'])->name('teacher.submissions.grade');
         Route::post('teacher/marks', [TeacherActionController::class, 'marks'])->name('teacher.marks.store');
         Route::post('teacher/hifz', [TeacherActionController::class, 'hifz'])->name('teacher.hifz.store');
         Route::post('teacher/remarks', [TeacherActionController::class, 'remark'])->name('teacher.remarks.store');

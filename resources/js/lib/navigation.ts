@@ -218,6 +218,20 @@ const GROUPS: NavGroup[] = [
                 requires: ['student.portal'],
             },
             {
+                key: 'homework',
+                label: 'nav.homework',
+                href: '/admin/homework',
+                icon: ClipboardCheck,
+                requires: ['classes.view'],
+            },
+            {
+                key: 'teacher-homework',
+                label: 'nav.homework',
+                href: '/teacher/homework',
+                icon: ClipboardCheck,
+                requires: ['staff.dashboard'],
+            },
+            {
                 key: 'student-homework',
                 label: 'nav.homework',
                 href: studentHomework.url(),
