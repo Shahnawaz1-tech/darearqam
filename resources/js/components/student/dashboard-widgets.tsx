@@ -220,12 +220,12 @@ export function CourseGrid({ items, t }: { items: Course[]; t: StudentCopy }) {
                                 className="size-full object-cover"
                             />
                         ) : (
-                            <div className="flex size-16 items-center justify-center rounded-2xl bg-[var(--brand)] text-white">
+                            <div className="flex size-16 items-center justify-center rounded-2xl bg-brand text-white">
                                 <BookOpen className="size-8" />
                             </div>
                         )}
                         <span
-                            className="absolute end-0 top-3 rounded-s-full bg-[var(--brand)] px-3 py-1 text-xs font-bold text-white"
+                            className="absolute end-0 top-3 rounded-s-full bg-brand px-3 py-1 text-xs font-bold text-white"
                             dir="ltr"
                         >
                             {course.progress}%
@@ -258,7 +258,7 @@ export function CourseGrid({ items, t }: { items: Course[]; t: StudentCopy }) {
                         </div>
                         <a
                             href={timetable.url()}
-                            className="mt-3 flex h-9 w-full items-center justify-center rounded-md border border-[var(--brand)] text-xs font-semibold text-[var(--brand)] hover:bg-[var(--brand)] hover:text-white"
+                            className="mt-3 flex h-9 w-full items-center justify-center rounded-md border border-[var(--brand)] text-xs font-semibold text-[var(--brand)] hover:bg-brand hover:text-white"
                         >
                             {t.continue}
                         </a>
@@ -309,7 +309,7 @@ export function SubjectGrid({
     return (
         <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--student-border)] bg-[var(--brand-soft)] px-4 py-3">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--brand)] text-white">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand text-white">
                     <GraduationCap className="size-5" aria-hidden="true" />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -320,7 +320,7 @@ export function SubjectGrid({
                         {darjaName}
                     </p>
                 </div>
-                <span className="rounded-full bg-[var(--brand)] px-3 py-1 text-xs font-bold text-white">
+                <span className="rounded-full bg-brand px-3 py-1 text-xs font-bold text-white">
                     {items.length} {t.totalSubjects}
                 </span>
             </div>
@@ -475,7 +475,7 @@ export function UpcomingClasses({
                             href={item.liveUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="rounded-md bg-[var(--brand)] px-2.5 py-1.5 text-[10px] font-semibold text-white"
+                            className="rounded-md bg-brand px-2.5 py-1.5 text-[10px] font-semibold text-white"
                         >
                             {t.join}
                         </a>
@@ -559,7 +559,7 @@ export function WeeklyTimetable({
                                             href={item.liveUrl}
                                             target="_blank"
                                             rel="noreferrer"
-                                            className="rounded-md bg-[var(--brand)] px-2.5 py-1.5 text-[10px] font-semibold text-white"
+                                            className="rounded-md bg-brand px-2.5 py-1.5 text-[10px] font-semibold text-white"
                                         >
                                             {t.join}
                                         </a>
@@ -783,7 +783,7 @@ export function HomeworkList({
                             <button
                                 type="submit"
                                 disabled={busy || (!text.trim() && !file)}
-                                className="rounded-lg bg-[var(--brand)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                                className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
                             >
                                 {busy ? '…' : t.submit}
                             </button>
@@ -972,6 +972,7 @@ export function AttendanceGauge({
     t: StudentCopy;
 }) {
     const pct = Math.max(0, Math.min(value, 100));
+    const shown = total > 0 ? `${pct}%` : '—';
     const color =
         pct >= 90 ? 'var(--ok)' : pct >= 75 ? 'var(--warn)' : 'var(--danger)';
     const label =
@@ -983,24 +984,35 @@ export function AttendanceGauge({
     return (
         <div className="text-center">
             <div
-                className="relative mx-auto h-28 w-56 max-w-full overflow-hidden"
+                className="relative mx-auto w-56 max-w-full"
                 role="img"
-                aria-label={`${t.attendance}: ${pct}%`}
+                aria-label={`${t.attendance}: ${shown}`}
             >
-                <div className="absolute start-1/2 top-0 size-56 -translate-x-1/2 rounded-full border-[16px] border-border" />
-                <div
-                    className="absolute start-1/2 top-0 size-56 -translate-x-1/2 rounded-full border-[16px] border-transparent"
-                    style={{
-                        borderTopColor: color,
-                        borderInlineEndColor: pct > 50 ? color : 'transparent',
-                        transform: `translateX(-50%) rotate(${-45 + pct * 1.8}deg)`,
-                    }}
-                />
+                <svg
+                    viewBox="0 0 200 104"
+                    fill="none"
+                    strokeWidth={16}
+                    aria-hidden="true"
+                    className="block w-full rtl:-scale-x-100"
+                >
+                    <path
+                        d="M 10 100 A 90 90 0 0 1 190 100"
+                        stroke="var(--border)"
+                    />
+                    {pct > 0 && (
+                        <path
+                            d="M 10 100 A 90 90 0 0 1 190 100"
+                            stroke={color}
+                            pathLength={100}
+                            strokeDasharray={`${pct} 100`}
+                        />
+                    )}
+                </svg>
                 <span
                     className="absolute inset-x-0 bottom-0 text-2xl font-bold text-foreground"
                     dir="ltr"
                 >
-                    {pct}%
+                    {shown}
                 </span>
             </div>
             <div className="mt-4 grid grid-cols-1 gap-2 min-[420px]:grid-cols-3">
@@ -1022,15 +1034,17 @@ export function AttendanceGauge({
                     </div>
                 ))}
             </div>
-            <span
-                className="mt-3 inline-flex rounded-full px-3 py-1 text-[10px] font-medium"
-                style={{
-                    color,
-                    background: `color-mix(in srgb, ${color} 12%, white)`,
-                }}
-            >
-                {label}
-            </span>
+            {total > 0 && (
+                <span
+                    className="mt-3 inline-flex rounded-full px-3 py-1 text-xs font-medium"
+                    style={{
+                        color,
+                        background: `color-mix(in srgb, ${color} 12%, transparent)`,
+                    }}
+                >
+                    {label}
+                </span>
+            )}
         </div>
     );
 }

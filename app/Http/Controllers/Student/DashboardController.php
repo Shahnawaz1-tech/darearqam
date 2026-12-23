@@ -406,7 +406,7 @@ class DashboardController extends Controller
         $remarks = DB::table('student_remarks as r')->leftJoin('users as u', 'u.id', '=', 'r.teacher_id')->where('r.tenant_id', $tenantId)->where('r.student_id', $studentId)->orderByDesc('r.date')->limit(5)->get(['r.id', 'r.category', 'r.body', 'r.date', 'u.name as teacher'])->map(fn ($remark): array => ['id' => (int) $remark->id, 'category' => $remark->category, 'body' => $remark->body, 'date' => $remark->date, 'teacher' => $remark->teacher ?? ''])->values();
         $leave = LeaveRequest::query()->where('student_id', $studentId)->orderByDesc('id')->limit(20)->get()->map(fn (LeaveRequest $item): array => $item->forFamily())->values();
         $attendancePct = $attendanceTotal > 0 ? round((($present + $halfDays * 0.5) / $attendanceTotal) * 100, 1) : 0;
-        $stats = ['student' => $student->name, 'class' => $student->class->name ?? '', 'roll' => $student->roll_number ?? '', 'average' => $latestPct, 'grade' => $resultGrade, 'trend' => round($latestPct - $previousPct, 1), 'todayClasses' => $upcoming->count(), 'nextClassMinutes' => $upcoming->first()['minutesUntil'] ?? null, 'dueHomework' => $homeworkPending->count(), 'overdueHomework' => $overdueHomework];
+        $stats = ['student' => $student->name, 'class' => $student->class->name ?? '', 'roll' => $student->roll_number ?? '', 'average' => $latestPct, 'grade' => $resultGrade, 'trend' => $previousExamRows->isEmpty() ? null : round($latestPct - $previousPct, 1), 'todayClasses' => $upcoming->count(), 'nextClassMinutes' => $upcoming->first()['minutesUntil'] ?? null, 'dueHomework' => $homeworkPending->count(), 'overdueHomework' => $overdueHomework];
 
         return [
             'student' => [

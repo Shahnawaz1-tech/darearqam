@@ -98,7 +98,7 @@ export default function TeacherSubjectsPage({ subjects, filters }: Props) {
             <Head title={t.subjectsTitle} />
             <main className="w-full min-w-0 bg-[var(--page)] p-3 sm:p-5 xl:p-6">
                 <div className="mx-auto flex w-full max-w-7xl flex-col gap-5">
-                    <header className="rounded-2xl bg-[var(--brand)] p-5 text-white shadow-sm sm:p-7">
+                    <header className="rounded-2xl bg-brand p-5 text-white shadow-sm sm:p-7">
                         <p className="text-xs font-semibold tracking-wide text-white/75">
                             {t.teaching}
                         </p>
@@ -234,7 +234,7 @@ export default function TeacherSubjectsPage({ subjects, filters }: Props) {
                                             key={`${position}-${label}`}
                                             href={link.url}
                                             preserveScroll
-                                            className={`rounded-md border px-3 py-1.5 text-xs ${link.active ? 'border-[var(--brand)] bg-[var(--brand)] text-white' : 'border-slate-200 hover:bg-slate-50'}`}
+                                            className={`rounded-md border px-3 py-1.5 text-xs ${link.active ? 'border-[var(--brand)] bg-brand text-white' : 'border-slate-200 hover:bg-slate-50'}`}
                                         >
                                             {label}
                                         </Link>

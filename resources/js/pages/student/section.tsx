@@ -69,7 +69,7 @@ export default function StudentSectionPage(
     const { t, search, setSearch, lang } = useStudentShell();
     const detail = sectionDetails[props.section];
     const Icon = detail.icon;
-    const DirectionIcon = lang !== 'en' ? ArrowLeft : ArrowRight;
+    const DirectionIcon = lang !== 'en' ? ArrowRight : ArrowLeft;
     const query = search.trim().toLocaleLowerCase();
     const matches = (values: (string | null | undefined)[]) =>
         !query ||

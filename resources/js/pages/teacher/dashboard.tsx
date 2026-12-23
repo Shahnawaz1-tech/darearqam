@@ -1,4 +1,5 @@
 import { RemarkCategory } from '@/components/classwork/remark-list';
+import { useI18n } from '@/lib/i18n';
 import { Head, usePage, usePoll } from '@inertiajs/react';
 import { Bell, BookOpen, CalendarDays, CheckSquare, ClipboardCheck, Search, Users } from 'lucide-react';
 import { index as teacherHifz } from '@/routes/teacher/hifz';
@@ -27,6 +28,7 @@ type Props = {
 
 export default function TeacherDashboard(props: Props) {
     const { t, search, setSearch } = useTeacherShell();
+    const { t: i18n } = useI18n();
     const { auth } = usePage<{ auth: { user: { name: string } | null } }>().props;
     usePoll(30000, { only: ['kpis', 'performance', 'announcements', 'upcoming', 'weeklyTimetable', 'currentWeekday', 'homeworkStatus', 'attendanceWeek', 'topStudents', 'parentMessages', 'notifications', 'hifzPending', 'leavePending', 'studentRemarks', 'atRisk'] }, { background: 'pause' });
     const query = search.trim().toLocaleLowerCase();
@@ -40,7 +42,7 @@ export default function TeacherDashboard(props: Props) {
         <Head title={t.dashboardTitle} />
         <main id="dashboard" className="w-full min-w-0 overflow-x-clip bg-[var(--page)] p-3 sm:p-5 xl:p-6">
             <div className="mx-auto flex w-full max-w-[1680px] flex-col gap-4">
-                <section className="flex flex-col justify-between gap-5 rounded-2xl bg-[var(--brand)] px-5 py-5 text-white shadow-sm sm:flex-row sm:items-center sm:px-6 sm:py-6">
+                <section className="flex flex-col justify-between gap-5 rounded-2xl bg-brand px-5 py-5 text-white shadow-sm sm:flex-row sm:items-center sm:px-6 sm:py-6">
                     <div className="min-w-0">
                         <p className="text-[11px] font-semibold tracking-[0.16em] text-white/75 uppercase">{t.brand}</p>
                         <h1 className="mt-1 text-xl font-bold sm:text-2xl">{t.welcomeBack}, {auth.user?.name ?? t.dashboardTitle}</h1>
@@ -52,8 +54,8 @@ export default function TeacherDashboard(props: Props) {
                         </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                        <a href="/staff/id-card" className="inline-flex h-9 items-center rounded-full border border-white/30 bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/20">My staff ID</a>
-                        <a href="/attendance/scan" className="inline-flex h-9 items-center rounded-full border border-white/30 bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/20">QR scanner</a>
+                        <a href="/staff/id-card" className="inline-flex h-9 items-center rounded-full border border-white/30 bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/20">{i18n('nav.myIdCard')}</a>
+                        <a href="/attendance/scan" className="inline-flex h-9 items-center rounded-full border border-white/30 bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/20">{i18n('nav.attendanceScan')}</a>
                         <span className="me-1 inline-flex h-9 items-center gap-2 rounded-full border border-white/25 bg-white/15 px-3 text-xs font-semibold">
                             <span className="size-2 rounded-full bg-emerald-300" />{t.live}
                         </span>

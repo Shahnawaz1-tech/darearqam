@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Support\StudentAccess;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicSession;
 use App\Models\AdmissionApplication;
@@ -11,6 +10,7 @@ use App\Models\Branch;
 use App\Models\MadrasaClass;
 use App\Models\Subject;
 use App\Models\Tenant;
+use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,12 +37,12 @@ class ClassController extends Controller
         $classes = MadrasaClass::with(['academicSession', 'department'])
             ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
             ->withCount([
-            'enrollments as students_count' => fn ($query) => $query
-                ->active()
-                ->whereHas('student', fn ($studentQuery) => $studentQuery->active()),
-            'sections',
-            'subjects',
-        ])
+                'enrollments as students_count' => fn ($query) => $query
+                    ->active()
+                    ->whereHas('student', fn ($studentQuery) => $studentQuery->active()),
+                'sections',
+                'subjects',
+            ])
             ->latest()
             ->get()
             ->map(function (MadrasaClass $class) use ($tenantId, $academicSessions): array {

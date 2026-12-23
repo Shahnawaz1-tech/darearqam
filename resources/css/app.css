@@ -193,13 +193,17 @@ html[lang='ur'] body {
 }
 
 /* Nastaliq and Naskh headings need more line height than Latin ones. */
-html[lang='ur'] .public-site :is(h1, h2) {
+html[lang='ur'] :is(h1, h2) {
     line-height: 1.9;
+}
+/* Tight lines cut Nastaliq letters off, or press labels onto their fields. */
+html[lang='ur'] :is(.truncate, [class*='line-clamp-'], [data-slot='label']) {
+    line-height: 2.1;
 }
 html[lang='ur'] .public-site header .leading-tight > span {
     line-height: 1.9;
 }
-html[lang='ar'] .public-site :is(h1, h2) {
+html[lang='ar'] :is(h1, h2) {
     line-height: 1.6;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -493,14 +497,21 @@ html[lang='ar'] body {
 /* ── Utility: Arabic / Urdu font ──────────────────────────────── */
 @layer utilities {
     .font-arabic {
-        font-family: var(--font-arabic, 'Noto Naskh Arabic', 'Traditional Arabic', serif);
+        font-family: var(
+            --font-arabic,
+            'Noto Naskh Arabic',
+            'Traditional Arabic',
+            serif
+        );
         direction: rtl;
         unicode-bidi: embed;
     }
 
     /* Smooth card hover transitions */
     .card-hover {
-        transition: transform 0.2s ease, box-shadow 0.2s ease;
+        transition:
+            transform 0.2s ease,
+            box-shadow 0.2s ease;
     }
     .card-hover:hover {
         transform: translateY(-2px);

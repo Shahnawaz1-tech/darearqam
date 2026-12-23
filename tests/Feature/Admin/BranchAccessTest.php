@@ -230,3 +230,11 @@ test('only the owner appoints, moves or removes a branch admin', function () {
     // An owner is never limited to a branch.
     sendAs($this, $this->data, 'owner', 'patch', 'admin.branches.people.update', $this->data['admin']->id, ['branch_id' => $north])->assertNotFound();
 });
+
+test('a branch admin picks from the teachers of their own branch and of no branch', function () {
+    $names = fn ($teachers): array => collect($teachers)->pluck('name')->sort()->values()->all();
+
+    openPage($this, $this->data, 'northAdmin', '/admin/syllabus')->assertInertia(fn (Assert $page) => $page
+        ->where('teachers', fn ($teachers): bool => $names($teachers) === ['Mine North Teacher', 'Mine Unassigned Teacher']));
+    openPage($this, $this->data, 'owner', '/admin/syllabus')->assertInertia(fn (Assert $page) => $page->has('teachers', 3));
+});

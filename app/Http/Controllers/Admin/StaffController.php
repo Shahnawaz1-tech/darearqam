@@ -2,13 +2,13 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Support\StudentAccess;
 use App\Http\Controllers\Controller;
 use App\Models\MadrasaClass;
 use App\Models\Subject;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\AccountProtection;
+use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;

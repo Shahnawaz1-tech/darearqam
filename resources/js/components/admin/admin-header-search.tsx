@@ -24,6 +24,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
+import { useI18n } from '@/lib/i18n';
 
 interface SearchResultItem {
     id: string;
@@ -59,6 +60,7 @@ const CATEGORY_TABS = [
 ] as const;
 
 export function AdminHeaderSearch() {
+    const { t } = useI18n();
     const [isOpen, setIsOpen] = useState(false);
     const [query, setQuery] = useState('');
     const [activeTab, setActiveTab] = useState<string>('all');
@@ -214,14 +216,14 @@ export function AdminHeaderSearch() {
             <button
                 type="button"
                 onClick={() => setIsOpen(true)}
-                className="group relative flex size-10 shrink-0 items-center justify-center gap-2.5 rounded-xl border border-border/80 bg-page px-3.5 text-xs text-foreground-tertiary shadow-2xs transition-all duration-200 hover:border-border-strong hover:bg-card hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-iris/30 sm:h-10 sm:w-60 sm:justify-start md:w-72 lg:w-80"
-                aria-label="Search workspace (Ctrl+K)"
+                className="group relative flex size-10 shrink-0 items-center justify-center gap-2.5 rounded-xl border border-border/80 bg-page px-3.5 text-xs text-foreground-tertiary shadow-2xs transition-all duration-200 hover:border-border-strong hover:bg-card hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-iris/30 lg:w-72 lg:justify-start xl:w-80"
+                aria-label={`${t('nav.searchAll')} (Ctrl+K)`}
             >
                 <Search className="size-4 shrink-0 text-foreground-faint transition-transform duration-200 group-hover:scale-110 group-hover:text-foreground-tertiary" />
-                <span className="hidden truncate text-xs font-normal text-foreground-faint group-hover:text-foreground-tertiary sm:block">
-                    Search students, classes...
+                <span className="hidden truncate text-xs font-normal text-foreground-faint group-hover:text-foreground-tertiary lg:block">
+                    {t('nav.searchAll')}
                 </span>
-                <kbd className="ml-auto hidden items-center gap-0.5 rounded-md border border-border bg-card px-1.5 py-0.5 text-[10px] font-semibold text-foreground-faint shadow-2xs sm:flex">
+                <kbd className="ms-auto hidden items-center gap-0.5 rounded-md border border-border bg-card px-1.5 py-0.5 text-[10px] font-semibold text-foreground-faint shadow-2xs lg:flex">
                     <Command className="size-2.5" /> K
                 </kbd>
             </button>

@@ -23,17 +23,19 @@ import { UserMenuContent } from '@/components/user-menu-content';
 import MobileAppLayout from '@/layouts/mobile/MobileAppLayout';
 import type { AppLayoutProps } from '@/types';
 
-function formatHeaderDateTime(date: Date): string {
-    const dayName = date.toLocaleDateString('en-US', { weekday: 'short' });
-    const monthName = date.toLocaleDateString('en-US', { month: 'short' });
-    const dayNum = date.toLocaleDateString('en-US', { day: '2-digit' });
-    const year = date.getFullYear();
-    const timeStr = date.toLocaleTimeString('en-US', {
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: true,
-    });
-    return `${dayName}, ${monthName} ${dayNum}, ${year} | ${timeStr}`;
+function formatHeaderDateTime(date: Date, locale: string): string {
+    return new Intl.DateTimeFormat(
+        locale === 'en' ? 'en-PK' : `${locale}-PK`,
+        {
+            weekday: 'short',
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+            hour: 'numeric',
+            minute: '2-digit',
+            numberingSystem: 'latn',
+        },
+    ).format(date);
 }
 
 export default function AppSidebarLayout({ children }: AppLayoutProps) {
@@ -59,7 +61,7 @@ function LayoutFrame({ children }: { children: React.ReactNode }) {
     const { resolvedAppearance, updateAppearance } = useAppearance();
     const isDark = resolvedAppearance === 'dark';
     const can = page.props.auth.can ?? {};
-    const { t } = useI18n();
+    const { t, locale } = useI18n();
     const [now, setNow] = useState(() => new Date());
 
     useEffect(() => {
@@ -145,7 +147,7 @@ function LayoutFrame({ children }: { children: React.ReactNode }) {
 
                         {/* Date & time */}
                         <div className="hidden text-xs font-medium text-foreground-faint xl:block">
-                            {formatHeaderDateTime(now)}
+                            {formatHeaderDateTime(now, locale)}
                         </div>
 
                         {/* Notifications */}

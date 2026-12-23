@@ -8,7 +8,6 @@ use App\Models\Branch;
 use App\Models\MadrasaClass;
 use App\Models\StudentSection;
 use App\Models\Tenant;
-use App\Models\User;
 use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;

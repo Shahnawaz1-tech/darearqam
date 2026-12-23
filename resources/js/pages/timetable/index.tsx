@@ -232,14 +232,12 @@ export default function Timetable({
                                         >
                                             <div className="min-w-0 flex-1">
                                                 <p className="text-xs text-muted-foreground">
-                                                    <bdi>
+                                                    <bdi dir="ltr">
                                                         {formatClock(
                                                             slot.startsAt,
                                                             locale,
                                                         )}
-                                                    </bdi>
-                                                    {' – '}
-                                                    <bdi>
+                                                        {' – '}
                                                         {formatClock(
                                                             slot.endsAt,
                                                             locale,

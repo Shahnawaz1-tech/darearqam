@@ -130,7 +130,13 @@ class SyllabusController extends Controller
                 }))->orderBy('name')->get(['id', 'name', 'class_id', 'unit_type', 'total_units']),
             'teachers' => DB::table('tenant_user')->join('users', 'users.id', '=', 'tenant_user.user_id')
                 ->where('tenant_user.tenant_id', app(TenantContext::class)->current()?->id)
-                ->where('tenant_user.role', Tenant::ROLE_STAFF)->orderBy('users.name')->get(['users.id', 'users.name']),
+                ->where('tenant_user.role', Tenant::ROLE_STAFF)
+                // As in the timetable: a branch sees its own teachers and those of no branch.
+                ->when(app(TenantContext::class)->current()?->pivot?->role === Tenant::ROLE_BRANCH_ADMIN, function ($q) use ($request): void {
+                    $branchId = app(\App\Support\StudentAccess::class)->authorizedBranchId($request->user());
+                    $q->where(fn ($branch) => $branch->whereNull('tenant_user.branch_id')->orWhere('tenant_user.branch_id', $branchId));
+                })
+                ->orderBy('users.name')->get(['users.id', 'users.name']),
         ]);
     }
 

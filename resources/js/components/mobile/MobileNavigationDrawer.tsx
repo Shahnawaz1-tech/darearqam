@@ -21,7 +21,9 @@ export function MobileNavigationDrawer({
     const [languageOpen, setLanguageOpen] = useState(false);
     const can = page.props.auth.can as Partial<Record<Permission, boolean>>;
     const tenant = page.props.tenancy.current;
-    const role = (tenant?.role ?? '').replace(/_/g, ' ');
+    const role = tenant
+        ? t(`role.${tenant.role}` as Parameters<typeof t>[0])
+        : t('brand.place');
 
     const onPlatform = page.url.startsWith('/platform');
     const groups = useMemo(

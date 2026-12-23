@@ -210,12 +210,12 @@ export default function HomeworkShow({ homework, students, base }: Props) {
                                                     }
                                                 />
                                                 <span className="min-w-0">
-                                                    <span className="block font-medium break-words">
+                                                    <span className="flex flex-wrap items-baseline gap-x-2 font-medium break-words">
                                                         <bdi>
                                                             {student.name}
                                                         </bdi>
                                                         {student.number && (
-                                                            <bdi className="ms-2 text-xs font-normal text-muted-foreground">
+                                                            <bdi className="text-xs font-normal text-muted-foreground">
                                                                 {student.number}
                                                             </bdi>
                                                         )}

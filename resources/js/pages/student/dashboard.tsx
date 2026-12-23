@@ -53,7 +53,7 @@ export type Props = Record<string, unknown> & {
         roll: string;
         average: number;
         grade: string;
-        trend: number;
+        trend: number | null;
         todayClasses: number;
         nextClassMinutes: number | null;
         dueHomework: number;
@@ -274,7 +274,11 @@ export default function StudentDashboard(props: Props) {
             : props.kpis.nextClassMinutes <= 0
               ? t.past
               : `${props.kpis.nextClassMinutes} min`;
-    const trendText = `${props.kpis.trend >= 0 ? '+' : ''}${props.kpis.trend}% ${t.trend}`;
+    const trendText = !props.latestResult
+        ? t.noResult
+        : props.kpis.trend === null
+          ? t.average
+          : `${props.kpis.trend >= 0 ? '+' : ''}${props.kpis.trend}% ${t.trend}`;
     const shortcutItems = [
         [CalendarDays, t.timetableNav, timetable.url()],
         [FileText, t.homeworkNav, homeworkRoute.url()],
@@ -411,7 +415,11 @@ export default function StudentDashboard(props: Props) {
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                             <KpiCard
                                 label={t.gpa}
-                                value={`${props.kpis.average}% · ${props.kpis.grade}`}
+                                value={
+                                    props.latestResult
+                                        ? `${props.kpis.average}% · ${props.kpis.grade}`
+                                        : '—'
+                                }
                                 detail={t.average}
                                 trend={trendText}
                                 Icon={GraduationCap}
