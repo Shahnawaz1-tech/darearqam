@@ -2,7 +2,7 @@
 
 Start here in a new session. Last updated: 23 December 2026, branch `shan_darearqam`, after Phase 4 (committed locally, not pushed).
 
-**Status: Phases 0 to 4 are done. Phase 5 (Darul Iqama, library) waits for the owner's word.**
+**Status: Phases 0 to 4 are done. Phase 5 (Darul Iqama, library) was started on 23 December 2026 and is being built.**
 
 **Before using this code on any existing database, back it up and run `php artisan migrate`.** The code reads columns that these migrations add, so pages fail until they have run:
 
@@ -396,7 +396,19 @@ Choices made while building, for the owner to confirm (section 6):
 - The student's old "monthly fee" value still affects no bill. Fee structure and concessions decide every bill.
 - The older "Fee vouchers" and "Fee receipts" pages are still in the menu beside the new ones.
 
-### Phase 5: Darul Iqama, library
+### Phase 5: Darul Iqama, library (started 23 December 2026)
+
+Nothing existed for either before: the website's "library" only lists publications.
+
+1. **Darul Iqama.** Hostels (boys or girls, per branch or for the whole madrasa), rooms with beds, who lives where, moving and leaving. A student can live in one room at a time, and only in a hostel of their own gender and branch.
+2. **Night roll call.** Each night: present, away or missing, with a note. A correction keeps what was there before.
+3. **Hostel fee.** A fee in Fee setup can be marked "hostel residents only"; it joins the monthly challan of students who lived in a hostel that month.
+4. **Library.** Books, numbered copies, lending to students and staff, returns, lost copies, an overdue list. No fines.
+5. **Own views.** Students and staff see their books; students and parents see the room.
+
+Who works here: owner and admins (a branch admin in their branch), a staff member named as warden of a hostel, and staff named as librarians.
+
+Not included: going-out passes, a visitors register, messages to parents, catalogue search for students.
 
 ### Phase 6: WhatsApp alerts, JazzCash and Easypaisa, Wifaq export and import, mobile app
 
@@ -449,6 +461,10 @@ The database stays shared. A separate database per madrasa (CLAUDE.md section 5)
 | T | May the accountant add salary additions and deductions? | No: owner or admin, as for concessions. Built that way | Any time |
 | U | Remove the older "Fee vouchers" and "Fee receipts" menu pages? | Yes: the challan and receipt screens replace them | Any time |
 | V | Should old "monthly fee" values on students become concessions, or be dropped? | Look at the values first | Before the first real challans |
+| W | Who records hostel and library work? | **Owner, admins, branch admins, and staff named as warden or librarian.** Decided 23 December 2026 | Done |
+| X | Which daily hostel work? | **Night roll call only.** No going-out passes or visitors register for now. Decided 23 December 2026 | Done |
+| Y | How are hostel charges billed? | **On the monthly challan, residents only.** Decided 23 December 2026 | Done |
+| Z | Fines for late books? | **None; an overdue list.** Decided 23 December 2026 | Done |
 | N | Where is each madrasa's website? | **`/m/name` on one domain;** subdomains may come later. Decided 23 December 2026 | Done |
 
 ## 7. Shariah questions to confirm with a mufti
