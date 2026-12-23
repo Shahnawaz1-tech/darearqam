@@ -56,6 +56,8 @@ use App\Http\Controllers\HostelController;
 use App\Http\Controllers\HostelRollCallController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LeaveRequestController;
+use App\Http\Controllers\LibraryController;
+use App\Http\Controllers\LibraryLoanController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\MadrasaClosedController;
 use App\Http\Controllers\MySalaryController;
@@ -405,6 +407,25 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::post('hostel/{hostel}/residents', [HostelController::class, 'place'])->whereNumber('hostel')->name('hostel.residents.store');
         Route::get('hostel/{hostel}/roll-call', [HostelRollCallController::class, 'show'])->whereNumber('hostel')->name('hostel.roll-call.show');
         Route::post('hostel/{hostel}/roll-call', [HostelRollCallController::class, 'store'])->whereNumber('hostel')->name('hostel.roll-call.store');
+    });
+
+    // Kutub Khana: owners, admins, branch admins and named librarians. The
+    // controllers decide.
+    Route::middleware(RequireTenantRole::class.':owner,admin,branch_admin,accountant,staff,member,computer_operator')->group(function (): void {
+        Route::get('library', [LibraryController::class, 'index'])->name('library.index');
+        Route::post('library/books', [LibraryController::class, 'store'])->name('library.books.store');
+        Route::get('library/books/{book}', [LibraryController::class, 'show'])->whereNumber('book')->name('library.books.show');
+        Route::put('library/books/{book}', [LibraryController::class, 'update'])->whereNumber('book')->name('library.books.update');
+        Route::delete('library/books/{book}', [LibraryController::class, 'destroy'])->whereNumber('book')->name('library.books.destroy');
+        Route::post('library/books/{book}/copies', [LibraryController::class, 'storeCopies'])->whereNumber('book')->name('library.copies.store');
+        Route::put('library/copies/{copy}', [LibraryController::class, 'updateCopy'])->whereNumber('copy')->name('library.copies.update');
+        Route::delete('library/copies/{copy}', [LibraryController::class, 'destroyCopy'])->whereNumber('copy')->name('library.copies.destroy');
+        Route::get('library/loans', [LibraryLoanController::class, 'index'])->name('library.loans.index');
+        Route::post('library/loans', [LibraryLoanController::class, 'store'])->name('library.loans.store');
+        Route::post('library/loans/{loan}/return', [LibraryLoanController::class, 'giveBack'])->whereNumber('loan')->name('library.loans.return');
+        Route::post('library/loans/{loan}/lost', [LibraryLoanController::class, 'lost'])->whereNumber('loan')->name('library.loans.lost');
+        Route::post('library/librarians', [LibraryController::class, 'storeLibrarian'])->name('library.librarians.store');
+        Route::delete('library/librarians/{librarian}', [LibraryController::class, 'destroyLibrarian'])->whereNumber('librarian')->name('library.librarians.destroy');
     });
 
     // Whoever is paid here reads their own slips.

@@ -7,7 +7,8 @@ use Illuminate\Support\Facades\DB;
 use LogicException;
 
 /**
- * Running numbers for bills, receipts and vouchers, one series per madrasa.
+ * Running numbers for bills, receipts, vouchers and library books, one series
+ * per madrasa.
  * Call inside the transaction that saves the record, so no number is lost or
  * given twice.
  */
@@ -22,6 +23,8 @@ class FinanceNumbers
     public const DONATION = 'D';
 
     public const SALARY = 'S';
+
+    public const LIBRARY_COPY = 'K';
 
     public function __construct(private readonly TenantContext $context) {}
 
