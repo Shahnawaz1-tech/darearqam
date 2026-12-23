@@ -1,79 +1,445 @@
 import { Head, Link } from '@inertiajs/react';
-import { ArrowLeft, CalendarDays, Wallet } from 'lucide-react';
+import { ArrowLeft, MessageCircle } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useI18n } from '@/lib/i18n';
+import { AdminPageContent } from '@/components/admin/admin-page-content';
+import { AdminPageHeader } from '@/components/admin/admin-page-header';
+import { Badge } from '@/components/classwork/conversation';
+import { DiaryList, type DiaryEntry } from '@/components/classwork/diary-list';
+import { LeavePanel, type Leave } from '@/components/classwork/leave-panel';
+import { RemarkList, type Remark } from '@/components/classwork/remark-list';
+import { cardClass, formatDate, typeKey } from '@/components/exams/shared';
+import { Button } from '@/components/ui/button';
+import { useI18n, type TranslationKey } from '@/lib/i18n';
+import type { ChildSummary } from '@/pages/parent/dashboard';
 
-type Child = { id: number; name: string; admissionNumber: string | null; class: string | null; section: string | null; session: string | null; attendance: { present: number; sessions: number; percent: number | null }; fees: { total: number; paid: number } };
-type Row = {
-    date?: string | null; session?: string | null; status?: string | null; type?: string | null;
-    exam?: { title?: string | null } | null; subject?: { name?: string | null } | null;
-    exam_date?: string | null; hall?: string | null; starts_at?: string | null;
-    marks_obtained?: number | null; grade?: string | null; title?: string | null;
-    due_date?: string | null; amount?: number | null; paid_amount?: number | null;
-    category?: string | null; body?: string | null;
-    surah?: string | null; sabaq_para?: string | null; sabaq_revision?: string | null; remarks?: string | null;
-    published_at?: string | null;
+type Props = {
+    child: ChildSummary;
+    profile: {
+        fatherName: string | null;
+        motherName: string | null;
+        dateOfBirth: string | null;
+        gender: string | null;
+        address: string | null;
+        phone: string | null;
+    };
+    attendance: { date: string; session: string | null; status: string }[];
+    results: {
+        exam: { title: string };
+        subject: { name: string };
+        marks_obtained: number | null;
+        grade: string | null;
+    }[];
+    exams: {
+        id: number;
+        title: string;
+        type: string;
+        exam_date: string | null;
+        hall: string | null;
+    }[];
+    fees: {
+        title: string;
+        amount: number;
+        paid_amount: number;
+        due_date: string | null;
+    }[];
+    invoices: {
+        title: string;
+        payments: { receipt_number: string; amount: number; paid_at: string }[];
+    }[];
+    leave: Leave[];
+    remarks: Remark[];
+    diary: DiaryEntry[];
+    hifz: {
+        date: string;
+        type: string;
+        surah: string | null;
+        sabaq_para: string | null;
+        sabaq_revision: string | null;
+        remarks: string | null;
+    }[];
+    notices: {
+        id: number;
+        title: string;
+        body: string | null;
+        published_at: string | null;
+    }[];
+    resultCards: {
+        examId: number;
+        title: string | null;
+        percentage: number;
+        grade: string | null;
+        passed: boolean;
+        position: number | null;
+    }[];
 };
 
-type Profile = { fatherName: string | null; motherName: string | null; dateOfBirth: string | null; gender: string | null; address: string | null; phone: string | null };
-type ResultCard = { examId: number; title: string | null; percentage: number; grade: string | null; passed: boolean; position: number | null };
-type Invoice = { invoice_number: string; title: string; total: number; due_date: string | null; status: string; payments: { receipt_number: string; amount: number; paid_at: string }[] };
+const STATUS: Record<string, TranslationKey> = {
+    present: 'offline.present',
+    absent: 'offline.absent',
+    late: 'offline.late',
+    half_day: 'offline.halfDay',
+    leave: 'offline.leave',
+    excused: 'offline.leave',
+};
+const SESSION: Record<string, TranslationKey> = {
+    morning: 'dash.morning',
+    evening: 'dash.evening',
+    daily: 'dash.daily',
+};
+const GENDER: Record<string, TranslationKey> = {
+    male: 'admission.form.copy.male',
+    female: 'admission.form.copy.female',
+};
+const HIFZ: Record<string, TranslationKey> = {
+    sabaq: 'parent.sabaq',
+    sabqi: 'parent.sabqi',
+    manzil: 'parent.manzil',
+};
 
-export default function ParentChild({ child, profile, attendance, results, exams, fees, invoices, remarks, hifz, notices, resultCards }: { child: Child; profile: Profile; attendance: Row[]; results: Row[]; exams: Row[]; fees: Row[]; invoices: Invoice[]; remarks: Row[]; hifz: Row[]; notices: Row[]; resultCards: ResultCard[] }) {
-    const { t } = useI18n();
+export default function ParentChild(props: Props) {
+    const { child, profile } = props;
+    const { t, locale } = useI18n();
+    /** A known value in the user's language, anything else as it is stored. */
+    const say = (keys: Record<string, TranslationKey>, value: string | null) =>
+        value ? (keys[value] ? t(keys[value]) : value) : '';
+    const day = (value: string | null) =>
+        formatDate(value ? value.slice(0, 10) : null, locale);
+    const money = (value: number) => Number(value).toLocaleString('en-PK');
+    const base = `/parent/children/${child.id}`;
+
+    const facts: [string, string | null][] = [
+        [t('admission.form.copy.fatherName'), profile.fatherName],
+        [t('parent.motherName'), profile.motherName],
+        [
+            t('admission.form.copy.dob'),
+            profile.dateOfBirth && day(profile.dateOfBirth),
+        ],
+        [t('admission.form.copy.gender'), say(GENDER, profile.gender)],
+        [t('mobile.phone'), profile.phone],
+        [t('mobile.address'), profile.address],
+    ];
 
     return (
         <>
-            <Head title={`${child.name} · Parent portal`} />
-            <main className="min-h-screen bg-page p-4 sm:p-7">
-                <div className="mx-auto max-w-5xl space-y-5">
-                    <Link href="/parent/dashboard" className="inline-flex items-center gap-2 text-sm text-brand"><ArrowLeft className="size-4" />All children</Link>
-                    <header className="rounded-2xl border border-border bg-card p-5"><p className="text-sm text-brand">{child.admissionNumber ?? 'Student profile'}</p><h1 className="mt-1 text-2xl font-semibold">{child.name}</h1><p className="mt-1 text-sm text-foreground-tertiary">{[child.class, child.section, child.session].filter(Boolean).join(' · ') || 'Class assignment pending'}</p></header>
-                    <div className="grid gap-4 sm:grid-cols-3">
-                        <Summary icon={<CalendarDays className="size-5" />} label="Attendance sessions (30 days)" value={child.attendance.percent === null ? 'No records' : `${child.attendance.percent}%`} detail={`${child.attendance.present} of ${child.attendance.sessions} sessions attended`} />
-                        <Summary icon={<Wallet className="size-5" />} label="Fees paid" value={child.fees.paid.toLocaleString()} detail={`Balance ${(child.fees.total - child.fees.paid).toLocaleString()}`} />
-                        <Summary icon={<Wallet className="size-5" />} label="Total fees" value={child.fees.total.toLocaleString()} detail="Recorded invoices" />
-                    </div>
-                    <section className="rounded-xl border border-border bg-card p-5"><h2 className="font-semibold">Student profile</h2><dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">{[{ label: 'Father', value: profile.fatherName }, { label: 'Mother', value: profile.motherName }, { label: 'Date of birth', value: profile.dateOfBirth }, { label: 'Gender', value: profile.gender }, { label: 'Phone', value: profile.phone }, { label: 'Address', value: profile.address }].map(({ label, value }) => <div key={label}><dt className="text-xs text-foreground-tertiary">{label}</dt><dd className="mt-1">{value || '—'}</dd></div>)}</dl></section>
-                    <DataSection title="Recent attendance" rows={attendance.map((row) => ({ label: String(row.date ?? ''), detail: String(row.session ?? 'daily'), value: String(row.status ?? '') }))} />
-                    <DataSection title="Upcoming examinations" rows={exams.map((row) => ({ label: String(row.title ?? ''), detail: `${row.exam_date ?? ''}${row.hall ? ` · ${row.hall}` : ''}`, value: String(row.starts_at ?? '') }))} />
-                    <DataSection title="Examination results" rows={results.map((row) => ({ label: String(row.exam?.title ?? 'Examination'), detail: String(row.subject?.name ?? ''), value: `${row.marks_obtained ?? '—'}${row.grade ? ` · ${row.grade}` : ''}` }))} />
-                    {resultCards.length > 0 && (
-                        <section className="rounded-xl border border-border bg-card p-5">
-                            <h2 className="font-semibold">{t('exams.resultCards')}</h2>
-                            <ul className="mt-3 divide-y divide-border">
-                                {resultCards.map((card) => (
-                                    <li key={card.examId} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
-                                        <span>
-                                            <bdi className="font-medium">{card.title}</bdi>
-                                            <span className="block text-xs text-foreground-tertiary">
-                                                {card.percentage}% · <bdi>{card.grade}</bdi> · {card.passed ? t('exams.pass') : t('exams.fail')}
-                                                {card.position ? ` · ${t('exams.position')} ${card.position}` : ''}
-                                            </span>
-                                        </span>
-                                        <a className="font-semibold text-brand underline" href={`/parent/children/${child.id}/results/${card.examId}/print`} target="_blank" rel="noreferrer">
-                                            {t('exams.card')}
-                                        </a>
+            <Head title={child.name} />
+            <AdminPageContent>
+                <AdminPageHeader
+                    title={child.name}
+                    description={
+                        [
+                            child.admissionNumber,
+                            child.class,
+                            child.section,
+                            child.session,
+                        ]
+                            .filter(Boolean)
+                            .join(' · ') || t('parent.noClass')
+                    }
+                    actions={
+                        <div className="flex flex-wrap gap-2">
+                            <Button asChild variant="outline">
+                                <Link href="/parent/dashboard">
+                                    <ArrowLeft className="size-4 rtl:rotate-180" />
+                                    {t('parent.allChildren')}
+                                </Link>
+                            </Button>
+                            <Button asChild>
+                                <Link href={`${base}/messages`}>
+                                    <MessageCircle className="size-4" />
+                                    {t('messages.title')}
+                                    {child.unreadMessages > 0 && (
+                                        <Badge>
+                                            {t('messages.new')}:{' '}
+                                            {child.unreadMessages}
+                                        </Badge>
+                                    )}
+                                </Link>
+                            </Button>
+                        </div>
+                    }
+                />
+
+                <div className="grid gap-4 sm:grid-cols-3">
+                    <Figure
+                        label={t('parent.attendance30')}
+                        value={
+                            child.attendance.percent === null
+                                ? '—'
+                                : `${child.attendance.percent}%`
+                        }
+                        detail={
+                            child.attendance.sessions === 0
+                                ? t('parent.noAttendance')
+                                : t('parent.attended', {
+                                      present: child.attendance.present,
+                                      total: child.attendance.sessions,
+                                  })
+                        }
+                    />
+                    <Figure
+                        label={t('parent.feesPaid')}
+                        value={money(child.fees.paid)}
+                        detail={t('parent.ofTotal', {
+                            total: money(child.fees.total),
+                        })}
+                    />
+                    <Figure
+                        label={t('parent.feesLeft')}
+                        value={money(child.fees.total - child.fees.paid)}
+                        detail={t('parent.feesLeftHint')}
+                    />
+                </div>
+
+                <Section title={t('leave.title')}>
+                    <LeavePanel
+                        leave={props.leave}
+                        url={`${base}/leave-requests`}
+                    />
+                </Section>
+
+                <div className="grid items-start gap-4 lg:grid-cols-2">
+                    <Section title={t('diary.title')}>
+                        <DiaryList entries={props.diary} />
+                    </Section>
+                    <Section title={t('remarks.title')}>
+                        <RemarkList remarks={props.remarks} />
+                    </Section>
+                    <Section title={t('nav.attendance')}>
+                        <Rows
+                            rows={props.attendance.map((row) => [
+                                day(row.date),
+                                say(SESSION, row.session),
+                                say(STATUS, row.status),
+                            ])}
+                        />
+                    </Section>
+                    <Section title={t('parent.hifzWeek')}>
+                        <Rows
+                            rows={props.hifz.map((row) => [
+                                say(HIFZ, row.type),
+                                day(row.date),
+                                [
+                                    row.surah,
+                                    row.sabaq_para,
+                                    row.sabaq_revision,
+                                    row.remarks,
+                                ]
+                                    .filter(Boolean)
+                                    .join(' · '),
+                            ])}
+                        />
+                    </Section>
+                    <Section title={t('parent.nextExams')}>
+                        <Rows
+                            rows={props.exams.map((exam) => [
+                                exam.title,
+                                [t(typeKey(exam.type)), exam.hall]
+                                    .filter(Boolean)
+                                    .join(' · '),
+                                day(exam.exam_date),
+                            ])}
+                        />
+                    </Section>
+                    <Section title={t('exams.resultCards')}>
+                        {props.resultCards.length === 0 ? (
+                            <Nothing />
+                        ) : (
+                            <ul className="divide-y divide-border">
+                                {props.resultCards.map((card) => (
+                                    <li
+                                        key={card.examId}
+                                        className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm first:pt-0"
+                                    >
+                                        <div>
+                                            <p className="font-medium">
+                                                <bdi>{card.title}</bdi>
+                                            </p>
+                                            <p className="text-xs text-muted-foreground">
+                                                <bdi>{card.percentage}%</bdi>
+                                                {' · '}
+                                                <bdi>{card.grade}</bdi>
+                                                {' · '}
+                                                {card.passed
+                                                    ? t('exams.pass')
+                                                    : t('exams.fail')}
+                                                {card.position
+                                                    ? ` · ${t('exams.position')} ${card.position}`
+                                                    : ''}
+                                            </p>
+                                        </div>
+                                        <Button
+                                            asChild
+                                            size="sm"
+                                            variant="outline"
+                                        >
+                                            <a
+                                                href={`${base}/results/${card.examId}/print`}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                            >
+                                                {t('exams.card')}
+                                            </a>
+                                        </Button>
                                     </li>
                                 ))}
                             </ul>
-                        </section>
-                    )}
-                    <DataSection title="Fee details" rows={fees.map((row) => ({ label: String(row.title ?? 'Fee'), detail: String(row.due_date ?? ''), value: `Balance ${Math.max(0, Number(row.amount ?? 0) - Number(row.paid_amount ?? 0)).toLocaleString()}` }))} />
-                    <DataSection title="Payment receipts" rows={invoices.flatMap((invoice) => invoice.payments.map((payment) => ({ label: payment.receipt_number, detail: `${invoice.title} · ${payment.paid_at}`, value: payment.amount.toLocaleString() })))} />
-                    <DataSection title="Teacher remarks" rows={remarks.map((row) => ({ label: String(row.category ?? 'Remark'), detail: String(row.date ?? ''), value: String(row.body ?? '') }))} />
-                    <DataSection title="Quran and Hifz progress" rows={hifz.map((row) => ({ label: String(row.type ?? 'Lesson'), detail: String(row.date ?? ''), value: [row.surah, row.sabaq_para, row.sabaq_revision, row.remarks].filter(Boolean).join(' · ') }))} />
-                    <DataSection title="Madrasa announcements" rows={notices.map((row) => ({ label: String(row.title ?? ''), detail: `${row.type ?? 'general'} · ${row.published_at ?? ''}`, value: String(row.body ?? '') }))} />
+                        )}
+                    </Section>
+                    <Section title={t('nav.results')}>
+                        <Rows
+                            rows={props.results.map((row) => [
+                                row.subject.name,
+                                row.exam.title,
+                                [row.marks_obtained, row.grade]
+                                    .filter((value) => value !== null)
+                                    .join(' · '),
+                            ])}
+                        />
+                    </Section>
+                    <Section title={t('nav.fees')}>
+                        <Rows
+                            rows={props.fees.map((fee) => [
+                                fee.title,
+                                fee.due_date
+                                    ? t('homework.due', {
+                                          date: day(fee.due_date),
+                                      })
+                                    : '',
+                                t('parent.balance', {
+                                    amount: money(
+                                        Math.max(
+                                            0,
+                                            fee.amount - fee.paid_amount,
+                                        ),
+                                    ),
+                                }),
+                            ])}
+                        />
+                    </Section>
+                    <Section title={t('parent.receipts')}>
+                        <Rows
+                            rows={props.invoices.flatMap((invoice) =>
+                                invoice.payments.map((payment): Row => [
+                                    payment.receipt_number,
+                                    `${invoice.title} · ${day(payment.paid_at)}`,
+                                    money(payment.amount),
+                                ]),
+                            )}
+                        />
+                    </Section>
+                    <Section title={t('nav.notices')}>
+                        {props.notices.length === 0 ? (
+                            <Nothing />
+                        ) : (
+                            <ul className="divide-y divide-border">
+                                {props.notices.map((notice) => (
+                                    <li
+                                        key={notice.id}
+                                        className="py-3 text-sm first:pt-0"
+                                    >
+                                        <p className="font-medium break-words">
+                                            <bdi>{notice.title}</bdi>
+                                        </p>
+                                        {notice.body && (
+                                            <p className="mt-1 break-words whitespace-pre-line">
+                                                <bdi>{notice.body}</bdi>
+                                            </p>
+                                        )}
+                                        <p className="mt-1 text-xs text-muted-foreground">
+                                            {day(notice.published_at)}
+                                        </p>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </Section>
+                    <Section title={t('parent.profile')}>
+                        <dl className="grid gap-3 text-sm sm:grid-cols-2">
+                            {facts.map(([label, value]) => (
+                                <div key={label}>
+                                    <dt className="text-xs text-muted-foreground">
+                                        {label}
+                                    </dt>
+                                    <dd className="mt-0.5 break-words">
+                                        <bdi>{value || '—'}</bdi>
+                                    </dd>
+                                </div>
+                            ))}
+                        </dl>
+                    </Section>
                 </div>
-            </main>
+            </AdminPageContent>
         </>
     );
 }
 
-function Summary({ icon, label, value, detail }: { icon: ReactNode; label: string; value: string; detail: string }) {
-    return <section className="rounded-xl border border-border bg-card p-4"><div className="flex items-center gap-2 text-brand">{icon}<span className="text-sm text-foreground-tertiary">{label}</span></div><p className="mt-3 text-xl font-semibold">{value}</p><p className="mt-1 text-xs text-foreground-tertiary">{detail}</p></section>;
+function Figure({
+    label,
+    value,
+    detail,
+}: {
+    label: string;
+    value: string;
+    detail: string;
+}) {
+    return (
+        <section className={cardClass}>
+            <h2 className="text-sm text-muted-foreground">{label}</h2>
+            <p className="mt-2 text-2xl font-semibold">
+                <bdi>{value}</bdi>
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">{detail}</p>
+        </section>
+    );
 }
 
-function DataSection({ title, rows }: { title: string; rows: { label: string; detail: string; value: string }[] }) {
-    return <section className="rounded-xl border border-border bg-card p-5"><h2 className="font-semibold">{title}</h2>{rows.length ? <div className="mt-3 divide-y divide-border">{rows.map((row, index) => <div key={`${row.label}-${index}`} className="flex flex-wrap justify-between gap-2 py-3 text-sm"><div><p className="font-medium">{row.label}</p><p className="text-xs text-foreground-tertiary">{row.detail}</p></div><p className="max-w-xl text-right text-foreground-tertiary">{row.value}</p></div>)}</div> : <p className="mt-3 text-sm text-foreground-tertiary">No records available.</p>}</section>;
+function Section({ title, children }: { title: string; children: ReactNode }) {
+    return (
+        <section className={cardClass}>
+            <h2 className="mb-3 font-semibold">{title}</h2>
+            {children}
+        </section>
+    );
+}
+
+function Nothing() {
+    const { t } = useI18n();
+
+    return (
+        <p className="py-3 text-sm text-muted-foreground">
+            {t('parent.nothing')}
+        </p>
+    );
+}
+
+/** What it is, a detail, and the value at the end of the line. */
+type Row = [string, string, string];
+
+function Rows({ rows }: { rows: Row[] }) {
+    if (rows.length === 0) return <Nothing />;
+
+    return (
+        <ul className="max-h-96 divide-y divide-border overflow-y-auto">
+            {rows.map(([label, detail, value], index) => (
+                <li
+                    key={index}
+                    className="flex items-start justify-between gap-3 py-2.5 text-sm first:pt-0"
+                >
+                    <div className="min-w-0">
+                        <p className="font-medium break-words">
+                            <bdi>{label}</bdi>
+                        </p>
+                        {detail && (
+                            <p className="text-xs break-words text-muted-foreground">
+                                <bdi>{detail}</bdi>
+                            </p>
+                        )}
+                    </div>
+                    <p className="max-w-[60%] text-end break-words">
+                        <bdi>{value}</bdi>
+                    </p>
+                </li>
+            ))}
+        </ul>
+    );
 }

@@ -136,7 +136,7 @@ export function SectionTitle({
 }) {
     return (
         <div className="mb-4 flex items-center justify-between gap-3">
-            <h2 className="text-base font-bold text-slate-800 sm:text-lg">
+            <h2 className="text-base font-bold text-foreground sm:text-lg">
                 {children}
             </h2>
             {action}
@@ -174,11 +174,11 @@ export function KpiCard({
                 <Icon className="size-6 sm:size-7" aria-hidden="true" />
             </span>
             <div className="min-w-0">
-                <p className="text-xs font-medium text-slate-500 sm:text-sm">
+                <p className="text-xs font-medium text-muted-foreground sm:text-sm">
                     {label}
                 </p>
                 <p
-                    className="text-xl leading-tight font-bold text-slate-800 sm:text-2xl"
+                    className="text-xl leading-tight font-bold text-foreground sm:text-2xl"
                     dir="ltr"
                 >
                     {value}
@@ -194,7 +194,7 @@ export function KpiCard({
 export function CourseGrid({ items, t }: { items: Course[]; t: StudentCopy }) {
     if (!items.length)
         return (
-            <p className="py-12 text-center text-sm text-slate-500">
+            <p className="py-12 text-center text-sm text-muted-foreground">
                 {t.emptyCourses}
             </p>
         );
@@ -203,7 +203,7 @@ export function CourseGrid({ items, t }: { items: Course[]; t: StudentCopy }) {
             {items.map((course) => (
                 <article
                     key={course.id}
-                    className="overflow-hidden rounded-xl border border-[var(--student-border)] bg-white"
+                    className="overflow-hidden rounded-xl border border-[var(--student-border)] bg-card"
                 >
                     <div
                         className="relative flex h-32 items-center justify-center overflow-hidden bg-[var(--brand-soft)]"
@@ -240,17 +240,17 @@ export function CourseGrid({ items, t }: { items: Course[]; t: StudentCopy }) {
                         </span>
                     </div>
                     <div className="p-3.5">
-                        <h3 className="line-clamp-2 min-h-10 text-sm font-semibold text-slate-800">
+                        <h3 className="line-clamp-2 min-h-10 text-sm font-semibold text-foreground">
                             {course.title}
                         </h3>
-                        <p className="mt-1 text-xs text-slate-500">
+                        <p className="mt-1 text-xs text-muted-foreground">
                             {t.teacher}: {course.teacher || '—'}
                         </p>
                         <div className="mt-3 flex min-h-6 flex-wrap gap-1.5">
                             {course.tags.slice(0, 3).map((tag, i) => (
                                 <span
                                     key={`${tag}-${i}`}
-                                    className={`rounded-full px-2 py-0.5 text-[10px] ${i % 2 ? 'bg-emerald-50 text-emerald-700' : 'bg-[var(--brand-soft)] text-[var(--brand)]'}`}
+                                    className={`rounded-full px-2 py-0.5 text-[10px] ${i % 2 ? 'bg-success-soft text-success-ink' : 'bg-[var(--brand-soft)] text-[var(--brand)]'}`}
                                 >
                                     {tag}
                                 </span>
@@ -295,11 +295,11 @@ export function SubjectGrid({
 
     if (!darjaName) {
         return (
-            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50 py-16 text-center">
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-muted py-16 text-center">
                 <span className="mb-4 flex size-14 items-center justify-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
                     <BookMarked className="size-7" aria-hidden="true" />
                 </span>
-                <p className="text-sm font-semibold text-slate-700">
+                <p className="text-sm font-semibold text-foreground">
                     {t.noClass}
                 </p>
             </div>
@@ -313,10 +313,10 @@ export function SubjectGrid({
                     <GraduationCap className="size-5" aria-hidden="true" />
                 </span>
                 <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium text-slate-500">
+                    <p className="text-xs font-medium text-muted-foreground">
                         {t.learningPath}
                     </p>
-                    <p className="text-sm font-bold text-slate-800">
+                    <p className="text-sm font-bold text-foreground">
                         {darjaName}
                     </p>
                 </div>
@@ -330,7 +330,7 @@ export function SubjectGrid({
                     {items.map((subject) => (
                         <article
                             key={subject.id}
-                            className="flex flex-col rounded-xl border border-[var(--student-border)] bg-white shadow-[var(--student-shadow)] transition-shadow hover:shadow-md"
+                            className="flex flex-col rounded-xl border border-[var(--student-border)] bg-card shadow-[var(--student-shadow)] transition-shadow hover:shadow-md"
                         >
                             <div className="flex items-start gap-3 p-4">
                                 <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]">
@@ -340,11 +340,11 @@ export function SubjectGrid({
                                     />
                                 </span>
                                 <div className="min-w-0 flex-1">
-                                    <h3 className="text-sm font-semibold text-slate-800">
+                                    <h3 className="text-sm font-semibold text-foreground">
                                         {subject.name}
                                     </h3>
                                     {subject.code && (
-                                        <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
+                                        <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-foreground/80">
                                             <Hash
                                                 className="size-2.5"
                                                 aria-hidden="true"
@@ -352,7 +352,7 @@ export function SubjectGrid({
                                             {subject.code}
                                         </span>
                                     )}
-                                    <span className="mt-1 inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
+                                    <span className="mt-1 inline-flex rounded-full bg-success-soft px-2 py-0.5 text-[10px] font-medium text-success-ink">
                                         {subject.status === 'active'
                                             ? t.subjectActive
                                             : subject.status}
@@ -360,25 +360,25 @@ export function SubjectGrid({
                                 </div>
                             </div>
 
-                            <div className="grid grid-cols-2 gap-px border-t border-slate-100 bg-slate-100">
-                                <div className="bg-white px-4 py-2">
-                                    <p className="text-[10px] text-slate-400">
+                            <div className="grid grid-cols-2 gap-px border-t border-border bg-muted">
+                                <div className="bg-card px-4 py-2">
+                                    <p className="text-[10px] text-muted-foreground">
                                         {t.teacher}
                                     </p>
-                                    <p className="flex items-center gap-1 truncate text-xs font-medium text-slate-700">
+                                    <p className="flex items-center gap-1 truncate text-xs font-medium text-foreground">
                                         <User
-                                            className="size-3 shrink-0 text-slate-400"
+                                            className="size-3 shrink-0 text-muted-foreground"
                                             aria-hidden="true"
                                         />
                                         {subject.teacher || '—'}
                                     </p>
                                 </div>
-                                <div className="bg-white px-4 py-2">
-                                    <p className="text-[10px] text-slate-400">
+                                <div className="bg-card px-4 py-2">
+                                    <p className="text-[10px] text-muted-foreground">
                                         {t.subjectMarks}
                                     </p>
                                     <p
-                                        className="text-xs font-medium text-slate-700"
+                                        className="text-xs font-medium text-foreground"
                                         dir="ltr"
                                     >
                                         {subject.totalMarks} /{' '}
@@ -388,7 +388,7 @@ export function SubjectGrid({
                             </div>
 
                             {subject.description && (
-                                <div className="border-t border-slate-100 px-4 py-3">
+                                <div className="border-t border-border px-4 py-3">
                                     <button
                                         type="button"
                                         onClick={() =>
@@ -405,7 +405,7 @@ export function SubjectGrid({
                                             : '▼ ' + t.subjectDesc}
                                     </button>
                                     {expanded === subject.id && (
-                                        <p className="mt-2 text-xs leading-relaxed text-slate-600">
+                                        <p className="mt-2 text-xs leading-relaxed text-foreground/80">
                                             {subject.description}
                                         </p>
                                     )}
@@ -415,12 +415,12 @@ export function SubjectGrid({
                     ))}
                 </div>
             ) : (
-                <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50 py-12 text-center">
+                <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-muted py-12 text-center">
                     <BookMarked
                         className="mb-3 size-8 text-[var(--brand)]"
                         aria-hidden="true"
                     />
-                    <p className="text-sm font-semibold text-slate-700">
+                    <p className="text-sm font-semibold text-foreground">
                         {t.noSubjects}
                     </p>
                 </div>
@@ -438,12 +438,12 @@ export function UpcomingClasses({
 }) {
     if (!items.length)
         return (
-            <p className="py-8 text-center text-sm text-slate-500">
+            <p className="py-8 text-center text-sm text-muted-foreground">
                 {t.noClasses}
             </p>
         );
     return (
-        <ul className="divide-y divide-slate-100">
+        <ul className="divide-y divide-border">
             {items.map((item) => (
                 <li
                     key={item.id}
@@ -456,18 +456,18 @@ export function UpcomingClasses({
                         <p className="truncate text-sm font-semibold">
                             {item.subject || '—'}
                         </p>
-                        <p className="truncate text-[11px] text-slate-500">
+                        <p className="truncate text-[11px] text-muted-foreground">
                             {item.topic || item.teacher || '—'}
                         </p>
                         <p
-                            className="mt-0.5 text-[10px] text-slate-400"
+                            className="mt-0.5 text-[10px] text-muted-foreground"
                             dir="ltr"
                         >
                             {timeText(item.startsAt)} – {timeText(item.endsAt)}
                         </p>
                     </div>
                     {item.isPast ? (
-                        <span className="text-[10px] text-slate-400">
+                        <span className="text-[10px] text-muted-foreground">
                             {t.past}
                         </span>
                     ) : item.liveUrl ? (
@@ -480,7 +480,7 @@ export function UpcomingClasses({
                             {t.join}
                         </a>
                     ) : (
-                        <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] text-slate-600">
+                        <span className="rounded-full bg-muted px-2 py-1 text-[10px] text-foreground/80">
                             {t.room} {item.room || '—'}
                         </span>
                     )}
@@ -501,7 +501,7 @@ export function WeeklyTimetable({
 }) {
     if (!items.length)
         return (
-            <p className="py-8 text-center text-sm text-slate-500">
+            <p className="py-8 text-center text-sm text-muted-foreground">
                 {t.noClasses}
             </p>
         );
@@ -524,12 +524,12 @@ export function WeeklyTimetable({
                 return (
                     <section
                         key={weekday}
-                        className="rounded-xl border border-slate-200 bg-white p-4"
+                        className="rounded-xl border border-border bg-card p-4"
                     >
-                        <h3 className="mb-2 border-b border-slate-100 pb-2 text-sm font-bold text-slate-800">
+                        <h3 className="mb-2 border-b border-border pb-2 text-sm font-bold text-foreground">
                             {day}
                         </h3>
-                        <ul className="divide-y divide-slate-100">
+                        <ul className="divide-y divide-border">
                             {slots.map((item) => (
                                 <li
                                     key={item.id}
@@ -542,12 +542,12 @@ export function WeeklyTimetable({
                                         <p className="truncate text-sm font-semibold">
                                             {item.subject || '—'}
                                         </p>
-                                        <p className="truncate text-[11px] text-slate-500">
+                                        <p className="truncate text-[11px] text-muted-foreground">
                                             {item.teacher || '—'} · {t.room}{' '}
                                             {item.room || '—'}
                                         </p>
                                         <p
-                                            className="mt-0.5 text-[10px] text-slate-400"
+                                            className="mt-0.5 text-[10px] text-muted-foreground"
                                             dir="ltr"
                                         >
                                             {timeText(item.startsAt)} –{' '}
@@ -614,18 +614,18 @@ export function HomeworkList({
     return (
         <>
             {!items.length ? (
-                <p className="py-8 text-center text-sm text-slate-500">
+                <p className="py-8 text-center text-sm text-muted-foreground">
                     {t.noHomework}
                 </p>
             ) : (
-                <ul className="divide-y divide-slate-100">
+                <ul className="divide-y divide-border">
                     {items.map((item) => (
                         <li
                             key={item.id}
                             className="flex items-start gap-3 py-3 first:pt-0 last:pb-0"
                         >
                             <span
-                                className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded border ${item.status === 'graded' ? 'border-[var(--ok)] bg-[var(--ok)] text-white' : 'border-slate-300'}`}
+                                className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded border ${item.status === 'graded' ? 'border-[var(--ok)] bg-[var(--ok)] text-white' : 'border-border'}`}
                             >
                                 {item.status === 'graded' && (
                                     <CheckCircle2 className="size-4" />
@@ -633,16 +633,16 @@ export function HomeworkList({
                             </span>
                             <div className="min-w-0 flex-1">
                                 <p
-                                    className={`text-sm font-medium ${item.status === 'graded' ? 'text-slate-400 line-through' : 'text-slate-800'}`}
+                                    className={`text-sm font-medium ${item.status === 'graded' ? 'text-muted-foreground line-through' : 'text-foreground'}`}
                                 >
                                     {item.title}
                                 </p>
-                                <p className="text-[11px] text-slate-500">
+                                <p className="text-[11px] text-muted-foreground">
                                     {item.course || '—'} · {t.due}:{' '}
                                     {dateText(item.dueAt)}
                                 </p>
                                 {item.description && (
-                                    <p className="mt-1 line-clamp-3 text-xs break-words whitespace-pre-line text-slate-600">
+                                    <p className="mt-1 line-clamp-3 text-xs break-words whitespace-pre-line text-foreground/80">
                                         {item.description}
                                     </p>
                                 )}
@@ -657,7 +657,7 @@ export function HomeworkList({
                                     </p>
                                 )}
                                 {item.feedback && (
-                                    <p className="mt-1 text-xs break-words text-slate-600">
+                                    <p className="mt-1 text-xs break-words text-foreground/80">
                                         {t.teacherNote}:{' '}
                                         <bdi>{item.feedback}</bdi>
                                     </p>
@@ -684,7 +684,7 @@ export function HomeworkList({
                                 </p>
                             </div>
                             <span
-                                className={`shrink-0 rounded-full px-2 py-1 text-[10px] ${item.status === 'graded' || item.status === 'submitted' ? 'bg-emerald-50 text-emerald-700' : item.status === 'late' || item.overdue ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'}`}
+                                className={`shrink-0 rounded-full px-2 py-1 text-[10px] ${item.status === 'graded' || item.status === 'submitted' ? 'bg-success-soft text-success-ink' : item.status === 'late' || item.overdue ? 'bg-danger-soft text-danger-ink' : 'bg-warning-soft text-warning-ink'}`}
                             >
                                 {statusLabel(item.status)}
                             </span>
@@ -714,7 +714,7 @@ export function HomeworkList({
                 >
                     <form
                         onSubmit={submit}
-                        className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl"
+                        className="w-full max-w-lg rounded-2xl bg-card p-5 shadow-xl"
                         role="dialog"
                         aria-modal="true"
                         aria-labelledby="homework-dialog-title"
@@ -727,7 +727,7 @@ export function HomeworkList({
                                 >
                                     {selected.title}
                                 </h2>
-                                <p className="text-sm text-slate-500">
+                                <p className="text-sm text-muted-foreground">
                                     {selected.description}
                                 </p>
                             </div>
@@ -735,7 +735,7 @@ export function HomeworkList({
                                 type="button"
                                 aria-label={t.close}
                                 onClick={() => setSelected(null)}
-                                className="text-slate-500"
+                                className="text-muted-foreground"
                             >
                                 ×
                             </button>
@@ -758,7 +758,7 @@ export function HomeworkList({
                                 onChange={(e) => setText(e.target.value)}
                                 rows={4}
                                 maxLength={5000}
-                                className="mt-1 w-full rounded-lg border border-slate-300 p-3 text-sm focus:border-[var(--brand)] focus:outline-none"
+                                className="mt-1 w-full rounded-lg border border-border p-3 text-sm focus:border-[var(--brand)] focus:outline-none"
                             />
                         </label>
                         <label className="mt-3 block text-sm font-medium">
@@ -769,7 +769,7 @@ export function HomeworkList({
                                 onChange={(e) =>
                                     setFile(e.target.files?.[0] ?? null)
                                 }
-                                className="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-xs"
+                                className="mt-1 block w-full rounded-lg border border-border p-2 text-xs"
                             />
                         </label>
                         <div className="mt-5 flex justify-end gap-2">
@@ -821,7 +821,7 @@ export function HoursChart({
                 <span className="rounded-full bg-[var(--brand-soft)] px-3 py-1 text-xs text-[var(--brand)]">
                     {t.thisWeek}: {thisWeek}h
                 </span>
-                <span className="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-600">
+                <span className="rounded-full bg-muted px-3 py-1 text-xs text-foreground/80">
                     {t.lastWeek}: {lastWeek}h
                 </span>
             </div>
@@ -838,7 +838,7 @@ export function HoursChart({
                         >
                             <div className="flex h-[85%] w-full max-w-9 items-end gap-1">
                                 <span
-                                    className="w-1/2 rounded-t bg-slate-300"
+                                    className="w-1/2 rounded-t bg-border"
                                     style={{
                                         height: `${Math.max(3, (day.lastWeekHours / max) * 100)}%`,
                                     }}
@@ -852,14 +852,14 @@ export function HoursChart({
                                     title={`${day.hours}h`}
                                 />
                             </div>
-                            <span className="text-[10px] text-slate-500">
+                            <span className="text-[10px] text-muted-foreground">
                                 {day.label}
                             </span>
                         </div>
                     ))}
                 </div>
             ) : (
-                <p className="py-10 text-center text-sm text-slate-500">—</p>
+                <p className="py-10 text-center text-sm text-muted-foreground">—</p>
             )}
         </div>
     );
@@ -888,7 +888,7 @@ export function Discussion({
     }
     if (!items.length)
         return (
-            <p className="py-8 text-center text-sm text-slate-500">
+            <p className="py-8 text-center text-sm text-muted-foreground">
                 {t.noMessages}
             </p>
         );
@@ -897,7 +897,7 @@ export function Discussion({
             {items.map((item) => (
                 <li
                     key={item.id}
-                    className="border-b border-slate-100 pb-4 last:border-0 last:pb-0"
+                    className="border-b border-border pb-4 last:border-0 last:pb-0"
                 >
                     <div className="flex items-center gap-2">
                         <span className="flex size-8 items-center justify-center rounded-full bg-[var(--brand-soft)] text-[var(--brand)]">
@@ -907,11 +907,11 @@ export function Discussion({
                             <p className="truncate text-xs font-semibold">
                                 {item.author || item.title}
                             </p>
-                            <p className="text-[10px] text-slate-400">
+                            <p className="text-[10px] text-muted-foreground">
                                 {item.title}
                             </p>
                         </div>
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px]">
+                        <span className="rounded-full bg-muted px-2 py-0.5 text-[10px]">
                             {t[
                                 item.tag as 'question' | 'answer' | 'noticeTag'
                             ] ?? item.tag}
@@ -920,7 +920,7 @@ export function Discussion({
                     {item.messages.slice(0, 1).map((message) => (
                         <p
                             key={message.id}
-                            className="ms-10 mt-2 text-xs leading-6 text-slate-600"
+                            className="ms-10 mt-2 text-xs leading-6 text-foreground/80"
                         >
                             {message.body}
                         </p>
@@ -940,7 +940,7 @@ export function Discussion({
                             aria-label={t.writeReply}
                             placeholder={t.writeReply}
                             maxLength={2000}
-                            className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs focus:border-[var(--brand)] focus:outline-none"
+                            className="min-w-0 flex-1 rounded-lg border border-border px-3 py-1.5 text-xs focus:border-[var(--brand)] focus:outline-none"
                         />
                         <button
                             type="submit"
@@ -987,7 +987,7 @@ export function AttendanceGauge({
                 role="img"
                 aria-label={`${t.attendance}: ${pct}%`}
             >
-                <div className="absolute start-1/2 top-0 size-56 -translate-x-1/2 rounded-full border-[16px] border-slate-100" />
+                <div className="absolute start-1/2 top-0 size-56 -translate-x-1/2 rounded-full border-[16px] border-border" />
                 <div
                     className="absolute start-1/2 top-0 size-56 -translate-x-1/2 rounded-full border-[16px] border-transparent"
                     style={{
@@ -997,7 +997,7 @@ export function AttendanceGauge({
                     }}
                 />
                 <span
-                    className="absolute inset-x-0 bottom-0 text-2xl font-bold text-slate-800"
+                    className="absolute inset-x-0 bottom-0 text-2xl font-bold text-foreground"
                     dir="ltr"
                 >
                     {pct}%
@@ -1011,12 +1011,12 @@ export function AttendanceGauge({
                 ].map(([labelText, n], i) => (
                     <div
                         key={i}
-                        className="rounded-lg border border-slate-200 px-2 py-2"
+                        className="rounded-lg border border-border px-2 py-2"
                     >
                         <p className="text-sm font-bold" dir="ltr">
                             {n}
                         </p>
-                        <p className="text-[10px] text-slate-500">
+                        <p className="text-[10px] text-muted-foreground">
                             {labelText}
                         </p>
                     </div>
@@ -1050,7 +1050,7 @@ export function QuickActions({ t }: { t: StudentCopy }) {
                 <a
                     key={label}
                     href={href.startsWith('/') ? href : `#${href}`}
-                    className="rounded-lg border border-slate-200 p-3 transition hover:border-[var(--brand)] hover:bg-[var(--brand-soft)]"
+                    className="rounded-lg border border-border p-3 transition hover:border-[var(--brand)] hover:bg-[var(--brand-soft)]"
                 >
                     <span className="mb-2 flex size-8 items-center justify-center rounded-lg bg-[var(--brand-soft)] text-[var(--brand)]">
                         <Icon className="size-4" />
@@ -1112,9 +1112,9 @@ export function ResourceTiles({
                 ) : (
                     <div
                         key={category}
-                        className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-lg px-2 py-3 text-center text-slate-400"
+                        className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-lg px-2 py-3 text-center text-muted-foreground"
                     >
-                        <span className="flex size-10 items-center justify-center rounded-xl bg-slate-100">
+                        <span className="flex size-10 items-center justify-center rounded-xl bg-muted">
                             <Icon className="size-5" />
                         </span>
                         <span className="text-xs">{t[category]}</span>
@@ -1156,40 +1156,40 @@ export function FeeWidget({
     return (
         <div>
             <div className="grid grid-cols-1 gap-2 text-center min-[420px]:grid-cols-3">
-                <div className="rounded-lg bg-slate-50 p-2">
-                    <p className="text-[10px] text-slate-500">{t.amount}</p>
+                <div className="rounded-lg bg-muted p-2">
+                    <p className="text-[10px] text-muted-foreground">{t.amount}</p>
                     <p className="text-sm font-bold" dir="ltr">
                         {money(fees.amount)}
                     </p>
                 </div>
-                <div className="rounded-lg bg-emerald-50 p-2">
-                    <p className="text-[10px] text-slate-500">{t.paid}</p>
-                    <p className="text-sm font-bold text-emerald-700" dir="ltr">
+                <div className="rounded-lg bg-success-soft p-2">
+                    <p className="text-[10px] text-muted-foreground">{t.paid}</p>
+                    <p className="text-sm font-bold text-success-ink" dir="ltr">
                         {money(fees.paid)}
                     </p>
                 </div>
-                <div className="rounded-lg bg-amber-50 p-2">
-                    <p className="text-[10px] text-slate-500">{t.balance}</p>
-                    <p className="text-sm font-bold text-amber-700" dir="ltr">
+                <div className="rounded-lg bg-warning-soft p-2">
+                    <p className="text-[10px] text-muted-foreground">{t.balance}</p>
+                    <p className="text-sm font-bold text-warning-ink" dir="ltr">
                         {money(fees.balance)}
                     </p>
                 </div>
             </div>
             {fees.overdue && (
-                <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+                <p className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-xs font-semibold text-danger-ink">
                     {t.overdueBadge}
                 </p>
             )}
-            <p className="mt-3 text-xs text-slate-500">
+            <p className="mt-3 text-xs text-muted-foreground">
                 {t.dueDate}: {dateText(fees.dueDate)}
             </p>
             {fees.history.length > 0 && (
-                <div className="mt-3 border-t border-slate-100 pt-2">
+                <div className="mt-3 border-t border-border pt-2">
                     <p className="mb-1 text-xs font-semibold">{t.feeHistory}</p>
                     {fees.history.slice(0, 3).map((item) => (
                         <div
                             key={item.id}
-                            className="flex justify-between gap-2 py-1 text-[10px] text-slate-500"
+                            className="flex justify-between gap-2 py-1 text-[10px] text-muted-foreground"
                         >
                             <span className="truncate">{item.title}</span>
                             <span dir="ltr">
@@ -1224,7 +1224,7 @@ export function HifzDiary({
                 </span>
                 <div>
                     <p className="text-sm font-semibold">{t.paras}</p>
-                    <div className="mt-1 h-1.5 w-40 max-w-full overflow-hidden rounded-full bg-slate-100">
+                    <div className="mt-1 h-1.5 w-40 max-w-full overflow-hidden rounded-full bg-muted">
                         <div
                             className="h-full rounded-full bg-[var(--ok)]"
                             style={{
@@ -1235,11 +1235,11 @@ export function HifzDiary({
                 </div>
             </div>
             {!entries.length ? (
-                <p className="py-4 text-center text-sm text-slate-500">
+                <p className="py-4 text-center text-sm text-muted-foreground">
                     {t.noHifz}
                 </p>
             ) : (
-                <ul className="divide-y divide-slate-100">
+                <ul className="divide-y divide-border">
                     {entries.map((entry) => (
                         <li
                             key={entry.id}
@@ -1251,7 +1251,7 @@ export function HifzDiary({
                             <span className="min-w-0 flex-1">
                                 {entry.from} — {entry.to}
                             </span>
-                            <span className="text-slate-500">
+                            <span className="text-muted-foreground">
                                 {entry.rating
                                     ? t[
                                           entry.rating as
@@ -1262,7 +1262,7 @@ export function HifzDiary({
                                     : '—'}
                             </span>
                             {entry.remarks && (
-                                <p className="w-full text-slate-500">
+                                <p className="w-full text-muted-foreground">
                                     {entry.remarks}
                                 </p>
                             )}
@@ -1286,7 +1286,7 @@ export function ExamResult({
     return (
         <div>
             {!result ? (
-                <p className="py-4 text-center text-sm text-slate-500">
+                <p className="py-4 text-center text-sm text-muted-foreground">
                     {t.noResult}
                 </p>
             ) : (
@@ -1296,7 +1296,7 @@ export function ExamResult({
                             <p className="text-sm font-semibold">
                                 {result.exam}
                             </p>
-                            <p className="text-xs text-slate-500">
+                            <p className="text-xs text-muted-foreground">
                                 {dateText(result.date)}
                             </p>
                         </div>
@@ -1306,7 +1306,7 @@ export function ExamResult({
                     </div>
                     <div className="mt-2 text-2xl font-bold" dir="ltr">
                         {result.percent}%{' '}
-                        <span className="text-sm font-medium text-slate-500">
+                        <span className="text-sm font-medium text-muted-foreground">
                             {result.marks}/{result.total}
                         </span>
                     </div>
@@ -1322,7 +1322,7 @@ export function ExamResult({
                 </div>
             )}
             {exams.length > 0 && (
-                <div className="mt-4 border-t border-slate-100 pt-3">
+                <div className="mt-4 border-t border-border pt-3">
                     <h3 className="mb-2 text-xs font-bold">{t.exams}</h3>
                     {exams.slice(0, 4).map((exam, index) => (
                         <div
@@ -1332,7 +1332,7 @@ export function ExamResult({
                             <span className="truncate">
                                 {exam.subject || exam.title}
                             </span>
-                            <span className="shrink-0 text-slate-500">
+                            <span className="shrink-0 text-muted-foreground">
                                 {dateText(exam.date)}
                             </span>
                         </div>
@@ -1362,7 +1362,7 @@ export function ExamHistory({
 }) {
     if (!items.length)
         return (
-            <p className="py-6 text-center text-sm text-slate-500">
+            <p className="py-6 text-center text-sm text-muted-foreground">
                 {t.noResult}
             </p>
         );
@@ -1370,7 +1370,7 @@ export function ExamHistory({
     return (
         <div className="overflow-x-auto">
             <table className="w-full min-w-[32rem] text-start text-sm">
-                <thead className="border-b border-slate-200 text-xs text-slate-500">
+                <thead className="border-b border-border text-xs text-muted-foreground">
                     <tr>
                         <th className="px-3 py-3 font-semibold">
                             {t.examName}
@@ -1385,13 +1385,13 @@ export function ExamHistory({
                         <th className="px-3 py-3 font-semibold"></th>
                     </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-border">
                     {items.map((item) => (
                         <tr key={item.examId}>
-                            <td className="px-3 py-3 font-medium text-slate-800">
+                            <td className="px-3 py-3 font-medium text-foreground">
                                 {item.exam}
                             </td>
-                            <td className="px-3 py-3 text-slate-500">
+                            <td className="px-3 py-3 text-muted-foreground">
                                 {dateText(
                                     item.date,
                                     lang === 'ur'
@@ -1401,7 +1401,7 @@ export function ExamHistory({
                                           : 'en-PK',
                                 )}
                             </td>
-                            <td className="px-3 py-3 text-slate-700" dir="ltr">
+                            <td className="px-3 py-3 text-foreground" dir="ltr">
                                 {item.marks}/{item.total} · {item.percent}%
                             </td>
                             <td className="px-3 py-3">
@@ -1443,12 +1443,12 @@ export function Notices({
 }) {
     if (!items.length)
         return (
-            <p className="py-6 text-center text-sm text-slate-500">
+            <p className="py-6 text-center text-sm text-muted-foreground">
                 {t.noNotices}
             </p>
         );
     return (
-        <ul className="divide-y divide-slate-100">
+        <ul className="divide-y divide-border">
             {items.map((item) => (
                 <li key={item.id} className="py-3 first:pt-0 last:pb-0">
                     <div className="flex items-start gap-2">
@@ -1459,15 +1459,15 @@ export function Notices({
                                     {item.title}
                                 </p>
                                 {item.isNew && (
-                                    <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[9px] text-rose-700">
+                                    <span className="rounded-full bg-danger-soft px-2 py-0.5 text-[9px] text-danger-ink">
                                         New
                                     </span>
                                 )}
                             </div>
-                            <p className="mt-1 line-clamp-2 text-xs text-slate-500">
+                            <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
                                 {item.body}
                             </p>
-                            <p className="mt-1 text-[10px] text-slate-400">
+                            <p className="mt-1 text-[10px] text-muted-foreground">
                                 {dateText(item.date)}
                             </p>
                         </div>
@@ -1490,14 +1490,14 @@ export function PrayerStrip({
     t: StudentCopy;
 }) {
     return (
-        <section className="rounded-xl border border-[var(--student-border)] bg-white px-4 py-3 shadow-[var(--student-shadow)]">
+        <section className="rounded-xl border border-[var(--student-border)] bg-card px-4 py-3 shadow-[var(--student-shadow)]">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                    <p className="text-xs font-semibold text-slate-700">
+                    <p className="text-xs font-semibold text-foreground">
                         {t.prayer}
                         {prayer.city ? ` · ${prayer.city}` : ''}
                     </p>
-                    <p className="text-[10px] text-slate-500">
+                    <p className="text-[10px] text-muted-foreground">
                         {t.hijri}: {prayer.hijri ?? '—'}
                     </p>
                 </div>
@@ -1513,7 +1513,7 @@ export function PrayerStrip({
                         ))}
                     </div>
                 ) : (
-                    <p className="text-[10px] text-slate-500">
+                    <p className="text-[10px] text-muted-foreground">
                         {t.prayerUnavailable}
                     </p>
                 )}

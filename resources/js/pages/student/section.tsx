@@ -9,6 +9,7 @@ import {
     CalendarOff,
     FileText,
     GraduationCap,
+    NotebookPen,
     Search,
     Wallet,
 } from 'lucide-react';
@@ -23,6 +24,7 @@ import {
     SubjectGrid,
     WeeklyTimetable,
 } from '@/components/student/dashboard-widgets';
+import { DiaryList } from '@/components/classwork/diary-list';
 import { LeavePanel } from '@/components/classwork/leave-panel';
 import type { StudentCopy } from '@/components/student/copy';
 import type { Props } from '@/pages/student/dashboard';
@@ -36,6 +38,7 @@ export type StudentSection =
     | 'homework'
     | 'results'
     | 'fees'
+    | 'diary'
     | 'leave'
     | 'notices';
 
@@ -52,6 +55,7 @@ const sectionDetails: Record<
     homework: { title: 'assignments', icon: FileText },
     results: { title: 'results', icon: GraduationCap },
     fees: { title: 'fees', icon: Wallet },
+    diary: { title: 'classDiary', icon: NotebookPen },
     leave: { title: 'leaveRequests', icon: CalendarOff },
     notices: { title: 'notices', icon: Bell },
 };
@@ -101,6 +105,7 @@ export default function StudentSectionPage(
                 'latestResult',
                 'resultsHistory',
                 'upcomingExams',
+                'diary',
                 'leave',
                 'notices',
             ],
@@ -149,7 +154,7 @@ export default function StudentSectionPage(
                             )}
                             t={t}
                         />
-                        <div className="border-t border-slate-100 pt-4">
+                        <div className="border-t border-border pt-4">
                             <SectionTitle>{t.results}</SectionTitle>
                             <ExamHistory
                                 items={filteredResults}
@@ -161,6 +166,8 @@ export default function StudentSectionPage(
                 );
             case 'fees':
                 return <FeeWidget fees={props.fees} t={t} />;
+            case 'diary':
+                return <DiaryList entries={props.diary} />;
             case 'leave':
                 return (
                     <LeavePanel
@@ -227,7 +234,7 @@ export default function StudentSectionPage(
                                 'results',
                                 'notices',
                             ].includes(props.section) && (
-                                <label className="flex h-10 w-full items-center gap-2 rounded-lg border border-[var(--student-border)] bg-white px-3 text-slate-500 sm:max-w-sm">
+                                <label className="flex h-10 w-full items-center gap-2 rounded-lg border border-[var(--student-border)] bg-card px-3 text-muted-foreground sm:max-w-sm">
                                     <Search
                                         className="size-4 shrink-0"
                                         aria-hidden="true"
@@ -239,7 +246,7 @@ export default function StudentSectionPage(
                                         }
                                         placeholder={t.search}
                                         aria-label={t.search}
-                                        className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-slate-400"
+                                        className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-muted-foreground"
                                     />
                                 </label>
                             )}

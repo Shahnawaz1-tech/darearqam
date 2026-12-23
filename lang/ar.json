@@ -173,5 +173,11 @@
     "Message removed.": "تمت إزالة الرسالة.",
     "Discussion deleted.": "تم حذف النقاش.",
     "This student is not in a class yet.": "هذا الطالب ليس في صف بعد.",
-    "No parent of this student has an account, so nobody could read the message.": "لا يملك ولي أمر هذا الطالب حسابًا، فلن يقرأ أحد الرسالة."
+    "No parent of this student has an account, so nobody could read the message.": "لا يملك ولي أمر هذا الطالب حسابًا، فلن يقرأ أحد الرسالة.",
+    "Remark saved.": "تم حفظ الملاحظة.",
+    "Remark deleted.": "تم حذف الملاحظة.",
+    "Class diary saved.": "تم حفظ دفتر الصف.",
+    "Class diary entry deleted.": "تم حذف مدخل الدفتر.",
+    "The diary of this class is already written for this day. Change that entry instead.": "دفتر هذا الصف مكتوب لهذا اليوم من قبل. عدّل ذلك المدخل.",
+    "Write what was taught, or the homework.": "اكتب ما دُرّس أو التحضير المطلوب."
 }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Student;
 
 use App\Http\Controllers\Controller;
+use App\Models\ClassDiary;
 use App\Models\LeaveRequest;
 use App\Models\Student;
 use App\Models\StudentExamSummary;
@@ -57,6 +58,11 @@ class DashboardController extends Controller
     public function fees(Request $request, TenantContext $context): Response
     {
         return $this->renderPage($request, $context, 'fees');
+    }
+
+    public function diary(Request $request, TenantContext $context): Response
+    {
+        return $this->renderPage($request, $context, 'diary');
     }
 
     public function leave(Request $request, TenantContext $context): Response
@@ -433,6 +439,7 @@ class DashboardController extends Controller
             'remarks' => $remarks,
             'leave' => $leave,
             'notices' => $notices,
+            'diary' => ClassDiary::forFamily($student->class_id),
             'prayer' => $this->prayerTimes($tenant, $today),
         ];
     }

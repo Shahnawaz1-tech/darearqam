@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\Student\LeaveRequestForm;
 use App\Models\Attendance;
+use App\Models\ClassDiary;
 use App\Models\Exam;
 use App\Models\Fee;
 use App\Models\HifzLog;
@@ -100,7 +101,12 @@ class ParentPortalController extends Controller
             'invoices' => StudentFeeInvoice::query()->where('student_id', $student->id)->with('payments:id,invoice_id,receipt_number,amount,paid_at')->orderByDesc('created_at')->limit(20)->get(['id', 'invoice_number', 'title', 'total', 'due_date', 'status']),
             'leave' => LeaveRequest::query()->where('student_id', $student->id)->orderByDesc('id')->limit(20)->get()
                 ->map(fn (LeaveRequest $leave): array => $leave->forFamily())->values(),
-            'remarks' => StudentRemark::query()->where('student_id', $student->id)->orderByDesc('date')->limit(20)->get(['category', 'body', 'date']),
+            'remarks' => StudentRemark::query()->with('teacher:id,name')->where('student_id', $student->id)->orderByDesc('date')->orderByDesc('id')->limit(20)->get()
+                ->map(fn (StudentRemark $remark): array => [
+                    'id' => $remark->id, 'category' => $remark->category, 'body' => $remark->body,
+                    'date' => $remark->date->toDateString(), 'teacher' => $remark->teacher?->name,
+                ])->values(),
+            'diary' => ClassDiary::forFamily($student->class_id),
             'hifz' => HifzLog::query()->where('student_id', $student->id)->where('status', 'completed')->whereDate('date', '>=', now()->subDays(6)->toDateString())->orderByDesc('date')->get(['date', 'type', 'surah', 'sabaq_para', 'sabaq_revision', 'remarks', 'grade', 'total_lines', 'mistakes', 'prompts']),
             'notices' => Notice::query()->published()
                 // A notice for one class is not for the parents of another.

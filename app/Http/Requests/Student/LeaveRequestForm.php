@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Student;
 
+use App\Tenancy\TenantContext;
 use Illuminate\Foundation\Http\FormRequest;
 
 class LeaveRequestForm extends FormRequest
@@ -11,7 +12,7 @@ class LeaveRequestForm extends FormRequest
     public function rules(): array
     {
         return [
-            'from_date' => ['required', 'date', 'after_or_equal:today'],
+            'from_date' => ['required', 'date', 'after_or_equal:'.app(TenantContext::class)->today()->toDateString()],
             'to_date' => ['required', 'date', 'after_or_equal:from_date'],
             'reason' => ['required', 'string', 'min:5', 'max:2000'],
         ];

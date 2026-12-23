@@ -33,6 +33,7 @@ use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\AttendanceQrController;
 use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\RegistrationSuccessController;
+use App\Http\Controllers\ClassDiaryController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DiscussionController;
@@ -51,6 +52,7 @@ use App\Http\Controllers\Public\DemoRequestController as PublicDemoRequestContro
 use App\Http\Controllers\Public\HomeController;
 use App\Http\Controllers\Public\LegalController;
 use App\Http\Controllers\Public\MadrasaSiteController;
+use App\Http\Controllers\RemarkController;
 use App\Http\Controllers\ResultController;
 use App\Http\Controllers\Settings\ProfileController as SettingsProfileController;
 use App\Http\Controllers\Student\DashboardController as StudentDashboardController;
@@ -374,6 +376,16 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
             Route::get('messages/{message}', [ParentMessageController::class, 'show'])->name('messages.show');
             Route::post('messages/{message}/reply', [ParentMessageController::class, 'reply'])->whereNumber('message')->name('messages.reply');
 
+            Route::get('remarks', [RemarkController::class, 'index'])->name('remarks.index');
+            Route::post('remarks', [RemarkController::class, 'store'])->name('remarks.store');
+            Route::patch('remarks/{remark}', [RemarkController::class, 'update'])->name('remarks.update');
+            Route::delete('remarks/{remark}', [RemarkController::class, 'destroy'])->name('remarks.destroy');
+
+            Route::get('class-diary', [ClassDiaryController::class, 'index'])->name('class-diary.index');
+            Route::post('class-diary', [ClassDiaryController::class, 'store'])->name('class-diary.store');
+            Route::patch('class-diary/{entry}', [ClassDiaryController::class, 'update'])->name('class-diary.update');
+            Route::delete('class-diary/{entry}', [ClassDiaryController::class, 'destroy'])->name('class-diary.destroy');
+
             Route::get('discussions', [DiscussionController::class, 'index'])->name('discussions.index');
             Route::post('discussions', [DiscussionController::class, 'store'])->name('discussions.store');
             Route::get('discussions/{thread}', [DiscussionController::class, 'show'])->name('discussions.show');
@@ -402,10 +414,7 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::post('teacher/attendance', [TeacherActionController::class, 'attendance'])->name('teacher.attendance.store');
         Route::post('teacher/marks', [TeacherActionController::class, 'marks'])->name('teacher.marks.store');
         Route::post('teacher/hifz', [TeacherActionController::class, 'hifz'])->name('teacher.hifz.store');
-        Route::post('teacher/remarks', [TeacherActionController::class, 'remark'])->name('teacher.remarks.store');
-        Route::post('teacher/class-diary', [TeacherActionController::class, 'classDiary'])->name('teacher.class-diary.store');
         Route::get('teacher/export/attendance', [TeacherActionController::class, 'exportAttendance'])->name('teacher.export.attendance');
-        Route::get('teacher/export/marks', [TeacherActionController::class, 'exportMarks'])->name('teacher.export.marks');
     });
     Route::middleware(RequireTenantRole::class.':computer_operator')->group(function (): void {
         Route::get('operator/syllabus', [SyllabusCoverageController::class, 'operator'])->name('operator.syllabus.index');
@@ -465,6 +474,9 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
     Route::delete('student/leave-requests/{leave}', [StudentActionController::class, 'withdrawLeave'])
         ->middleware(RequireTenantRole::class.':student')
         ->name('student.leave.destroy');
+    Route::get('student/class-diary', [StudentDashboardController::class, 'diary'])
+        ->middleware(RequireTenantRole::class.':student')
+        ->name('student.diary');
     Route::get('student/discussions', [StudentDiscussionController::class, 'index'])
         ->middleware(RequireTenantRole::class.':student')
         ->name('student.discussions.index');

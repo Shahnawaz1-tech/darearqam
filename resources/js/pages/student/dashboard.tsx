@@ -33,7 +33,9 @@ import {
     SectionTitle,
     UpcomingClasses,
 } from '@/components/student/dashboard-widgets';
+import type { DiaryEntry } from '@/components/classwork/diary-list';
 import { LeavePanel, type Leave } from '@/components/classwork/leave-panel';
+import { RemarkCategory } from '@/components/classwork/remark-list';
 
 export type Props = Record<string, unknown> & {
     student: {
@@ -208,6 +210,7 @@ export type Props = Record<string, unknown> & {
         teacher: string;
     }[];
     leave: Leave[];
+    diary: DiaryEntry[];
     notices: {
         id: number;
         title: string;
@@ -291,21 +294,21 @@ export default function StudentDashboard(props: Props) {
                 <div className="mx-auto flex w-full max-w-[1680px] min-w-0 flex-col gap-4">
                     <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                         <div className="flex items-center gap-3">
-                            <span className="flex size-11 items-center justify-center rounded-xl border border-[var(--student-border)] bg-white text-[var(--brand)]">
+                            <span className="flex size-11 items-center justify-center rounded-xl border border-[var(--student-border)] bg-card text-[var(--brand)]">
                                 <GraduationCap className="size-5" />
                             </span>
                             <div>
-                                <h1 className="text-xl font-bold text-slate-800 sm:text-2xl">
+                                <h1 className="text-xl font-bold text-foreground sm:text-2xl">
                                     {t.dashboardTitle}
                                 </h1>
-                                <p className="text-xs text-slate-500">
+                                <p className="text-xs text-muted-foreground">
                                     {t.breadcrumb}{' '}
                                     <DirectionIcon className="mx-1 inline size-3" />{' '}
                                     {t.dashboardTitle}
                                 </p>
                             </div>
                         </div>
-                        <label className="flex h-10 min-w-0 items-center gap-2 rounded-xl border border-[var(--student-border)] bg-white px-3 text-slate-500 shadow-sm sm:max-w-xs sm:flex-1">
+                        <label className="flex h-10 min-w-0 items-center gap-2 rounded-xl border border-[var(--student-border)] bg-card px-3 text-muted-foreground shadow-sm sm:max-w-xs sm:flex-1">
                             <Search
                                 className="size-4 shrink-0"
                                 aria-hidden="true"
@@ -317,7 +320,7 @@ export default function StudentDashboard(props: Props) {
                                 }
                                 placeholder={t.search}
                                 aria-label={t.search}
-                                className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-slate-400"
+                                className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-muted-foreground"
                             />
                         </label>
                         <div className="flex flex-wrap items-center gap-2">
@@ -327,7 +330,7 @@ export default function StudentDashboard(props: Props) {
                                     href={href}
                                     title={label}
                                     aria-label={label}
-                                    className="flex size-9 items-center justify-center rounded-full border bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow"
+                                    className="flex size-9 items-center justify-center rounded-full border bg-card shadow-sm transition hover:-translate-y-0.5 hover:shadow"
                                     style={{
                                         borderColor: [
                                             'var(--info)',
@@ -357,7 +360,7 @@ export default function StudentDashboard(props: Props) {
                         <SectionTitle>{t.classPlacement}</SectionTitle>
                         <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
                             <p>
-                                <span className="text-slate-500">
+                                <span className="text-muted-foreground">
                                     {t.classesNav}:{' '}
                                 </span>
                                 <strong>
@@ -367,7 +370,7 @@ export default function StudentDashboard(props: Props) {
                                 </strong>
                             </p>
                             <p>
-                                <span className="text-slate-500">
+                                <span className="text-muted-foreground">
                                     {t.academicSession}:{' '}
                                 </span>
                                 <strong>
@@ -377,7 +380,7 @@ export default function StudentDashboard(props: Props) {
                                 </strong>
                             </p>
                             <p>
-                                <span className="text-slate-500">
+                                <span className="text-muted-foreground">
                                     {t.subjectsTitle}:{' '}
                                 </span>
                                 <strong>
@@ -395,7 +398,7 @@ export default function StudentDashboard(props: Props) {
                         <p
                             role="status"
                             aria-live="polite"
-                            className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+                            className="rounded-lg bg-success-soft px-4 py-3 text-sm text-success-ink"
                         >
                             {props.flash.student_success}
                         </p>
@@ -528,9 +531,11 @@ export default function StudentDashboard(props: Props) {
                                         >
                                             <div className="flex justify-between gap-2">
                                                 <strong className="text-xs">
-                                                    {remark.category}
+                                                    <RemarkCategory
+                                                        value={remark.category}
+                                                    />
                                                 </strong>
-                                                <span className="text-[10px] text-slate-400">
+                                                <span className="text-[10px] text-muted-foreground">
                                                     {new Date(
                                                         remark.date,
                                                     ).toLocaleDateString(
@@ -540,17 +545,17 @@ export default function StudentDashboard(props: Props) {
                                                     )}
                                                 </span>
                                             </div>
-                                            <p className="mt-1 text-xs text-slate-600">
+                                            <p className="mt-1 text-xs text-foreground/80">
                                                 {remark.body}
                                             </p>
-                                            <p className="text-[10px] text-slate-400">
+                                            <p className="text-[10px] text-muted-foreground">
                                                 {t.teacher}: {remark.teacher}
                                             </p>
                                         </li>
                                     ))}
                                 </ul>
                             ) : (
-                                <p className="py-5 text-center text-sm text-slate-500">
+                                <p className="py-5 text-center text-sm text-muted-foreground">
                                     {t.noRemarks}
                                 </p>
                             )}
@@ -576,12 +581,12 @@ export default function StudentDashboard(props: Props) {
                                 {props.upcomingExams.slice(0, 4).map((exam) => (
                                     <div
                                         key={`exam-${exam.id}-${exam.subject}`}
-                                        className="rounded-lg border border-slate-100 p-3"
+                                        className="rounded-lg border border-border p-3"
                                     >
                                         <p className="text-xs font-semibold">
                                             {exam.subject || exam.title}
                                         </p>
-                                        <p className="mt-1 text-[10px] text-slate-500">
+                                        <p className="mt-1 text-[10px] text-muted-foreground">
                                             {exam.date
                                                 ? new Date(
                                                       exam.date,
@@ -597,13 +602,13 @@ export default function StudentDashboard(props: Props) {
                                 ))}
                             </div>
                         ) : (
-                            <p className="py-4 text-center text-sm text-slate-500">
+                            <p className="py-4 text-center text-sm text-muted-foreground">
                                 {t.noExams}
                             </p>
                         )}
                     </section>
 
-                    <footer className="flex flex-col justify-between gap-1 border-t border-[var(--student-border)] px-1 py-4 text-[11px] text-slate-500 sm:flex-row">
+                    <footer className="flex flex-col justify-between gap-1 border-t border-[var(--student-border)] px-1 py-4 text-[11px] text-muted-foreground sm:flex-row">
                         <span>{t.footer}</span>
                         <span>
                             © {new Date().getFullYear()} · {t.year}

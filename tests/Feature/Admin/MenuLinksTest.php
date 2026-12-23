@@ -16,13 +16,13 @@ use App\Tenancy\TenantContext;
 /** Permission => the pages the menu links to with it. */
 const MENU = [
     'admin.dashboard' => ['/admin/dashboard', '/admin/reports', '/admin/documents/result-cards', '/admin/documents/fee-vouchers', '/admin/documents/fee-receipts', '/admin/documents/student-reports', '/admin/documents/certificates'],
-    'staff.dashboard' => ['/staff/dashboard', '/teacher/timetable', '/teacher/homework', '/teacher/leave-requests', '/teacher/messages', '/teacher/discussions', '/teacher/subjects', '/teacher/hifz', '/staff/id-card'],
-    'student.portal' => ['/student/dashboard', '/student/courses', '/student/timetable', '/student/homework', '/student/attendance', '/student/leave-requests', '/student/discussions', '/student/id-card', '/student/results', '/student/fees', '/student/notices', '/student/profile'],
+    'staff.dashboard' => ['/staff/dashboard', '/teacher/timetable', '/teacher/homework', '/teacher/leave-requests', '/teacher/messages', '/teacher/discussions', '/teacher/class-diary', '/teacher/remarks', '/teacher/subjects', '/teacher/hifz', '/staff/id-card'],
+    'student.portal' => ['/student/dashboard', '/student/courses', '/student/timetable', '/student/homework', '/student/attendance', '/student/leave-requests', '/student/discussions', '/student/class-diary', '/student/id-card', '/student/results', '/student/fees', '/student/notices', '/student/profile'],
     'parent.dashboard' => ['/parent/dashboard'],
     'admission.manage' => ['/admin/admission', '/admin/hifz'],
     'students.view' => ['/admin/students'],
     'sessions.view' => ['/admin/academic-sessions'],
-    'classes.view' => ['/admin/classes', '/admin/sections', '/admin/subjects', '/admin/timetable', '/admin/homework', '/admin/leave-requests', '/admin/messages', '/admin/discussions'],
+    'classes.view' => ['/admin/classes', '/admin/sections', '/admin/subjects', '/admin/timetable', '/admin/homework', '/admin/leave-requests', '/admin/messages', '/admin/discussions', '/admin/class-diary', '/admin/remarks'],
     'syllabus.admin' => ['/admin/syllabus'],
     'syllabus.teacher' => ['/teacher/syllabus'],
     'syllabus.operator' => ['/operator/syllabus'],
