@@ -54,6 +54,7 @@ type Structure = {
     startsOn: string;
     endsOn: string | null;
     newStudentsOnly: boolean;
+    hostelOnly: boolean;
     active: boolean;
     used: boolean;
     canEdit: boolean;
@@ -188,6 +189,11 @@ export default function FeeSetup({
                                         {row.newStudentsOnly && (
                                             <p className="text-xs text-muted-foreground">
                                                 {t('finance.setup.newOnly')}
+                                            </p>
+                                        )}
+                                        {row.hostelOnly && (
+                                            <p className="text-xs text-muted-foreground">
+                                                {t('finance.setup.hostelTag')}
                                             </p>
                                         )}
                                     </>
@@ -473,6 +479,7 @@ function FeeForm({
         starts_on: structure?.startsOn ?? `${today().slice(0, 7)}-01`,
         ends_on: structure?.endsOn ?? '',
         new_students_only: structure?.newStudentsOnly ?? false,
+        hostel_only: structure?.hostelOnly ?? false,
         is_active: structure?.active ?? true,
     });
     const set = (change: Partial<typeof form>) =>
@@ -620,6 +627,17 @@ function FeeForm({
                     {t('finance.setup.newOnlyLabel')}
                 </label>
             )}
+            <label className="flex items-start gap-2 text-sm">
+                <input
+                    type="checkbox"
+                    className="mt-1 size-4 accent-primary"
+                    checked={form.hostel_only}
+                    onChange={(event) =>
+                        set({ hostel_only: event.target.checked })
+                    }
+                />
+                {t('finance.setup.hostelOnly')}
+            </label>
             {structure && (
                 <label className="flex items-start gap-2 text-sm">
                     <input

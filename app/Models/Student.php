@@ -120,6 +120,18 @@ class Student extends Model
         return $this->hasMany(StudentFeeConcession::class);
     }
 
+    /** @return HasMany<HostelResidency, $this> */
+    public function hostelStays(): HasMany
+    {
+        return $this->hasMany(HostelResidency::class);
+    }
+
+    /** @return HasMany<LibraryLoan, $this> */
+    public function bookLoans(): HasMany
+    {
+        return $this->hasMany(LibraryLoan::class);
+    }
+
     /**
      * @return HasMany<Attendance, $this>
      */

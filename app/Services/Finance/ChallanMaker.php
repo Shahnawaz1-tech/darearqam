@@ -3,6 +3,7 @@
 namespace App\Services\Finance;
 
 use App\Models\FeeStructure;
+use App\Models\HostelResidency;
 use App\Models\Student;
 use App\Models\StudentFeeConcession;
 use App\Models\StudentFeeDiscount;
@@ -26,6 +27,10 @@ use Illuminate\Validation\ValidationException;
  * - monthly: each month from its start date.
  * - yearly: in the first challan of each fee year, counted from its start month.
  * - once: in the first challan from its start month, one time only.
+ *
+ * A fee for hostel residents joins the challan of a student who lived in a
+ * hostel during that month. A stay that ends on the day it began was entered by
+ * mistake, and is not charged.
  *
  * @phpstan-type Line array{structure: FeeStructure, key: string}
  * @phpstan-type Row array{student: Student, lines: list<Line>, concession: StudentFeeConcession|null, subtotal: int, off: int}
@@ -108,6 +113,8 @@ class ChallanMaker
             ->whereIn('fee_structure_id', $structures->where('frequency', '!=', 'monthly')->modelKeys())
             ->get(['student_id', 'charge_key'])->mapWithKeys(fn (StudentFeeInvoiceItem $item): array => [$item->getAttribute('student_id').'|'.$item->charge_key => true]);
 
+        $residents = $structures->contains('hostel_only', true) ? $this->residents($first->toDateString(), $last) : [];
+
         $plan = ['rows' => [], 'already' => 0, 'without' => []];
         $active = (clone $students)->where('students.status', 'active')
             ->where(fn (Builder $query) => $query->whereNull('students.admission_date')->orWhereDate('students.admission_date', '<=', $last))
@@ -120,7 +127,7 @@ class ChallanMaker
 
                 continue;
             }
-            $lines = $this->lines($student, $structures, $first, $charged->all());
+            $lines = $this->lines($student, $structures, $first, $charged->all(), isset($residents[$student->id]));
             if ($lines === []) {
                 $plan['without'][] = (string) $student->name;
 
@@ -164,6 +171,15 @@ class ChallanMaker
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['month' => __('Challans were being made at the same moment. Check the list, then try again.')]);
         }
+    }
+
+    /** @return array<int, int> Students who lived in a hostel between these days, as keys. */
+    private function residents(string $first, string $last): array
+    {
+        return HostelResidency::query()->whereDate('joined_on', '<=', $last)
+            ->where(fn (Builder $query) => $query->whereNull('left_on')
+                ->orWhere(fn (Builder $ended) => $ended->whereDate('left_on', '>', $first)->whereColumn('left_on', '>', 'joined_on')))
+            ->pluck('student_id')->flip()->all();
     }
 
     /** @param Row $row */
@@ -213,12 +229,15 @@ class ChallanMaker
      * @param  array<string, bool>  $charged
      * @return list<Line>
      */
-    private function lines(Student $student, Collection $structures, CarbonImmutable $month, array $charged): array
+    private function lines(Student $student, Collection $structures, CarbonImmutable $month, array $charged, bool $resident): array
     {
         $lines = [];
         foreach ($structures as $structure) {
             if (($structure->class_id !== null && $structure->class_id !== (int) $student->class_id)
                 || ($structure->branch_id !== null && $structure->branch_id !== (int) $student->branch_id)) {
+                continue;
+            }
+            if ($structure->hostel_only && ! $resident) {
                 continue;
             }
             $start = CarbonImmutable::parse($structure->starts_on->format('Y-m').'-01');

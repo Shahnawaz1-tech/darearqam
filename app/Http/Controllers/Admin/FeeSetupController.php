@@ -62,6 +62,7 @@ class FeeSetupController extends Controller
                 'startsOn' => $structure->starts_on->toDateString(),
                 'endsOn' => $structure->ends_on?->toDateString(),
                 'newStudentsOnly' => $structure->new_students_only,
+                'hostelOnly' => $structure->hostel_only,
                 'active' => $structure->is_active,
                 'used' => (bool) $structure->getAttribute('items_exists'),
                 'canEdit' => $canApprove && $this->finance->reaches($user, $structure->branch_id),
@@ -234,7 +235,7 @@ class FeeSetupController extends Controller
     }
 
     /**
-     * @return array{branch_id: int|null, class_id: int|null, name: string, frequency: string, amount: int, starts_on: string, ends_on: string|null, new_students_only: bool, is_active: bool}
+     * @return array{branch_id: int|null, class_id: int|null, name: string, frequency: string, amount: int, starts_on: string, ends_on: string|null, new_students_only: bool, hostel_only: bool, is_active: bool}
      */
     private function structure(Request $request, User $user): array
     {
@@ -248,6 +249,7 @@ class FeeSetupController extends Controller
             'starts_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:2000-01-01', 'before:2100-01-01'],
             'ends_on' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:starts_on', 'before:2100-01-01'],
             'new_students_only' => ['boolean'],
+            'hostel_only' => ['boolean'],
             'is_active' => ['boolean'],
         ]);
         $classId = isset($data['class_id']) ? (int) $data['class_id'] : null;
@@ -270,6 +272,7 @@ class FeeSetupController extends Controller
             'starts_on' => $data['starts_on'],
             'ends_on' => $data['ends_on'] ?? null,
             'new_students_only' => $data['frequency'] === 'once' && ($data['new_students_only'] ?? false),
+            'hostel_only' => (bool) ($data['hostel_only'] ?? false),
             'is_active' => (bool) ($data['is_active'] ?? true),
         ];
     }

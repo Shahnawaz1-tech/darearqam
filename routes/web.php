@@ -52,6 +52,8 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DiscussionController;
 use App\Http\Controllers\DocumentVerificationController;
 use App\Http\Controllers\HomeworkController;
+use App\Http\Controllers\HostelController;
+use App\Http\Controllers\HostelRollCallController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LeaveRequestController;
 use App\Http\Controllers\LocaleController;
@@ -385,6 +387,24 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::post('admin/notices', [NoticeController::class, 'store'])->name('admin.notices.store');
         Route::patch('admin/notices/{notice}', [NoticeController::class, 'update'])->name('admin.notices.update');
         Route::delete('admin/notices/{notice}', [NoticeController::class, 'destroy'])->name('admin.notices.destroy');
+    });
+
+    // Darul Iqama. Who may open which hostel is decided in the controllers:
+    // a warden can be any staff member.
+    Route::middleware(RequireTenantRole::class.':owner,admin,branch_admin,accountant,staff,member,computer_operator')->group(function (): void {
+        Route::get('hostel', [HostelController::class, 'index'])->name('hostel.index');
+        Route::post('hostel', [HostelController::class, 'store'])->name('hostel.store');
+        Route::put('hostel/rooms/{room}', [HostelController::class, 'updateRoom'])->whereNumber('room')->name('hostel.rooms.update');
+        Route::delete('hostel/rooms/{room}', [HostelController::class, 'destroyRoom'])->whereNumber('room')->name('hostel.rooms.destroy');
+        Route::post('hostel/residents/{residency}/move', [HostelController::class, 'move'])->whereNumber('residency')->name('hostel.residents.move');
+        Route::post('hostel/residents/{residency}/leave', [HostelController::class, 'leave'])->whereNumber('residency')->name('hostel.residents.leave');
+        Route::get('hostel/{hostel}', [HostelController::class, 'show'])->whereNumber('hostel')->name('hostel.show');
+        Route::put('hostel/{hostel}', [HostelController::class, 'update'])->whereNumber('hostel')->name('hostel.update');
+        Route::delete('hostel/{hostel}', [HostelController::class, 'destroy'])->whereNumber('hostel')->name('hostel.destroy');
+        Route::post('hostel/{hostel}/rooms', [HostelController::class, 'storeRoom'])->whereNumber('hostel')->name('hostel.rooms.store');
+        Route::post('hostel/{hostel}/residents', [HostelController::class, 'place'])->whereNumber('hostel')->name('hostel.residents.store');
+        Route::get('hostel/{hostel}/roll-call', [HostelRollCallController::class, 'show'])->whereNumber('hostel')->name('hostel.roll-call.show');
+        Route::post('hostel/{hostel}/roll-call', [HostelRollCallController::class, 'store'])->whereNumber('hostel')->name('hostel.roll-call.store');
     });
 
     // Whoever is paid here reads their own slips.

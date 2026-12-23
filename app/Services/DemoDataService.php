@@ -354,7 +354,8 @@ class DemoDataService
 
         // Students with soft-deletes: force delete
         Student::withTrashed()->where('tenant_id', $tenant->id)->where('is_demo', true)
-            ->whereDoesntHave('feeInvoices')->whereDoesntHave('feeConcessions')->forceDelete();
+            ->whereDoesntHave('feeInvoices')->whereDoesntHave('feeConcessions')
+            ->whereDoesntHave('hostelStays')->whereDoesntHave('bookLoans')->forceDelete();
 
         Subject::where('tenant_id', $tenant->id)->where('is_demo', true)->delete();
         MadrasaClass::where('tenant_id', $tenant->id)->where('is_demo', true)

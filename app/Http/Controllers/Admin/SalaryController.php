@@ -8,13 +8,13 @@ use App\Models\Fund;
 use App\Models\SalaryPerson;
 use App\Models\SalarySlip;
 use App\Models\StudentFeePayment;
-use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Finance\FeePrinter;
 use App\Services\Finance\FinanceAudit;
 use App\Services\Finance\SalaryBook;
 use App\Support\FinanceAccess;
 use App\Support\MoneyList;
+use App\Support\StaffAccounts;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
@@ -316,13 +316,6 @@ class SalaryController extends Controller
      */
     private function accounts(User $user): array
     {
-        $limit = $this->finance->limit($user);
-
-        return array_values(DB::table('tenant_user')->join('users', 'users.id', '=', 'tenant_user.user_id')
-            ->where('tenant_user.tenant_id', $this->tenant()->id)
-            ->whereNotIn('tenant_user.role', [Tenant::ROLE_STUDENT, Tenant::ROLE_PARENT])
-            ->when($limit !== null, fn ($query) => $query->where('tenant_user.branch_id', $limit))
-            ->orderBy('users.name')->get(['users.id', 'users.name'])
-            ->map(fn (object $row): array => ['id' => (int) $row->id, 'name' => (string) $row->name])->all());
+        return StaffAccounts::options($this->finance->limit($user));
     }
 }

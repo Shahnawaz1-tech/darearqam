@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $starts_on
  * @property Carbon|null $ends_on
  * @property bool $new_students_only
+ * @property bool $hostel_only Charged to students living in a hostel that month.
  * @property bool $is_active
  */
 class FeeStructure extends TenantOwnedModel
@@ -26,7 +27,7 @@ class FeeStructure extends TenantOwnedModel
 
     protected $fillable = [
         'branch_id', 'class_id', 'name', 'frequency', 'amount', 'starts_on', 'ends_on',
-        'new_students_only', 'is_active', 'created_by', 'created_by_name',
+        'new_students_only', 'hostel_only', 'is_active', 'created_by', 'created_by_name',
     ];
 
     protected function casts(): array
@@ -38,6 +39,7 @@ class FeeStructure extends TenantOwnedModel
             'starts_on' => 'date',
             'ends_on' => 'date',
             'new_students_only' => 'boolean',
+            'hostel_only' => 'boolean',
             'is_active' => 'boolean',
         ];
     }
