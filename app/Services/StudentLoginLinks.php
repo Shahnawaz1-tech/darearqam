@@ -45,7 +45,7 @@ class StudentLoginLinks
         return array_values($users->map(fn (User $user): array => [
             'name' => $user->name,
             'email' => $user->email,
-            'active' => (bool) $user->is_active,
+            'active' => $user->is_active && $user->pivot->suspended_at === null,
             'linked' => $here->contains($user->id) ? 'here' : ($elsewhere->contains($user->id) ? 'elsewhere' : null),
         ])->all());
     }
@@ -56,12 +56,12 @@ class StudentLoginLinks
         if ($login === null) {
             return null;
         }
-        $member = $tenant->users()->whereKey($login->id)->wherePivot('role', $role)->exists();
+        $member = $tenant->users()->whereKey($login->id)->wherePivot('role', $role)->first();
 
         return [
             'name' => $login->name,
             'email' => $login->email,
-            'state' => ! $member ? 'no_access' : ($login->is_active ? 'active' : 'disabled'),
+            'state' => $member === null ? 'no_access' : ($login->is_active && $member->pivot->suspended_at === null ? 'active' : 'disabled'),
         ];
     }
 

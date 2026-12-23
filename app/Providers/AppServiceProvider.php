@@ -32,6 +32,7 @@ use App\Policies\StudentPolicy;
 use App\Policies\SubjectPolicy;
 use App\Policies\SyllabusPolicy;
 use App\Policies\TenantPolicy;
+use App\Services\SubscriptionSettings;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -51,6 +52,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(TenantContext::class);
+        $this->app->scoped(SubscriptionSettings::class);
     }
 
     /**

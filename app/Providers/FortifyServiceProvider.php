@@ -11,6 +11,7 @@ use App\Http\Controllers\Auth\RoleBasedLoginResponse;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\FormThrottle;
+use App\Support\Homepage\PublicTenant;
 use App\Tenancy\TenantContext;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -128,6 +129,17 @@ class FortifyServiceProvider extends ServiceProvider
         });
     }
 
+    /** @return array{name: string, slug: string|null}|null */
+    private function registrationMadrasa(Request $request): ?array
+    {
+        $code = $request->query('madrasa');
+        $madrasa = is_string($code)
+            ? Tenant::query()->where('slug', mb_strtolower($code))->first()
+            : PublicTenant::find();
+
+        return $madrasa?->status === Tenant::STATUS_ACTIVE ? ['name' => $madrasa->name, 'slug' => $madrasa->slug] : null;
+    }
+
     /**
      * Configure Fortify views.
      */
@@ -136,7 +148,8 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::registerView(fn (Request $request) => Inertia::render('auth/register', [
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
             'accountTypes' => RegistrationAccountType::values(),
-            'tenants' => Tenant::query()->orderBy('name')->get(['id', 'name']),
+            // Only the madrasa named in the link is shown, never a list of customers.
+            'madrasa' => $this->registrationMadrasa($request),
         ]));
 
         Fortify::loginView(fn (Request $request) => Inertia::render('auth/login', [
@@ -177,6 +190,11 @@ class FortifyServiceProvider extends ServiceProvider
         RateLimiter::for('password-email', fn (Request $request) => Limit::perMinute(6)
             ->by((string) $request->ip())
             ->response(FormThrottle::response('email')));
+
+        RateLimiter::for('madrasa-application', fn (Request $request) => [
+            Limit::perMinute(5)->by('minute:'.$request->ip())->response(FormThrottle::response('email')),
+            Limit::perHour(20)->by('hour:'.$request->ip())->response(FormThrottle::response('email')),
+        ]);
 
         RateLimiter::for('demo-request', fn (Request $request) => [
             Limit::perMinute(5)->by('minute:'.$request->ip())->response(FormThrottle::response('form')),

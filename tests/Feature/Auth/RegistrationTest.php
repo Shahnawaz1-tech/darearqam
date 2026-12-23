@@ -7,15 +7,29 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 
-test('registration screen offers available schools', function () {
-    Tenant::create(['name' => 'Dar-e-Arqam']);
-    $this->get(route('register'))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('auth/register')
-            ->has('tenants', 1)
-            ->where('accountTypes', ['student', 'parent', 'teacher', 'staff']));
+test('registration screen names only the madrasa in the link', function () {
+    config(['madrasa.public_tenant_id' => null]);
+    $madrasa = Tenant::create(['name' => 'Dar-e-Arqam']);
+    Tenant::create(['name' => 'Private Customer']);
+
+    $this->get(route('register'))->assertOk()->assertDontSee('Private Customer')->assertInertia(fn (Assert $page) => $page
+        ->component('auth/register')->where('madrasa', null)->missing('tenants')
+        ->where('accountTypes', ['student', 'parent', 'teacher', 'staff']));
+    $this->get(route('register', ['madrasa' => 'dar-e-arqam']))->assertInertia(fn (Assert $page) => $page->where('madrasa.name', 'Dar-e-Arqam'));
+
+    $madrasa->forceFill(['status' => Tenant::STATUS_PENDING])->save();
+    $this->get(route('register', ['madrasa' => 'dar-e-arqam']))->assertInertia(fn (Assert $page) => $page->where('madrasa', null));
 });
+
+test('nobody can register with a madrasa that is not open', function (string $status) {
+    Tenant::create(['name' => 'Closed'])->forceFill(['status' => $status])->save();
+
+    $this->post(route('register.store'), [
+        'name' => 'User', 'email' => 'user@example.com', 'account_type' => 'student', 'madrasa_code' => 'closed',
+        'password' => 'Strong!Pass123', 'password_confirmation' => 'Strong!Pass123',
+    ])->assertSessionHasErrors('madrasa_code');
+    $this->assertDatabaseCount('users', 0);
+})->with(['pending', 'suspended', 'rejected']);
 
 test('registration success screen is available to guests', function () {
     $this->get(route('registration.success'))
@@ -29,7 +43,7 @@ test('public registration creates a pending account without authenticating or as
 
     $this->post(route('register.store'), [
         'name' => 'Ayesha Khan', 'email' => 'PARENT@EXAMPLE.COM', 'phone' => '03001234567',
-        'account_type' => 'parent', 'tenant_id' => $tenant->id,
+        'account_type' => 'parent', 'madrasa_code' => ' Dar-E-Arqam ',
         'password' => 'Strong!Pass123', 'password_confirmation' => 'Strong!Pass123',
         'role' => 'owner', 'is_active' => true,
     ])->assertRedirect(route('registration.success', absolute: false));
@@ -49,7 +63,7 @@ test('public registration creates a pending account without authenticating or as
 test('registration rejects privileged or unsupported roles', function () {
     $tenant = Tenant::create(['name' => 'Dar-e-Arqam']);
     $this->from(route('register'))->post(route('register.store'), [
-        'name' => 'User', 'email' => 'user@example.com', 'tenant_id' => $tenant->id,
+        'name' => 'User', 'email' => 'user@example.com', 'madrasa_code' => $tenant->slug,
         'account_type' => 'owner', 'password' => 'Strong!Pass123', 'password_confirmation' => 'Strong!Pass123',
     ])->assertSessionHasErrors('account_type');
     $this->assertDatabaseCount('users', 0);
@@ -58,7 +72,7 @@ test('registration rejects privileged or unsupported roles', function () {
 test('registration requires a valid tenant and confirmed password', function () {
     $this->from(route('register'))->post(route('register.store'), [
         'name' => 'User', 'email' => 'user@example.com', 'account_type' => 'student',
-        'tenant_id' => 999, 'password' => 'Strong!Pass123', 'password_confirmation' => 'different',
-    ])->assertSessionHasErrors(['tenant_id', 'password']);
+        'madrasa_code' => 'no-such-madrasa', 'password' => 'Strong!Pass123', 'password_confirmation' => 'different',
+    ])->assertSessionHasErrors(['madrasa_code', 'password']);
     $this->assertDatabaseCount('users', 0);
 });

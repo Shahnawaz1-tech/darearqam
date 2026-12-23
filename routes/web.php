@@ -33,6 +33,7 @@ use App\Http\Controllers\Admin\UserApprovalController;
 use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\AttendanceQrController;
 use App\Http\Controllers\Auth\EmailVerificationController;
+use App\Http\Controllers\Auth\MadrasaApplicationController;
 use App\Http\Controllers\Auth\RegistrationSuccessController;
 use App\Http\Controllers\ClassDiaryController;
 use App\Http\Controllers\ContactController;
@@ -43,10 +44,14 @@ use App\Http\Controllers\HomeworkController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LeaveRequestController;
 use App\Http\Controllers\LocaleController;
+use App\Http\Controllers\MadrasaClosedController;
 use App\Http\Controllers\OfflineAccessController;
 use App\Http\Controllers\ParentMessageController;
 use App\Http\Controllers\ParentPortalController;
 use App\Http\Controllers\Platform\DemoRequestController as PlatformDemoRequestController;
+use App\Http\Controllers\Platform\MadrasaController as PlatformMadrasaController;
+use App\Http\Controllers\Platform\OverviewController;
+use App\Http\Controllers\Platform\PlanController;
 use App\Http\Controllers\Platform\SiteSettingsController;
 use App\Http\Controllers\Public\CrawlerController;
 use App\Http\Controllers\Public\DemoRequestController as PublicDemoRequestController;
@@ -93,6 +98,11 @@ Route::get('privacy', [LegalController::class, 'privacy'])->name('legal.privacy'
 Route::get('terms', [LegalController::class, 'terms'])->name('legal.terms');
 Route::get('robots.txt', [CrawlerController::class, 'robots'])->name('robots');
 Route::get('sitemap.xml', [CrawlerController::class, 'sitemap'])->name('sitemap');
+Route::middleware('guest')->group(function (): void {
+    Route::get('register/madrasa', [MadrasaApplicationController::class, 'create'])->name('madrasa-application.create');
+    Route::post('register/madrasa', [MadrasaApplicationController::class, 'store'])
+        ->middleware('throttle:madrasa-application')->name('madrasa-application.store');
+});
 Route::get('registration/success', RegistrationSuccessController::class)->name('registration.success');
 Route::get('email/verify/{id}/{hash}', EmailVerificationController::class)
     ->middleware(['signed:relative', 'throttle:6,1'])
@@ -332,6 +342,7 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::get('admin/users', [UserManagementController::class, 'index'])->name('admin.users.index');
         Route::post('admin/users', [UserManagementController::class, 'store'])->name('admin.users.store');
         Route::patch('admin/users/{user}', [UserManagementController::class, 'update'])->name('admin.users.update');
+        Route::patch('admin/users/{user}/access', [UserManagementController::class, 'access'])->name('admin.users.access');
         Route::delete('admin/users/{user}', [UserManagementController::class, 'destroy'])->name('admin.users.destroy');
         Route::delete('admin/invitations/{invitation}', [UserManagementController::class, 'cancelInvitation'])->name('admin.invitations.destroy');
 
@@ -526,7 +537,8 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
     Route::post('invitations/{invitation}/accept', [InvitationController::class, 'accept'])->middleware('throttle:10,1')->name('invitations.accept');
     Route::post('invitations/{invitation}/decline', [InvitationController::class, 'decline'])->middleware('throttle:10,1')->name('invitations.decline');
 
-    Route::post('tenants', [TenantController::class, 'store'])->name('tenants.store');
+    Route::get('madrasa-closed', MadrasaClosedController::class)->name('madrasa.closed');
+    Route::post('tenants', [TenantController::class, 'store'])->middleware('throttle:10,1')->name('tenants.store');
     Route::post('tenants/{tenant}/switch', [TenantController::class, 'switchTenant'])
         ->name('tenants.switch');
     Route::post('tenants/{tenant}/members', [TenantController::class, 'storeMember'])
@@ -543,6 +555,16 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
     ->prefix('platform')
     ->name('platform.')
     ->group(function (): void {
+        Route::get('/', OverviewController::class)->name('home');
+        Route::get('madrasas', [PlatformMadrasaController::class, 'index'])->name('madrasas.index');
+        Route::get('madrasas/{tenant}', [PlatformMadrasaController::class, 'show'])->name('madrasas.show');
+        Route::patch('madrasas/{tenant}/status', [PlatformMadrasaController::class, 'status'])->name('madrasas.status');
+        Route::put('madrasas/{tenant}/subscription', [PlatformMadrasaController::class, 'subscription'])->name('madrasas.subscription');
+        Route::get('plans', [PlanController::class, 'index'])->name('plans.index');
+        Route::post('plans', [PlanController::class, 'store'])->name('plans.store');
+        Route::put('plans/settings', [PlanController::class, 'settings'])->name('plans.settings');
+        Route::patch('plans/{plan}', [PlanController::class, 'update'])->name('plans.update');
+        Route::delete('plans/{plan}', [PlanController::class, 'destroy'])->name('plans.destroy');
         Route::get('demo-requests', [PlatformDemoRequestController::class, 'index'])->name('demo-requests.index');
         Route::patch('demo-requests/{demoRequest}', [PlatformDemoRequestController::class, 'update'])->name('demo-requests.update');
         Route::get('site', [SiteSettingsController::class, 'edit'])->name('site.edit');

@@ -6,6 +6,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Tenancy\TenantContext;
 use Closure;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -24,12 +25,15 @@ class SetTenantContext
 
         if (! $user instanceof User) {
             // Clear a prior request's tenant when running in a long-lived worker.
-            $this->tenantContext->initialize(new \Illuminate\Database\Eloquent\Collection, null);
+            $this->tenantContext->initialize(new Collection, null);
 
             return $next($request);
         }
 
-        $tenants = $user->tenants()->get();
+        // Not approved yet, turned down, or this person's access was stopped: as if not a member.
+        $tenants = $user->tenants()->wherePivotNull('suspended_at')->get()
+            ->filter(fn (Tenant $tenant): bool => ! in_array($tenant->status, [Tenant::STATUS_PENDING, Tenant::STATUS_REJECTED], true))
+            ->values();
         $selectedTenantId = $request->session()->get('current_tenant_id');
 
         $currentTenant = $selectedTenantId
@@ -37,7 +41,9 @@ class SetTenantContext
             : null;
 
         if ($currentTenant === null) {
-            $currentTenant = $tenants->first();
+            // A suspended madrasa is chosen only when there is no other.
+            $currentTenant = $tenants->first(fn (Tenant $tenant): bool => $tenant->status !== Tenant::STATUS_SUSPENDED)
+                ?? $tenants->first();
         }
 
         if ($currentTenant instanceof Tenant) {

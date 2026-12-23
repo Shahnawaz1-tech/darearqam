@@ -47,7 +47,10 @@ import { index as adminStudents } from '@/routes/admin/students';
 import { index as adminUsers } from '@/routes/admin/users';
 import { index as userApprovals } from '@/routes/admin/user-approvals';
 import { dashboard as parentDashboard } from '@/routes/parent';
+import { home as platformHome } from '@/routes/platform';
 import { index as platformDemoRequests } from '@/routes/platform/demo-requests';
+import { index as platformMadrasas } from '@/routes/platform/madrasas';
+import { index as platformPlans } from '@/routes/platform/plans';
 import { edit as platformSite } from '@/routes/platform/site';
 import { edit as profileEdit } from '@/routes/profile';
 import {
@@ -674,7 +677,7 @@ const GROUPS: NavGroup[] = [
             {
                 key: 'platform',
                 label: 'nav.group.platform',
-                href: platformDemoRequests.url(),
+                href: platformHome.url(),
                 icon: ShieldCheck,
                 requires: ['platform.manage'],
             },
@@ -689,6 +692,28 @@ const PLATFORM_GROUPS: NavGroup[] = [
         label: 'nav.group.platform',
         icon: ShieldCheck,
         items: [
+            {
+                key: 'platform-home',
+                label: 'nav.platformHome',
+                href: platformHome.url(),
+                icon: LayoutDashboard,
+                requires: ['platform.manage'],
+                exact: true,
+            },
+            {
+                key: 'madrasas',
+                label: 'nav.madrasas',
+                href: platformMadrasas.url(),
+                icon: Building2,
+                requires: ['platform.manage'],
+            },
+            {
+                key: 'plans',
+                label: 'nav.plans',
+                href: platformPlans.url(),
+                icon: Wallet,
+                requires: ['platform.manage'],
+            },
             {
                 key: 'demo-requests',
                 label: 'nav.demoRequests',
@@ -764,6 +789,7 @@ export function homeHref(can: Partial<Record<Permission, boolean>>): string {
     if (can['student.portal']) return studentDashboard.url();
     if (can['parent.dashboard']) return parentDashboard.url();
     if (can['fees.view']) return adminFees.url();
+    if (can['platform.manage']) return platformHome.url();
 
     return '/dashboard';
 }

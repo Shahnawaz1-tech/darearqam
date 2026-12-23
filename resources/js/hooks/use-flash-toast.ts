@@ -16,4 +16,14 @@ export function useFlashToast(): void {
             toast[data.type](data.message);
         });
     }, []);
+
+    // These two can stop any form, so no form has its own place to show them.
+    useEffect(() => {
+        return router.on('error', (event) => {
+            const { madrasa, student_limit: limit } = event.detail.errors;
+            const message = madrasa ?? limit;
+
+            if (message) toast.error(message);
+        });
+    }, []);
 }

@@ -19,10 +19,11 @@ use App\Models\StudentStatusHistory;
 use App\Models\Subject;
 use App\Models\Tenant;
 use App\Models\TenantInvitation;
-use App\Services\TenantInvitations;
 use App\Models\User;
+use App\Services\AccountSuspension;
 use App\Services\StudentPlacementCapacity;
 use App\Services\StudentRollNumberGenerator;
+use App\Services\TenantInvitations;
 use App\Support\AccountProtection;
 use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
@@ -62,14 +63,20 @@ class StudentController extends Controller
             }
             $emailSent = $emailStatus === Password::RESET_LINK_SENT && config('mail.default') !== 'log';
         } else {
-            // The switch is on the whole account, so one madrasa may not turn off a login used in another.
             $tenant = app(TenantContext::class)->current();
-            if (! $tenant instanceof Tenant || AccountProtection::isShared($user, $tenant)) {
-                Inertia::flash('toast', ['type' => 'error', 'message' => __('This account is also used outside this madrasa and cannot be suspended or reactivated here.')]);
-
-                return back();
+            abort_unless($tenant instanceof Tenant, 403);
+            // A login used in another madrasa is stopped here only, not switched off everywhere.
+            if (AccountProtection::isShared($user, $tenant)) {
+                $suspension = app(AccountSuspension::class);
+                $data['action'] === 'enable'
+                    ? $suspension->restore($user, $tenant, $request->user())
+                    : $suspension->suspend($user, $tenant, $request->user(), null);
+            } else {
+                $user->forceFill(['is_active' => $data['action'] === 'enable'])->save();
+                if ($data['action'] === 'enable') {
+                    app(AccountSuspension::class)->restore($user, $tenant, $request->user());
+                }
             }
-            $user->forceFill(['is_active' => $data['action'] === 'enable'])->save();
             $emailSent = null;
         }
 
@@ -192,6 +199,8 @@ class StudentController extends Controller
         $studentQuery
             ->orderBy($sortColumns[$sort], $direction)
             ->orderBy('id');
+        // Logins whose access to this madrasa was stopped.
+        $stopped = DB::table('tenant_user')->where('tenant_id', $tenant->id)->whereNotNull('suspended_at')->pluck('role', 'user_id');
         $students = $studentQuery
             ->paginate(25)
             ->withQueryString()
@@ -209,9 +218,9 @@ class StudentController extends Controller
                 'deleted_at' => $s->deleted_at?->toIso8601String(),
                 'section' => $s->section?->name,
                 'photo_url' => $s->photo ? route('student-files.students.photo', ['student' => $s->id]) : null,
-                'student_login' => $s->user ? ['email' => $s->user->email, 'active' => $s->user->is_active] : null,
+                'student_login' => $s->user ? ['email' => $s->user->email, 'active' => $s->user->is_active && ! $stopped->has($s->user_id)] : null,
                 'parent_login' => $s->guardians->firstWhere('is_primary', true)?->user
-                    ? ['email' => $s->guardians->firstWhere('is_primary', true)->user->email, 'active' => $s->guardians->firstWhere('is_primary', true)->user->is_active]
+                    ? ['email' => $s->guardians->firstWhere('is_primary', true)->user->email, 'active' => $s->guardians->firstWhere('is_primary', true)->user->is_active && ! $stopped->has($s->guardians->firstWhere('is_primary', true)->user_id)]
                     : null,
             ]);
 

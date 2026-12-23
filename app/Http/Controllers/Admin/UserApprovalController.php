@@ -69,7 +69,10 @@ class UserApprovalController
 
         return Inertia::render('admin/user-approval-detail', [
             'user' => $user->only(['id', 'name', 'email', 'phone', 'registration_role', 'registration_status', 'created_at', 'approved_at', 'rejected_at', 'rejection_reason', 'suspension_reason']),
-            'history' => DB::table('user_approval_logs')->where('user_id', $user->id)->latest()->get(),
+            // Entries without a madrasa are older than the column. Another madrasa's are not shown.
+            'history' => DB::table('user_approval_logs')->where('user_id', $user->id)
+                ->where(fn ($log) => $log->whereNull('tenant_id')->orWhere('tenant_id', $context->current()?->getKey()))
+                ->latest()->get(['action', 'previous_status', 'new_status', 'reason', 'created_at']),
             'canSuspend' => ! $this->isTeacher($request, $context->current()),
         ]);
     }
@@ -90,7 +93,7 @@ class UserApprovalController
         abort_if($user->is($actor) || AccountProtection::isProtected($user, $roleInTenant), 403);
         // Suspension is stored on the global account, so it would reach other madrasas.
         if (in_array($data['action'], ['suspend', 'reactivate'], true) && AccountProtection::isShared($user, $tenant)) {
-            throw ValidationException::withMessages(['action' => __('This account is also used outside this madrasa and cannot be suspended or reactivated here.')]);
+            throw ValidationException::withMessages(['action' => __('This account is also used in another madrasa. Stop its access to this madrasa on the Users page.')]);
         }
         $from = $user->registration_status;
         $action = $data['action'];
@@ -147,6 +150,7 @@ class UserApprovalController
             }
             DB::table('user_approval_logs')->insert([
                 'user_id' => $user->id, 'performed_by' => $actor->id, 'action' => $action,
+                'tenant_id' => $user->registration_tenant_id,
                 'previous_status' => $from, 'new_status' => $to, 'reason' => $data['reason'] ?? null,
                 'created_at' => now(), 'updated_at' => now(),
             ]);

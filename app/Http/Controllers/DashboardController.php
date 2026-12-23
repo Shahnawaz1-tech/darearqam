@@ -26,7 +26,19 @@ class DashboardController extends Controller
                 return Inertia::render('auth/parent-pending');
             }
 
-            return $this->workspace(null);
+            if ($user instanceof User && $user->isPlatformAdmin()) {
+                return to_route('platform.home');
+            }
+
+            return Inertia::render('dashboard', [
+                'applications' => Tenant::query()->where('applied_by_id', $user?->id)
+                    ->whereIn('status', [Tenant::STATUS_PENDING, Tenant::STATUS_REJECTED])
+                    ->latest('id')->limit(5)->get()
+                    ->map(fn (Tenant $madrasa): array => [
+                        'id' => $madrasa->id, 'name' => $madrasa->name,
+                        'status' => $madrasa->status, 'reason' => $madrasa->status_reason,
+                    ]),
+            ]);
         }
 
         $route = match ($currentTenant->pivot->role) {
@@ -40,24 +52,5 @@ class DashboardController extends Controller
         };
 
         return to_route($route);
-    }
-
-    private function workspace(?Tenant $tenant): Response
-    {
-        $members = $tenant
-            ? $tenant->users()
-                ->get(['users.id', 'users.name', 'users.email'])
-                ->map(fn (User $user): array => [
-                    'id' => $user->id,
-                    'name' => $user->name,
-                    'email' => $user->email,
-                    'role' => $user->pivot->role,
-                ])
-                ->values()
-            : [];
-
-        return Inertia::render('dashboard', [
-            'members' => $members,
-        ]);
     }
 }
