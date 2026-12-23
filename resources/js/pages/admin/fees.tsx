@@ -1,5 +1,12 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { Download, FilePlus2, Plus, Printer, Settings2 } from 'lucide-react';
+import {
+    Download,
+    FilePlus2,
+    ListX,
+    Plus,
+    Printer,
+    Settings2,
+} from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { AdminPageContent } from '@/components/admin/admin-page-content';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
@@ -46,6 +53,7 @@ import {
     show,
     store,
 } from '@/routes/admin/fees';
+import { index as defaulters } from '@/routes/admin/fees/defaulters';
 import { store as collect } from '@/routes/admin/fees/payments';
 
 export type BillRow = {
@@ -160,6 +168,12 @@ export default function Fees({
                         >
                             <Printer className="size-4" />
                             {t('finance.challans.print')}
+                        </Button>
+                        <Button variant="outline" asChild>
+                            <Link href={defaulters.url()}>
+                                <ListX className="size-4" />
+                                {t('finance.owed.title')}
+                            </Link>
                         </Button>
                         <Button variant="outline" asChild>
                             <Link href={setup.url()}>

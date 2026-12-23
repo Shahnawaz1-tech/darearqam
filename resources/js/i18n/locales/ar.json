@@ -1922,5 +1922,16 @@
     "finance.setup.settings": "إعدادات القسيمة",
     "finance.setup.dueDay": "يوم الاستحقاق من الشهر",
     "finance.setup.dueDayHint": "تستحق القسائم الجديدة في هذا اليوم، من 1 إلى 28.",
-    "finance.setup.note": "ملاحظة تُطبع على كل قسيمة"
+    "finance.setup.note": "ملاحظة تُطبع على كل قسيمة",
+    "finance.owed.title": "الرسوم المتأخرة",
+    "finance.owed.description": "من لم يدفع بعد، وكم ومنذ متى.",
+    "finance.owed.students": "الطلاب",
+    "finance.owed.show": "عرض",
+    "finance.owed.onlyLate": "المتأخرون فقط",
+    "finance.owed.everyone": "كل من عليه مبلغ",
+    "finance.owed.none": "لا أحد مدين حسب هذا الاختيار.",
+    "finance.owed.left": "غادر المدرسة",
+    "finance.owed.contact": "ولي الأمر",
+    "finance.owed.bills": "فواتير غير مدفوعة",
+    "finance.owed.since": "منذ {date}"
 }

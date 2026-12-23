@@ -1760,5 +1760,16 @@
     "finance.setup.settings": "چالان کی ترتیبات",
     "finance.setup.dueDay": "مہینے کی آخری تاریخ (دن)",
     "finance.setup.dueDayHint": "نئے چالان اس دن تک واجب الادا ہوں گے، 1 سے 28 تک۔",
-    "finance.setup.note": "ہر چالان پر چھپنے والا نوٹ"
+    "finance.setup.note": "ہر چالان پر چھپنے والا نوٹ",
+    "finance.owed.title": "بقایا فیس",
+    "finance.owed.description": "کس نے ابھی ادا کرنا ہے، کتنا اور کب سے۔",
+    "finance.owed.students": "طلبہ",
+    "finance.owed.show": "دکھائیں",
+    "finance.owed.onlyLate": "صرف تاخیر والے",
+    "finance.owed.everyone": "تمام بقایا والے",
+    "finance.owed.none": "اس انتخاب میں کسی کا بقایا نہیں۔",
+    "finance.owed.left": "مدرسہ چھوڑ چکا",
+    "finance.owed.contact": "سرپرست",
+    "finance.owed.bills": "غیر ادا شدہ بل",
+    "finance.owed.since": "{date} سے"
 }

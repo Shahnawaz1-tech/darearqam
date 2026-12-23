@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\ClassController;
 use App\Http\Controllers\Admin\ClearApplicationCachesController;
 use App\Http\Controllers\Admin\ContactInquiryController;
 use App\Http\Controllers\Admin\DashboardStatsController;
+use App\Http\Controllers\Admin\DefaulterController;
 use App\Http\Controllers\Admin\DemoDataController;
 use App\Http\Controllers\Admin\DismissSetupController;
 use App\Http\Controllers\Admin\DocumentController;
@@ -413,6 +414,9 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::post('admin/fees', [FeeController::class, 'store'])->name('admin.fees.store');
         Route::get('admin/fees/export', [FeeController::class, 'exportReport'])->name('admin.fees.export');
         Route::get('admin/fees/setup', [FeeSetupController::class, 'index'])->name('admin.fees.setup');
+        Route::get('admin/fees/defaulters', [DefaulterController::class, 'index'])->name('admin.fees.defaulters.index');
+        Route::get('admin/fees/defaulters/export', [DefaulterController::class, 'export'])->name('admin.fees.defaulters.export');
+        Route::get('admin/fees/defaulters/print', [DefaulterController::class, 'print'])->name('admin.fees.defaulters.print');
         Route::post('admin/fees/structures', [FeeSetupController::class, 'store'])->name('admin.fees.structures.store');
         Route::put('admin/fees/structures/{structure}', [FeeSetupController::class, 'update'])->name('admin.fees.structures.update');
         Route::delete('admin/fees/structures/{structure}', [FeeSetupController::class, 'destroy'])->name('admin.fees.structures.destroy');

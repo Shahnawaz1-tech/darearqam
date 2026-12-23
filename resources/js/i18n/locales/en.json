@@ -1760,5 +1760,16 @@
     "finance.setup.settings": "Challan settings",
     "finance.setup.dueDay": "Due day of the month",
     "finance.setup.dueDayHint": "New challans are due on this day, from 1 to 28.",
-    "finance.setup.note": "Note printed on every challan"
+    "finance.setup.note": "Note printed on every challan",
+    "finance.owed.title": "Fees owed",
+    "finance.owed.description": "Who still has to pay, how much and since when.",
+    "finance.owed.students": "Students",
+    "finance.owed.show": "Show",
+    "finance.owed.onlyLate": "Late only",
+    "finance.owed.everyone": "Everyone who owes",
+    "finance.owed.none": "Nobody owes for this choice.",
+    "finance.owed.left": "Left the madrasa",
+    "finance.owed.contact": "Guardian",
+    "finance.owed.bills": "Unpaid bills",
+    "finance.owed.since": "Since {date}"
 }

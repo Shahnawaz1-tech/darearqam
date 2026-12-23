@@ -324,5 +324,15 @@
     "Challans made: :made. Already had one: :already. Nothing to charge: :without.": "القسائم المنشأة: :made. الموجودة سابقًا: :already. بلا رسوم: :without.",
     "There are no challans for this month and class.": "لا قسائم لهذا الشهر والصف.",
     "Not all challans are here: :count more. Choose a class to print the rest.": "ليست كل القسائم هنا: بقي :count. اختر صفًا لطباعة الباقي.",
-    "This amount comes from the fee setup. Cancel the bill and make it again, or take money off.": "هذا المبلغ من إعداد الرسوم. ألغِ الفاتورة وأنشئها من جديد، أو اخصم مبلغًا."
+    "This amount comes from the fee setup. Cancel the bill and make it again, or take money off.": "هذا المبلغ من إعداد الرسوم. ألغِ الفاتورة وأنشئها من جديد، أو اخصم مبلغًا.",
+    "Guardian": "ولي الأمر",
+    "Phone": "الهاتف",
+    "Unpaid bills": "فواتير غير مدفوعة",
+    "Oldest due date": "أقدم تاريخ استحقاق",
+    "Late amount": "المبلغ المتأخر",
+    "Fees still to be paid": "الرسوم غير المدفوعة",
+    "Every student with money left to pay.": "كل الطلاب الذين عليهم مبلغ.",
+    "Students with a late bill.": "الطلاب الذين لديهم فاتورة متأخرة.",
+    "Nothing to show.": "لا يوجد ما يُعرض.",
+    "Not all rows are here: :count more. Narrow the list to print the rest.": "ليست كل الصفوف هنا: بقي :count. ضيّق القائمة لطباعة الباقي."
 }
