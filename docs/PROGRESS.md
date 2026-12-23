@@ -2,7 +2,7 @@
 
 Start here in a new session. Last updated: 23 December 2026, branch `shan_darearqam`, after Phase 4 (committed locally, not pushed).
 
-**Status: Phases 0 to 4 are done. Phase 5 (Darul Iqama, library) was started on 23 December 2026 and is being built.**
+**Status: Phases 0 to 5 are done. Phase 6 starts with a written proposal, when the owner asks.**
 
 **Before using this code on any existing database, back it up and run `php artisan migrate`.** The code reads columns that these migrations add, so pages fail until they have run:
 
@@ -144,8 +144,14 @@ Order follows your sidebar.
 | Zakat, sadaqat, atiyat | Yes | Admin\Donation | Role + approval rule | Yes | Yes | Yes | Works (zakat and wajib sadaqat cannot be spent yet) |
 | Cash book, month report | Yes | Admin\CashBook | Role | Yes | Yes | Yes | Works (not a full ledger) |
 | **8. Asatiza & Staff** | Yes | Staff | Staff | Yes | Yes | Yes | Works |
-| **9. Darul Iqama** | No | None | None | None | None | No | Missing |
-| **10. Kutub Khana** | No | None | None | None | None (website downloads are not a library) | No | Missing |
+| **9. Darul Iqama** | | | | | | | |
+| Hostels, rooms, who lives where | Yes | Hostel | Role + warden check | Yes | Yes | Yes | Works |
+| Night roll call | Yes | HostelRollCall | Role + warden check | Yes | Yes | Yes | Works |
+| Hostel fee on the challan | Yes | Admin\FeeSetup, Challan | Role | Yes | Yes | Yes | Works |
+| **10. Kutub Khana** | | | | | | | |
+| Books and copies | Yes | Library | Role + librarian check | Yes | Yes | Yes | Works |
+| Lending, returns, late list | Yes | LibraryLoan | Role + librarian check | Yes | Yes | Yes | Works (no fines) |
+| Own room and own books | Yes | MyHostel, MyLibrary | Own records only | Yes | Yes | Yes | Works |
 | **11. Rabta** | | | | | | | |
 | Notices | Yes | Notice | Notice | Yes | Yes | Yes | Works |
 | Messages, class discussions | Yes | ParentMessage, Discussion, Student\Discussion, ParentPortal | Role + class access, child link | Yes | Yes | Yes | Works (inside the app only) |
@@ -396,7 +402,7 @@ Choices made while building, for the owner to confirm (section 6):
 - The student's old "monthly fee" value still affects no bill. Fee structure and concessions decide every bill.
 - The older "Fee vouchers" and "Fee receipts" pages are still in the menu beside the new ones.
 
-### Phase 5: Darul Iqama, library (started 23 December 2026)
+### Phase 5: Darul Iqama, library (done, 23 December 2026)
 
 Nothing existed for either before: the website's "library" only lists publications.
 
@@ -409,6 +415,13 @@ Nothing existed for either before: the website's "library" only lists publicatio
 Who works here: owner and admins (a branch admin in their branch), a staff member named as warden of a hostel, and staff named as librarians.
 
 Not included: going-out passes, a visitors register, messages to parents, catalogue search for students.
+
+Choices made while building, for the owner to confirm:
+
+- Only the owner and admins put a student into a hostel or take them out, because it changes the monthly bill. A warden takes the roll and moves students between rooms of their own hostel.
+- A student who moves in after the month's challans were made is not charged hostel fees for that month.
+- A concession on monthly fees also reduces monthly hostel fees.
+- A stay ended on the day it began is treated as a wrong entry and is not charged.
 
 ### Phase 6: WhatsApp alerts, JazzCash and Easypaisa, Wifaq export and import, mobile app
 
@@ -499,3 +512,4 @@ These are questions only. Nothing here is decided.
 | 23 December 2026 | Phase 4 approved: build every part, report once at the end. Decisions P, Q and I made |
 | 23 December 2026 | Phase 4 done: fee faults fixed, fee setup and concessions, monthly challans, fees still owed, expenses, salaries, donations, cash book. Tests: 698, 696 passed, 2 skipped |
 | 23 December 2026 | Local database backed up, the backup test-restored, then the six Phase 4 migrations applied |
+| 23 December 2026 | Phase 5 approved and done: hostels, night roll call, hostel fees, library, own room and books. Tests: 713, 711 passed, 2 skipped |
