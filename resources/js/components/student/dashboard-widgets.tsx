@@ -908,7 +908,7 @@ export function Discussion({
                                 {item.author || item.title}
                             </p>
                             <p className="text-[10px] text-muted-foreground">
-                                {item.title}
+                                <bdi>{item.title}</bdi>
                             </p>
                         </div>
                         <span className="rounded-full bg-muted px-2 py-0.5 text-[10px]">
@@ -922,7 +922,7 @@ export function Discussion({
                             key={message.id}
                             className="ms-10 mt-2 text-xs leading-6 text-foreground/80"
                         >
-                            {message.body}
+                            <bdi>{message.body}</bdi>
                         </p>
                     ))}
                     <form
