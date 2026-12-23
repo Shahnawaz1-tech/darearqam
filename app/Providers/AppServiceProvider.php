@@ -65,7 +65,8 @@ class AppServiceProvider extends ServiceProvider
 
             return $tenant !== null && $user->tenants()
                 ->whereKey($tenant->getKey())
-                ->wherePivotIn('role', [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN, Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])
+                // A registration has no branch yet, so branch admins do not review it.
+                ->wherePivotIn('role', [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])
                 ->exists();
         });
         RateLimiter::for('result-roll', function (Request $request): array {

@@ -167,7 +167,7 @@ class GlobalSearchController extends Controller
                 ->when(
                     ! $user->isMadrasaAdmin(),
                     fn ($query) => $query->where(
-                        'users.branch_id',
+                        'tenant_user.branch_id',
                         app(StudentAccess::class)->authorizedBranchId($user) ?? 0,
                     ),
                 )
@@ -192,10 +192,12 @@ class GlobalSearchController extends Controller
 
         // 3. Classes Search
         if ($category === 'all' || $category === 'classes') {
+            $branchId = app(StudentAccess::class)->branchLimit($request->user());
             $results['classes'] = MadrasaClass::query()
-                ->where('name', 'like', "%{$q}%")
-                ->orWhere('session', 'like', "%{$q}%")
-                ->orWhere('type', 'like', "%{$q}%")
+                ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
+                ->where(fn ($match) => $match->where('name', 'like', "%{$q}%")
+                    ->orWhere('session', 'like', "%{$q}%")
+                    ->orWhere('type', 'like', "%{$q}%"))
                 ->limit(5)
                 ->get()
                 ->map(fn ($c) => [

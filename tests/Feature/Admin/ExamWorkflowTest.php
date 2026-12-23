@@ -220,7 +220,7 @@ test('another madrasa cannot open, mark, publish or print an exam', function () 
     expect(Result::where('exam_id', $data['exam']->id)->where('student_id', $data['ali']->id)->where('subject_id', $data['fiqh']->id)->value('marks_obtained'))->toBe(90);
 });
 
-test('a branch admin marks only their students and cannot publish a shared class', function () {
+test('a branch admin cannot open a class with no branch and marks only their own students', function () {
     $data = examSetup();
     $madrasa = Madrasa::create(['name' => 'Exam Parent', 'slug' => 'exam-parent']);
     $own = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $data['tenant']->id, 'name' => 'North']);
@@ -228,16 +228,22 @@ test('a branch admin marks only their students and cannot publish a shared class
     $data['ali']->forceFill(['branch_id' => $own->id])->save();
     $data['bilal']->forceFill(['branch_id' => $far->id])->save();
     $admin = examUser($data['tenant'], Tenant::ROLE_BRANCH_ADMIN);
-    $admin->forceFill(['branch_id' => $own->id])->save();
+    giveBranch($admin, $own);
     $data['branchAdmin'] = $admin->fresh();
+    $marks = fn (string $student) => ['entries' => [mark($data[$student], $data['fiqh'], 55)]];
+
+    // The class belongs to no branch, so it is for the owner and admins only.
+    as_($this, $data, 'branchAdmin')->get(route('admin.exams.show', $data['exam']))->assertForbidden();
+    as_($this, $data, 'branchAdmin')->post(route('admin.exams.marks.store', $data['exam']), $marks('ali'))->assertForbidden();
+    as_($this, $data, 'branchAdmin')->post(route('admin.exams.publish', $data['exam']))->assertForbidden();
+
+    inMadrasa($data['tenant']);
+    $data['class']->forceFill(['branch_id' => $own->id])->save();
 
     as_($this, $data, 'branchAdmin')->get(route('admin.exams.show', $data['exam']))->assertOk()
-        ->assertInertia(fn ($page) => $page->has('students', 1)->where('students.0.name', 'Ali')->where('readiness', null)->where('can.edit', false));
-    as_($this, $data, 'branchAdmin')->post(route('admin.exams.marks.store', $data['exam']), ['entries' => [mark($data['ali'], $data['fiqh'], 55)]])
-        ->assertSessionHasNoErrors();
-    as_($this, $data, 'branchAdmin')->post(route('admin.exams.marks.store', $data['exam']), ['entries' => [mark($data['bilal'], $data['fiqh'], 55)]])
-        ->assertForbidden();
-    as_($this, $data, 'branchAdmin')->post(route('admin.exams.publish', $data['exam']))->assertForbidden();
+        ->assertInertia(fn ($page) => $page->has('students', 1)->where('students.0.name', 'Ali'));
+    as_($this, $data, 'branchAdmin')->post(route('admin.exams.marks.store', $data['exam']), $marks('ali'))->assertSessionHasNoErrors();
+    as_($this, $data, 'branchAdmin')->post(route('admin.exams.marks.store', $data['exam']), $marks('bilal'))->assertForbidden();
     as_($this, $data, 'branchAdmin')->patch(route('admin.exams.rules.update'), [])->assertForbidden();
 });
 

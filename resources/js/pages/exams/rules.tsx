@@ -82,6 +82,8 @@ export default function ExamRules({ rules }: { rules: Rules }) {
                                 className="grid grid-cols-[1fr_7rem_auto] gap-2"
                             >
                                 <input
+                                    // Keeps "A+" from reading "+A" on an Urdu page.
+                                    dir="auto"
                                     className={inputClass}
                                     aria-label={t('exams.gradeName')}
                                     required

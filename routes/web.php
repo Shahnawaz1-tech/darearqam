@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\AcademicSessionController;
 use App\Http\Controllers\Admin\AdmissionSettingsController;
 use App\Http\Controllers\Admin\AttendanceAlertSettingsController;
 use App\Http\Controllers\Admin\AttendanceController;
+use App\Http\Controllers\Admin\BranchController;
 use App\Http\Controllers\Admin\BrandingController;
 use App\Http\Controllers\Admin\ClassController;
 use App\Http\Controllers\Admin\ClearApplicationCachesController;
@@ -32,12 +33,17 @@ use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\AttendanceQrController;
 use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\RegistrationSuccessController;
+use App\Http\Controllers\ClassDiaryController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DiscussionController;
 use App\Http\Controllers\DocumentVerificationController;
+use App\Http\Controllers\HomeworkController;
 use App\Http\Controllers\InvitationController;
+use App\Http\Controllers\LeaveRequestController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\OfflineAccessController;
+use App\Http\Controllers\ParentMessageController;
 use App\Http\Controllers\ParentPortalController;
 use App\Http\Controllers\Platform\DemoRequestController as PlatformDemoRequestController;
 use App\Http\Controllers\Platform\SiteSettingsController;
@@ -46,9 +52,11 @@ use App\Http\Controllers\Public\DemoRequestController as PublicDemoRequestContro
 use App\Http\Controllers\Public\HomeController;
 use App\Http\Controllers\Public\LegalController;
 use App\Http\Controllers\Public\MadrasaSiteController;
+use App\Http\Controllers\RemarkController;
 use App\Http\Controllers\ResultController;
 use App\Http\Controllers\Settings\ProfileController as SettingsProfileController;
 use App\Http\Controllers\Student\DashboardController as StudentDashboardController;
+use App\Http\Controllers\Student\DiscussionController as StudentDiscussionController;
 use App\Http\Controllers\Student\PrivateStudentFileController;
 use App\Http\Controllers\Student\StudentActionController;
 use App\Http\Controllers\Student\StudentDocumentController;
@@ -58,6 +66,7 @@ use App\Http\Controllers\Teacher\DashboardController as TeacherDashboardControll
 use App\Http\Controllers\Teacher\HifzController as TeacherHifzController;
 use App\Http\Controllers\Teacher\SubjectController as TeacherSubjectController;
 use App\Http\Controllers\TenantController;
+use App\Http\Controllers\TimetableController;
 use App\Http\Controllers\WelcomeController;
 use App\Http\Middleware\EnsureActiveAccount;
 use App\Http\Middleware\EnsurePlatformAdmin;
@@ -271,6 +280,24 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::delete('admin/attendance/staff/{staffAttendance}', [StaffAttendanceController::class, 'destroy'])
             ->name('admin.attendance.staff.destroy');
 
+        // Branches and who works in them: owners and admins only.
+        Route::middleware(RequireTenantRole::class.':owner,admin')->prefix('admin/branches')->name('admin.branches.')->group(function (): void {
+            Route::get('/', [BranchController::class, 'index'])->name('index');
+            Route::post('/', [BranchController::class, 'store'])->name('store');
+            Route::patch('classes/{class}', [BranchController::class, 'moveClass'])->name('classes.update');
+            Route::patch('people/{user}', [BranchController::class, 'assignPerson'])->name('people.update');
+            Route::patch('{branch}', [BranchController::class, 'update'])->name('update');
+            Route::delete('{branch}', [BranchController::class, 'destroy'])->name('destroy');
+        });
+
+        // Weekly timetable
+        Route::prefix('admin/timetable')->name('admin.timetable.')->group(function (): void {
+            Route::get('/', [TimetableController::class, 'index'])->name('index');
+            Route::post('/', [TimetableController::class, 'store'])->name('store');
+            Route::patch('{slot}', [TimetableController::class, 'update'])->name('update');
+            Route::delete('{slot}', [TimetableController::class, 'destroy'])->name('destroy');
+        });
+
         // Public website content: owners and admins only, not branch admins.
         Route::middleware(RequireTenantRole::class.':owner,admin')->prefix('admin/homepage')->name('admin.homepage.')->group(function (): void {
             Route::get('/', [HomepageController::class, 'index'])->name('index');
@@ -328,6 +355,46 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::get('admin/fees/export', [FeeController::class, 'exportReport'])->name('admin.fees.export');
     });
 
+    // The day to day work of a class. Admins and teachers share the pages; each
+    // person reaches only the classes they may work in (App\Support\ClassAccess).
+    foreach (['admin' => 'owner,admin,branch_admin', 'teacher' => 'staff,member'] as $area => $roles) {
+        Route::middleware(RequireTenantRole::class.':'.$roles)->prefix($area)->name($area.'.')->group(function (): void {
+            Route::get('homework', [HomeworkController::class, 'index'])->name('homework.index');
+            Route::post('homework', [HomeworkController::class, 'store'])->name('homework.store');
+            Route::get('homework/{homework}', [HomeworkController::class, 'show'])->name('homework.show');
+            Route::patch('homework/{homework}', [HomeworkController::class, 'update'])->name('homework.update');
+            Route::delete('homework/{homework}', [HomeworkController::class, 'destroy'])->name('homework.destroy');
+            Route::put('homework/{homework}/students', [HomeworkController::class, 'check'])->name('homework.check');
+            Route::get('homework/{homework}/attachment', [PrivateStudentFileController::class, 'staffHomeworkAttachment'])->name('homework.attachment');
+            Route::get('homework-submissions/{submission}/download', [PrivateStudentFileController::class, 'teacherSubmission'])->name('homework-submissions.download');
+
+            Route::get('leave-requests', [LeaveRequestController::class, 'index'])->name('leave.index');
+            Route::patch('leave-requests/{leave}', [LeaveRequestController::class, 'update'])->name('leave.update');
+
+            Route::get('messages', [ParentMessageController::class, 'index'])->name('messages.index');
+            Route::post('messages', [ParentMessageController::class, 'store'])->name('messages.store');
+            Route::get('messages/{message}', [ParentMessageController::class, 'show'])->name('messages.show');
+            Route::post('messages/{message}/reply', [ParentMessageController::class, 'reply'])->whereNumber('message')->name('messages.reply');
+
+            Route::get('remarks', [RemarkController::class, 'index'])->name('remarks.index');
+            Route::post('remarks', [RemarkController::class, 'store'])->name('remarks.store');
+            Route::patch('remarks/{remark}', [RemarkController::class, 'update'])->name('remarks.update');
+            Route::delete('remarks/{remark}', [RemarkController::class, 'destroy'])->name('remarks.destroy');
+
+            Route::get('class-diary', [ClassDiaryController::class, 'index'])->name('class-diary.index');
+            Route::post('class-diary', [ClassDiaryController::class, 'store'])->name('class-diary.store');
+            Route::patch('class-diary/{entry}', [ClassDiaryController::class, 'update'])->name('class-diary.update');
+            Route::delete('class-diary/{entry}', [ClassDiaryController::class, 'destroy'])->name('class-diary.destroy');
+
+            Route::get('discussions', [DiscussionController::class, 'index'])->name('discussions.index');
+            Route::post('discussions', [DiscussionController::class, 'store'])->name('discussions.store');
+            Route::get('discussions/{thread}', [DiscussionController::class, 'show'])->name('discussions.show');
+            Route::post('discussions/{thread}/reply', [DiscussionController::class, 'reply'])->name('discussions.reply');
+            Route::delete('discussions/{thread}', [DiscussionController::class, 'destroy'])->name('discussions.destroy');
+            Route::delete('discussions/{thread}/messages/{message}', [DiscussionController::class, 'destroyMessage'])->name('discussions.messages.destroy');
+        });
+    }
+
     Route::get('staff/dashboard', TeacherDashboardController::class)
         ->middleware(RequireTenantRole::class.':staff,member')
         ->name('staff.dashboard');
@@ -337,24 +404,17 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::post('teacher/exams/{exam}/marks', [ExamController::class, 'saveMarks'])->name('teacher.exams.marks.store');
         Route::get('teacher/exams/{exam}/export', [ExamController::class, 'export'])->name('teacher.exams.export');
         Route::get('teacher/exams/{exam}/date-sheet/print', [ExamController::class, 'printDateSheet'])->name('teacher.exams.date-sheet.print');
+        Route::get('teacher/timetable', [TimetableController::class, 'mine'])->name('teacher.timetable.index');
         Route::get('teacher/hifz', [TeacherHifzController::class, 'index'])->name('teacher.hifz.index');
         Route::get('teacher/subjects', [TeacherSubjectController::class, 'index'])->name('teacher.subjects.index');
         Route::get('teacher/syllabus', [SyllabusCoverageController::class, 'teacher'])->middleware(RequireTenantRole::class.':staff')->name('teacher.syllabus.index');
         Route::post('teacher/syllabus/targets/{target}/coverage', [SyllabusCoverageController::class, 'storeOwn'])->middleware(RequireTenantRole::class.':staff')->name('teacher.syllabus.coverage.store');
         Route::get('teacher/subjects/{subject}/students', [TeacherSubjectController::class, 'students'])->name('teacher.subjects.students');
         Route::patch('teacher/subjects/{subject}', [TeacherSubjectController::class, 'update'])->name('teacher.subjects.update');
-        Route::get('teacher/homework-submissions/{submission}/download', [PrivateStudentFileController::class, 'teacherSubmission'])
-            ->name('teacher.homework-submissions.download');
         Route::post('teacher/attendance', [TeacherActionController::class, 'attendance'])->name('teacher.attendance.store');
-        Route::patch('teacher/submissions/{submission}/grade', [TeacherActionController::class, 'grade'])->name('teacher.submissions.grade');
         Route::post('teacher/marks', [TeacherActionController::class, 'marks'])->name('teacher.marks.store');
         Route::post('teacher/hifz', [TeacherActionController::class, 'hifz'])->name('teacher.hifz.store');
-        Route::post('teacher/remarks', [TeacherActionController::class, 'remark'])->name('teacher.remarks.store');
-        Route::patch('teacher/leave-requests/{leave}', [TeacherActionController::class, 'leave'])->name('teacher.leave.update');
-        Route::post('teacher/messages/{message}/reply', [TeacherActionController::class, 'reply'])->name('teacher.messages.reply');
-        Route::post('teacher/class-diary', [TeacherActionController::class, 'classDiary'])->name('teacher.class-diary.store');
         Route::get('teacher/export/attendance', [TeacherActionController::class, 'exportAttendance'])->name('teacher.export.attendance');
-        Route::get('teacher/export/marks', [TeacherActionController::class, 'exportMarks'])->name('teacher.export.marks');
     });
     Route::middleware(RequireTenantRole::class.':computer_operator')->group(function (): void {
         Route::get('operator/syllabus', [SyllabusCoverageController::class, 'operator'])->name('operator.syllabus.index');
@@ -408,8 +468,23 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
     Route::post('student/leave-requests', [StudentActionController::class, 'createLeave'])
         ->middleware(RequireTenantRole::class.':student')
         ->name('student.leave.store');
-    Route::post('student/threads/{thread}/reply', [StudentActionController::class, 'reply'])
+    Route::get('student/leave-requests', [StudentDashboardController::class, 'leave'])
         ->middleware(RequireTenantRole::class.':student')
+        ->name('student.leave');
+    Route::delete('student/leave-requests/{leave}', [StudentActionController::class, 'withdrawLeave'])
+        ->middleware(RequireTenantRole::class.':student')
+        ->name('student.leave.destroy');
+    Route::get('student/class-diary', [StudentDashboardController::class, 'diary'])
+        ->middleware(RequireTenantRole::class.':student')
+        ->name('student.diary');
+    Route::get('student/discussions', [StudentDiscussionController::class, 'index'])
+        ->middleware(RequireTenantRole::class.':student')
+        ->name('student.discussions.index');
+    Route::get('student/discussions/{thread}', [StudentDiscussionController::class, 'show'])
+        ->middleware(RequireTenantRole::class.':student')
+        ->name('student.discussions.show');
+    Route::post('student/threads/{thread}/reply', [StudentActionController::class, 'reply'])
+        ->middleware([RequireTenantRole::class.':student', 'throttle:20,1'])
         ->name('student.thread.reply');
     Route::get('student/id-card', [StudentDocumentController::class, 'idCard'])
         ->middleware(RequireTenantRole::class.':student')
@@ -423,6 +498,20 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
     Route::get('parent/children/{student}', [ParentPortalController::class, 'show'])
         ->middleware(RequireTenantRole::class.':parent')
         ->name('parent.children.show');
+    Route::post('parent/children/{student}/leave-requests', [ParentPortalController::class, 'askLeave'])
+        ->middleware(RequireTenantRole::class.':parent')
+        ->name('parent.children.leave.store');
+    Route::delete('parent/children/{student}/leave-requests/{leave}', [ParentPortalController::class, 'withdrawLeave'])
+        ->middleware(RequireTenantRole::class.':parent')
+        ->name('parent.children.leave.destroy');
+    Route::prefix('parent/children/{student}/messages')->name('parent.children.messages.')
+        ->middleware(RequireTenantRole::class.':parent')
+        ->group(function (): void {
+            Route::get('/', [ParentPortalController::class, 'messages'])->name('index');
+            Route::post('/', [ParentPortalController::class, 'sendMessage'])->middleware('throttle:20,1')->name('store');
+            Route::get('{message}', [ParentPortalController::class, 'message'])->name('show');
+            Route::post('{message}/reply', [ParentPortalController::class, 'replyMessage'])->middleware('throttle:20,1')->name('reply');
+        });
 
     Route::get('parent/children/{student}/results/{exam}/print', [ParentPortalController::class, 'resultCard'])
         ->middleware(RequireTenantRole::class.':parent')

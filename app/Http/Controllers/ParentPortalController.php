@@ -2,11 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Student\LeaveRequestForm;
 use App\Models\Attendance;
+use App\Models\ClassDiary;
 use App\Models\Exam;
 use App\Models\Fee;
 use App\Models\HifzLog;
+use App\Models\LeaveRequest;
 use App\Models\Notice;
+use App\Models\ParentMessage;
 use App\Models\Result;
 use App\Models\Student;
 use App\Models\StudentExamSummary;
@@ -15,8 +19,11 @@ use App\Models\StudentGuardian;
 use App\Models\StudentRemark;
 use App\Models\Tenant;
 use App\Services\ExamResultService;
+use App\Services\LeaveRequestService;
+use App\Services\ParentMessageService;
 use App\Services\ResultCardPrinter;
 use App\Tenancy\TenantContext;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\Gate;
@@ -25,7 +32,7 @@ use Inertia\Response;
 
 class ParentPortalController extends Controller
 {
-    public function index(Request $request, TenantContext $context): Response
+    public function index(Request $request, TenantContext $context, ParentMessageService $messages): Response
     {
         $tenant = $context->current();
         abort_unless($tenant instanceof Tenant, 403);
@@ -37,11 +44,14 @@ class ParentPortalController extends Controller
             ->get();
 
         return Inertia::render('parent/dashboard', [
-            'children' => $students->map(fn (Student $student): array => $this->childSummary($student))->values(),
+            'children' => $students->map(fn (Student $student): array => [
+                ...$this->childSummary($student),
+                'unreadMessages' => $messages->unreadForParent($student, $request->user()),
+            ])->values(),
         ]);
     }
 
-    public function show(Request $request, Student $student, TenantContext $context, ExamResultService $examResults): Response
+    public function show(Request $request, Student $student, TenantContext $context, ExamResultService $examResults, ParentMessageService $messages): Response
     {
         $tenant = $context->current();
         $this->authorizeChild($request, $student, $tenant);
@@ -50,7 +60,7 @@ class ParentPortalController extends Controller
         $summary = $this->childSummary($student);
 
         return Inertia::render('parent/child', [
-            'child' => $summary,
+            'child' => [...$summary, 'unreadMessages' => $messages->unreadForParent($student, $request->user())],
             'profile' => [
                 'fatherName' => $student->father_name,
                 'motherName' => $student->mother_name,
@@ -89,10 +99,97 @@ class ParentPortalController extends Controller
                 ])->values(),
             'fees' => Fee::query()->where('student_id', $student->id)->orderByDesc('due_date')->limit(20)->get(['title', 'amount', 'paid_amount', 'status', 'due_date']),
             'invoices' => StudentFeeInvoice::query()->where('student_id', $student->id)->with('payments:id,invoice_id,receipt_number,amount,paid_at')->orderByDesc('created_at')->limit(20)->get(['id', 'invoice_number', 'title', 'total', 'due_date', 'status']),
-            'remarks' => StudentRemark::query()->where('student_id', $student->id)->orderByDesc('date')->limit(20)->get(['category', 'body', 'date']),
+            'leave' => LeaveRequest::query()->where('student_id', $student->id)->orderByDesc('id')->limit(20)->get()
+                ->map(fn (LeaveRequest $leave): array => $leave->forFamily())->values(),
+            'remarks' => StudentRemark::query()->with('teacher:id,name')->where('student_id', $student->id)->orderByDesc('date')->orderByDesc('id')->limit(20)->get()
+                ->map(fn (StudentRemark $remark): array => [
+                    'id' => $remark->id, 'category' => $remark->category, 'body' => $remark->body,
+                    'date' => $remark->date->toDateString(), 'teacher' => $remark->teacher?->name,
+                ])->values(),
+            'diary' => ClassDiary::forFamily($student->class_id),
             'hifz' => HifzLog::query()->where('student_id', $student->id)->where('status', 'completed')->whereDate('date', '>=', now()->subDays(6)->toDateString())->orderByDesc('date')->get(['date', 'type', 'surah', 'sabaq_para', 'sabaq_revision', 'remarks', 'grade', 'total_lines', 'mistakes', 'prompts']),
-            'notices' => Notice::query()->published()->orderByDesc('published_at')->limit(20)->get(['id', 'title', 'body', 'type', 'published_at']),
+            'notices' => Notice::query()->published()
+                // A notice for one class is not for the parents of another.
+                ->where(fn ($query) => $query->whereIn('audience', ['all', 'students'])
+                    ->orWhere(fn ($class) => $class->where('audience', 'class')->where('class_id', $student->class_id)))
+                ->orderByDesc('published_at')->limit(20)->get(['id', 'title', 'body', 'type', 'published_at']),
         ]);
+    }
+
+    public function askLeave(LeaveRequestForm $request, Student $student, TenantContext $context, LeaveRequestService $leaves): RedirectResponse
+    {
+        $this->authorizeChild($request, $student, $context->current());
+        $leaves->ask($student, $request->user(), $request->validated());
+
+        return back()->with('success', __('Your leave request was sent.'));
+    }
+
+    public function withdrawLeave(Request $request, Student $student, LeaveRequest $leave, TenantContext $context, LeaveRequestService $leaves): RedirectResponse
+    {
+        $this->authorizeChild($request, $student, $context->current());
+        abort_unless($leave->student_id === (int) $student->id, 404);
+        $leaves->withdraw($leave);
+
+        return back()->with('success', __('Leave request taken back.'));
+    }
+
+    public function messages(Request $request, Student $student, TenantContext $context, ParentMessageService $messages): Response
+    {
+        $this->authorizeChild($request, $student, $context->current());
+
+        return Inertia::render('parent/messages', [
+            'child' => ['id' => (int) $student->id, 'name' => $student->name, 'hasClass' => $student->class_id !== null],
+            'conversations' => $messages->forParent($student, $request->user())
+                ->with(['latestReply', 'sender:id,name'])
+                ->withCount(['replies as unread_replies' => fn ($query) => $query->where('direction', ParentMessageService::FROM_MADRASA)->whereNull('read_at')])
+                ->orderByDesc('updated_at')->orderByDesc('id')->paginate(20)
+                ->through(function (ParentMessage $item): array {
+                    $last = $item->latestReply ?? $item;
+
+                    return [
+                        'id' => $item->id,
+                        'subject' => $item->subject,
+                        'last' => str($last->body)->limit(140)->toString(),
+                        'at' => $last->created_at?->toIso8601String(),
+                        'isNew' => (int) $item->getAttribute('unread_replies') > 0
+                            || ($item->direction === ParentMessageService::FROM_MADRASA && $item->read_at === null),
+                    ];
+                }),
+        ]);
+    }
+
+    public function sendMessage(Request $request, Student $student, TenantContext $context, ParentMessageService $messages): RedirectResponse
+    {
+        $this->authorizeChild($request, $student, $context->current());
+        $data = $request->validate([
+            'subject' => ['required', 'string', 'max:180'],
+            'body' => ['required', 'string', 'max:2000'],
+        ]);
+        $message = $messages->start($student, $request->user(), ParentMessageService::FROM_PARENT, $data);
+
+        return redirect()->route('parent.children.messages.show', [$student, $message])->with('success', __('Message sent.'));
+    }
+
+    public function message(Request $request, Student $student, ParentMessage $message, TenantContext $context, ParentMessageService $messages): Response
+    {
+        $this->authorizeChild($request, $student, $context->current());
+        abort_unless($messages->forParent($student, $request->user())->whereKey($message->id)->exists(), 404);
+
+        return Inertia::render('parent/message', [
+            'child' => ['id' => (int) $student->id, 'name' => $student->name],
+            'conversation' => ['id' => $message->id, 'subject' => $message->subject],
+            'messages' => $messages->open($message, $request->user(), ParentMessageService::FROM_PARENT),
+        ]);
+    }
+
+    public function replyMessage(Request $request, Student $student, ParentMessage $message, TenantContext $context, ParentMessageService $messages): RedirectResponse
+    {
+        $this->authorizeChild($request, $student, $context->current());
+        abort_unless($messages->forParent($student, $request->user())->whereKey($message->id)->exists(), 404);
+        $data = $request->validate(['body' => ['required', 'string', 'max:2000']]);
+        $messages->reply($message, $request->user(), ParentMessageService::FROM_PARENT, $data['body']);
+
+        return back()->with('success', __('Message sent.'));
     }
 
     public function resultCard(Request $request, Student $student, Exam $exam, TenantContext $context, ResultCardPrinter $printer): HttpResponse

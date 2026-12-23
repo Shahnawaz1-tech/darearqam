@@ -1,5 +1,10 @@
 <?php
 
+use App\Models\Branch;
+use App\Models\Tenant;
+use App\Models\User;
+use App\Support\BranchMembership;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -44,7 +49,45 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+/** Assign a branch on the membership the user already has in the branch's madrasa. */
+function giveBranch(User $user, Branch $branch): void
 {
-    // ..
+    $madrasa = Tenant::query()->findOrFail($branch->tenant_id);
+
+    expect($madrasa->users()->whereKey($user->getKey())->exists())->toBeTrue('The user must join the madrasa first.');
+
+    app(BranchMembership::class)->assign($madrasa, $user, $branch);
+}
+
+/** Add someone to a madrasa, optionally in one of its branches. */
+function member(Tenant $madrasa, string $role, ?Branch $branch = null): User
+{
+    $user = User::factory()->create();
+    $madrasa->users()->attach($user, ['role' => $role, 'branch_id' => $branch?->id]);
+
+    return $user->fresh();
+}
+
+/**
+ * A row that belongs to a madrasa, written without a signed-in user.
+ *
+ * @template TModel of Model
+ *
+ * @param  class-string<TModel>  $model
+ * @param  array<string, mixed>  $attributes
+ * @return TModel
+ */
+function owned(Tenant $madrasa, string $model, array $attributes): Model
+{
+    $row = new $model;
+    $row->forceFill(['tenant_id' => $madrasa->id, ...$attributes]);
+    $model::withoutEvents(fn () => $row->save());
+
+    return $row;
+}
+
+/** Use the app as this person, inside this madrasa. */
+function openAs(User $user, Tenant $madrasa): TestCase
+{
+    return test()->actingAs($user)->withSession(['current_tenant_id' => $madrasa->id]);
 }

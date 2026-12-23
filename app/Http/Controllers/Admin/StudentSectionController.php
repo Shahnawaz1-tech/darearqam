@@ -8,7 +8,6 @@ use App\Models\Branch;
 use App\Models\MadrasaClass;
 use App\Models\StudentSection;
 use App\Models\Tenant;
-use App\Models\User;
 use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
@@ -28,9 +27,7 @@ class StudentSectionController extends Controller
         Gate::authorize('viewAny', MadrasaClass::class);
         $tenantId = app(TenantContext::class)->current()?->id;
         abort_unless($tenantId !== null, 403);
-        $branchId = $request->user()->isBranchAdmin()
-            ? app(StudentAccess::class)->authorizedBranchId($request->user())
-            : null;
+        $branchId = app(StudentAccess::class)->branchLimit($request->user());
         $filters = $request->validate([
             'class_id' => ['nullable', 'integer', Rule::exists('classes', 'id')->where('tenant_id', $tenantId)],
             'academic_session_id' => ['nullable', 'integer', Rule::exists('academic_sessions', 'id')->where('tenant_id', $tenantId)],
@@ -47,9 +44,9 @@ class StudentSectionController extends Controller
                     'students',
                     'students as active_students_count' => fn ($query) => $query->where('status', 'active'),
                 ])
-                ->when($request->user()->isBranchAdmin(), fn ($query) => $query->where(fn ($scope) => $scope->whereNull('branch_id')->orWhere('branch_id', $branchId)))
+                ->when($branchId !== null, fn ($query) => app(StudentAccess::class)->scopeSections($query, (int) $branchId))
                 ->when(isset($filters['class_id']), fn ($query) => $query->where('class_id', $filters['class_id']))
-                ->when(isset($filters['branch_id']), fn ($query) => $query->where(fn ($scope) => $scope->whereNull('branch_id')->orWhere('branch_id', $filters['branch_id'])))
+                ->when(isset($filters['branch_id']), fn ($query) => app(StudentAccess::class)->scopeSections($query, (int) $filters['branch_id']))
                 ->when(isset($filters['academic_session_id']), fn ($query) => $query->whereHas('class', fn ($classQuery) => $classQuery
                     ->where('academic_session_id', $filters['academic_session_id'])
                     ->orWhereHas('academicSessions', fn ($sessionQuery) => $sessionQuery->whereKey($filters['academic_session_id']))))
@@ -71,6 +68,7 @@ class StudentSectionController extends Controller
                     'active_students_count' => $section->active_students_count,
                 ]),
             'classes' => MadrasaClass::query()
+                ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
                 ->with('academicSession:id,name')
                 ->orderBy('name')
                 ->get(['id', 'name', 'academic_session_id', 'session', 'is_active', 'branch_id'])
@@ -88,7 +86,7 @@ class StudentSectionController extends Controller
                 ->join('users', 'users.id', '=', 'tenant_user.user_id')
                 ->where('tenant_user.tenant_id', $tenantId)
                 ->whereIn('tenant_user.role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])
-                ->when($branchId !== null, fn ($query) => $query->where('users.branch_id', $branchId))
+                ->when($branchId !== null, fn ($query) => $query->where('tenant_user.branch_id', $branchId))
                 ->orderBy('users.name')
                 ->get(['users.id', 'users.name']),
             'academicSessions' => AcademicSession::query()
@@ -197,7 +195,7 @@ class StudentSectionController extends Controller
                 );
             }
             if ($request->filled('teacher_id') && $class->branch_id !== null) {
-                $teacherBranchId = User::query()->whereKey($request->integer('teacher_id'))->value('branch_id');
+                $teacherBranchId = DB::table('tenant_user')->where('tenant_id', $tenantId)->where('user_id', $request->integer('teacher_id'))->value('branch_id');
                 if ($teacherBranchId !== null && (int) $teacherBranchId !== (int) $class->branch_id) {
                     $validator->errors()->add('teacher_id', 'The selected teacher belongs to another branch.');
                 }

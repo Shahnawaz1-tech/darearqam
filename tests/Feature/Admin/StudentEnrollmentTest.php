@@ -144,7 +144,7 @@ test('branch admins cannot promote a student into another branch class or sectio
     $madrasa = Madrasa::factory()->create();
     $branchA = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Enrollment Branch A']);
     $branchB = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Enrollment Branch B']);
-    $branchAdmin->forceFill(['branch_id' => $branchA->id])->save();
+    giveBranch($branchAdmin, $branchA);
     $currentClass = MadrasaClass::create([
         'name' => 'Current Branch Class', 'type' => 'general', 'session' => '2026', 'academic_session_id' => $currentSession->id, 'branch_id' => $branchA->id,
     ]);
@@ -165,16 +165,25 @@ test('branch admins cannot promote a student into another branch class or sectio
             'class_id' => $otherBranchClass->id, 'academic_session_id' => $targetSession->id, 'started_at' => '2027-01-01',
         ])->assertForbidden();
 
-    $sharedClass = MadrasaClass::create([
-        'name' => 'Shared Enrollment Class', 'type' => 'general', 'session' => '2027', 'academic_session_id' => $targetSession->id,
-    ]);
-    $otherBranchSection = StudentSection::create([
-        'tenant_id' => $tenant->id, 'branch_id' => $branchB->id,
-        'class_id' => $sharedClass->id, 'name' => 'Other Branch Section', 'is_active' => true,
+    // A class with no branch is for the owner and admins only.
+    $unassigned = MadrasaClass::create([
+        'name' => 'Unassigned Enrollment Class', 'type' => 'general', 'session' => '2027', 'academic_session_id' => $targetSession->id,
     ]);
     $this->actingAs($branchAdmin)->withSession(['current_tenant_id' => $tenant->id])
         ->post(route('admin.students.promote', $student), [
-            'class_id' => $sharedClass->id, 'section_id' => $otherBranchSection->id,
+            'class_id' => $unassigned->id, 'academic_session_id' => $targetSession->id, 'started_at' => '2027-01-01',
+        ])->assertForbidden();
+
+    $ownClass = MadrasaClass::create([
+        'name' => 'Next Branch Class', 'type' => 'general', 'session' => '2027', 'academic_session_id' => $targetSession->id, 'branch_id' => $branchA->id,
+    ]);
+    $otherBranchSection = StudentSection::create([
+        'tenant_id' => $tenant->id, 'branch_id' => $branchB->id,
+        'class_id' => $ownClass->id, 'name' => 'Other Branch Section', 'is_active' => true,
+    ]);
+    $this->actingAs($branchAdmin)->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('admin.students.promote', $student), [
+            'class_id' => $ownClass->id, 'section_id' => $otherBranchSection->id,
             'academic_session_id' => $targetSession->id, 'started_at' => '2027-01-01',
         ])->assertSessionHasErrors('section_id');
 

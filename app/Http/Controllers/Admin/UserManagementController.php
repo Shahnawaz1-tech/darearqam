@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\BranchMembership;
+use App\Support\StudentAccess;
 use App\Models\Tenant;
 use App\Models\TenantInvitation;
 use App\Models\Student;
@@ -39,6 +41,14 @@ class UserManagementController
                         ->whereDoesntHave('tenants', fn ($members) => $members->where('tenants.id', $tenant->id)));
             }))
             ->with(['tenants' => fn ($members) => $members->where('tenants.id', $tenant->id)]);
+        if ($request->user()->isBranchAdmin()) {
+            // Their branch's people: staff assigned to it, and accounts of its students.
+            $branchId = app(StudentAccess::class)->branchLimit($request->user()) ?? 0;
+            $baseQuery->where(fn ($visible) => $visible
+                ->where(fn ($members) => app(BranchMembership::class)->limit($members, $branchId, 'users.id', (int) $tenant->id))
+                ->orWhereIn('users.id', Student::query()->where('tenant_id', $tenant->id)
+                    ->where('branch_id', $branchId)->whereNotNull('user_id')->select('user_id')));
+        }
         $query = clone $baseQuery;
 
         if ($search = trim((string) $request->query('search', ''))) {
@@ -102,7 +112,7 @@ class UserManagementController
             ],
             'canManageAdmissions' => Gate::allows('create', Student::class),
             'canEditAccounts' => ! $teacher,
-            'invitations' => $teacher ? [] : TenantInvitation::query()->where('tenant_id', $tenant->id)->pending()
+            'invitations' => $teacher || $request->user()->isBranchAdmin() ? [] : TenantInvitation::query()->where('tenant_id', $tenant->id)->pending()
                 ->latest('id')->get()
                 ->map(fn (TenantInvitation $invitation): array => [
                     'id' => $invitation->id,
@@ -242,7 +252,7 @@ class UserManagementController
     {
         $tenant = $this->adminTenant($context);
         abort_unless((int) $invitation->tenant_id === (int) $tenant->id, 404);
-        abort_if($this->isTeacher($request, $tenant), 403);
+        abort_unless($request->user()->isMadrasaAdmin(), 403);
         if ($invitation->role === Tenant::ROLE_ADMIN) {
             abort_unless($request->user()->tenants()->whereKey($tenant->id)->wherePivot('role', Tenant::ROLE_OWNER)->exists(), 403);
         }

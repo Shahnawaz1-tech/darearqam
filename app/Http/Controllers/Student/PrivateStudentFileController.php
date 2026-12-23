@@ -8,7 +8,6 @@ use App\Models\HomeworkSubmission;
 use App\Models\Student;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\Response;
@@ -29,13 +28,24 @@ class PrivateStudentFileController extends Controller
     {
         $student = Student::query()->where('user_id', $request->user()->id)->firstOrFail();
         abort_unless(
-            (int) $homework->tenant_id === (int) $student->tenant_id
-                && $student->class_id !== null
-                && (int) $homework->class_id === (int) $student->class_id,
+            (int) $homework->tenant_id === (int) $student->tenant_id && $homework->isFor($student),
             404,
         );
+
+        return $this->homeworkFile($homework);
+    }
+
+    public function staffHomeworkAttachment(Homework $homework): Response
+    {
+        Gate::authorize('view', $homework);
+
+        return $this->homeworkFile($homework);
+    }
+
+    private function homeworkFile(Homework $homework): Response
+    {
         abort_unless(is_string($homework->attachment_path) && $homework->attachment_path !== '', 404);
-        abort_unless($this->isSafeTenantPath($homework->attachment_path, $student->tenant_id, ['homework/', 'homeworks/']), 404);
+        abort_unless($this->isSafeTenantPath($homework->attachment_path, $homework->tenant_id, ['homework/', 'homeworks/']), 404);
 
         return $this->servePrivateOrLegacyPublic($homework->attachment_path, 'homework-attachment');
     }
@@ -51,10 +61,7 @@ class PrivateStudentFileController extends Controller
         abort_unless((int) $homework->class_id === (int) $student->class_id, 404);
         Gate::authorize('view', $student);
 
-        $assignedClasses = DB::table('teacher_class')->where('tenant_id', $tenantId)->where('user_id', $request->user()->id)->pluck('class_id')
-            ->merge(DB::table('timetable_slots')->where('tenant_id', $tenantId)->where('teacher_id', $request->user()->id)->pluck('class_id'))
-            ->merge(DB::table('courses')->where('tenant_id', $tenantId)->where('teacher_id', $request->user()->id)->pluck('class_id'));
-        abort_unless($assignedClasses->contains((int) $homework->class_id), 403);
+        Gate::authorize('view', $homework);
         abort_unless(is_string($submission->file_path) && $submission->file_path !== '', 404);
         abort_unless(
             $this->isSafeTenantPath($submission->file_path, $tenantId, ["students/{$student->id}/submissions/"])

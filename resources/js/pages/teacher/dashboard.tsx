@@ -1,3 +1,5 @@
+import { RemarkCategory } from '@/components/classwork/remark-list';
+import { useI18n } from '@/lib/i18n';
 import { Head, usePage, usePoll } from '@inertiajs/react';
 import { Bell, BookOpen, CalendarDays, CheckSquare, ClipboardCheck, Search, Users } from 'lucide-react';
 import { index as teacherHifz } from '@/routes/teacher/hifz';
@@ -22,13 +24,13 @@ type Props = {
     leavePending:{id:number;studentName:string;reason:string;fromDate:string;toDate:string}[];
     studentRemarks:{id:number;studentName:string;category:string;body:string;date:string}[];
     atRisk:{id:number;name:string;reason:string}[];
-    resources:{id:number;category:string;title:string}[];
 };
 
 export default function TeacherDashboard(props: Props) {
     const { t, search, setSearch } = useTeacherShell();
+    const { t: i18n } = useI18n();
     const { auth } = usePage<{ auth: { user: { name: string } | null } }>().props;
-    usePoll(30000, { only: ['kpis', 'performance', 'announcements', 'upcoming', 'weeklyTimetable', 'currentWeekday', 'homeworkStatus', 'attendanceWeek', 'topStudents', 'parentMessages', 'notifications', 'hifzPending', 'leavePending', 'studentRemarks', 'atRisk', 'resources'] }, { background: 'pause' });
+    usePoll(30000, { only: ['kpis', 'performance', 'announcements', 'upcoming', 'weeklyTimetable', 'currentWeekday', 'homeworkStatus', 'attendanceWeek', 'topStudents', 'parentMessages', 'notifications', 'hifzPending', 'leavePending', 'studentRemarks', 'atRisk'] }, { background: 'pause' });
     const query = search.trim().toLocaleLowerCase();
     const matches = (values: (string | null | undefined)[]) => !query || values.some((value) => value?.toLocaleLowerCase().includes(query));
     const announcements = props.announcements.filter((item) => matches([item.title, item.detail]));
@@ -40,7 +42,7 @@ export default function TeacherDashboard(props: Props) {
         <Head title={t.dashboardTitle} />
         <main id="dashboard" className="w-full min-w-0 overflow-x-clip bg-[var(--page)] p-3 sm:p-5 xl:p-6">
             <div className="mx-auto flex w-full max-w-[1680px] flex-col gap-4">
-                <section className="flex flex-col justify-between gap-5 rounded-2xl bg-[var(--brand)] px-5 py-5 text-white shadow-sm sm:flex-row sm:items-center sm:px-6 sm:py-6">
+                <section className="flex flex-col justify-between gap-5 rounded-2xl bg-brand px-5 py-5 text-white shadow-sm sm:flex-row sm:items-center sm:px-6 sm:py-6">
                     <div className="min-w-0">
                         <p className="text-[11px] font-semibold tracking-[0.16em] text-white/75 uppercase">{t.brand}</p>
                         <h1 className="mt-1 text-xl font-bold sm:text-2xl">{t.welcomeBack}, {auth.user?.name ?? t.dashboardTitle}</h1>
@@ -52,8 +54,8 @@ export default function TeacherDashboard(props: Props) {
                         </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                        <a href="/staff/id-card" className="inline-flex h-9 items-center rounded-full border border-white/30 bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/20">My staff ID</a>
-                        <a href="/attendance/scan" className="inline-flex h-9 items-center rounded-full border border-white/30 bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/20">QR scanner</a>
+                        <a href="/staff/id-card" className="inline-flex h-9 items-center rounded-full border border-white/30 bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/20">{i18n('nav.myIdCard')}</a>
+                        <a href="/attendance/scan" className="inline-flex h-9 items-center rounded-full border border-white/30 bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/20">{i18n('nav.attendanceScan')}</a>
                         <span className="me-1 inline-flex h-9 items-center gap-2 rounded-full border border-white/25 bg-white/15 px-3 text-xs font-semibold">
                             <span className="size-2 rounded-full bg-emerald-300" />{t.live}
                         </span>
@@ -61,9 +63,9 @@ export default function TeacherDashboard(props: Props) {
                     </div>
                 </section>
 
-                <label className="flex h-10 min-w-0 items-center gap-2 rounded-xl border border-[var(--student-border)] bg-white px-3 text-slate-500 shadow-sm sm:max-w-md">
+                <label className="flex h-10 min-w-0 items-center gap-2 rounded-xl border border-[var(--student-border)] bg-card px-3 text-muted-foreground shadow-sm sm:max-w-md">
                     <Search className="size-4 shrink-0" aria-hidden="true" />
-                    <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t.search} aria-label={t.search} className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-slate-400" />
+                    <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t.search} aria-label={t.search} className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-muted-foreground" />
                 </label>
 
                 <section aria-label={t.dashboardTitle}><div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -77,12 +79,12 @@ export default function TeacherDashboard(props: Props) {
                     <SectionTitle>{t.myClasses}</SectionTitle>
                     {props.attendanceWeek.classes.length ? (
                         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                            {props.attendanceWeek.classes.map((item) => <article key={item.id} className="flex items-center gap-3 rounded-xl border border-slate-100 bg-white p-3">
+                            {props.attendanceWeek.classes.map((item) => <article key={item.id} className="flex items-center gap-3 rounded-xl border border-border bg-card p-3">
                                 <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-[var(--brand-soft)] text-[var(--brand)]"><BookOpen className="size-5" /></span>
-                                <div className="min-w-0 flex-1"><h3 className="truncate text-sm font-semibold text-slate-800">{item.name}</h3><p className="text-xs text-slate-500" dir="auto">{item.studentCount} {t.assignedStudents}</p></div>
+                                <div className="min-w-0 flex-1"><h3 className="truncate text-sm font-semibold text-foreground">{item.name}</h3><p className="text-xs text-muted-foreground" dir="auto">{item.studentCount} {t.assignedStudents}</p></div>
                             </article>)}
                         </div>
-                    ) : <p className="rounded-xl border border-dashed border-slate-200 py-8 text-center text-sm text-slate-500">{t.noAssignedClasses}</p>}
+                    ) : <p className="rounded-xl border border-dashed border-border py-8 text-center text-sm text-muted-foreground">{t.noAssignedClasses}</p>}
                 </section>
 
                 <div className="grid gap-4 xl:grid-cols-[2fr_1fr]">
@@ -90,22 +92,22 @@ export default function TeacherDashboard(props: Props) {
                     <section id="announcements" className={panel}><SectionTitle>{t.announcements}</SectionTitle><AnnouncementList items={announcements} t={t}/></section>
                 </div>
                 <div className="grid gap-4 md:grid-cols-2">
-                    <section id="timetable" className={panel}><SectionTitle>{t.weeklyTimetable}</SectionTitle><WeeklyTimetable items={props.weeklyTimetable.filter((item) => matches([item.subject, item.className, item.room, item.topic]))} currentWeekday={props.currentWeekday} t={t}/></section>
-                    <section id="homework" className={panel}><SectionTitle>{t.homeworkStatus}</SectionTitle><HomeworkStatus items={homeworkStatus} t={t}/></section>
+                    <section id="timetable" className={panel}><SectionTitle href="/teacher/timetable">{t.weeklyTimetable}</SectionTitle><WeeklyTimetable items={props.weeklyTimetable.filter((item) => matches([item.subject, item.className, item.room, item.topic]))} currentWeekday={props.currentWeekday} t={t}/></section>
+                    <section id="homework" className={panel}><SectionTitle href="/teacher/homework">{t.homeworkStatus}</SectionTitle><HomeworkStatus items={homeworkStatus} t={t}/></section>
                 </div>
                     <section id="attendance" className={panel}><SectionTitle>{t.attendanceTracker}</SectionTitle><AttendanceTracker classes={props.attendanceWeek.classes} rows={props.attendanceWeek.rows} roster={props.attendanceRoster} date={props.attendanceDate} t={t}/></section>
                 <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                     <section className={panel}><SectionTitle>{t.topStudents}</SectionTitle><TopStudents items={props.topStudents}/></section>
-                    <section id="messages" className={panel}><SectionTitle>{t.parentCommunication}</SectionTitle><ParentComms items={parentMessages} t={t}/></section>
-                    <section className={panel}><SectionTitle>{t.notificationFeed}</SectionTitle>{props.notifications.length?<ul className="space-y-3">{props.notifications.map((item)=><li key={item.id} className="flex gap-3"><span className="flex size-8 items-center justify-center rounded-full bg-[var(--brand-soft)] text-[var(--brand)]"><Bell className="size-4"/></span><div><p className="text-xs font-semibold">{item.title}</p><p className="text-[11px] text-slate-500">{item.detail||t.noNotifications}</p></div></li>)}</ul>:<p className="py-8 text-center text-sm text-slate-500">{t.noNotifications}</p>}</section>
+                    <section id="messages" className={panel}><SectionTitle href="/teacher/messages">{t.parentCommunication}</SectionTitle><ParentComms items={parentMessages} t={t}/></section>
+                    <section className={panel}><SectionTitle>{t.notificationFeed}</SectionTitle>{props.notifications.length?<ul className="space-y-3">{props.notifications.map((item)=><li key={item.id} className="flex gap-3"><span className="flex size-8 items-center justify-center rounded-full bg-[var(--brand-soft)] text-[var(--brand)]"><Bell className="size-4"/></span><div><p className="text-xs font-semibold">{item.title}</p><p className="text-[11px] text-muted-foreground">{item.detail||t.noNotifications}</p></div></li>)}</ul>:<p className="py-8 text-center text-sm text-muted-foreground">{t.noNotifications}</p>}</section>
                 </div>
                 <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-                    <section id="hifz" className={panel}><SectionTitle>{t.hifzQuickEntry}</SectionTitle>{props.hifzPending.length ? <ul className="space-y-2">{props.hifzPending.slice(0,5).map((student) => <li key={student.id} className="flex items-center justify-between rounded-lg bg-[var(--page)] px-3 py-2 text-xs"><span>{student.name}</span><a href={teacherHifz.url()} className="rounded-md border border-[var(--brand)] px-2 py-1 text-[10px] text-[var(--brand)]">{t.hifzEntry}</a></li>)}</ul> : <p className="py-6 text-center text-sm text-slate-500">{t.empty}</p>}</section>
-                    <section id="leave" className={panel}><SectionTitle>{t.leavePendingTitle}</SectionTitle>{props.leavePending.length ? <ul className="space-y-2">{props.leavePending.slice(0,5).map((leave) => <li key={leave.id} className="rounded-lg bg-[var(--page)] px-3 py-2"><p className="text-xs font-semibold">{leave.studentName}</p><p className="mt-1 line-clamp-1 text-[10px] text-slate-500">{leave.reason}</p></li>)}</ul> : <p className="py-6 text-center text-sm text-slate-500">{t.empty}</p>}</section>
-                    <section className={panel}><SectionTitle>{t.atRisk}</SectionTitle>{props.atRisk.length ? <ul className="space-y-2">{props.atRisk.map((student) => <li key={student.id} className="flex items-center justify-between rounded-lg bg-rose-50 px-3 py-2"><span className="text-xs font-semibold text-rose-800">{student.name}</span></li>)}</ul> : <p className="py-6 text-center text-sm text-slate-500">{t.empty}</p>}</section>
-                    <section id="remarks" className={`${panel} scroll-mt-20`}><SectionTitle>{t.recentRemarks}</SectionTitle>{studentRemarks.length ? <ul className="space-y-3">{studentRemarks.map((remark) => <li key={remark.id} className="border-b border-slate-100 pb-3 last:border-0"><div className="flex items-center justify-between gap-2"><p className="truncate text-xs font-semibold">{remark.studentName}</p><span className="shrink-0 rounded-full bg-[var(--brand-soft)] px-2 py-0.5 text-[10px] text-[var(--brand)]">{remark.category}</span></div><p className="mt-1 line-clamp-2 text-xs text-slate-600">{remark.body}</p></li>)}</ul> : <p className="py-6 text-center text-sm text-slate-500">{t.empty}</p>}</section>
+                    <section id="hifz" className={panel}><SectionTitle>{t.hifzQuickEntry}</SectionTitle>{props.hifzPending.length ? <ul className="space-y-2">{props.hifzPending.slice(0,5).map((student) => <li key={student.id} className="flex items-center justify-between rounded-lg bg-[var(--page)] px-3 py-2 text-xs"><span>{student.name}</span><a href={teacherHifz.url()} className="rounded-md border border-[var(--brand)] px-2 py-1 text-[10px] text-[var(--brand)]">{t.hifzEntry}</a></li>)}</ul> : <p className="py-6 text-center text-sm text-muted-foreground">{t.empty}</p>}</section>
+                    <section id="leave" className={panel}><SectionTitle href="/teacher/leave-requests">{t.leavePendingTitle}</SectionTitle>{props.leavePending.length ? <ul className="space-y-2">{props.leavePending.slice(0,5).map((leave) => <li key={leave.id} className="rounded-lg bg-[var(--page)] px-3 py-2"><p className="text-xs font-semibold">{leave.studentName}</p><p className="mt-1 line-clamp-1 text-[10px] text-muted-foreground">{leave.reason}</p></li>)}</ul> : <p className="py-6 text-center text-sm text-muted-foreground">{t.empty}</p>}</section>
+                    <section className={panel}><SectionTitle>{t.atRisk}</SectionTitle>{props.atRisk.length ? <ul className="space-y-2">{props.atRisk.map((student) => <li key={student.id} className="flex items-center justify-between rounded-lg bg-danger-soft px-3 py-2"><span className="text-xs font-semibold text-danger-ink">{student.name}</span></li>)}</ul> : <p className="py-6 text-center text-sm text-muted-foreground">{t.empty}</p>}</section>
+                    <section id="remarks" className={`${panel} scroll-mt-20`}><SectionTitle href="/teacher/remarks">{t.recentRemarks}</SectionTitle>{studentRemarks.length ? <ul className="space-y-3">{studentRemarks.map((remark) => <li key={remark.id} className="border-b border-border pb-3 last:border-0"><div className="flex items-center justify-between gap-2"><p className="truncate text-xs font-semibold">{remark.studentName}</p><span className="shrink-0 rounded-full bg-[var(--brand-soft)] px-2 py-0.5 text-[10px] text-[var(--brand)]"><RemarkCategory value={remark.category} /></span></div><p className="mt-1 line-clamp-2 text-xs text-foreground/80">{remark.body}</p></li>)}</ul> : <p className="py-6 text-center text-sm text-muted-foreground">{t.empty}</p>}</section>
                 </div>
-                <footer className="flex flex-col justify-between gap-1 border-t border-[var(--student-border)] px-1 py-4 text-[11px] text-slate-500 sm:flex-row"><span>{t.footer}</span><span>© {new Date().getFullYear()}</span></footer>
+                <footer className="flex flex-col justify-between gap-1 border-t border-[var(--student-border)] px-1 py-4 text-[11px] text-muted-foreground sm:flex-row"><span>{t.footer}</span><span>© {new Date().getFullYear()}</span></footer>
             </div>
         </main>
     </>;

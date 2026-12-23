@@ -3,6 +3,7 @@
 namespace App\Tenancy;
 
 use App\Models\Tenant;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 
 class TenantContext
@@ -39,5 +40,11 @@ class TenantContext
     public function current(): ?Tenant
     {
         return $this->currentTenant;
+    }
+
+    /** Today where the madrasa is. The server clock runs in UTC. */
+    public function today(): CarbonImmutable
+    {
+        return CarbonImmutable::now($this->current()?->timezone ?: 'Asia/Karachi')->startOfDay();
     }
 }

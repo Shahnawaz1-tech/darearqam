@@ -105,6 +105,39 @@ class StudentAccess
         return $belongsToTenant ? (int) $branchId : null;
     }
 
+    /**
+     * The branch a user's lists are limited to. Null means the whole madrasa.
+     * 0 matches no branch: a branch admin who has not been given one, or a
+     * branch that belongs elsewhere, sees nothing.
+     */
+    public function branchLimit(User $user): ?int
+    {
+        if ($this->seesWholeMadrasa($user)) {
+            return null;
+        }
+        if ($user->branch_id === null) {
+            return $user->isBranchAdmin() ? 0 : null;
+        }
+
+        return $this->authorizedBranchId($user) ?? 0;
+    }
+
+    /**
+     * Sections of one branch. A section without its own branch belongs to the
+     * branch of its class.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return Builder<TModel>
+     */
+    public function scopeSections(Builder $query, int $branchId): Builder
+    {
+        return $query->where(fn (Builder $section) => $section->where('student_sections.branch_id', $branchId)
+            ->orWhere(fn (Builder $inherited) => $inherited->whereNull('student_sections.branch_id')
+                ->whereHas('class', fn (Builder $class) => $class->where('classes.branch_id', $branchId))));
+    }
+
     private function hasStaffTenantRole(User $user): bool
     {
         $tenant = app(TenantContext::class)->current();

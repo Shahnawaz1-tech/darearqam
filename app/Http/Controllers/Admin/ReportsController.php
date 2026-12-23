@@ -35,7 +35,10 @@ class ReportsController extends Controller
             ->first();
 
         // Staff attendance today
-        $teacherIds = $tenant->users()->wherePivotIn('role', ['staff', 'member'])->pluck('users.id');
+        $branchId = app(StudentAccess::class)->branchLimit($request->user());
+        $teacherIds = $tenant->users()->wherePivotIn('role', ['staff', 'member'])
+            ->when($branchId !== null, fn ($query) => $query->where('tenant_user.branch_id', $branchId))
+            ->pluck('users.id');
         $staffAtt = StaffAttendance::whereDate('date', $today)->whereIn('user_id', $teacherIds)
             ->selectRaw("sum(case when status='present' then 1 else 0 end) as present, count(*) as total")
             ->first();
@@ -58,6 +61,7 @@ class ReportsController extends Controller
         // Upcoming exams
         $upcomingExams = Exam::whereDate('exam_date', '>=', $today)
             ->notCancelled()
+            ->when($branchId !== null, fn ($query) => $query->whereHas('class', fn ($class) => $class->where('branch_id', $branchId)))
             ->orderBy('exam_date')
             ->limit(5)
             ->get(['id', 'title', 'exam_date'])

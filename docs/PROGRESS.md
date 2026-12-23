@@ -1,8 +1,18 @@
 # Progress: madrasa SaaS plan
 
-Start here in a new session. Last updated: 22 December 2026, branch `shan_darearqam`, after Phase 0 (code at `da5da72`, committed locally, not pushed).
+Start here in a new session. Last updated: 23 December 2026, branch `shan_darearqam`, after Phase 2 (committed locally, not pushed).
 
-**Status: the owner approved the plan. Phase 0 is done. Next is Phase 1, which needs decision C.**
+**Status: Phases 0, 1 and 2 are done. Next is Phase 3, which waits for the owner's go-ahead.**
+
+**Before using this code on any existing database, back it up and run `php artisan migrate`.** The code reads columns that these migrations add, so pages fail until they have run:
+
+| Migration | Phase | Local MySQL `darearqam_db` |
+|---|---|---|
+| `2027_12_23_000001_add_exam_result_workflow` | 1 | Applied (checked 23 December 2026) |
+| `2027_12_24_000001_move_branch_to_membership` | 2 | Applied (found already applied on 23 December 2026) |
+| `2027_12_25_000001_complete_class_work_tables` | 2 | Applied 23 December 2026, after a backup |
+
+The two Phase 2 migrations were run up, down and up again on a throwaway SQLite database with no rows lost. On the local MySQL 8.0 database only "up" was run: no row counts changed and no broken references. Undoing them has not been tried on MySQL. The backup is in `storage/app/private/backups` (not in git); restoring it has not been tried.
 
 Older files in `docs/` are history. Where they differ from this file, this file is newer.
 
@@ -34,6 +44,8 @@ $env:PATH = "C:\laragon\bin\php\php-8.4.27-1-Win32-vs17-x64;$env:PATH"
 "Reproduced" means a throwaway test showed it today on an in-memory database. "Code" means read in the source only.
 
 ### The gaps you listed
+
+As found on 22 December 2026. The matrix in section 3 shows where each stands now.
 
 | Gap | Verdict | Detail | Evidence |
 |---|---|---|---|
@@ -74,9 +86,9 @@ Order follows your sidebar.
 |---|---|---|---|---|---|---|---|
 | **1. Dashboard** | | | | | | | |
 | Admin dashboard | Yes | DashboardStats | Role | n/a | Yes | Yes | Works |
-| Teacher dashboard | Yes | Teacher\Dashboard | Role | n/a | Yes | Yes | Partial (sections without data entry) |
-| Student portal | Yes | Student\Dashboard | Role | n/a | Yes | Yes | Partial |
-| Parent portal | Yes | ParentPortal | Role + child link | n/a | Yes | Yes | Partial |
+| Teacher dashboard | Yes | Teacher\Dashboard | Role | n/a | Yes | Yes | Works |
+| Student portal | Yes | Student\Dashboard | Role | n/a | Yes | Yes | Works |
+| Parent portal | Yes | ParentPortal | Role + child link | n/a | Yes | Yes | Works |
 | **2. Dakhla & Talaba** | | | | | | | |
 | Applications | No | None | None | Yes | Unrouted | Service only | Missing |
 | New admission | Yes | Student | Student | Yes | Yes | Yes | Works |
@@ -86,27 +98,27 @@ Order follows your sidebar.
 | Admission settings | Yes | AdmissionSettings | Role | Yes | Yes | Yes | Works |
 | **3. Taleemi Nizam** | | | | | | | |
 | Taleemi saal | Yes | AcademicSession | AcademicSession | Yes | Yes | Yes | Works (no Shawwal–Shaban preset) |
-| Darjaat | Yes | Class | Class | Yes | Yes | Yes | Works (branch leak) |
+| Darjaat | Yes | Class | Class | Yes | Yes | Yes | Works |
 | Sections | Yes | StudentSection | Role/Class | Yes | Yes | Yes | Works |
 | Books, subjects | Yes | Subject | Subject | Yes | Yes | Yes | Partial (links stored twice) |
-| Timetable | Student view only | None for staff | None | Yes | Display | No staff tests | Display |
+| Timetable | Yes | Timetable | Role + class access | Yes | Yes | Yes | Works (clashes checked for class, section and teacher, not rooms) |
 | Maqdar-e-khwandagi | Yes | Syllabus, SyllabusCoverage | Syllabus | Yes | Yes | Yes | Works |
 | **4. Hazri** | | | | | | | |
 | Students | Yes | Attendance, Teacher\Action | Attendance | Yes | Yes | Yes | Works |
 | Staff | Yes | StaffAttendance | StaffAttendance | Yes | Yes | Policy | Works |
 | QR, ID cards | Yes | AttendanceQr | Role | Yes | Yes | Yes | Works (no real camera) |
 | Offline attendance | Yes | OfflineAccess, OfflineSync | Role | Yes | Yes | Yes | Works (device download not tried in a browser) |
-| Leave | Student request, teacher decide | Student, Teacher\Action | Role | Yes | Request only | No | Backend |
+| Leave | Yes | LeaveRequest, Student\LeaveRequest, ParentPortal | Role + class access, child link | Yes | Yes | Yes | Works (does not write attendance) |
 | **5. Hifz & Nazra** | | | | | | | |
 | Sabaq, sabqi, manzil | Yes | Hifz, Teacher\Action | Hifz | Yes | Yes | Yes | Partial (two copies of logic) |
 | Progress, reports | Yes | Hifz | Hifz | Yes | Yes | Yes | Partial |
 | Nazra | Shared with Hifz | Hifz | Hifz | Flag only | Basic | Partly | Partial |
 | **6. Imtihanat** | | | | | | | |
-| Exams | POST only | Exam | Exam | Yes | None | Policy, lock | Backend |
-| Date sheet | No | None | None | Table only | None | No | Missing |
-| Marks | POST only | Exam, Teacher\Action | Exam | Yes | None | Lock only | Backend |
-| Results publish | POST only | Exam | Exam | Yes | None | Partly | Backend |
-| Result cards | Yes | Document, Exam | Exam, Student | Yes | Print and CSV | Partly | Partial (Urdu lost in PDF, per audit) |
+| Exams | Yes | Exam | Exam | Yes | Yes | Yes | Works (cancel, not delete) |
+| Date sheet | Yes | Exam | Exam | Yes | Yes | Yes | Works |
+| Marks | Yes | Exam, Teacher\Action | Exam | Yes | Yes | Yes | Works |
+| Results publish | Yes | Exam | Exam | Yes | Yes | Yes | Works |
+| Result cards | Yes | Exam, Document, ParentPortal, StudentDocument | Exam, Student, child link | Yes | Print (English, Urdu) | Yes | Works (printing not tried on a printer) |
 | Public result lookup | Yes | Result | Throttle | Yes | Yes | Yes | Partial (one madrasa) |
 | **7. Maliyat** | | | | | | | |
 | Fee structure | No | None | None | None | None | No | Missing |
@@ -119,7 +131,7 @@ Order follows your sidebar.
 | **10. Kutub Khana** | No | None | None | None | None (website downloads are not a library) | No | Missing |
 | **11. Rabta** | | | | | | | |
 | Notices | Yes | Notice | Notice | Yes | Yes | Yes | Works |
-| Messages | Student and teacher reply only | Student, Teacher\Action | Role | Yes | Student reply only | Partly | Backend |
+| Messages, class discussions | Yes | ParentMessage, Discussion, Student\Discussion, ParentPortal | Role + class access, child link | Yes | Yes | Yes | Works (inside the app only) |
 | Inquiries | Yes | ContactInquiry | Role | Yes | Yes | Partly | Works (one madrasa) |
 | **12. Reports & Documents** | | | | | | | |
 | Reports | Yes | Reports | Role | n/a | Yes | No | Partial (branch rules) |
@@ -128,13 +140,13 @@ Order follows your sidebar.
 | **13. Website** | Yes | Homepage, MadrasaSite | Role | Yes | Yes | Yes | Partial (one madrasa) |
 | **14. Settings** | | | | | | | |
 | Madrasa branding | Yes | Branding | Tenant | Yes | Yes | Yes | Works |
-| Branches | No | None | Branch | Yes | None | Policy | Missing |
+| Branches | Yes | Admin\Branch | Branch | Yes | Yes | Yes | Works |
 | Users | Yes | UserManagement, UserApproval | Staff, gate | Yes | Yes | Yes | Works |
-| Roles | No | None | n/a | Fixed list | None | No | Missing (branch admin unassignable) |
+| Roles | Yes | Admin\Branch, UserManagement | n/a | Fixed list | Yes | Yes | Partial (fixed roles; the owner can appoint a branch admin) |
 | **Not on your sidebar** | | | | | | | |
-| Homework | Submit only | StudentAction, Teacher\Action | Homework | Yes | Student only | Partly | Display |
-| Class diary, remarks | POST only | Teacher\Action | Role | Tables | None | No | Backend |
-| Courses, resources, points | Student view | Student\Dashboard | Role | Yes | Display | Partly | Display |
+| Homework | Yes | Homework, Student\HomeworkSubmission | Homework | Yes | Yes | Yes | Works |
+| Class diary, remarks | Yes | ClassDiary, Remark | Role + class access | Yes | Yes | Yes | Works |
+| Courses, resources, points | Kept | Student\Dashboard | Role | Yes | Hidden (decision F) | Partly | Hidden |
 | **Platform super admin** | | | | | | | |
 | Demo requests, sales page | Yes | Platform\* | Platform flag | Yes | Yes | Yes | Works |
 | Activate or suspend madrasas | No | None | None | None | None | No | Missing |
@@ -167,34 +179,84 @@ Not checked: MySQL, the live database, 768px, Urdu layout of these screens, a re
 
 Left open from Phase 0:
 
-- Deleting a branch empties `users.branch_id` (the database does this), which would widen a branch accountant to the whole madrasa. Handle it when branches are built (Phase 2). Nothing can delete a branch today.
-- The teacher dashboard is hard to read in dark mode (fixed grey text). Phase 2, with the sidebar work.
-- Sidebar links for timetable, homework and messages still lead to read-only dashboard sections. Phase 2.
+- ~~Deleting a branch would widen a branch accountant to the whole madrasa.~~ Closed in Phase 2: the branch is on the membership, and the database refuses to delete a branch that still has people.
+- ~~The teacher dashboard is hard to read in dark mode.~~ Closed in Phase 2.
+- ~~Sidebar links for timetable, homework and messages lead to read-only sections.~~ Closed in Phase 2.
 - In tests, a user made by the factory lacks database defaults such as `users.role`. Use `->fresh()` when testing who may see what.
-- The parent child page shows raw dates (`2026-12-22T00:00:00.000000Z`) and is English only. With the Urdu pass.
+- ~~The parent child page shows raw dates and is English only.~~ Closed in Phase 2.
 - At 1024px the fee payment form is squeezed inside the table and clipped. Phase 4, or earlier if it is in your way.
 - The students screen on desktop has English-only labels, including "Archived" and "Restore". With the Urdu pass.
 
-### Phase 1: exams, marks, results, result cards
+### Phase 1: exams, marks, results, result cards (done, 22 December 2026)
 
-1. One result service for saving, publishing and locking: missing subjects, absent students, pass rule, subjects shared between classes, madrasa and branch limits.
-2. Exam list, create, edit, cancel.
-3. Date sheet (additive column linking `exam_subjects` to `subjects`).
-4. Marks entry for admin and assigned teachers.
-5. Publish, unpublish with reason, audit history.
-6. Result cards for print, with Urdu names, for admin, student and parent.
-7. An Imtihanat sidebar link once these work.
+| Item | What changed |
+|---|---|
+| One result service | `app/Services/ExamResultService.php` does saving, publishing, ranking and cards for admin, teacher, parent and student |
+| Exam list | Search, filters, create, edit, cancel with a reason, reopen |
+| Date sheet | Papers per subject with date, time, hall, total and pass marks; print; hidden from families until "Show to students" |
+| Marks | One subject at a time, absent box, works on a phone. Changing published marks needs a reason and is audited |
+| Publish | Blocked while a student has some marks missing. Unpublish needs a reason |
+| Result cards | Printable HTML in English and Urdu for admin, student and parent |
+| Result rules | Grade names and bands, pass percentage, position by class or section, set per madrasa. A published exam keeps the rules it was published with |
+| Menu | "Exams" under Academic for admin and teacher |
+| Found and fixed | Totals counted only entered subjects (false 100%); students who changed class lost old result cards; the student PDF lost Urdu names |
 
-### Phase 2: sidebar and daily work
+How results are worked out now: absent counts as 0 and fails; a student with no marks at all gets no result; a failed student still gets a grade (by percentage) and a position. See decision J.
 
-1. Tenant and Madrasa cleanup, branch part only (section 5). **Must come before branches.**
-2. Branch screen and assigning users and classes.
-3. Sidebar and `NavigationPermissions` together, with the mobile drawer.
-4. Timetable, then homework and grading.
-5. Leave requests and approval.
-6. Messages, including parents sending them.
-7. Remarks and class diary.
-8. Hide courses, resources and points (decision F).
+Database: one additive migration, `2027_12_23_000001_add_exam_result_workflow.php`. It applied on the local MySQL database; the tests run on SQLite only.
+
+Checks after Phase 1 (SQLite): Pest **498 tests, 496 passed, 2 skipped** (14 new in `ExamWorkflowTest`); type check and build passed; PHPStan 710 errors (765 before, none on new lines). Pint still fails on some edited files for style that was there before.
+
+Browser check on a throwaway database:
+
+- Create exam, date sheet (edit, save, show to students, print), marks (including over the total and absent), publish, change a published mark with a reason, unpublish with a reason, history, result rules (save).
+- Result card in English and Urdu, teacher read-only view after publishing, parent result card link.
+- 360px: exam page in English and Urdu, date sheet in Urdu. 768px: exam list and result rules.
+- Fixed while checking: Urdu names jumped to the far side of their row; date boxes overlapped the time box; dialog title and close button were on the wrong sides in Urdu (shared dialog, all screens); "A+" read "+A" in the rules form; list filters were cut off on tablets.
+
+Not checked: MySQL, the live database, a real phone or printer, cancel and reopen in a browser, a teacher entering marks in a browser, the student portal in a browser, Arabic layout (tests cover the server side of cancel, teacher entry and student cards).
+
+One unpublish took 32 seconds on the test server. Two repeats took about 1 second or less. Cause unknown; watch for it.
+
+Limits:
+
+- A teacher assigned to a class (Staff screen, timetable or course) can enter marks for all its subjects. Marks are not limited to one subject per teacher.
+- Exams published before this change keep their old grades. An exam without stored totals has no result card until its marks are saved again.
+
+### Phase 2: sidebar and daily work (done, 23 December 2026)
+
+| Item | What changed |
+|---|---|
+| Branch on the membership | A person's branch is stored per madrasa (`tenant_user.branch_id`) and read through one service, `app/Support/BranchMembership.php`. Old columns are untouched |
+| Branches screen | Add, edit, place classes and people. Only the owner appoints, moves or removes a branch admin |
+| Menu | Follows the 14-point order, for each role. Courses, resources and points are hidden |
+| Timetable | Weekly periods per class or section. A class, section or teacher cannot be booked twice at the same time |
+| Homework | Give, edit, delete, check with marks and a note |
+| Leave | Families ask; staff approve or refuse with a note |
+| Messages | Parents and staff write to each other; staff start class discussions and students reply |
+| Remarks, class diary | Staff write them; families read them |
+| Parent pages | Rebuilt in both languages, with a page per child |
+| Found and fixed | Dates and counts printed as `{{date}}`; breadcrumb linked to a page that does not exist; the search box covered the language button on tablets; a student with no result saw "0%, D"; wrong attendance gauge; dark mode colours; Urdu headings and labels cut off; a branch admin's syllabus filter listed other branches' teachers |
+
+How it behaves now:
+
+- **No branch = unassigned (decision E).** A class, student or exam with no branch is seen by the owner and admin only, not by branch admins. Branch admins no longer review registrations.
+- Giving a teacher a period lets them open that class and its students.
+- A parent's question is private from the other parent. When one staff member opens it, it counts as read for all staff. Staff cannot write to a student who has no parent account.
+- Teachers change only their own remarks and diary entries (one entry per teacher, class and day). Admins and branch admins may correct any they can see.
+- Messages are read in the app. No SMS or WhatsApp is sent.
+
+Removed routes: `teacher.submissions.grade` (now `homework.check`) and `teacher.export.marks` (same as `teacher.exams.export`).
+
+Checks after Phase 2 (SQLite): Pest **568 tests, 566 passed, 2 skipped**, 1 warning; type check and build passed; PHPStan 670 errors (710 after Phase 1, none on new lines). A text-direction fix on two lines of the student dashboard came after that run; only the type check and build were repeated for it.
+
+Browser check on a throwaway database, at 360px and mostly at 768px, in Urdu and English: a teacher gave and checked homework, wrote a remark and a diary entry; a student read them and asked for leave; a parent read everything and wrote a message; the owner added a period and a branch, approved the leave, replied, and started a class discussion that the student could open.
+
+After the migrations, the list and detail pages were opened by script as owner, teacher, parent and student on the local MySQL database (almost empty: 1 student, 1 class): no server errors. Nothing was saved in that check.
+
+Not checked: saving on MySQL, the live database, a real phone or printer, Arabic screens, and signing in as branch admin, accountant or computer operator in a browser. Also not tried in a browser: moving classes and people between branches, editing and deleting entries, a student's reply in a class discussion.
+
+Still English only, for a separate Urdu pass: students list and student profile, pending admission page, "Select teacher" on the syllabus page, the header search window, and other older admin screens. Arabic lacks many older texts.
 
 ### Phase 3: SaaS
 
@@ -214,11 +276,11 @@ A written proposal comes first.
 
 Not in your phases, but needed: MySQL testing, HTTPS and security headers, two-factor for owners and admins, backups with a tested restore, queue and scheduler processes.
 
-## 5. Proposal: Tenant and Madrasa (needs approval)
+## 5. Tenant and Madrasa (approved and applied in Phase 2)
 
-**Today.** `tenants` is the real madrasa: 77 tables carry `tenant_id`, and memberships, branding and settings hang from it. `madrasas` (name, slug, active) is used only as a required parent of `branches`, and nothing creates rows in it.
+**Before Phase 2.** `tenants` is the real madrasa: 77 tables carry `tenant_id`, and memberships, branding and settings hang from it. `madrasas` (name, slug, active) is used only as a required parent of `branches`, and nothing creates rows in it.
 
-**Proposed design.** `tenants` is the only madrasa record. The screen word stays "Madrasa". A branch belongs to a tenant. A user's branch is stored on their membership (`tenant_user`), because one account can belong to several madrasas but `users.branch_id` holds only one.
+**Design.** `tenants` is the only madrasa record. The screen word stays "Madrasa". A branch belongs to a tenant. A user's branch is stored on their membership (`tenant_user`), because one account can belong to several madrasas but `users.branch_id` holds only one.
 
 **Migration, no deletes and no renames:**
 
@@ -237,14 +299,15 @@ The database stays shared. A separate database per madrasa (CLAUDE.md section 5)
 | | Question | Suggested | Needed by |
 |---|---|---|---|
 | A | Approve this plan, including Phase 0? | **Approved** 22 December 2026 | Done |
-| B | Approve the Tenant design in section 5? | Yes | Phase 2 |
-| C | Grade names, pass marks, and whether position is per class or section? Today the code uses A+ to F, pass mark 40 if unset, position per class | Settings per madrasa | Phase 1 |
+| B | Approve the Tenant design in section 5? | **Approved** 23 December 2026 | Done |
+| C | Grade names, pass marks, and whether position is per class or section? | **Approved** 22 December 2026: each madrasa sets its own under Exams, Result rules | Done |
 | D | Is an accountant for the whole madrasa or one branch? | **Applied in Phase 0:** whole madrasa unless a branch is set. Say if you want it otherwise | Done |
-| E | Does "no branch" mean shared or unassigned? | Unassigned: owner and admin only | Phase 2 |
-| F | Hide or build courses, resources, points? | Hide | Phase 2 |
+| E | Does "no branch" mean shared or unassigned? | **Unassigned:** owner and admin only. Approved 23 December 2026 | Done |
+| F | Hide or build courses, resources, points? | **Hide.** Approved 23 December 2026 | Done |
 | G | Which phase gets public admission applications? | Phase 3 | Phase 3 |
 | H | Is the app live with real data anywhere? | Tell us | Now |
-| I | May a throwaway MySQL database be created in Laragon for testing? | Yes (Phase 0 was checked on SQLite only) | Phase 1 |
+| I | May a throwaway MySQL database be created in Laragon for testing? | Yes (the test suite has run on SQLite only) | Before going live |
+| J | Should a student who failed still get a grade and a position? | **Keep as it is:** they get both. Decided 23 December 2026 | Done |
 
 ## 7. Shariah questions to confirm with a mufti
 
@@ -265,3 +328,6 @@ These are questions only. Nothing here is decided.
 |---|---|
 | 22 December 2026 | Baseline, gap check, module matrix and this plan. No application code changed |
 | 22 December 2026 | Plan approved. Phase 0 done |
+| 22 December 2026 | Phase 1 done: exams, date sheet, marks, results, result cards |
+| 23 December 2026 | Remaining Phase 1 screens checked in a browser; small layout and Urdu fixes |
+| 23 December 2026 | Phase 2 done: branches, menu, timetable, homework, leave, messages, remarks, class diary, parent pages |

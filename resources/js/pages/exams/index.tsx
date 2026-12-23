@@ -153,7 +153,7 @@ export default function ExamsIndex({
 
                     <form
                         onSubmit={applyFilters}
-                        className={`${cardClass} grid gap-3 sm:grid-cols-[2fr_1fr_1fr_auto]`}
+                        className={`${cardClass} grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto]`}
                     >
                         <input
                             className={inputClass}

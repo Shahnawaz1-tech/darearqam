@@ -195,7 +195,7 @@ test('attendance export IDs cannot widen a branch admin report', function () {
     $madrasa = Madrasa::factory()->create();
     $branchA = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Attendance Export A']);
     $branchB = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Attendance Export B']);
-    $branchAdmin->forceFill(['branch_id' => $branchA->id])->save();
+    giveBranch($branchAdmin, $branchA);
     $classA = createAttendanceClass('Attendance A Class');
     $classA->forceFill(['branch_id' => $branchA->id])->save();
     $classB = createAttendanceClass('Attendance B Class');

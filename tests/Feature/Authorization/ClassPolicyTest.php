@@ -21,8 +21,8 @@ beforeEach(function () {
     $this->madrasaAdmin = User::factory()->create();
     $this->tenant1->users()->attach($this->madrasaAdmin->id, ['role' => Tenant::ROLE_OWNER]);
 
-    $this->branchAdmin = User::factory()->create(['branch_id' => $this->branch1->id]);
-    $this->tenant1->users()->attach($this->branchAdmin->id, ['role' => Tenant::ROLE_BRANCH_ADMIN]);
+    $this->branchAdmin = User::factory()->create();
+    $this->tenant1->users()->attach($this->branchAdmin->id, ['role' => Tenant::ROLE_BRANCH_ADMIN, 'branch_id' => $this->branch1->id]);
 
     $this->accountant = User::factory()->create();
     $this->tenant1->users()->attach($this->accountant->id, ['role' => Tenant::ROLE_ACCOUNTANT]);

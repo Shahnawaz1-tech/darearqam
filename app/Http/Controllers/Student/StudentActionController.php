@@ -11,6 +11,8 @@ use App\Models\HomeworkSubmission;
 use App\Models\LeaveRequest;
 use App\Models\Student;
 use App\Models\Thread;
+use App\Models\ThreadMessage;
+use App\Services\LeaveRequestService;
 use App\Support\SafeOriginalFilename;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
@@ -45,7 +47,7 @@ class StudentActionController extends Controller
     public function submitHomework(HomeworkSubmissionRequest $request, Homework $homework): RedirectResponse
     {
         $student = $this->student();
-        abort_unless($student->class_id !== null && (int) $homework->class_id === (int) $student->class_id, 404);
+        abort_unless($homework->isFor($student), 404);
 
         $data = $request->validated();
         $existing = HomeworkSubmission::query()->where('homework_id', $homework->id)->where('student_id', $student->id)->first();
@@ -107,12 +109,21 @@ class StudentActionController extends Controller
         );
     }
 
-    public function createLeave(LeaveRequestForm $request): RedirectResponse
+    public function createLeave(LeaveRequestForm $request, LeaveRequestService $leaves): RedirectResponse
     {
         $student = $this->student();
-        $student->leaveRequests()->create($request->validated());
+        $leaves->ask($student, $request->user(), $request->validated());
         $this->clearDashboard($student);
-        return back()->with('student_success', 'Your leave request was sent.');
+
+        return back()->with('success', __('Your leave request was sent.'));
+    }
+
+    public function withdrawLeave(LeaveRequest $leave, LeaveRequestService $leaves): RedirectResponse
+    {
+        abort_unless((int) $leave->student_id === (int) $this->student()->id, 404);
+        $leaves->withdraw($leave);
+
+        return back()->with('success', __('Leave request taken back.'));
     }
 
     public function reply(ThreadReplyRequest $request, Thread $thread, TenantContext $context): RedirectResponse
@@ -120,9 +131,10 @@ class StudentActionController extends Controller
         $student = $this->student();
         abort_unless($context->current()?->id === $student->tenant_id, 403);
         abort_unless($student->class_id !== null && (int) $thread->class_id === (int) $student->class_id, 404);
-        $thread->messages()->create(['author_id' => auth()->id(), 'body' => $request->validated('body'), 'tag' => 'question']);
+        $thread->messages()->create(['author_id' => auth()->id(), 'body' => $request->validated('body'), 'tag' => ThreadMessage::STUDENT]);
         $thread->touch();
         $this->clearDashboard($student);
-        return back()->with('student_success', 'Your reply was posted.');
+        
+        return back()->with('success', __('Message sent.'));
     }
 }

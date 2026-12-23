@@ -158,7 +158,7 @@ class StudentProfileController extends Controller
             ->orderByDesc('starts_at')
             ->get(['id', 'name', 'code', 'is_current']);
         $classes = MadrasaClass::query()
-            ->when($request->user()->isBranchAdmin(), fn ($query) => $query->where(fn ($scope) => $scope->whereNull('branch_id')->orWhere('branch_id', $authorizedBranchId)))
+            ->when($request->user()->isBranchAdmin(), fn ($query) => $query->where('branch_id', $authorizedBranchId ?? 0))
             ->where('is_active', true)
             ->with(['academicSession:id,name', 'academicSessions:id'])
             ->withCount(['students as active_students_count' => fn ($query) => $query->where('status', 'active')])
@@ -187,7 +187,7 @@ class StudentProfileController extends Controller
                 ];
             });
         $sections = StudentSection::query()
-            ->when($request->user()->isBranchAdmin(), fn ($query) => $query->where(fn ($scope) => $scope->whereNull('branch_id')->orWhere('branch_id', $authorizedBranchId)))
+            ->when($request->user()->isBranchAdmin(), fn ($query) => app(StudentAccess::class)->scopeSections($query, (int) ($authorizedBranchId ?? 0)))
             ->where('is_active', true)
             ->withCount(['students as active_students_count' => fn ($query) => $query->where('status', 'active')])
             ->orderBy('name')

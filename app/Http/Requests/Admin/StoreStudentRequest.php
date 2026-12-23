@@ -154,7 +154,8 @@ class StoreStudentRequest extends FormRequest
                         ->first(['id', 'branch_id', 'is_active', 'capacity', 'academic_session_id', 'session']);
                     $classBranchId = $class?->branch_id;
 
-                    if ($classBranchId !== null && (int) $classBranchId !== (int) $branchId) {
+                    $mustMatch = $classBranchId !== null || ($this->user()?->isBranchAdmin() && $class !== null);
+                    if ($mustMatch && (int) $classBranchId !== (int) $branchId) {
                         $errors->add('class_id', 'The selected class does not belong to the selected branch.');
                     }
                     if ($this->boolean('admission_mode') && $class !== null && ! $class->is_active) {

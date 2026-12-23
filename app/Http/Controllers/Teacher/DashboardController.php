@@ -67,6 +67,7 @@ class DashboardController extends Controller
             ->leftJoin('courses as c', function ($join) use ($tenantId): void {
                 $join->on('c.id', '=', 's.course_id')->where('c.tenant_id', $tenantId);
             })
+            ->leftJoin('subjects as sub', 'sub.id', '=', 's.subject_id')
             ->join('classes as cl', function ($join) use ($tenantId, $branchId): void {
                 $join->on('cl.id', '=', 's.class_id')->where('cl.tenant_id', $tenantId);
                 if ($branchId !== null) {
@@ -74,7 +75,7 @@ class DashboardController extends Controller
                 }
             })
             ->where('s.tenant_id', $tenantId)->where('s.teacher_id', $teacherId)->whereIn('s.class_id', $classIds->all())
-            ->select('s.id', 's.weekday', 's.starts_at', 's.ends_at', 's.room', 's.topic', 's.live_url', 'c.title as subject', 'cl.name as class_name')
+            ->select('s.id', 's.weekday', 's.starts_at', 's.ends_at', 's.room', 's.topic', 's.live_url', DB::raw('COALESCE(sub.name, c.title) as subject'), 'cl.name as class_name')
             ->orderBy('s.weekday')->orderBy('s.starts_at')->get()->map(function ($slot) use ($today): array {
                 $classDate = $today->startOfWeek(CarbonImmutable::SUNDAY)->addDays((int) $slot->weekday);
                 $start = CarbonImmutable::parse($classDate->toDateString().' '.$slot->starts_at, $today->timezone);
@@ -181,10 +182,6 @@ class DashboardController extends Controller
             ->leftJoin('hifz_logs as h', fn ($join) => $join->on('h.student_id', '=', 'st.id')->whereDate('h.date', $today))
             ->where('st.tenant_id', $tenantId)->whereIn('st.id', $studentIds->all())->whereNull('h.id')
             ->select('st.id', 'st.name')->limit(20)->get()->map(fn ($row): array => ['id' => (int) $row->id, 'name' => $row->name])->values();
-
-        $resources = $classIds->isEmpty() ? collect() : DB::table('resources')
-            ->where('tenant_id', $tenantId)->where(fn ($query) => $query->whereNull('class_id')->orWhereIn('class_id', $classIds->all()))
-            ->orderByDesc('created_at')->limit(12)->get(['id', 'category', 'title']);
 
         $atRisk = $studentIds->isEmpty() ? collect() : DB::table('students')
             ->leftJoinSub(
@@ -309,7 +306,6 @@ class DashboardController extends Controller
             'leavePending' => $pendingLeaves,
             'studentRemarks' => $studentRemarks,
             'atRisk' => $atRisk,
-            'resources' => $resources,
         ];
     }
 };

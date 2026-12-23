@@ -85,7 +85,7 @@ test('a branch admin cannot download another branches student document', functio
     $madrasa = Madrasa::factory()->create();
     $branchA = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Documents A', 'is_active' => true]);
     $branchB = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Documents B', 'is_active' => true]);
-    $admin->forceFill(['branch_id' => $branchA->id])->save();
+    giveBranch($admin, $branchA);
     app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
     $student = Student::create(['name' => 'Other Branch Document Student', 'gender' => 'female', 'status' => 'active', 'branch_id' => $branchB->id]);
     $path = "tenants/{$tenant->id}/students/{$student->id}/documents/secret.pdf";

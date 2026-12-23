@@ -8,12 +8,13 @@ use App\Models\Student;
 use App\Models\StudentHifzEnrollment;
 use App\Models\StudentHifzMonthlySummary;
 use App\Models\Tenant;
+use App\Models\User;
+use App\Support\BranchMembership;
 use App\Support\SafeCsv;
 use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -127,7 +128,7 @@ class HifzController extends Controller
         ) {
             $branchId = app(StudentAccess::class)->authorizedBranchId($request->user());
             abort_unless($branchId !== null, 403);
-            $teacherBranchId = DB::table('users')->where('id', $validated['assigned_hifz_teacher_id'])->value('branch_id');
+            $teacherBranchId = app(BranchMembership::class)->of(User::query()->findOrFail((int) $validated['assigned_hifz_teacher_id']), (int) app(TenantContext::class)->current()?->getKey());
             if ($teacherBranchId !== null && (int) $teacherBranchId !== $branchId) {
                 throw ValidationException::withMessages([
                     'assigned_hifz_teacher_id' => 'Select a Hifz teacher assigned to this branch.',

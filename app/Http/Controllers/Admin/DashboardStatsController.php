@@ -85,7 +85,7 @@ class DashboardStatsController extends Controller
 
         // ── Members ──────────────────────────────────────────────────────
         $members = $tenant->users()
-            ->when($request->user()->isBranchAdmin(), fn ($query) => $query->where('users.branch_id', app(StudentAccess::class)->authorizedBranchId($request->user()) ?? 0))
+            ->when($request->user()->isBranchAdmin(), fn ($query) => $query->where('tenant_user.branch_id', app(StudentAccess::class)->authorizedBranchId($request->user()) ?? 0))
             ->get(['users.id', 'users.name', 'users.email'])
             ->map(fn (User $u) => [
                 'id' => $u->id,
@@ -137,8 +137,8 @@ class DashboardStatsController extends Controller
         // ── Staff attendance today (teachers & staff, branch-scoped) ─────
         $teacherIds = $tenant->users()
             ->wherePivotIn('role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])
-            ->when($request->user()->isBranchAdmin(), fn ($q) => $q->where('users.branch_id', app(StudentAccess::class)->authorizedBranchId($request->user()) ?? 0))
-            ->when(isset($filters['branch_id']) && $request->user()->isMadrasaAdmin(), fn ($q) => $q->where('users.branch_id', $filters['branch_id']))
+            ->when($request->user()->isBranchAdmin(), fn ($q) => $q->where('tenant_user.branch_id', app(StudentAccess::class)->authorizedBranchId($request->user()) ?? 0))
+            ->when(isset($filters['branch_id']) && $request->user()->isMadrasaAdmin(), fn ($q) => $q->where('tenant_user.branch_id', $filters['branch_id']))
             ->pluck('users.id');
         $staffToday = StaffAttendance::whereDate('date', $today)
             ->whereIn('user_id', $teacherIds)

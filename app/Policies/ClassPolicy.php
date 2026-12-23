@@ -79,30 +79,11 @@ class ClassPolicy
         return $tenant !== null && (int) $class->tenant_id === (int) $tenant->getKey();
     }
 
-    /**
-     * Check if the user has an authorized branch.
-     */
-    private function hasAuthorizedBranch(User $user): bool
-    {
-        return app(StudentAccess::class)->authorizedBranchId($user) !== null;
-    }
-
-    /**
-     * Check if the user can access the class (branch-level check).
-     */
+    /** A class with no branch is for the owner and admins only. */
     private function canAccessClass(User $user, MadrasaClass $class): bool
     {
-        if (! $this->hasAuthorizedBranch($user)) {
-            return false;
-        }
-
         $branchId = app(StudentAccess::class)->authorizedBranchId($user);
 
-        // If class has no branch_id, it's accessible to all branch admins in the tenant
-        if ($class->branch_id === null) {
-            return true;
-        }
-
-        return (int) $class->branch_id === $branchId;
+        return $branchId !== null && (int) $class->branch_id === $branchId;
     }
 }

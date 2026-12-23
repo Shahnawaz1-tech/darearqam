@@ -9,24 +9,6 @@ import { logout } from '@/routes';
 import { cn } from '@/lib/utils';
 import type { Permission } from '@/types';
 
-/** Keys shown first, in the order of the design reference. */
-const PRIMARY_ORDER = [
-    'admin-dashboard',
-    'staff-dashboard',
-    'student-dashboard',
-    'parent-dashboard',
-    'admission',
-    'students',
-    'staff',
-    'admin-attendance',
-    'teacher-attendance',
-    'student-attendance',
-    'admin-reports',
-    'fees',
-    'student-fees',
-    'branding',
-];
-
 export function MobileNavigationDrawer({
     open,
     onClose,
@@ -39,18 +21,15 @@ export function MobileNavigationDrawer({
     const [languageOpen, setLanguageOpen] = useState(false);
     const can = page.props.auth.can as Partial<Record<Permission, boolean>>;
     const tenant = page.props.tenancy.current;
-    const role = (tenant?.role ?? '').replace(/_/g, ' ');
+    const role = tenant
+        ? t(`role.${tenant.role}` as Parameters<typeof t>[0])
+        : t('brand.place');
 
-    const { primary, secondary } = useMemo(() => {
-        const all = buildNavigation(can).flatMap((group) => group.items);
-        const first = PRIMARY_ORDER.map((key) =>
-            all.find((item) => item.key === key),
-        ).filter((item): item is NavLink => Boolean(item));
-        return {
-            primary: first,
-            secondary: all.filter((item) => !first.includes(item)),
-        };
-    }, [can]);
+    const onPlatform = page.url.startsWith('/platform');
+    const groups = useMemo(
+        () => buildNavigation(can, onPlatform ? '/platform' : ''),
+        [can, onPlatform],
+    );
 
     // Close on route change and on Escape; lock body scroll while open.
     useEffect(() => {
@@ -150,17 +129,18 @@ export function MobileNavigationDrawer({
                 </div>
 
                 <nav className="flex-1 overflow-y-auto bg-card py-2">
-                    <ul className="space-y-0.5">{primary.map(renderItem)}</ul>
-                    {secondary.length > 0 && (
-                        <>
-                            <p className="px-6 pt-4 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                                {t('mobile.moreModules')}
-                            </p>
+                    {groups.map((group) => (
+                        <section key={group.key}>
+                            {group.key !== 'overview' && (
+                                <h2 className="px-6 pt-4 pb-1 text-xs font-semibold text-muted-foreground">
+                                    {t(group.label)}
+                                </h2>
+                            )}
                             <ul className="space-y-0.5">
-                                {secondary.map(renderItem)}
+                                {group.items.map(renderItem)}
                             </ul>
-                        </>
-                    )}
+                        </section>
+                    ))}
                 </nav>
 
                 <div className="border-t border-border bg-card py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">

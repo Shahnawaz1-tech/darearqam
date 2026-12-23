@@ -105,6 +105,7 @@ class Student extends Model
         return $this->hasMany(LeaveRequest::class);
     }
 
+    /** @return BelongsTo<StudentSection, $this> */
     public function section(): BelongsTo
     {
         return $this->belongsTo(StudentSection::class, 'section_id');

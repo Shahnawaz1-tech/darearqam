@@ -80,7 +80,7 @@ test('accountants can read students but cannot open write-only admin routes', fu
     $tenant->users()->attach($accountant->id, ['role' => Tenant::ROLE_ACCOUNTANT]);
     $madrasa = Madrasa::factory()->create();
     $branch = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Accountant Branch', 'is_active' => true]);
-    $accountant->forceFill(['branch_id' => $branch->id])->save();
+    giveBranch($accountant, $branch);
     app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
     $student = Student::create([
         'name' => 'Read Only Student',
@@ -131,7 +131,7 @@ test('branch admins can read and manage only students in their assigned branch',
     $madrasa = Madrasa::factory()->create();
     $branchA = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Branch A', 'is_active' => true]);
     $branchB = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Branch B', 'is_active' => true]);
-    $branchAdmin->forceFill(['branch_id' => $branchA->id])->save();
+    giveBranch($branchAdmin, $branchA);
     app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
     $branchAStudent = Student::create([
         'name' => 'Branch A Student',

@@ -45,8 +45,7 @@ class StaffAttendanceController extends Controller
                     fn (QueryBuilder $q) => $q
                         ->where('tenant_id', $tenant->id)
                         ->whereIn('role', $roles)
-                        ->when($branchId !== null, fn ($query) => $query->whereExists(fn (QueryBuilder $users) => $users
-                            ->selectRaw('1')->from('users')->whereColumn('users.id', 'tenant_user.user_id')->where('users.branch_id', $branchId))),
+                        ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId)),
                 ),
             ],
             'attendance.*.status' => [

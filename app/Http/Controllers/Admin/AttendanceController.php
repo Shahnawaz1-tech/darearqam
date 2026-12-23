@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\BranchMembership;
 use App\Http\Controllers\Controller;
 use App\Models\Attendance;
 use App\Models\MadrasaClass;
@@ -234,7 +235,7 @@ class AttendanceController extends Controller
                 ->where('tenant_id', $tenant->id)
                 ->whereBetween('date', [$validated['date_from'], $validated['date_to']])
                 ->when($session !== 'all', fn ($query) => $query->where('session', $session))
-                ->whereHas('user', fn ($query) => $query->when($branchId !== null, fn ($users) => $users->where('users.branch_id', $branchId)))
+                ->whereHas('user', fn ($query) => $query->when($branchId !== null, fn ($users) => app(BranchMembership::class)->limit($users, $branchId, 'users.id', (int) $tenant->id)))
                 ->orderBy('date')
                 ->get();
 

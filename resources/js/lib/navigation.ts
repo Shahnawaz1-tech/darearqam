@@ -4,18 +4,25 @@ import {
     Bell,
     BookMarked,
     BookOpen,
+    Building2,
     CalendarCheck,
+    CalendarOff,
     CalendarDays,
     ClipboardCheck,
     CloudDownload,
     FileText,
     FlaskConical,
+    Layers,
     ReceiptText,
+    ScanLine,
+    School,
     Globe,
     GraduationCap,
     IdCard,
     LayoutDashboard,
     MessageCircle,
+    MessageSquareText,
+    NotebookPen,
     Palette,
     ShieldCheck,
     UserRound,
@@ -78,6 +85,7 @@ export interface NavGroup {
 
 const staffDashboardUrl = staffDashboard.url();
 
+/** In the order a madrasa works: admission, teaching, attendance, exams, fees. */
 const GROUPS: NavGroup[] = [
     {
         key: 'overview',
@@ -116,7 +124,7 @@ const GROUPS: NavGroup[] = [
         ],
     },
     {
-        key: 'student-lifecycle',
+        key: 'students',
         label: 'nav.group.studentLifecycle',
         icon: GraduationCap,
         items: [
@@ -146,13 +154,36 @@ const GROUPS: NavGroup[] = [
                 label: 'nav.academicSessions',
                 href: adminAcademicSessions.url(),
                 icon: CalendarDays,
+                requires: ['sessions.view'],
+                match: ['/admin/admission-settings'],
+            },
+            {
+                key: 'classes',
+                label: 'nav.classes',
+                href: '/admin/classes',
+                icon: School,
                 requires: ['classes.view'],
-                match: [
-                    '/admin/classes',
-                    '/admin/sections',
-                    '/admin/subjects',
-                    '/admin/admission-settings',
-                ],
+            },
+            {
+                key: 'sections',
+                label: 'nav.sections',
+                href: '/admin/sections',
+                icon: Layers,
+                requires: ['classes.view'],
+            },
+            {
+                key: 'subjects',
+                label: 'nav.subjects',
+                href: '/admin/subjects',
+                icon: BookOpen,
+                requires: ['classes.view'],
+            },
+            {
+                key: 'teacher-classes',
+                label: 'nav.myClasses',
+                href: `${staffDashboardUrl}#classes`,
+                icon: BookOpen,
+                requires: ['staff.dashboard'],
             },
             {
                 key: 'teacher-subjects',
@@ -162,18 +193,88 @@ const GROUPS: NavGroup[] = [
                 requires: ['staff.dashboard'],
             },
             {
-                key: 'exams',
-                label: 'nav.exams',
-                href: '/admin/exams',
-                icon: FileText,
-                requires: ['exams.manage'],
+                key: 'student-courses',
+                label: 'nav.courses',
+                href: studentCourses.url(),
+                icon: BookOpen,
+                requires: ['student.portal'],
             },
             {
-                key: 'teacher-exams',
-                label: 'nav.exams',
-                href: '/teacher/exams',
-                icon: FileText,
-                requires: ['exams.teach'],
+                key: 'timetable',
+                label: 'nav.timetable',
+                href: '/admin/timetable',
+                icon: CalendarDays,
+                requires: ['classes.view'],
+            },
+            {
+                key: 'teacher-timetable',
+                label: 'nav.timetable',
+                href: '/teacher/timetable',
+                icon: CalendarDays,
+                requires: ['staff.dashboard'],
+            },
+            {
+                key: 'student-timetable',
+                label: 'nav.timetable',
+                href: studentTimetable.url(),
+                icon: CalendarDays,
+                requires: ['student.portal'],
+            },
+            {
+                key: 'homework',
+                label: 'nav.homework',
+                href: '/admin/homework',
+                icon: ClipboardCheck,
+                requires: ['classes.view'],
+            },
+            {
+                key: 'teacher-homework',
+                label: 'nav.homework',
+                href: '/teacher/homework',
+                icon: ClipboardCheck,
+                requires: ['staff.dashboard'],
+            },
+            {
+                key: 'student-homework',
+                label: 'nav.homework',
+                href: studentHomework.url(),
+                icon: ClipboardCheck,
+                requires: ['student.portal'],
+            },
+            {
+                key: 'class-diary',
+                label: 'diary.title',
+                href: '/admin/class-diary',
+                icon: NotebookPen,
+                requires: ['classes.view'],
+            },
+            {
+                key: 'teacher-class-diary',
+                label: 'diary.title',
+                href: '/teacher/class-diary',
+                icon: NotebookPen,
+                requires: ['staff.dashboard'],
+            },
+            {
+                key: 'student-class-diary',
+                label: 'diary.title',
+                href: '/student/class-diary',
+                icon: NotebookPen,
+                requires: ['student.portal'],
+            },
+            {
+                key: 'remarks',
+                label: 'remarks.title',
+                href: '/admin/remarks',
+                icon: MessageSquareText,
+                requires: ['classes.view'],
+            },
+            {
+                key: 'teacher-remarks',
+                label: 'remarks.title',
+                href: '/teacher/remarks',
+                icon: MessageSquareText,
+                requires: ['staff.dashboard'],
             },
             {
                 key: 'syllabus-admin',
@@ -196,33 +297,27 @@ const GROUPS: NavGroup[] = [
                 icon: ClipboardCheck,
                 requires: ['syllabus.operator'],
             },
+        ],
+    },
+    {
+        key: 'attendance',
+        label: 'nav.group.operations',
+        icon: CalendarCheck,
+        items: [
             {
-                key: 'teacher-timetable',
-                label: 'nav.timetable',
-                href: `${staffDashboardUrl}#timetable`,
-                icon: CalendarDays,
+                key: 'admin-attendance',
+                label: 'nav.attendance',
+                href: adminAttendance.url(),
+                icon: CalendarCheck,
+                requires: ['attendance.view'],
+                exact: true,
+            },
+            {
+                key: 'teacher-attendance',
+                label: 'nav.attendance',
+                href: `${staffDashboardUrl}#attendance`,
+                icon: CalendarCheck,
                 requires: ['staff.dashboard'],
-            },
-            {
-                key: 'teacher-homework',
-                label: 'nav.homework',
-                href: `${staffDashboardUrl}#homework`,
-                icon: ClipboardCheck,
-                requires: ['staff.dashboard'],
-            },
-            {
-                key: 'student-courses',
-                label: 'nav.courses',
-                href: studentCourses.url(),
-                icon: BookOpen,
-                requires: ['student.portal'],
-            },
-            {
-                key: 'student-timetable',
-                label: 'nav.timetable',
-                href: studentTimetable.url(),
-                icon: CalendarDays,
-                requires: ['student.portal'],
             },
             {
                 key: 'student-attendance',
@@ -232,16 +327,51 @@ const GROUPS: NavGroup[] = [
                 requires: ['student.portal'],
             },
             {
-                key: 'student-homework',
-                label: 'nav.homework',
-                href: studentHomework.url(),
-                icon: ClipboardCheck,
+                key: 'leave',
+                label: 'nav.leave',
+                href: '/admin/leave-requests',
+                icon: CalendarOff,
+                requires: ['classes.view'],
+            },
+            {
+                key: 'teacher-leave',
+                label: 'nav.leave',
+                href: '/teacher/leave-requests',
+                icon: CalendarOff,
+                requires: ['staff.dashboard'],
+            },
+            {
+                key: 'student-leave',
+                label: 'nav.leave',
+                href: '/student/leave-requests',
+                icon: CalendarOff,
                 requires: ['student.portal'],
             },
             {
-                key: 'student-results',
-                label: 'nav.results',
-                href: studentResults.url(),
+                key: 'attendance-scan',
+                label: 'nav.attendanceScan',
+                href: '/attendance/scan',
+                icon: ScanLine,
+                requires: ['attendance.scan'],
+            },
+            {
+                key: 'id-cards',
+                label: 'nav.documents.idCards',
+                href: adminIdCards.url(),
+                icon: IdCard,
+                requires: ['attendance.view'],
+            },
+            {
+                key: 'staff-id-card',
+                label: 'nav.myIdCard',
+                href: '/staff/id-card',
+                icon: IdCard,
+                requires: ['staff.dashboard'],
+            },
+            {
+                key: 'student-id-card',
+                label: 'nav.idCard',
+                href: studentIdCard.url(),
                 icon: GraduationCap,
                 requires: ['student.portal'],
             },
@@ -269,73 +399,30 @@ const GROUPS: NavGroup[] = [
         ],
     },
     {
-        key: 'operations',
-        label: 'nav.group.operations',
-        icon: ClipboardCheck,
-        items: [
-            {
-                key: 'admin-attendance',
-                label: 'nav.attendance',
-                href: adminAttendance.url(),
-                icon: CalendarCheck,
-                requires: ['attendance.view'],
-                exact: true,
-            },
-            {
-                key: 'admin-reports',
-                label: 'nav.reports',
-                href: '/admin/reports',
-                icon: BarChart3,
-                requires: ['admin.dashboard'],
-            },
-            {
-                key: 'teacher-classes',
-                label: 'nav.myClasses',
-                href: `${staffDashboardUrl}#classes`,
-                icon: BookOpen,
-                requires: ['staff.dashboard'],
-            },
-            {
-                key: 'teacher-attendance',
-                label: 'nav.attendance',
-                href: `${staffDashboardUrl}#attendance`,
-                icon: CalendarCheck,
-                requires: ['staff.dashboard'],
-            },
-            {
-                key: 'teacher-performance',
-                label: 'nav.subjectPerformance',
-                href: `${staffDashboardUrl}#performance`,
-                icon: GraduationCap,
-                requires: ['staff.dashboard'],
-            },
-        ],
-    },
-    {
-        key: 'people',
-        label: 'nav.group.people',
-        icon: Users,
-        items: [
-            {
-                key: 'staff',
-                label: 'nav.teachers',
-                href: adminStaff.url(),
-                icon: Users,
-                requires: ['staff.view'],
-            },
-        ],
-    },
-    {
-        key: 'documents',
-        label: 'nav.group.documents',
+        key: 'exams',
+        label: 'nav.group.exams',
         icon: FileText,
         items: [
             {
-                key: 'id-cards',
-                label: 'nav.documents.idCards',
-                href: adminIdCards.url(),
-                icon: IdCard,
-                requires: ['attendance.view'],
+                key: 'exams',
+                label: 'nav.exams',
+                href: '/admin/exams',
+                icon: FileText,
+                requires: ['exams.manage'],
+            },
+            {
+                key: 'teacher-exams',
+                label: 'nav.exams',
+                href: '/teacher/exams',
+                icon: FileText,
+                requires: ['exams.teach'],
+            },
+            {
+                key: 'student-results',
+                label: 'nav.results',
+                href: studentResults.url(),
+                icon: GraduationCap,
+                requires: ['student.portal'],
             },
             {
                 key: 'result-cards',
@@ -345,32 +432,11 @@ const GROUPS: NavGroup[] = [
                 requires: ['admin.dashboard'],
             },
             {
-                key: 'fee-vouchers',
-                label: 'nav.documents.feeVouchers',
-                href: '/admin/documents/fee-vouchers',
-                icon: ReceiptText,
-                requires: ['admin.dashboard'],
-            },
-            {
-                key: 'fee-receipts',
-                label: 'nav.documents.feeReceipts',
-                href: '/admin/documents/fee-receipts',
-                icon: Wallet,
-                requires: ['admin.dashboard'],
-            },
-            {
-                key: 'certificates',
-                label: 'nav.documents.certificates',
-                href: '/admin/documents/certificates',
-                icon: Award,
-                requires: ['admin.dashboard'],
-            },
-            {
-                key: 'student-reports',
-                label: 'nav.documents.studentReports',
-                href: '/admin/documents/student-reports',
-                icon: BarChart3,
-                requires: ['admin.dashboard'],
+                key: 'teacher-performance',
+                label: 'nav.subjectPerformance',
+                href: `${staffDashboardUrl}#performance`,
+                icon: GraduationCap,
+                requires: ['staff.dashboard'],
             },
         ],
     },
@@ -393,6 +459,34 @@ const GROUPS: NavGroup[] = [
                 icon: Wallet,
                 requires: ['student.portal'],
             },
+            {
+                key: 'fee-vouchers',
+                label: 'nav.documents.feeVouchers',
+                href: '/admin/documents/fee-vouchers',
+                icon: ReceiptText,
+                requires: ['admin.dashboard'],
+            },
+            {
+                key: 'fee-receipts',
+                label: 'nav.documents.feeReceipts',
+                href: '/admin/documents/fee-receipts',
+                icon: Wallet,
+                requires: ['admin.dashboard'],
+            },
+        ],
+    },
+    {
+        key: 'staff',
+        label: 'nav.group.people',
+        icon: Users,
+        items: [
+            {
+                key: 'staff',
+                label: 'nav.teachers',
+                href: adminStaff.url(),
+                icon: Users,
+                requires: ['staff.view'],
+            },
         ],
     },
     {
@@ -401,24 +495,10 @@ const GROUPS: NavGroup[] = [
         icon: Bell,
         items: [
             {
-                key: 'homepage',
-                label: 'nav.homepage',
-                href: '/admin/homepage',
-                icon: Globe,
-                requires: ['homepage.manage'],
-            },
-            {
                 key: 'notices',
                 label: 'nav.notices',
                 href: adminNotices.url(),
                 icon: Bell,
-                requires: ['notices.manage'],
-            },
-            {
-                key: 'contact-inquiries',
-                label: 'nav.contactInquiries',
-                href: '/admin/contact-inquiries',
-                icon: MessageCircle,
                 requires: ['notices.manage'],
             },
             {
@@ -436,19 +516,98 @@ const GROUPS: NavGroup[] = [
                 requires: ['staff.dashboard'],
             },
             {
+                key: 'messages',
+                label: 'nav.messages',
+                href: '/admin/messages',
+                match: ['/admin/discussions'],
+                icon: MessageCircle,
+                requires: ['classes.view'],
+            },
+            {
                 key: 'teacher-messages',
                 label: 'nav.messages',
-                href: `${staffDashboardUrl}#messages`,
+                href: '/teacher/messages',
+                match: ['/teacher/discussions'],
                 icon: MessageCircle,
                 requires: ['staff.dashboard'],
+            },
+            {
+                key: 'student-discussions',
+                label: 'messages.classes',
+                href: '/student/discussions',
+                icon: MessageCircle,
+                requires: ['student.portal'],
+            },
+            {
+                key: 'contact-inquiries',
+                label: 'nav.contactInquiries',
+                href: '/admin/contact-inquiries',
+                icon: MessageCircle,
+                requires: ['notices.manage'],
             },
         ],
     },
     {
-        key: 'access',
-        label: 'nav.group.access',
-        icon: ShieldCheck,
+        key: 'documents',
+        label: 'nav.group.documents',
+        icon: BarChart3,
         items: [
+            {
+                key: 'admin-reports',
+                label: 'nav.reports',
+                href: '/admin/reports',
+                icon: BarChart3,
+                requires: ['admin.dashboard'],
+            },
+            {
+                key: 'student-reports',
+                label: 'nav.documents.studentReports',
+                href: '/admin/documents/student-reports',
+                icon: BarChart3,
+                requires: ['admin.dashboard'],
+            },
+            {
+                key: 'certificates',
+                label: 'nav.documents.certificates',
+                href: '/admin/documents/certificates',
+                icon: Award,
+                requires: ['admin.dashboard'],
+            },
+        ],
+    },
+    {
+        key: 'website',
+        label: 'nav.group.website',
+        icon: Globe,
+        items: [
+            {
+                key: 'homepage',
+                label: 'nav.homepage',
+                href: '/admin/homepage',
+                icon: Globe,
+                requires: ['homepage.manage'],
+            },
+        ],
+    },
+    {
+        key: 'settings',
+        label: 'nav.group.administration',
+        icon: Palette,
+        items: [
+            {
+                key: 'branding',
+                label: 'nav.settings',
+                href: adminSettings.url(),
+                icon: Palette,
+                requires: ['branding.update'],
+            },
+            {
+                key: 'branches',
+                label: 'nav.branches',
+                href: '/admin/branches',
+                icon: Building2,
+                requires: ['branches.manage'],
+            },
             {
                 key: 'users',
                 label: 'nav.users',
@@ -461,21 +620,7 @@ const GROUPS: NavGroup[] = [
                 label: 'nav.pendingApprovals',
                 href: userApprovals.url(),
                 icon: ShieldCheck,
-                requires: ['users.manage'],
-            },
-        ],
-    },
-    {
-        key: 'administration',
-        label: 'nav.group.administration',
-        icon: Palette,
-        items: [
-            {
-                key: 'branding',
-                label: 'nav.settings',
-                href: adminSettings.url(),
-                icon: Palette,
-                requires: ['branding.update'],
+                requires: ['registrations.review'],
             },
             {
                 key: 'attendance-alerts',
@@ -493,6 +638,52 @@ const GROUPS: NavGroup[] = [
             },
         ],
     },
+    {
+        key: 'account',
+        label: 'nav.group.account',
+        icon: UserRound,
+        items: [
+            {
+                key: 'student-profile',
+                label: 'nav.profile',
+                href: studentProfile.url(),
+                icon: UserRound,
+                requires: ['student.portal'],
+            },
+            {
+                key: 'profile',
+                label: 'nav.profile',
+                href: profileEdit.url(),
+                icon: UserRound,
+                requires: [
+                    'admin.dashboard',
+                    'staff.dashboard',
+                    'parent.dashboard',
+                    'fees.view',
+                    'syllabus.operator',
+                    'platform.manage',
+                ],
+            },
+            {
+                key: 'offline-mode',
+                label: 'nav.offlineMode',
+                href: '/offline/setup',
+                icon: CloudDownload,
+                requires: ['offline.prepare'],
+            },
+            {
+                key: 'platform',
+                label: 'nav.group.platform',
+                href: platformDemoRequests.url(),
+                icon: ShieldCheck,
+                requires: ['platform.manage'],
+            },
+        ],
+    },
+];
+
+/** The platform owner's own menu, shown on /platform pages. */
+const PLATFORM_GROUPS: NavGroup[] = [
     {
         key: 'platform',
         label: 'nav.group.platform',
@@ -520,20 +711,6 @@ const GROUPS: NavGroup[] = [
         icon: UserRound,
         items: [
             {
-                key: 'student-profile',
-                label: 'nav.profile',
-                href: studentProfile.url(),
-                icon: UserRound,
-                requires: ['student.portal'],
-            },
-            {
-                key: 'student-id-card',
-                label: 'nav.idCard',
-                href: studentIdCard.url(),
-                icon: GraduationCap,
-                requires: ['student.portal'],
-            },
-            {
                 key: 'profile',
                 label: 'nav.profile',
                 href: profileEdit.url(),
@@ -543,14 +720,16 @@ const GROUPS: NavGroup[] = [
                     'staff.dashboard',
                     'parent.dashboard',
                     'fees.view',
+                    'syllabus.operator',
+                    'platform.manage',
                 ],
             },
             {
-                key: 'offline-mode',
-                label: 'nav.offlineMode',
-                href: '/offline/setup',
-                icon: CloudDownload,
-                requires: ['offline.prepare'],
+                key: 'back-to-madrasa',
+                label: 'nav.backToMadrasa',
+                href: '/dashboard',
+                icon: LayoutDashboard,
+                requires: ['madrasa.member'],
             },
         ],
     },
@@ -558,19 +737,25 @@ const GROUPS: NavGroup[] = [
 
 export function buildNavigation(
     can: Partial<Record<Permission, boolean>>,
+    url = '',
 ): NavGroup[] {
     const seen = new Set<string>();
+    const platform =
+        can['platform.manage'] &&
+        (url.startsWith('/platform') || !can['madrasa.member']);
 
-    return GROUPS.map((group) => ({
-        ...group,
-        items: group.items.filter((item) => {
-            if (!item.requires.some((permission) => can[permission]))
-                return false;
-            if (seen.has(item.href)) return false;
-            seen.add(item.href);
-            return true;
-        }),
-    })).filter((group) => group.items.length > 0);
+    return (platform ? PLATFORM_GROUPS : GROUPS)
+        .map((group) => ({
+            ...group,
+            items: group.items.filter((item) => {
+                if (!item.requires.some((permission) => can[permission]))
+                    return false;
+                if (seen.has(item.href)) return false;
+                seen.add(item.href);
+                return true;
+            }),
+        }))
+        .filter((group) => group.items.length > 0);
 }
 
 export function homeHref(can: Partial<Record<Permission, boolean>>): string {

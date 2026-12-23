@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use Illuminate\Support\Carbon;
+
 /**
  * One paper of an exam.
  *
@@ -9,7 +11,7 @@ namespace App\Models;
  * @property int $exam_id
  * @property int|null $subject_id
  * @property string $subject
- * @property \Illuminate\Support\Carbon|null $date
+ * @property Carbon|null $date
  * @property string|null $time
  * @property string|null $hall
  * @property int $total_marks

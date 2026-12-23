@@ -34,7 +34,7 @@ export default function TeacherSubjectStudentsPage({
             <Head title={`${subject.name} · ${darja.name}`} />
             <main className="w-full min-w-0 bg-[var(--page)] p-3 sm:p-5 xl:p-6">
                 <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
-                    <header className="rounded-2xl bg-[var(--brand)] p-5 text-white shadow-sm sm:p-7">
+                    <header className="rounded-2xl bg-brand p-5 text-white shadow-sm sm:p-7">
                         <Link
                             href={index.url()}
                             className="mb-4 inline-flex items-center gap-2 text-xs font-semibold text-white/80 hover:text-white"
@@ -122,7 +122,7 @@ export default function TeacherSubjectStudentsPage({
                                             key={`${position}-${label}`}
                                             href={link.url}
                                             preserveScroll
-                                            className={`rounded-md border px-3 py-1.5 text-xs ${link.active ? 'border-[var(--brand)] bg-[var(--brand)] text-white' : 'border-slate-200 hover:bg-slate-50'}`}
+                                            className={`rounded-md border px-3 py-1.5 text-xs ${link.active ? 'border-[var(--brand)] bg-brand text-white' : 'border-slate-200 hover:bg-slate-50'}`}
                                         >
                                             {label}
                                         </Link>

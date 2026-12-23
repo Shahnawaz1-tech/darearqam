@@ -137,7 +137,7 @@ test('branch admin cannot create an exam or enter results for another branch cla
     $madrasa = Madrasa::factory()->create();
     $branchA = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Exam Branch A']);
     $branchB = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Exam Branch B']);
-    $branchAdmin->forceFill(['branch_id' => $branchA->id])->save();
+    giveBranch($branchAdmin, $branchA);
     $otherBranchClass = MadrasaClass::create([
         'name' => 'Exam Branch B Class', 'type' => 'general', 'session' => '2026', 'branch_id' => $branchB->id,
     ]);
@@ -175,7 +175,7 @@ test('branch admin report-card ID cannot pair an own student with a foreign-bran
     $madrasa = Madrasa::factory()->create();
     $branchA = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Report Card Branch A']);
     $branchB = Branch::factory()->create(['madrasa_id' => $madrasa->id, 'tenant_id' => $tenant->id, 'name' => 'Report Card Branch B']);
-    $branchAdmin->forceFill(['branch_id' => $branchA->id])->save();
+    giveBranch($branchAdmin, $branchA);
     $classA = MadrasaClass::create(['name' => 'Report Card Class A', 'type' => 'general', 'session' => '2026', 'branch_id' => $branchA->id]);
     $classB = MadrasaClass::create(['name' => 'Report Card Class B', 'type' => 'general', 'session' => '2026', 'branch_id' => $branchB->id]);
     $studentA = Student::create(['name' => 'Branch A Report Student', 'gender' => 'female', 'status' => 'active', 'branch_id' => $branchA->id, 'class_id' => $classA->id]);

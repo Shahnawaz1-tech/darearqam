@@ -1,3 +1,5 @@
+import { useI18n } from '@/lib/i18n';
+import { RemarkList, type Remark } from '@/components/classwork/remark-list';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { ArrowLeft, Download, Trash2, Upload } from 'lucide-react';
 import { useState } from 'react';
@@ -173,6 +175,7 @@ function StudentProfileDesktop({
         remarks: '',
     });
 
+    const { t } = useI18n();
     const info = (label: string, value: unknown) => (
         <div className="rounded-lg border border-border p-3">
             <p className="text-xs text-muted-foreground">{label}</p>
@@ -625,7 +628,10 @@ function StudentProfileDesktop({
                             </div>
                         ))}
                         {activityHistory.length === 0 && statusHistory.length === 0 && <p className="text-sm text-muted-foreground">No activity history.</p>}
-                        {remarks.map((remark) => info('Remark', `${remark.category}: ${remark.body}`))}
+                        <div>
+                            <h3 className="mb-3 font-semibold">{t('remarks.title')}</h3>
+                            <RemarkList remarks={remarks as Remark[]} />
+                        </div>
                     </div>
                 )}
             </main>

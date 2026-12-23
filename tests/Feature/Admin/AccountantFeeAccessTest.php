@@ -35,8 +35,8 @@ function feeMadrasa(string $name): array
 
 function accountantOf(Tenant $tenant, ?int $branchId = null): User
 {
-    $accountant = User::factory()->create(['branch_id' => $branchId]);
-    $tenant->users()->attach($accountant->id, ['role' => Tenant::ROLE_ACCOUNTANT]);
+    $accountant = User::factory()->create();
+    $tenant->users()->attach($accountant->id, ['role' => Tenant::ROLE_ACCOUNTANT, 'branch_id' => $branchId]);
 
     return $accountant;
 }
