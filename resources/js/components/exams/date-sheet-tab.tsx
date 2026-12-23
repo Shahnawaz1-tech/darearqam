@@ -149,7 +149,8 @@ export function DateSheetTab({
                     {rows.map((row, index) => (
                         <fieldset
                             key={row.subject_id}
-                            className="grid grid-cols-2 gap-2 rounded-xl border border-border p-3 md:grid-cols-[repeat(5,minmax(0,1fr))_auto]"
+                            // A date input cannot shrink much below 10rem.
+                            className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-2 rounded-xl border border-border p-3"
                         >
                             <legend className="px-1 font-semibold">
                                 <bdi>{row.name}</bdi>
@@ -227,7 +228,7 @@ export function DateSheetTab({
                             <Button
                                 type="button"
                                 variant="ghost"
-                                className="self-end"
+                                className="self-end justify-self-start"
                                 aria-label={`${t('exams.remove')}: ${row.name}`}
                                 disabled={rows.length === 1}
                                 onClick={() =>

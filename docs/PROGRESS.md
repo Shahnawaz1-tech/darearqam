@@ -1,6 +1,6 @@
 # Progress: madrasa SaaS plan
 
-Start here in a new session. Last updated: 22 December 2026, branch `shan_darearqam`, after Phase 1 (committed locally, not pushed).
+Start here in a new session. Last updated: 23 December 2026, branch `shan_darearqam`, after Phase 1 (committed locally, not pushed).
 
 **Status: Phases 0 and 1 are done. Next is Phase 2, which needs decisions B, E and F.**
 
@@ -197,9 +197,16 @@ Database: one additive migration, `2027_12_23_000001_add_exam_result_workflow.ph
 
 Checks after Phase 1 (SQLite): Pest **498 tests, 496 passed, 2 skipped** (14 new in `ExamWorkflowTest`); type check and build passed; PHPStan 710 errors (765 before, none on new lines). Pint still fails on some edited files for style that was there before.
 
-Browser check on a throwaway database: create exam, enter marks (including over the total and absent), publish, result card (English and Urdu), teacher read-only view after publishing, parent result card link, admin exam page at 360px in English and Urdu.
+Browser check on a throwaway database:
 
-Not checked: MySQL, the live database, 768px, a real phone or printer, the date sheet, rules and history screens in a browser, a teacher entering marks in a browser, the student portal in a browser (tests cover the server side of these).
+- Create exam, date sheet (edit, save, show to students, print), marks (including over the total and absent), publish, change a published mark with a reason, unpublish with a reason, history, result rules (save).
+- Result card in English and Urdu, teacher read-only view after publishing, parent result card link.
+- 360px: exam page in English and Urdu, date sheet in Urdu. 768px: exam list and result rules.
+- Fixed while checking: Urdu names jumped to the far side of their row; date boxes overlapped the time box; dialog title and close button were on the wrong sides in Urdu (shared dialog, all screens); "A+" read "+A" in the rules form; list filters were cut off on tablets.
+
+Not checked: MySQL, the live database, a real phone or printer, cancel and reopen in a browser, a teacher entering marks in a browser, the student portal in a browser, Arabic layout (tests cover the server side of cancel, teacher entry and student cards).
+
+One unpublish took 32 seconds on the test server. Two repeats took about 1 second or less. Cause unknown; watch for it.
 
 Limits:
 
@@ -288,3 +295,4 @@ These are questions only. Nothing here is decided.
 | 22 December 2026 | Baseline, gap check, module matrix and this plan. No application code changed |
 | 22 December 2026 | Plan approved. Phase 0 done |
 | 22 December 2026 | Phase 1 done: exams, date sheet, marks, results, result cards |
+| 23 December 2026 | Remaining Phase 1 screens checked in a browser; small layout and Urdu fixes |
