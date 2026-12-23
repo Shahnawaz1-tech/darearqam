@@ -145,5 +145,13 @@
     "Examination results unpublished.": "تم إلغاء نشر النتائج.",
     "One grade must start at 0%.": "يجب أن يبدأ أحد التقديرات من 0%.",
     "Result rules saved. They apply to results published from now on.": "تم حفظ قواعد النتائج وستطبق على ما يُنشر من الآن.",
-    "Published results are locked. Unpublish the exam or request result edit access.": "النتائج المنشورة مقفلة. ألغِ النشر أو اطلب صلاحية التعديل."
+    "Published results are locked. Unpublish the exam or request result edit access.": "النتائج المنشورة مقفلة. ألغِ النشر أو اطلب صلاحية التعديل.",
+    "Branch created.": "أُنشئ الفرع.",
+    "Branch updated.": "حُدّث الفرع.",
+    "Branch deleted.": "حُذف الفرع.",
+    "This branch has classes, students or staff. Move them first, or make the branch inactive.": "بهذا الفرع صفوف أو طلاب أو عاملون. انقلهم أولًا أو اجعله غير نشط.",
+    "Class branch saved. Students moved: :count": "حُفظ فرع الصف. الطلاب المنقولون: :count",
+    "A branch admin needs a branch.": "يلزم مدير الفرع فرعٌ.",
+    "This branch is inactive.": "هذا الفرع غير نشط.",
+    "Saved.": "تم الحفظ."
 }

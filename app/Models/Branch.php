@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use App\Models\Scopes\TenantScope;
 
 #[Fillable(['name', 'is_active', 'tenant_id'])]
@@ -34,8 +34,9 @@ class Branch extends Model
         return $this->belongsTo(Madrasa::class);
     }
 
-    public function users(): HasMany
+    /** @return BelongsToMany<User, $this> */
+    public function users(): BelongsToMany
     {
-        return $this->hasMany(User::class);
+        return $this->belongsToMany(User::class, 'tenant_user');
     }
 }

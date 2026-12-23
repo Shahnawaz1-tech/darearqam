@@ -147,3 +147,86 @@ test('ID cards and documents are limited the same way', function () {
     expect(namesOn($this, $this->data, 'newAdmin', route('admin.documents.index', 'certificates'), 'students.data'))->toBe([]);
     expect(namesOn($this, $this->data, 'newAdmin', route('admin.documents.index', 'certificates'), 'classes'))->toBe([]);
 });
+
+function sendAs($test, array $data, string $who, string $method, string $route, mixed $parameter = [], array $body = [])
+{
+    return $test->actingAs($data[$who])->withSession(['current_tenant_id' => $data['tenant']->id])
+        ->{$method}(route($route, $parameter), $body);
+}
+
+test('only the owner and admins manage branches, and only their own', function () {
+    $theirs = $this->other['north'];
+    $body = ['name' => 'East', 'is_active' => true];
+
+    openAs($this, $this->data, 'northAdmin', route('admin.branches.index'))->assertForbidden();
+    sendAs($this, $this->data, 'northAdmin', 'post', 'admin.branches.store', [], $body)->assertForbidden();
+
+    sendAs($this, $this->data, 'owner', 'patch', 'admin.branches.update', $theirs['branch']->id, $body)->assertNotFound();
+    sendAs($this, $this->data, 'owner', 'delete', 'admin.branches.destroy', $theirs['branch']->id)->assertNotFound();
+    sendAs($this, $this->data, 'owner', 'patch', 'admin.branches.classes.update', $theirs['class']->id, ['branch_id' => null])->assertNotFound();
+    sendAs($this, $this->data, 'owner', 'patch', 'admin.branches.classes.update', $this->data['north']['class']->id, ['branch_id' => $theirs['branch']->id])
+        ->assertSessionHasErrors('branch_id');
+    sendAs($this, $this->data, 'owner', 'patch', 'admin.branches.people.update', $theirs['teacher']->id, ['branch_id' => null])->assertNotFound();
+
+    expect(namesOn($this, $this->data, 'owner', route('admin.branches.index'), 'branches'))->toBe(['North', 'South']);
+});
+
+test('a branch can be added, renamed and deleted only while unused', function () {
+    sendAs($this, $this->data, 'owner', 'post', 'admin.branches.store', [], ['name' => 'East', 'is_active' => true])->assertSessionHasNoErrors();
+    sendAs($this, $this->data, 'owner', 'post', 'admin.branches.store', [], ['name' => 'East', 'is_active' => true])->assertSessionHasErrors('name');
+
+    actingInBranchMadrasa($this->data['tenant']);
+    $east = Branch::query()->where('name', 'East')->firstOrFail();
+    expect($east->tenant_id)->toBe($this->data['tenant']->id);
+
+    sendAs($this, $this->data, 'owner', 'patch', 'admin.branches.update', $east->id, ['name' => 'West', 'is_active' => false])->assertSessionHasNoErrors();
+    sendAs($this, $this->data, 'owner', 'patch', 'admin.branches.classes.update', $this->data['none']['class']->id, ['branch_id' => $east->id])
+        ->assertSessionHasErrors('branch_id');
+    sendAs($this, $this->data, 'owner', 'delete', 'admin.branches.destroy', $east->id)->assertSessionHasNoErrors();
+    sendAs($this, $this->data, 'owner', 'delete', 'admin.branches.destroy', $this->data['north']['branch']->id)->assertSessionHasErrors('branch');
+
+    actingInBranchMadrasa($this->data['tenant']);
+    expect(Branch::query()->orderBy('name')->pluck('name')->all())->toBe(['North', 'South']);
+});
+
+test('moving a class takes its sections and students with it', function () {
+    $unassigned = $this->data['none'];
+    $north = $this->data['north']['branch'];
+
+    sendAs($this, $this->data, 'owner', 'patch', 'admin.branches.classes.update', $unassigned['class']->id, ['branch_id' => $north->id])
+        ->assertSessionHasNoErrors();
+
+    expect(namesOn($this, $this->data, 'northAdmin', route('admin.classes.index'), 'classes'))
+        ->toBe(['Mine North Class', 'Mine Unassigned Class']);
+
+    actingInBranchMadrasa($this->data['tenant']);
+    expect($unassigned['section']->fresh()->branch_id)->toBe($north->id)
+        ->and($unassigned['student']->fresh()->branch_id)->toBe($north->id)
+        ->and($unassigned['student']->activityLogs()->where('action', 'branch_changed')->count())->toBe(1);
+});
+
+test('only the owner appoints, moves or removes a branch admin', function () {
+    $this->data['admin'] = branchPerson($this->data['tenant'], 'Mine Admin', Tenant::ROLE_ADMIN);
+    $teacher = $this->data['south']['teacher'];
+    $south = $this->data['south']['branch']->id;
+    $north = $this->data['north']['branch']->id;
+    $role = fn (User $user) => $this->data['tenant']->users()->whereKey($user->id)->first()->pivot->only('role', 'branch_id');
+
+    // An admin may place staff, but not hand out or move branch admin rights.
+    sendAs($this, $this->data, 'admin', 'patch', 'admin.branches.people.update', $teacher->id, ['branch_id' => $north])->assertSessionHasNoErrors();
+    sendAs($this, $this->data, 'admin', 'patch', 'admin.branches.people.update', $teacher->id, ['branch_id' => $north, 'branch_admin' => true])->assertForbidden();
+    sendAs($this, $this->data, 'admin', 'patch', 'admin.branches.people.update', $this->data['northAdmin']->id, ['branch_id' => $south])->assertForbidden();
+
+    sendAs($this, $this->data, 'owner', 'patch', 'admin.branches.people.update', $teacher->id, ['branch_id' => null, 'branch_admin' => true])
+        ->assertSessionHasErrors('branch_id');
+    sendAs($this, $this->data, 'owner', 'patch', 'admin.branches.people.update', $teacher->id, ['branch_id' => $south, 'branch_admin' => true])
+        ->assertSessionHasNoErrors();
+    expect($role($teacher))->toEqual(['role' => Tenant::ROLE_BRANCH_ADMIN, 'branch_id' => $south]);
+
+    sendAs($this, $this->data, 'owner', 'patch', 'admin.branches.people.update', $teacher->id, ['branch_id' => $south, 'branch_admin' => false])
+        ->assertSessionHasNoErrors();
+    expect($role($teacher))->toEqual(['role' => Tenant::ROLE_STAFF, 'branch_id' => $south]);
+
+    // An owner is never limited to a branch.
+    sendAs($this, $this->data, 'owner', 'patch', 'admin.branches.people.update', $this->data['admin']->id, ['branch_id' => $north])->assertNotFound();
+});

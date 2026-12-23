@@ -4,6 +4,7 @@ import {
     Bell,
     BookMarked,
     BookOpen,
+    Building2,
     CalendarCheck,
     CalendarDays,
     ClipboardCheck,
@@ -470,6 +471,13 @@ const GROUPS: NavGroup[] = [
         label: 'nav.group.administration',
         icon: Palette,
         items: [
+            {
+                key: 'branches',
+                label: 'nav.branches',
+                href: '/admin/branches',
+                icon: Building2,
+                requires: ['branches.manage'],
+            },
             {
                 key: 'branding',
                 label: 'nav.settings',

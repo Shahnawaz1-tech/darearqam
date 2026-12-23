@@ -22,6 +22,7 @@ export type Permission =
     | 'attendance.view'
     | 'fees.view'
     | 'homepage.manage'
+    | 'branches.manage'
     | 'notices.manage'
     | 'branding.update'
     | 'search.use'

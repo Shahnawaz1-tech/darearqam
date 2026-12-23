@@ -13,6 +13,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import InputError from '@/components/input-error';
+import { useI18n } from '@/lib/i18n';
 import { destroy, index as sectionsIndex, store, update } from '@/routes/admin/sections';
 
 type Section = {
@@ -71,6 +72,7 @@ export default function SectionsPage({
     filters,
     canManage,
 }: Props) {
+    const { t } = useI18n();
     const [form, setForm] = useState<Form>(emptyForm());
     const [editing, setEditing] = useState<Section | null>(null);
     const [dialogOpen, setDialogOpen] = useState(false);
@@ -269,7 +271,7 @@ export default function SectionsPage({
                                     className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm"
                                 >
                                     <option value="">
-                                        Main / all branches
+                                        {t('branches.none')}
                                     </option>
                                     {branches.map((item) => (
                                         <option key={item.id} value={item.id}>
@@ -425,7 +427,7 @@ export default function SectionsPage({
                                         {branches.find(
                                             (branch) =>
                                                 branch.id === section.branch_id,
-                                        )?.name ?? 'Main / all branches'}
+                                        )?.name ?? t('branches.noBranch')}
                                     </td>
                                     <td data-label="Teacher / room" className="px-4 py-3">
                                         <span>{section.teacher_name ?? '—'}</span>

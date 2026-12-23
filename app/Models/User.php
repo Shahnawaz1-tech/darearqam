@@ -62,7 +62,7 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return $this->belongsToMany(Tenant::class)
             ->using(TenantMembership::class)
-            ->withPivot('role')
+            ->withPivot('role', 'branch_id')
             ->withTimestamps()
             ->orderBy('tenants.name');
     }

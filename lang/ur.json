@@ -165,5 +165,13 @@
     "Examination results unpublished.": "امتحانی نتائج کی اشاعت واپس لے لی گئی۔",
     "One grade must start at 0%.": "ایک کیفیت 0 فیصد سے شروع ہونی چاہیے۔",
     "Result rules saved. They apply to results published from now on.": "نتائج کے اصول محفوظ ہو گئے۔ یہ اب سے شائع ہونے والے نتائج پر لاگو ہوں گے۔",
-    "Published results are locked. Unpublish the exam or request result edit access.": "شائع شدہ نتائج مقفل ہیں۔ اشاعت واپس لیں یا ترمیم کی اجازت لیں۔"
+    "Published results are locked. Unpublish the exam or request result edit access.": "شائع شدہ نتائج مقفل ہیں۔ اشاعت واپس لیں یا ترمیم کی اجازت لیں۔",
+    "Branch created.": "شاخ بنا دی گئی۔",
+    "Branch updated.": "شاخ محفوظ ہو گئی۔",
+    "Branch deleted.": "شاخ حذف ہو گئی۔",
+    "This branch has classes, students or staff. Move them first, or make the branch inactive.": "اس شاخ میں درجے، طلبہ یا عملہ موجود ہے۔ پہلے انہیں منتقل کریں، یا شاخ کو غیر فعال کریں۔",
+    "Class branch saved. Students moved: :count": "درجے کی شاخ محفوظ ہو گئی۔ منتقل ہونے والے طلبہ: :count",
+    "A branch admin needs a branch.": "برانچ ایڈمن کے لیے شاخ ضروری ہے۔",
+    "This branch is inactive.": "یہ شاخ غیر فعال ہے۔",
+    "Saved.": "محفوظ ہو گیا۔"
 }

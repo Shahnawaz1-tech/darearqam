@@ -62,7 +62,7 @@ class Tenant extends Model
     {
         return $this->belongsToMany(User::class)
             ->using(TenantMembership::class)
-            ->withPivot('role')
+            ->withPivot('role', 'branch_id')
             ->withTimestamps()
             ->orderBy('users.name');
     }

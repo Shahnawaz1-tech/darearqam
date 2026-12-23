@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\ClearApplicationCachesController;
 use App\Http\Controllers\Admin\ContactInquiryController;
 use App\Http\Controllers\Admin\DashboardStatsController;
 use App\Http\Controllers\Admin\DemoDataController;
+use App\Http\Controllers\Admin\BranchController;
 use App\Http\Controllers\Admin\DocumentController;
 use App\Http\Controllers\Admin\ExamController;
 use App\Http\Controllers\Admin\FeeController;
@@ -270,6 +271,16 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
             ->name('admin.attendance.staff.store');
         Route::delete('admin/attendance/staff/{staffAttendance}', [StaffAttendanceController::class, 'destroy'])
             ->name('admin.attendance.staff.destroy');
+
+        // Branches and who works in them: owners and admins only.
+        Route::middleware(RequireTenantRole::class.':owner,admin')->prefix('admin/branches')->name('admin.branches.')->group(function (): void {
+            Route::get('/', [BranchController::class, 'index'])->name('index');
+            Route::post('/', [BranchController::class, 'store'])->name('store');
+            Route::patch('classes/{class}', [BranchController::class, 'moveClass'])->name('classes.update');
+            Route::patch('people/{user}', [BranchController::class, 'assignPerson'])->name('people.update');
+            Route::patch('{branch}', [BranchController::class, 'update'])->name('update');
+            Route::delete('{branch}', [BranchController::class, 'destroy'])->name('destroy');
+        });
 
         // Public website content: owners and admins only, not branch admins.
         Route::middleware(RequireTenantRole::class.':owner,admin')->prefix('admin/homepage')->name('admin.homepage.')->group(function (): void {
