@@ -13,12 +13,13 @@ use App\Models\MadrasaClass;
 use App\Models\Notice;
 use App\Models\StaffAttendance;
 use App\Models\Student;
-use App\Services\DemoDataService;
 use App\Models\StudentFeePayment;
 use App\Models\StudentHifzEnrollment;
 use App\Models\StudentSection;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\DemoDataService;
+use App\Services\SetupChecklist;
 use App\Support\NavigationPermissions;
 use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
@@ -332,6 +333,7 @@ class DashboardStatsController extends Controller
 
         return Inertia::render('admin/dashboard', [
             'tenantName' => $tenant->name,
+            'setup' => $request->user()->isMadrasaAdmin() ? app(SetupChecklist::class)->for($tenant) : null,
             'userName' => $request->user()?->name ?? 'Administrator',
             'todayDate' => $today->toDateString(),
             'todayLabel' => $today->format('l, j F Y'),

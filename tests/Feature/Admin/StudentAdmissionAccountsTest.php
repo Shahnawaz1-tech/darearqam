@@ -1,14 +1,16 @@
 <?php
 
+use App\Mail\PortalLoginReady;
 use App\Models\Student;
 use App\Models\StudentGuardian;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\PasswordSetupLink;
 use App\Tenancy\TenantContext;
-use App\Mail\AdmissionPortalCredentials;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Inertia\Support\SessionKey;
 use Inertia\Testing\AssertableInertia as Assert;
 
 function admissionPortalTenant(User $admin): Tenant
@@ -23,16 +25,16 @@ function admissionPortalTenant(User $admin): Tenant
 function portalAdmissionPayload(array $overrides = []): array
 {
     return array_merge([
-            'name' => 'Amina Student',
-            'father_name' => 'Parent Name',
-            'gender' => 'female',
-            'status' => 'active',
-            'email' => 'amina.student@example.test',
-            'guardian_name' => 'Parent Name',
-            'guardian_relationship' => 'Father',
-            'guardian_email' => 'parent@example.test',
-            'guardian_phone' => '03001234567',
-        ], $overrides);
+        'name' => 'Amina Student',
+        'father_name' => 'Parent Name',
+        'gender' => 'female',
+        'status' => 'active',
+        'email' => 'amina.student@example.test',
+        'guardian_name' => 'Parent Name',
+        'guardian_relationship' => 'Father',
+        'guardian_email' => 'parent@example.test',
+        'guardian_phone' => '03001234567',
+    ], $overrides);
 }
 
 test('admission can atomically create student and parent logins with linked guardian records', function () {
@@ -58,7 +60,7 @@ test('admission can atomically create student and parent logins with linked guar
         ->and($tenant->users()->whereKey($student->user_id)->firstOrFail()->pivot->role)->toBe(Tenant::ROLE_STUDENT)
         ->and($tenant->users()->whereKey($parent->id)->firstOrFail()->pivot->role)->toBe(Tenant::ROLE_PARENT);
 
-    Mail::assertSent(AdmissionPortalCredentials::class, 1);
+    Mail::assertSent(PortalLoginReady::class, 2);
 });
 
 test('existing parent account can be linked to more than one child without duplication', function () {
@@ -113,3 +115,63 @@ test('first login is routed to password change and disabled users cannot authent
         ->assertSessionHasErrors('email');
 });
 
+test('a new login gets a one-time link instead of a password', function () {
+    $admin = User::factory()->create();
+    $tenant = admissionPortalTenant($admin);
+    Mail::fake();
+    $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])->post(route('admin.students.store'), portalAdmissionPayload(['create_parent_account' => '1']))->assertSessionHasNoErrors();
+    $parent = User::query()->where('email', 'parent@example.test')->sole();
+    $link = null;
+    Mail::assertSent(PortalLoginReady::class, function (PortalLoginReady $mail) use (&$link): bool {
+        $link = $mail->link;
+
+        return $mail->hasTo('parent@example.test') && ! str_contains(strtolower($mail->render()), 'temporary password');
+    });
+    auth()->logout();
+    $this->flushSession();
+
+    // A changed link shows nothing about the account.
+    $this->get(str_replace('password-setup/'.$parent->id, 'password-setup/'.$admin->id, $link))
+        ->assertOk()->assertInertia(fn (Assert $page) => $page->component('auth/set-password')->where('email', null)->where('action', null));
+    $new = ['password' => 'Strong!Pass123', 'password_confirmation' => 'Strong!Pass123'];
+    $this->get($link)->assertInertia(fn (Assert $page) => $page->where('email', 'parent@example.test'));
+    $this->post($link, ['password' => 'short', 'password_confirmation' => 'short'])->assertSessionHasErrors('password');
+    $this->post($link, $new)->assertRedirect(route('login'));
+    expect(Hash::check('Strong!Pass123', $parent->fresh()->password))->toBeTrue()
+        ->and($parent->fresh()->must_change_password)->toBeFalse();
+
+    $this->post($link, ['password' => 'Second!Pass123', 'password_confirmation' => 'Second!Pass123'])->assertSessionHasErrors('password');
+    $this->get($link)->assertInertia(fn (Assert $page) => $page->where('action', null));
+});
+
+test('a setup link stops working after seven days', function () {
+    $user = User::factory()->create();
+    $user->forceFill(['must_change_password' => true])->save();
+    $link = app(PasswordSetupLink::class)->for($user);
+
+    $this->travel(8)->days();
+    $this->get($link)->assertInertia(fn (Assert $page) => $page->where('action', null));
+});
+
+test('the office gets a new link only while the holder has no password of their own', function () {
+    $admin = User::factory()->create();
+    $tenant = admissionPortalTenant($admin);
+    $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])->post(route('admin.students.store'), portalAdmissionPayload(['create_parent_account' => '1']))->assertSessionHasNoErrors();
+    $parent = User::query()->where('email', 'parent@example.test')->sole();
+    $url = route('admin.students.account', Student::query()->sole());
+    $link = fn () => session(SessionKey::FLASH_DATA)['admissionAccountSetupSent']['accounts'][0]['link'];
+
+    $this->post($url, ['account' => 'parent', 'action' => 'reset'])->assertSessionHasNoErrors();
+    expect($link())->toContain('/password-setup/');
+
+    // Also used by another madrasa: this office must not be able to take it over.
+    $other = Tenant::create(['name' => 'Another Madrasa']);
+    $other->users()->attach($parent->id, ['role' => Tenant::ROLE_PARENT]);
+    $this->post($url, ['account' => 'parent', 'action' => 'reset']);
+    expect($link())->toBeNull();
+
+    $other->users()->detach($parent->id);
+    $parent->forceFill(['must_change_password' => false])->save();
+    $this->post($url, ['account' => 'parent', 'action' => 'reset']);
+    expect($link())->toBeNull();
+});

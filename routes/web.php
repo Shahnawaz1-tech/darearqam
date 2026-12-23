@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\ClearApplicationCachesController;
 use App\Http\Controllers\Admin\ContactInquiryController;
 use App\Http\Controllers\Admin\DashboardStatsController;
 use App\Http\Controllers\Admin\DemoDataController;
+use App\Http\Controllers\Admin\DismissSetupController;
 use App\Http\Controllers\Admin\DocumentController;
 use App\Http\Controllers\Admin\ExamController;
 use App\Http\Controllers\Admin\FeeController;
@@ -34,6 +35,7 @@ use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\AttendanceQrController;
 use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\MadrasaApplicationController;
+use App\Http\Controllers\Auth\PasswordSetupController;
 use App\Http\Controllers\Auth\RegistrationSuccessController;
 use App\Http\Controllers\ClassDiaryController;
 use App\Http\Controllers\ContactController;
@@ -102,6 +104,10 @@ Route::middleware('guest')->group(function (): void {
     Route::get('register/madrasa', [MadrasaApplicationController::class, 'create'])->name('madrasa-application.create');
     Route::post('register/madrasa', [MadrasaApplicationController::class, 'store'])
         ->middleware('throttle:madrasa-application')->name('madrasa-application.store');
+    Route::get('password-setup/{user}', [PasswordSetupController::class, 'show'])
+        ->middleware('throttle:30,1')->whereNumber('user')->name('password-setup.show');
+    Route::post('password-setup/{user}', [PasswordSetupController::class, 'store'])
+        ->middleware('throttle:10,1')->whereNumber('user')->name('password-setup.store');
 });
 Route::get('registration/success', RegistrationSuccessController::class)->name('registration.success');
 Route::get('email/verify/{id}/{hash}', EmailVerificationController::class)
@@ -154,6 +160,7 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::get('admin/documents/certificates/{certificate}/print', [DocumentController::class, 'printCertificate'])->name('admin.documents.certificates.print');
         Route::get('admin/dashboard', DashboardStatsController::class)
             ->name('admin.dashboard');
+        Route::post('admin/setup/dismiss', DismissSetupController::class)->name('admin.setup.dismiss');
         Route::get('admin/settings', [BrandingController::class, 'edit'])
             ->name('admin.settings.edit');
         Route::get('admin/admission-settings', [AdmissionSettingsController::class, 'index'])

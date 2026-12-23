@@ -6,7 +6,7 @@ use App\Actions\Students\GenerateAdmissionNumber;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreStudentRequest;
 use App\Http\Requests\Admin\UpdateStudentRequest;
-use App\Mail\AdmissionPortalCredentials;
+use App\Mail\PortalLoginReady;
 use App\Models\AcademicSession;
 use App\Models\Branch;
 use App\Models\MadrasaClass;
@@ -21,6 +21,7 @@ use App\Models\Tenant;
 use App\Models\TenantInvitation;
 use App\Models\User;
 use App\Services\AccountSuspension;
+use App\Services\PasswordSetupLink;
 use App\Services\StudentPlacementCapacity;
 use App\Services\StudentRollNumberGenerator;
 use App\Services\TenantInvitations;
@@ -55,16 +56,27 @@ class StudentController extends Controller
             : $student->guardians()->whereNotNull('user_id')->with('user')->get()->pluck('user')->filter()->first();
         abort_unless($user instanceof User, 404, 'No linked login account was found.');
 
+        $tenant = app(TenantContext::class)->current();
+        abort_unless($tenant instanceof Tenant, 403);
+        $sent = null;
+
         if ($data['action'] === 'reset') {
-            try {
-                $emailStatus = Password::sendResetLink(['email' => $user->email]);
-            } catch (Throwable) {
-                $emailStatus = null;
+            if ($user->must_change_password && ! AccountProtection::isShared($user, $tenant)) {
+                $sent = $this->sendSetupLink($user, $tenant);
+            } else {
+                // The holder already has a password of their own, so only their mailbox gets a link.
+                try {
+                    $emailStatus = Password::sendResetLink(['email' => $user->email]);
+                } catch (Throwable) {
+                    $emailStatus = null;
+                }
+                $sent = [
+                    'email' => $user->email,
+                    'sent' => $emailStatus === Password::RESET_LINK_SENT && config('mail.default') !== 'log',
+                    'link' => null,
+                ];
             }
-            $emailSent = $emailStatus === Password::RESET_LINK_SENT && config('mail.default') !== 'log';
         } else {
-            $tenant = app(TenantContext::class)->current();
-            abort_unless($tenant instanceof Tenant, 403);
             // A login used in another madrasa is stopped here only, not switched off everywhere.
             if (AccountProtection::isShared($user, $tenant)) {
                 $suspension = app(AccountSuspension::class);
@@ -77,7 +89,6 @@ class StudentController extends Controller
                     app(AccountSuspension::class)->restore($user, $tenant, $request->user());
                 }
             }
-            $emailSent = null;
         }
 
         StudentActivityLog::create([
@@ -88,18 +99,35 @@ class StudentController extends Controller
         ]);
 
         if ($data['action'] === 'reset') {
-            Inertia::flash('admissionAccountSetupSent', [
-                'student' => $student->name,
-                'emails' => $emailSent ? [$user->email] : [],
-                'failed' => $emailSent ? [] : [$user->email],
-            ]);
+            Inertia::flash('admissionAccountSetupSent', ['student' => $student->name, 'accounts' => [$sent]]);
 
-            return back()->with($emailSent ? 'success' : 'warning', $emailSent
-                ? 'A secure password reset link was emailed to '.$user->email.'.'
-                : 'Password reset email was not delivered. Configure SMTP mail settings, then retry.');
+            return back();
         }
 
         return back()->with('success', __('Login account updated.'));
+    }
+
+    /**
+     * Emails a new account holder a link to choose a password. The link is also
+     * returned, because many families have no working email address.
+     *
+     * @return array{email: string, sent: bool, link: string}
+     */
+    private function sendSetupLink(User $user, Tenant $tenant): array
+    {
+        $link = app(PasswordSetupLink::class)->for($user);
+        $sent = false;
+
+        if (config('mail.default') !== 'log') {
+            try {
+                Mail::to($user->email)->send(new PortalLoginReady($user->name, $user->email, $tenant->name, $link));
+                $sent = true;
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        }
+
+        return ['email' => $user->email, 'sent' => $sent, 'link' => $link];
     }
 
     public function index(Request $request): Response
@@ -421,10 +449,11 @@ class StudentController extends Controller
 
         $photoPath = $photo?->store("tenants/{$tenant->id}/students/photos", 'private');
 
-        $accountsToNotify = [];
+        /** @var list<User> $newLogins */
+        $newLogins = [];
         $parentInvited = false;
         try {
-            DB::transaction(function () use ($tenant, $validated, $photoPath, $request, $generator, &$accountsToNotify, &$parentInvited): void {
+            DB::transaction(function () use ($tenant, $validated, $photoPath, $request, $generator, &$newLogins, &$parentInvited): void {
                 if (
                     $request->boolean('admission_mode')
                     && ($validated['status'] ?? 'active') === 'active'
@@ -536,12 +565,11 @@ class StudentController extends Controller
                         }
                     }
                     if ($parentUser === null && $createParentAccount) {
-                        $plainPassword = Str::password(18);
                         $parentUser = User::create([
                             'name' => $validated['guardian_name'] ?? $validated['father_name'] ?? 'Parent',
                             'email' => $guardianEmail,
                             'phone' => $validated['guardian_phone'] ?? null,
-                            'password' => $plainPassword,
+                            'password' => Str::password(32),
                         ]);
                         $parentUser->forceFill([
                             'email_verified_at' => now(),
@@ -550,6 +578,7 @@ class StudentController extends Controller
                             'must_change_password' => true,
                         ])->save();
                         $tenant->users()->attach($parentUser->id, ['role' => Tenant::ROLE_PARENT]);
+                        $newLogins[] = $parentUser;
                     }
                 }
 
@@ -576,12 +605,11 @@ class StudentController extends Controller
 
                 if ($createStudentAccount) {
                     abort_if($student->user_id !== null, 422, 'This student already has a login account.');
-                    $plainPassword = Str::password(18);
                     $username = Str::lower((string) $validated['email']);
                     $studentUser = User::create([
                         'name' => $student->name,
                         'email' => $username,
-                        'password' => $plainPassword,
+                        'password' => Str::password(32),
                     ]);
                     $studentUser->forceFill([
                         'email_verified_at' => now(),
@@ -590,11 +618,7 @@ class StudentController extends Controller
                     ])->save();
                     $tenant->users()->attach($studentUser->id, ['role' => Tenant::ROLE_STUDENT]);
                     $student->update(['user_id' => $studentUser->id]);
-                    $accountsToNotify[$username] = [
-                        'password' => $plainPassword,
-                        'role' => 'student',
-                        'name' => $studentUser->name,
-                    ];
+                    $newLogins[] = $studentUser;
                 }
 
                 StudentActivityLog::create([
@@ -612,27 +636,11 @@ class StudentController extends Controller
             throw $exception;
         }
 
-        $sentTo = [];
-        $failedTo = [];
-        if (config('mail.default') === 'log') {
-            $failedTo = array_keys($accountsToNotify);
-        } else {
-            foreach ($accountsToNotify as $accountEmail => $credentials) {
-                try {
-                    Mail::to($accountEmail)->send(new AdmissionPortalCredentials(
-                        $credentials['name'],
-                        $accountEmail,
-                        $credentials['password'],
-                        $credentials['role'],
-                    ));
-                    $sentTo[] = $accountEmail;
-                } catch (Throwable) {
-                    $failedTo[] = $accountEmail;
-                }
-            }
-        }
-        if ($accountsToNotify !== []) {
-            Inertia::flash('admissionAccountSetupSent', ['student' => $validated['name'], 'emails' => $sentTo, 'failed' => $failedTo]);
+        if ($newLogins !== []) {
+            Inertia::flash('admissionAccountSetupSent', [
+                'student' => $validated['name'],
+                'accounts' => array_map(fn (User $login): array => $this->sendSetupLink($login, $tenant), $newLogins),
+            ]);
         }
 
         $message = $parentInvited

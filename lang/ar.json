@@ -223,5 +223,12 @@
     "This madrasa is closed at the moment.": "هذه المدرسة مغلقة حاليًا.",
     "The plan of this madrasa allows :limit active students, and all places are used. Ask the owner to change the plan.": "تسمح خطة هذه المدرسة بـ :limit طالبًا نشطًا، وكل الأماكن مشغولة. اطلب من المالك تغيير الخطة.",
     "This account does not belong to this madrasa.": "هذا الحساب لا ينتمي إلى هذه المدرسة.",
-    "Sign in": "تسجيل الدخول"
+    "Sign in": "تسجيل الدخول",
+    "This link has expired or was already used. Ask the madrasa office for a new one.": "انتهت صلاحية هذا الرابط أو استُخدم من قبل. اطلب رابطًا جديدًا من مكتب المدرسة.",
+    "Your password is saved. You can sign in now.": "حُفظت كلمة المرور. يمكنك تسجيل الدخول الآن.",
+    "Your login for :madrasa": "تسجيل دخولك إلى :madrasa",
+    "Assalamu alaikum :name,": "السلام عليكم :name،",
+    ":madrasa has made a login for you. Your login email is:": "أنشأت :madrasa تسجيل دخول لك. بريد الدخول:",
+    "Choose your password": "اختر كلمة المرور",
+    "This link works once and for :days days. If it stops working, ask the madrasa office for a new one.": "يعمل هذا الرابط مرة واحدة ولمدة :days أيام. إن لم يعمل فاطلب رابطًا جديدًا من مكتب المدرسة."
 }

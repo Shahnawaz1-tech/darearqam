@@ -243,5 +243,12 @@
     "This madrasa is closed at the moment.": "یہ مدرسہ فی الحال بند ہے۔",
     "The plan of this madrasa allows :limit active students, and all places are used. Ask the owner to change the plan.": "اس مدرسے کے پلان میں :limit فعال طلبہ کی گنجائش ہے اور تمام جگہیں بھر چکی ہیں۔ مالک سے پلان بدلنے کا کہیں۔",
     "This account does not belong to this madrasa.": "یہ اکاؤنٹ اس مدرسے کا نہیں ہے۔",
-    "Sign in": "سائن اِن کریں"
+    "Sign in": "سائن اِن کریں",
+    "This link has expired or was already used. Ask the madrasa office for a new one.": "یہ لنک ختم ہو چکا ہے یا پہلے استعمال ہو چکا ہے۔ مدرسے کے دفتر سے نیا لنک لیں۔",
+    "Your password is saved. You can sign in now.": "آپ کا پاس ورڈ محفوظ ہو گیا۔ اب آپ سائن اِن کر سکتے ہیں۔",
+    "Your login for :madrasa": ":madrasa کے لیے آپ کا لاگ اِن",
+    "Assalamu alaikum :name,": "السلام علیکم :name،",
+    ":madrasa has made a login for you. Your login email is:": ":madrasa نے آپ کے لیے لاگ اِن بنایا ہے۔ آپ کا لاگ اِن ای میل:",
+    "Choose your password": "اپنا پاس ورڈ منتخب کریں",
+    "This link works once and for :days days. If it stops working, ask the madrasa office for a new one.": "یہ لنک ایک بار اور :days دن تک چلتا ہے۔ اگر کام نہ کرے تو مدرسے کے دفتر سے نیا لنک لیں۔"
 }
