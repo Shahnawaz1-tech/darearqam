@@ -44,6 +44,97 @@ test('admin can create and designate one current academic session', function () 
     expect($session->is_current)->toBeTrue();
 });
 
+test('admin can create a Hijri session with only the compact form fields', function () {
+    $admin = User::factory()->create();
+    $tenant = academicManagementTenant($admin);
+
+    $this->actingAs($admin)
+        ->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('admin.academic-sessions.store'), [
+            'name' => 'Session 1448–1449 AH',
+            'admissions_open_at' => '2026-05-01',
+            'admissions_close_at' => '2026-07-31',
+            'is_active' => true,
+        ])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $session = AcademicSession::where('name', 'Session 1448–1449 AH')->firstOrFail();
+    expect($session->code)->toBe('Session 1448–1449 AH')
+        ->and($session->hijri_label)->toBe('Session 1448–1449 AH')
+        ->and($session->is_current)->toBeTrue()
+        ->and($session->admissions_open_at?->toDateString())->toBe('2026-05-01')
+        ->and($session->admissions_close_at?->toDateString())->toBe('2026-07-31');
+});
+
+test('academic session names and admission date ranges are validated', function () {
+    $admin = User::factory()->create();
+    $tenant = academicManagementTenant($admin);
+    AcademicSession::create([
+        'name' => 'Session 1448–1449 AH',
+        'code' => 'Session 1448–1449 AH',
+        'is_active' => true,
+        'is_current' => true,
+    ]);
+
+    $this->actingAs($admin)
+        ->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('admin.academic-sessions.store'), [
+            'name' => 'Session 1448–1449 AH',
+            'admissions_open_at' => '2026-05-01',
+            'admissions_close_at' => '2026-07-31',
+            'is_active' => true,
+        ])
+        ->assertSessionHasErrors('name');
+
+    $this->actingAs($admin)
+        ->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('admin.academic-sessions.store'), [
+            'name' => 'Session 1449–1450 AH',
+            'admissions_open_at' => '2026-07-31',
+            'admissions_close_at' => '2026-07-01',
+            'is_active' => true,
+        ])
+        ->assertSessionHasErrors('admissions_close_at');
+});
+
+test('admin can activate and deactivate a session through the compact status toggle', function () {
+    $admin = User::factory()->create();
+    $tenant = academicManagementTenant($admin);
+    $session = AcademicSession::create([
+        'name' => 'Session 1448–1449 AH',
+        'code' => 'Session 1448–1449 AH',
+        'is_active' => true,
+        'is_current' => true,
+    ]);
+
+    $this->actingAs($admin)
+        ->withSession(['current_tenant_id' => $tenant->id])
+        ->patch(route('admin.academic-sessions.update', $session), [
+            'name' => $session->name,
+            'admissions_open_at' => '2026-05-01',
+            'admissions_close_at' => '2026-07-31',
+            'is_active' => false,
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect($session->refresh()->is_active)->toBeFalse()
+        ->and($session->is_current)->toBeFalse();
+
+    $this->actingAs($admin)
+        ->withSession(['current_tenant_id' => $tenant->id])
+        ->patch(route('admin.academic-sessions.update', $session), [
+            'name' => $session->name,
+            'admissions_open_at' => '2026-05-01',
+            'admissions_close_at' => '2026-07-31',
+            'is_active' => true,
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect($session->refresh()->is_active)->toBeTrue()
+        ->and($session->is_current)->toBeTrue();
+});
+
 test('tenant context is initialized before binding academic resources for updates and deletes', function () {
     $admin = User::factory()->create();
     $tenant = academicManagementTenant($admin);

@@ -692,9 +692,11 @@ class StudentController extends Controller
         $photo = $request->file('photo');
 
         $photoPath = $photo?->store("tenants/{$student->tenant_id}/students/photos", 'private');
+        /** @var list<User> $newLogins */
+        $newLogins = [];
 
         try {
-            DB::transaction(function () use ($student, $validated, $photoPath, $oldPhoto, $oldStatus, $oldClassId, $oldSectionId, $oldAcademicYear, $oldAcademicSessionId, $request, $admissionNumberGenerator, $rollNumberGenerator): void {
+            DB::transaction(function () use ($student, $validated, $photoPath, $oldPhoto, $oldStatus, $oldClassId, $oldSectionId, $oldAcademicYear, $oldAcademicSessionId, $request, $admissionNumberGenerator, $rollNumberGenerator, &$newLogins): void {
                 if (
                     $request->boolean('admission_mode')
                     && $oldStatus === 'pending_admission'
@@ -743,6 +745,26 @@ class StudentController extends Controller
                     'photo' => $photoPath ?? $oldPhoto,
                     'updated_by' => $request->user()->id,
                 ]);
+
+                if (
+                    (bool) ($validated['create_student_account'] ?? false)
+                    && $student->user_id === null
+                ) {
+                    $username = Str::lower((string) $validated['email']);
+                    $studentUser = User::create([
+                        'name' => $student->name,
+                        'email' => $username,
+                        'password' => Str::password(32),
+                    ]);
+                    $studentUser->forceFill([
+                        'email_verified_at' => now(),
+                        'is_active' => true,
+                        'must_change_password' => true,
+                    ])->save();
+                    $student->tenant->users()->attach($studentUser->id, ['role' => Tenant::ROLE_STUDENT]);
+                    $student->update(['user_id' => $studentUser->id]);
+                    $newLogins[] = $studentUser;
+                }
 
                 $guardianData = [
                     'name' => $validated['guardian_name'] ?? '',
@@ -857,6 +879,13 @@ class StudentController extends Controller
         if ($photoPath !== null && $oldPhoto !== null) {
             Storage::disk('private')->delete($oldPhoto);
             Storage::disk('public')->delete($oldPhoto);
+        }
+
+        if ($newLogins !== []) {
+            Inertia::flash('admissionAccountSetupSent', [
+                'student' => $student->name,
+                'accounts' => array_map(fn (User $login): array => $this->sendSetupLink($login, $student->tenant), $newLogins),
+            ]);
         }
 
         if ($request->boolean('admission_mode')) {

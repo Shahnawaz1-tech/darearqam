@@ -213,11 +213,15 @@ test('accepting makes one waiting student with guardian and papers, and the admi
         'admission_mode' => 1, 'name' => 'Ali Khan', 'father_name' => 'Karim Khan', 'guardian_name' => 'Karim Khan', 'guardian_phone' => '03001234567',
         'emergency_contact' => '03001234567', 'class_id' => $class, 'phone' => '03001234567', 'gender' => 'male', 'date_of_birth' => '2015-04-02',
         'address' => 'Street 1, Lahore', 'admission_date' => now()->toDateString(), 'academic_session_id' => $session,
+        'email' => 'ali-khan@example.test', 'create_student_account' => '1',
         'parent_declaration_accepted' => '1', 'status' => 'pending_admission',
     ])->assertSessionHasNoErrors();
     $student->refresh();
     expect($student->status)->toBe('active')->and($student->class_id)->toBe($class)->and($student->admission_number)->not->toBeNull()
-        ->and(DB::table('student_enrollments')->where('student_id', $student->id)->where('status', 'active')->count())->toBe(1);
+        ->and(DB::table('student_enrollments')->where('student_id', $student->id)->where('status', 'active')->count())->toBe(1)
+        ->and($student->user->email)->toBe('ali-khan@example.test');
+    expect($this->north->users()->whereKey($student->user_id)->firstOrFail()->pivot->role)
+        ->toBe(Tenant::ROLE_STUDENT);
 });
 
 test('another madrasa, another branch and other roles never reach an application', function () {
