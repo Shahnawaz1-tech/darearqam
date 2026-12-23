@@ -19,9 +19,9 @@ class FeePrinter
     public function __construct(private readonly TenantContext $context) {}
 
     /** @param Collection<int, StudentFeeInvoice> $bills */
-    public function challans(Collection $bills): Response
+    public function challans(Collection $bills, int $left = 0): Response
     {
-        $bills->load(['student.class:id,name', 'discounts' => fn ($query) => $query->live()]);
+        $bills->load(['student.class:id,name', 'items', 'discounts' => fn ($query) => $query->live()]);
         $older = StudentFeeInvoice::query()->owing()->whereIn('student_id', $bills->pluck('student_id')->unique())
             ->orderBy('due_date')->orderBy('id')->get()->groupBy('student_id');
 
@@ -33,6 +33,7 @@ class FeePrinter
                 'arrears' => $older->get($bill->student_id, new Collection)->filter(fn (StudentFeeInvoice $other): bool => $other->id < $bill->id)->values(),
             ]),
             'note' => $this->tenant()->financeSetting('challan_note'),
+            'left' => $left,
         ]);
     }
 

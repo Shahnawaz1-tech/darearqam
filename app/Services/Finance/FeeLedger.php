@@ -69,6 +69,10 @@ class FeeLedger
     {
         DB::transaction(function () use ($invoice, $data, $by): void {
             $invoice = $this->lock($invoice);
+            // A challan made from fees keeps their amounts; money comes off as a concession.
+            if ($data['amount'] !== $invoice->subtotal && $invoice->items()->exists()) {
+                throw ValidationException::withMessages(['amount' => __('This amount comes from the fee setup. Cancel the bill and make it again, or take money off.')]);
+            }
             $before = ['title' => $invoice->title, 'amount' => $invoice->subtotal, 'due_date' => $invoice->due_date?->toDateString(), 'note' => $invoice->note];
             $total = $data['amount'] + $invoice->late_fee - $this->discounted($invoice);
             if ($total < $invoice->paid_amount) {
@@ -250,6 +254,8 @@ class FeeLedger
                 'cancelled_by_name' => $by->name,
                 'cancel_reason' => $reason,
             ])->save();
+            // Its fees can be charged again on a new bill.
+            $invoice->items()->toBase()->update(['charge_key' => null, 'updated_at' => now()]);
             $this->audit->record('bill.cancelled', $invoice, $by, $invoice->total, ['reason' => $reason]);
         });
     }

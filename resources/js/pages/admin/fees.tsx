@@ -1,5 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { Download, Plus } from 'lucide-react';
+import { Download, FilePlus2, Plus, Printer, Settings2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { AdminPageContent } from '@/components/admin/admin-page-content';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
@@ -16,6 +16,11 @@ import {
     type StudentChoice,
 } from '@/components/classwork/student-picker';
 import { cardClass, formatDate, inputClass } from '@/components/exams/shared';
+import {
+    MakeChallans,
+    PrintChallans,
+    type ChallanPlan,
+} from '@/components/finance/challans';
 import {
     FormDialog,
     PaymentDialog,
@@ -37,6 +42,7 @@ import { useI18n } from '@/lib/i18n';
 import {
     exportMethod,
     index,
+    setup,
     show,
     store,
 } from '@/routes/admin/fees';
@@ -83,6 +89,8 @@ type Props = {
     classes: Option[];
     branches: Option[];
     students?: StudentChoice[];
+    plan?: ChallanPlan;
+    dueDay: number;
 };
 
 const STATUSES = [
@@ -115,11 +123,14 @@ export default function Fees({
     classes,
     branches,
     students,
+    plan,
+    dueDay,
 }: Props) {
     const { t, n, locale } = useI18n();
     const [draft, setDraft] = useState(filters);
     const [paying, setPaying] = useState<BillRow | null>(null);
     const [adding, setAdding] = useState(false);
+    const [challans, setChallans] = useState<'make' | 'print' | null>(null);
     const filtered = Object.values(filters).some(Boolean);
 
     function apply(next: Filters) {
@@ -139,13 +150,33 @@ export default function Fees({
                 description={t('finance.bills.description')}
                 actions={
                     <>
+                        <Button onClick={() => setChallans('make')}>
+                            <FilePlus2 className="size-4" />
+                            {t('finance.challans.make')}
+                        </Button>
+                        <Button
+                            variant="outline"
+                            onClick={() => setChallans('print')}
+                        >
+                            <Printer className="size-4" />
+                            {t('finance.challans.print')}
+                        </Button>
+                        <Button variant="outline" asChild>
+                            <Link href={setup.url()}>
+                                <Settings2 className="size-4" />
+                                {t('finance.setup.title')}
+                            </Link>
+                        </Button>
                         <Button variant="outline" asChild>
                             <a href={exportMethod.url({ query: used(filters) })}>
                                 <Download className="size-4" />
                                 {t('finance.download')}
                             </a>
                         </Button>
-                        <Button onClick={() => setAdding(true)}>
+                        <Button
+                            variant="outline"
+                            onClick={() => setAdding(true)}
+                        >
                             <Plus className="size-4" />
                             {t('finance.bills.add')}
                         </Button>
@@ -397,6 +428,23 @@ export default function Fees({
                     name={paying.student?.name ?? ''}
                     owed={paying.balance}
                     onClose={() => setPaying(null)}
+                />
+            )}
+            {challans === 'make' && (
+                <MakeChallans
+                    plan={plan}
+                    dueDay={dueDay}
+                    classes={classes}
+                    branches={branches}
+                    onClose={() => setChallans(null)}
+                />
+            )}
+            {challans === 'print' && (
+                <PrintChallans
+                    month={filters.month}
+                    classes={classes}
+                    branches={branches}
+                    onClose={() => setChallans(null)}
                 />
             )}
             {adding && (

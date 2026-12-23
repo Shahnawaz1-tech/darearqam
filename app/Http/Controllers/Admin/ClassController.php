@@ -7,6 +7,7 @@ use App\Models\AcademicSession;
 use App\Models\AdmissionApplication;
 use App\Models\AdmissionDepartment;
 use App\Models\Branch;
+use App\Models\FeeStructure;
 use App\Models\MadrasaClass;
 use App\Models\Subject;
 use App\Models\Tenant;
@@ -264,6 +265,7 @@ class ClassController extends Controller
             $class->students()->exists()
                 || $class->enrollments()->exists()
                 || AdmissionApplication::query()->where('class_id', $class->id)->exists()
+                || FeeStructure::query()->where('class_id', $class->id)->exists()
                 || $class->sections()->exists()
                 || $class->subjects()->exists()
                 || $class->assignedSubjects()->exists()

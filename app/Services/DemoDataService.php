@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Attendance;
 use App\Models\Exam;
 use App\Models\Fee;
+use App\Models\FeeStructure;
 use App\Models\MadrasaClass;
 use App\Models\Notice;
 use App\Models\Result;
@@ -353,10 +354,11 @@ class DemoDataService
 
         // Students with soft-deletes: force delete
         Student::withTrashed()->where('tenant_id', $tenant->id)->where('is_demo', true)
-            ->whereDoesntHave('feeInvoices')->forceDelete();
+            ->whereDoesntHave('feeInvoices')->whereDoesntHave('feeConcessions')->forceDelete();
 
         Subject::where('tenant_id', $tenant->id)->where('is_demo', true)->delete();
-        MadrasaClass::where('tenant_id', $tenant->id)->where('is_demo', true)->delete();
+        MadrasaClass::where('tenant_id', $tenant->id)->where('is_demo', true)
+            ->whereNotIn('id', FeeStructure::query()->whereNotNull('class_id')->select('class_id'))->delete();
     }
 
     /** @return array<string, int|null> */

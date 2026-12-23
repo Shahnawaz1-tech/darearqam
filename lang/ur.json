@@ -328,5 +328,21 @@
     "Bank": "بینک",
     "Card": "کارڈ",
     "Mobile wallet": "موبائل والیٹ",
-    "Other way": "دوسرا طریقہ"
+    "Other way": "دوسرا طریقہ",
+    "Fee added.": "فیس شامل ہو گئی۔",
+    "Fee updated.": "فیس اپ ڈیٹ ہو گئی۔",
+    "Fee removed.": "فیس ہٹا دی گئی۔",
+    "This fee is already on challans. Stop it and add a new one instead.": "یہ فیس چالانوں میں شامل ہو چکی ہے۔ اسے بند کر کے نئی شامل کریں۔",
+    "This fee is already on challans, so it stays. Switch it off instead.": "یہ فیس چالانوں میں شامل ہے اس لیے ہٹ نہیں سکتی۔ اسے بند کر دیں۔",
+    "This student already has a concession for this time. End that one first.": "اس مدت کے لیے اس طالب علم کی رعایت پہلے سے ہے۔ پہلے اسے ختم کریں۔",
+    "Concession saved. It comes off challans made from now on.": "رعایت محفوظ ہو گئی۔ اب سے بننے والے چالانوں سے کم ہو گی۔",
+    "Concession ended. Bills already made are not changed.": "رعایت ختم ہو گئی۔ پہلے بنے ہوئے بل نہیں بدلے۔",
+    "Fee settings saved.": "فیس کی ترتیبات محفوظ ہو گئیں۔",
+    "This class belongs to another branch.": "یہ جماعت دوسری شاخ کی ہے۔",
+    "Fee for :month": ":month کی فیس",
+    "Challans were being made at the same moment. Check the list, then try again.": "اسی وقت چالان بن رہے تھے۔ فہرست دیکھ کر دوبارہ کوشش کریں۔",
+    "Challans made: :made. Already had one: :already. Nothing to charge: :without.": "بنائے گئے چالان: :made۔ پہلے سے موجود: :already۔ کوئی فیس مقرر نہیں: :without۔",
+    "There are no challans for this month and class.": "اس مہینے اور جماعت کا کوئی چالان نہیں۔",
+    "Not all challans are here: :count more. Choose a class to print the rest.": "تمام چالان یہاں نہیں: :count مزید ہیں۔ باقی پرنٹ کرنے کے لیے جماعت منتخب کریں۔",
+    "This amount comes from the fee setup. Cancel the bill and make it again, or take money off.": "یہ رقم فیس کی ترتیب سے آئی ہے۔ بل منسوخ کر کے دوبارہ بنائیں یا رقم کم کریں۔"
 }

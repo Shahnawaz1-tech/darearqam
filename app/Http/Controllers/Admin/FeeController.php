@@ -11,6 +11,7 @@ use App\Models\StudentFeeInvoice;
 use App\Models\StudentFeePayment;
 use App\Models\StudentFeePaymentReversal;
 use App\Models\User;
+use App\Services\Finance\ChallanMaker;
 use App\Services\Finance\FeeLedger;
 use App\Services\Finance\FinanceAudit;
 use App\Support\FinanceAccess;
@@ -42,6 +43,7 @@ class FeeController extends Controller
         private readonly StudentAccess $students,
         private readonly FinanceAccess $finance,
         private readonly FeeLedger $ledger,
+        private readonly ChallanMaker $maker,
     ) {}
 
     public function index(Request $request): Response
@@ -72,6 +74,11 @@ class FeeController extends Controller
             'classes' => $this->classes($user),
             'branches' => $this->finance->branches($user),
             'students' => Inertia::optional(fn (): Collection => $this->studentChoices($request, $user)),
+            'plan' => Inertia::optional(fn (): array => $this->maker->summary(
+                $this->month($request, 'plan_month'),
+                $this->maker->students($user, (int) $this->number($request, 'plan_class') ?: null, (int) $this->number($request, 'plan_branch') ?: null),
+            )),
+            'dueDay' => $this->tenant()->financeSetting('due_day'),
         ]);
     }
 
@@ -92,7 +99,7 @@ class FeeController extends Controller
                 'subtotal' => $invoice->subtotal,
                 'discount' => $invoice->discount_amount,
                 'lines' => $invoice->lines(),
-                'fixedAmount' => false,
+                'fixedAmount' => $invoice->items->isNotEmpty(),
                 'note' => $invoice->note,
                 'madeBy' => $invoice->created_by_name,
                 'madeAt' => $invoice->created_at?->toIso8601String(),

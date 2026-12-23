@@ -12,10 +12,10 @@ use Illuminate\Support\Str;
 class FinanceAudit
 {
     /** @param array<string, mixed> $details */
-    public function record(string $action, Model $subject, User $by, ?int $amount = null, array $details = []): void
+    public function record(string $action, Model $subject, User $by, ?int $amount = null, array $details = [], ?int $branchId = null): void
     {
         FinanceAuditLog::create([
-            'branch_id' => $subject->getAttribute('branch_id'),
+            'branch_id' => $branchId ?? $subject->getAttribute('branch_id'),
             'actor_id' => $by->id,
             'actor_name' => $by->name,
             'action' => $action,

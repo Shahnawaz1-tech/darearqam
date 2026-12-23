@@ -308,5 +308,21 @@
     "Bank": "البنك",
     "Card": "بطاقة",
     "Mobile wallet": "محفظة الهاتف",
-    "Other way": "طريقة أخرى"
+    "Other way": "طريقة أخرى",
+    "Fee added.": "أُضيفت الرسوم.",
+    "Fee updated.": "حُدّثت الرسوم.",
+    "Fee removed.": "أُزيلت الرسوم.",
+    "This fee is already on challans. Stop it and add a new one instead.": "هذه الرسوم في قسائم بالفعل. أوقفها وأضف أخرى جديدة.",
+    "This fee is already on challans, so it stays. Switch it off instead.": "هذه الرسوم في قسائم فتبقى. أوقفها بدلًا من ذلك.",
+    "This student already has a concession for this time. End that one first.": "للطالب خصم في هذه المدة. أنهِه أولًا.",
+    "Concession saved. It comes off challans made from now on.": "حُفظ الخصم. يُطبَّق على القسائم من الآن.",
+    "Concession ended. Bills already made are not changed.": "أُنهي الخصم. الفواتير السابقة لا تتغير.",
+    "Fee settings saved.": "حُفظت إعدادات الرسوم.",
+    "This class belongs to another branch.": "هذا الصف تابع لفرع آخر.",
+    "Fee for :month": "رسوم :month",
+    "Challans were being made at the same moment. Check the list, then try again.": "كانت القسائم تُنشأ في اللحظة نفسها. تحقق من القائمة ثم أعد المحاولة.",
+    "Challans made: :made. Already had one: :already. Nothing to charge: :without.": "القسائم المنشأة: :made. الموجودة سابقًا: :already. بلا رسوم: :without.",
+    "There are no challans for this month and class.": "لا قسائم لهذا الشهر والصف.",
+    "Not all challans are here: :count more. Choose a class to print the rest.": "ليست كل القسائم هنا: بقي :count. اختر صفًا لطباعة الباقي.",
+    "This amount comes from the fee setup. Cancel the bill and make it again, or take money off.": "هذا المبلغ من إعداد الرسوم. ألغِ الفاتورة وأنشئها من جديد، أو اخصم مبلغًا."
 }

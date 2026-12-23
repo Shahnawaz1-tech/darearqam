@@ -95,6 +95,12 @@ class StudentFeeInvoice extends TenantOwnedModel
         return $this->belongsTo(Fee::class);
     }
 
+    /** @return HasMany<StudentFeeInvoiceItem, $this> */
+    public function items(): HasMany
+    {
+        return $this->hasMany(StudentFeeInvoiceItem::class, 'invoice_id');
+    }
+
     /** @return HasMany<StudentFeeDiscount, $this> */
     public function discounts(): HasMany
     {
@@ -170,7 +176,11 @@ class StudentFeeInvoice extends TenantOwnedModel
     /** @return list<array{name: string, amount: int}> What the bill is made of. */
     public function lines(): array
     {
-        return [['name' => $this->title, 'amount' => $this->subtotal]];
+        $items = $this->items->sortBy('id');
+
+        return $items->isEmpty()
+            ? [['name' => $this->title, 'amount' => $this->subtotal]]
+            : array_values($items->map(fn (StudentFeeInvoiceItem $item): array => ['name' => $item->name, 'amount' => $item->amount])->all());
     }
 
     /** For exports and prints. The screens have their own words. */

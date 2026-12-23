@@ -7,7 +7,10 @@
     @include('documents.partials.finance-print-style')
 </head>
 <body>
-    <div class="toolbar"><button type="button" onclick="window.print()">{{ __('Print or save as PDF') }}</button></div>
+    <div class="toolbar">
+        @if ($left > 0)<p class="void">{{ __('Not all challans are here: :count more. Choose a class to print the rest.', ['count' => $left]) }}</p>@endif
+        <button type="button" onclick="window.print()">{{ __('Print or save as PDF') }}</button>
+    </div>
     @foreach ($sheets as ['bill' => $bill, 'arrears' => $arrears])
         @php($student = $bill->student)
         @php($owedBefore = $arrears->sum(fn ($other) => $other->balance))
