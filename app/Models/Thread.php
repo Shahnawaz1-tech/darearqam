@@ -53,7 +53,11 @@ class Thread extends TenantOwnedModel
         return $this->belongsTo(User::class, 'author_id');
     }
 
-    /** The discussion with the newest message first. @param Builder<self> $query */
+    /**
+     * The discussion with the newest message first.
+     *
+     * @param  Builder<self>  $query
+     */
     public function scopeListed(Builder $query): void
     {
         $query->with(['class:id,name,tenant_id', 'author:id,name', 'latestMessage.author:id,name'])
@@ -70,7 +74,7 @@ class Thread extends TenantOwnedModel
             'author' => $this->author?->name,
             'last' => $this->latestMessage === null ? null : str($this->latestMessage->body)->limit(140)->toString(),
             'lastAuthor' => $this->latestMessage?->author?->name,
-            'at' => ($this->latestMessage?->created_at ?? $this->created_at)?->toIso8601String(),
+            'at' => ($this->latestMessage->created_at ?? $this->created_at)?->toIso8601String(),
             'messages' => (int) ($this->getAttribute('messages_count') ?? $this->messages()->count()),
         ];
     }

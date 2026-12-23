@@ -233,6 +233,9 @@ class ActionController extends Controller
 
         return response()->streamDownload(function () use ($rows): void {
             $output = fopen('php://output', 'w');
+            if ($output === false) {
+                return;
+            }
             fputcsv($output, ['Student', 'Date', 'Session', 'Status']);
 
             foreach ($rows as $row) {

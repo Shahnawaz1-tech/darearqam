@@ -91,7 +91,7 @@ class ClassAccess
     {
         return array_values($this->students->scopeStudents($user)
             ->where('students.class_id', $classId)->where('students.status', 'active')
-            ->withExists(['guardians as has_parent' => fn (Builder $query) => $query->withAccount()])
+            ->withExists(['guardians as has_parent' => fn ($query) => $query->withAccount()])
             ->orderBy('students.name')->get()
             ->map(fn (Student $student): array => [
                 'id' => (int) $student->id,

@@ -153,7 +153,7 @@ class TimetableController extends Controller
             ->where('starts_at', '<', $slot->ends_at)
             ->where('ends_at', '>', $slot->starts_at);
         $when = [
-            'day' => CarbonImmutable::create(2024, 1, 7 + $slot->weekday)->locale(app()->getLocale())->dayName,
+            'day' => CarbonImmutable::parse('2024-01-07')->addDays($slot->weekday)->settings(['locale' => app()->getLocale()])->dayName,
             'time' => substr($slot->starts_at, 0, 5),
         ];
 

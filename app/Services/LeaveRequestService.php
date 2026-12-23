@@ -10,7 +10,7 @@ use Illuminate\Validation\ValidationException;
 
 class LeaveRequestService
 {
-    /** @param array{from_date: string, to_date: string, reason: string} $data */
+    /** @param array<string, mixed> $data from_date, to_date and reason, already validated */
     public function ask(Student $student, User $user, array $data): LeaveRequest
     {
         return DB::transaction(function () use ($student, $user, $data): LeaveRequest {

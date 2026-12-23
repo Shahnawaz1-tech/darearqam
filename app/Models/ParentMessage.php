@@ -71,7 +71,11 @@ class ParentMessage extends TenantOwnedModel
         $query->whereNull('parent_messages.replied_to_id');
     }
 
-    /** The last word was the parent's. @param Builder<self> $query */
+    /**
+     * The last word was the parent's.
+     *
+     * @param  Builder<self>  $query
+     */
     public function scopeWaiting(Builder $query): void
     {
         $query->where(fn (Builder $waiting) => $waiting

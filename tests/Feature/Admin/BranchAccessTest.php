@@ -48,7 +48,7 @@ function branchMadrasa(string $name): array
     return $data;
 }
 
-function openAs($test, array $data, string $who, string $url)
+function openPage($test, array $data, string $who, string $url)
 {
     return $test->actingAs($data[$who])->withSession(['current_tenant_id' => $data['tenant']->id])->get($url);
 }
@@ -57,7 +57,7 @@ function openAs($test, array $data, string $who, string $url)
 function namesOn($test, array $data, string $who, string $url, string $prop): array
 {
     $names = [];
-    openAs($test, $data, $who, $url)->assertOk()->assertInertia(function (Assert $page) use (&$names, $prop): void {
+    openPage($test, $data, $who, $url)->assertOk()->assertInertia(function (Assert $page) use (&$names, $prop): void {
         $rows = data_get($page->toArray()['props'], $prop);
         $names = collect($rows)->pluck('name')->sort()->values()->all();
     });
@@ -106,7 +106,7 @@ test('a branch admin sees only their branch, and nothing until they have one', f
 
     expect(namesOn($this, $this->data, 'northAdmin', route($route), $prop))->toBe([$expected('North')]);
     if ($route === 'admin.admission.create') {
-        openAs($this, $this->data, 'newAdmin', route($route))->assertForbidden();
+        openPage($this, $this->data, 'newAdmin', route($route))->assertForbidden();
     } else {
         expect(namesOn($this, $this->data, 'newAdmin', route($route), $prop))->toBe([]);
     }
@@ -126,18 +126,18 @@ test('the account list shows a branch admin only the people of their branch', fu
 });
 
 test('new registrations are left to the owner and admins', function () {
-    openAs($this, $this->data, 'northAdmin', route('admin.user-approvals.index'))->assertForbidden();
-    openAs($this, $this->data, 'owner', route('admin.user-approvals.index'))->assertOk();
+    openPage($this, $this->data, 'northAdmin', route('admin.user-approvals.index'))->assertForbidden();
+    openPage($this, $this->data, 'owner', route('admin.user-approvals.index'))->assertOk();
 });
 
 test('search shows a branch admin only their branch', function () {
-    $found = fn (string $who): array => collect(openAs($this, $this->data, $who, route('admin.search', ['q' => 'Mine']))->assertOk()->json('results'))
+    $found = fn (string $who): array => collect(openPage($this, $this->data, $who, route('admin.search', ['q' => 'Mine']))->assertOk()->json('results'))
         ->only(['students', 'staff', 'classes'])->flatten(1)->pluck('title')->sort()->values()->all();
 
     expect($found('northAdmin'))->toBe(['Mine North Admin', 'Mine North Class', 'Mine North Student', 'Mine North Teacher']);
     expect($found('newAdmin'))->toBe([]);
 
-    $classes = openAs($this, $this->data, 'northAdmin', route('admin.search', ['q' => 'Mine', 'category' => 'classes']))->assertOk();
+    $classes = openPage($this, $this->data, 'northAdmin', route('admin.search', ['q' => 'Mine', 'category' => 'classes']))->assertOk();
     expect(collect($classes->json('results.classes'))->pluck('title')->all())->toBe(['Mine North Class']);
 });
 
@@ -158,7 +158,7 @@ test('only the owner and admins manage branches, and only their own', function (
     $theirs = $this->other['north'];
     $body = ['name' => 'East', 'is_active' => true];
 
-    openAs($this, $this->data, 'northAdmin', route('admin.branches.index'))->assertForbidden();
+    openPage($this, $this->data, 'northAdmin', route('admin.branches.index'))->assertForbidden();
     sendAs($this, $this->data, 'northAdmin', 'post', 'admin.branches.store', [], $body)->assertForbidden();
 
     sendAs($this, $this->data, 'owner', 'patch', 'admin.branches.update', $theirs['branch']->id, $body)->assertNotFound();
