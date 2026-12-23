@@ -9,10 +9,10 @@ Start here in a new session. Last updated: 23 December 2026, branch `shan_darear
 | Migration | Phase | Local MySQL `darearqam_db` |
 |---|---|---|
 | `2027_12_23_000001_add_exam_result_workflow` | 1 | Applied (checked 23 December 2026) |
-| `2027_12_24_000001_move_branch_to_membership` | 2 | **Not run by us; waiting for the owner's approval** |
-| `2027_12_25_000001_complete_class_work_tables` | 2 | **Not run by us; waiting for the owner's approval** |
+| `2027_12_24_000001_move_branch_to_membership` | 2 | Applied (found already applied on 23 December 2026) |
+| `2027_12_25_000001_complete_class_work_tables` | 2 | Applied 23 December 2026, after a backup |
 
-The two Phase 2 migrations were run up, down and up again on a throwaway SQLite database with no rows lost. They have not been tried on MySQL.
+The two Phase 2 migrations were run up, down and up again on a throwaway SQLite database with no rows lost. On the local MySQL 8.0 database only "up" was run: no row counts changed and no broken references. Undoing them has not been tried on MySQL. The backup is in `storage/app/private/backups` (not in git); restoring it has not been tried.
 
 Older files in `docs/` are history. Where they differ from this file, this file is newer.
 
@@ -252,7 +252,9 @@ Checks after Phase 2 (SQLite): Pest **568 tests, 566 passed, 2 skipped**, 1 warn
 
 Browser check on a throwaway database, at 360px and mostly at 768px, in Urdu and English: a teacher gave and checked homework, wrote a remark and a diary entry; a student read them and asked for leave; a parent read everything and wrote a message; the owner added a period and a branch, approved the leave, replied, and started a class discussion that the student could open.
 
-Not checked: MySQL, the live database, a real phone or printer, Arabic screens, and signing in as branch admin, accountant or computer operator in a browser. Also not tried in a browser: moving classes and people between branches, editing and deleting entries, a student's reply in a class discussion.
+After the migrations, the list and detail pages were opened by script as owner, teacher, parent and student on the local MySQL database (almost empty: 1 student, 1 class): no server errors. Nothing was saved in that check.
+
+Not checked: saving on MySQL, the live database, a real phone or printer, Arabic screens, and signing in as branch admin, accountant or computer operator in a browser. Also not tried in a browser: moving classes and people between branches, editing and deleting entries, a student's reply in a class discussion.
 
 Still English only, for a separate Urdu pass: students list and student profile, pending admission page, "Select teacher" on the syllabus page, the header search window, and other older admin screens. Arabic lacks many older texts.
 
@@ -304,7 +306,7 @@ The database stays shared. A separate database per madrasa (CLAUDE.md section 5)
 | F | Hide or build courses, resources, points? | **Hide.** Approved 23 December 2026 | Done |
 | G | Which phase gets public admission applications? | Phase 3 | Phase 3 |
 | H | Is the app live with real data anywhere? | Tell us | Now |
-| I | May a throwaway MySQL database be created in Laragon for testing? | Yes (Phases 0 to 2 were checked on SQLite only) | Before going live |
+| I | May a throwaway MySQL database be created in Laragon for testing? | Yes (the test suite has run on SQLite only) | Before going live |
 | J | Should a student who failed still get a grade and a position? | **Keep as it is:** they get both. Decided 23 December 2026 | Done |
 
 ## 7. Shariah questions to confirm with a mufti
