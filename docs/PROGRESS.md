@@ -14,20 +14,19 @@ Start here in a new session. Last updated: 23 December 2026, branch `shan_darear
 | `2027_12_26_000001_add_madrasa_lifecycle_and_plans` | 3 | Applied 23 December 2026, when the local database was rebuilt |
 | `2027_12_26_000002_add_website_switch_to_tenants` | 3 | Applied, same rebuild |
 | `2027_12_26_000003_add_online_admissions` | 3 | Applied, same rebuild |
-| `2027_12_27_000001_protect_fee_records` | 4 | **Not applied**: needs a backup and the owner's approval |
-| `2027_12_27_000002_add_fee_structures` | 4 | **Not applied** |
-| `2027_12_27_000003_add_funds_and_expenses` | 4 | **Not applied** |
-| `2027_12_27_000004_add_salaries` | 4 | **Not applied** |
-| `2027_12_27_000005_add_donations` | 4 | **Not applied** |
-| `2027_12_27_000006_add_cash_transfers` | 4 | **Not applied** |
-
-**Until the Phase 4 migrations run, signed-in staff will see errors on every page**, not only on the money pages: the menu checks the new salary table.
+| `2027_12_27_000001_protect_fee_records` | 4 | Applied 23 December 2026, after a backup |
+| `2027_12_27_000002_add_fee_structures` | 4 | Applied, same day |
+| `2027_12_27_000003_add_funds_and_expenses` | 4 | Applied, same day |
+| `2027_12_27_000004_add_salaries` | 4 | Applied, same day |
+| `2027_12_27_000005_add_donations` | 4 | Applied, same day |
+| `2027_12_27_000006_add_cash_transfers` | 4 | Applied, same day |
 
 The two Phase 2 migrations were run up, down and up again on a throwaway SQLite database with no rows lost. On the local MySQL 8.0 database only "up" was run: no row counts changed and no broken references. Undoing them has not been tried on MySQL. The backup is in `storage/app/private/backups` (not in git); restoring it has not been tried.
 
 The three Phase 3 migrations were run up, down and up again on a throwaway SQLite database: every madrasa was kept, stayed active, and got no end date. On the local MySQL database they ran as part of a rebuild from empty tables at 14:31 on 23 December 2026, so running them on MySQL tables that already hold records is still untested.
 
-The six Phase 4 migrations ran on the empty MySQL test database `darearqam_test`, and as an upgrade on a throwaway SQLite database that already held records. On a copy of it they were undone and run again: students, accounts, madrasas, classes, fee bills and payments were all kept, with no broken references. Undoing them drops the new finance tables, so anything entered in those would be lost. Upgrading a MySQL database that already holds records is untested.
+The six Phase 4 migrations ran on the empty MySQL test database `darearqam_test`, and as an upgrade on a throwaway SQLite database that already held records. On a copy of it they were undone and run again: students, accounts, madrasas, classes, fee bills and payments were all kept, with no broken references. Undoing them drops the new finance tables, so anything entered in those would be lost. 
+Before they ran on `darearqam_db`, the backup taken for it was restored into `darearqam_test` (all 95 tables and 158 rows came back) and the six migrations were rehearsed on that copy. On both, the only old table that changed was the migration log, and the 11 new tables are empty. The local database had no fee records, so converting old fees on real data is covered by tests only. The test database was emptied afterwards.
 
 Older files in `docs/` are history. Where they differ from this file, this file is newer.
 
@@ -380,6 +379,7 @@ Rules for all of it:
 Checked on 23 December 2026:
 
 - Tests: 698 on SQLite, 696 passed, 2 skipped. The 66 finance tests also passed on MySQL 8.0 (`darearqam_test`).
+- After migrating `darearqam_db`, every page without a record number in its address was loaded as each of the five local accounts and as a visitor: no server errors.
 - Type check, lint of the new screens and the frontend build pass. PHPStan still reports 563 older notes; this phase added none.
 - In a browser on a throwaway database: the money screens at 360px in Urdu, the cash book at 768px and 1280px in English, one payment taken through the screen, a salary slip print, and a teacher's own pay page. Two layout faults found at tablet width were fixed.
 
@@ -482,3 +482,4 @@ These are questions only. Nothing here is decided.
 | 23 December 2026 | Phase 4 planned: ten faults found in the fee module, eight steps proposed. Nothing built yet |
 | 23 December 2026 | Phase 4 approved: build every part, report once at the end. Decisions P, Q and I made |
 | 23 December 2026 | Phase 4 done: fee faults fixed, fee setup and concessions, monthly challans, fees still owed, expenses, salaries, donations, cash book. Tests: 698, 696 passed, 2 skipped |
+| 23 December 2026 | Local database backed up, the backup test-restored, then the six Phase 4 migrations applied |
