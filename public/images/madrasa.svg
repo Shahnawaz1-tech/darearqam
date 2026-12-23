@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="Madrasa">
+<circle cx="48" cy="48" r="46" fill="#f8f4e9" stroke="#c9a24b" stroke-width="3"/>
+<path d="M48 14c2 7 20 13 20 28v8H28v-8c0-15 18-21 20-28Z" fill="none" stroke="#17483a" stroke-width="4" stroke-linejoin="round"/>
+<path d="M48 58c-6-5-15-7-26-7v22c11 0 20 2 26 7 6-5 15-7 26-7V51c-11 0-20 2-26 7Z" fill="#17483a"/>
+<path d="M48 58v22" stroke="#c9a24b" stroke-width="3"/>
+</svg>

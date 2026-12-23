@@ -30,6 +30,12 @@ export interface NavItem {
 
 export interface Site {
     configured: boolean;
+    /** Where this website's addresses start: "/madrasa" or "/m/name". */
+    base: string;
+    /** Seen by its owner before it is open to visitors. */
+    preview: boolean;
+    /** Families can apply for admission online. */
+    apply: boolean;
     name: string;
     names: { ur?: string; en?: string; ar?: string };
     tagline: string;

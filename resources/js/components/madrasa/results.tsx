@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { useState } from 'react';
 import { useI18n } from '@/lib/i18n';
 import { internal, wifaq } from '@/routes/results';
+import type { Site } from './types';
 import { BTN_PRIMARY, FIELD, Tabs } from './ui';
 
 interface Result {
@@ -12,7 +13,7 @@ interface Result {
     subjects: { name: string; marks: number; total: number }[];
 }
 
-export default function Results() {
+export default function Results({ site }: { site: Site }) {
     const { t } = useI18n();
     const { flash } = usePage<{
         flash: {
@@ -31,7 +32,11 @@ export default function Results() {
 
     function submit(event: FormEvent) {
         event.preventDefault();
-        form.post((tab === 'internal' ? internal : wifaq).url(), {
+        const address =
+            site.base === '/madrasa'
+                ? (tab === 'internal' ? internal : wifaq).url()
+                : `${site.base}/results/${tab}`;
+        form.post(address, {
             preserveScroll: true,
         });
     }

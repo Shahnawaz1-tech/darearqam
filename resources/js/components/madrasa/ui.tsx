@@ -1,8 +1,9 @@
-import { Link } from '@inertiajs/react';
-import type { ReactNode } from 'react';
+import { Link, usePage } from '@inertiajs/react';
+import type { ComponentProps, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '@/lib/i18n';
 import type { TranslationKey } from '@/lib/i18n';
+import type { Site } from './types';
 
 export const FIELD =
     'h-12 w-full rounded-lg border border-forest/15 bg-white px-4 text-base outline-none focus:border-forest focus:ring-4 focus:ring-forest/10';
@@ -43,21 +44,43 @@ export function useDateFormat() {
             : '';
 }
 
+/**
+ * Addresses are written as "/madrasa/…" everywhere, also in saved content.
+ * On a madrasa's own address they become "/m/name/…".
+ */
+export function useSiteHref() {
+    const base = usePage<{ site?: Site }>().props.site?.base ?? '/madrasa';
+
+    return (href: string) =>
+        base === '/madrasa'
+            ? href
+            : href.replace(/^\/madrasa(?=[/?#]|$)/, base);
+}
+
 /** Internal links stay inside the app; external ones open safely. */
 export function SmartLink({
-    href,
-    className,
+    href: address,
     children,
-    onClick,
-}: {
+    ...rest
+}: Omit<
+    ComponentProps<'a'>,
+    'href' | 'onClick' | 'ref' | 'target' | 'rel'
+> & {
     href: string;
-    className?: string;
-    children: ReactNode;
     onClick?: () => void;
 }) {
+    const href = useSiteHref()(address);
+
     if (href.startsWith('/') && !href.includes('#')) {
         return (
-            <Link href={href} className={className} onClick={onClick}>
+            <Link
+                href={href}
+                className={rest.className}
+                onClick={rest.onClick}
+                tabIndex={rest.tabIndex}
+                aria-hidden={rest['aria-hidden']}
+                aria-label={rest['aria-label']}
+            >
                 {children}
             </Link>
         );
@@ -66,8 +89,7 @@ export function SmartLink({
     return (
         <a
             href={href}
-            className={className}
-            onClick={onClick}
+            {...rest}
             {...(href.startsWith('http')
                 ? { target: '_blank', rel: 'noopener noreferrer' }
                 : {})}

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Tenant;
 use App\Support\Homepage\EntryTypes;
 use App\Support\Homepage\PublicImage;
+use App\Support\Homepage\PublicTenant;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -37,11 +38,15 @@ class MadrasaSite
 
         return [
             'configured' => $tenant !== null,
+            'base' => PublicTenant::base(),
+            'apply' => $tenant !== null && app(OnlineAdmissions::class)->isOpen($tenant),
+            // Its owner is looking before visitors can.
+            'preview' => $tenant !== null && ! PublicTenant::isOpen($tenant),
             'name' => $p($s['identity']['name']) ?: ($tenant->name ?? (string) config('app.name')),
             'names' => $s['identity']['name'],
             'tagline' => $p($s['identity']['tagline']),
             'intro' => $p($s['identity']['intro']),
-            'logo' => $tenant?->logo_path ? PublicImage::url($tenant->logo_path) : '/madrasa-logo.png',
+            'logo' => $tenant?->logoUrl() ?? '/images/madrasa.svg',
             'announcement' => $s['announcement']['enabled'] && $p($s['announcement']['text']) !== ''
                 ? ['text' => $p($s['announcement']['text']), 'url' => $s['announcement']['url']]
                 : null,

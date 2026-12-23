@@ -7,10 +7,12 @@ use App\Http\Requests\HomepageEntryRequest;
 use App\Models\GalleryImage;
 use App\Models\HomepageEntry;
 use App\Models\Notice;
+use App\Models\Tenant;
 use App\Services\HomepageContent;
 use App\Services\HomepageSettings;
 use App\Support\Homepage\EntryTypes;
 use App\Support\Homepage\PublicImage;
+use App\Support\Homepage\PublicTenant;
 use App\Support\Homepage\StarterContent;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Model;
@@ -18,6 +20,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use RuntimeException;
@@ -53,7 +56,7 @@ class HomepageController extends Controller
             'types' => EntryTypes::all(),
             'entries' => $entries,
             'settings' => $this->settings->get(),
-            'isPublicTenant' => (int) config('madrasa.public_tenant_id') === (int) $this->tenants->current()?->getKey(),
+            'website' => $this->website(),
         ]);
     }
 
@@ -76,6 +79,39 @@ class HomepageController extends Controller
         $this->settings->save($next, $request->user());
 
         return back()->with('success', 'Website settings saved.');
+    }
+
+    /** Opens or closes the website, and sets its address. */
+    public function publish(Request $request): RedirectResponse
+    {
+        $tenant = $this->tenants->current() ?? abort(403);
+        $request->merge(['slug' => mb_strtolower(trim((string) $request->input('slug')))]);
+        $data = $request->validate([
+            'enabled' => ['required', 'boolean'],
+            'slug' => ['required', 'string', 'min:3', 'max:60', 'regex:/^[a-z0-9]+(-[a-z0-9]+)*$/', Rule::unique('tenants', 'slug')->ignore($tenant->id)],
+        ], [
+            'slug.regex' => __('Use small English letters, numbers and single hyphens only.'),
+            'slug.unique' => __('Another madrasa already uses this name.'),
+        ]);
+
+        $tenant->forceFill(['website_enabled' => $data['enabled'], 'slug' => $data['slug']])->save();
+
+        return back()->with('success', $data['enabled'] ? __('Your website is open to visitors.') : __('Your website is closed to visitors.'));
+    }
+
+    /** @return array{enabled: bool, always_open: bool, slug: string|null, url: string|null, base: string} */
+    private function website(): array
+    {
+        $tenant = $this->tenants->current() ?? abort(403);
+
+        return [
+            'enabled' => $tenant->website_enabled,
+            // The server settings already name this madrasa as the public one.
+            'always_open' => PublicTenant::isConfigured($tenant),
+            'slug' => $tenant->slug,
+            'url' => $tenant->slug === null ? null : route('madrasa-site.home', ['site' => $tenant->slug]),
+            'base' => route('home').'/m/',
+        ];
     }
 
     public function updateImage(Request $request, string $slot): RedirectResponse
@@ -145,7 +181,7 @@ class HomepageController extends Controller
 
     public function starter(Request $request, StarterContent $starter): RedirectResponse
     {
-        $starter->apply($request->user());
+        $starter->apply($request->user(), Tenant::query()->findOrFail($this->tenantId()));
 
         return back()->with('success', 'Starter content added. Review it before publishing the website.');
     }

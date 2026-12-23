@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToTenant;
+use App\Services\StudentLimit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -26,6 +27,30 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Student extends Model
 {
     use BelongsToTenant, SoftDeletes;
+
+    /** Every way of making a student active passes the plan's student limit. */
+    protected static function booted(): void
+    {
+        $check = function (Student $student): void {
+            app(StudentLimit::class)->ensureRoom((int) $student->tenant_id);
+        };
+
+        static::creating(function (Student $student) use ($check): void {
+            if (($student->getAttribute('status') ?? 'active') === 'active') {
+                $check($student);
+            }
+        });
+        static::updating(function (Student $student) use ($check): void {
+            if ($student->isDirty('status') && $student->status === 'active') {
+                $check($student);
+            }
+        });
+        static::restoring(function (Student $student) use ($check): void {
+            if ($student->status === 'active') {
+                $check($student);
+            }
+        });
+    }
 
     protected $fillable = [
         'is_demo',
@@ -77,6 +102,7 @@ class Student extends Model
         return $this->belongsTo(MadrasaClass::class, 'class_id');
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
@@ -111,6 +137,7 @@ class Student extends Model
         return $this->belongsTo(StudentSection::class, 'section_id');
     }
 
+    /** @return HasMany<StudentGuardian, $this> */
     public function guardians(): HasMany
     {
         return $this->hasMany(StudentGuardian::class);

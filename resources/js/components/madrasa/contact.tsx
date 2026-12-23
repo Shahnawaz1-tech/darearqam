@@ -21,10 +21,11 @@ export default function ContactBlock({ site }: { site: Site }) {
         website: '',
     });
     const { data, setData, errors, processing } = form;
+    const ownAddress = site.base !== '/madrasa';
 
     function submit(event: FormEvent) {
         event.preventDefault();
-        form.post(send.url(), {
+        form.post(ownAddress ? `${site.base}/contact` : send.url(), {
             preserveScroll: true,
             onSuccess: () => form.reset(),
         });

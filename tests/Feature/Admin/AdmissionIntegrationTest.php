@@ -60,7 +60,7 @@ test('admission stores one student with placement guardian photo and document', 
         ->assertRedirect(route('admin.students.index'));
 
     $student = Student::query()->sole();
-    expect($student->admission_number)->toStartWith("DEA-{$tenant->id}-2026-")
+    expect($student->admission_number)->toStartWith("ADM-{$tenant->id}-2026-")
         ->and($student->roll_number)->toStartWith('R-2026-27-')
         ->and($student->class_id)->toBe($class->id)
         ->and($student->section_id)->toBe($section->id)

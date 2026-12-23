@@ -15,6 +15,7 @@ function createBrandingTenant(User $user, string $role = Tenant::ROLE_OWNER): Te
 }
 
 test('admin can view branding settings with the default logo', function () {
+    config(['madrasa.public_tenant_id' => null]);
     $admin = User::factory()->create();
     $tenant = createBrandingTenant($admin);
 
@@ -24,7 +25,7 @@ test('admin can view branding settings with the default logo', function () {
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/settings/branding')
-            ->where('tenancy.current.logo_url', '/madrasa-logo.png')
+            ->where('tenancy.current.logo_url', '/images/madrasa.svg')
             ->where('tenantName', 'Branding Madrasa')
             ->where('hasCustomLogo', false)
             ->where('settings.timezone', 'Asia/Karachi'));

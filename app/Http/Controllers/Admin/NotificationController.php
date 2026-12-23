@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AdmissionApplication;
 use App\Models\Attendance;
 use App\Models\Fee;
 use App\Models\MadrasaClass;
@@ -11,11 +12,11 @@ use App\Models\Student;
 use App\Models\User;
 use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\DatabaseNotification;
-use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -208,6 +209,22 @@ class NotificationController extends Controller
                     __('Open attendance'),
                     $now,
                 ));
+            }
+
+            if ($user->can('viewAny', AdmissionApplication::class)) {
+                $branch = $access->branchLimit($user);
+                $new = AdmissionApplication::query()->where('status', 'pending')->when($branch !== null, fn ($query) => $query->where('branch_id', $branch))->count();
+                if ($new > 0) {
+                    $alerts->push($this->alert(
+                        "admission-applications-{$new}",
+                        'system',
+                        trans_choice(':count new admission application|:count new admission applications', $new, ['count' => $new]),
+                        __('Families are waiting for an answer.'),
+                        '/admin/admission-applications?status=pending',
+                        __('Review'),
+                        $now,
+                    ));
+                }
             }
 
             $pending = $access->scope(Student::query(), $user)->where('status', 'pending_admission')->count();

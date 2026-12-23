@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Attendance;
 use App\Models\OfflineAccessDevice;
 use App\Models\Student;
 use App\Models\Tenant;
@@ -38,7 +37,10 @@ class OfflineAttendanceSyncController extends Controller
         $tenant = Tenant::query()->find($device->tenant_id);
         $user = User::query()->find($device->user_id);
         abort_unless($tenant !== null && $user !== null && $user->is_active, 401);
-        $role = DB::table('tenant_user')->where('tenant_id', $tenant->id)->where('user_id', $user->id)->value('role');
+        // The device keeps its records and can send them again later.
+        abort_unless($tenant->isWritable(), 423, 'This school cannot receive records at the moment.');
+        $role = DB::table('tenant_user')->where('tenant_id', $tenant->id)->where('user_id', $user->id)
+            ->whereNull('suspended_at')->value('role');
         abort_unless(is_string($role), 403, 'Your account no longer has access to this school.');
 
         // This route has no session, so the enrolled device decides the madrasa.
@@ -86,12 +88,14 @@ class OfflineAttendanceSyncController extends Controller
             ]);
             if ($created !== 1) {
                 $previous = DB::table('offline_sync_operations')->where('device_id', $device->id)->where('operation_uuid', $operation['operation_id'])->first();
+
                 return $this->result($operation['operation_id'], $previous?->result ?? 'processing', $previous?->result_detail);
             }
 
             $detail = $this->authorizationFailure($device, $tenant, $user, $role, $operation);
             if ($detail !== null) {
                 $this->finish($device, $operation['operation_id'], 'rejected', $detail);
+
                 return $this->result($operation['operation_id'], 'rejected', $detail);
             }
 
@@ -100,6 +104,7 @@ class OfflineAttendanceSyncController extends Controller
             if ($student === null) {
                 $detail = 'Student is no longer active in this class.';
                 $this->finish($device, $operation['operation_id'], 'rejected', $detail);
+
                 return $this->result($operation['operation_id'], 'rejected', $detail);
             }
 
@@ -127,18 +132,28 @@ class OfflineAttendanceSyncController extends Controller
         $classId = (int) $operation['class_id'];
         $studentId = (int) $operation['student_id'];
         $classIds = array_map('intval', $device->class_ids ?? []);
-        if (! in_array($classId, $classIds, true)) return 'This class was not included in the device download.';
+        if (! in_array($classId, $classIds, true)) {
+            return 'This class was not included in the device download.';
+        }
 
         $today = CarbonImmutable::now($tenant->timezone ?: 'Asia/Karachi')->toDateString();
         $minDate = CarbonImmutable::parse($today)->subDays(7)->toDateString();
-        if ($operation['date'] < $minDate || $operation['date'] > $today) return 'Attendance date is outside the allowed offline window.';
+        if ($operation['date'] < $minDate || $operation['date'] > $today) {
+            return 'Attendance date is outside the allowed offline window.';
+        }
 
         $class = DB::table('classes')->where('tenant_id', $tenant->id)->where('id', $classId)->first(['branch_id']);
-        if ($class === null) return 'Class no longer belongs to this school.';
+        if ($class === null) {
+            return 'Class no longer belongs to this school.';
+        }
         $student = Student::query()->where('tenant_id', $tenant->id)->whereKey($studentId)->where('status', 'active')->first();
-        if ($student === null || (int) $student->class_id !== $classId) return 'Student is no longer active in this class.';
+        if ($student === null || (int) $student->class_id !== $classId) {
+            return 'Student is no longer active in this class.';
+        }
 
-        if (in_array($role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN], true)) return null;
+        if (in_array($role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN], true)) {
+            return null;
+        }
         if ($role === Tenant::ROLE_BRANCH_ADMIN) {
             return $user->branch_id !== null && (int) $class->branch_id === (int) $user->branch_id && (int) $student->branch_id === (int) $user->branch_id
                 ? null : 'This class is outside your branch access.';
@@ -147,6 +162,7 @@ class OfflineAttendanceSyncController extends Controller
             $assigned = DB::table('teacher_class')->where('tenant_id', $tenant->id)->where('user_id', $user->id)->where('class_id', $classId)->exists()
                 || DB::table('timetable_slots')->where('tenant_id', $tenant->id)->where('teacher_id', $user->id)->where('class_id', $classId)->exists()
                 || DB::table('courses')->where('tenant_id', $tenant->id)->where('teacher_id', $user->id)->where('class_id', $classId)->exists();
+
             return $assigned && ($user->branch_id === null || (int) $class->branch_id === (int) $user->branch_id)
                 ? null : 'Your class assignment no longer permits attendance changes.';
         }

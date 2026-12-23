@@ -1,4 +1,3 @@
-import { Link } from '@inertiajs/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '@/lib/i18n';
 import { BookCard, EntryCard, Gallery, ServiceCard } from './cards';
@@ -13,8 +12,10 @@ import {
     Ornament,
     Section,
     SectionTitle,
+    SmartLink,
     Tabs,
     useLabel,
+    useSiteHref,
 } from './ui';
 
 export interface Holder {
@@ -52,9 +53,9 @@ function More({ href }: { href: string }) {
 
     return (
         <div className="mt-10 text-center">
-            <Link href={href} className={BTN_OUTLINE}>
+            <SmartLink href={href} className={BTN_OUTLINE}>
                 {t('madrasa.viewAll')}
-            </Link>
+            </SmartLink>
         </div>
     );
 }
@@ -118,12 +119,12 @@ export function AboutBlock({ about, full }: { about: About; full?: boolean }) {
                         </div>
                     ))}
                 {!full && (
-                    <Link
+                    <SmartLink
                         href="/madrasa/page/about"
                         className={`${BTN_PRIMARY} mt-8`}
                     >
                         {t('madrasa.readMore')}
-                    </Link>
+                    </SmartLink>
                 )}
             </div>
         </div>
@@ -180,6 +181,7 @@ function Questions({
     featured: Entry[];
 }) {
     const { t } = useI18n();
+    const siteHref = useSiteHref();
     const [tab, setTab] = useState<'latest' | 'featured'>('latest');
     const [term, setTerm] = useState('');
     const items = tab === 'latest' ? latest : featured;
@@ -208,7 +210,7 @@ function Questions({
                 </div>
             )}
             <form
-                action="/madrasa/questions"
+                action={siteHref('/madrasa/questions')}
                 method="get"
                 role="search"
                 className="mx-auto mt-8 flex max-w-xl gap-2"
@@ -554,7 +556,7 @@ export default function HomeSections({
                                     title={t('madrasa.results')}
                                     sub={t('madrasa.resultsHint')}
                                 />
-                                <Results />
+                                <Results site={site} />
                             </Section>
                         );
                     case 'achievers':

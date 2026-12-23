@@ -10,6 +10,8 @@ import {
 } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
+import type { Website } from '@/components/admin/website-switch';
+import { WebsiteSwitch } from '@/components/admin/website-switch';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -69,7 +71,7 @@ type Props = {
         total: number;
     } | null;
     settings: Settings;
-    isPublicTenant: boolean;
+    website: Website;
 };
 
 const LANGS = [
@@ -1025,7 +1027,7 @@ export default function Homepage({
     types,
     entries,
     settings,
-    isPublicTenant,
+    website,
 }: Props) {
     const [loading, setLoading] = useState(false);
     const tabs = [
@@ -1064,10 +1066,10 @@ export default function Homepage({
                         >
                             Add starter content
                         </Button>
-                        {isPublicTenant && (
+                        {website.url && (
                             <Button asChild variant="outline">
                                 <a
-                                    href="/madrasa?preview=1"
+                                    href={website.url}
                                     target="_blank"
                                     rel="noopener"
                                 >
@@ -1078,16 +1080,7 @@ export default function Homepage({
                     </div>
                 </header>
 
-                {!isPublicTenant && (
-                    <p
-                        role="status"
-                        className="rounded-xl bg-warning-soft p-3 text-sm text-warning-ink"
-                    >
-                        This madrasa is not the public website. Ask the server
-                        administrator to set MADRASA_PUBLIC_TENANT_ID to show
-                        this content to visitors.
-                    </p>
-                )}
+                <WebsiteSwitch website={website} />
 
                 <nav
                     aria-label="Website content"

@@ -617,13 +617,10 @@ export default function StudentDashboard(props: Props) {
                     </section>
 
                     <footer className="flex flex-col justify-between gap-1 border-t border-[var(--student-border)] px-1 py-4 text-[11px] text-muted-foreground sm:flex-row">
-                        <span>{t.footer}</span>
+                        <span>{page.props.tenancy.current?.name}</span>
                         <span>
                             © {new Date().getFullYear()} · {t.year}
                         </span>
-                        <a href="/" className="font-medium text-[var(--brand)]">
-                            {t.footer}
-                        </a>
                     </footer>
                 </div>
             </main>

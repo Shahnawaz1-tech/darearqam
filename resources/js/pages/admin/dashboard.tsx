@@ -23,6 +23,8 @@ import {
     Wallet,
     Zap,
 } from 'lucide-react';
+import type { SetupStep } from '@/components/admin/setup-checklist';
+import { SetupChecklist } from '@/components/admin/setup-checklist';
 import { StatCard } from '@/components/admin/stat-card';
 import { MobileAdminDashboard } from '@/components/mobile/screens/MobileAdminDashboard';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -77,6 +79,8 @@ interface Stats {
     overdueAmount: number;
 }
 interface Props extends Record<string, unknown> {
+    /** First steps of a new madrasa; null once done or hidden. */
+    setup: SetupStep[] | null;
     tenantName: string;
     userName: string;
     hasDemo: boolean;
@@ -1493,16 +1497,19 @@ function AdminDashboardDesktop({
 export default function AdminDashboard(props: Props) {
     const isMobile = useIsMobile();
 
-    if (isMobile) {
-        return (
-            <MobileAdminDashboard
-                stats={props.stats}
-                activities={props.activities ?? []}
-                branches={props.branches ?? []}
-                filters={props.filters}
-            />
-        );
-    }
-
-    return <AdminDashboardDesktop {...props} />;
+    return (
+        <>
+            {props.setup && <SetupChecklist steps={props.setup} />}
+            {isMobile ? (
+                <MobileAdminDashboard
+                    stats={props.stats}
+                    activities={props.activities ?? []}
+                    branches={props.branches ?? []}
+                    filters={props.filters}
+                />
+            ) : (
+                <AdminDashboardDesktop {...props} />
+            )}
+        </>
+    );
 }

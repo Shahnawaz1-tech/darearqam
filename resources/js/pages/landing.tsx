@@ -1,4 +1,5 @@
-import { Head, usePage } from '@inertiajs/react';
+import { Head, usePage, Link } from '@inertiajs/react';
+import { create as applyMadrasa } from '@/routes/madrasa-application';
 import {
     BellRing,
     BookOpenCheck,
@@ -384,13 +385,23 @@ export default function Landing() {
                                         {t('site.pricing.body')}
                                     </p>
                                 </div>
-                                <a
-                                    href="#contact"
-                                    onClick={() => setRequestType('pricing')}
-                                    className="inline-flex min-h-11 items-center rounded-xl bg-white px-5 text-sm font-semibold text-plum-800 hover:bg-butter-cream focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                                >
-                                    {t('site.pricing.button')}
-                                </a>
+                                <div className="flex flex-wrap gap-3">
+                                    <Link
+                                        href={applyMadrasa()}
+                                        className="inline-flex min-h-11 items-center rounded-xl bg-white px-5 text-sm font-semibold text-plum-800 hover:bg-butter-cream focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                                    >
+                                        {t('auth.madrasa.title')}
+                                    </Link>
+                                    <a
+                                        href="#contact"
+                                        onClick={() =>
+                                            setRequestType('pricing')
+                                        }
+                                        className="inline-flex min-h-11 items-center rounded-xl border border-white/60 px-5 text-sm font-semibold hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                                    >
+                                        {t('site.pricing.button')}
+                                    </a>
+                                </div>
                             </div>
                         </div>
                     </section>

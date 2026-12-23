@@ -4,11 +4,11 @@ namespace App\Actions\Fortify;
 
 use App\Concerns\PasswordValidationRules;
 use App\Enums\RegistrationAccountType;
-use App\Models\User;
 use App\Models\Tenant;
+use App\Models\User;
 use App\Notifications\RegistrationStatusNotification;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -33,6 +33,7 @@ class CreateNewUser implements CreatesNewUsers
         }
         RateLimiter::hit($key, 3600);
 
+        $input['madrasa_code'] = is_string($input['madrasa_code'] ?? null) ? mb_strtolower(trim($input['madrasa_code'])) : null;
         $validated = Validator::make($input, [
             'name' => ['required', 'string', 'max:255'],
             'email' => [
@@ -44,12 +45,12 @@ class CreateNewUser implements CreatesNewUsers
             ],
             'phone' => ['nullable', 'string', 'max:32'],
             'account_type' => ['required', Rule::in(RegistrationAccountType::values())],
-            'tenant_id' => ['required', 'integer', 'exists:tenants,id'],
+            'madrasa_code' => ['required', 'string', 'max:80', Rule::exists('tenants', 'slug')->where('status', Tenant::STATUS_ACTIVE)],
             'password' => $this->passwordRules(),
-        ])->validate();
+        ], ['madrasa_code.exists' => __('No madrasa has this code. Ask the madrasa office for it.')])->validate();
 
         $user = DB::transaction(function () use ($validated): User {
-            $tenant = Tenant::query()->findOrFail($validated['tenant_id']);
+            $tenant = Tenant::query()->where('slug', $validated['madrasa_code'])->firstOrFail();
             $user = new User([
                 'name' => $validated['name'],
                 'email' => mb_strtolower($validated['email']),
@@ -64,7 +65,7 @@ class CreateNewUser implements CreatesNewUsers
             $user->save();
 
             DB::table('user_approval_logs')->insert([
-                'user_id' => $user->id, 'performed_by' => null, 'action' => 'submitted',
+                'user_id' => $user->id, 'performed_by' => null, 'action' => 'submitted', 'tenant_id' => $tenant->id,
                 'previous_status' => null, 'new_status' => 'pending',
                 'created_at' => now(), 'updated_at' => now(),
             ]);

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnforceMadrasaAccess;
 use App\Http\Middleware\EnsureMadrasaAdmin;
 use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\HandleAppearance;
@@ -49,6 +50,7 @@ return Application::configure(basePath: dirname(__DIR__))
             HandleAppearance::class,
             SetTenantContext::class,
             SetLocale::class,
+            EnforceMadrasaAccess::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);

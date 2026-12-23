@@ -15,6 +15,8 @@ import {
 } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { useI18n } from '@/lib/i18n';
+import type { LoginLinks } from '@/components/students/login-links-dialog';
+import { LoginLinksDialog } from '@/components/students/login-links-dialog';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -511,7 +513,7 @@ function StudentsDesktop({
     });
     const [bulkErrors, setBulkErrors] = useState<Record<string, string>>({});
     const [bulkProcessing, setBulkProcessing] = useState(false);
-    const [credentialFlash, setCredentialFlash] = useState<{ student: string; emails: string[]; failed: string[] } | null>(null);
+    const [credentialFlash, setCredentialFlash] = useState<LoginLinks | null>(null);
 
     useEffect(() => router.on('flash', (event) => {
         const data = (event as CustomEvent).detail?.flash?.admissionAccountSetupSent;
@@ -1275,7 +1277,7 @@ function StudentsDesktop({
                                                 <p className="text-sm text-muted-foreground">Optional sign-in accounts for the student and parent.</p>
                                             </div>
                                             <div className="mt-3 space-y-4 text-sm">
-                                                <label className="flex items-start gap-3"><input type="checkbox" className="mt-1" checked={addData.create_student_account === '1'} onChange={(e) => handleAddField('create_student_account', e.target.checked ? '1' : '0')} /><span><span className="block font-medium">Create student portal login</span><span className="text-xs text-foreground-tertiary">The student&apos;s email and temporary password will be sent by email.</span></span></label>
+                                                <label className="flex items-start gap-3"><input type="checkbox" className="mt-1" checked={addData.create_student_account === '1'} onChange={(e) => handleAddField('create_student_account', e.target.checked ? '1' : '0')} /><span><span className="block font-medium">Create student portal login</span><span className="text-xs text-foreground-tertiary">The student gets a one-time link by email to choose a password.</span></span></label>
                                                 {addData.create_student_account === '1' && <div><label className="mb-1.5 block text-sm font-medium">Student email <span className="text-destructive">*</span></label><Input type="email" required readOnly={Boolean(admissionStudent)} value={addData.email} onChange={(e) => handleAddField('email', e.target.value)} /><InputError message={addErrors.email} className="mt-1" /></div>}
                                                 <div className="space-y-3">
                                                     <label className="flex items-start gap-3"><input type="checkbox" className="mt-1" checked={addData.create_parent_account === '1'} onChange={(e) => handleAddField('create_parent_account', e.target.checked ? '1' : '0')} /><span><span className="block font-medium">Create parent login</span><span className="text-xs text-foreground-tertiary">A unique guardian email is required. Existing parent accounts can be linked.</span></span></label>
@@ -1332,17 +1334,12 @@ function StudentsDesktop({
                     </Dialog>
                 )}
 
-                <Dialog open={credentialFlash !== null} onOpenChange={(open) => !open && setCredentialFlash(null)}>
-                    <DialogContent className="rounded-2xl border-border bg-card sm:max-w-lg">
-                        <DialogHeader><DialogTitle>Portal credentials email</DialogTitle><DialogDescription>The account holder receives the email address and temporary password.</DialogDescription></DialogHeader>
-                        <div className="space-y-3">
-                            <p className="text-sm">Admission completed for <strong>{credentialFlash?.student}</strong>.</p>
-                            {credentialFlash?.emails.map((email) => <div key={email} className="rounded-lg border border-border p-4 text-sm"><p className="font-semibold">Portal credentials email sent</p><p className="mt-2">The email address and temporary password were sent to <code>{email}</code>. The account holder must change the password after first login.</p></div>)}
-                            {credentialFlash?.failed.map((email) => <div key={email} className="rounded-lg border border-amber-300 p-4 text-sm"><p className="font-semibold">Email not sent</p><p className="mt-2">We could not send the portal credentials to <code>{email}</code>. Check SMTP mail settings and resend or use account reset.</p></div>)}
-                        </div>
-                        <DialogFooter><Button type="button" onClick={() => setCredentialFlash(null)}>Done</Button></DialogFooter>
-                    </DialogContent>
-                </Dialog>
+                {credentialFlash && (
+                    <LoginLinksDialog
+                        {...credentialFlash}
+                        onClose={() => setCredentialFlash(null)}
+                    />
+                )}
 
                 {!admissionMode && <>
                 {/* ── Filter bar ───────────────────────────────────────────── */}

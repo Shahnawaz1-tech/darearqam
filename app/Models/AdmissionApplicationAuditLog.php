@@ -4,6 +4,12 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @property int $id
+ * @property int|null $actor_id
+ * @property string $action
+ * @property string|null $remarks
+ */
 class AdmissionApplicationAuditLog extends TenantOwnedModel
 {
     protected $table = 'admission_audit_logs';

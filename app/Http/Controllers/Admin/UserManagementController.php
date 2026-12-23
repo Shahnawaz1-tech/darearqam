@@ -2,13 +2,14 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Support\BranchMembership;
-use App\Support\StudentAccess;
+use App\Models\Student;
 use App\Models\Tenant;
 use App\Models\TenantInvitation;
-use App\Models\Student;
 use App\Models\User;
+use App\Services\AccountSuspension;
 use App\Support\AccountProtection;
+use App\Support\BranchMembership;
+use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -86,6 +87,7 @@ class UserManagementController
                 'status' => $user->registration_status,
                 'is_active' => (bool) $user->is_active,
                 'is_member' => $membership !== null,
+                'access_stopped' => $membership?->pivot?->suspended_at !== null,
                 'has_registration' => (int) $user->registration_tenant_id === (int) $tenant->id,
                 'is_privileged' => $membership !== null && in_array($membership->pivot->role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN], true),
                 'is_self' => $isSelf,
@@ -112,6 +114,7 @@ class UserManagementController
             ],
             'canManageAdmissions' => Gate::allows('create', Student::class),
             'canEditAccounts' => ! $teacher,
+            'registrationLink' => $tenant->slug === null ? null : route('register', ['madrasa' => $tenant->slug]),
             'invitations' => $teacher || $request->user()->isBranchAdmin() ? [] : TenantInvitation::query()->where('tenant_id', $tenant->id)->pending()
                 ->latest('id')->get()
                 ->map(fn (TenantInvitation $invitation): array => [
@@ -153,7 +156,7 @@ class UserManagementController
             $user->save();
             $tenant->users()->attach($user->id, ['role' => $data['role']]);
             DB::table('user_approval_logs')->insert([
-                'user_id' => $user->id, 'performed_by' => $request->user()->id, 'action' => 'created',
+                'user_id' => $user->id, 'performed_by' => $request->user()->id, 'action' => 'created', 'tenant_id' => $tenant->id,
                 'previous_status' => null, 'new_status' => 'approved', 'created_at' => now(), 'updated_at' => now(),
             ]);
         });
@@ -240,12 +243,40 @@ class UserManagementController
             }
             $user->save();
             DB::table('user_approval_logs')->insert([
-                'user_id' => $user->id, 'performed_by' => $request->user()->id, 'action' => 'removed',
+                'user_id' => $user->id, 'performed_by' => $request->user()->id, 'action' => 'removed', 'tenant_id' => $tenant->id,
                 'previous_status' => $previous, 'new_status' => 'removed', 'created_at' => now(), 'updated_at' => now(),
             ]);
         });
 
         return to_route('admin.users.index')->with('success', 'User removed from this school.');
+    }
+
+    /** Stops or restores a person's access to this madrasa only. */
+    public function access(Request $request, User $user, TenantContext $context, AccountSuspension $suspension): RedirectResponse
+    {
+        $tenant = $this->adminTenant($context);
+        $membership = $tenant->users()->whereKey($user->id)->first();
+        abort_if($membership === null, 404);
+        $this->authorizeUserManagement($request, $tenant, 'update', $user);
+        abort_if($user->is($request->user()) || AccountProtection::isProtected($user, $membership->pivot->role), 403);
+        if (in_array($membership->pivot->role, [Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN], true)) {
+            abort_unless($request->user()->tenants()->whereKey($tenant->id)->wherePivot('role', Tenant::ROLE_OWNER)->exists(), 403);
+        }
+
+        $data = $request->validate([
+            'action' => ['required', Rule::in(['stop', 'restore'])],
+            'reason' => ['required_if:action,stop', 'nullable', 'string', 'max:500'],
+        ]);
+
+        if ($data['action'] === 'stop') {
+            $suspension->suspend($user, $tenant, $request->user(), $data['reason']);
+        } else {
+            $suspension->restore($user, $tenant, $request->user());
+        }
+
+        return back()->with('success', $data['action'] === 'stop'
+            ? __('This person can no longer open this madrasa.')
+            : __('This person can open this madrasa again.'));
     }
 
     public function cancelInvitation(Request $request, TenantInvitation $invitation, TenantContext $context): RedirectResponse

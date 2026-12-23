@@ -1,7 +1,5 @@
 export const TEACHER_COPY = {
     ur: {
-        brand: 'مدرسہ دارِ ارقم',
-        brandLatin: 'Dar-e-Arqam Gurguri',
         dashboard: 'استاد ڈیش بورڈ',
         dashboardNav: 'ڈیش بورڈ',
         teaching: 'تدریس',
@@ -109,7 +107,6 @@ export const TEACHER_COPY = {
         noMessages: 'کوئی پیغام نہیں۔',
         noAnnouncements: 'کوئی اعلان نہیں۔',
         noNotifications: 'کوئی نئی اطلاع نہیں۔',
-        footer: 'مدرسہ دارِ ارقم گرگری',
         close: 'بند کریں',
         save: 'محفوظ کریں',
         empty: 'ڈیٹا دستیاب نہیں۔',
@@ -134,8 +131,6 @@ export const TEACHER_COPY = {
         noStudents: 'اس درجے میں فعال طلبہ موجود نہیں۔',
     },
     en: {
-        brand: 'Madrasa Dar-e-Arqam',
-        brandLatin: 'Gurguri',
         dashboard: 'Teacher Dashboard',
         dashboardNav: 'Dashboard',
         teaching: 'Teaching',
@@ -244,7 +239,6 @@ export const TEACHER_COPY = {
         noMessages: 'No messages yet.',
         noAnnouncements: 'No announcements yet.',
         noNotifications: 'No notifications.',
-        footer: 'Madrasa Dar-e-Arqam Gurguri',
         close: 'Close',
         save: 'Save',
         empty: 'No data available.',

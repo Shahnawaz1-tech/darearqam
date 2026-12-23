@@ -14,7 +14,16 @@ import { PwaRuntime } from '@/components/pwa-runtime';
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
 void createInertiaApp({
-    title: (title) => (title ? `${title} - ${appName}` : appName),
+    title: (title, page) => {
+        // A madrasa's website and office carry its name, not the software's.
+        const site = page.props.site as { name?: string } | undefined;
+        const tenancy = page.props.tenancy as
+            | { current: { name: string } | null }
+            | undefined;
+        const name = site?.name || tenancy?.current?.name || appName;
+
+        return title && title !== name ? `${title} - ${name}` : name;
+    },
     layout: (name) => {
         switch (true) {
             case name === 'welcome':

@@ -41,22 +41,20 @@ test('tenant owners are not platform administrators by virtue of ownership', fun
     expect($platformAdmin->isPlatformAdmin())->toBeTrue();
 });
 
-test('an authenticated user can create a tenant and becomes its owner', function () {
+test('an authenticated user can apply for a madrasa but gets no access before approval', function () {
     $user = User::factory()->create();
 
-    $response = $this->actingAs($user)
+    $this->actingAs($user)
         ->post(route('tenants.store'), ['name' => 'Dar e Arqam'])
-        ->assertRedirect(route('dashboard'));
+        ->assertRedirect(route('dashboard'))
+        ->assertSessionMissing('current_tenant_id');
 
     $tenant = Tenant::query()->where('name', 'Dar e Arqam')->firstOrFail();
 
-    $this->assertDatabaseHas('tenant_user', [
-        'tenant_id' => $tenant->id,
-        'user_id' => $user->id,
-        'role' => Tenant::ROLE_OWNER,
-    ]);
-
-    $response->assertSessionHas('current_tenant_id', $tenant->id);
+    expect($tenant->status)->toBe(Tenant::STATUS_PENDING)
+        ->and($tenant->applied_by_id)->toBe($user->id)
+        ->and($tenant->users()->exists())->toBeFalse();
+    $this->get(route('admin.dashboard'))->assertForbidden();
 });
 
 test('unlinked parent accounts cannot create a tenant', function () {

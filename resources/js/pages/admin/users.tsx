@@ -1,4 +1,7 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Form, Head, Link, router } from '@inertiajs/react';
+import { useSave } from '@/components/classwork/shared';
+import { ReasonDialog } from '@/components/exams/reason-dialog';
+import { access } from '@/routes/admin/users';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -38,6 +41,7 @@ type UserRow = {
     status: string;
     is_active: boolean;
     is_member: boolean;
+    access_stopped: boolean;
     has_registration: boolean;
     is_privileged: boolean;
     is_self: boolean;
@@ -70,6 +74,7 @@ type Props = {
     };
     canManageAdmissions: boolean;
     canEditAccounts: boolean;
+    registrationLink: string | null;
 };
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -204,6 +209,7 @@ export default function UsersPage({
     canManageAdmissions,
     canEditAccounts,
     invitations,
+    registrationLink,
 }: Props) {
     const [createOpen, setCreateOpen] = useState(false);
     const [activeGroup, setActiveGroup] = useState('all');
@@ -244,6 +250,17 @@ export default function UsersPage({
                         {!canEditAccounts && (
                             <p className="mt-1 text-sm text-muted-foreground">
                                 {t('users.adminOnlyChanges')}
+                            </p>
+                        )}
+                        {registrationLink && (
+                            <p className="mt-1 text-sm break-words text-muted-foreground">
+                                {t('users.registrationLink')}{' '}
+                                <bdi
+                                    dir="ltr"
+                                    className="text-foreground select-all"
+                                >
+                                    {registrationLink}
+                                </bdi>
                             </p>
                         )}
                     </div>
@@ -619,7 +636,7 @@ function UserCard({
 }) {
     const [editOpen, setEditOpen] = useState(false);
     const status =
-        !user.is_active && user.status === 'approved'
+        user.access_stopped || !user.is_active && user.status === 'approved'
             ? 'inactive'
             : user.status;
     const roleBadgeClass =
@@ -766,6 +783,11 @@ function UserCard({
                     </Link>
                 )}
 
+                {canEditAccounts &&
+                    user.is_member &&
+                    !user.is_self &&
+                    !user.is_protected && <AccessButton user={user} />}
+
                 {/* Delete */}
                 {!canEditAccounts ? null : user.is_protected ? (
                     <span className="inline-flex min-h-8 max-w-56 items-center px-2 text-xs text-muted-foreground">
@@ -892,6 +914,57 @@ function UserCard({
                 </DialogContent>
             </Dialog>
         </div>
+    );
+}
+
+// ─── Stop or restore access to this madrasa ───────────────────────────────────
+
+function AccessButton({ user }: { user: UserRow }) {
+    const { t } = useTranslation();
+    const { processing, options } = useSave();
+    const [asking, setAsking] = useState(false);
+    const [error, setError] = useState<string>();
+
+    function send(action: 'stop' | 'restore', reason = '') {
+        router.patch(
+            access.url(user.id),
+            { action, reason },
+            {
+                ...options(() => setAsking(false)),
+                onError: (failed) => setError(failed.reason),
+            },
+        );
+    }
+
+    return (
+        <>
+            <button
+                type="button"
+                disabled={processing}
+                onClick={() =>
+                    user.access_stopped ? send('restore') : setAsking(true)
+                }
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-semibold transition hover:bg-muted disabled:opacity-60"
+            >
+                {t(
+                    user.access_stopped
+                        ? 'users.restoreAccess'
+                        : 'users.stopAccess',
+                )}
+            </button>
+            {asking && (
+                <ReasonDialog
+                    open
+                    title={t('users.stopAccess')}
+                    description={t('users.stopAccessText', { name: user.name })}
+                    confirmLabel={t('users.stopAccess')}
+                    error={error}
+                    processing={processing}
+                    onClose={() => setAsking(false)}
+                    onConfirm={(reason) => send('stop', reason)}
+                />
+            )}
+        </>
     );
 }
 

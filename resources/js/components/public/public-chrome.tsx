@@ -6,6 +6,7 @@ import { useI18n } from '@/lib/i18n';
 import type { TranslationKey } from '@/lib/i18n';
 import { dashboard, login, product, register } from '@/routes';
 import { privacy, terms } from '@/routes/legal';
+import { create as applyMadrasa } from '@/routes/madrasa-application';
 import { site as schoolSite } from '@/routes/madrasa';
 import type { SiteContent } from '@/types/site';
 
@@ -217,6 +218,11 @@ export function PublicFooter({ site, hasSchoolWebsite }: ChromeProps) {
                         <li>
                             <Link href={login()} className={link}>
                                 {t('site.nav.login')}
+                            </Link>
+                        </li>
+                        <li>
+                            <Link href={applyMadrasa()} className={link}>
+                                {t('auth.madrasa.title')}
                             </Link>
                         </li>
                         <li>

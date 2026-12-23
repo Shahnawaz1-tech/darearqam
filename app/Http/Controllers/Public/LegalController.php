@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Public;
 
 use App\Http\Controllers\Controller;
 use App\Services\SiteContent;
+use App\Support\Homepage\PublicTenant;
 use App\Support\PublicSeo;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -30,7 +31,7 @@ class LegalController extends Controller
         return Inertia::render('legal', [
             'document' => $document,
             'site' => $site,
-            'hasSchoolWebsite' => is_numeric(config('madrasa.public_tenant_id')),
+            'hasSchoolWebsite' => PublicTenant::configured() !== null,
             'seo' => PublicSeo::for($document, $title, $title),
         ]);
     }

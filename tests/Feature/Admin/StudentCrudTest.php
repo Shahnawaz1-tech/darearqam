@@ -52,7 +52,7 @@ test('admin creates a student with an admission number and status history', func
     $student = Student::firstOrFail();
 
     expect($student->admission_number)
-        ->toStartWith("DEA-{$tenant->id}-2026-")
+        ->toStartWith("ADM-{$tenant->id}-2026-")
         ->and($student->tenant_id)->toBe($tenant->id)
         ->and($student->created_by)->toBe($admin->id);
 
@@ -101,7 +101,7 @@ test('admission form creates an active student enrollment without a portal accou
 
     expect($student->status)->toBe('active')
         ->and($student->tenant_id)->toBe($tenant->id)
-        ->and($student->admission_number)->toStartWith("DEA-{$tenant->id}-2026-")
+        ->and($student->admission_number)->toStartWith("ADM-{$tenant->id}-2026-")
         ->and($student->user_id)->toBeNull();
     expect($student->academic_session_id)->toBe($academicSession->id)
         ->and($student->roll_number)->toStartWith('R-2026-27-');
@@ -399,7 +399,7 @@ test('completing a pending student admission assigns their login to the class se
         ->and($student->class_id)->toBe($class->id)
         ->and($student->academic_session_id)->toBe($session->id)
         ->and($student->roll_number)->toStartWith('R-2026-27-')
-        ->and($student->admission_number)->toStartWith("DEA-{$tenant->id}-2026-")
+        ->and($student->admission_number)->toStartWith("ADM-{$tenant->id}-2026-")
         ->and(StudentEnrollment::where('student_id', $student->id)->where('status', 'active')->exists())->toBeTrue();
     $this->assertDatabaseHas('student_subject', ['tenant_id' => $tenant->id, 'student_id' => $student->id, 'subject_id' => $subject->id]);
 

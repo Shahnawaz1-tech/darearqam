@@ -32,6 +32,31 @@ class HandleInertiaRequests extends Middleware
     }
 
     /**
+     * Whether the trial or plan is ending. Only the people who can act on it are
+     * told in advance; everyone is told once changes stop.
+     *
+     * @return array{state: string, trial: bool, ends_on: string|null, days_left: int|null, read_only_from: string|null}|null
+     */
+    private function access(Tenant $tenant): ?array
+    {
+        $state = $tenant->accessState();
+        $days = $tenant->daysLeft();
+        $manages = in_array($tenant->pivot->role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN], true);
+
+        if ($days === null || ($state !== Tenant::ACCESS_READ_ONLY && (! $manages || $days > 7))) {
+            return null;
+        }
+
+        return [
+            'state' => $state,
+            'trial' => (bool) $tenant->is_trial,
+            'ends_on' => $tenant->access_ends_on?->toDateString(),
+            'days_left' => $days,
+            'read_only_from' => $tenant->graceEndsOn()?->addDay()->toDateString(),
+        ];
+    }
+
+    /**
      * Define the props that are shared by default.
      *
      * @see https://inertiajs.com/shared-data
@@ -79,9 +104,8 @@ class HandleInertiaRequests extends Middleware
                         'id' => $tenantContext->current()->id,
                         'name' => $tenantContext->current()->name,
                         'role' => $tenantContext->current()->pivot->role,
-                        'logo_url' => $tenantContext->current()->logo_path
-                            ? '/storage/'.ltrim($tenantContext->current()->logo_path, '/')
-                            : '/madrasa-logo.png',
+                        'logo_url' => $tenantContext->current()->logoUrl(),
+                        'access' => $this->access($tenantContext->current()),
                     ]
                     : null,
             ],

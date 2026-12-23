@@ -36,7 +36,7 @@ class HomeController extends Controller
 
         return Inertia::render('landing', [
             'site' => $site,
-            'hasSchoolWebsite' => is_numeric(config('madrasa.public_tenant_id')),
+            'hasSchoolWebsite' => PublicTenant::configured() !== null,
             'seo' => PublicSeo::for(
                 PublicTenant::isHomepage() ? 'software' : '/',
                 __('Madrasa Management Software'),

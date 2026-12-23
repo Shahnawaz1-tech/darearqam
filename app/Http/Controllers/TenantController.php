@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Tenant;
 use App\Models\User;
-use App\Services\AdmissionCatalogDefaults;
+use App\Services\MadrasaLifecycle;
 use App\Services\TenantInvitations;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
@@ -18,7 +18,7 @@ class TenantController extends Controller
     public function store(
         Request $request,
         TenantContext $tenantContext,
-        AdmissionCatalogDefaults $catalogDefaults,
+        MadrasaLifecycle $lifecycle,
     ): RedirectResponse {
         $currentTenant = $tenantContext->current();
 
@@ -36,27 +36,24 @@ class TenantController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
+            'city' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $tenant = DB::transaction(function () use ($validated, $user, $catalogDefaults): Tenant {
-            $tenant = Tenant::create(['name' => $validated['name']]);
-            $tenant->users()->attach($user->id, ['role' => Tenant::ROLE_OWNER]);
-            $catalogDefaults->seed($tenant);
+        // Opens only after the platform owner approves it.
+        $lifecycle->apply($user, [
+            'name' => $validated['name'],
+            'city' => $validated['city'] ?? null,
+            'contact_phone' => $user->phone,
+            'contact_email' => $user->email,
+        ]);
 
-            return $tenant;
-        });
-
-        $request->session()->put('current_tenant_id', $tenant->id);
-
-        return to_route('dashboard');
+        return to_route('dashboard')->with('success', __('Your application is sent. You will be told when it is approved.'));
     }
 
-    public function switchTenant(Request $request, Tenant $tenant): RedirectResponse
+    public function switchTenant(Request $request, Tenant $tenant, TenantContext $tenantContext): RedirectResponse
     {
-        $user = $this->authenticatedUser($request);
-
         abort_unless(
-            $user->tenants()->whereKey($tenant->getKey())->exists(),
+            $tenantContext->tenants()->contains(fn (Tenant $mine): bool => $mine->is($tenant)),
             404,
         );
 
@@ -175,10 +172,11 @@ class TenantController extends Controller
     private function authorizeTenantOwner(Request $request, Tenant $tenant): User
     {
         $user = $this->authenticatedUser($request);
-        $membership = $user->tenants()->whereKey($tenant->getKey())->first();
+        // The madrasa in the address may not be the current one, so its own status is checked here.
+        $membership = app(TenantContext::class)->tenants()->first(fn (Tenant $mine): bool => $mine->is($tenant));
 
         abort_if($membership === null, 404);
-        abort_unless($membership->pivot->role === Tenant::ROLE_OWNER, 403);
+        abort_unless($membership->pivot->role === Tenant::ROLE_OWNER && $membership->isWritable(), 403);
 
         return $user;
     }

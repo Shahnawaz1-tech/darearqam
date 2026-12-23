@@ -14,6 +14,21 @@ use Illuminate\Database\Eloquent\Collection;
 
 class AdmissionCatalogDefaults
 {
+    /** Urdu names of the entries every madrasa starts with, by code. */
+    public const URDU = [
+        'HIFZ' => 'حفظ القرآن',
+        'NAZRA' => 'ناظرہ قرآن',
+        'TAJWEED' => 'تجوید و قراءت',
+        'DARS_NIZAMI' => 'درسِ نظامی',
+        'SCHOOL' => 'اسکول کی تعلیم',
+        'OTHER' => 'دیگر کورسز',
+        'STUDENT_PHOTO' => 'طالب علم کی تصویر',
+        'B_FORM_COPY' => 'ب فارم کی کاپی',
+        'FATHER_CNIC_COPY' => 'والد کے شناختی کارڈ کی کاپی',
+        'PREVIOUS_CERTIFICATE' => 'سابقہ اسکول یا مدرسے کی سند',
+        'PREVIOUS_RESULT_CARD' => 'سابقہ رزلٹ کارڈ',
+    ];
+
     public function seed(Tenant $tenant): void
     {
         $context = app(TenantContext::class);

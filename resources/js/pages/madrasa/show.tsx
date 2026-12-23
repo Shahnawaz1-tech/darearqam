@@ -52,7 +52,7 @@ export default function MadrasaShow({
                     </p>
                 )}
                 <div className="mt-10 text-center">
-                    <Link href={`/madrasa/${section}`} className={BTN_OUTLINE}>
+                    <Link href={`${site.base}/${section}`} className={BTN_OUTLINE}>
                         {t('madrasa.viewAll')}
                     </Link>
                 </div>

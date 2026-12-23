@@ -4,13 +4,28 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property int $id
+ * @property int|null $branch_id
+ * @property int|null $student_id
+ * @property int|null $academic_session_id
+ * @property string|null $admission_number The application's own number, not the student's.
+ * @property string $status draft|pending|under_review|correction_requested|approved|rejected
+ * @property string|null $family_message
+ * @property Carbon|null $date_of_birth
+ * @property Carbon|null $submitted_at
+ */
 class AdmissionApplication extends TenantOwnedModel
 {
+    public const HIFZ = ['not_started', 'in_progress', 'completed'];
+
     protected $fillable = [
         'created_by_id',
         'approved_by_id',
         'student_id',
+        'branch_id',
         'admission_number',
         'status',
         'student_name',
@@ -55,6 +70,7 @@ class AdmissionApplication extends TenantOwnedModel
         'discount_type',
         'discount_value',
         'office_remarks',
+        'family_message',
         'submitted_at',
         'reviewed_at',
     ];
@@ -82,16 +98,25 @@ class AdmissionApplication extends TenantOwnedModel
         ];
     }
 
+    /** @return HasMany<AdmissionDocument, $this> */
     public function documents(): HasMany
     {
         return $this->hasMany(AdmissionDocument::class);
     }
 
+    /** @return HasMany<AdmissionApplicationAuditLog, $this> */
     public function auditLogs(): HasMany
     {
         return $this->hasMany(AdmissionApplicationAuditLog::class);
     }
 
+    /** @return BelongsTo<Branch, $this> */
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class);
+    }
+
+    /** @return BelongsTo<AdmissionDepartment, $this> */
     public function department(): BelongsTo
     {
         return $this->belongsTo(AdmissionDepartment::class, 'department_id');
@@ -102,6 +127,7 @@ class AdmissionApplication extends TenantOwnedModel
         return $this->belongsTo(MadrasaClass::class, 'class_id');
     }
 
+    /** @return BelongsTo<AcademicSession, $this> */
     public function academicSession(): BelongsTo
     {
         return $this->belongsTo(AcademicSession::class);

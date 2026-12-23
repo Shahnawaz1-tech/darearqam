@@ -17,7 +17,7 @@ import { login } from '@/routes';
 import { store } from '@/routes/register';
 
 type Props = {
-    tenants: { id: number; name: string }[];
+    madrasa: { name: string; slug: string } | null;
     passwordRules: string;
     accountTypes: ('student' | 'parent' | 'teacher' | 'staff')[];
 };
@@ -30,7 +30,7 @@ const ACCOUNT_TYPE_LABELS = {
 } as const;
 
 export default function Register({
-    tenants,
+    madrasa,
     passwordRules,
     accountTypes,
 }: Props) {
@@ -142,32 +142,29 @@ export default function Register({
                                 </AuthField>
 
                                 <AuthField
-                                    id="tenant_id"
-                                    label={t('auth.school')}
-                                    error={errors.tenant_id}
+                                    id="madrasa_code"
+                                    label={t('auth.madrasaCode')}
+                                    error={errors.madrasa_code}
                                 >
                                     {(field) => (
-                                        <select
-                                            {...field}
-                                            required
-                                            defaultValue=""
-                                            disabled={tenants.length === 0}
-                                            className={`${authInputClass} w-full border px-3 text-sm`}
-                                        >
-                                            <option value="" disabled>
-                                                {tenants.length
-                                                    ? t('auth.chooseSchool')
-                                                    : t('auth.noSchools')}
-                                            </option>
-                                            {tenants.map((tenant) => (
-                                                <option
-                                                    key={tenant.id}
-                                                    value={tenant.id}
-                                                >
-                                                    {tenant.name}
-                                                </option>
-                                            ))}
-                                        </select>
+                                        <>
+                                            <Input
+                                                {...field}
+                                                required
+                                                maxLength={80}
+                                                dir="ltr"
+                                                autoCapitalize="none"
+                                                defaultValue={
+                                                    madrasa?.slug ?? ''
+                                                }
+                                                className={authInputClass}
+                                            />
+                                            <span className="text-xs text-muted-foreground">
+                                                {madrasa
+                                                    ? madrasa.name
+                                                    : t('auth.madrasaCodeHint')}
+                                            </span>
+                                        </>
                                     )}
                                 </AuthField>
                             </div>
@@ -350,7 +347,6 @@ export default function Register({
                         <AuthButton
                             processing={processing}
                             busyLabel={t('auth.creating')}
-                            disabled={tenants.length === 0}
                             data-test="register-user-button"
                         >
                             {t('auth.signUp')}{' '}

@@ -4,6 +4,7 @@ namespace App\Actions\Students;
 
 use App\Models\Student;
 use App\Models\Tenant;
+use App\Support\Homepage\PublicTenant;
 use Illuminate\Support\Facades\DB;
 
 class GenerateAdmissionNumber
@@ -20,12 +21,13 @@ class GenerateAdmissionNumber
                 $year = now()->format('Y');
             }
 
+            $prefix = $this->prefix($tenant);
             $sequence = Student::withTrashed()
                 ->where('tenant_id', $tenant->id)
                 ->count() + 1;
 
             do {
-                $number = sprintf('DEA-%d-%s-%04d', $tenant->id, $year, $sequence);
+                $number = sprintf('%s-%d-%s-%04d', $prefix, $tenant->id, $year, $sequence);
                 $exists = Student::withTrashed()
                     ->where('tenant_id', $tenant->id)
                     ->where('admission_number', $number)
@@ -35,5 +37,14 @@ class GenerateAdmissionNumber
 
             return $number;
         });
+    }
+
+    /** DEA are Dar-e-Arqam's initials: kept where they are in use, never given to another madrasa. */
+    private function prefix(Tenant $tenant): string
+    {
+        $inUse = PublicTenant::isConfigured($tenant)
+            || Student::withTrashed()->where('tenant_id', $tenant->id)->where('admission_number', 'like', 'DEA-%')->exists();
+
+        return $inUse ? 'DEA' : 'ADM';
     }
 }

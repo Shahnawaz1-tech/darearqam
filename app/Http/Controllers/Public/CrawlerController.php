@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Public;
 
 use App\Http\Controllers\Controller;
+use App\Models\Tenant;
 use App\Services\MadrasaSite;
 use App\Services\SiteContent;
 use App\Support\Homepage\PublicTenant;
@@ -37,6 +38,12 @@ class CrawlerController extends Controller
             }
 
             $paths = [...$paths, ...array_values($schoolPaths)];
+        }
+        // Other madrasas: their front page, from which the rest is linked.
+        foreach (Tenant::query()->where('status', Tenant::STATUS_ACTIVE)->where('website_enabled', true)->orderBy('id')->limit(5000)->get() as $madrasaSite) {
+            if (! PublicTenant::isConfigured($madrasaSite)) {
+                $paths[] = PublicTenant::canonicalPath($madrasaSite);
+            }
         }
         foreach (['privacy', 'terms'] as $document) {
             if (array_filter($site[$document]) !== []) {

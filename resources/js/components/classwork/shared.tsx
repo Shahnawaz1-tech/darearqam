@@ -119,6 +119,7 @@ export function ConfirmDialog({
     processing,
     onConfirm,
     onClose,
+    destructive = true,
 }: {
     title: string;
     text: string;
@@ -126,6 +127,7 @@ export function ConfirmDialog({
     processing: boolean;
     onConfirm: () => void;
     onClose: () => void;
+    destructive?: boolean;
 }) {
     const { t } = useI18n();
 
@@ -142,7 +144,7 @@ export function ConfirmDialog({
                     onCancel={onClose}
                     onSubmit={onConfirm}
                     cancel={t('classwork.back')}
-                    destructive
+                    destructive={destructive}
                 />
             </DialogContent>
         </Dialog>
