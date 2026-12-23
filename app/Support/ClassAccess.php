@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\MadrasaClass;
+use App\Models\Student;
 use App\Models\StudentSection;
 use App\Models\Subject;
 use App\Models\Tenant;
@@ -79,6 +80,25 @@ class ClassAccess
                     || $shared->contains(fn ($row): bool => (int) $row->class_id === $class->id && (int) $row->subject_id === $subject->id))
                 ->map($option)->all()),
         ])->all());
+    }
+
+    /**
+     * Active students of a class whom the user may see, to pick one in a form.
+     *
+     * @return list<array{id: int, name: string, number: string|null, hasParent: bool}>
+     */
+    public function students(User $user, int $classId): array
+    {
+        return array_values($this->students->scopeStudents($user)
+            ->where('students.class_id', $classId)->where('students.status', 'active')
+            ->withExists(['guardians as has_parent' => fn (Builder $query) => $query->withAccount()])
+            ->orderBy('students.name')->get()
+            ->map(fn (Student $student): array => [
+                'id' => (int) $student->id,
+                'name' => (string) $student->name,
+                'number' => $student->admission_number,
+                'hasParent' => (bool) $student->getAttribute('has_parent'),
+            ])->all());
     }
 
     /**

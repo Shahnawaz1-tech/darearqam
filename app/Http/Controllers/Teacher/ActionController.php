@@ -235,19 +235,6 @@ class ActionController extends Controller
         return back()->with('success', 'Remark saved.');
     }
 
-    public function reply(Request $request, TenantContext $context, int $message)
-    {
-        $validated = $request->validate(['body' => ['required', 'string', 'max:2000']]);
-        $tenant = $context->current();
-        $row = DB::table('parent_messages')->join('students', 'students.id', '=', 'parent_messages.student_id')->where('parent_messages.tenant_id', $tenant->id)->where('parent_messages.id', $message)
-            ->when($request->user()->branch_id !== null, fn ($query) => $query->where('students.branch_id', $request->user()->branch_id))->select('parent_messages.*')->first();
-        abort_unless($row !== null, 403);
-        abort_unless(in_array((int) $row->class_id, $this->assignedClassIds($request, $tenant), true), 403);
-        DB::table('parent_messages')->insert(['tenant_id' => $tenant->id, 'class_id' => $row->class_id, 'student_id' => $row->student_id, 'guardian_name' => $row->guardian_name, 'channel' => $row->channel, 'subject' => 'Re: '.$row->subject, 'body' => $validated['body'], 'direction' => 'out', 'replied_to_id' => $message, 'created_at' => now(), 'updated_at' => now()]);
-
-        return back()->with('success', 'Reply sent.');
-    }
-
     public function classDiary(Request $request, TenantContext $context)
     {
         $validated = $request->validate(['class_id' => ['required', 'integer', 'exists:classes,id'], 'date' => ['required', 'date'], 'topic' => ['nullable', 'string', 'max:200'], 'homework_note' => ['nullable', 'string', 'max:2000']]);

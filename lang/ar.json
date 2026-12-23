@@ -168,5 +168,10 @@
     "Leave has already been asked for on these days.": "تم طلب إجازة لهذه الأيام من قبل.",
     "This leave has already been answered.": "تم الرد على هذه الإجازة من قبل.",
     "Leave approved.": "تم قبول الإجازة.",
-    "Leave refused.": "تم رفض الإجازة."
+    "Leave refused.": "تم رفض الإجازة.",
+    "Message sent.": "تم إرسال الرسالة.",
+    "Message removed.": "تمت إزالة الرسالة.",
+    "Discussion deleted.": "تم حذف النقاش.",
+    "This student is not in a class yet.": "هذا الطالب ليس في صف بعد.",
+    "No parent of this student has an account, so nobody could read the message.": "لا يملك ولي أمر هذا الطالب حسابًا، فلن يقرأ أحد الرسالة."
 }

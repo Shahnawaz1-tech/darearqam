@@ -11,6 +11,7 @@ use App\Models\HomeworkSubmission;
 use App\Models\LeaveRequest;
 use App\Models\Student;
 use App\Models\Thread;
+use App\Models\ThreadMessage;
 use App\Services\LeaveRequestService;
 use App\Support\SafeOriginalFilename;
 use App\Tenancy\TenantContext;
@@ -130,9 +131,10 @@ class StudentActionController extends Controller
         $student = $this->student();
         abort_unless($context->current()?->id === $student->tenant_id, 403);
         abort_unless($student->class_id !== null && (int) $thread->class_id === (int) $student->class_id, 404);
-        $thread->messages()->create(['author_id' => auth()->id(), 'body' => $request->validated('body'), 'tag' => 'question']);
+        $thread->messages()->create(['author_id' => auth()->id(), 'body' => $request->validated('body'), 'tag' => ThreadMessage::STUDENT]);
         $thread->touch();
         $this->clearDashboard($student);
-        return back()->with('student_success', 'Your reply was posted.');
+        
+        return back()->with('success', __('Message sent.'));
     }
 }

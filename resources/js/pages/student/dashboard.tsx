@@ -467,7 +467,7 @@ export default function StudentDashboard(props: Props) {
                             <SectionTitle
                                 action={
                                     <a
-                                        href="#discussions"
+                                        href="/student/discussions"
                                         className="text-xs font-semibold text-[var(--brand)]"
                                     >
                                         {t.viewAll}

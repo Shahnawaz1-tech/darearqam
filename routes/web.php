@@ -35,12 +35,14 @@ use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\RegistrationSuccessController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DiscussionController;
 use App\Http\Controllers\DocumentVerificationController;
 use App\Http\Controllers\HomeworkController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LeaveRequestController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\OfflineAccessController;
+use App\Http\Controllers\ParentMessageController;
 use App\Http\Controllers\ParentPortalController;
 use App\Http\Controllers\Platform\DemoRequestController as PlatformDemoRequestController;
 use App\Http\Controllers\Platform\SiteSettingsController;
@@ -52,6 +54,7 @@ use App\Http\Controllers\Public\MadrasaSiteController;
 use App\Http\Controllers\ResultController;
 use App\Http\Controllers\Settings\ProfileController as SettingsProfileController;
 use App\Http\Controllers\Student\DashboardController as StudentDashboardController;
+use App\Http\Controllers\Student\DiscussionController as StudentDiscussionController;
 use App\Http\Controllers\Student\PrivateStudentFileController;
 use App\Http\Controllers\Student\StudentActionController;
 use App\Http\Controllers\Student\StudentDocumentController;
@@ -365,6 +368,18 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
 
             Route::get('leave-requests', [LeaveRequestController::class, 'index'])->name('leave.index');
             Route::patch('leave-requests/{leave}', [LeaveRequestController::class, 'update'])->name('leave.update');
+
+            Route::get('messages', [ParentMessageController::class, 'index'])->name('messages.index');
+            Route::post('messages', [ParentMessageController::class, 'store'])->name('messages.store');
+            Route::get('messages/{message}', [ParentMessageController::class, 'show'])->name('messages.show');
+            Route::post('messages/{message}/reply', [ParentMessageController::class, 'reply'])->whereNumber('message')->name('messages.reply');
+
+            Route::get('discussions', [DiscussionController::class, 'index'])->name('discussions.index');
+            Route::post('discussions', [DiscussionController::class, 'store'])->name('discussions.store');
+            Route::get('discussions/{thread}', [DiscussionController::class, 'show'])->name('discussions.show');
+            Route::post('discussions/{thread}/reply', [DiscussionController::class, 'reply'])->name('discussions.reply');
+            Route::delete('discussions/{thread}', [DiscussionController::class, 'destroy'])->name('discussions.destroy');
+            Route::delete('discussions/{thread}/messages/{message}', [DiscussionController::class, 'destroyMessage'])->name('discussions.messages.destroy');
         });
     }
 
@@ -388,7 +403,6 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::post('teacher/marks', [TeacherActionController::class, 'marks'])->name('teacher.marks.store');
         Route::post('teacher/hifz', [TeacherActionController::class, 'hifz'])->name('teacher.hifz.store');
         Route::post('teacher/remarks', [TeacherActionController::class, 'remark'])->name('teacher.remarks.store');
-        Route::post('teacher/messages/{message}/reply', [TeacherActionController::class, 'reply'])->name('teacher.messages.reply');
         Route::post('teacher/class-diary', [TeacherActionController::class, 'classDiary'])->name('teacher.class-diary.store');
         Route::get('teacher/export/attendance', [TeacherActionController::class, 'exportAttendance'])->name('teacher.export.attendance');
         Route::get('teacher/export/marks', [TeacherActionController::class, 'exportMarks'])->name('teacher.export.marks');
@@ -451,8 +465,14 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
     Route::delete('student/leave-requests/{leave}', [StudentActionController::class, 'withdrawLeave'])
         ->middleware(RequireTenantRole::class.':student')
         ->name('student.leave.destroy');
-    Route::post('student/threads/{thread}/reply', [StudentActionController::class, 'reply'])
+    Route::get('student/discussions', [StudentDiscussionController::class, 'index'])
         ->middleware(RequireTenantRole::class.':student')
+        ->name('student.discussions.index');
+    Route::get('student/discussions/{thread}', [StudentDiscussionController::class, 'show'])
+        ->middleware(RequireTenantRole::class.':student')
+        ->name('student.discussions.show');
+    Route::post('student/threads/{thread}/reply', [StudentActionController::class, 'reply'])
+        ->middleware([RequireTenantRole::class.':student', 'throttle:20,1'])
         ->name('student.thread.reply');
     Route::get('student/id-card', [StudentDocumentController::class, 'idCard'])
         ->middleware(RequireTenantRole::class.':student')
@@ -472,6 +492,14 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
     Route::delete('parent/children/{student}/leave-requests/{leave}', [ParentPortalController::class, 'withdrawLeave'])
         ->middleware(RequireTenantRole::class.':parent')
         ->name('parent.children.leave.destroy');
+    Route::prefix('parent/children/{student}/messages')->name('parent.children.messages.')
+        ->middleware(RequireTenantRole::class.':parent')
+        ->group(function (): void {
+            Route::get('/', [ParentPortalController::class, 'messages'])->name('index');
+            Route::post('/', [ParentPortalController::class, 'sendMessage'])->middleware('throttle:20,1')->name('store');
+            Route::get('{message}', [ParentPortalController::class, 'message'])->name('show');
+            Route::post('{message}/reply', [ParentPortalController::class, 'replyMessage'])->middleware('throttle:20,1')->name('reply');
+        });
 
     Route::get('parent/children/{student}/results/{exam}/print', [ParentPortalController::class, 'resultCard'])
         ->middleware(RequireTenantRole::class.':parent')

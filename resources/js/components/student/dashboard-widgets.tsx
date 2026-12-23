@@ -1042,7 +1042,7 @@ export function QuickActions({ t }: { t: StudentCopy }) {
         [Wallet, t.feeStatus, 'fees'],
         [CalendarDays, t.applyLeave, '/student/leave-requests'],
         [FileText, t.idCard, '/student/id-card'],
-        [MessageCircle, t.contactTeacher, 'discussions'],
+        [MessageCircle, t.contactTeacher, '/student/discussions'],
     ] as const;
     return (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
