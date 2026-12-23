@@ -3,6 +3,7 @@ import {
     ArrowLeft,
     ArrowRight,
     Bell,
+    CalendarCheck,
     CalendarDays,
     FileText,
     GraduationCap,
@@ -19,7 +20,6 @@ import {
 } from '@/routes/student';
 import {
     AttendanceGauge,
-    CourseGrid,
     Discussion,
     ExamResult,
     FeeWidget,
@@ -31,7 +31,6 @@ import {
     Notices,
     PrayerStrip,
     QuickActions,
-    ResourceTiles,
     SectionTitle,
     UpcomingClasses,
 } from '@/components/student/dashboard-widgets';
@@ -57,17 +56,7 @@ export type Props = Record<string, unknown> & {
         nextClassMinutes: number | null;
         dueHomework: number;
         overdueHomework: number;
-        points: number;
-        rank: number | null;
     };
-    courses: {
-        id: number;
-        title: string;
-        teacher: string;
-        progress: number;
-        tags: string[];
-        cover: string | null;
-    }[];
     currentDarja: {
         id: number;
         name: string;
@@ -223,11 +212,6 @@ export type Props = Record<string, unknown> & {
         reason: string;
         status: string;
     }[];
-    points: {
-        total: number;
-        rank: number | null;
-        badges: { id: number; title: string; points: number; date: string }[];
-    };
     notices: {
         id: number;
         title: string;
@@ -236,7 +220,6 @@ export type Props = Record<string, unknown> & {
         date: string | null;
         isNew: boolean;
     }[];
-    resources: { id: number; category: string; title: string; url: string }[];
     prayer: {
         city: string | null;
         hijri: string | null;
@@ -254,7 +237,6 @@ export default function StudentDashboard(props: Props) {
             only: [
                 'student',
                 'kpis',
-                'courses',
                 'upcoming',
                 'timetable',
                 'homework',
@@ -269,9 +251,7 @@ export default function StudentDashboard(props: Props) {
                 'hifz',
                 'remarks',
                 'leave',
-                'points',
                 'notices',
-                'resources',
                 'prayer',
             ],
         },
@@ -282,17 +262,11 @@ export default function StudentDashboard(props: Props) {
     const matches = (values: (string | null | undefined)[]) =>
         !query ||
         values.some((value) => value?.toLocaleLowerCase().includes(query));
-    const courses = props.courses.filter((item) =>
-        matches([item.title, item.teacher, ...item.tags]),
-    );
     const homework = props.homework.filter((item) =>
         matches([item.title, item.description, item.course, item.status]),
     );
     const notices = props.notices.filter((item) =>
         matches([item.title, item.body, item.type]),
-    );
-    const resources = props.resources.filter((item) =>
-        matches([item.title, item.category]),
     );
     const threads = page.props.messages ?? props.threads;
     const nextClassText =
@@ -386,9 +360,38 @@ export default function StudentDashboard(props: Props) {
                     <section className={panel}>
                         <SectionTitle>{t.classPlacement}</SectionTitle>
                         <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-                            <p><span className="text-slate-500">{t.classesNav}: </span><strong>{(props.currentDarja?.name ?? props.student.class) || t.noClass}</strong></p>
-                            <p><span className="text-slate-500">{t.academicSession}: </span><strong>{props.currentDarja?.academicYear ?? props.student.academicYear ?? '—'}</strong></p>
-                            <p><span className="text-slate-500">{t.subjectsTitle}: </span><strong>{props.subjects.length ? props.subjects.map((subject) => subject.name).join(', ') : t.noSubjects}</strong></p>
+                            <p>
+                                <span className="text-slate-500">
+                                    {t.classesNav}:{' '}
+                                </span>
+                                <strong>
+                                    {(props.currentDarja?.name ??
+                                        props.student.class) ||
+                                        t.noClass}
+                                </strong>
+                            </p>
+                            <p>
+                                <span className="text-slate-500">
+                                    {t.academicSession}:{' '}
+                                </span>
+                                <strong>
+                                    {props.currentDarja?.academicYear ??
+                                        props.student.academicYear ??
+                                        '—'}
+                                </strong>
+                            </p>
+                            <p>
+                                <span className="text-slate-500">
+                                    {t.subjectsTitle}:{' '}
+                                </span>
+                                <strong>
+                                    {props.subjects.length
+                                        ? props.subjects
+                                              .map((subject) => subject.name)
+                                              .join(', ')
+                                        : t.noSubjects}
+                                </strong>
+                            </p>
                         </div>
                     </section>
 
@@ -430,18 +433,17 @@ export default function StudentDashboard(props: Props) {
                                 tone="warn"
                             />
                             <KpiCard
-                                label={t.points}
-                                value={props.kpis.points.toLocaleString()}
-                                detail={`${t.classRank}: ${props.kpis.rank ?? '—'}`}
-                                Icon={GraduationCap}
+                                label={t.attendance}
+                                value={
+                                    props.attendance.total > 0
+                                        ? `${props.attendance.percent}%`
+                                        : '—'
+                                }
+                                detail={`${t.present}: ${props.attendance.present} · ${t.absent}: ${props.attendance.absent}`}
+                                Icon={CalendarCheck}
                                 tone="info"
                             />
                         </div>
-                    </section>
-
-                    <section id="courses" className={panel}>
-                        <SectionTitle>{t.learningPath}</SectionTitle>
-                        <CourseGrid items={courses} t={t} />
                     </section>
 
                     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -567,75 +569,38 @@ export default function StudentDashboard(props: Props) {
                         </section>
                     </div>
 
-                    <section id="resources" className={panel}>
-                        <SectionTitle>{t.resources}</SectionTitle>
-                        {resources.length ? (
-                            <ResourceTiles items={resources} t={t} />
+                    <section className={panel}>
+                        <SectionTitle>{t.exams}</SectionTitle>
+                        {props.upcomingExams.length ? (
+                            <div className="grid gap-2 sm:grid-cols-2">
+                                {props.upcomingExams.slice(0, 4).map((exam) => (
+                                    <div
+                                        key={`exam-${exam.id}-${exam.subject}`}
+                                        className="rounded-lg border border-slate-100 p-3"
+                                    >
+                                        <p className="text-xs font-semibold">
+                                            {exam.subject || exam.title}
+                                        </p>
+                                        <p className="mt-1 text-[10px] text-slate-500">
+                                            {exam.date
+                                                ? new Date(
+                                                      exam.date,
+                                                  ).toLocaleDateString(
+                                                      lang === 'ur'
+                                                          ? 'ur-PK'
+                                                          : 'en-PK',
+                                                  )
+                                                : '—'}{' '}
+                                            {exam.time ?? ''}
+                                        </p>
+                                    </div>
+                                ))}
+                            </div>
                         ) : (
-                            <p className="py-6 text-center text-sm text-slate-500">
-                                {t.noResources}
+                            <p className="py-4 text-center text-sm text-slate-500">
+                                {t.noExams}
                             </p>
                         )}
-                    </section>
-
-                    <section className="grid gap-4 sm:grid-cols-2">
-                        <div className={panel}>
-                            <SectionTitle>{t.points}</SectionTitle>
-                            <p
-                                className="text-3xl font-bold text-[var(--brand)]"
-                                dir="ltr"
-                            >
-                                {props.points.total.toLocaleString()}
-                            </p>
-                            <p className="text-xs text-slate-500">
-                                {t.classRank}: {props.points.rank ?? '—'}
-                            </p>
-                            <ul className="mt-3 flex flex-wrap gap-2">
-                                {props.points.badges.map((badge) => (
-                                    <li
-                                        key={badge.id}
-                                        className="rounded-full bg-[var(--brand-soft)] px-3 py-1 text-[10px] text-[var(--brand)]"
-                                    >
-                                        {badge.title} +{badge.points}
-                                    </li>
-                                ))}
-                            </ul>
-                        </div>
-                        <div className={panel}>
-                            <SectionTitle>{t.exams}</SectionTitle>
-                            {props.upcomingExams.length ? (
-                                <div className="grid gap-2 sm:grid-cols-2">
-                                    {props.upcomingExams
-                                        .slice(0, 4)
-                                        .map((exam) => (
-                                            <div
-                                                key={`exam-${exam.id}-${exam.subject}`}
-                                                className="rounded-lg border border-slate-100 p-3"
-                                            >
-                                                <p className="text-xs font-semibold">
-                                                    {exam.subject || exam.title}
-                                                </p>
-                                                <p className="mt-1 text-[10px] text-slate-500">
-                                                    {exam.date
-                                                        ? new Date(
-                                                              exam.date,
-                                                          ).toLocaleDateString(
-                                                              lang === 'ur'
-                                                                  ? 'ur-PK'
-                                                                  : 'en-PK',
-                                                          )
-                                                        : '—'}{' '}
-                                                    {exam.time ?? ''}
-                                                </p>
-                                            </div>
-                                        ))}
-                                </div>
-                            ) : (
-                                <p className="py-4 text-center text-sm text-slate-500">
-                                    {t.noExams}
-                                </p>
-                            )}
-                        </div>
                     </section>
 
                     <footer className="flex flex-col justify-between gap-1 border-t border-[var(--student-border)] px-1 py-4 text-[11px] text-slate-500 sm:flex-row">

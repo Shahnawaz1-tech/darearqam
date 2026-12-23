@@ -22,13 +22,12 @@ type Props = {
     leavePending:{id:number;studentName:string;reason:string;fromDate:string;toDate:string}[];
     studentRemarks:{id:number;studentName:string;category:string;body:string;date:string}[];
     atRisk:{id:number;name:string;reason:string}[];
-    resources:{id:number;category:string;title:string}[];
 };
 
 export default function TeacherDashboard(props: Props) {
     const { t, search, setSearch } = useTeacherShell();
     const { auth } = usePage<{ auth: { user: { name: string } | null } }>().props;
-    usePoll(30000, { only: ['kpis', 'performance', 'announcements', 'upcoming', 'weeklyTimetable', 'currentWeekday', 'homeworkStatus', 'attendanceWeek', 'topStudents', 'parentMessages', 'notifications', 'hifzPending', 'leavePending', 'studentRemarks', 'atRisk', 'resources'] }, { background: 'pause' });
+    usePoll(30000, { only: ['kpis', 'performance', 'announcements', 'upcoming', 'weeklyTimetable', 'currentWeekday', 'homeworkStatus', 'attendanceWeek', 'topStudents', 'parentMessages', 'notifications', 'hifzPending', 'leavePending', 'studentRemarks', 'atRisk'] }, { background: 'pause' });
     const query = search.trim().toLocaleLowerCase();
     const matches = (values: (string | null | undefined)[]) => !query || values.some((value) => value?.toLocaleLowerCase().includes(query));
     const announcements = props.announcements.filter((item) => matches([item.title, item.detail]));

@@ -11,19 +11,36 @@ import type { Permission } from '@/types';
 const SLOTS: string[][] = [
     ['students'],
     ['admin-attendance', 'teacher-attendance', 'student-attendance'],
-    ['admin-reports', 'fees', 'student-fees', 'teacher-classes', 'student-courses'],
+    [
+        'admin-reports',
+        'fees',
+        'student-fees',
+        'teacher-classes',
+        'student-courses',
+    ],
 ];
-const FALLBACK = ['teacher-homework', 'student-homework', 'teacher-messages', 'fees', 'classes'];
+const FALLBACK = [
+    'teacher-homework',
+    'student-homework',
+    'teacher-messages',
+    'fees',
+    'classes',
+];
 
 export function MobileBottomNavigation({ onMore }: { onMore: () => void }) {
     const page = usePage();
     const { t } = useI18n();
     const can = page.props.auth.can as Partial<Record<Permission, boolean>>;
+    const onPlatform = page.url.startsWith('/platform');
 
     const tabs = useMemo(() => {
-        const all = buildNavigation(can).flatMap((group) => group.items);
+        const all = buildNavigation(can, onPlatform ? '/platform' : '').flatMap(
+            (group) => group.items,
+        );
         const find = (keys: string[]) =>
-            keys.map((key) => all.find((item) => item.key === key)).find(Boolean);
+            keys
+                .map((key) => all.find((item) => item.key === key))
+                .find(Boolean);
         const home: NavLink = {
             key: 'mobile-home',
             label: 'nav.dashboard',
@@ -31,14 +48,17 @@ export function MobileBottomNavigation({ onMore }: { onMore: () => void }) {
             icon: Home,
             requires: [],
         };
-        const picked = SLOTS.map(find).filter((item): item is NavLink => Boolean(item));
+        const picked = SLOTS.map(find).filter((item): item is NavLink =>
+            Boolean(item),
+        );
         FALLBACK.forEach((key) => {
             const item = all.find((candidate) => candidate.key === key);
-            if (item && picked.length < 3 && !picked.includes(item)) picked.push(item);
+            if (item && picked.length < 3 && !picked.includes(item))
+                picked.push(item);
         });
 
         return [home, ...picked];
-    }, [can]);
+    }, [can, onPlatform]);
 
     const itemClass = (active: boolean) =>
         cn(
@@ -65,14 +85,20 @@ export function MobileBottomNavigation({ onMore }: { onMore: () => void }) {
                             >
                                 <Icon className="size-5" aria-hidden />
                                 <span className="max-w-full truncate">
-                                    {item.key === 'mobile-home' ? t('mobile.home') : t(item.label)}
+                                    {item.key === 'mobile-home'
+                                        ? t('mobile.home')
+                                        : t(item.label)}
                                 </span>
                             </Link>
                         </li>
                     );
                 })}
                 <li className="min-w-0 flex-1">
-                    <button type="button" onClick={onMore} className={itemClass(false)}>
+                    <button
+                        type="button"
+                        onClick={onMore}
+                        className={itemClass(false)}
+                    >
                         <MoreHorizontal className="size-5" aria-hidden />
                         <span>{t('mobile.more')}</span>
                     </button>

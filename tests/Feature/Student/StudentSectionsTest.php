@@ -81,7 +81,10 @@ it('keeps the complete student learning overview on the dashboard', function () 
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('student/dashboard')
-            ->has('courses')
+            // Hidden until staff can enter real data for them.
+            ->missing('courses')
+            ->missing('points')
+            ->missing('resources')
             ->has('timetable')
             ->has('attendance')
             ->has('homework')

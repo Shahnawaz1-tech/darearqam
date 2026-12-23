@@ -88,7 +88,6 @@ export default function StudentSectionPage(
                 'student',
                 'currentDarja',
                 'kpis',
-                'courses',
                 'subjects',
                 'upcoming',
                 'timetable',

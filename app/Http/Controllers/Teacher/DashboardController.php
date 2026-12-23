@@ -182,10 +182,6 @@ class DashboardController extends Controller
             ->where('st.tenant_id', $tenantId)->whereIn('st.id', $studentIds->all())->whereNull('h.id')
             ->select('st.id', 'st.name')->limit(20)->get()->map(fn ($row): array => ['id' => (int) $row->id, 'name' => $row->name])->values();
 
-        $resources = $classIds->isEmpty() ? collect() : DB::table('resources')
-            ->where('tenant_id', $tenantId)->where(fn ($query) => $query->whereNull('class_id')->orWhereIn('class_id', $classIds->all()))
-            ->orderByDesc('created_at')->limit(12)->get(['id', 'category', 'title']);
-
         $atRisk = $studentIds->isEmpty() ? collect() : DB::table('students')
             ->leftJoinSub(
                 DB::table('attendances')
@@ -309,7 +305,6 @@ class DashboardController extends Controller
             'leavePending' => $pendingLeaves,
             'studentRemarks' => $studentRemarks,
             'atRisk' => $atRisk,
-            'resources' => $resources,
         ];
     }
 };

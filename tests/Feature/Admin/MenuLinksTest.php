@@ -1,0 +1,107 @@
+<?php
+
+use App\Models\Branch;
+use App\Models\Student;
+use App\Models\Tenant;
+use App\Models\User;
+use App\Support\NavigationPermissions;
+use App\Tenancy\TenantContext;
+
+/*
+ * The menu in resources/js/lib/navigation.ts shows a link when the user has
+ * its permission. These tests open each link as each role, so a permission can
+ * never drift away from what its page allows.
+ */
+
+/** Permission => the pages the menu links to with it. */
+const MENU = [
+    'admin.dashboard' => ['/admin/dashboard', '/admin/reports', '/admin/documents/result-cards', '/admin/documents/fee-vouchers', '/admin/documents/fee-receipts', '/admin/documents/student-reports', '/admin/documents/certificates'],
+    'staff.dashboard' => ['/staff/dashboard', '/teacher/subjects', '/teacher/hifz', '/staff/id-card'],
+    'student.portal' => ['/student/dashboard', '/student/courses', '/student/timetable', '/student/homework', '/student/attendance', '/student/id-card', '/student/results', '/student/fees', '/student/notices', '/student/profile'],
+    'parent.dashboard' => ['/parent/dashboard'],
+    'admission.manage' => ['/admin/admission', '/admin/hifz'],
+    'students.view' => ['/admin/students'],
+    'sessions.view' => ['/admin/academic-sessions'],
+    'classes.view' => ['/admin/classes', '/admin/sections', '/admin/subjects'],
+    'syllabus.admin' => ['/admin/syllabus'],
+    'syllabus.teacher' => ['/teacher/syllabus'],
+    'syllabus.operator' => ['/operator/syllabus'],
+    'attendance.view' => ['/admin/attendance', '/admin/attendance/id-cards'],
+    'attendance.scan' => ['/attendance/scan'],
+    'exams.manage' => ['/admin/exams'],
+    'exams.teach' => ['/teacher/exams'],
+    'fees.view' => ['/admin/fees'],
+    'staff.view' => ['/admin/staff'],
+    'notices.manage' => ['/admin/notices', '/admin/contact-inquiries'],
+    'homepage.manage' => ['/admin/homepage'],
+    'branding.update' => ['/admin/settings', '/admin/settings/attendance-alerts', '/admin/settings/demo-data'],
+    'branches.manage' => ['/admin/branches'],
+    'users.manage' => ['/admin/users'],
+    'registrations.review' => ['/admin/user-approvals'],
+    'offline.prepare' => ['/offline/setup'],
+];
+
+/** @return array{0: User, 1: Tenant} */
+function menuUser(string $role): array
+{
+    $madrasa = Tenant::create(['name' => 'Menu Madrasa']);
+    $user = User::factory()->create();
+    $madrasa->users()->attach($user, ['role' => $role]);
+    $branch = Branch::query()->create(['tenant_id' => $madrasa->id, 'name' => 'City']);
+
+    if ($role === Tenant::ROLE_BRANCH_ADMIN) {
+        giveBranch($user, $branch);
+    }
+    if ($role === Tenant::ROLE_STUDENT) {
+        app(TenantContext::class)->initialize($user->tenants()->get(), $madrasa);
+        $student = new Student(['name' => 'Bilal', 'status' => 'active']);
+        $student->forceFill(['tenant_id' => $madrasa->id, 'user_id' => $user->id])->save();
+    }
+
+    return [$user->fresh(), $madrasa];
+}
+
+test('every menu link opens for the roles that see it', function (string $role) {
+    [$user, $madrasa] = menuUser($role);
+    $memberships = $user->tenants()->get();
+    app(TenantContext::class)->initialize($memberships, $memberships->first());
+    $can = app(NavigationPermissions::class)->for($user);
+
+    $refused = [];
+    foreach (MENU as $permission => $pages) {
+        if (! ($can[$permission] ?? false)) {
+            continue;
+        }
+        foreach ($pages as $page) {
+            $status = $this->actingAs($user)->withSession(['current_tenant_id' => $madrasa->id])->get($page)->status();
+            if ($status !== 200) {
+                $refused[] = "{$page} ({$status})";
+            }
+        }
+    }
+
+    expect($refused)->toBe([]);
+})->with([
+    Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN, Tenant::ROLE_ACCOUNTANT,
+    Tenant::ROLE_COMPUTER_OPERATOR, Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER, Tenant::ROLE_STUDENT, Tenant::ROLE_PARENT,
+]);
+
+test('the menu file only uses links that are checked here', function () {
+    $menu = file_get_contents(resource_path('js/lib/navigation.ts'));
+    preg_match_all("/requires: \[([^\]]*)\]/", $menu, $matches);
+    preg_match_all("/'([^']+)'/", implode(',', $matches[1]), $permissions);
+
+    expect(array_values(array_diff(array_unique($permissions[1]), array_keys(MENU), ['platform.manage', 'madrasa.member'])))->toBe([]);
+});
+
+test('a branch admin is not offered registrations, and only a platform owner gets the platform menu', function () {
+    [$branchAdmin] = menuUser(Tenant::ROLE_BRANCH_ADMIN);
+    $memberships = $branchAdmin->tenants()->get();
+    app(TenantContext::class)->initialize($memberships, $memberships->first());
+    $can = app(NavigationPermissions::class)->for($branchAdmin);
+
+    expect($can['registrations.review'])->toBeFalse()
+        ->and($can['branches.manage'])->toBeFalse()
+        ->and($can['madrasa.member'])->toBeTrue()
+        ->and($can)->not->toHaveKey('platform.manage');
+});

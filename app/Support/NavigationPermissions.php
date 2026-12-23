@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\AcademicSession;
 use App\Models\MadrasaClass;
 use App\Models\Tenant;
 use App\Models\User;
@@ -41,13 +42,18 @@ class NavigationPermissions
 
         return [
             ...$platform,
+            // Any role in this madrasa. The platform owner may have none.
+            'madrasa.member' => true,
             'admin.dashboard' => $isAdminRole,
             'admission.manage' => $isAdminRole,
             'students.view' => in_array($role, self::FINANCE_ROLES, true),
             'classes.view' => $isAdminRole && Gate::forUser($user)->allows('viewAny', MadrasaClass::class),
+            'sessions.view' => $isAdminRole && Gate::forUser($user)->allows('viewAny', AcademicSession::class),
             'staff.view' => $isAdminRole && Gate::forUser($user)->allows('viewAny', User::class),
             'users.manage' => in_array($role, [...self::ADMIN_ROLES, Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER], true),
+            'registrations.review' => Gate::forUser($user)->allows('review-registrations'),
             'attendance.view' => $isAdminRole,
+            'attendance.scan' => $isAdminRole || in_array($role, [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER], true),
             'fees.view' => in_array($role, self::FINANCE_ROLES, true),
             'notices.manage' => $isAdminRole,
             'homepage.manage' => in_array($role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN], true),
