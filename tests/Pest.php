@@ -1,11 +1,19 @@
 <?php
 
 use App\Models\Branch;
+use App\Models\Madrasa;
+use App\Models\MadrasaClass;
+use App\Models\Student;
+use App\Models\StudentFeeInvoice;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\Finance\FeeLedger;
 use App\Support\BranchMembership;
+use App\Tenancy\TenantContext;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /*
@@ -90,4 +98,51 @@ function owned(Tenant $madrasa, string $model, array $attributes): Model
 function openAs(User $user, Tenant $madrasa): TestCase
 {
     return test()->actingAs($user)->withSession(['current_tenant_id' => $madrasa->id]);
+}
+
+/**
+ * A madrasa for money tests: an owner, an accountant, two branches with a
+ * branch admin each, and one student in each branch. It becomes the open one.
+ *
+ * @return array{tenant: Tenant, owner: User, accountant: User, main: array{branch: Branch, admin: User, class: MadrasaClass, student: Student}, second: array{branch: Branch, admin: User, class: MadrasaClass, student: Student}}
+ */
+function moneyMadrasa(string $name): array
+{
+    $tenant = Tenant::create(['name' => $name]);
+    app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
+    $parent = Madrasa::create(['name' => $name, 'slug' => str($name)->slug()]);
+    $data = ['tenant' => $tenant, 'owner' => member($tenant, Tenant::ROLE_OWNER), 'accountant' => member($tenant, Tenant::ROLE_ACCOUNTANT)];
+
+    foreach (['main', 'second'] as $key) {
+        $branch = Branch::factory()->create(['madrasa_id' => $parent->id, 'tenant_id' => $tenant->id, 'name' => "{$name} {$key}"]);
+        $class = MadrasaClass::create(['name' => "{$name} {$key} class", 'branch_id' => $branch->id, 'is_active' => true]);
+        $data[$key] = [
+            'branch' => $branch,
+            'admin' => member($tenant, Tenant::ROLE_BRANCH_ADMIN, $branch),
+            'class' => $class,
+            'student' => Student::create([
+                'name' => "{$name} {$key} student", 'father_name' => 'Father', 'status' => 'active',
+                'branch_id' => $branch->id, 'class_id' => $class->id, 'admission_date' => '2026-01-05',
+            ]),
+        ];
+    }
+
+    return $data;
+}
+
+/** One unpaid bill, made the way the office makes it. */
+function billFor(Student $student, User $by, int $amount = 1000, ?string $month = null, ?string $due = null): StudentFeeInvoice
+{
+    return app(FeeLedger::class)->open($student, ['title' => 'Fee', 'amount' => $amount, 'month' => $month, 'due_date' => $due], $by);
+}
+
+/**
+ * What the payment form sends.
+ *
+ * @param  array<string, mixed>  $changes
+ * @return array<string, mixed>
+ */
+function paymentForm(int $amount, array $changes = []): array
+{
+    return ['amount' => $amount, 'paid_at' => app(TenantContext::class)->today()->toDateString(), 'method' => 'cash', 'request_key' => (string) Str::uuid(), ...$changes];
 }

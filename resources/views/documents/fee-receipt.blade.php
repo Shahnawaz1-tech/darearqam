@@ -1,9 +1,45 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Receipt {{ $payment->receipt_number }}</title><style>*{box-sizing:border-box}body{margin:0;padding:24px;font-family:Arial,sans-serif;color:#172033}.sheet{max-width:210mm;margin:auto;border:1px solid #cbd5e1;padding:14mm}.head{display:flex;justify-content:space-between;border-bottom:3px solid #4a1259;padding-bottom:10px}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 20px;margin:20px 0}.amount{font-size:28px;font-weight:800;color:#4a1259}.toolbar{text-align:right;max-width:210mm;margin:0 auto 10px}button{background:#4a1259;color:#fff;border:0;border-radius:6px;padding:9px 14px}@page{size:A4;margin:10mm}@media print{body{padding:0}.sheet{border:0}.toolbar{display:none}}.sign{display:flex;justify-content:flex-end;margin-top:80px}.sign div{border-top:1px solid #64748b;width:220px;text-align:center;padding-top:6px}</style></head>
-<body><div class="toolbar"><button onclick="window.print()">Print / Save PDF</button></div><div class="sheet">
-<div class="head"><div><h1>{{ $tenant->name }}</h1><p>{{ $tenant->address }}</p></div><div><b>PAYMENT RECEIPT</b><br>{{ $payment->receipt_number }}</div></div>
-<div class="grid"><div><b>Student:</b> {{ $payment->student?->name }}</div><div><b>Admission:</b> {{ $payment->student?->admission_number ?: $payment->student?->roll_number ?: '—' }}</div><div><b>Invoice:</b> {{ $invoice->invoice_number }}</div><div><b>Payment Date:</b> {{ $payment->paid_at?->toDateString() }}</div><div><b>Method:</b> {{ ucfirst($payment->method) }}</div><div><b>Reference:</b> {{ $payment->reference ?: '—' }}</div></div>
-<p>Amount Paid</p><div class="amount">{{ number_format($payment->amount) }}</div>
-<div class="grid"><div><b>Invoice Total:</b> {{ number_format($invoice->total) }}</div><div><b>Remaining Balance:</b> {{ number_format($invoice->balance) }}</div><div><b>Received By:</b> {{ $payment->recordedBy?->name ?: '—' }}</div></div>
-<div class="sign"><div>Authorized Signature</div></div>
-</div><script>window.addEventListener('load',()=>window.setTimeout(()=>window.print(),250));</script></body></html>
+<html lang="{{ app()->getLocale() }}" dir="{{ $rtl ? 'rtl' : 'ltr' }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ __('Fee receipt') }} {{ $payment->receipt_number }}</title>
+    @include('documents.partials.finance-print-style')
+</head>
+<body>
+    <div class="toolbar"><button type="button" onclick="window.print()">{{ __('Print or save as PDF') }}</button></div>
+    @php($total = $payments->sum(fn ($row) => $row->amount - $row->reversals->sum('amount')))
+    <section class="sheet">
+        @include('documents.partials.money-header', ['copy' => __('Fee receipt'), 'number' => $payments->first()->receipt_number])
+        <h2>{{ __('Fee receipt') }}</h2>
+        @if ($total === 0)<p class="void">{{ __('Reversed') }}</p>@endif
+        <div class="grid">
+            <div><b>{{ __('Student') }}:</b> <bdi>{{ $student?->name }}</bdi></div>
+            <div><b>{{ __('Father name') }}:</b> <bdi>{{ $student?->father_name ?: '—' }}</bdi></div>
+            <div><b>{{ __('Class') }}:</b> <bdi>{{ $student?->class?->name ?: '—' }}</bdi></div>
+            <div><b>{{ __('Roll number') }}:</b> <bdi>{{ $student?->roll_number ?: $student?->admission_number ?: '—' }}</bdi></div>
+            <div><b>{{ __('Paid on') }}:</b> {{ $day($payment->paid_at) }}</div>
+            <div><b>{{ __('Paid by') }}:</b> {{ \App\Support\MoneyText::method($payment->method) }} @if ($payment->reference)<bdi>({{ $payment->reference }})</bdi>@endif</div>
+        </div>
+        <table>
+            <thead><tr><th>{{ __('Receipt') }}</th><th>{{ __('Bill') }}</th><th>{{ __('Details') }}</th><th class="amount">{{ __('Amount') }}</th></tr></thead>
+            <tbody>
+                @foreach ($payments as $row)
+                    <tr>
+                        <td><bdi dir="ltr">{{ $row->receipt_number }}</bdi></td>
+                        <td><bdi dir="ltr">{{ $row->invoice?->invoice_number }}</bdi></td>
+                        <td><bdi>{{ $row->invoice?->title }}</bdi></td>
+                        <td class="amount">{{ $money($row->amount) }}</td>
+                    </tr>
+                    @foreach ($row->reversals as $reversal)
+                        <tr><td></td><td></td><td>{{ __('Reversed') }}: <bdi>{{ $reversal->reason }}</bdi></td><td class="amount">{{ $money(-$reversal->amount) }}</td></tr>
+                    @endforeach
+                @endforeach
+                <tr class="total"><td colspan="3">{{ __('Total received') }}</td><td class="amount">{{ $money($total) }}</td></tr>
+                <tr><td colspan="3">{{ __('Left to pay today') }}</td><td class="amount">{{ $money($left) }}</td></tr>
+            </tbody>
+        </table>
+        <div class="signatures"><div>{{ __('Received by') }}: <bdi>{{ $payment->recorded_by_name }}</bdi></div><div>{{ __('Stamp') }}</div></div>
+    </section>
+</body>
+</html>

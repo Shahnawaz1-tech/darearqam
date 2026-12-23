@@ -36,15 +36,15 @@ type Props = {
         exam_date: string | null;
         hall: string | null;
     }[];
-    fees: {
+    bills: {
+        id: number;
+        number: string;
         title: string;
         amount: number;
-        paid_amount: number;
-        due_date: string | null;
-    }[];
-    invoices: {
-        title: string;
-        payments: { receipt_number: string; amount: number; paid_at: string }[];
+        balance: number;
+        late: boolean;
+        dueDate: string | null;
+        receipts: { number: string; amount: number; paidOn: string }[];
     }[];
     leave: Leave[];
     remarks: Remark[];
@@ -298,31 +298,32 @@ export default function ParentChild(props: Props) {
                     </Section>
                     <Section title={t('nav.fees')}>
                         <Rows
-                            rows={props.fees.map((fee) => [
-                                fee.title,
-                                fee.due_date
-                                    ? t('homework.due', {
-                                          date: day(fee.due_date),
-                                      })
-                                    : '',
+                            rows={props.bills.map((bill) => [
+                                bill.title,
+                                [
+                                    money(bill.amount),
+                                    bill.dueDate
+                                        ? t('homework.due', {
+                                              date: day(bill.dueDate),
+                                          })
+                                        : '',
+                                    bill.late ? t('finance.late') : '',
+                                ]
+                                    .filter(Boolean)
+                                    .join(' · '),
                                 t('parent.balance', {
-                                    amount: money(
-                                        Math.max(
-                                            0,
-                                            fee.amount - fee.paid_amount,
-                                        ),
-                                    ),
+                                    amount: money(bill.balance),
                                 }),
                             ])}
                         />
                     </Section>
                     <Section title={t('parent.receipts')}>
                         <Rows
-                            rows={props.invoices.flatMap((invoice) =>
-                                invoice.payments.map((payment): Row => [
-                                    payment.receipt_number,
-                                    `${invoice.title} · ${day(payment.paid_at)}`,
-                                    money(payment.amount),
+                            rows={props.bills.flatMap((bill) =>
+                                bill.receipts.map((receipt): Row => [
+                                    receipt.number,
+                                    `${bill.title} · ${day(receipt.paidOn)}`,
+                                    money(receipt.amount),
                                 ]),
                             )}
                         />

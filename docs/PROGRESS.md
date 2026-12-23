@@ -2,7 +2,7 @@
 
 Start here in a new session. Last updated: 23 December 2026, branch `shan_darearqam`, after Phase 3 (committed locally, not pushed).
 
-**Status: Phases 0 to 3 are done. Next is Phase 4 (finance), which waits for the owner's go-ahead.**
+**Status: Phases 0 to 3 are done. Phase 4 (finance) was approved on 23 December 2026 and is being built.**
 
 **Before using this code on any existing database, back it up and run `php artisan migrate`.** The code reads columns that these migrations add, so pages fail until they have run:
 
@@ -328,7 +328,7 @@ Limits:
 - The sign-in, sign-up and "madrasa closed" pages are shared by all madrasas and show the name "Madrasa Dar-e-Arqam, Gurguri". See decision K.
 - Still English only: the website editor and the Users screen, besides the list at the end of Phase 2.
 
-### Phase 4: finance (planned 23 December 2026, waiting for the owner's approval)
+### Phase 4: finance (approved 23 December 2026, being built)
 
 Faults in today's fee module, proven with a temporary test on 23 December 2026:
 
@@ -404,14 +404,14 @@ The database stays shared. A separate database per madrasa (CLAUDE.md section 5)
 | F | Hide or build courses, resources, points? | **Hide.** Approved 23 December 2026 | Done |
 | G | Which phase gets public admission applications? | **Built in Phase 3** | Done |
 | H | Is the app live with real data anywhere? | Tell us | Now |
-| I | May a throwaway MySQL database be created in Laragon for testing? | Yes (the test suite has run on SQLite only) | Before going live |
+| I | May a throwaway MySQL database be created in Laragon for testing? | **Yes.** `darearqam_test` was created on 23 December 2026. Tests use it; `darearqam_db` is not touched | Done |
 | J | Should a student who failed still get a grade and a position? | **Keep as it is:** they get both. Decided 23 December 2026 | Done |
 | K | Which name and logo should the shared sign-in pages show? | A name for the software itself, not one madrasa | Before other madrasas join |
 | L | What happens when a trial or plan ends? | **7 days of warnings, then read-only.** Decided 23 December 2026 | Done |
 | M | How does a new madrasa join? | **Public form, the platform owner approves.** Decided 23 December 2026 | Done |
 | O | Must every admitted student have an email address? | **No, it is optional.** With an email the student gets a login; it can be added later by editing the student. Decided 23 December 2026 | Done |
-| P | Who may give a concession, cancel a bill or reverse a payment? | The owner and admins. The accountant records and collects | Phase 4, step 1 |
-| Q | What happens to zakat until the mufti answers? | It is received into its own fund; spending from it stays locked | Phase 4, step 7 |
+| P | Who may give a concession, cancel a bill or reverse a payment? | **The owner and admins, and a branch admin in their own branch.** The accountant makes bills and takes payments. Decided 23 December 2026 | Done |
+| Q | What happens to zakat until the mufti answers? | **It is received into its own fund with receipts; spending from it stays locked.** Decided 23 December 2026 | Done |
 | R | Are salaries cut for absence automatically? | No. The office types additions and deductions | Phase 4, step 6 |
 | N | Where is each madrasa's website? | **`/m/name` on one domain;** subdomains may come later. Decided 23 December 2026 | Done |
 
@@ -444,3 +444,4 @@ These are questions only. Nothing here is decided.
 | 23 December 2026 | Local database found rebuilt with the Phase 3 migrations; pages checked on MySQL. The shorter admission form (`455ba73`) makes a student email compulsory. Tests: 630, 628 passed, 2 skipped |
 | 23 December 2026 | Student email made optional on the admission form. The window with the login link now also appears on phones. Tests: 631, 629 passed, 2 skipped |
 | 23 December 2026 | Phase 4 planned: ten faults found in the fee module, eight steps proposed. Nothing built yet |
+| 23 December 2026 | Phase 4 approved: build every part, report once at the end. Decisions P, Q and I made |

@@ -165,7 +165,7 @@ export default function StudentSectionPage(
                     </div>
                 );
             case 'fees':
-                return <FeeWidget fees={props.fees} t={t} />;
+                return <FeeWidget fees={props.fees} t={t} full />;
             case 'diary':
                 return <DiaryList entries={props.diary} />;
             case 'leave':

@@ -1,8 +1,49 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Fee Voucher {{ $invoice->invoice_number }}</title><style>*{box-sizing:border-box}body{margin:0;padding:24px;font-family:Arial,sans-serif;color:#172033}.sheet{max-width:210mm;margin:auto;border:1px solid #cbd5e1;padding:14mm}.head{display:flex;justify-content:space-between;border-bottom:3px solid #4a1259;padding-bottom:10px}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px 20px;margin:16px 0}table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:8px}.toolbar{text-align:right;max-width:210mm;margin:0 auto 10px}button{background:#4a1259;color:#fff;border:0;border-radius:6px;padding:9px 14px}@page{size:A4;margin:10mm}@media print{body{padding:0}.sheet{border:0}.toolbar{display:none}}.total{font-size:18px;font-weight:700}</style></head>
-<body><div class="toolbar"><button onclick="window.print()">Print / Save PDF</button></div><div class="sheet">
-<div class="head"><div><h1>{{ $tenant->name }}</h1><p>{{ $tenant->address }}</p></div><div><b>FEE VOUCHER</b><br>{{ $invoice->invoice_number }}</div></div>
-<div class="grid"><div><b>Student:</b> {{ $invoice->student?->name }}</div><div><b>Father:</b> {{ $invoice->student?->father_name ?: '—' }}</div><div><b>Admission:</b> {{ $invoice->student?->admission_number ?: $invoice->student?->roll_number ?: '—' }}</div><div><b>Class:</b> {{ $invoice->student?->class?->name ?: '—' }}</div><div><b>Fee Month:</b> {{ $invoice->fee?->month ?: '—' }}</div><div><b>Due Date:</b> {{ $invoice->due_date?->toDateString() ?: '—' }}</div></div>
-<table><tr><th>Fee Description</th><th>Amount</th></tr><tr><td>{{ $invoice->title }}</td><td>{{ number_format($invoice->subtotal) }}</td></tr><tr><td>Discount</td><td>{{ number_format($invoice->discount_amount) }}</td></tr><tr><td>Late Fee</td><td>{{ number_format($invoice->late_fee) }}</td></tr><tr><td>Paid</td><td>{{ number_format($invoice->paid) }}</td></tr><tr><td class="total">Remaining Balance</td><td class="total">{{ number_format($invoice->balance) }}</td></tr></table>
-<p>Payment is to be made according to the madrasa's approved payment instructions.</p>
-</div><script>window.addEventListener('load',()=>window.setTimeout(()=>window.print(),250));</script></body></html>
+<html lang="{{ app()->getLocale() }}" dir="{{ $rtl ? 'rtl' : 'ltr' }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ __('Fee challan') }}</title>
+    @include('documents.partials.finance-print-style')
+</head>
+<body>
+    <div class="toolbar"><button type="button" onclick="window.print()">{{ __('Print or save as PDF') }}</button></div>
+    @foreach ($sheets as ['bill' => $bill, 'arrears' => $arrears])
+        @php($student = $bill->student)
+        @php($owedBefore = $arrears->sum(fn ($other) => $other->balance))
+        <section class="sheet">
+            @foreach ([__('Office copy'), __('Parent copy')] as $copy)
+                @unless ($loop->first)<div class="cut"></div>@endunless
+                <div class="slip">
+                    @include('documents.partials.money-header', ['copy' => $copy, 'number' => $bill->invoice_number])
+                    <h2>{{ __('Fee challan') }}@if ($bill->billing_month) — {{ $month($bill->billing_month) }}@endif</h2>
+                    @if ($bill->cancelled_at)<p class="void">{{ __('Cancelled') }}</p>@endif
+                    <div class="grid">
+                        <div><b>{{ __('Student') }}:</b> <bdi>{{ $student?->name }}</bdi></div>
+                        <div><b>{{ __('Father name') }}:</b> <bdi>{{ $student?->father_name ?: '—' }}</bdi></div>
+                        <div><b>{{ __('Class') }}:</b> <bdi>{{ $student?->class?->name ?: '—' }}</bdi></div>
+                        <div><b>{{ __('Roll number') }}:</b> <bdi>{{ $student?->roll_number ?: $student?->admission_number ?: '—' }}</bdi></div>
+                        <div><b>{{ __('Due date') }}:</b> {{ $day($bill->due_date) }}</div>
+                    </div>
+                    <table class="tight">
+                        <thead><tr><th>{{ __('Details') }}</th><th class="amount">{{ __('Amount') }}</th></tr></thead>
+                        <tbody>
+                            @foreach ($bill->lines() as $line)
+                                <tr><td><bdi>{{ $line['name'] }}</bdi></td><td class="amount">{{ $money($line['amount']) }}</td></tr>
+                            @endforeach
+                            @if ($bill->discount_amount > 0)<tr><td>{{ __('Concession') }}</td><td class="amount">{{ $money(-$bill->discount_amount) }}</td></tr>@endif
+                            @if ($bill->paid_amount > 0)<tr><td>{{ __('Already paid') }}</td><td class="amount">{{ $money(-$bill->paid_amount) }}</td></tr>@endif
+                            @if ($owedBefore > 0)
+                                <tr><td>{{ __('Unpaid from before') }}: <bdi>{{ $arrears->map(fn ($other) => $other->billing_month ? $month($other->billing_month) : $other->title)->join('، ') }}</bdi></td><td class="amount">{{ $money($owedBefore) }}</td></tr>
+                            @endif
+                            <tr class="total"><td>{{ __('Total to pay') }}</td><td class="amount">{{ $money($bill->balance + $owedBefore) }}</td></tr>
+                        </tbody>
+                    </table>
+                    @if ($note)<p class="note"><bdi>{{ $note }}</bdi></p>@endif
+                    <div class="signatures"><div>{{ __('Received by') }}</div><div>{{ __('Date') }}</div></div>
+                </div>
+            @endforeach
+        </section>
+    @endforeach
+</body>
+</html>

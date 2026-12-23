@@ -94,6 +94,13 @@ class StudentPolicy
                 && app(StudentAccess::class)->canView($user, $student));
     }
 
+    /** Concessions, cancelled bills and reversed payments. The accountant may not. */
+    public function approveFees(User $user, Student $student): bool
+    {
+        return $user->isMadrasaAdmin()
+            || ($user->isBranchAdmin() && app(StudentAccess::class)->canView($user, $student));
+    }
+
     public function manageExams(User $user, Student $student): bool
     {
         return $user->isMadrasaAdmin()

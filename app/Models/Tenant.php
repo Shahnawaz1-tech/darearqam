@@ -36,6 +36,7 @@ use Illuminate\Support\Str;
  * @property string|null $default_locale
  * @property array{lines_per_page?: int, sabqi_window_days?: int, grade_thresholds?: array{excellent?: int, good?: int}}|null $hifz_settings
  * @property array<string, mixed>|null $result_settings
+ * @property array{due_day?: int, challan_note?: string|null}|null $finance_settings
  * @property-read TenantMembership $pivot
  */
 #[Fillable([
@@ -59,6 +60,7 @@ class Tenant extends Model
             'hifz_settings' => 'array',
             'attendance_alert_settings' => 'array',
             'result_settings' => 'array',
+            'finance_settings' => 'array',
             'approved_at' => 'datetime',
             'is_trial' => 'boolean',
             'access_ends_on' => 'date',
@@ -67,6 +69,14 @@ class Tenant extends Model
             'website_enabled' => 'boolean',
             'admissions_open' => 'boolean',
         ];
+    }
+
+    /** @return ($key is 'due_day' ? int : string|null) */
+    public function financeSetting(string $key): int|string|null
+    {
+        return $key === 'due_day'
+            ? (int) ($this->finance_settings['due_day'] ?? config('madrasa.finance.due_day'))
+            : ($this->finance_settings[$key] ?? null);
     }
 
     /**

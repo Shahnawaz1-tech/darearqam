@@ -16,6 +16,7 @@ use App\Http\Controllers\Admin\DismissSetupController;
 use App\Http\Controllers\Admin\DocumentController;
 use App\Http\Controllers\Admin\ExamController;
 use App\Http\Controllers\Admin\FeeController;
+use App\Http\Controllers\Admin\FeePaymentController;
 use App\Http\Controllers\Admin\GlobalSearchController;
 use App\Http\Controllers\Admin\HifzController;
 use App\Http\Controllers\Admin\HomepageController;
@@ -181,8 +182,6 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::get('admin/documents/{section}', [DocumentController::class, 'index'])->name('admin.documents.index');
         Route::post('admin/documents/certificates', [DocumentController::class, 'storeCertificate'])->name('admin.documents.certificates.store');
         Route::get('admin/documents/result-cards/{exam}/{student}/print', [DocumentController::class, 'printResultCard'])->name('admin.documents.result-cards.print');
-        Route::get('admin/documents/fee-vouchers/{invoice}/print', [DocumentController::class, 'printVoucher'])->name('admin.documents.fee-vouchers.print');
-        Route::get('admin/documents/fee-receipts/{payment}/print', [DocumentController::class, 'printReceipt'])->name('admin.documents.fee-receipts.print');
         Route::get('admin/documents/certificates/{certificate}/print', [DocumentController::class, 'printCertificate'])->name('admin.documents.certificates.print');
         Route::get('admin/dashboard', DashboardStatsController::class)
             ->name('admin.dashboard');
@@ -410,12 +409,17 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
     Route::middleware(RequireTenantRole::class.':owner,admin,branch_admin,accountant')->group(function (): void {
         Route::get('admin/fees', [FeeController::class, 'index'])->name('admin.fees.index');
         Route::post('admin/fees', [FeeController::class, 'store'])->name('admin.fees.store');
-        Route::patch('admin/fees/{fee}', [FeeController::class, 'update'])->name('admin.fees.update');
-        Route::delete('admin/fees/{fee}', [FeeController::class, 'destroy'])->name('admin.fees.destroy');
-        Route::post('admin/fees/invoices/{invoice}/payments', [FeeController::class, 'recordPayment'])->name('admin.fees.payments.store');
-        Route::post('admin/fees/payments/{payment}/reverse', [FeeController::class, 'reversePayment'])->name('admin.fees.payments.reverse');
-        Route::post('admin/fees/invoices/{invoice}/discount', [FeeController::class, 'applyDiscount'])->name('admin.fees.discounts.store');
         Route::get('admin/fees/export', [FeeController::class, 'exportReport'])->name('admin.fees.export');
+        Route::get('admin/fees/invoices/{invoice}', [FeeController::class, 'show'])->name('admin.fees.show');
+        Route::patch('admin/fees/invoices/{invoice}', [FeeController::class, 'update'])->name('admin.fees.update');
+        Route::post('admin/fees/invoices/{invoice}/cancel', [FeeController::class, 'cancel'])->name('admin.fees.cancel');
+        Route::post('admin/fees/invoices/{invoice}/payments', [FeePaymentController::class, 'store'])->name('admin.fees.payments.store');
+        Route::post('admin/fees/invoices/{invoice}/discount', [FeePaymentController::class, 'discount'])->name('admin.fees.discounts.store');
+        Route::post('admin/fees/discounts/{discount}/cancel', [FeePaymentController::class, 'cancelDiscount'])->name('admin.fees.discounts.cancel');
+        Route::post('admin/fees/payments/{payment}/reverse', [FeePaymentController::class, 'reverse'])->name('admin.fees.payments.reverse');
+        Route::post('admin/fees/students/{student}/payments', [FeePaymentController::class, 'storeForStudent'])->whereNumber('student')->name('admin.fees.students.payments.store');
+        Route::get('admin/documents/fee-vouchers/{invoice}/print', [DocumentController::class, 'printVoucher'])->name('admin.documents.fee-vouchers.print');
+        Route::get('admin/documents/fee-receipts/{payment}/print', [DocumentController::class, 'printReceipt'])->name('admin.documents.fee-receipts.print');
     });
 
     // The day to day work of a class. Admins and teachers share the pages; each

@@ -2,95 +2,60 @@
 
 namespace App\Policies;
 
-use App\Models\Fee;
-use App\Models\Student;
+use App\Models\StudentFeeInvoice;
 use App\Models\User;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Facades\Gate;
 
+/** Fee bills. Who may reach a student's money is decided in StudentPolicy. */
 class FeePolicy
 {
-    /**
-     * Determine if the user can view any fees.
-     */
     public function viewAny(User $user): bool
     {
-        return $user->isMadrasaAdmin() 
-            || $user->isBranchAdmin() 
+        return $user->isMadrasaAdmin()
+            || $user->isBranchAdmin()
             || $user->isTenantAccountant();
     }
 
-    /**
-     * Determine if the user can view the fee.
-     */
-    public function view(User $user, Fee $fee): bool
+    public function view(User $user, StudentFeeInvoice $bill): bool
     {
-        if (! $this->belongsToCurrentTenant($fee)) {
-            return false;
-        }
-
-        // Delegate to StudentPolicy's manageFees method
-        return Gate::forUser($user)->allows('manageFees', $fee->student);
+        return $this->allows('manageFees', $user, $bill);
     }
 
-    /**
-     * Determine if the user can create fees.
-     */
     public function create(User $user): bool
     {
-        return $user->isMadrasaAdmin() 
-            || $user->isBranchAdmin() 
-            || $user->isTenantAccountant();
+        return $this->viewAny($user);
     }
 
-    /**
-     * Determine if the user can update the fee.
-     */
-    public function update(User $user, Fee $fee): bool
+    public function update(User $user, StudentFeeInvoice $bill): bool
     {
-        return $this->view($user, $fee);
+        return $this->view($user, $bill);
     }
 
-    /**
-     * Determine if the user can delete the fee.
-     * Fees cannot be deleted as per business rules.
-     */
-    public function delete(User $user, Fee $fee): bool
+    /** Money records are cancelled with a reason, never deleted. */
+    public function delete(User $user, StudentFeeInvoice $bill): bool
     {
         return false;
     }
 
-    /**
-     * Determine if the user can record payment for the fee.
-     */
-    public function recordPayment(User $user, Fee $fee): bool
+    public function recordPayment(User $user, StudentFeeInvoice $bill): bool
     {
-        return $this->view($user, $fee);
+        return $this->view($user, $bill);
     }
 
-    /**
-     * Determine if the user can reverse payment for the fee.
-     */
-    public function reversePayment(User $user, Fee $fee): bool
+    /** Cancelling, reversing and taking money off. The accountant may not. */
+    public function approve(User $user, StudentFeeInvoice $bill): bool
     {
-        return $this->view($user, $fee);
+        return $this->allows('approveFees', $user, $bill);
     }
 
-    /**
-     * Determine if the user can apply discount to the fee.
-     */
-    public function applyDiscount(User $user, Fee $fee): bool
-    {
-        return $this->view($user, $fee);
-    }
-
-    /**
-     * Check if the fee belongs to the current tenant.
-     */
-    private function belongsToCurrentTenant(Fee $fee): bool
+    private function allows(string $ability, User $user, StudentFeeInvoice $bill): bool
     {
         $tenant = app(TenantContext::class)->current();
 
-        return $tenant !== null && (int) $fee->tenant_id === (int) $tenant->getKey();
+        return $tenant !== null
+            && (int) $bill->tenant_id === (int) $tenant->getKey()
+            && $bill->student !== null
+            && Gate::forUser($user)->allows($ability, $bill->student);
     }
 }

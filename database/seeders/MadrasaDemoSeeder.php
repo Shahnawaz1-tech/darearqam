@@ -6,7 +6,6 @@ use App\Models\Attendance;
 use App\Models\Course;
 use App\Models\CourseProgress;
 use App\Models\Exam;
-use App\Models\Fee;
 use App\Models\HifzLog;
 use App\Models\Homework;
 use App\Models\HomeworkSubmission;
@@ -17,6 +16,8 @@ use App\Models\PointEvent;
 use App\Models\Resource;
 use App\Models\Result;
 use App\Models\Student;
+use App\Models\StudentFeeInvoice;
+use App\Models\StudentFeePayment;
 use App\Models\StudentRemark;
 use App\Models\Subject;
 use App\Models\Tenant;
@@ -25,6 +26,7 @@ use App\Models\ThreadMessage;
 use App\Models\TimetableSlot;
 use App\Models\User;
 use App\Services\AdmissionCatalogDefaults;
+use App\Services\Finance\FeeLedger;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Seeder;
@@ -303,20 +305,36 @@ class MadrasaDemoSeeder extends Seeder
         foreach ($activeStudents as $student) {
             foreach ($months as $month) {
                 $isPaid = random_int(0, 1) === 1;
-                $amount = random_int(500, 2000) * 100; // in smallest unit (paisa)
+                $amount = random_int(5, 20) * 100; // whole rupees
                 $dueDate = Carbon::createFromFormat('Y-m', $month)->endOfMonth()->toDateString();
 
-                Fee::firstOrCreate(
-                    ['tenant_id' => $tenant->id, 'student_id' => $student->id, 'month' => $month],
+                $bill = StudentFeeInvoice::firstOrCreate(
+                    ['student_id' => $student->id, 'charge_key' => FeeLedger::monthKey($month)],
                     [
+                        'branch_id' => $student->branch_id,
+                        'invoice_number' => "DEMO-{$student->id}-{$month}",
                         'title' => 'ماہانہ فیس — '.Carbon::createFromFormat('Y-m', $month)->format('M Y'),
-                        'amount' => $amount,
+                        'subtotal' => $amount,
+                        'total' => $amount,
                         'paid_amount' => $isPaid ? $amount : 0,
                         'status' => $isPaid ? 'paid' : 'pending',
                         'due_date' => $dueDate,
-                        'paid_date' => $isPaid ? $dueDate : null,
+                        'billing_month' => $month,
+                        'is_demo' => true,
                     ],
                 );
+                if ($bill->wasRecentlyCreated && $isPaid) {
+                    StudentFeePayment::create([
+                        'student_id' => $student->id,
+                        'branch_id' => $student->branch_id,
+                        'invoice_id' => $bill->id,
+                        'receipt_number' => "DEMO-{$bill->id}",
+                        'amount' => $amount,
+                        'paid_at' => min($dueDate, Carbon::today()->toDateString()),
+                        'method' => 'cash',
+                        'is_demo' => true,
+                    ]);
+                }
             }
         }
 

@@ -7,6 +7,7 @@ use App\Models\ClassDiary;
 use App\Models\LeaveRequest;
 use App\Models\Student;
 use App\Models\StudentExamSummary;
+use App\Models\StudentFeeInvoice;
 use App\Models\StudentHifzEnrollment;
 use App\Models\StudentHifzMonthlySummary;
 use App\Models\Subject;
@@ -328,12 +329,12 @@ class DashboardController extends Controller
         ])->values();
 
         $month = $today->format('Y-m');
-        $feesQuery = DB::table('fees')->where('tenant_id', $tenantId)->where('student_id', $studentId);
-        $monthFees = (clone $feesQuery)->where('month', $month)->get(['id', 'title', 'amount', 'paid_amount', 'due_date', 'status', 'month']);
-        $feeAmount = (int) $monthFees->sum('amount');
-        $feePaid = (int) $monthFees->sum('paid_amount');
-        $dueDate = $monthFees->whereNotNull('due_date')->sortBy('due_date')->first()?->due_date;
-        $feeHistory = (clone $feesQuery)->orderByDesc('month')->limit(4)->get(['id', 'title', 'amount', 'paid_amount', 'due_date', 'status', 'month'])->map(fn ($fee): array => ['id' => (int) $fee->id, 'title' => $fee->title, 'amount' => (int) $fee->amount, 'paid' => (int) $fee->paid_amount, 'dueDate' => $fee->due_date, 'status' => $fee->status]);
+        // The same bills and figures the office and the parents see.
+        $bills = StudentFeeInvoice::live()->where('student_id', $studentId);
+        $feeTotals = (clone $bills)->toBase()->selectRaw('coalesce(sum(total), 0) as billed, coalesce(sum(paid_amount), 0) as paid')->first();
+        $feeAmount = (int) $feeTotals->billed;
+        $feePaid = (int) $feeTotals->paid;
+        $dueDate = (clone $bills)->owing()->whereNotNull('due_date')->orderBy('due_date')->first()?->due_date?->toDateString();
 
         $upcomingExams = $classId ? DB::table('exams as e')->leftJoin('exam_subjects as es', fn ($join) => $join->on('es.exam_id', '=', 'e.id')->where('es.tenant_id', '=', $tenantId))
             ->where('e.tenant_id', $tenantId)->where('e.class_id', $classId)->whereNull('e.cancelled_at')
@@ -431,7 +432,7 @@ class DashboardController extends Controller
             'studyHours' => ['thisWeek' => round($thisWeekHours, 1), 'lastWeek' => round($lastWeekHours, 1), 'days' => $days],
             'attendance' => ['percent' => $attendancePct, 'present' => $present, 'absent' => $absent, 'total' => $attendanceTotal, 'trend' => $attendancePct >= 90 ? 'steady' : ($attendancePct >= 75 ? 'watch' : 'dropping')],
             'threads' => $discussion, 'messages' => $discussion,
-            'fees' => ['month' => $month, 'amount' => $feeAmount, 'paid' => $feePaid, 'balance' => max(0, $feeAmount - $feePaid), 'dueDate' => $dueDate, 'overdue' => $monthFees->contains(fn ($fee) => $fee->status === 'pending' && $fee->due_date && CarbonImmutable::parse($fee->due_date)->isPast()), 'history' => $feeHistory],
+            'fees' => ['month' => $month, 'amount' => $feeAmount, 'paid' => $feePaid, 'balance' => max(0, $feeAmount - $feePaid), 'dueDate' => $dueDate, 'overdue' => (clone $bills)->overdue()->exists(), 'history' => StudentFeeInvoice::forFamily($studentId, 24)],
             'latestResult' => $latestResult,
             'resultsHistory' => $resultHistory,
             'upcomingExams' => $upcomingExams,

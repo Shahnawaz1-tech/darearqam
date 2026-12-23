@@ -7,6 +7,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
+/**
+ * The fee table used until December 2026. Every row now has a bill in
+ * student_fee_invoices, which is the one source for fees. Kept for its history;
+ * nothing writes to it any more.
+ */
 class Fee extends Model
 {
     use BelongsToTenant;
@@ -39,21 +44,5 @@ class Fee extends Model
     public function invoice(): HasOne
     {
         return $this->hasOne(StudentFeeInvoice::class);
-    }
-
-    public function getBalanceAttribute(): int
-    {
-        return $this->amount - $this->paid_amount;
-    }
-
-    public function scopePending($query)
-    {
-        return $query->where('status', 'pending');
-    }
-
-    public function scopeOverdue($query)
-    {
-        return $query->where('status', 'pending')
-            ->where('due_date', '<', now()->toDateString());
     }
 }

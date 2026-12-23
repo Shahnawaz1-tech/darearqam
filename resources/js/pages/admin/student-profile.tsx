@@ -20,11 +20,9 @@ import {
     reAdmit,
     transfer,
 } from '@/actions/App/Http/Controllers/Admin/StudentEnrollmentController';
-import {
-    applyDiscount,
-    recordPayment,
-    reversePayment,
-} from '@/actions/App/Http/Controllers/Admin/FeeController';
+import { formatDate } from '@/components/exams/shared';
+import { BillPill, Money } from '@/components/finance/shared';
+import { show as showBill } from '@/routes/admin/fees';
 import {
     storeLog,
     updateEnrollment,
@@ -47,7 +45,6 @@ type Props = Record<string, unknown> & {
     logins: Logins | null;
     documents: DocumentRecord[];
     attendance: Record<string, any>;
-    fees: Record<string, any>[];
     feeInvoices: Record<string, any>[];
     results: Record<string, any>[];
     examSummaries: Record<string, any>[];
@@ -100,7 +97,6 @@ function StudentProfileDesktop({
     logins,
     documents,
     attendance,
-    fees,
     feeInvoices,
     results,
     hifz,
@@ -179,7 +175,7 @@ function StudentProfileDesktop({
         remarks: '',
     });
 
-    const { t } = useI18n();
+    const { t, locale } = useI18n();
     const info = (label: string, value: unknown) => (
         <div className="rounded-lg border border-border p-3">
             <p className="text-xs text-muted-foreground">{label}</p>
@@ -221,7 +217,7 @@ function StudentProfileDesktop({
                         {info('Section', student.section?.name)}
                         {info('Academic Year', student.academic_year)}
                         {info('Attendance', `${attendance.percentage}%`)}
-                        {info('Fee Balance', fees.reduce((total, fee) => total + Math.max(0, Number(fee.amount) - Number(fee.paid_amount)), 0))}
+                        {info('Fee Balance', feeInvoices.reduce((total, bill) => total + Number(bill.balance), 0))}
                         {info('Hifz Enrollment', hifz.enrollment?.hifz_program ? 'Enrolled' : 'Not enrolled')}
                         {info('Latest Result', results[0]?.exam?.title)}
                     </div>
@@ -389,57 +385,25 @@ function StudentProfileDesktop({
                 {tab === 'Fees' && (
                     <div className="space-y-2">
                         {feeInvoices.map((invoice) => (
-                            <div key={invoice.id} className="space-y-3 rounded-lg border p-3">
-                                <div className="grid gap-2 sm:grid-cols-6">
-                                    {info('Invoice', invoice.invoice_number)}
-                                    {info('Fee', invoice.title)}
-                                    {info('Total', invoice.total)}
-                                    {info('Paid', invoice.paid)}
-                                    {info('Balance', invoice.balance)}
-                                    {info('Status', invoice.status)}
+                            <div key={invoice.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3 text-sm">
+                                <div className="min-w-0">
+                                    <p className="font-medium break-words"><bdi>{invoice.title}</bdi></p>
+                                    <p className="text-xs text-muted-foreground">
+                                        <bdi dir="ltr">{invoice.invoice_number}</bdi> · {t('finance.dueDate')}: {formatDate(invoice.due_date, locale)}
+                                    </p>
                                 </div>
-                                <div className="flex flex-wrap gap-2">
-                                    {invoice.balance > 0 && (
-                                        <Button type="button" size="sm" onClick={() => {
-                                            const amount = window.prompt('Payment amount');
-                                            if (!amount) return;
-                                            router.post(recordPayment.url({ invoice: invoice.id }), {
-                                                amount: Number(amount),
-                                                paid_at: new Date().toISOString().slice(0, 10),
-                                                method: 'cash',
-                                            });
-                                        }}>Record Payment</Button>
-                                    )}
-                                    <Button type="button" size="sm" variant="outline" onClick={() => {
-                                        const amount = window.prompt('Discount amount');
-                                        const reason = window.prompt('Authorization reason');
-                                        if (!amount || !reason) return;
-                                        router.post(applyDiscount.url({ invoice: invoice.id }), {
-                                            amount: Number(amount),
-                                            reason,
-                                        });
-                                    }}>Apply Discount</Button>
+                                <div className="flex flex-wrap items-center gap-3">
+                                    <span>{t('finance.total')}: <Money value={invoice.total} /></span>
+                                    <span>{t('finance.left')}: <Money value={invoice.balance} className="font-semibold" /></span>
+                                    <BillPill status={invoice.status} />
+                                    <Button asChild size="sm" variant="outline">
+                                        <Link href={showBill.url(invoice.id)}>{t('finance.open')}</Link>
+                                    </Button>
                                 </div>
-                                {invoice.payments?.map((payment: Record<string, any>) => (
-                                    <div key={payment.id} className="flex items-center justify-between rounded-md bg-muted p-2 text-sm">
-                                        <span>{payment.receipt_number}: {payment.amount} PKR · {payment.paid_at} · {payment.method}</span>
-                                        {payment.reversed < payment.amount && (
-                                            <Button type="button" size="sm" variant="ghost" onClick={() => {
-                                                const amount = window.prompt('Reversal amount');
-                                                const reason = window.prompt('Reversal reason');
-                                                if (!amount || !reason) return;
-                                                router.post(reversePayment.url({ payment: payment.id }), {
-                                                    amount: Number(amount),
-                                                    reason,
-                                                });
-                                            }}>Reverse</Button>
-                                        )}
-                                    </div>
-                                ))}
                             </div>
                         ))}
-                        {feeInvoices.length === 0 && fees.length === 0 && (
-                            <EmptyState title="No fee records" description="This student has no fee invoices or payment history." />
+                        {feeInvoices.length === 0 && (
+                            <EmptyState title={t('finance.bills.empty')} description="" />
                         )}
                     </div>
                 )}

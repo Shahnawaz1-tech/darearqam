@@ -1,7 +1,6 @@
 <?php
 
 use App\Models\Branch;
-use App\Models\Fee;
 use App\Models\Madrasa;
 use App\Models\Student;
 use App\Models\StudentFeeInvoice;
@@ -10,6 +9,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Str;
 
 test('authorized admin records and reverses a student fee payment', function () {
     $admin = User::factory()->create();
@@ -22,17 +22,8 @@ test('authorized admin records and reverses a student fee payment', function () 
         'gender' => 'male',
         'status' => 'active',
     ]);
-    $fee = Fee::create([
-        'student_id' => $student->id,
-        'title' => 'Monthly Fee',
-        'amount' => 5000,
-        'paid_amount' => 0,
-        'status' => 'pending',
-        'due_date' => '2026-12-01',
-    ]);
     $invoice = StudentFeeInvoice::create([
         'student_id' => $student->id,
-        'fee_id' => $fee->id,
         'invoice_number' => 'INV-FEE-TEST',
         'title' => 'Monthly Fee',
         'subtotal' => 5000,
@@ -50,6 +41,7 @@ test('authorized admin records and reverses a student fee payment', function () 
             'amount' => 2000,
             'paid_at' => '2026-11-26',
             'method' => 'cash',
+            'request_key' => (string) Str::uuid(),
         ])
         ->assertSessionHasNoErrors();
 
@@ -63,6 +55,7 @@ test('authorized admin records and reverses a student fee payment', function () 
         ->post(route('admin.fees.payments.reverse', $payment), [
             'amount' => 500,
             'reason' => 'Incorrect allocation',
+            'request_key' => (string) Str::uuid(),
         ])
         ->assertSessionHasNoErrors();
 
@@ -99,6 +92,7 @@ test('payment cannot exceed invoice balance', function () {
             'amount' => 1001,
             'paid_at' => '2026-11-26',
             'method' => 'bank',
+            'request_key' => (string) Str::uuid(),
         ])
         ->assertSessionHasErrors('amount');
 });

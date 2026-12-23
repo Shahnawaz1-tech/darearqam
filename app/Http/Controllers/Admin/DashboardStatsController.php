@@ -7,12 +7,12 @@ use App\Models\AcademicSession;
 use App\Models\Attendance;
 use App\Models\Branch;
 use App\Models\Exam;
-use App\Models\Fee;
 use App\Models\HifzLog;
 use App\Models\MadrasaClass;
 use App\Models\Notice;
 use App\Models\StaffAttendance;
 use App\Models\Student;
+use App\Models\StudentFeeInvoice;
 use App\Models\StudentFeePayment;
 use App\Models\StudentHifzEnrollment;
 use App\Models\StudentSection;
@@ -157,18 +157,18 @@ class DashboardStatsController extends Controller
         $nazraStudents = (int) ($quranPrograms->nazra_students ?? 0);
 
         // ── Fees this month ──────────────────────────────────────────────
-        $feeSummary = $canViewFees ? Fee::where('month', $thisMonth)
+        $feeSummary = $canViewFees ? StudentFeeInvoice::live()->where('billing_month', $thisMonth)
             ->whereHas('student', fn ($q) => $scopeStudentQuery($q))
-            ->selectRaw('SUM(amount) as total, SUM(paid_amount) as collected, SUM(amount - paid_amount) as pending')
+            ->selectRaw('SUM(total) as total, SUM(paid_amount) as collected, SUM(total) - SUM(paid_amount) as pending')
             ->first() : null;
 
-        // Overdue (past due, still pending)
-        $feeOutstanding = $canViewFees ? Fee::whereHas('student', fn ($q) => $scopeStudentQuery($q))
-            ->selectRaw('COALESCE(SUM(amount - paid_amount), 0) as outstanding')
+        $feeOutstanding = $canViewFees ? StudentFeeInvoice::owing()->whereHas('student', fn ($q) => $scopeStudentQuery($q))
+            ->selectRaw('COALESCE(SUM(total) - SUM(paid_amount), 0) as outstanding')
             ->value('outstanding') : 0;
-        $overdueFees = $canViewFees ? Fee::overdue()
+        // Overdue (past due with something left to pay, part-paid bills included)
+        $overdueFees = $canViewFees ? StudentFeeInvoice::overdue()
             ->whereHas('student', fn ($q) => $scopeStudentQuery($q))
-            ->selectRaw('COALESCE(SUM(amount - paid_amount), 0) as outstanding, COUNT(*) as count')
+            ->selectRaw('COALESCE(SUM(total) - SUM(paid_amount), 0) as outstanding, COUNT(*) as count')
             ->first() : null;
 
         // ── Recent notices ───────────────────────────────────────────────
