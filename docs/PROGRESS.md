@@ -1,8 +1,8 @@
 # Progress: madrasa SaaS plan
 
-Start here in a new session. Last updated: 23 December 2026, branch `shan_darearqam`, after Phase 3 (committed locally, not pushed).
+Start here in a new session. Last updated: 23 December 2026, branch `shan_darearqam`, after Phase 4 (committed locally, not pushed).
 
-**Status: Phases 0 to 3 are done. Phase 4 (finance) was approved on 23 December 2026 and is being built.**
+**Status: Phases 0 to 4 are done. Phase 5 (Darul Iqama, library) waits for the owner's word.**
 
 **Before using this code on any existing database, back it up and run `php artisan migrate`.** The code reads columns that these migrations add, so pages fail until they have run:
 
@@ -14,10 +14,20 @@ Start here in a new session. Last updated: 23 December 2026, branch `shan_darear
 | `2027_12_26_000001_add_madrasa_lifecycle_and_plans` | 3 | Applied 23 December 2026, when the local database was rebuilt |
 | `2027_12_26_000002_add_website_switch_to_tenants` | 3 | Applied, same rebuild |
 | `2027_12_26_000003_add_online_admissions` | 3 | Applied, same rebuild |
+| `2027_12_27_000001_protect_fee_records` | 4 | **Not applied**: needs a backup and the owner's approval |
+| `2027_12_27_000002_add_fee_structures` | 4 | **Not applied** |
+| `2027_12_27_000003_add_funds_and_expenses` | 4 | **Not applied** |
+| `2027_12_27_000004_add_salaries` | 4 | **Not applied** |
+| `2027_12_27_000005_add_donations` | 4 | **Not applied** |
+| `2027_12_27_000006_add_cash_transfers` | 4 | **Not applied** |
+
+**Until the Phase 4 migrations run, signed-in staff will see errors on every page**, not only on the money pages: the menu checks the new salary table.
 
 The two Phase 2 migrations were run up, down and up again on a throwaway SQLite database with no rows lost. On the local MySQL 8.0 database only "up" was run: no row counts changed and no broken references. Undoing them has not been tried on MySQL. The backup is in `storage/app/private/backups` (not in git); restoring it has not been tried.
 
 The three Phase 3 migrations were run up, down and up again on a throwaway SQLite database: every madrasa was kept, stayed active, and got no end date. On the local MySQL database they ran as part of a rebuild from empty tables at 14:31 on 23 December 2026, so running them on MySQL tables that already hold records is still untested.
+
+The six Phase 4 migrations ran on the empty MySQL test database `darearqam_test`, and as an upgrade on a throwaway SQLite database that already held records. On a copy of it they were undone and run again: students, accounts, madrasas, classes, fee bills and payments were all kept, with no broken references. Undoing them drops the new finance tables, so anything entered in those would be lost. Upgrading a MySQL database that already holds records is untested.
 
 Older files in `docs/` are history. Where they differ from this file, this file is newer.
 
@@ -126,11 +136,14 @@ Order follows your sidebar.
 | Result cards | Yes | Exam, Document, ParentPortal, StudentDocument | Exam, Student, child link | Yes | Print (English, Urdu) | Yes | Works (printing not tried on a printer) |
 | Public result lookup | Yes | Result | Throttle | Yes | Yes | Yes | Works (per madrasa) |
 | **7. Maliyat** | | | | | | | |
-| Fee structure | No | None | None | None | None | No | Missing |
-| Monthly challans (bulk) | No | None | None | None | None | No | Missing |
-| Single fees, payments, discounts, reversals | Yes | Fee | Fee | Yes | Yes | Yes | Partial (no uniqueness rules) |
-| Expenses, salaries | No | None | None | None | None | No | Missing |
-| Zakat, sadaqat, atiyat | No | None | None | None | None | No | Missing |
+| Fee structure, concessions | Yes | Admin\FeeSetup | Role + approval rule | Yes | Yes | Yes | Works |
+| Monthly challans (bulk), printing | Yes | Admin\Challan | Role + approval rule | Yes | Yes | Yes | Works (no late fee, question 9) |
+| Bills, payments, receipts, discounts, reversals | Yes | Admin\Fee, FeePayment | Role + approval rule | Yes | Yes | Yes | Works |
+| Fees still owed | Yes | Admin\Defaulter | Role | Yes | Yes | Yes | Works |
+| Expenses | Yes | Admin\Expense | Role + approval rule | Yes | Yes | Yes | Works |
+| Salaries, pay slips, own slips | Yes | Admin\Salary, MySalary | Role + approval rule | Yes | Yes | Yes | Works (cuts are typed by hand) |
+| Zakat, sadaqat, atiyat | Yes | Admin\Donation | Role + approval rule | Yes | Yes | Yes | Works (zakat and wajib sadaqat cannot be spent yet) |
+| Cash book, month report | Yes | Admin\CashBook | Role | Yes | Yes | Yes | Works (not a full ledger) |
 | **8. Asatiza & Staff** | Yes | Staff | Staff | Yes | Yes | Yes | Works |
 | **9. Darul Iqama** | No | None | None | None | None | No | Missing |
 | **10. Kutub Khana** | No | None | None | None | None (website downloads are not a library) | No | Missing |
@@ -158,7 +171,7 @@ Order follows your sidebar.
 | Plans, trial, student limits | Yes | Platform\* | Platform flag | Yes | Yes | Yes | Works (no payment recording) |
 | Onboarding | Yes | MadrasaApplication, dashboard list | Role | Yes | Yes | Yes | Works |
 
-Urdu: the files hold the same 1,605 keys in English and Urdu, but many admin screens do not use them (fees, classes, sections, subjects, sessions, notices, documents, student profile and others).
+Urdu: the files hold the same 1,877 keys in English and Urdu, but many admin screens do not use them (classes, sections, subjects, sessions, notices, documents, student profile and others).
 
 ## 4. Phase plan
 
@@ -328,9 +341,9 @@ Limits:
 - The sign-in, sign-up and "madrasa closed" pages are shared by all madrasas and show the name "Madrasa Dar-e-Arqam, Gurguri". See decision K.
 - Still English only: the website editor and the Users screen, besides the list at the end of Phase 2.
 
-### Phase 4: finance (approved 23 December 2026, being built)
+### Phase 4: finance (done, 23 December 2026)
 
-Faults in today's fee module, proven with a temporary test on 23 December 2026:
+Faults the fee module had before this phase, proven with a temporary test on 23 December 2026. All are fixed except the last one:
 
 | Fault | Result of the test |
 |---|---|
@@ -345,7 +358,7 @@ Faults in today's fee module, proven with a temporary test on 23 December 2026:
 | The fee screens and prints are mostly English | Seen in the code |
 | The student's "monthly fee" field is used by nothing, and the shorter admission form no longer asks for it | Seen in the code |
 
-What will be built, in this order:
+What was built, in this order:
 
 1. **Safe base.** The faults above. A money record can no longer be deleted with a student or an account; it keeps the name of the person who made it. A wrong record is cancelled with a reason, never erased.
 2. **Fee structure.** Fees by class (and branch): monthly, yearly or once, with a start date. A concession per student: full, percent or a fixed amount, with a reason and end date.
@@ -363,6 +376,25 @@ Rules for all of it:
 - Every query is limited to the madrasa and branch, with tests against another madrasa, another branch and each wrong role.
 - Existing double bills are listed for the office. Nothing is merged or changed on its own.
 - This is not a full accounting system: no ledger, balance sheet or audit report.
+
+Checked on 23 December 2026:
+
+- Tests: 698 on SQLite, 696 passed, 2 skipped. The 66 finance tests also passed on MySQL 8.0 (`darearqam_test`).
+- Type check, lint of the new screens and the frontend build pass. PHPStan still reports 563 older notes; this phase added none.
+- In a browser on a throwaway database: the money screens at 360px in Urdu, the cash book at 768px and 1280px in English, one payment taken through the screen, a salary slip print, and a teacher's own pay page. Two layout faults found at tablet width were fixed.
+
+Not checked:
+
+- The browser check did not click through every form: fee setup, making challans, expenses, donations, salaries and transfers were entered through the same routes by a script.
+- Real printing, a real phone, Arabic screens, a branch admin or accountant in the browser.
+- Two people saving at the same moment on MySQL. The code locks rows and the database refuses duplicates; no load was applied.
+
+Choices made while building, for the owner to confirm (section 6):
+
+- Wajib sadaqat is locked for spending like zakat, until question 4 is answered.
+- Additions and deductions on a salary need the owner or an admin.
+- The student's old "monthly fee" value still affects no bill. Fee structure and concessions decide every bill.
+- The older "Fee vouchers" and "Fee receipts" pages are still in the menu beside the new ones.
 
 ### Phase 5: Darul Iqama, library
 
@@ -412,7 +444,11 @@ The database stays shared. A separate database per madrasa (CLAUDE.md section 5)
 | O | Must every admitted student have an email address? | **No, it is optional.** With an email the student gets a login; it can be added later by editing the student. Decided 23 December 2026 | Done |
 | P | Who may give a concession, cancel a bill or reverse a payment? | **The owner and admins, and a branch admin in their own branch.** The accountant makes bills and takes payments. Decided 23 December 2026 | Done |
 | Q | What happens to zakat until the mufti answers? | **It is received into its own fund with receipts; spending from it stays locked.** Decided 23 December 2026 | Done |
-| R | Are salaries cut for absence automatically? | No. The office types additions and deductions | Phase 4, step 6 |
+| R | Are salaries cut for absence automatically? | **No.** The office types additions and deductions. Built that way | Done |
+| S | Should wajib sadaqat stay locked for spending, like zakat? | Yes, until the mufti answers question 4. Built that way | Before spending from it |
+| T | May the accountant add salary additions and deductions? | No: owner or admin, as for concessions. Built that way | Any time |
+| U | Remove the older "Fee vouchers" and "Fee receipts" menu pages? | Yes: the challan and receipt screens replace them | Any time |
+| V | Should old "monthly fee" values on students become concessions, or be dropped? | Look at the values first | Before the first real challans |
 | N | Where is each madrasa's website? | **`/m/name` on one domain;** subdomains may come later. Decided 23 December 2026 | Done |
 
 ## 7. Shariah questions to confirm with a mufti
@@ -445,3 +481,4 @@ These are questions only. Nothing here is decided.
 | 23 December 2026 | Student email made optional on the admission form. The window with the login link now also appears on phones. Tests: 631, 629 passed, 2 skipped |
 | 23 December 2026 | Phase 4 planned: ten faults found in the fee module, eight steps proposed. Nothing built yet |
 | 23 December 2026 | Phase 4 approved: build every part, report once at the end. Decisions P, Q and I made |
+| 23 December 2026 | Phase 4 done: fee faults fixed, fee setup and concessions, monthly challans, fees still owed, expenses, salaries, donations, cash book. Tests: 698, 696 passed, 2 skipped |
