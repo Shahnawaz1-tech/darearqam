@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Students\GenerateAdmissionNumber;
 use App\Models\AdmissionApplication;
 use App\Models\AdmissionDepartment;
 use App\Models\AdmissionDocument;
@@ -267,4 +268,16 @@ test('a madrasa whose plan has ended reads applications but changes nothing', fu
     $this->actingAs($this->owner)->get(route('admin.admission-applications.show', $application))->assertOk();
     $this->post(route('admin.admission-applications.accept', $application))->assertSessionHasErrors('madrasa');
     expect(Student::query()->withoutGlobalScopes()->count())->toBe(0);
+});
+
+test('admission numbers never carry another madrasa initials', function () {
+    config(['madrasa.public_tenant_id' => $this->north->id]);
+    $number = fn (Tenant $tenant) => PublicTenant::run($tenant, fn () => app(GenerateAdmissionNumber::class)->handle($tenant, '2026-27'));
+
+    expect($number($this->north))->toBe("DEA-{$this->north->id}-2026-0001")
+        ->and($number($this->south))->toBe("ADM-{$this->south->id}-2026-0001");
+
+    // A madrasa that already uses DEA numbers goes on with them.
+    owned($this->south, Student::class, ['name' => 'Old Student', 'admission_number' => "DEA-{$this->south->id}-2025-0001"]);
+    expect($number($this->south))->toBe("DEA-{$this->south->id}-2026-0002");
 });
