@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Student;
 use App\Http\Controllers\Controller;
 use App\Models\ClassDiary;
 use App\Models\LeaveRequest;
+use App\Models\PaymentAccount;
 use App\Models\Student;
 use App\Models\StudentExamSummary;
 use App\Models\StudentFeeInvoice;
@@ -436,6 +437,7 @@ class DashboardController extends Controller
             'fees' => ['month' => $month, 'amount' => $feeAmount, 'paid' => $feePaid, 'balance' => max(0, $feeAmount - $feePaid), 'dueDate' => $dueDate, 'overdue' => (clone $bills)->overdue()->exists(), 'history' => StudentFeeInvoice::forFamily($studentId, 24)],
             'latestResult' => $latestResult,
             'resultsHistory' => $resultHistory,
+            'howToPay' => PaymentAccount::forOwing($studentId),
             'wifaqResults' => WifaqEntry::publishedFor($studentId),
             'upcomingExams' => $upcomingExams,
             'hifz' => $hifz,

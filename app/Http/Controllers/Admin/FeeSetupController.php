@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\FeeStructure;
 use App\Models\MadrasaClass;
+use App\Models\PaymentAccount;
 use App\Models\Student;
 use App\Models\StudentFeeConcession;
 use App\Models\Tenant;
@@ -107,6 +108,20 @@ class FeeSetupController extends Controller
             'settings' => [
                 'dueDay' => $tenant->financeSetting('due_day'),
                 'note' => $tenant->financeSetting('challan_note'),
+            ],
+            'payment' => [
+                'canEdit' => $user->isMadrasaAdmin(),
+                'accounts' => PaymentAccount::query()->with('branch:id,name')
+                    ->when($limit !== null, fn (Builder $query) => $query->whereIn('branch_key', [0, $limit]))
+                    ->orderBy('branch_key')->get()
+                    ->map(fn (PaymentAccount $account): array => [
+                        'id' => $account->id,
+                        'branchId' => $account->branch_id,
+                        'branchName' => $account->branch?->name,
+                        ...$account->forPayer(),
+                        'changedBy' => $account->updated_by_name,
+                        'changedOn' => $account->updated_at?->toDateString(),
+                    ]),
             ],
             'students' => Inertia::optional(fn (): Collection => $this->students->scope(Student::active(), $user)
                 ->where('class_id', $request->integer('for_class'))->orderBy('name')->get(['id', 'name', 'roll_number', 'admission_number'])

@@ -18,6 +18,12 @@ return [
     'string' => 'يجب أن يكون :attribute نصًا.',
     'timezone' => 'يجب أن تكون قيمة :attribute منطقة زمنية صالحة.',
     'attributes' => [
+        'bank_name' => 'اسم البنك',
+        'account_title' => 'اسم صاحب الحساب',
+        'account_number' => 'رقم الحساب',
+        'iban' => 'الآيبان',
+        'raast_id' => 'معرّف راست',
+        'qr' => 'صورة الرمز',
         'branch_id' => 'الفرع',
         'current_address' => 'العنوان',
         'current_para' => 'الجزء',

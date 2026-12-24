@@ -1,8 +1,8 @@
 # Progress: madrasa SaaS plan
 
-Start here in a new session. Last updated: 24 December 2026, branch `shan_darearqam`, after step 6a, Wifaq (committed; check `git status` for what is pushed).
+Start here in a new session. Last updated: 24 December 2026, branch `shan_darearqam`, after step 6c, bank details on challans (check `git status` for what is committed and pushed).
 
-**Status: Phases 0 to 5 are done. Of Phase 6 ([PHASE_6_PROPOSAL.md](PHASE_6_PROPOSAL.md)), step 6a (Wifaq lists and results) is built. Its migration has been run on `darearqam_db`. The other steps wait for the owner.**
+**Status: Phases 0 to 5 are done. Of Phase 6 ([PHASE_6_PROPOSAL.md](PHASE_6_PROPOSAL.md)), steps 6a (Wifaq lists and results) and 6c (bank details and Raast QR on challans) are built. The 6a migration has been run on `darearqam_db`; the 6c migration has not. The other steps wait for the owner.**
 
 **Before using this code on any existing database, back it up and run `php artisan migrate`.** The code reads columns that these migrations add, so pages fail until they have run:
 
@@ -23,6 +23,7 @@ Start here in a new session. Last updated: 24 December 2026, branch `shan_darear
 | `2027_12_28_000001_add_hostels` | 5 | Applied 24 December 2026, after a backup |
 | `2027_12_28_000002_add_library` | 5 | Applied, same day |
 | `2027_12_29_000001_add_wifaq_records` | 6a | Applied 24 December 2026, after a backup |
+| `2027_12_30_000001_add_payment_accounts` | 6c | **Not applied.** Until it is, fee setup, challan printing and the parent and student fee pages fail |
 
 The two Phase 2 migrations were run up, down and up again on a throwaway SQLite database with no rows lost. On the local MySQL 8.0 database only "up" was run: no row counts changed and no broken references. Undoing them has not been tried on MySQL. The backup is in `storage/app/private/backups` (not in git); restoring it has not been tried.
 
@@ -463,7 +464,25 @@ Checked on 24 December 2026:
 
 Not checked: upload, download, remove and hide through the screens (tests only); the student's own pages in a browser; a branch admin in the browser; Arabic screens; a real phone; real Wifaq numbers or results.
 
-**The rest of Phase 6** waits. Suggested order: phone install, push and send-on-WhatsApp buttons; Raast QR on challans; then automatic WhatsApp and recorded payments once there is a public server and the outside accounts. Decisions AA to FF are in its section 8.
+**6c, bank details and Raast QR: built 24 December 2026.** Under Maliyat, "Fee setup", the panel "Where parents pay":
+
+- One account for the whole madrasa, and one for any branch that has its own. A branch's challans print its account, the others print the madrasa's. The two are never mixed.
+- Only the owner or an admin adds, changes or removes one, and gives their password again (10 tries a minute). Each change is kept in the finance history with the old and new details. Branch admins and accountants can only look.
+- Bank, account title, account number, IBAN (its check digits are verified), Raast ID and the QR image from the bank. The image is saved again as a new PNG, and old images are kept.
+- Printed on the parent copy of a challan while something is owed, not on paid or cancelled ones. Parents and students see the same on their fee screens, with copy buttons and the QR to save.
+- The app does not make or check the QR code and takes no money. The office records a payment as before.
+
+Checked on 24 December 2026:
+
+- Tests: 770 on SQLite, 762 passed, 8 skipped, none failed. After a later change to the challan layout, the 73 finance tests passed again. The 7 new tests also passed on MySQL 8.0 (`darearqam_test`), where the migration was undone and run again. The database was emptied afterwards.
+- Type check, the build, and lint and code style of the changed files pass. PHPStan finds nothing in the new classes or the challan printer.
+- In a browser on a throwaway database: adding an account with a QR image, including a refused mistyped IBAN; a challan in Urdu with a note and an unpaid earlier month, whose two copies came to 886px against about 1,047px of A4 page; the parent's and student's fee pages at 375px.
+
+Not checked: a real bank QR scanned from a printed challan; a real print or PDF; changing or removing an account, and a branch's own account, through the screens (tests only); a branch admin or accountant in the browser; Arabic screens; a real phone.
+
+The copy buttons show only on an `https` address (or `localhost`), because browsers allow copying nowhere else.
+
+**The rest of Phase 6** waits. Suggested order: phone install, push and send-on-WhatsApp buttons; then automatic WhatsApp and recorded payments once there is a public server and the outside accounts. Decisions AA to FF are in its section 8.
 
 Do not turn on the existing attendance alerts for more than one madrasa: one WhatsApp number serves all, the message names no madrasa, and "sent" only means Meta accepted it.
 
@@ -518,6 +537,9 @@ The database stays shared. A separate database per madrasa (CLAUDE.md section 5)
 | X | Which daily hostel work? | **Night roll call only.** No going-out passes or visitors register for now. Decided 23 December 2026 | Done |
 | Y | How are hostel charges billed? | **On the monthly challan, residents only.** Decided 23 December 2026 | Done |
 | Z | Fines for late books? | **None; an overdue list.** Decided 23 December 2026 | Done |
+| GG | Who may change the bank account and QR on challans? | **The owner and admins,** with their password again. Decided 24 December 2026 | Done |
+| HH | One account, or one per branch? | **A branch may have its own;** the others use the madrasa's. Decided 24 December 2026 | Done |
+| II | Do parents and students see the details on screen too? | **Yes,** while something is owed. Decided 24 December 2026 | Done |
 | N | Where is each madrasa's website? | **`/m/name` on one domain;** subdomains may come later. Decided 23 December 2026 | Done |
 
 ## 7. Shariah questions to confirm with a mufti
@@ -558,3 +580,4 @@ These are questions only. Nothing here is decided.
 | 24 December 2026 | Phase 6 proposal written: WhatsApp, fee payments, Wifaq, phone app. Nothing built |
 | 24 December 2026 | Step 6a approved and built: Wifaq lists, numbers, results, publishing, printed sheets. Tests: 721, 719 passed, 2 skipped |
 | 24 December 2026 | 6a migration run on `darearqam_db` after a backup; pages loaded for every account with no server errors |
+| 24 December 2026 | Step 6c approved and built: bank details and Raast QR on challans and family fee pages. Tests: 770, 762 passed, 8 skipped. Its migration is not run yet |

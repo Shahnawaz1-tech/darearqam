@@ -517,5 +517,17 @@
     "The file has nothing to save.": "لا يوجد في الملف ما يُحفظ.",
     "Row :row: no student on this list matches it.": "الصف :row: لا طالب مطابق في القائمة.",
     "Row :row: the same student appears twice.": "الصف :row: الطالب مكرر.",
-    "Row :row:": "الصف :row:"
+    "Row :row:": "الصف :row:",
+    "This IBAN is not right. Check it against your bank statement.": "رقم الآيبان غير صحيح. طابقه مع كشف البنك.",
+    "Enter an account number, an IBAN or a Raast ID, or upload the QR image.": "أدخل رقم الحساب أو الآيبان أو معرّف راست، أو ارفع صورة الرمز.",
+    "This image could not be read. Try a PNG or JPG.": "تعذرت قراءة الصورة. جرّب PNG أو JPG.",
+    "Payment details saved. Check a printed challan before giving it to parents.": "حُفظت بيانات الدفع. راجع قسيمة مطبوعة قبل تسليمها لأولياء الأمور.",
+    "Payment details removed.": "أُزيلت بيانات الدفع.",
+    "Payment QR code": "رمز QR للدفع",
+    "How to pay": "طريقة الدفع",
+    "Account title": "اسم صاحب الحساب",
+    "Account number": "رقم الحساب",
+    "IBAN": "الآيبان (IBAN)",
+    "Raast ID": "معرّف راست",
+    "Write challan number :number in the payment remarks, and show the bank receipt to the office.": "اكتب رقم القسيمة :number في ملاحظات الدفع، وأرِ المكتب إيصال البنك."
 }

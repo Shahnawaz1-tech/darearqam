@@ -11,10 +11,10 @@
         @if ($left > 0)<p class="void">{{ __('Not all challans are here: :count more. Choose a class to print the rest.', ['count' => $left]) }}</p>@endif
         <button type="button" onclick="window.print()">{{ __('Print or save as PDF') }}</button>
     </div>
-    @foreach ($sheets as ['bill' => $bill, 'arrears' => $arrears])
+    @foreach ($sheets as ['bill' => $bill, 'arrears' => $arrears, 'account' => $account])
         @php($student = $bill->student)
         @php($owedBefore = $arrears->sum(fn ($other) => $other->balance))
-        <section class="sheet">
+        <section class="sheet challan">
             @foreach ([__('Office copy'), __('Parent copy')] as $copy)
                 @unless ($loop->first)<div class="cut"></div>@endunless
                 <div class="slip">
@@ -43,6 +43,9 @@
                         </tbody>
                     </table>
                     @if ($note)<p class="note"><bdi>{{ $note }}</bdi></p>@endif
+                    @if ($loop->last && $account)
+                        @include('documents.partials.how-to-pay', ['account' => $account, 'number' => $bill->invoice_number])
+                    @endif
                     <div class="signatures"><div>{{ __('Received by') }}</div><div>{{ __('Date') }}</div></div>
                 </div>
             @endforeach

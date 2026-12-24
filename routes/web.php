@@ -28,6 +28,7 @@ use App\Http\Controllers\Admin\HifzController;
 use App\Http\Controllers\Admin\HomepageController;
 use App\Http\Controllers\Admin\NoticeController;
 use App\Http\Controllers\Admin\NotificationController;
+use App\Http\Controllers\Admin\PaymentAccountController;
 use App\Http\Controllers\Admin\ReportsController;
 use App\Http\Controllers\Admin\SalaryController;
 use App\Http\Controllers\Admin\StaffAttendanceController;
@@ -495,6 +496,9 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::post('admin/fees/concessions', [FeeSetupController::class, 'storeConcession'])->name('admin.fees.concessions.store');
         Route::post('admin/fees/concessions/{concession}/end', [FeeSetupController::class, 'endConcession'])->name('admin.fees.concessions.end');
         Route::put('admin/fees/settings', [FeeSetupController::class, 'settings'])->name('admin.fees.settings.update');
+        // Throttled because each asks for the password.
+        Route::post('admin/fees/payment-accounts', [PaymentAccountController::class, 'store'])->middleware('throttle:10,1,payment-account')->name('admin.fees.payment-accounts.store');
+        Route::delete('admin/fees/payment-accounts/{account}', [PaymentAccountController::class, 'destroy'])->middleware('throttle:10,1,payment-account')->name('admin.fees.payment-accounts.destroy');
         Route::post('admin/fees/challans', [ChallanController::class, 'store'])->name('admin.fees.challans.store');
         Route::get('admin/cash-book', [CashBookController::class, 'index'])->name('admin.cash-book.index');
         Route::get('admin/cash-book/export', [CashBookController::class, 'export'])->name('admin.cash-book.export');

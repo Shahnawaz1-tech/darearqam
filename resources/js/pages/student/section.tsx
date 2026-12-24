@@ -14,6 +14,7 @@ import {
     Wallet,
 } from 'lucide-react';
 import { WifaqResultList } from '@/components/exams/wifaq-results';
+import { HowToPay } from '@/components/finance/how-to-pay';
 import { useI18n } from '@/lib/i18n';
 import {
     AttendanceGauge,
@@ -108,6 +109,7 @@ export default function StudentSectionPage(
                 'latestResult',
                 'resultsHistory',
                 'wifaqResults',
+                'howToPay',
                 'upcomingExams',
                 'diary',
                 'leave',
@@ -177,7 +179,14 @@ export default function StudentSectionPage(
                     </div>
                 );
             case 'fees':
-                return <FeeWidget fees={props.fees} t={t} full />;
+                return (
+                    <div className="flex flex-col gap-4">
+                        <FeeWidget fees={props.fees} t={t} full />
+                        {props.howToPay && (
+                            <HowToPay account={props.howToPay} />
+                        )}
+                    </div>
+                );
             case 'diary':
                 return <DiaryList entries={props.diary} />;
             case 'leave':

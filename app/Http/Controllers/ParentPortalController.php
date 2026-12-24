@@ -10,6 +10,7 @@ use App\Models\HifzLog;
 use App\Models\LeaveRequest;
 use App\Models\Notice;
 use App\Models\ParentMessage;
+use App\Models\PaymentAccount;
 use App\Models\Result;
 use App\Models\Student;
 use App\Models\StudentExamSummary;
@@ -75,6 +76,7 @@ class ParentPortalController extends Controller
                 ->limit(30)
                 ->get(['date', 'session', 'status']),
             'results' => $this->publishedResults($student, $examResults),
+            'howToPay' => PaymentAccount::forOwing((int) $student->id),
             'wifaqResults' => WifaqEntry::publishedFor($student->id),
             'resultCards' => StudentExamSummary::query()
                 ->where('student_id', $student->id)

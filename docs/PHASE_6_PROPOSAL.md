@@ -1,6 +1,6 @@
 # Phase 6 proposal: WhatsApp, fee payments, Wifaq and a phone app
 
-Written 24 December 2026. **Step 6a (Wifaq) was approved and built the same day**; see [PROGRESS.md](PROGRESS.md). Nothing else here is built. It waits for your answers in section 8. Sections 2 and 5 describe the app before 6a.
+Written 24 December 2026. **Steps 6a (Wifaq) and 6c (bank details and Raast QR on challans) were approved and built the same day**; see [PROGRESS.md](PROGRESS.md). Nothing else here is built. It waits for your answers in section 8. Sections 2 and 5 describe the app before 6a.
 
 Prices and rules change often. Each one says where it came from. "Third party" means a company's own page, not the official source, so confirm it before relying on it.
 

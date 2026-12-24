@@ -5,6 +5,7 @@ import {
     WifaqResultList,
     type WifaqResult,
 } from '@/components/exams/wifaq-results';
+import { HowToPay, type PayAccount } from '@/components/finance/how-to-pay';
 import { AdminPageContent } from '@/components/admin/admin-page-content';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
 import { Badge } from '@/components/classwork/conversation';
@@ -68,6 +69,7 @@ type Props = {
         published_at: string | null;
     }[];
     wifaqResults: WifaqResult[];
+    howToPay: PayAccount | null;
     resultCards: {
         examId: number;
         title: string | null;
@@ -194,6 +196,8 @@ export default function ParentChild(props: Props) {
                         detail={t('parent.feesLeftHint')}
                     />
                 </div>
+
+                {props.howToPay && <HowToPay account={props.howToPay} />}
 
                 <Section title={t('leave.title')}>
                     <LeavePanel

@@ -537,5 +537,17 @@
     "The file has nothing to save.": "فائل میں محفوظ کرنے کو کچھ نہیں۔",
     "Row :row: no student on this list matches it.": "قطار :row: اس فہرست میں ایسا کوئی طالب علم نہیں۔",
     "Row :row: the same student appears twice.": "قطار :row: ایک ہی طالب علم دو بار ہے۔",
-    "Row :row:": "قطار :row:"
+    "Row :row:": "قطار :row:",
+    "This IBAN is not right. Check it against your bank statement.": "یہ IBAN درست نہیں۔ بینک اسٹیٹمنٹ سے ملا کر دیکھیں۔",
+    "Enter an account number, an IBAN or a Raast ID, or upload the QR image.": "اکاؤنٹ نمبر، IBAN یا راست آئی ڈی لکھیں، یا کیو آر تصویر اپ لوڈ کریں۔",
+    "This image could not be read. Try a PNG or JPG.": "یہ تصویر پڑھی نہیں جا سکی۔ PNG یا JPG آزمائیں۔",
+    "Payment details saved. Check a printed challan before giving it to parents.": "ادائیگی کی تفصیل محفوظ ہو گئی۔ والدین کو دینے سے پہلے ایک چھپا ہوا چالان دیکھ لیں۔",
+    "Payment details removed.": "ادائیگی کی تفصیل ہٹا دی گئی۔",
+    "Payment QR code": "ادائیگی کا کیو آر کوڈ",
+    "How to pay": "ادائیگی کا طریقہ",
+    "Account title": "اکاؤنٹ کا نام",
+    "Account number": "اکاؤنٹ نمبر",
+    "IBAN": "آئی بین (IBAN)",
+    "Raast ID": "راست آئی ڈی",
+    "Write challan number :number in the payment remarks, and show the bank receipt to the office.": "ادائیگی کے ریمارکس میں چالان نمبر :number لکھیں، اور بینک کی رسید دفتر میں دکھائیں۔"
 }
