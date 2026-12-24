@@ -21,6 +21,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { destroy, index, store, update } from '@/routes/admin/subjects';
 import { AcademicTabs } from '@/components/admin/academic-tabs';
+import { useI18n } from '@/lib/i18n';
 
 type Subject = {
     id: number;
@@ -113,6 +114,7 @@ export default function SubjectsPage({
     staffUsers,
     filters,
 }: Props) {
+    const { t } = useI18n();
     const [search, setSearch] = useState(filters.search);
     const [classId, setClassId] = useState(filters.class_id);
     const [status, setStatus] = useState(filters.status || 'all');
@@ -182,7 +184,7 @@ export default function SubjectsPage({
             preserveScroll: true,
             onSuccess: () => {
                 toast.success(
-                    editing ? 'Subject updated.' : 'Subject created.',
+                    editing ? t('subjects.subjectUpdated') : t('subjects.subjectCreated'),
                 );
                 setDialogOpen(false);
             },
@@ -200,35 +202,34 @@ export default function SubjectsPage({
 
     function remove(subject: Subject) {
         if (
-            !window.confirm(`Delete “${subject.name}”? This cannot be undone.`)
+            !window.confirm(t('subjects.deleteThisCannotBeUndone', { name: subject.name }))
         ) {
             return;
         }
 
         router.delete(destroy.url({ subject: subject.id }), {
             preserveScroll: true,
-            onSuccess: () => toast.success('Subject deleted.'),
-            onError: () => toast.error('Could not delete this subject.'),
+            onSuccess: () => toast.success(t('subjects.subjectDeleted')),
+            onError: () => toast.error(t('subjects.couldNotDeleteThisSubject')),
         });
     }
 
     return (
         <>
-            <Head title="Subjects" />
+            <Head title={t('nav.subjects')} />
             <main className="w-full min-w-0 bg-[var(--page)] p-3 sm:p-5 xl:p-6">
                 <div className="mx-auto flex w-full max-w-7xl flex-col gap-5">
                     <AcademicTabs />
                     <header className="flex flex-col justify-between gap-4 rounded-2xl bg-card p-5 shadow-xs sm:flex-row sm:items-center sm:p-6">
                         <div>
                             <p className="text-sm font-medium text-muted-foreground">
-                                Academic management
+                                {t('common.academicManagement')}
                             </p>
                             <h1 className="mt-1 text-2xl font-bold text-foreground">
-                                Subjects
+                                {t('nav.subjects')}
                             </h1>
                             <p className="mt-1 text-sm text-muted-foreground">
-                                Manage subjects, Darja assignments, teachers,
-                                and active status.
+                                {t('subjects.manageSubjectsDarjaAssignmentsTeachers')}
                             </p>
                         </div>
                         <Button
@@ -236,7 +237,7 @@ export default function SubjectsPage({
                             disabled={classes.length === 0}
                         >
                             <Plus className="size-4" aria-hidden="true" />
-                            Add subject
+                            {t('subjects.addSubject')}
                         </Button>
                     </header>
 
@@ -246,7 +247,7 @@ export default function SubjectsPage({
                             className="grid gap-3 md:grid-cols-[minmax(12rem,1fr)_minmax(10rem,0.7fr)_minmax(9rem,0.6fr)_auto]"
                         >
                             <label className="relative">
-                                <span className="sr-only">Search subjects</span>
+                                <span className="sr-only">{t('subjects.searchSubjects')}</span>
                                 <Search
                                     className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
                                     aria-hidden="true"
@@ -256,7 +257,7 @@ export default function SubjectsPage({
                                     onChange={(event) =>
                                         setSearch(event.target.value)
                                     }
-                                    placeholder="Search name or code"
+                                    placeholder={t('subjects.searchNameOrCode')}
                                     className="ps-9"
                                 />
                             </label>
@@ -266,9 +267,9 @@ export default function SubjectsPage({
                                 onChange={(event) =>
                                     setClassId(event.target.value)
                                 }
-                                aria-label="Filter by Darja/Class"
+                                aria-label={t('subjects.filterByDarjaClass')}
                             >
-                                <option value="">All Darja/Classes</option>
+                                <option value="">{t('subjects.allDarjaClasses')}</option>
                                 {classes.map((item) => (
                                     <option key={item.id} value={item.id}>
                                         {item.session
@@ -283,14 +284,14 @@ export default function SubjectsPage({
                                 onChange={(event) =>
                                     setStatus(event.target.value)
                                 }
-                                aria-label="Filter by status"
+                                aria-label={t('common.filterByStatus')}
                             >
-                                <option value="all">All statuses</option>
-                                <option value="active">Active</option>
-                                <option value="inactive">Inactive</option>
+                                <option value="all">{t('dash.allStatuses')}</option>
+                                <option value="active">{t('mobile.active')}</option>
+                                <option value="inactive">{t('mobile.inactive')}</option>
                             </select>
                             <Button type="submit" variant="outline">
-                                Apply filters
+                                {t('applications.apply')}
                             </Button>
                         </form>
 
@@ -299,22 +300,22 @@ export default function SubjectsPage({
                                 <thead>
                                     <tr className="border-b border-border text-xs text-muted-foreground">
                                         <th className="px-3 py-3 font-medium">
-                                            Subject
+                                            {t('madrasa.subjectName')}
                                         </th>
                                         <th className="px-3 py-3 font-medium">
-                                            Darja/Class
+                                            {t('subjects.darjaClass')}
                                         </th>
                                         <th className="px-3 py-3 font-medium">
-                                            Teacher
+                                            {t('role.staff')}
                                         </th>
                                         <th className="px-3 py-3 font-medium">
-                                            Status
+                                            {t('dash.status')}
                                         </th>
                                         <th className="px-3 py-3 font-medium">
-                                            Marks
+                                            {t('madrasa.marks')}
                                         </th>
                                         <th className="px-3 py-3 text-right font-medium">
-                                            Actions
+                                            {t('dash.actions')}
                                         </th>
                                     </tr>
                                 </thead>
@@ -335,10 +336,10 @@ export default function SubjectsPage({
                                                     ]
                                                         .filter(Boolean)
                                                         .join(' · ') ||
-                                                        'No code or category'}
+                                                        t('subjects.noCodeOrCategory')}
                                                 </p>
                                             </td>
-                                            <td data-label="Class" className="px-3 py-3">
+                                            <td data-label={t('dash.class')} className="px-3 py-3">
                                                 <p className="font-medium">
                                                     {subject.class_name}
                                                 </p>
@@ -351,10 +352,10 @@ export default function SubjectsPage({
                                                     {subject.class_type}
                                                 </p>
                                             </td>
-                                            <td data-label="Teacher" className="px-3 py-3">
+                                            <td data-label={t('role.staff')} className="px-3 py-3">
                                                 {subject.teacher_name}
                                             </td>
-                                            <td data-label="Status" className="px-3 py-3">
+                                            <td data-label={t('dash.status')} className="px-3 py-3">
                                                 <span
                                                     className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${subject.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-muted text-muted-foreground'}`}
                                                 >
@@ -363,17 +364,15 @@ export default function SubjectsPage({
                                                         aria-hidden="true"
                                                     />
                                                     {subject.is_active
-                                                        ? 'Active'
-                                                        : 'Inactive'}
+                                                        ? t('mobile.active')
+                                                        : t('mobile.inactive')}
                                                 </span>
                                             </td>
-                                            <td data-label="Marks" className="px-3 py-3 text-xs text-muted-foreground">
-                                                {subject.total_marks} /{' '}
-                                                {subject.passing_marks} pass
+                                            <td data-label={t('madrasa.marks')} className="px-3 py-3 text-xs text-muted-foreground">
+                                                {t('subjects.pass', { total_marks: subject.total_marks, passing_marks: subject.passing_marks })}
                                                 {subject.weekly_periods && (
                                                     <span className="mt-1 block">
-                                                        {subject.weekly_periods}{' '}
-                                                        periods / week
+                                                        {t('subjects.periodsWeek', { weekly_periods: subject.weekly_periods })}
                                                     </span>
                                                 )}
                                             </td>
@@ -385,7 +384,7 @@ export default function SubjectsPage({
                                                         onClick={() =>
                                                             openEdit(subject)
                                                         }
-                                                        aria-label={`Edit ${subject.name}`}
+                                                        aria-label={t('common.edit', { name: subject.name })}
                                                     >
                                                         <Pencil
                                                             className="size-4"
@@ -398,7 +397,7 @@ export default function SubjectsPage({
                                                         onClick={() =>
                                                             remove(subject)
                                                         }
-                                                        aria-label={`Delete ${subject.name}`}
+                                                        aria-label={t('common.delete', { name: subject.name })}
                                                     >
                                                         <Trash2
                                                             className="size-4 text-destructive"
@@ -420,11 +419,10 @@ export default function SubjectsPage({
                                                     aria-hidden="true"
                                                 />
                                                 <p className="mt-3 font-semibold text-foreground">
-                                                    No subjects found
+                                                    {t('subjects.noSubjectsFound')}
                                                 </p>
                                                 <p className="mt-1 text-sm text-muted-foreground">
-                                                    Create a subject or adjust
-                                                    the filters.
+                                                    {t('subjects.createASubjectOrAdjust')}
                                                 </p>
                                             </td>
                                         </tr>
@@ -435,11 +433,10 @@ export default function SubjectsPage({
 
                         <div className="mt-4 flex flex-col justify-between gap-3 border-t border-border pt-4 sm:flex-row sm:items-center">
                             <p className="text-xs text-muted-foreground">
-                                {subjects.from ?? 0}–{subjects.to ?? 0} of{' '}
-                                {subjects.total} subjects
+                                {t('subjects.ofSubjects', { value: subjects.from ?? 0, value2: subjects.to ?? 0, total: subjects.total })}
                             </p>
                             <nav
-                                aria-label="Subject pages"
+                                aria-label={t('subjects.subjectPages')}
                                 className="flex flex-wrap gap-1"
                             >
                                 {subjects.links.map((link, position) => {
@@ -475,11 +472,10 @@ export default function SubjectsPage({
                 <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-2xl">
                     <DialogHeader>
                         <DialogTitle>
-                            {editing ? 'Edit subject' : 'Create subject'}
+                            {editing ? t('subjects.editSubject') : t('subjects.createSubject')}
                         </DialogTitle>
                         <DialogDescription>
-                            Set the subject details and assign it to one
-                            Darja/Class.
+                            {t('subjects.setTheSubjectDetailsAnd')}
                         </DialogDescription>
                     </DialogHeader>
                     <form
@@ -487,7 +483,7 @@ export default function SubjectsPage({
                         className="grid gap-4 sm:grid-cols-2"
                     >
                         <label className="grid gap-1.5 text-sm font-medium">
-                            Subject name
+                            {t('subjects.subjectName')}
                             <Input
                                 value={form.name}
                                 onChange={(event) =>
@@ -499,7 +495,7 @@ export default function SubjectsPage({
                             <InputError message={errors.name} />
                         </label>
                         <label className="grid gap-1.5 text-sm font-medium">
-                            Subject code
+                            {t('subjects.subjectCode')}
                             <Input
                                 value={form.code}
                                 onChange={(event) =>
@@ -510,19 +506,19 @@ export default function SubjectsPage({
                             <InputError message={errors.code} />
                         </label>
                         <label className="grid gap-1.5 text-sm font-medium">
-                            Category
+                            {t('subjects.category')}
                             <Input
                                 value={form.category}
                                 onChange={(event) =>
                                     setField('category', event.target.value)
                                 }
                                 maxLength={80}
-                                placeholder="Core, elective, Quranic studies..."
+                                placeholder={t('subjects.coreElectiveQuranicStudies')}
                             />
                             <InputError message={errors.category} />
                         </label>
                         <label className="grid gap-1.5 text-sm font-medium">
-                            Weekly periods
+                            {t('subjects.weeklyPeriods')}
                             <Input
                                 type="number"
                                 min={1}
@@ -534,12 +530,12 @@ export default function SubjectsPage({
                                         event.target.value,
                                     )
                                 }
-                                placeholder="Optional"
+                                placeholder={t('subjects.optional')}
                             />
                             <InputError message={errors.weekly_periods} />
                         </label>
                         <label className="grid gap-1.5 text-sm font-medium">
-                            Darja/Class
+                            {t('subjects.darjaClass')}
                             <select
                                 className={fieldClass}
                                 value={form.class_id}
@@ -548,20 +544,20 @@ export default function SubjectsPage({
                                 }
                                 required
                             >
-                                <option value="">Select a Darja/Class</option>
+                                <option value="">{t('subjects.selectADarjaClass')}</option>
                                 {classes.map((item) => (
                                     <option key={item.id} value={item.id}>
                                         {item.session
                                             ? `${item.name} — ${item.session}`
                                             : item.name}
-                                        {item.is_active ? '' : ' (Inactive)'}
+                                        {item.is_active ? '' : t('common.inactive')}
                                     </option>
                                 ))}
                             </select>
                             <InputError message={errors.class_id} />
                         </label>
                         <label className="grid gap-1.5 text-sm font-medium">
-                            Assigned teacher
+                            {t('admission.form.teacher')}
                             <select
                                 className={fieldClass}
                                 value={form.teacher_id}
@@ -569,7 +565,7 @@ export default function SubjectsPage({
                                     setField('teacher_id', event.target.value)
                                 }
                             >
-                                <option value="">No teacher assigned</option>
+                                <option value="">{t('admission.form.noTeacher')}</option>
                                 {staffUsers.map((teacher) => (
                                     <option key={teacher.id} value={teacher.id}>
                                         {teacher.name}
@@ -579,7 +575,7 @@ export default function SubjectsPage({
                             <InputError message={errors.teacher_id} />
                         </label>
                         <label className="grid gap-1.5 text-sm font-medium">
-                            Syllabus unit type
+                            {t('subjects.syllabusUnitType')}
                             <select
                                 className={fieldClass}
                                 value={form.unit_type}
@@ -587,19 +583,19 @@ export default function SubjectsPage({
                                     setField('unit_type', event.target.value)
                                 }
                             >
-                                <option value="para">Para / Juz</option>
-                                <option value="page">Page</option>
-                                <option value="chapter">Chapter / Bab</option>
-                                <option value="lesson">Lesson / Sabaq</option>
-                                <option value="hadith">Hadith number</option>
-                                <option value="custom">Custom text</option>
+                                <option value="para">{t('subjects.paraJuz')}</option>
+                                <option value="page">{t('subjects.page')}</option>
+                                <option value="chapter">{t('subjects.chapterBab')}</option>
+                                <option value="lesson">{t('subjects.lessonSabaq')}</option>
+                                <option value="hadith">{t('subjects.hadithNumber')}</option>
+                                <option value="custom">{t('subjects.customText')}</option>
                             </select>
                             <InputError message={errors.unit_type} />
                         </label>
                         <label className="grid gap-1.5 text-sm font-medium">
-                            Total units{' '}
+                            {t('subjects.totalUnits')}
                             <span className="font-normal text-muted-foreground">
-                                (optional)
+                                {t('subjects.optional2')}
                             </span>
                             <Input
                                 type="number"
@@ -608,12 +604,12 @@ export default function SubjectsPage({
                                 onChange={(event) =>
                                     setField('total_units', event.target.value)
                                 }
-                                placeholder="e.g. 30 paras or 604 pages"
+                                placeholder={t('subjects.eG30ParasOr')}
                             />
                             <InputError message={errors.total_units} />
                         </label>
                         <label className="grid gap-1.5 text-sm font-medium">
-                            Total marks
+                            {t('exams.totalMarks')}
                             <Input
                                 type="number"
                                 min={1}
@@ -627,7 +623,7 @@ export default function SubjectsPage({
                             <InputError message={errors.total_marks} />
                         </label>
                         <label className="grid gap-1.5 text-sm font-medium">
-                            Passing marks
+                            {t('subjects.passingMarks')}
                             <Input
                                 type="number"
                                 min={0}
@@ -644,7 +640,7 @@ export default function SubjectsPage({
                             <InputError message={errors.passing_marks} />
                         </label>
                         <label className="grid gap-1.5 text-sm font-medium sm:col-span-2">
-                            Description
+                            {t('platform.plans.about')}
                             <textarea
                                 className={`${fieldClass} h-24 resize-y py-2`}
                                 value={form.description}
@@ -664,7 +660,7 @@ export default function SubjectsPage({
                                 }
                                 className="size-4 accent-primary"
                             />
-                            Active subject (visible to students)
+                            {t('subjects.activeSubjectVisibleToStudents')}
                         </label>
                         <div className="flex justify-end gap-2 border-t border-border pt-4 sm:col-span-2">
                             <Button
@@ -673,17 +669,17 @@ export default function SubjectsPage({
                                 onClick={() => setDialogOpen(false)}
                                 disabled={processing}
                             >
-                                Cancel
+                                {t('admission.form.copy.cancel')}
                             </Button>
                             <Button
                                 type="submit"
                                 disabled={processing || classes.length === 0}
                             >
                                 {processing
-                                    ? 'Saving…'
+                                    ? t('admission.form.saving')
                                     : editing
-                                      ? 'Save changes'
-                                      : 'Create subject'}
+                                      ? t('platform.site.save')
+                                      : t('subjects.createSubject')}
                             </Button>
                         </div>
                     </form>
