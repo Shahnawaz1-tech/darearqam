@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AdmissionApplication;
 use App\Models\ContactInquiry;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,9 +14,9 @@ class ContactInquiryController extends Controller
 {
     public function index(): Response
     {
-        $inquiries = ContactInquiry::query()
-            ->latest()
-            ->paginate(25)
+        $page = ContactInquiry::query()->latest()->paginate(25);
+        $applications = AdmissionApplication::query()->whereIn('contact_inquiry_id', $page->pluck('id'))->pluck('id', 'contact_inquiry_id');
+        $inquiries = $page
             ->through(fn (ContactInquiry $inquiry): array => [
                 'id' => $inquiry->id,
                 'name' => $inquiry->name,
@@ -24,6 +25,8 @@ class ContactInquiryController extends Controller
                 'topic' => $inquiry->topic,
                 'message' => $inquiry->message,
                 'status' => $inquiry->status,
+                // Whether an application was made from it.
+                'application_id' => $applications[$inquiry->id] ?? null,
                 'created_at' => $inquiry->created_at?->toIso8601String(),
             ]);
 

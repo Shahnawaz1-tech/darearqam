@@ -41,6 +41,9 @@ return [
         'api_version' => env('WHATSAPP_API_VERSION', 'v26.0'),
         'template' => env('WHATSAPP_ATTENDANCE_TEMPLATE', 'attendance_alert'),
         'language' => env('WHATSAPP_TEMPLATE_LANGUAGE', 'en'),
+        // An approved template with two texts: the madrasa's name, then the message.
+        'admission_template' => env('WHATSAPP_ADMISSION_TEMPLATE'),
+        'admission_language' => env('WHATSAPP_ADMISSION_LANGUAGE', 'en'),
     ],
 
     'twilio' => [

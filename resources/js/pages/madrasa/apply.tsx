@@ -1,53 +1,49 @@
-import { useForm } from '@inertiajs/react';
-import type { FormEvent, ReactNode } from 'react';
+import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import {
+    FatherIsGuardian,
+    FieldGrid,
+    PaperInputs,
+    inputName,
+    isAsked,
+    showFirstError,
+    useFieldWords,
+    useFileCheck,
+    useFormCheck,
+    type FormSection,
+    type Paper,
+} from '@/components/admissions/form';
+import { WEBSITE } from '@/components/admissions/skins';
+import { useAdmissionForm } from '@/components/admissions/use-admission-form';
 import Chrome from '@/components/madrasa/chrome';
 import PageHeader from '@/components/madrasa/page-header';
 import type { Site } from '@/components/madrasa/types';
 import {
     BTN_OUTLINE,
     BTN_PRIMARY,
-    FIELD,
     SmartLink,
+    useDateFormat,
 } from '@/components/madrasa/ui';
 import { useI18n } from '@/lib/i18n';
 
-type Option = { id: number; name: string };
-type DocumentType = Option & {
-    needed: boolean;
-    kinds: string[];
-    max_bytes: number;
-};
+type Declaration = { key: string; text: string };
 type Props = {
     site: Site;
     open: boolean;
-    departments: Option[];
-    branches: Option[];
-    documents: DocumentType[];
-    maxTotalBytes?: number;
+    closed: {
+        reason: 'not_yet' | 'over' | 'full' | null;
+        opens_on: string | null;
+        message: string;
+    } | null;
+    sections: FormSection[];
+    documents: Paper[];
+    documentsRequired: boolean;
+    instructions: string;
+    rules: string;
+    closesOn: string | null;
+    declarations: Declaration[];
+    maxTotalBytes: number;
 };
-
-const EMPTY = {
-    student_name: '',
-    father_name: '',
-    date_of_birth: '',
-    gender: '',
-    department_id: '',
-    branch_id: '',
-    father_mobile: '',
-    guardian_whatsapp: '',
-    guardian_name: '',
-    guardian_relationship: '',
-    current_address: '',
-    previous_school: '',
-    previous_class: '',
-    hifz_status: 'not_started',
-    current_para: '',
-    website: '',
-};
-type TextKey = keyof typeof EMPTY;
-
-const megabytes = (bytes: number) =>
-    Math.max(1, Math.floor(bytes / 1024 / 1024));
 
 export default function Apply(props: Props) {
     const { t } = useI18n();
@@ -65,265 +61,380 @@ export default function Apply(props: Props) {
                         {t('apply.check')}
                     </SmartLink>
                 </p>
-                {props.open ? (
-                    <ApplyForm {...props} />
-                ) : (
-                    <div className="rounded-2xl border border-forest/10 p-8 text-center">
-                        <p className="text-lg font-semibold">
-                            {t('apply.closed')}
-                        </p>
-                        <SmartLink
-                            href="/madrasa/page/contact"
-                            className={`${BTN_PRIMARY} mt-5`}
-                        >
-                            {t('apply.contact')}
-                        </SmartLink>
-                    </div>
-                )}
+                {props.open ? <Wizard {...props} /> : <Closed {...props} />}
             </div>
         </Chrome>
     );
 }
 
-function ApplyForm({
+function Closed({ closed }: Props) {
+    const { t } = useI18n();
+    const formatDate = useDateFormat();
+    const day = formatDate(closed?.opens_on ?? null);
+
+    return (
+        <div className="rounded-2xl border border-forest/10 p-8 text-center">
+            <p className="text-lg font-semibold">
+                {closed?.reason === 'not_yet' && day
+                    ? t('apply.opensOn', { date: day })
+                    : closed?.reason === 'over'
+                      ? t('apply.over')
+                      : closed?.reason === 'full'
+                        ? t('apply.full')
+                        : t('apply.closed')}
+            </p>
+            {closed?.message && (
+                <p dir="auto" className="mt-3 whitespace-pre-line">
+                    {closed.message}
+                </p>
+            )}
+            <SmartLink
+                href="/madrasa/page/contact"
+                className={`${BTN_PRIMARY} mt-5`}
+            >
+                {t('apply.contact')}
+            </SmartLink>
+        </div>
+    );
+}
+
+/** One part of the form at a time, then everything once more before it is sent. */
+function Wizard({
     site,
-    departments,
-    branches,
+    sections,
     documents,
-    maxTotalBytes = Number.MAX_SAFE_INTEGER,
+    documentsRequired,
+    instructions,
+    rules,
+    closesOn,
+    declarations,
+    maxTotalBytes,
 }: Props) {
     const { t } = useI18n();
-    const form = useForm<
-        typeof EMPTY & { documents: Record<number, File | null> }
-    >({ ...EMPTY, documents: {} });
-    const errors = form.errors as Record<string, string | undefined>;
-    const today = new Date().toISOString().slice(0, 10);
+    const words = useFieldWords();
+    const formatDate = useDateFormat();
+    const form = useAdmissionForm(sections);
+    const checkFields = useFormCheck();
+    const checkFiles = useFileCheck(documents, maxTotalBytes);
+    const [step, setStep] = useState(0);
+    const [agreed, setAgreed] = useState<Record<string, boolean>>({});
+    const [website, setWebsite] = useState('');
+    const heading = useRef<HTMLHeadingElement>(null);
+    const moved = useRef(false);
+    const paperStep = documents.length > 0 ? sections.length : -1;
+    const review = sections.length + (documents.length > 0 ? 1 : 0);
+    const titles = [
+        ...sections.map(words.title),
+        ...(documents.length > 0 ? [t('apply.documents')] : []),
+        t('apply.review'),
+    ];
+    const section = sections[step];
 
-    function showFirstError() {
-        setTimeout(() =>
-            document
-                .querySelector<HTMLElement>('form [aria-invalid="true"]')
-                ?.focus(),
-        );
+    useEffect(() => {
+        // Readers on a phone and with a screen reader start at the top of the new part.
+        if (moved.current) heading.current?.focus();
+        moved.current = true;
+    }, [step]);
+
+    function errorsOf(index: number): Record<string, string> {
+        if (index === paperStep) {
+            const missing = documentsRequired
+                ? documents.filter(
+                      (paper) =>
+                          paper.required &&
+                          !form.data.uploads[`documents.${paper.id}`],
+                  )
+                : [];
+
+            return {
+                ...Object.fromEntries(
+                    missing.map((paper) => [
+                        `documents.${paper.id}`,
+                        t('apply.fileNeeded'),
+                    ]),
+                ),
+                ...checkFiles([], form.data.uploads),
+            };
+        }
+        const fields = sections[index] ? form.fields(sections[index]) : [];
+        const names = fields.map(inputName);
+
+        return {
+            ...checkFields(fields, form.data),
+            ...Object.fromEntries(
+                Object.entries(checkFiles(fields, form.data.uploads)).filter(
+                    ([name]) => names.includes(name),
+                ),
+            ),
+        };
     }
 
-    /** Found here, before a slow upload, instead of after it. */
-    function filesFit(): boolean {
-        let total = 0;
-        for (const type of documents) {
-            const file = form.data.documents[type.id];
-            if (!file) continue;
-            total += file.size;
-            if (file.size > type.max_bytes || total > maxTotalBytes * 0.95) {
-                form.setError(
-                    `documents.${type.id}` as never,
-                    t(
-                        file.size > type.max_bytes
-                            ? 'apply.fileTooBig'
-                            : 'apply.filesTooBig',
-                        {
-                            size: megabytes(
-                                file.size > type.max_bytes
-                                    ? type.max_bytes
-                                    : maxTotalBytes,
-                            ),
-                        },
-                    ),
-                );
-                showFirstError();
-                return false;
-            }
-        }
-        return true;
+    /** The part of the form that a server message belongs to. */
+    function stepOf(names: string[]): number {
+        const at = sections.findIndex((part) =>
+            part.fields.some((field) =>
+                names.some(
+                    (name) =>
+                        name === inputName(field) ||
+                        name.startsWith(`${inputName(field)}.`),
+                ),
+            ),
+        );
+        if (at >= 0) return at;
+
+        return paperStep >= 0 &&
+            names.some((name) => name.startsWith('documents'))
+            ? paperStep
+            : review;
+    }
+
+    function go(to: number) {
+        form.setErrors({});
+        setStep(to);
     }
 
     function submit(event: FormEvent) {
         event.preventDefault();
-        form.clearErrors();
-        if (!filesFit()) return;
-        form.post(`${site.base}/apply`, {
-            forceFormData: true,
-            preserveScroll: 'errors',
-            onError: showFirstError,
-        });
+        if (step < review) {
+            const errors = errorsOf(step);
+            form.setErrors(errors);
+            if (Object.keys(errors).length > 0) showFirstError();
+            else go(step + 1);
+
+            return;
+        }
+        // Someone may have gone back and emptied an answer.
+        for (let index = 0; index < review; index++) {
+            const errors = errorsOf(index);
+            if (Object.keys(errors).length > 0) {
+                setStep(index);
+                form.setErrors(errors);
+                showFirstError();
+
+                return;
+            }
+        }
+        const missing = declarations.filter((item) => !agreed[item.key]);
+        if (missing.length > 0) {
+            form.setErrors(
+                Object.fromEntries(
+                    missing.map((item) => [
+                        `declarations.${item.key}`,
+                        t('apply.agreeNeeded'),
+                    ]),
+                ),
+            );
+            showFirstError();
+
+            return;
+        }
+        form.send(
+            'post',
+            `${site.base}/apply`,
+            {
+                website,
+                declarations: Object.fromEntries(
+                    declarations.map((item) => [item.key, '1']),
+                ),
+            },
+            (errors) => setStep(stepOf(Object.keys(errors))),
+        );
     }
 
-    const text = (
-        key: TextKey,
-        input: {
-            required?: boolean;
-            type?: string;
-            max?: number | string;
-            min?: number;
-            hint?: string;
-        } = {},
-    ) => (
-        <Item
-            id={key}
-            label={t(`apply.${key}` as never)}
-            required={input.required}
-            error={errors[key]}
-            hint={input.hint}
-        >
-            <input
-                id={key}
-                name={key}
-                type={input.type ?? 'text'}
-                dir={input.type === 'tel' ? 'ltr' : undefined}
-                required={input.required}
-                {...(input.type === 'date' || input.type === 'number'
-                    ? { max: input.max, min: input.min }
-                    : { maxLength: Number(input.max ?? 100) })}
-                value={form.data[key]}
-                onChange={(event) => form.setData(key, event.target.value)}
-                aria-invalid={!!errors[key]}
-                aria-describedby={errors[key] ? `${key}-error` : undefined}
-                className={FIELD}
-            />
-        </Item>
-    );
-    const choice = (
-        key: TextKey,
-        options: { value: string | number; label: string }[],
-        required = true,
-        blank = true,
-    ) => (
-        <Item
-            id={key}
-            label={t(`apply.${key}` as never)}
-            required={required}
-            error={errors[key]}
-        >
-            <select
-                id={key}
-                name={key}
-                required={required}
-                value={form.data[key]}
-                onChange={(event) => form.setData(key, event.target.value)}
-                aria-invalid={!!errors[key]}
-                aria-describedby={errors[key] ? `${key}-error` : undefined}
-                className={FIELD}
-            >
-                {blank && <option value="">{t('apply.choose')}</option>}
-                {options.map((option) => (
-                    <option key={option.value} value={option.value}>
-                        {option.label}
-                    </option>
-                ))}
-            </select>
-        </Item>
-    );
-    const named = (items: Option[]) =>
-        items.map((item) => ({ value: item.id, label: item.name }));
-
     return (
-        <form onSubmit={submit} className="space-y-6">
-            <Group title={t('apply.child')}>
-                {text('student_name', { required: true })}
-                {text('father_name', { required: true })}
-                {text('date_of_birth', {
-                    required: true,
-                    type: 'date',
-                    max: today,
-                })}
-                {choice('gender', [
-                    { value: 'male', label: t('apply.male') },
-                    { value: 'female', label: t('apply.female') },
-                ])}
-            </Group>
-            <Group title={t('apply.study')}>
-                {departments.length > 0 &&
-                    choice('department_id', named(departments))}
-                {branches.length > 0 && choice('branch_id', named(branches))}
-                {choice(
-                    'hifz_status',
-                    (['not_started', 'in_progress', 'completed'] as const).map(
-                        (value) => ({
-                            value,
-                            label: t(`apply.hifz.${value}`),
-                        }),
-                    ),
-                    true,
-                    false,
-                )}
-                {form.data.hifz_status === 'in_progress' &&
-                    text('current_para', { type: 'number', min: 1, max: 30 })}
-                {text('previous_school', { max: 150 })}
-                {text('previous_class')}
-            </Group>
-            <Group title={t('apply.family')}>
-                {text('father_mobile', {
-                    required: true,
-                    type: 'tel',
-                    max: 20,
-                    hint: t('apply.mobileHint'),
-                })}
-                {text('guardian_whatsapp', { type: 'tel', max: 20 })}
-                {text('guardian_name', { hint: t('apply.guardianHint') })}
-                {text('guardian_relationship', { max: 50 })}
-                <div className="sm:col-span-2">
-                    <Item
-                        id="current_address"
-                        label={t('apply.current_address')}
-                        required
-                        error={errors.current_address}
-                    >
-                        <textarea
-                            id="current_address"
-                            rows={3}
-                            required
-                            maxLength={500}
-                            value={form.data.current_address}
-                            onChange={(event) =>
-                                form.setData(
-                                    'current_address',
-                                    event.target.value,
-                                )
-                            }
-                            aria-invalid={!!errors.current_address}
-                            className={`${FIELD} h-auto py-3`}
-                        />
-                    </Item>
-                </div>
-            </Group>
-            {documents.length > 0 && (
-                <Group
-                    title={t('apply.documents')}
-                    text={t('apply.documentsHint')}
-                >
-                    {documents.map((type) => {
-                        const id = `document-${type.id}`;
-                        const error = errors[`documents.${type.id}`];
-
-                        return (
-                            <Item
-                                key={type.id}
-                                id={id}
-                                label={type.name}
-                                error={error}
-                                hint={`${type.needed ? `${t('apply.neededLater')} ` : ''}${t('apply.fileHint', { kinds: type.kinds.join(', ').toUpperCase(), size: megabytes(type.max_bytes) })}`}
-                            >
-                                <input
-                                    id={id}
-                                    type="file"
-                                    accept={type.kinds
-                                        .map((kind) => `.${kind}`)
-                                        .join(',')}
-                                    aria-invalid={!!error}
-                                    onChange={(event) =>
-                                        form.setData('documents', {
-                                            ...form.data.documents,
-                                            [type.id]:
-                                                event.target.files?.[0] ?? null,
-                                        })
-                                    }
-                                    className="block w-full min-w-0 rounded-lg border border-forest/15 bg-white p-2 text-sm file:me-3 file:min-h-9 file:rounded-md file:border-0 file:bg-forest/10 file:px-3 file:font-semibold file:text-forest"
-                                />
-                            </Item>
-                        );
+        <form onSubmit={submit} noValidate className="space-y-6">
+            <nav aria-label={t('apply.steps')}>
+                <p className="mb-2 text-sm font-semibold text-sage">
+                    {t('apply.stepOf', {
+                        step: step + 1,
+                        total: titles.length,
                     })}
-                </Group>
+                </p>
+                <div
+                    className="h-2 overflow-hidden rounded-full bg-forest/10"
+                    aria-hidden="true"
+                >
+                    <div
+                        className="h-full rounded-full bg-forest transition-[width] duration-300 motion-reduce:transition-none"
+                        style={{
+                            width: `${((step + 1) / titles.length) * 100}%`,
+                        }}
+                    />
+                </div>
+                <ol className="mt-3 hidden flex-wrap gap-x-4 gap-y-2 text-sm sm:flex">
+                    {titles.map((title, index) => (
+                        <li
+                            key={index}
+                            aria-current={index === step ? 'step' : undefined}
+                            className={`flex items-center gap-1.5 ${index === step ? 'font-bold text-forest' : 'text-sage'}`}
+                        >
+                            {index < step ? (
+                                <>
+                                    <Check
+                                        className="size-4 text-forest"
+                                        aria-hidden="true"
+                                    />
+                                    <button
+                                        type="button"
+                                        disabled={form.processing}
+                                        className="min-h-8 underline-offset-4 hover:underline"
+                                        onClick={() => go(index)}
+                                    >
+                                        {title}
+                                    </button>
+                                </>
+                            ) : (
+                                title
+                            )}
+                        </li>
+                    ))}
+                </ol>
+            </nav>
+            {step === 0 && (instructions || rules || closesOn) && (
+                <div className="space-y-3 rounded-2xl border border-gold/50 bg-white p-4 sm:p-6">
+                    {closesOn && (
+                        <p className="font-semibold">
+                            {t('apply.closesOn', {
+                                date: formatDate(closesOn),
+                            })}
+                        </p>
+                    )}
+                    {instructions && (
+                        <p dir="auto" className="whitespace-pre-line">
+                            {instructions}
+                        </p>
+                    )}
+                    {rules && (
+                        <details>
+                            <summary className="min-h-11 cursor-pointer py-2 font-semibold text-forest">
+                                {t('apply.rules')}
+                            </summary>
+                            <p dir="auto" className="whitespace-pre-line">
+                                {rules}
+                            </p>
+                        </details>
+                    )}
+                </div>
             )}
+            <section className="min-w-0 rounded-2xl border border-forest/10 bg-ivory p-4 sm:p-6">
+                <h2
+                    ref={heading}
+                    tabIndex={-1}
+                    className="mb-4 scroll-mt-28 text-lg font-bold text-forest outline-none"
+                >
+                    {titles[step]}
+                </h2>
+                {section && (
+                    <>
+                        {section.note && (
+                            <p
+                                dir="auto"
+                                className="mb-4 text-sm whitespace-pre-line text-sage"
+                            >
+                                {section.note}
+                            </p>
+                        )}
+                        {form.asksGuardian(section) && (
+                            <FatherIsGuardian
+                                checked={form.isFather}
+                                onChange={form.setIsFather}
+                            />
+                        )}
+                        <FieldGrid
+                            fields={form.fields(section)}
+                            data={form.data}
+                            errors={form.errors}
+                            skin={WEBSITE}
+                            onAnswer={form.answer}
+                            onFile={form.upload}
+                        />
+                    </>
+                )}
+                {step === paperStep && (
+                    <>
+                        {!documentsRequired && (
+                            <p className="mb-4 text-sm text-sage">
+                                {t('apply.documentsHint')}
+                            </p>
+                        )}
+                        <PaperInputs
+                            papers={documents}
+                            required={documentsRequired}
+                            uploads={form.data.uploads}
+                            errors={form.errors}
+                            skin={WEBSITE}
+                            onFile={form.upload}
+                        />
+                    </>
+                )}
+                {step === review && (
+                    <>
+                        <p className="mb-4 text-sm text-sage">
+                            {t('apply.reviewHint')}
+                        </p>
+                        <Review
+                            sections={sections}
+                            documents={documents}
+                            form={form}
+                            onChange={go}
+                            paperStep={paperStep}
+                        />
+                        {declarations.length > 0 && (
+                            <fieldset className="mt-6 space-y-2">
+                                <legend className="mb-2 font-bold text-forest">
+                                    {t('apply.declaration')}
+                                </legend>
+                                {declarations.map((item) => {
+                                    const name = `declarations.${item.key}`;
+                                    const error = form.errors[name];
+
+                                    return (
+                                        <div key={item.key}>
+                                            <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2">
+                                                <input
+                                                    type="checkbox"
+                                                    className="mt-0.5 size-5 shrink-0"
+                                                    checked={
+                                                        agreed[item.key] ??
+                                                        false
+                                                    }
+                                                    aria-invalid={!!error}
+                                                    onChange={(event) => {
+                                                        setAgreed({
+                                                            ...agreed,
+                                                            [item.key]:
+                                                                event.target
+                                                                    .checked,
+                                                        });
+                                                        form.setErrors({
+                                                            ...form.errors,
+                                                            [name]: undefined,
+                                                        });
+                                                    }}
+                                                />
+                                                <span
+                                                    dir="auto"
+                                                    className="whitespace-pre-line"
+                                                >
+                                                    {item.text}
+                                                </span>
+                                            </label>
+                                            {error && (
+                                                <p
+                                                    role="alert"
+                                                    className="text-sm text-red-700"
+                                                >
+                                                    {error}
+                                                </p>
+                                            )}
+                                        </div>
+                                    );
+                                })}
+                            </fieldset>
+                        )}
+                    </>
+                )}
+            </section>
             {/* Honeypot: hidden from people and screen readers. */}
             <input
                 type="text"
@@ -331,14 +442,12 @@ function ApplyForm({
                 tabIndex={-1}
                 autoComplete="off"
                 aria-hidden="true"
-                value={form.data.website}
-                onChange={(event) =>
-                    form.setData('website', event.target.value)
-                }
+                value={website}
+                onChange={(event) => setWebsite(event.target.value)}
                 className="hidden"
             />
             <p className="text-sm text-sage">{t('apply.privacy')}</p>
-            {Object.keys(errors).length > 0 && (
+            {Object.values(form.errors).some(Boolean) && (
                 <p
                     role="alert"
                     className="rounded-lg bg-red-50 p-3 text-red-700"
@@ -346,82 +455,146 @@ function ApplyForm({
                     {t('apply.checkFields')}
                 </p>
             )}
-            <button
-                type="submit"
-                disabled={form.processing}
-                className={`${BTN_PRIMARY} w-full sm:w-auto`}
-            >
-                {form.processing
-                    ? form.progress
-                        ? t('apply.uploading', {
-                              percent: Math.round(
-                                  form.progress.percentage ?? 0,
-                              ),
-                          })
-                        : t('madrasa.sending')
-                    : t('apply.send')}
-            </button>
+            <div className="flex flex-wrap justify-between gap-3">
+                {step > 0 ? (
+                    <button
+                        type="button"
+                        disabled={form.processing}
+                        className={BTN_OUTLINE}
+                        onClick={() => go(step - 1)}
+                    >
+                        <ChevronLeft
+                            className="size-4 rtl:rotate-180"
+                            aria-hidden="true"
+                        />
+                        {t('apply.back')}
+                    </button>
+                ) : (
+                    <span />
+                )}
+                <button
+                    type="submit"
+                    disabled={form.processing}
+                    className={`${BTN_PRIMARY} min-w-36`}
+                >
+                    {step < review ? (
+                        <>
+                            {t('apply.next')}
+                            <ChevronRight
+                                className="size-4 rtl:rotate-180"
+                                aria-hidden="true"
+                            />
+                        </>
+                    ) : form.processing ? (
+                        form.progress !== null ? (
+                            t('apply.uploading', { percent: form.progress })
+                        ) : (
+                            t('madrasa.sending')
+                        )
+                    ) : (
+                        t('apply.send')
+                    )}
+                </button>
+            </div>
         </form>
     );
 }
 
-function Group({
-    title,
-    text,
-    children,
+function Review({
+    sections,
+    documents,
+    form,
+    paperStep,
+    onChange,
 }: {
-    title: string;
-    text?: string;
-    children: ReactNode;
+    sections: FormSection[];
+    documents: Paper[];
+    form: ReturnType<typeof useAdmissionForm>;
+    paperStep: number;
+    onChange: (step: number) => void;
 }) {
-    return (
-        <fieldset className="min-w-0 rounded-2xl border border-forest/10 bg-ivory p-4 sm:p-6">
-            <legend className="px-2 text-lg font-bold text-forest">
-                {title}
-            </legend>
-            {text && <p className="mb-4 text-sm text-sage">{text}</p>}
-            <div className="grid gap-4 sm:grid-cols-2">{children}</div>
-        </fieldset>
-    );
-}
-
-function Item({
-    id,
-    label,
-    required,
-    error,
-    hint,
-    children,
-}: {
-    id: string;
-    label: string;
-    required?: boolean;
-    error?: string;
-    hint?: string;
-    children: ReactNode;
-}) {
-    return (
-        <div className="min-w-0">
-            <label htmlFor={id} className="mb-1 block text-sm font-semibold">
-                {label}
-                {required && (
-                    <span aria-hidden="true" className="text-red-700">
-                        {' '}
-                        *
-                    </span>
-                )}
-            </label>
-            {children}
-            {hint && <p className="mt-1 text-xs text-sage">{hint}</p>}
-            {error && (
-                <p
-                    id={`${id}-error`}
-                    role="alert"
-                    className="mt-1 text-sm text-red-700"
+    const { t } = useI18n();
+    const words = useFieldWords();
+    const formatDate = useDateFormat();
+    const { answers, uploads } = form.data;
+    const part = (
+        title: string,
+        index: number,
+        rows: { label: string; value: string; latin?: boolean }[],
+    ) => (
+        <div key={index} className="rounded-xl bg-white p-4">
+            <div className="mb-2 flex items-center justify-between gap-3">
+                <h3 className="font-bold">{title}</h3>
+                <button
+                    type="button"
+                    disabled={form.processing}
+                    className="min-h-11 px-2 text-sm font-semibold text-forest underline underline-offset-4"
+                    onClick={() => onChange(index)}
                 >
-                    {error}
-                </p>
+                    {t('apply.change')}
+                    <span className="sr-only"> {title}</span>
+                </button>
+            </div>
+            <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+                {rows.map((row) => (
+                    <div key={row.label} className="min-w-0">
+                        <dt className="text-sage">{row.label}</dt>
+                        <dd className="font-semibold break-words whitespace-pre-line">
+                            <bdi dir={row.latin ? 'ltr' : undefined}>
+                                {row.value || '—'}
+                            </bdi>
+                        </dd>
+                    </div>
+                ))}
+            </dl>
+        </div>
+    );
+
+    return (
+        <div className="space-y-3">
+            {sections.map((section, index) =>
+                part(words.title(section), index, [
+                    ...(form.asksGuardian(section) && form.isFather
+                        ? [
+                              {
+                                  label: t('apply.guardian_name'),
+                                  value: t('apply.theFather'),
+                              },
+                          ]
+                        : []),
+                    ...form
+                        .fields(section)
+                        .filter((field) => isAsked(field, answers))
+                        .map((field) => ({
+                            label: words.label(field),
+                            value:
+                                field.type === 'file'
+                                    ? (uploads[inputName(field)]?.name ?? '')
+                                    : field.type === 'date'
+                                      ? formatDate(
+                                            String(answers[field.key]) || null,
+                                        )
+                                      : words.said(field, answers[field.key]),
+                            latin: [
+                                'mobile',
+                                'phone',
+                                'cnic',
+                                'email',
+                            ].includes(field.type),
+                        })),
+                ]),
             )}
+            {paperStep >= 0 &&
+                part(
+                    t('apply.documents'),
+                    paperStep,
+                    documents.map((paper) => ({
+                        label: paper.name,
+                        value:
+                            uploads[`documents.${paper.id}`]?.name ??
+                            (paper.required ? t('apply.bringLater') : ''),
+                    })),
+                )}
         </div>
     );
 }

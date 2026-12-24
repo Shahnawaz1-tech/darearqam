@@ -8,6 +8,7 @@ use App\Services\AdmissionCatalogDefaults;
  * @property int $id
  * @property string $name
  * @property string|null $name_ur
+ * @property string|null $name_ar
  * @property string $code
  * @property bool $is_required
  * @property list<string>|null $allowed_mimes
@@ -18,6 +19,7 @@ abstract class AdmissionCatalog extends TenantOwnedModel
     protected $fillable = [
         'name',
         'name_ur',
+        'name_ar',
         'code',
         'description',
         'is_active',
@@ -32,9 +34,14 @@ abstract class AdmissionCatalog extends TenantOwnedModel
     /** The name in the reader's language, as far as it is known. */
     public function localName(): string
     {
-        return app()->getLocale() === 'en'
-            ? $this->name
-            : ($this->name_ur ?: (AdmissionCatalogDefaults::URDU[$this->code] ?? $this->name));
+        $urdu = $this->name_ur ?: (AdmissionCatalogDefaults::URDU[$this->code] ?? null);
+
+        return match (app()->getLocale()) {
+            'en' => $this->name,
+            // An Arabic reader knows the Urdu letters better than the English ones.
+            'ar' => $this->name_ar ?: (AdmissionCatalogDefaults::ARABIC[$this->code] ?? $urdu ?? $this->name),
+            default => $urdu ?? $this->name,
+        };
     }
 
     protected function casts(): array

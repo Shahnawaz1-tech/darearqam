@@ -24,6 +24,9 @@ Start here in a new session. Last updated: 24 December 2026, branch `shan_darear
 | `2027_12_28_000002_add_library` | 5 | Applied, same day |
 | `2027_12_29_000001_add_wifaq_records` | 6a | Applied 24 December 2026, after a backup |
 | `2027_12_30_000001_add_payment_accounts` | 6c | Applied 24 December 2026, after a backup |
+| `2027_12_31_000001_extend_admission_applications` | Admission | Applied 24 December 2026, after a backup |
+| `2027_12_31_000002_add_admission_assessments_and_interviews` | Admission | Applied 24 December 2026, after a backup |
+| `2027_12_31_000003_add_admission_messages` | Admission | Applied 24 December 2026, after a backup |
 
 The two Phase 2 migrations were run up, down and up again on a throwaway SQLite database with no rows lost. On the local MySQL 8.0 database only "up" was run: no row counts changed and no broken references. Undoing them has not been tried on MySQL. The backup is in `storage/app/private/backups` (not in git); restoring it has not been tried.
 
@@ -608,3 +611,4 @@ These are questions only. Nothing here is decided.
 | 24 December 2026 | Every field on the student profile Hifz tab now has a visible name (both forms); the daily-log form is no longer forced right-to-left. Seen in Arabic and English. Tests: 794, 786 passed, 8 skipped. Still wrong there: neither form shows why a save was refused |
 | 24 December 2026 | Both forms on the student profile Hifz tab now say why a save was refused (beside the field and in a summary), in three languages. A line number above the madrasa's lines per page gave a bare 422 page; it is now a message, with the same refusal. Tests: 796, 788 passed, 8 skipped. The teacher's Hifz page was not changed |
 | 24 December 2026 | The teacher's daily Hifz page now says why a save was refused, beside the box and in a summary, and no longer jumps to the top after saving. Same plain messages as the student profile; the server's line-limit refusal is a message there too. Checked in Arabic at phone width. Tests: 797 |
+| 24 December 2026 | Admission module completed: office applications, form builder, paper checks, tests, interviews, first challan, messages, tracking, overview and reports. Three migrations, applied to `darearqam_db` after a backup that was restored and rehearsed on a copy. See [the implementation report](../ADMISSION_MODULE_IMPLEMENTATION_REPORT.md). Tests: 838, 830 passed, 8 skipped |

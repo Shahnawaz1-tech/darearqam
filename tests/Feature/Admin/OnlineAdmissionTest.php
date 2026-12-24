@@ -4,13 +4,10 @@ use App\Actions\Students\GenerateAdmissionNumber;
 use App\Models\AdmissionApplication;
 use App\Models\AdmissionDepartment;
 use App\Models\AdmissionDocument;
-use App\Models\AdmissionDocumentType;
-use App\Models\Branch;
 use App\Models\Student;
 use App\Models\StudentDocument;
 use App\Models\StudentGuardian;
 use App\Models\Tenant;
-use App\Services\AdmissionCatalogDefaults;
 use App\Support\Homepage\PublicTenant;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -20,48 +17,14 @@ use Inertia\Testing\AssertableInertia as Assert;
 beforeEach(function () {
     config(['madrasa.public_tenant_id' => null]);
     Storage::fake('private');
-    [$this->north, $this->south] = array_map(function (string $name): Tenant {
-        $tenant = Tenant::create(['name' => $name]);
-        $tenant->forceFill(['website_enabled' => true, 'admissions_open' => true])->save();
-        app(AdmissionCatalogDefaults::class)->seed($tenant);
-
-        return $tenant;
-    }, ['North Madrasa', 'South Madrasa']);
+    [$this->north, $this->south] = [admissionMadrasa('North Madrasa'), admissionMadrasa('South Madrasa')];
     $this->owner = member($this->north, Tenant::ROLE_OWNER);
 });
 
-function branchOf(Tenant $tenant, string $name): Branch
-{
-    return owned($tenant, Branch::class, ['name' => $name, 'is_active' => true]);
-}
-
-/** @return array<string, mixed> */
-function familyForm(Tenant $tenant, array $change = []): array
-{
-    return [
-        'student_name' => 'Ali Khan', 'father_name' => 'Karim Khan', 'date_of_birth' => '2015-04-02', 'gender' => 'male',
-        'department_id' => PublicTenant::run($tenant, fn () => AdmissionDepartment::query()->where('code', 'HIFZ')->value('id')),
-        'father_mobile' => '+92 300-1234567', 'current_address' => 'Street 1, Lahore', 'hifz_status' => 'in_progress', 'current_para' => 3,
-        ...$change,
-    ];
-}
-
-function documentType(Tenant $tenant, string $code): int
-{
-    return (int) PublicTenant::run($tenant, fn () => AdmissionDocumentType::query()->where('code', $code)->value('id'));
-}
-
-function application(Tenant $tenant, array $change = []): AdmissionApplication
-{
-    test()->post("/m/{$tenant->slug}/apply", familyForm($tenant, $change))->assertSessionHasNoErrors();
-    test()->flushSession();
-
-    return AdmissionApplication::query()->withoutGlobalScopes()->latest('id')->firstOrFail();
-}
-
 test('a family applies in Urdu, keeps a number, and sees where the application stands', function () {
     $this->get('/m/north-madrasa/apply')->assertOk()->assertInertia(fn (Assert $page) => $page->component('madrasa/apply')
-        ->where('open', true)->where('departments.0.name', 'حفظ القرآن')->where('branches', [])->has('documents', 5));
+        ->where('open', true)->where('sections', fn ($sections) => question($sections, 'department_id')['options'][0]['label'] === 'حفظ القرآن'
+            && question($sections, 'branch_id') === null)->has('documents', 5));
 
     $photo = documentType($this->north, 'STUDENT_PHOTO');
     $this->post('/m/north-madrasa/apply', familyForm($this->north, ['documents' => [$photo => UploadedFile::fake()->image('ali.jpg')]]))
@@ -132,7 +95,7 @@ test('wrong details, foreign choices, bad files and repeats are refused', functi
 
 test('nobody can apply while admission, the website or the plan is closed', function () {
     $closed = function (): void {
-        $this->get('/m/north-madrasa/apply')->assertInertia(fn (Assert $page) => $page->where('open', false)->where('departments', []));
+        $this->get('/m/north-madrasa/apply')->assertInertia(fn (Assert $page) => $page->where('open', false)->where('sections', []));
         $this->post('/m/north-madrasa/apply', familyForm($this->north))->assertSessionHasErrors('student_name');
     };
     $this->north->forceFill(['admissions_open' => false])->save();
@@ -224,7 +187,7 @@ test('accepting makes one waiting student with guardian and papers, and the admi
 
 test('another madrasa, another branch and other roles never reach an application', function () {
     [$city, $village] = [branchOf($this->north, 'City'), branchOf($this->north, 'Village')];
-    $this->get('/m/north-madrasa/apply')->assertInertia(fn (Assert $page) => $page->has('branches', 2));
+    $this->get('/m/north-madrasa/apply')->assertInertia(fn (Assert $page) => $page->where('sections', fn ($sections) => count(question($sections, 'branch_id')['options']) === 2));
     $this->post('/m/north-madrasa/apply', familyForm($this->north))->assertSessionHasErrors('branch_id');
     $photo = documentType($this->north, 'STUDENT_PHOTO');
     $application = application($this->north, ['branch_id' => $city->id, 'documents' => [$photo => UploadedFile::fake()->image('a.jpg')]]);

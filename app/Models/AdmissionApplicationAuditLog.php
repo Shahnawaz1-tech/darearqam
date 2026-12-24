@@ -8,7 +8,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $id
  * @property int|null $actor_id
  * @property string $action
+ * @property string|null $previous_status
+ * @property string|null $new_status
  * @property string|null $remarks
+ * @property array<string, mixed>|null $details
  */
 class AdmissionApplicationAuditLog extends TenantOwnedModel
 {
@@ -22,11 +25,12 @@ class AdmissionApplicationAuditLog extends TenantOwnedModel
         'new_status',
         'changed_fields',
         'remarks',
+        'details',
     ];
 
     protected function casts(): array
     {
-        return ['changed_fields' => 'array'];
+        return ['changed_fields' => 'array', 'details' => 'array'];
     }
 
     public function application(): BelongsTo

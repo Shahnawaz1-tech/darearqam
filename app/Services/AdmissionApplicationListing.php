@@ -2,8 +2,11 @@
 
 namespace App\Services;
 
+use App\Enums\AdmissionStatus;
 use App\Models\AdmissionApplication;
 use App\Support\Admissions\ApplicationRules;
+use App\Tenancy\TenantContext;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Validator;
@@ -61,11 +64,16 @@ class AdmissionApplicationListing
         $filters = array_map(fn ($value) => $value === '' ? null : $value, $filters);
         $filters = Validator::make($filters, [
             'search' => ['nullable', 'string', 'max:150'],
-            'status' => ['nullable', 'string', 'in:draft,pending,under_review,correction_requested,approved,rejected'],
+            // One status, or several with commas between them, as the dashboard's figures link to.
+            'status' => ['nullable', 'string', 'regex:/^('.implode('|', AdmissionStatus::values()).')(,('.implode('|', AdmissionStatus::values()).'))*$/'],
             'academic_session_id' => ['nullable', 'integer', 'min:1'],
             'class_id' => ['nullable', 'integer', 'min:1'],
             'department_id' => ['nullable', 'integer', 'min:1'],
             'branch_id' => ['nullable', 'integer', 'min:1'],
+            'channel' => ['nullable', 'in:'.implode(',', AdmissionApplication::CHANNELS)],
+            // The day it was written down. The admission date below is another one.
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d'],
             'date_from' => ['nullable', 'date_format:Y-m-d'],
             'date_to' => ['nullable', 'date_format:Y-m-d', ...(! empty($filters['date_from']) ? ['after_or_equal:date_from'] : [])],
             'page' => ['nullable', 'integer', 'min:1'],
@@ -86,10 +94,22 @@ class AdmissionApplicationListing
             });
         }
 
-        foreach (['status', 'academic_session_id', 'class_id', 'department_id', 'branch_id'] as $field) {
+        if (isset($filters['status'])) {
+            $query->whereIn('status', explode(',', $filters['status']));
+        }
+        foreach (['academic_session_id', 'class_id', 'department_id', 'branch_id', 'channel'] as $field) {
             if (isset($filters[$field]) && $filters[$field] !== '') {
                 $query->where($field, $filters[$field]);
             }
+        }
+        // Days of the madrasa, not of the server, as on the dashboard and in the reports.
+        $midnight = fn (string $day, int $add = 0): CarbonImmutable => CarbonImmutable::parse($day, app(TenantContext::class)->today()->getTimezone())
+            ->addDays($add)->startOfDay()->setTimezone(config('app.timezone'));
+        if (isset($filters['from'])) {
+            $query->whereRaw('COALESCE(submitted_at, created_at) >= ?', [$midnight($filters['from'])->toDateTimeString()]);
+        }
+        if (isset($filters['to'])) {
+            $query->whereRaw('COALESCE(submitted_at, created_at) < ?', [$midnight($filters['to'], 1)->toDateTimeString()]);
         }
         if (isset($filters['date_from'])) {
             $query->whereDate('admission_date', '>=', $filters['date_from']);

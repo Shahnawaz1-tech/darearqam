@@ -2,7 +2,10 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Actions\Students\GenerateAdmissionNumber;
 use App\Http\Controllers\Controller;
+use App\Jobs\DeliverAdmissionMessage;
+use App\Models\AcademicSession;
 use App\Models\AdmissionApplication;
 use App\Models\AdmissionBloodGroup;
 use App\Models\AdmissionCatalog;
@@ -10,12 +13,18 @@ use App\Models\AdmissionCity;
 use App\Models\AdmissionDepartment;
 use App\Models\AdmissionDistrict;
 use App\Models\AdmissionDocumentType;
+use App\Models\AdmissionMessage;
 use App\Models\AdmissionProvince;
 use App\Models\AdmissionTajweedLevel;
+use App\Models\Branch;
 use App\Models\MadrasaClass;
+use App\Services\Admissions\AdmissionForm;
+use App\Services\Admissions\AdmissionOptions;
+use App\Support\Homepage\PublicTenant;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -36,9 +45,27 @@ class AdmissionSettingsController extends Controller
         'document-types' => AdmissionDocumentType::class,
     ];
 
-    public function index(): Response
+    public function index(Request $request, AdmissionOptions $options, AdmissionForm $form): Response
     {
+        $madrasa = app(TenantContext::class)->current() ?? abort(403);
+
         return Inertia::render('admin/admission-settings', [
+            // A branch admin reads the settings; they belong to the whole madrasa.
+            'canEdit' => (bool) $request->user()?->isMadrasaAdmin(),
+            ...AdmissionSetupController::page($options, $form),
+            'online' => [
+                'open' => $madrasa->admissions_open,
+                'website_open' => PublicTenant::isOpen($madrasa),
+                'url' => $madrasa->slug === null ? null : route('madrasa-site.apply', ['site' => $madrasa->slug]),
+                'reason' => $options->closedBecause($madrasa),
+            ],
+            // For the example beside the prefix.
+            'numbering' => ['prefix' => GenerateAdmissionNumber::standardPrefix($madrasa), 'madrasa' => $madrasa->id],
+            'channels' => array_map(fn (string $channel): array => ['key' => $channel, 'ready' => DeliverAdmissionMessage::ready($channel)], AdmissionMessage::CHANNELS),
+            'sessions' => $options->sessions(office: true)->map(fn (AcademicSession $session): array => [
+                'id' => $session->id, 'name' => $session->name, 'current' => (bool) $session->is_current, 'open' => $session->admissionsAreOpen(Carbon::parse(app(TenantContext::class)->today()->toDateString())),
+            ])->values(),
+            'branches' => $options->branches(office: true)->map(fn (Branch $branch): array => ['id' => $branch->id, 'name' => $branch->name])->values(),
             'catalogs' => [
                 'departments' => $this->records(AdmissionDepartment::class),
                 'tajweed-levels' => $this->records(AdmissionTajweedLevel::class),
@@ -126,6 +153,7 @@ class AdmissionSettingsController extends Controller
         $rules = [
             'name' => ['required', 'string', "max:{$nameMax}"],
             'name_ur' => ['nullable', 'string', 'max:150'],
+            'name_ar' => ['nullable', 'string', 'max:150'],
             'code' => [
                 'required',
                 'string',

@@ -1,124 +1,105 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { FileText, Phone, Printer } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { CircleAlert, Pencil, Printer } from 'lucide-react';
+import { useState } from 'react';
 import { AdminPageContent } from '@/components/admin/admin-page-content';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
+import { AcceptDialog } from '@/components/admissions/accept-dialog';
+import { FeeCard } from '@/components/admissions/fee-card';
+import { Meetings } from '@/components/admissions/meetings';
+import { Papers } from '@/components/admissions/papers';
 import {
-    CorrectDialog,
-    type ApplicationFields,
-} from '@/components/admissions/correct-dialog';
+    Answers,
+    History,
+    Messages,
+} from '@/components/admissions/record-cards';
 import { StatusBadge } from '@/components/admissions/status-badge';
+import type {
+    Application,
+    Fee,
+    Lookalike,
+    Move,
+    Planning,
+    Steps,
+} from '@/components/admissions/types';
 import {
     ConfirmDialog,
     formatDateTime,
     useSave,
-    type Option,
 } from '@/components/classwork/shared';
 import { ReasonDialog } from '@/components/exams/reason-dialog';
-import { cardClass, formatDate } from '@/components/exams/shared';
+import { cardClass } from '@/components/exams/shared';
 import { Button } from '@/components/ui/button';
+import { WhatsAppButton } from '@/components/whatsapp-button';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
 import {
-    accept,
-    document as documentFile,
+    confirm,
+    edit,
     index,
     print,
     status as saveStatus,
 } from '@/routes/admin/admission-applications';
 import { create as admissionForm } from '@/routes/admin/admission';
-import type { ApplicationRow } from './admission-applications';
+import { isolate } from '@/components/admissions/isolate';
 
-interface Application extends ApplicationRow {
-    fields: ApplicationFields;
-    session: string | null;
-    message: string | null;
-    documents: { id: number; name: string; file: string; size_kb: number }[];
-    history: {
-        id: number;
-        action: string;
-        by: string | null;
-        remarks: string | null;
-        at: string | null;
-    }[];
-    /** The student made from it, once accepted. */
-    record: { id: number; waiting: boolean; archived: boolean } | null;
-}
 type Props = {
     application: Application;
-    departments: Option[];
-    branches: Option[];
+    steps: Steps;
+    whatsapp: { to: string; text: string } | null;
+    lookalikes: Lookalike[];
+    planning: Planning | null;
+    fee: Fee | null;
 };
-type Step = 'accept' | 'correct' | 'correction_requested' | 'rejected';
+type Asking = 'accept' | 'confirm' | Exclude<Move, 'under_review'>;
+
+const MOVE_WORDS: Record<Move, TranslationKey> = {
+    under_review: 'applications.startReview',
+    documents_incomplete: 'applications.askPapers',
+    correction_requested: 'applications.askFamily',
+    rejected: 'applications.refuse',
+};
 
 export default function AdmissionApplicationPage({
     application,
-    departments,
-    branches,
+    steps,
+    whatsapp,
+    lookalikes,
+    planning,
+    fee,
 }: Props) {
     const { t, locale } = useI18n();
     const { errors } = usePage<{ errors: Record<string, string> }>().props;
     const { processing, options } = useSave();
-    const [step, setStep] = useState<Step | null>(null);
-    const { fields, status } = application;
-    const undecided = status !== 'approved' && status !== 'rejected';
-    const close = () => setStep(null);
+    const [asking, setAsking] = useState<Asking | null>(null);
+    const { status, record } = application;
+    const close = () => setAsking(null);
+    const title = application.student ?? t('applications.details');
 
-    const move = (next: string, message?: string) =>
+    const move = (next: Move, message?: string) =>
         router.patch(
             saveStatus.url(application.id),
             { status: next, message: message ?? null },
             options(close),
         );
 
-    const details: [TranslationKey, ReactNode][] = [
-        ['apply.student_name', fields.student_name],
-        ['apply.father_name', fields.father_name],
-        ['apply.date_of_birth', formatDate(fields.date_of_birth, locale)],
-        [
-            'apply.gender',
-            fields.gender && t(`apply.${fields.gender}` as TranslationKey),
-        ],
-        ['apply.department_id', application.department],
-        ['apply.branch_id', application.branch ?? t('apply.noBranch')],
-        ['applications.session', application.session],
-        [
-            'apply.hifz_status',
-            fields.hifz_status &&
-                `${t(`apply.hifz.${fields.hifz_status}` as TranslationKey)}${fields.current_para ? ` — ${t('apply.current_para')} ${fields.current_para}` : ''}`,
-        ],
-        ['apply.previous_school', fields.previous_school],
-        ['apply.previous_class', fields.previous_class],
-        [
-            'apply.father_mobile',
-            fields.father_mobile && (
-                <a
-                    href={`tel:${fields.father_mobile}`}
-                    className="inline-flex min-h-11 items-center gap-2 text-brand-ink underline"
-                >
-                    <Phone className="size-4" aria-hidden="true" />
-                    <bdi dir="ltr">{fields.father_mobile}</bdi>
-                </a>
-            ),
-        ],
-        [
-            'apply.guardian_whatsapp',
-            fields.guardian_whatsapp && (
-                <bdi dir="ltr">{fields.guardian_whatsapp}</bdi>
-            ),
-        ],
-        ['apply.guardian_name', fields.guardian_name],
-        ['apply.guardian_relationship', fields.guardian_relationship],
-        ['apply.current_address', fields.current_address],
-    ];
-
     return (
         <AdminPageContent>
-            <Head title={application.student ?? t('applications.details')} />
+            <Head title={title} />
             <AdminPageHeader
-                title={application.student ?? t('applications.details')}
-                description={`${t('apply.number')}: ${application.number ?? '—'}`}
+                title={title}
+                description={[
+                    `${t('apply.number')}: ${application.number ?? '—'}`,
+                    application.department,
+                    application.branch,
+                    application.session,
+                    t(`applications.channel.${application.channel}`),
+                    application.sent_at &&
+                        formatDateTime(application.sent_at, locale),
+                ]
+                    .filter(Boolean)
+                    .map(isolate)
+                    .join(' · ')}
                 actions={
-                    <div className="flex flex-wrap gap-2">
+                    <>
                         <Button asChild variant="outline">
                             <Link href={index.url()}>
                                 {t('applications.back')}
@@ -130,18 +111,25 @@ export default function AdmissionApplicationPage({
                                 target="_blank"
                                 rel="noopener"
                             >
-                                <Printer className="size-4" />
+                                <Printer
+                                    className="size-4"
+                                    aria-hidden="true"
+                                />
                                 {t('applications.print')}
                             </a>
                         </Button>
-                    </div>
+                    </>
                 }
             />
             <section className={cardClass}>
                 <div className="flex flex-wrap items-center gap-3">
                     <StatusBadge status={status} />
                     <p className="min-w-0 flex-1 basis-60 text-sm text-muted-foreground">
-                        {t(`applications.next.${status}` as TranslationKey)}
+                        {t(
+                            status === 'enrolled' && application.confirmed_at
+                                ? 'applications.next.confirmed'
+                                : `applications.next.${status}`,
+                        )}
                     </p>
                 </div>
                 {application.message && (
@@ -152,218 +140,192 @@ export default function AdmissionApplicationPage({
                         {application.message}
                     </p>
                 )}
-                {errors.status && (
+                {steps.accept && steps.missing.length > 0 && (
+                    <div className="mt-3 rounded-lg bg-warning-soft p-3 text-sm text-warning-ink">
+                        <p className="flex items-center gap-2 font-medium">
+                            <CircleAlert
+                                className="size-4 shrink-0"
+                                aria-hidden="true"
+                            />
+                            {t('applications.beforeAccept')}
+                        </p>
+                        <ul className="ms-6 mt-1 list-disc">
+                            {steps.missing.map((item) => (
+                                <li key={item}>
+                                    {t(
+                                        `applications.missing.${item}` as TranslationKey,
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                )}
+                {(errors.status || errors.student_id) && !asking && (
                     <p role="alert" className="mt-3 text-sm text-destructive">
-                        {errors.status}
+                        {errors.status ?? errors.student_id}
                     </p>
                 )}
                 <div className="mt-4 flex flex-wrap gap-2">
-                    {undecided && (
-                        <>
-                            <Button onClick={() => setStep('accept')}>
-                                {t('applications.accept')}
-                            </Button>
-                            {status !== 'under_review' && (
-                                <Button
-                                    variant="outline"
-                                    disabled={processing}
-                                    onClick={() => move('under_review')}
-                                >
-                                    {t('applications.startReview')}
-                                </Button>
-                            )}
-                            {status !== 'correction_requested' && (
-                                <Button
-                                    variant="outline"
-                                    onClick={() =>
-                                        setStep('correction_requested')
-                                    }
-                                >
-                                    {t('applications.askFamily')}
-                                </Button>
-                            )}
-                            <Button
-                                variant="outline"
-                                onClick={() => setStep('correct')}
-                            >
-                                {t('applications.correct')}
-                            </Button>
-                            <Button
-                                variant="outline"
-                                className="text-destructive"
-                                onClick={() => setStep('rejected')}
-                            >
-                                {t('applications.refuse')}
-                            </Button>
-                        </>
-                    )}
-                    {status === 'rejected' && (
+                    {steps.accept && (
                         <Button
-                            variant="outline"
-                            disabled={processing}
-                            onClick={() => move('under_review')}
+                            disabled={steps.missing.length > 0}
+                            onClick={() => setAsking('accept')}
                         >
-                            {t('applications.reopen')}
+                            {t('applications.accept')}
                         </Button>
                     )}
-                    {application.record && !application.record.archived && (
-                        <Button asChild>
+                    {steps.confirm && (
+                        <Button
+                            disabled={
+                                fee !== null && fee.required && !fee.settled
+                            }
+                            onClick={() => setAsking('confirm')}
+                        >
+                            {t('applications.confirm')}
+                        </Button>
+                    )}
+                    {record && !record.archived && (
+                        <Button
+                            asChild
+                            variant={record.waiting ? 'default' : 'outline'}
+                        >
                             <Link
                                 href={
-                                    application.record.waiting
+                                    record.waiting
                                         ? admissionForm.url({
                                               query: {
-                                                  student_id:
-                                                      application.record.id,
+                                                  student_id: record.id,
                                               },
                                           })
-                                        : `/admin/students/${application.record.id}`
+                                        : `/admin/students/${record.id}`
                                 }
                             >
                                 {t(
-                                    application.record.waiting
+                                    record.waiting
                                         ? 'applications.finish'
                                         : 'applications.openStudent',
                                 )}
                             </Link>
                         </Button>
                     )}
-                </div>
-            </section>
-            <section className={cardClass}>
-                <h2 className="mb-3 font-semibold">
-                    {t('applications.details')}
-                </h2>
-                <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {details.map(([label, value]) => (
-                        <div key={label} className="min-w-0">
-                            <dt className="text-sm text-muted-foreground">
-                                {t(label)}
-                            </dt>
-                            <dd className="font-medium break-words whitespace-pre-line">
-                                <bdi>{value || '—'}</bdi>
-                            </dd>
-                        </div>
+                    {steps.moves.map((next) => (
+                        <Button
+                            key={next}
+                            variant="outline"
+                            className={
+                                next === 'rejected' ? 'text-destructive' : ''
+                            }
+                            disabled={processing}
+                            onClick={() =>
+                                next === 'under_review'
+                                    ? move(next)
+                                    : setAsking(next)
+                            }
+                        >
+                            {t(
+                                next === 'under_review' && status === 'rejected'
+                                    ? 'applications.reopen'
+                                    : MOVE_WORDS[next],
+                            )}
+                        </Button>
                     ))}
-                </dl>
-            </section>
-            <section className={cardClass}>
-                <h2 className="mb-3 font-semibold">{t('apply.documents')}</h2>
-                {application.documents.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">
-                        {t('applications.noDocuments')}
+                    {steps.correct && (
+                        <Button asChild variant="outline">
+                            <Link href={edit.url(application.id)}>
+                                <Pencil className="size-4" aria-hidden="true" />
+                                {t(
+                                    status === 'draft'
+                                        ? 'applications.finishDraft'
+                                        : 'applications.correct',
+                                )}
+                            </Link>
+                        </Button>
+                    )}
+                    {whatsapp && (
+                        <WhatsAppButton
+                            number={whatsapp.to}
+                            message={whatsapp.text}
+                            name={application.father ?? title}
+                        />
+                    )}
+                </div>
+                {steps.confirm && fee?.required && !fee.settled && (
+                    <p className="mt-2 text-sm text-muted-foreground">
+                        {t('applications.feeFirst')}
                     </p>
-                ) : (
-                    <ul className="grid gap-2 sm:grid-cols-2">
-                        {application.documents.map((item) => (
-                            <li key={item.id}>
-                                <a
-                                    href={documentFile.url({
-                                        application: application.id,
-                                        document: item.id,
-                                    })}
-                                    target="_blank"
-                                    rel="noopener"
-                                    className="flex min-h-11 items-center gap-3 rounded-lg border border-border p-3 hover:bg-muted/50"
-                                >
-                                    <FileText
-                                        className="size-5 shrink-0"
-                                        aria-hidden="true"
-                                    />
-                                    <span className="min-w-0">
-                                        <span className="block font-medium">
-                                            {item.name}
-                                        </span>
-                                        <bdi className="block truncate text-xs text-muted-foreground">
-                                            {item.file} · {item.size_kb} KB
-                                        </bdi>
-                                    </span>
-                                </a>
-                            </li>
-                        ))}
-                    </ul>
                 )}
             </section>
-            <section className={cardClass}>
-                <h2 className="mb-3 font-semibold">
-                    {t('applications.history')}
-                </h2>
-                <ol className="grid gap-3">
-                    {application.history.map((entry) => (
-                        <li
-                            key={entry.id}
-                            className="border-s-2 border-border ps-3 text-sm"
-                        >
-                            <p className="font-medium">
-                                {t(
-                                    `applications.action.${entry.action}` as TranslationKey,
-                                )}
-                            </p>
-                            <p className="text-muted-foreground">
-                                {[
-                                    entry.by ?? t('applications.byFamily'),
-                                    entry.at &&
-                                        formatDateTime(entry.at, locale),
-                                ]
-                                    .filter(Boolean)
-                                    .join(' · ')}
-                            </p>
-                            {entry.remarks && (
-                                <p dir="auto" className="whitespace-pre-line">
-                                    {entry.remarks}
-                                </p>
-                            )}
-                        </li>
-                    ))}
-                </ol>
-            </section>
-            {step === 'accept' && (
+            <div className="grid items-start gap-4 lg:grid-cols-2">
+                <div className="grid min-w-0 gap-4">
+                    <Answers sections={application.sections} />
+                </div>
+                <div className="grid min-w-0 gap-4">
+                    {fee && (
+                        <FeeCard applicationId={application.id} fee={fee} />
+                    )}
+                    {status !== 'draft' && (
+                        <>
+                            <Papers
+                                applicationId={application.id}
+                                papers={application.documents}
+                                canEdit={steps.plan}
+                            />
+                            <Meetings
+                                applicationId={application.id}
+                                kind="assessments"
+                                items={application.assessments}
+                                planning={planning}
+                            />
+                            <Meetings
+                                applicationId={application.id}
+                                kind="interviews"
+                                items={application.interviews}
+                                planning={planning}
+                            />
+                            <Messages
+                                applicationId={application.id}
+                                messages={application.messages}
+                            />
+                        </>
+                    )}
+                    <History history={application.history} />
+                </div>
+            </div>
+            {asking === 'accept' && (
+                <AcceptDialog
+                    application={application}
+                    lookalikes={lookalikes}
+                    onClose={close}
+                />
+            )}
+            {asking === 'confirm' && (
                 <ConfirmDialog
-                    title={t('applications.accept')}
-                    text={t('applications.acceptText', {
-                        name: application.student ?? '',
-                    })}
-                    action={t('applications.accept')}
-                    processing={processing}
+                    title={t('applications.confirm')}
+                    text={t('applications.confirmText', { name: title })}
+                    action={t('applications.confirm')}
                     destructive={false}
+                    processing={processing}
                     onClose={close}
                     onConfirm={() =>
                         router.post(
-                            accept.url(application.id),
+                            confirm.url(application.id),
                             {},
                             options(close),
                         )
                     }
                 />
             )}
-            {(step === 'correction_requested' || step === 'rejected') && (
+            {asking && asking !== 'accept' && asking !== 'confirm' && (
                 <ReasonDialog
-                    key={step}
+                    key={asking}
                     open
-                    title={t(
-                        step === 'rejected'
-                            ? 'applications.refuse'
-                            : 'applications.askFamily',
-                    )}
+                    title={t(MOVE_WORDS[asking])}
                     description={t('applications.familySees')}
-                    confirmLabel={t(
-                        step === 'rejected'
-                            ? 'applications.refuse'
-                            : 'applications.askFamily',
-                    )}
+                    confirmLabel={t(MOVE_WORDS[asking])}
                     error={errors.message ?? errors.status}
                     processing={processing}
                     onClose={close}
-                    onConfirm={(message) => move(step, message)}
-                />
-            )}
-            {step === 'correct' && (
-                <CorrectDialog
-                    id={application.id}
-                    fields={fields}
-                    departments={departments}
-                    branches={branches}
-                    onClose={close}
+                    onConfirm={(message) => move(asking, message)}
                 />
             )}
         </AdminPageContent>

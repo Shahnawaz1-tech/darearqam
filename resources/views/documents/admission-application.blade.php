@@ -1,19 +1,7 @@
 @php
-    // The caller supplies application data and localized labels for the selected language.
+    // The answers beside the questions, as AdmissionForm::read() gives them.
     $documentLocale = in_array($locale ?? 'ur', ['ur', 'en', 'ar'], true) ? ($locale ?? 'ur') : 'ur';
-    $labels = $labels ?? [];
-    $label = function ($key, $fallback) use ($labels, $documentLocale) {
-        $translationKey = 'admissionPrint_'.$key;
-        $translation = trans($translationKey, [], $documentLocale);
-
-        return ($labels ?? [])[$key] ?? ($translation === $translationKey ? $fallback : $translation);
-    };
-    $sections = [
-        ['student', 'Student information', ['student_name' => 'Student name', 'father_name' => 'Father’s name', 'date_of_birth' => 'Date of birth', 'gender' => 'Gender']],
-        ['guardian', 'Guardian information', ['father_mobile' => 'Contact number', 'guardian_name' => 'Guardian name', 'guardian_relationship' => 'Relationship', 'guardian_whatsapp' => 'Guardian contact', 'emergency_contact' => 'Emergency contact']],
-        ['address', 'Address', ['permanent_address' => 'Permanent address', 'current_address' => 'Current address']],
-        ['academic', 'Academic information', ['academic_session' => 'Academic session', 'department' => 'Department', 'class_name' => 'Class', 'section_name' => 'Section', 'previous_school' => 'Previous school', 'previous_class' => 'Previous class']],
-    ];
+    $label = fn (string $key, string $fallback): string => \App\Support\Admissions\PrintWords::of($key, $documentLocale) ?? $fallback;
 @endphp
 <!doctype html>
 <html lang="{{ $documentLocale }}" dir="{{ $documentLocale === 'en' ? 'ltr' : 'rtl' }}">
@@ -54,16 +42,19 @@
             @if (!empty($logo)) <img src="{{ $logo }}" alt=""> @endif
             <h1>{{ $institutionName }}</h1>
             <p>{{ $label('heading', 'Admission application') }}</p>
-            @if (!empty($application['admission_number']))
-                <p>{{ $label('number', 'Application number') }} {{ $application['admission_number'] }}</p>
+            @if ($application->admission_number)
+                <p>{{ $label('number', 'Application number') }} <bdi dir="ltr">{{ $application->admission_number }}</bdi></p>
             @endif
         </header>
-        @foreach ($sections as [$sectionKey, $sectionTitle, $fields])
+        @foreach ($sections as $section)
             <section>
-                <h2>{{ $label($sectionKey, $sectionTitle) }}</h2>
+                <h2>{{ $section['title'] ?? $label('section.'.$section['key'], $section['key']) }}</h2>
                 <dl>
-                    @foreach ($fields as $field => $fallback)
-                        <div><dt>{{ $label($field, $fallback) }}</dt><dd>{{ $application[$field] ?? '—' }}</dd></div>
+                    @foreach ($section['answers'] as $answer)
+                        <div>
+                            <dt>{{ $answer['label'] ?? $label($answer['key'], $answer['key']) }}</dt>
+                            <dd>{{ \App\Support\Admissions\PrintWords::answer($answer, $documentLocale) }}</dd>
+                        </div>
                     @endforeach
                 </dl>
             </section>

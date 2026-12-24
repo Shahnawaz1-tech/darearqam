@@ -4,19 +4,29 @@ import { cardClass } from '@/components/exams/shared';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
 import { online as saveOnline } from '@/routes/admin/admission-applications';
+import { index as sessions } from '@/routes/admin/academic-sessions';
+import { index as admissionSettings } from '@/routes/admin/admission-settings';
 import { index as websiteSettings } from '@/routes/admin/homepage';
 
 export type Online = {
     open: boolean;
     website_open: boolean;
     url: string | null;
+    /** Why families cannot apply although it is switched on. */
+    reason: string | null;
 };
+
+/** Reasons other than the switch itself and the website, which have their own words. */
+const HOLDS = ['plan', 'not_yet', 'over', 'session', 'full'] as const;
 
 /** The owner opens or closes the form families fill in on the website. */
 export function OnlineSwitch({ online }: { online: Online }) {
     const { t } = useI18n();
     const { processing, options } = useSave();
-    const reachable = online.open && online.website_open;
+    const held = online.open
+        ? HOLDS.find((reason) => reason === online.reason)
+        : undefined;
+    const reachable = online.open && online.website_open && !held;
 
     return (
         <section
@@ -25,7 +35,7 @@ export function OnlineSwitch({ online }: { online: Online }) {
             <div className="min-w-0 flex-1 basis-64">
                 <h2 className="font-semibold">
                     {t(
-                        online.open
+                        online.open && !held
                             ? 'applications.onlineOpen'
                             : 'applications.onlineClosed',
                     )}
@@ -34,9 +44,11 @@ export function OnlineSwitch({ online }: { online: Online }) {
                     {t(
                         !online.open
                             ? 'applications.onlineClosedHint'
-                            : reachable
-                              ? 'applications.onlineShare'
-                              : 'applications.websiteClosed',
+                            : held
+                              ? `applications.held.${held}`
+                              : reachable
+                                ? 'applications.onlineShare'
+                                : 'applications.websiteClosed',
                     )}{' '}
                     {reachable && online.url && (
                         <a
@@ -48,7 +60,19 @@ export function OnlineSwitch({ online }: { online: Online }) {
                             <bdi dir="ltr">{online.url}</bdi>
                         </a>
                     )}
-                    {online.open && !online.website_open && (
+                    {held && held !== 'plan' && (
+                        <Link
+                            href={
+                                held === 'session'
+                                    ? sessions.url()
+                                    : admissionSettings.url()
+                            }
+                            className="text-brand-ink underline"
+                        >
+                            {t('applications.openSettings')}
+                        </Link>
+                    )}
+                    {online.open && !held && !online.website_open && (
                         <Link
                             href={websiteSettings.url()}
                             className="text-brand-ink underline"

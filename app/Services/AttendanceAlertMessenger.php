@@ -38,7 +38,7 @@ class AttendanceAlertMessenger
     /** @param array<int, string> $parameters
      * @return array{ok:bool, detail:string}
      */
-    private function sendWhatsApp(string $number, array $parameters): array
+    public function sendWhatsApp(string $number, array $parameters, ?string $template = null, ?string $language = null): array
     {
         $phoneNumberId = config('services.whatsapp_cloud.phone_number_id');
         $token = config('services.whatsapp_cloud.access_token');
@@ -54,8 +54,8 @@ class AttendanceAlertMessenger
                 'to' => $this->toE164($number),
                 'type' => 'template',
                 'template' => [
-                    'name' => config('services.whatsapp_cloud.template'),
-                    'language' => ['code' => config('services.whatsapp_cloud.language')],
+                    'name' => $template ?? config('services.whatsapp_cloud.template'),
+                    'language' => ['code' => $language ?? config('services.whatsapp_cloud.language')],
                     'components' => [[
                         'type' => 'body',
                         'parameters' => array_map(fn (string $value): array => ['type' => 'text', 'text' => $value], $parameters),
@@ -69,7 +69,7 @@ class AttendanceAlertMessenger
     }
 
     /** @return array{ok:bool, detail:string} */
-    private function sendSms(string $number, string $message): array
+    public function sendSms(string $number, string $message): array
     {
         $sid = config('services.twilio.account_sid');
         $token = config('services.twilio.auth_token');

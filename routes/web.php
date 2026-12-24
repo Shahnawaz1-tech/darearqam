@@ -2,7 +2,12 @@
 
 use App\Http\Controllers\Admin\AcademicSessionController;
 use App\Http\Controllers\Admin\AdmissionApplicationController;
+use App\Http\Controllers\Admin\AdmissionDocumentController;
+use App\Http\Controllers\Admin\AdmissionFeeController;
+use App\Http\Controllers\Admin\AdmissionMeetingController;
+use App\Http\Controllers\Admin\AdmissionReportController;
 use App\Http\Controllers\Admin\AdmissionSettingsController;
+use App\Http\Controllers\Admin\AdmissionSetupController;
 use App\Http\Controllers\Admin\AttendanceAlertSettingsController;
 use App\Http\Controllers\Admin\AttendanceController;
 use App\Http\Controllers\Admin\BranchController;
@@ -116,6 +121,7 @@ Route::post('madrasa/apply', [AdmissionApplyController::class, 'store'])->middle
 Route::get('madrasa/apply/status', [AdmissionApplyController::class, 'status'])->name('madrasa.apply.status');
 Route::post('madrasa/apply/status', [AdmissionApplyController::class, 'find'])->middleware('throttle:admission-status')->name('madrasa.apply.find');
 Route::delete('madrasa/apply/status', [AdmissionApplyController::class, 'forget'])->name('madrasa.apply.forget');
+Route::post('madrasa/apply/status/reply', [AdmissionApplyController::class, 'reply'])->middleware('throttle:admission-apply')->name('madrasa.apply.reply');
 Route::get('madrasa/{section}', [MadrasaSiteController::class, 'section'])->name('madrasa.section');
 Route::get('madrasa/{section}/{entry}', [MadrasaSiteController::class, 'show'])->name('madrasa.show');
 Route::post('demo-request', PublicDemoRequestController::class)
@@ -138,6 +144,7 @@ Route::prefix('m/{site}')->where(['site' => '[a-z0-9-]+'])->middleware(OpenMadra
     Route::get('apply/status', [AdmissionApplyController::class, 'status'])->name('apply.status');
     Route::post('apply/status', [AdmissionApplyController::class, 'find'])->middleware('throttle:admission-status')->name('apply.find');
     Route::delete('apply/status', [AdmissionApplyController::class, 'forget'])->name('apply.forget');
+    Route::post('apply/status/reply', [AdmissionApplyController::class, 'reply'])->middleware('throttle:admission-apply')->name('apply.reply');
     Route::get('{section}', [MadrasaSiteController::class, 'section'])->name('section');
     Route::get('{section}/{entry}', [MadrasaSiteController::class, 'show'])->name('show');
 });
@@ -206,12 +213,20 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
             ->name('admin.settings.edit');
         Route::get('admin/admission-settings', [AdmissionSettingsController::class, 'index'])
             ->name('admin.admission-settings.index');
-        Route::post('admin/admission-settings/{catalog}', [AdmissionSettingsController::class, 'store'])
-            ->name('admin.admission-settings.store');
-        Route::patch('admin/admission-settings/{catalog}/{record}', [AdmissionSettingsController::class, 'update'])
-            ->name('admin.admission-settings.update');
-        Route::delete('admin/admission-settings/{catalog}/{record}', [AdmissionSettingsController::class, 'destroy'])
-            ->name('admin.admission-settings.destroy');
+        // One set of admission rules for the whole madrasa: a branch admin only reads it.
+        Route::middleware(RequireTenantRole::class.':owner,admin')->group(function (): void {
+            Route::post('admin/admission-settings/{catalog}', [AdmissionSettingsController::class, 'store'])
+                ->name('admin.admission-settings.store');
+            Route::patch('admin/admission-settings/{catalog}/{record}', [AdmissionSettingsController::class, 'update'])
+                ->name('admin.admission-settings.update');
+            Route::delete('admin/admission-settings/{catalog}/{record}', [AdmissionSettingsController::class, 'destroy'])
+                ->name('admin.admission-settings.destroy');
+            Route::put('admin/admission-settings/options/{section}', [AdmissionSetupController::class, 'options'])->name('admin.admission-settings.options');
+            Route::put('admin/admission-settings/form', [AdmissionSetupController::class, 'form'])->name('admin.admission-settings.form');
+            Route::post('admin/admission-tests', [AdmissionSetupController::class, 'storeTemplate'])->name('admin.admission-tests.store');
+            Route::put('admin/admission-tests/{template}', [AdmissionSetupController::class, 'updateTemplate'])->name('admin.admission-tests.update');
+            Route::delete('admin/admission-tests/{template}', [AdmissionSetupController::class, 'destroyTemplate'])->name('admin.admission-tests.destroy');
+        });
         Route::patch('admin/settings', [BrandingController::class, 'update'])
             ->name('admin.settings.update');
         Route::post('admin/settings/logo', [BrandingController::class, 'updateLogo'])
@@ -384,17 +399,34 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
             Route::delete('entries/{type}/{id}', [HomepageController::class, 'destroy'])->whereNumber('id')->name('entries.destroy');
         });
 
-        // Applications sent from the website
+        // Admission applications, from the website and from the office
+        Route::get('admin/admissions', [AdmissionReportController::class, 'dashboard'])->name('admin.admissions.dashboard');
+        Route::get('admin/admissions/reports', [AdmissionReportController::class, 'index'])->name('admin.admissions.reports');
+        Route::get('admin/admissions/reports/export', [AdmissionReportController::class, 'export'])->name('admin.admissions.export');
         Route::prefix('admin/admission-applications')->name('admin.admission-applications.')->group(function (): void {
             Route::get('/', [AdmissionApplicationController::class, 'index'])->name('index');
             Route::put('online', [AdmissionApplicationController::class, 'toggle'])->middleware(RequireTenantRole::class.':owner,admin')->name('online');
-            Route::get('{application}', [AdmissionApplicationController::class, 'show'])->whereNumber('application')->name('show');
-            Route::patch('{application}', [AdmissionApplicationController::class, 'update'])->whereNumber('application')->name('update');
-            Route::patch('{application}/status', [AdmissionApplicationController::class, 'status'])->whereNumber('application')->name('status');
-            Route::post('{application}/accept', [AdmissionApplicationController::class, 'accept'])->whereNumber('application')->name('accept');
-            Route::get('{application}/print', [AdmissionApplicationController::class, 'print'])->whereNumber('application')->name('print');
-            Route::get('{application}/documents/{document}', [AdmissionApplicationController::class, 'document'])
-                ->whereNumber(['application', 'document'])->name('document');
+            Route::get('create', [AdmissionApplicationController::class, 'create'])->name('create');
+            Route::post('/', [AdmissionApplicationController::class, 'store'])->name('store');
+            Route::prefix('{application}')->whereNumber(['application', 'document', 'message', 'meeting'])->group(function (): void {
+                Route::get('/', [AdmissionApplicationController::class, 'show'])->name('show');
+                Route::get('edit', [AdmissionApplicationController::class, 'edit'])->name('edit');
+                Route::patch('/', [AdmissionApplicationController::class, 'update'])->name('update');
+                Route::patch('status', [AdmissionApplicationController::class, 'status'])->name('status');
+                Route::post('accept', [AdmissionApplicationController::class, 'accept'])->name('accept');
+                Route::post('confirm', [AdmissionApplicationController::class, 'confirm'])->name('confirm');
+                Route::post('challan', AdmissionFeeController::class)->name('challan');
+                Route::post('messages/{message}', [AdmissionApplicationController::class, 'resend'])->name('messages.resend');
+                Route::get('print', [AdmissionApplicationController::class, 'print'])->name('print');
+                Route::get('documents/{document}', [AdmissionDocumentController::class, 'show'])->name('document');
+                Route::post('documents', [AdmissionDocumentController::class, 'store'])->name('documents.store');
+                Route::patch('documents/{document}', [AdmissionDocumentController::class, 'update'])->name('documents.update');
+                Route::whereIn('type', ['assessments', 'interviews'])->group(function (): void {
+                    Route::post('{type}', [AdmissionMeetingController::class, 'store'])->name('meetings.store');
+                    Route::put('{type}/{meeting}', [AdmissionMeetingController::class, 'update'])->name('meetings.update');
+                    Route::delete('{type}/{meeting}', [AdmissionMeetingController::class, 'cancel'])->name('meetings.cancel');
+                });
+            });
         });
 
         // Notices
@@ -581,6 +613,13 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
             Route::delete('discussions/{thread}/messages/{message}', [DiscussionController::class, 'destroyMessage'])->name('discussions.messages.destroy');
         });
     }
+
+    // Admission tests and interviews: the person named for one enters its result.
+    Route::middleware(RequireTenantRole::class.':owner,admin,branch_admin,staff,member')->group(function (): void {
+        Route::get('admission-meetings', [AdmissionMeetingController::class, 'index'])->name('admission-meetings.index');
+        Route::patch('admission-meetings/{type}/{meeting}', [AdmissionMeetingController::class, 'record'])
+            ->whereIn('type', ['assessments', 'interviews'])->whereNumber('meeting')->name('admission-meetings.record');
+    });
 
     Route::get('staff/dashboard', TeacherDashboardController::class)
         ->middleware(RequireTenantRole::class.':staff,member')
