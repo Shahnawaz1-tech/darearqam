@@ -20,8 +20,8 @@ Start here in a new session. Last updated: 24 December 2026, branch `shan_darear
 | `2027_12_27_000004_add_salaries` | 4 | Applied, same day |
 | `2027_12_27_000005_add_donations` | 4 | Applied, same day |
 | `2027_12_27_000006_add_cash_transfers` | 4 | Applied, same day |
-| `2027_12_28_000001_add_hostels` | 5 | **Not applied** (checked 24 December 2026) |
-| `2027_12_28_000002_add_library` | 5 | **Not applied** |
+| `2027_12_28_000001_add_hostels` | 5 | Applied 24 December 2026, after a backup |
+| `2027_12_28_000002_add_library` | 5 | Applied, same day |
 
 The two Phase 2 migrations were run up, down and up again on a throwaway SQLite database with no rows lost. On the local MySQL 8.0 database only "up" was run: no row counts changed and no broken references. Undoing them has not been tried on MySQL. The backup is in `storage/app/private/backups` (not in git); restoring it has not been tried.
 
@@ -30,7 +30,7 @@ The three Phase 3 migrations were run up, down and up again on a throwaway SQLit
 The six Phase 4 migrations ran on the empty MySQL test database `darearqam_test`, and as an upgrade on a throwaway SQLite database that already held records. On a copy of it they were undone and run again: students, accounts, madrasas, classes, fee bills and payments were all kept, with no broken references. Undoing them drops the new finance tables, so anything entered in those would be lost. 
 Before they ran on `darearqam_db`, the backup taken for it was restored into `darearqam_test` (all 95 tables and 158 rows came back) and the six migrations were rehearsed on that copy. On both, the only old table that changed was the migration log, and the 11 new tables are empty. The local database had no fee records, so converting old fees on real data is covered by tests only. The test database was emptied afterwards.
 
-The two Phase 5 migrations add new tables and one column, `fee_structures.hostel_only`. They ran on a throwaway SQLite database that already held records, and on `darearqam_test` (MySQL 8.0) they were run, undone and run again. They have not been rehearsed on a copy of `darearqam_db`. Until they run there, signed-in pages fail, because the menu reads the new tables.
+The two Phase 5 migrations add new tables and one column, `fee_structures.hostel_only`. They ran on a throwaway SQLite database that already held records, and on `darearqam_test` (MySQL 8.0) they were run, undone and run again. Before they ran on `darearqam_db`, its backup was restored into `darearqam_test` (all 106 tables and 159 rows matched) and the two migrations were rehearsed on that copy. On both, nine empty tables were added and the only old table that changed was the migration log. The test database was emptied afterwards. Undoing them on real data has not been tried.
 
 Older files in `docs/` are history. Where they differ from this file, this file is newer.
 
@@ -430,13 +430,13 @@ Choices made while building, for the owner to confirm:
 
 Checked on 23 and 24 December 2026:
 
+- After migrating `darearqam_db`, every page without a record number in its address (129) was loaded as each of the five local accounts and as a visitor: no server errors, and no record changed.
 - Tests: 713 on SQLite, 711 passed, 2 skipped. The 92 hostel, library, finance and menu tests also passed on MySQL 8.0 (`darearqam_test`). After the last two screen fixes the menu and translation tests passed again (14).
 - Type check, lint of the new screens, code style and the frontend build pass. PHPStan still reports 563 older notes; none are on lines from this phase.
 - In a browser on a throwaway database: the hostel list at 360px in English; the hostel page, roll call, lending list and lend form at 360px in Urdu; the book list at 768px in Urdu; the fee form, a roll call saved and a book lent at 1280px in English; a student's own room and books, a warden's hostel page and menu, and a parent's menu at 360px.
 
 Not checked:
 
-- `darearqam_db`: the migrations have not run there.
 - Through the screens (tests only): adding a hostel or room, giving a bed, moving or ending a stay, adding a book, taking a copy back or marking it lost, naming a librarian.
 - A branch admin in the browser, Arabic screens, a real phone.
 - Two people saving at the same moment on MySQL. The code locks rows and the database refuses duplicates; no load was applied.
@@ -532,3 +532,4 @@ These are questions only. Nothing here is decided.
 | 23 December 2026 | Local database backed up, the backup test-restored, then the six Phase 4 migrations applied |
 | 23 December 2026 | Phase 5 approved and done: hostels, night roll call, hostel fees, library, own room and books. Tests: 713, 711 passed, 2 skipped |
 | 24 December 2026 | Phase 5 screens checked in a browser; borrower label and library menu highlight fixed. The two migrations still wait for approval |
+| 24 December 2026 | Phase 5 migrations run on `darearqam_db` after a backup; pages loaded for every account with no server errors |
