@@ -604,6 +604,9 @@ const GROUPS: NavGroup[] = [
                 key: 'library',
                 label: 'library.books',
                 href: libraryIndex.url(),
+                // "Lent books" lives below this address.
+                exact: true,
+                match: ['/library/books'],
                 icon: Library,
                 requires: ['library.work'],
             },

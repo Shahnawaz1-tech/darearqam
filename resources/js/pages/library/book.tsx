@@ -253,7 +253,7 @@ export default function BookPage({
                         rows={history}
                         columns={[
                             {
-                                label: t('library.borrower'),
+                                label: t('library.borrowerName'),
                                 main: true,
                                 cell: (row) => <bdi>{row.borrower}</bdi>,
                             },

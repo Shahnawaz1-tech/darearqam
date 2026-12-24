@@ -1989,6 +1989,7 @@
     "library.lend": "Lend",
     "library.lendTitle": "Lend a book",
     "library.borrower": "Who is borrowing",
+    "library.borrowerName": "Borrower",
     "library.student": "Student",
     "library.staffMember": "Staff member",
     "library.borrowedOn": "Lent on",
