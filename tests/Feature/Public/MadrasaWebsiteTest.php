@@ -183,6 +183,18 @@ test('settings drive statistics, sections and prayer times', function () {
     expect(sectionKeys($this))->toBe(['contact']);
 });
 
+test('contact boxes left empty reach the pages as text', function () {
+    // An empty box is stored as null. A null WhatsApp number once left the whole home page blank.
+    $owner = memberOf($this->tenant, Tenant::ROLE_OWNER);
+    $settings = $this->actingAs($owner)->get('/admin/homepage')->viewData('page')['props']['settings'];
+    $settings['contact'] = [...$settings['contact'], 'phone' => '', 'whatsapp' => '', 'email' => '', 'map_embed_url' => ''];
+    $this->actingAs($owner)->put('/admin/homepage/settings', $settings)->assertSessionHasNoErrors();
+    auth()->logout();
+
+    $contact = $this->get('/madrasa')->assertOk()->viewData('page')['props']['site']['contact'];
+    expect([$contact['phone'], $contact['whatsapp'], $contact['email'], $contact['map']])->toBe(['', '', '', '']);
+});
+
 test('starter content fills empty fields once and never overwrites', function () {
     $owner = memberOf($this->tenant, Tenant::ROLE_OWNER);
 

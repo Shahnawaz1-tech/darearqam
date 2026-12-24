@@ -54,10 +54,11 @@ class MadrasaSite
             'contact' => [
                 'address' => $p($s['contact']['address']),
                 'hours' => $p($s['contact']['hours']),
-                'phone' => $s['contact']['phone'],
-                'whatsapp' => $s['contact']['whatsapp'],
-                'email' => $s['contact']['email'],
-                'map' => $s['contact']['map_embed_url'],
+                // A box left empty is stored as null; the pages expect text.
+                'phone' => (string) $s['contact']['phone'],
+                'whatsapp' => (string) $s['contact']['whatsapp'],
+                'email' => (string) $s['contact']['email'],
+                'map' => (string) $s['contact']['map_embed_url'],
             ],
             'nav' => $nav,
             'footerText' => $p($s['footer']['text']),
