@@ -97,6 +97,14 @@ use App\Http\Controllers\Student\DiscussionController as StudentDiscussionContro
 use App\Http\Controllers\Student\PrivateStudentFileController;
 use App\Http\Controllers\Student\StudentActionController;
 use App\Http\Controllers\Student\StudentDocumentController;
+use App\Http\Controllers\Syllabus\LessonPlanController;
+use App\Http\Controllers\Syllabus\MiqdarController;
+use App\Http\Controllers\Syllabus\SyllabusAssignmentController;
+use App\Http\Controllers\Syllabus\SyllabusItemController;
+use App\Http\Controllers\Syllabus\SyllabusLibraryController;
+use App\Http\Controllers\Syllabus\SyllabusReportController;
+use App\Http\Controllers\Syllabus\SyllabusSettingsController;
+use App\Http\Controllers\Syllabus\TeachingEntryController;
 use App\Http\Controllers\SyllabusCoverageController;
 use App\Http\Controllers\Teacher\ActionController as TeacherActionController;
 use App\Http\Controllers\Teacher\DashboardController as TeacherDashboardController;
@@ -398,6 +406,43 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::get('admin/teacher-assignments', [TeacherAssignmentController::class, 'index'])->name('admin.teacher-assignments.index');
         Route::post('admin/teacher-assignments', [TeacherAssignmentController::class, 'store'])->name('admin.teacher-assignments.store');
 
+        // Miqdar-e-Khawandagi: what is taught from which syllabus. The policies
+        // decide which syllabi a branch admin may change.
+        Route::prefix('admin/miqdar')->name('admin.miqdar.')->group(function (): void {
+            Route::get('syllabi', [SyllabusLibraryController::class, 'index'])->name('syllabi.index');
+            Route::get('syllabi/create', [SyllabusLibraryController::class, 'create'])->name('syllabi.create');
+            Route::post('syllabi', [SyllabusLibraryController::class, 'store'])->name('syllabi.store');
+            Route::get('syllabi/{syllabus}', [SyllabusLibraryController::class, 'show'])->whereNumber('syllabus')->name('syllabi.show');
+            Route::get('syllabi/{syllabus}/edit', [SyllabusLibraryController::class, 'edit'])->name('syllabi.edit');
+            Route::patch('syllabi/{syllabus}', [SyllabusLibraryController::class, 'update'])->name('syllabi.update');
+            Route::delete('syllabi/{syllabus}', [SyllabusLibraryController::class, 'destroy'])->name('syllabi.destroy');
+            Route::post('syllabi/{syllabus}/revise', [SyllabusLibraryController::class, 'revise'])->name('syllabi.revise');
+            Route::post('syllabi/{syllabus}/archive', [SyllabusLibraryController::class, 'archive'])->name('syllabi.archive');
+            Route::post('syllabi/{syllabus}/restore', [SyllabusLibraryController::class, 'restore'])->name('syllabi.restore');
+            Route::post('syllabi/{syllabus}/classes', [SyllabusAssignmentController::class, 'store'])->name('assignments.store');
+
+            Route::post('versions/{version}/publish', [SyllabusLibraryController::class, 'publish'])->name('versions.publish');
+            Route::post('versions/{version}/spread', [SyllabusLibraryController::class, 'spread'])->name('versions.spread');
+            Route::delete('versions/{version}', [SyllabusLibraryController::class, 'discard'])->name('versions.discard');
+            Route::post('versions/{version}/items', [SyllabusItemController::class, 'store'])->name('items.store');
+            Route::post('versions/{version}/items/many', [SyllabusItemController::class, 'storeMany'])->name('items.many');
+            Route::patch('items/{item}', [SyllabusItemController::class, 'update'])->name('items.update');
+            Route::post('items/{item}/move', [SyllabusItemController::class, 'move'])->name('items.move');
+            Route::post('items/{item}/toggle', [SyllabusItemController::class, 'toggle'])->name('items.toggle');
+            Route::delete('items/{item}', [SyllabusItemController::class, 'destroy'])->name('items.destroy');
+
+            Route::patch('assignments/{assignment}', [SyllabusAssignmentController::class, 'update'])->name('assignments.update');
+            Route::post('assignments/{assignment}/end', [SyllabusAssignmentController::class, 'end'])->name('assignments.end');
+            Route::post('assignments/{assignment}/reopen', [SyllabusAssignmentController::class, 'reopen'])->name('assignments.reopen');
+
+            Route::get('settings', [SyllabusSettingsController::class, 'edit'])->name('settings.edit');
+            Route::patch('settings', [SyllabusSettingsController::class, 'update'])->name('settings.update');
+            Route::post('holidays', [SyllabusSettingsController::class, 'storeHoliday'])->name('holidays.store');
+            Route::delete('holidays/{holiday}', [SyllabusSettingsController::class, 'destroyHoliday'])->name('holidays.destroy');
+            Route::post('programs', [SyllabusSettingsController::class, 'storeProgram'])->name('programs.store');
+            Route::post('programs/{program}/toggle', [SyllabusSettingsController::class, 'toggleProgram'])->name('programs.toggle');
+        });
+
         Route::get('admin/syllabus', [SyllabusController::class, 'index'])->name('admin.syllabus.index');
         Route::patch('admin/syllabus/terms/{year}/{term}/lock', [SyllabusController::class, 'lockTerm'])->name('admin.syllabus.terms.lock');
         Route::patch('admin/syllabus/terms/{year}/{term}/unlock', [SyllabusController::class, 'unlockTerm'])->name('admin.syllabus.terms.unlock');
@@ -665,6 +710,38 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
             Route::post('discussions/{thread}/reply', [DiscussionController::class, 'reply'])->name('discussions.reply');
             Route::delete('discussions/{thread}', [DiscussionController::class, 'destroy'])->name('discussions.destroy');
             Route::delete('discussions/{thread}/messages/{message}', [DiscussionController::class, 'destroyMessage'])->name('discussions.messages.destroy');
+        });
+    }
+
+    // Miqdar-e-Khawandagi: the office, teachers and (if the madrasa allows it)
+    // computer operators read the same pages. App\Services\Syllabus\Tracks
+    // decides which classes each of them reaches.
+    foreach (['admin' => 'owner,admin,branch_admin', 'teacher' => 'staff,member', 'operator' => 'computer_operator'] as $area => $roles) {
+        Route::middleware(RequireTenantRole::class.':'.$roles)->prefix($area.'/miqdar')->name($area.'.miqdar.')->group(function () use ($area): void {
+            Route::get('dashboard', [MiqdarController::class, 'dashboard'])->name('dashboard');
+            Route::get('classes', [MiqdarController::class, 'classes'])->name('classes');
+            Route::get('subjects', [MiqdarController::class, 'subjects'])->name('subjects');
+            Route::get('progress/{assignment}/{section?}', [MiqdarController::class, 'progress'])->whereNumber(['assignment', 'section'])->name('progress');
+            Route::get('analytics', [MiqdarController::class, 'analytics'])->name('analytics');
+            Route::get('planner', [LessonPlanController::class, 'index'])->name('planner');
+            Route::get('history', [TeachingEntryController::class, 'index'])->name('history');
+            Route::get('reports', [SyllabusReportController::class, 'index'])->name('reports');
+            Route::get('reports/export', [SyllabusReportController::class, 'export'])->name('reports.export');
+            Route::get('reports/print', [SyllabusReportController::class, 'print'])->name('reports.print');
+            if ($area === 'operator') {
+                return;
+            }
+
+            Route::get('teach', [TeachingEntryController::class, 'create'])->name('teach');
+            Route::post('entries', [TeachingEntryController::class, 'store'])->name('entries.store');
+            Route::patch('entries/{entry}', [TeachingEntryController::class, 'update'])->name('entries.update');
+            Route::post('entries/{entry}/cancel', [TeachingEntryController::class, 'void'])->name('entries.cancel');
+            Route::post('plans', [LessonPlanController::class, 'store'])->name('plans.store');
+            Route::post('plans/fill', [LessonPlanController::class, 'fill'])->name('plans.fill');
+            Route::patch('plans/{plan}', [LessonPlanController::class, 'update'])->name('plans.update');
+            Route::post('plans/{plan}/missed', [LessonPlanController::class, 'missed'])->name('plans.missed');
+            Route::delete('plans/{plan}', [LessonPlanController::class, 'destroy'])->name('plans.destroy');
+            Route::post('alerts/{alert}/read', [TeachingEntryController::class, 'readAlert'])->name('alerts.read');
         });
     }
 

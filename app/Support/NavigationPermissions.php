@@ -10,6 +10,7 @@ use App\Models\MadrasaClass;
 use App\Models\SalaryPerson;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\Syllabus\SyllabusSettings;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Facades\Gate;
 
@@ -89,6 +90,8 @@ class NavigationPermissions
             'syllabus.admin' => $isAdminRole,
             'syllabus.teacher' => $role === Tenant::ROLE_STAFF,
             'syllabus.operator' => $role === Tenant::ROLE_COMPUTER_OPERATOR,
+            // Operators read the teaching progress only where the madrasa allows it.
+            'miqdar.read' => $role === Tenant::ROLE_COMPUTER_OPERATOR && app(SyllabusSettings::class)->all()['operators_view'],
             // Matches the roles allowed on the offline routes.
             'offline.prepare' => $role !== Tenant::ROLE_COMPUTER_OPERATOR,
         ];

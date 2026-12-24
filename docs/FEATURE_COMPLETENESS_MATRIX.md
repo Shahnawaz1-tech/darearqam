@@ -22,7 +22,8 @@ Audit date: 22 December 2026. Finding ids refer to the [master audit](MASTER_PRO
 | Manual admission | Admin | Needs a current session with open admissions |
 | Academic sessions | Admin | |
 | Sections | Admin | Branch visibility issue SEC-06 |
-| Syllabus targets and coverage | Admin, teacher, operator | |
+| Term targets (was: syllabus targets and coverage) | Admin, teacher, operator | |
+| Miqdar-e-Khawandagi: syllabus builder, daily teaching, planner, reports, alerts | Admin, branch admin, teacher; operator reads if allowed | Built 24 December 2026. Migration run on `darearqam_db`; saving not yet tried on MySQL. See [the test report](../MIQDAR_KHAWANDAGI_TEST_REPORT.md) |
 | Manual student attendance, history and export | Admin, teacher | Future dates accepted |
 | Staff attendance | Admin | No change history |
 | Fee creation, payment, discount and reversal | Owner, admin | Accountant is blocked, BUG-05 |

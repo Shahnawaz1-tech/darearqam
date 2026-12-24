@@ -44,6 +44,9 @@ return [
         // An approved template with two texts: the madrasa's name, then the message.
         'admission_template' => env('WHATSAPP_ADMISSION_TEMPLATE'),
         'admission_language' => env('WHATSAPP_ADMISSION_LANGUAGE', 'en'),
+        // The same two texts, for reminders to teachers about the syllabus.
+        'syllabus_template' => env('WHATSAPP_SYLLABUS_TEMPLATE'),
+        'syllabus_language' => env('WHATSAPP_SYLLABUS_LANGUAGE', 'en'),
     ],
 
     'twilio' => [

@@ -14,6 +14,7 @@ use App\Models\Student;
 use App\Models\StudentPlacement;
 use App\Models\StudentSection;
 use App\Models\Subject;
+use App\Models\SyllabusAssignment;
 use App\Models\SyllabusTarget;
 use App\Models\TeacherAssignment;
 use App\Models\User;
@@ -258,6 +259,7 @@ class ClassController extends Controller
                 || $class->subjects()->exists()
                 || $class->assignedSubjects()->exists()
                 || SyllabusTarget::query()->where('class_id', $class->id)->exists()
+                || SyllabusAssignment::query()->where('class_id', $class->id)->exists()
                 || $class->exams()->exists()
                 || $class->attendances()->exists(),
             __('This class cannot be deleted while students, sections, subjects or history belong to it. Archive it instead.'),

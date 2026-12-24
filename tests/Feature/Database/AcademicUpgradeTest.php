@@ -16,7 +16,9 @@ test('a madrasa that already works keeps its records and its teachers after the 
     DB::setDefaultConnection('upgrade');
     Artisan::call('migrate', ['--force' => true]);
     $name = '2028_01_01_000001_extend_academic_management';
-    Artisan::call('migrate:rollback', ['--path' => "database/migrations/{$name}.php", '--step' => 1, '--force' => true]);
+    // Later migrations build on this one, so they go first.
+    $steps = count(array_filter(glob(database_path('migrations/*.php')), fn (string $file): bool => basename($file, '.php') >= $name));
+    Artisan::call('migrate:rollback', ['--step' => $steps, '--force' => true]);
     expect(Schema::hasTable('teacher_assignments'))->toBeFalse()->and(Schema::hasColumn('classes', 'class_teacher_id'))->toBeFalse();
 
     // Records as the older version wrote them.

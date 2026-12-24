@@ -259,7 +259,7 @@ export type Question = {
     action: string;
     url: string;
     method?: 'post' | 'delete';
-    data?: Record<string, string | number | boolean>;
+    data?: Record<string, string | number | boolean | string[]>;
     destructive?: boolean;
 };
 

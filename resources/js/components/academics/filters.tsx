@@ -11,13 +11,19 @@ export type FilterField = {
     options: { value: string | number; label: string }[];
     /** Filters that mean nothing any more once this one changes. */
     clears?: string[];
+    /** One is always chosen, so there is no "All". */
+    required?: boolean;
+    /** A day instead of a list. */
+    date?: boolean;
 };
 
 /** The filters of a list as an address. The session is always named, because leaving it out means "the current one". */
+const NAMED = ['academic_session_id', 'session'];
+
 export const filterQuery = (values: Record<string, string>) =>
     Object.fromEntries(
         Object.entries(values).filter(
-            ([name, value]) => value !== '' || name === 'academic_session_id',
+            ([name, value]) => value !== '' || NAMED.includes(name),
         ),
     );
 
@@ -31,6 +37,7 @@ export function Filters({
     fields,
     search,
     keep = {},
+    pairs = false,
 }: {
     url: string;
     values: Record<string, string>;
@@ -39,6 +46,8 @@ export function Filters({
     search?: string;
     /** Part of the address that is not a filter, such as the open view. */
     keep?: Record<string, string>;
+    /** Two in a row on a phone, for a page with many filters. */
+    pairs?: boolean;
 }) {
     const { t } = useI18n();
     const [words, setWords] = useState(values.search ?? '');
@@ -55,15 +64,23 @@ export function Filters({
                 onFinish: () => setLoading(false),
             },
         );
-    const names = ['search', ...fields.map((field) => field.name)];
-    const used = names.some((name) => (values[name] ?? '') !== '');
+    const names = [
+        'search',
+        ...fields.filter((field) => !field.required).map((field) => field.name),
+    ];
+    // Days are never empty, so they alone are nothing to reset.
+    const used = names.some(
+        (name) =>
+            (values[name] ?? '') !== '' &&
+            !fields.some((field) => field.name === name && field.date),
+    );
 
     return (
         <form
             role="search"
             aria-label={t('admissions.filters')}
             aria-busy={loading}
-            className={`${cardClass} grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4`}
+            className={`${cardClass} grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4 ${pairs ? 'grid-cols-2' : ''}`}
             onSubmit={(event: FormEvent) => {
                 event.preventDefault();
                 apply({});
@@ -82,35 +99,72 @@ export function Filters({
                 </label>
             )}
             {fields
-                .filter((field) => field.options.length > 0)
+                .filter((field) => field.date || field.options.length > 0)
                 .map((field) => (
-                    <label key={field.name} className="text-sm font-medium">
+                    <label
+                        key={field.name}
+                        className="min-w-0 text-sm font-medium"
+                    >
                         <span className="mb-1 block">{field.label}</span>
-                        <select
-                            className={inputClass}
-                            value={values[field.name] ?? ''}
-                            onChange={(event) =>
-                                apply({
-                                    ...Object.fromEntries(
-                                        (field.clears ?? []).map((name) => [
-                                            name,
-                                            '',
-                                        ]),
-                                    ),
-                                    [field.name]: event.target.value,
-                                })
-                            }
-                        >
-                            <option value="">{t('applications.all')}</option>
-                            {field.options.map((option) => (
-                                <option key={option.value} value={option.value}>
-                                    {option.label}
-                                </option>
-                            ))}
-                        </select>
+                        {field.date ? (
+                            <input
+                                type="date"
+                                className={inputClass}
+                                // Typing a year passes through years like 0002.
+                                key={values[field.name]}
+                                defaultValue={values[field.name] ?? ''}
+                                min="2000-01-01"
+                                onChange={(event) => {
+                                    if (
+                                        event.target.value &&
+                                        event.target.validity.valid
+                                    )
+                                        apply({
+                                            [field.name]: event.target.value,
+                                        });
+                                }}
+                            />
+                        ) : (
+                            <select
+                                className={inputClass}
+                                value={values[field.name] ?? ''}
+                                onChange={(event) =>
+                                    apply({
+                                        ...Object.fromEntries(
+                                            (field.clears ?? []).map((name) => [
+                                                name,
+                                                '',
+                                            ]),
+                                        ),
+                                        [field.name]: event.target.value,
+                                    })
+                                }
+                            >
+                                {!field.required && (
+                                    <option value="">
+                                        {t('applications.all')}
+                                    </option>
+                                )}
+                                {field.options.map((option) => (
+                                    <option
+                                        key={option.value}
+                                        value={option.value}
+                                    >
+                                        {option.label}
+                                    </option>
+                                ))}
+                            </select>
+                        )}
                     </label>
                 ))}
-            <div className="flex min-h-10 flex-wrap items-center gap-2">
+            <div
+                // Nothing to show is no reason for an empty row.
+                className={
+                    search || used || loading
+                        ? `flex min-h-10 flex-wrap items-center gap-2 ${pairs ? 'col-span-2 sm:col-span-1' : ''}`
+                        : 'sr-only'
+                }
+            >
                 {search && (
                     <Button type="submit" variant="outline">
                         {t('admissions.find')}

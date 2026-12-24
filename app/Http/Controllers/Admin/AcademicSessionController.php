@@ -307,7 +307,7 @@ class AcademicSessionController extends Controller
             return true;
         }
 
-        foreach (['class_academic_session', 'admission_applications', 'student_roll_sequences'] as $table) {
+        foreach (['syllabi', 'syllabus_assignments', 'class_academic_session', 'admission_applications', 'student_roll_sequences'] as $table) {
             if (Schema::hasTable($table) && Schema::hasColumn($table, 'academic_session_id')
                 && DB::table($table)->where('academic_session_id', $session->id)->exists()) {
                 return true;
