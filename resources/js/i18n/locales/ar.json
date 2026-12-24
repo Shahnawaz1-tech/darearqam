@@ -2273,5 +2273,17 @@
     "pay.setup.changed": "آخر تغيير: {name} في {date}",
     "pay.setup.save": "حفظ الحساب",
     "pay.setup.viewOnly": "لا يغيّرها إلا المالك أو المدير.",
-    "pay.setup.raastHint": "رقم الجوال المرتبط بالحساب."
+    "pay.setup.raastHint": "رقم الجوال المرتبط بالحساب.",
+    "whatsapp.button": "واتساب",
+    "whatsapp.to": "أرسل عبر واتساب: {name}",
+    "whatsapp.hint": "يفتح واتساب والرسالة مكتوبة، وأنت تضغط إرسال.",
+    "whatsapp.fee": "السلام عليكم. من {madrasa}: رسوم {student} بمبلغ {amount} لم تُدفع بعد. يرجى الدفع أو زيارة المكتب. وإن كنتم قد دفعتم فأخبرونا.",
+    "whatsapp.absent": "السلام عليكم. من {madrasa}: سُجّل غياب {student} بتاريخ {date} ({session}). إن كان هناك عذر فأخبروا المكتب.",
+    "whatsapp.late": "السلام عليكم. من {madrasa}: سُجّل تأخر {student} بتاريخ {date} ({session}).",
+    "whatsapp.tell": "إبلاغ أولياء الأمور ({count})",
+    "whatsapp.tellTitle": "الغياب والتأخر: {date}، {session}",
+    "whatsapp.tellHint": "من الحضور المحفوظ فقط، فاحفظ تغييراتك أولاً. يفتح واتساب والرسالة مكتوبة وأنت تضغط إرسال.",
+    "whatsapp.isAbsent": "غائب",
+    "whatsapp.isLate": "متأخر",
+    "whatsapp.noNumber": "لا يوجد رقم جوال"
 }

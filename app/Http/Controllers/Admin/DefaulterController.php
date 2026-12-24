@@ -14,6 +14,7 @@ use App\Support\FinanceAccess;
 use App\Support\MoneyList;
 use App\Support\MoneyText;
 use App\Support\StudentAccess;
+use App\Support\WhatsApp;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -166,7 +167,7 @@ class DefaulterController extends Controller
     }
 
     /**
-     * @return array{id: int, name: string, father: string|null, number: string|null, class: string|null, contact: string|null, phone: string|null, left: bool, bills: int, oldest: string|null, late: int, owed: int}
+     * @return array{id: int, name: string, father: string|null, number: string|null, class: string|null, contact: string|null, phone: string|null, whatsapp: string|null, left: bool, bills: int, oldest: string|null, late: int, owed: int}
      */
     private function row(Student $student): array
     {
@@ -181,6 +182,7 @@ class DefaulterController extends Controller
             'class' => $student->class?->name,
             'contact' => $student->guardian_name ?: $guardian?->name,
             'phone' => $student->guardian_phone ?: $guardian?->phone ?: $student->phone,
+            'whatsapp' => WhatsApp::forParent($student),
             'left' => $student->trashed() || $student->status !== 'active',
             'bills' => (int) $student->getAttribute('bills'),
             'oldest' => $oldest === null ? null : substr((string) $oldest, 0, 10),

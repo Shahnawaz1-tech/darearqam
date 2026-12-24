@@ -2111,5 +2111,17 @@
     "pay.setup.changed": "آخری تبدیلی: {name}، {date}",
     "pay.setup.save": "اکاؤنٹ محفوظ کریں",
     "pay.setup.viewOnly": "یہ صرف مالک یا ایڈمن تبدیل کر سکتے ہیں۔",
-    "pay.setup.raastHint": "اکاؤنٹ سے منسلک موبائل نمبر۔"
+    "pay.setup.raastHint": "اکاؤنٹ سے منسلک موبائل نمبر۔",
+    "whatsapp.button": "واٹس ایپ",
+    "whatsapp.to": "واٹس ایپ پر بھیجیں: {name}",
+    "whatsapp.hint": "واٹس ایپ لکھے ہوئے پیغام کے ساتھ کھلتا ہے۔ بھیجنے کا بٹن آپ دبائیں گے۔",
+    "whatsapp.fee": "السلام علیکم۔ {madrasa} کی طرف سے: {student} کی فیس {amount} ابھی باقی ہے۔ براہِ کرم ادا کر دیں یا دفتر تشریف لائیں۔ اگر ادا کر چکے ہیں تو ہمیں بتا دیں۔",
+    "whatsapp.absent": "السلام علیکم۔ {madrasa} کی طرف سے: {date} ({session}) کو {student} کی غیر حاضری درج ہوئی ہے۔ کوئی وجہ ہو تو براہِ کرم دفتر کو بتا دیں۔",
+    "whatsapp.late": "السلام علیکم۔ {madrasa} کی طرف سے: {date} ({session}) کو {student} کی دیر سے آمد درج ہوئی ہے۔",
+    "whatsapp.tell": "والدین کو اطلاع دیں ({count})",
+    "whatsapp.tellTitle": "غیر حاضر یا دیر سے: {date}، {session}",
+    "whatsapp.tellHint": "صرف محفوظ شدہ حاضری سے، اس لیے پہلے تبدیلیاں محفوظ کریں۔ واٹس ایپ لکھے ہوئے پیغام کے ساتھ کھلتا ہے اور بھیجنے کا بٹن آپ دباتے ہیں۔",
+    "whatsapp.isAbsent": "غیر حاضر",
+    "whatsapp.isLate": "دیر سے",
+    "whatsapp.noNumber": "موبائل نمبر درج نہیں"
 }

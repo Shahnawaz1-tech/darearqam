@@ -2111,5 +2111,17 @@
     "pay.setup.changed": "Last changed by {name} on {date}",
     "pay.setup.save": "Save account",
     "pay.setup.viewOnly": "Only the owner or an admin can change these.",
-    "pay.setup.raastHint": "The mobile number linked to the account."
+    "pay.setup.raastHint": "The mobile number linked to the account.",
+    "whatsapp.button": "WhatsApp",
+    "whatsapp.to": "Send on WhatsApp: {name}",
+    "whatsapp.hint": "Opens WhatsApp with the message written. You press send.",
+    "whatsapp.fee": "Assalamu alaikum. This is {madrasa}. Fees of {amount} are still to be paid for {student}. Please pay, or visit the office. If you have already paid, please tell us.",
+    "whatsapp.absent": "Assalamu alaikum. This is {madrasa}. {student} was marked absent on {date} ({session}). If there is a reason, please tell the office.",
+    "whatsapp.late": "Assalamu alaikum. This is {madrasa}. {student} was marked late on {date} ({session}).",
+    "whatsapp.tell": "Tell parents ({count})",
+    "whatsapp.tellTitle": "Absent or late: {date}, {session}",
+    "whatsapp.tellHint": "From the saved attendance only, so save your changes first. WhatsApp opens with the message written and you press send.",
+    "whatsapp.isAbsent": "Absent",
+    "whatsapp.isLate": "Late",
+    "whatsapp.noNumber": "No mobile number"
 }

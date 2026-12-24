@@ -484,7 +484,23 @@ The 6c migration adds one table, `payment_accounts`. Before it ran on `darearqam
 
 The copy buttons show only on an `https` address (or `localhost`), because browsers allow copying nowhere else.
 
-**The rest of Phase 6** waits. Suggested order: phone install, push and send-on-WhatsApp buttons; then automatic WhatsApp and recorded payments once there is a public server and the outside accounts. Decisions AA to FF are in its section 8.
+**6b, the send-on-WhatsApp buttons: built 24 December 2026.** Only this part of 6b; phone install and push notifications are not built.
+
+- Maliyat, "Fees still owed": a WhatsApp button on each student with a usable parent number. The message names the madrasa, the student and the amount owed.
+- Hazri, "Attendance": "Tell parents" lists the absent and late students of the saved roll call, each with a button, on the desktop and phone layouts. The message names the madrasa, student, date and session.
+- The button opens WhatsApp with the message written, in the language the office is using. A person presses send. The app sends nothing and keeps no record of it.
+- The number is a guardian's WhatsApp number, else their phone, never the student's own. Landlines and unclear entries get no button.
+- The "may receive alerts" ticks are for automatic alerts, so these buttons do not look at them.
+
+Checked on 24 December 2026:
+
+- Tests: 786 on SQLite, 778 passed, 8 skipped, none failed; the run reported one warning with no details. The 16 new tests cover how numbers are read, that only the absent and late carry one, that a branch sees only its own and another madrasa none, and that staff, parents and students are refused both screens.
+- Type check and the build pass, as do lint and code style of the new files. The two attendance pages and the attendance service were already unformatted and were left that way.
+- In a browser on a throwaway database: both screens in Urdu at phone width and at 1280px, with the message and number behind each button.
+
+Not checked: opening a button in real WhatsApp (none was pressed), a real phone, the English and Arabic screens, a branch admin or accountant in the browser, MySQL (no database change).
+
+**The rest of Phase 6** waits. Suggested order: phone install and push; then automatic WhatsApp and recorded payments once there is a public server and the outside accounts. Decisions AA to FF are in its section 8.
 
 Do not turn on the existing attendance alerts for more than one madrasa: one WhatsApp number serves all, the message names no madrasa, and "sent" only means Meta accepted it.
 
@@ -584,3 +600,4 @@ These are questions only. Nothing here is decided.
 | 24 December 2026 | 6a migration run on `darearqam_db` after a backup; pages loaded for every account with no server errors |
 | 24 December 2026 | Step 6c approved and built: bank details and Raast QR on challans and family fee pages. Tests: 770, 762 passed, 8 skipped |
 | 24 December 2026 | 6c migration run on `darearqam_db` after a backup; pages loaded for every account with no server errors |
+| 24 December 2026 | Send-on-WhatsApp buttons from step 6b built: fee reminders and absent or late students. No database change. Tests: 786, 778 passed, 8 skipped |

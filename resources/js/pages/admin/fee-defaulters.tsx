@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ArrowLeft, Download, Phone, Printer } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { AdminPageContent } from '@/components/admin/admin-page-content';
@@ -12,8 +12,16 @@ import {
 } from '@/components/classwork/shared';
 import { cardClass, formatDate, inputClass } from '@/components/exams/shared';
 import { PaymentDialog } from '@/components/finance/dialogs';
-import { Money, Pill, Stat, Stats, Table } from '@/components/finance/shared';
+import {
+    Money,
+    Pill,
+    Stat,
+    Stats,
+    Table,
+    useMoney,
+} from '@/components/finance/shared';
 import { Button } from '@/components/ui/button';
+import { WhatsAppButton } from '@/components/whatsapp-button';
 import { useI18n } from '@/lib/i18n';
 import { index } from '@/routes/admin/fees';
 import {
@@ -31,6 +39,7 @@ type Row = {
     class: string | null;
     contact: string | null;
     phone: string | null;
+    whatsapp: string | null;
     left: boolean;
     bills: number;
     oldest: string | null;
@@ -64,6 +73,8 @@ export default function FeeDefaulters({
     branches,
 }: Props) {
     const { t, n, locale } = useI18n();
+    const money = useMoney();
+    const madrasa = usePage().props.tenancy?.current?.name ?? '';
     const [draft, setDraft] = useState(filters);
     const [paying, setPaying] = useState<Row | null>(null);
 
@@ -300,9 +311,22 @@ export default function FeeDefaulters({
                         },
                     ]}
                     actions={(row) => (
-                        <Button size="sm" onClick={() => setPaying(row)}>
-                            {t('finance.takePayment')}
-                        </Button>
+                        <>
+                            {row.whatsapp && (
+                                <WhatsAppButton
+                                    number={row.whatsapp}
+                                    name={row.name}
+                                    message={t('whatsapp.fee', {
+                                        madrasa,
+                                        student: row.name,
+                                        amount: money(row.owed),
+                                    })}
+                                />
+                            )}
+                            <Button size="sm" onClick={() => setPaying(row)}>
+                                {t('finance.takePayment')}
+                            </Button>
+                        </>
                     )}
                 />
             )}

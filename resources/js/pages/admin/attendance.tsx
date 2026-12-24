@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ElementType } from 'react';
+import { TellParents } from '@/components/attendance/tell-parents';
 import { MobileAttendance } from '@/components/mobile/screens/MobileAttendance';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useTranslation } from 'react-i18next';
@@ -54,6 +55,7 @@ interface StudentRow extends Record<string, unknown> {
     status: AttendanceStatus | null;
     attendance_id: number | null;
     note: string | null;
+    whatsapp: string | null;
 }
 
 interface StaffRow extends Record<string, unknown> {
@@ -806,6 +808,9 @@ function AttendanceDesktop({
                                             <XCircle className="size-3.5" aria-hidden="true" />
                                             Mark all absent
                                         </Button>
+                                        {view === 'students' && (
+                                            <TellParents students={students} date={date} session={filters.session ?? 'morning'} />
+                                        )}
                                     </div>
                                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-xs text-muted-foreground">
                                         <span className="inline-flex items-center gap-1.5">
