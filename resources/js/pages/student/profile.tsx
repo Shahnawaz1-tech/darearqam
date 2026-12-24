@@ -10,6 +10,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useStudentShell } from '@/layouts/student-layout';
 import { dashboard } from '@/routes/student';
 import type { Auth } from '@/types';
+import { useI18n } from '@/lib/i18n';
 
 type StudentIdCard = {
     schoolName: string;
@@ -27,6 +28,7 @@ type StudentIdCard = {
 export default function StudentProfile() {
     const { auth, idCard } = usePage<{ auth: Auth; idCard: StudentIdCard }>().props;
     const { lang, t } = useStudentShell();
+    const { t: translate } = useI18n();
     const DirectionIcon = lang !== 'en' ? ArrowRight : ArrowLeft;
     const initials = auth.user.name.trim().split(/\s+/).slice(0, 2).map((part) => part[0] ?? '').join('').toUpperCase();
     usePoll(15000, { only: ['idCard'] }, { background: 'pause' });
@@ -67,8 +69,8 @@ export default function StudentProfile() {
                                 </div>
                             </div>
                             <div className="col-span-2 flex flex-col items-center gap-2 border-t bg-white p-4">
-                                <div className="size-36 [&_svg]:size-full" aria-label="Student attendance QR code" dangerouslySetInnerHTML={{ __html: idCard.qrSvg }} />
-                                <p className="text-center text-xs text-slate-500">Scan this QR at school to record attendance. Keep your ID card safe.</p>
+                                <div className="size-36 [&_svg]:size-full" aria-label={translate('profile.studentAttendanceQrCode')} dangerouslySetInnerHTML={{ __html: idCard.qrSvg }} />
+                                <p className="text-center text-xs text-slate-500">{translate('profile.scanThisQrAtSchool')}</p>
                             </div>
                         </div>
                         <div className="mt-5 flex justify-center">

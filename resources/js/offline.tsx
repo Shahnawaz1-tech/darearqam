@@ -255,7 +255,7 @@ function OfflineWorkspace() {
                     ) : (
                         <WifiOff className="size-3.5" />
                     )}
-                    {online ? 'Online' : 'Offline'}
+                    {online ? t('common.online') : t('offline.offline')}
                 </span>
             </header>
             {!snapshot ? (

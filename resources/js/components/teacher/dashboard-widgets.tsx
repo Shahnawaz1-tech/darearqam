@@ -6,6 +6,13 @@ import type { TeacherCopy } from './copy';
 
 export const panel = 'rounded-xl border border-[var(--student-border)] bg-[var(--student-card)] p-4 shadow-[var(--student-shadow)] sm:p-5';
 
+/** The page's own language, for dates and times. */
+const pageDateTag = () => {
+    const lang = typeof document === 'undefined' ? 'en' : document.documentElement.lang;
+
+    return lang === 'ur' || lang === 'ar' ? `${lang}-PK` : 'en-PK';
+};
+
 export function SectionTitle({ children, href }: { children: string; href?: string }) {
     const { t } = useI18n();
 
@@ -140,13 +147,14 @@ export function AttendanceTracker({ classes, rows, roster, date, t }: { classes:
         {message && <p role="status" className="rounded-lg bg-success-soft px-3 py-2 text-xs font-medium text-success-ink">{message}</p>}
         {!classes.length ? <p className="py-8 text-center text-sm text-muted-foreground">{t.noAssignedClasses}</p> : !classRoster.length ? <p className="py-8 text-center text-sm text-muted-foreground">{t.noStudentsToMark}</p> :
             <div className="overflow-x-auto rounded-xl border border-border"><table className="w-full min-w-[640px] text-start text-xs"><thead><tr className="bg-brand text-white"><th className="px-3 py-2">{t.studentName}</th><th className="px-3 py-2">{t.rollNumber}</th><th className="px-3 py-2">{t.attendanceStatus}</th></tr></thead><tbody>{classRoster.map((student) => <tr key={student.id} className="border-b border-border last:border-0"><td className="px-3 py-2 font-medium">{student.name}</td><td className="px-3 py-2" dir="ltr">{student.rollNumber ?? '—'}</td><td className="px-3 py-2"><select aria-label={`${t.attendanceStatus}: ${student.name}`} value={statuses[student.id] ?? ''} onChange={(event) => setStatuses((current) => ({...current, [student.id]:event.target.value}))} className="h-9 w-full max-w-48 rounded-md border border-border bg-card px-2"><option value="">{t.chooseStatus}</option><option value="present">{t.present}</option><option value="absent">{t.absent}</option><option value="late">{t.late}</option><option value="half_day">{t.halfDay}</option><option value="leave">{t.leave}</option><option value="excused">{t.excused}</option></select></td></tr>)}</tbody></table></div>}
-        <div><h3 className="mb-2 text-sm font-semibold text-foreground">{t.thisWeek}</h3><div className="overflow-x-auto"><table className="w-full min-w-[620px] text-start text-xs"><thead><tr className="bg-muted text-foreground"><th className="px-3 py-2">{t.day}</th><th className="px-3 py-2">{t.total}</th><th className="px-3 py-2">{t.present}</th><th className="px-3 py-2">{t.absent}</th><th className="px-3 py-2">{t.late}</th><th className="px-3 py-2">{t.percentage}</th></tr></thead><tbody>{rows.length ? rows.map((row) => <tr key={row.day} className="border-b border-border"><td className="px-3 py-2">{new Date(`${row.day}T00:00:00`).toLocaleDateString('en-PK', { weekday:'long' })}</td><td className="px-3 py-2" dir="ltr">{row.total}</td><td className="px-3 py-2 text-success-ink" dir="ltr">{row.present}</td><td className="px-3 py-2 text-danger-ink" dir="ltr">{row.absent}</td><td className="px-3 py-2 text-warning-ink" dir="ltr">{row.late}</td><td className="px-3 py-2" dir="ltr">{row.percent}%</td></tr>) : <tr><td colSpan={6} className="py-8 text-center text-muted-foreground">{t.empty}</td></tr>}</tbody></table></div></div>
+        <div><h3 className="mb-2 text-sm font-semibold text-foreground">{t.thisWeek}</h3><div className="overflow-x-auto"><table className="w-full min-w-[620px] text-start text-xs"><thead><tr className="bg-muted text-foreground"><th className="px-3 py-2">{t.day}</th><th className="px-3 py-2">{t.total}</th><th className="px-3 py-2">{t.present}</th><th className="px-3 py-2">{t.absent}</th><th className="px-3 py-2">{t.late}</th><th className="px-3 py-2">{t.percentage}</th></tr></thead><tbody>{rows.length ? rows.map((row) => <tr key={row.day} className="border-b border-border"><td className="px-3 py-2">{new Date(`${row.day}T00:00:00`).toLocaleDateString(pageDateTag(), { weekday:'long' })}</td><td className="px-3 py-2" dir="ltr">{row.total}</td><td className="px-3 py-2 text-success-ink" dir="ltr">{row.present}</td><td className="px-3 py-2 text-danger-ink" dir="ltr">{row.absent}</td><td className="px-3 py-2 text-warning-ink" dir="ltr">{row.late}</td><td className="px-3 py-2" dir="ltr">{row.percent}%</td></tr>) : <tr><td colSpan={6} className="py-8 text-center text-muted-foreground">{t.empty}</td></tr>}</tbody></table></div></div>
     </div>;
 }
 
 export function TopStudents({ items }: { items: {id:number;name:string;percent:number}[] }) {
+    const { t } = useI18n();
     if (!items.length) return null;
-    return <div className="flex h-44 items-end justify-around gap-2" role="img" aria-label="Top performing students">{items.map((item, index) => <div key={item.id} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end"><span className="mb-1 text-[10px] font-bold text-foreground" dir="ltr">{Math.round(item.percent)}%</span><div className="w-full max-w-10 rounded-t-md" style={{ height: `${Math.max(12,item.percent)}%`, background: index===0?'var(--ok)':'var(--info)' }} /><span className="mt-2 max-w-full truncate text-[9px] text-muted-foreground">{item.name}</span></div>)}</div>;
+    return <div className="flex h-44 items-end justify-around gap-2" role="img" aria-label={t('dashboardWidgets.topPerformingStudents')}>{items.map((item, index) => <div key={item.id} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end"><span className="mb-1 text-[10px] font-bold text-foreground" dir="ltr">{Math.round(item.percent)}%</span><div className="w-full max-w-10 rounded-t-md" style={{ height: `${Math.max(12,item.percent)}%`, background: index===0?'var(--ok)':'var(--info)' }} /><span className="mt-2 max-w-full truncate text-[9px] text-muted-foreground">{item.name}</span></div>)}</div>;
 }
 
 export function ParentComms({ items, t }: { items: {id:number;guardian:string;channel:string;subject:string;body:string;date:string|null}[]; t: TeacherCopy }) {

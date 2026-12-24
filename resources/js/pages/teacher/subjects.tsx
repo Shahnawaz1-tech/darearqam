@@ -17,6 +17,7 @@ import {
     update,
 } from '@/routes/teacher/subjects';
 import { useTeacherShell } from '@/layouts/teacher-layout';
+import { useI18n } from '@/lib/i18n';
 
 type Subject = {
     id: number;
@@ -48,6 +49,7 @@ function paginationLabel(label: string): string {
 
 export default function TeacherSubjectsPage({ subjects, filters }: Props) {
     const { t } = useTeacherShell();
+    const { t: translate } = useI18n();
     const [search, setSearch] = useState(filters.search);
     const [editing, setEditing] = useState<Subject | null>(null);
     const [description, setDescription] = useState('');
@@ -224,7 +226,7 @@ export default function TeacherSubjectsPage({ subjects, filters }: Props) {
                                 {subjects.total}
                             </p>
                             <nav
-                                aria-label="Subject pages"
+                                aria-label={translate('subjects.subjectPages')}
                                 className="flex flex-wrap gap-1"
                             >
                                 {subjects.links.map((link, position) => {

@@ -142,7 +142,7 @@ function LayoutFrame({ children }: { children: React.ReactNode }) {
                         {/* Live status pill */}
                         <div className="hidden items-center gap-1.5 rounded-full border border-success-border bg-success-soft px-2.5 py-1 text-xs font-semibold text-success-ink sm:flex">
                             <span className="size-1.5 animate-pulse rounded-full bg-spring-green-600" />
-                            <span>Live</span>
+                            <span>{t('appSidebarLayout.live')}</span>
                         </div>
 
                         {/* Date & time */}
@@ -161,7 +161,7 @@ function LayoutFrame({ children }: { children: React.ReactNode }) {
                                 <DropdownMenuTrigger asChild>
                                     <button
                                         type="button"
-                                        aria-label={`Profile menu for ${user.name}`}
+                                        aria-label={t('appSidebarLayout.profileMenuForName', { name: user.name })}
                                         className="relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-border bg-subtle p-0 shadow-sm transition-all hover:border-spring-green-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-spring-green-600"
                                     >
                                         <Avatar className="size-full">

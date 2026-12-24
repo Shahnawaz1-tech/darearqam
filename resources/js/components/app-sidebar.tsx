@@ -93,7 +93,7 @@ export function AppSidebar() {
                             src={
                                 tenancy.current?.logo_url ?? '/madrasa-logo.png'
                             }
-                            alt={`${tenancy.current?.name ?? t('brand.name')} logo`}
+                            alt={t('branding.logoValue', { value: tenancy.current?.name ?? t('brand.name') })}
                             className="relative size-8 rounded-lg object-contain"
                             onError={(event) => {
                                 event.currentTarget.style.display = 'none';

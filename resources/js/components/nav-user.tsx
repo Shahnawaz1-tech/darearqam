@@ -15,8 +15,10 @@ import { UserInfo } from '@/components/user-info';
 import { UserMenuContent } from '@/components/user-menu-content';
 import { useAppLocale } from '@/hooks/use-app-locale';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { useI18n } from '@/lib/i18n';
 
 export function NavUser() {
+    const { t } = useI18n();
     const { auth } = usePage().props;
     const { state } = useSidebar();
     const { direction } = useAppLocale();
@@ -33,7 +35,7 @@ export function NavUser() {
                     <DropdownMenuTrigger asChild>
                         <SidebarMenuButton
                             size="lg"
-                            aria-label="Open account menu"
+                            aria-label={t('navUser.openAccountMenu')}
                             className="group h-12 border border-transparent text-sidebar-accent-foreground transition-colors hover:border-sidebar-border/70 hover:bg-sidebar-accent data-[state=open]:border-sidebar-border/70 data-[state=open]:bg-sidebar-accent"
                             data-test="sidebar-menu-button"
                         >

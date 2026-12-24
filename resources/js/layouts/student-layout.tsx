@@ -32,7 +32,7 @@ export default function StudentLayout({ children }: { children: ReactNode }) {
     const context = useMemo(
         () => ({
             lang,
-            t: COPY[lang === 'ur' ? 'ur' : 'en'],
+            t: COPY[lang],
             search,
             setSearch,
         }),

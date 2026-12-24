@@ -2,6 +2,7 @@ import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, GraduationCap, Users } from 'lucide-react';
 import { index } from '@/routes/teacher/subjects';
 import { useTeacherShell } from '@/layouts/teacher-layout';
+import { useI18n } from '@/lib/i18n';
 
 type Student = { id: number; name: string; roll_number: string | null };
 type PageLink = { url: string | null; label: string; active: boolean };
@@ -28,6 +29,7 @@ export default function TeacherSubjectStudentsPage({
     students,
 }: Props) {
     const { t } = useTeacherShell();
+    const { t: translate } = useI18n();
 
     return (
         <>
@@ -112,7 +114,7 @@ export default function TeacherSubjectStudentsPage({
                                 {students.total}
                             </p>
                             <nav
-                                aria-label="Student pages"
+                                aria-label={translate('subjectStudents.studentPages')}
                                 className="flex flex-wrap gap-1"
                             >
                                 {students.links.map((link, position) => {

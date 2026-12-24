@@ -554,9 +554,7 @@ export default function StudentDashboard(props: Props) {
                                                     {new Date(
                                                         remark.date,
                                                     ).toLocaleDateString(
-                                                        lang === 'ur'
-                                                            ? 'ur-PK'
-                                                            : 'en-PK',
+                                                        lang === 'en' ? 'en-PK' : `${lang}-PK`,
                                                     )}
                                                 </span>
                                             </div>
@@ -606,9 +604,7 @@ export default function StudentDashboard(props: Props) {
                                                 ? new Date(
                                                       exam.date,
                                                   ).toLocaleDateString(
-                                                      lang === 'ur'
-                                                          ? 'ur-PK'
-                                                          : 'en-PK',
+                                                      lang === 'en' ? 'en-PK' : `${lang}-PK`,
                                                   )
                                                 : '—'}{' '}
                                             {exam.time ?? ''}

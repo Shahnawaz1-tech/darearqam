@@ -15,22 +15,24 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
+import { useI18n } from '@/lib/i18n';
 
 export default function DeleteUser() {
+    const { t } = useI18n();
     const passwordInput = useRef<HTMLInputElement>(null);
 
     return (
         <div className="space-y-6">
             <Heading
                 variant="small"
-                title="Delete account"
-                description="Delete your account and all of its resources"
+                title={t('deleteUser.deleteAccount')}
+                description={t('deleteUser.deleteYourAccountAndAll')}
             />
             <div className="space-y-4 rounded-lg border border-danger-border bg-danger-soft p-4">
                 <div className="relative space-y-0.5 text-danger-ink">
-                    <p className="font-medium">Warning</p>
+                    <p className="font-medium">{t('deleteUser.warning')}</p>
                     <p className="text-sm">
-                        Please proceed with caution, this cannot be undone.
+                        {t('deleteUser.pleaseProceedWithCautionThis')}
                     </p>
                 </div>
 
@@ -40,18 +42,15 @@ export default function DeleteUser() {
                             variant="destructive"
                             data-test="delete-user-button"
                         >
-                            Delete account
+                            {t('deleteUser.deleteAccount')}
                         </Button>
                     </DialogTrigger>
                     <DialogContent>
                         <DialogTitle>
-                            Are you sure you want to delete your account?
+                            {t('deleteUser.areYouSureYouWant')}
                         </DialogTitle>
                         <DialogDescription>
-                            Once your account is deleted, all of its resources
-                            and data will also be permanently deleted. Please
-                            enter your password to confirm you would like to
-                            permanently delete your account.
+                            {t('deleteUser.onceYourAccountIsDeleted')}
                         </DialogDescription>
 
                         <Form
@@ -70,14 +69,14 @@ export default function DeleteUser() {
                                             htmlFor="password"
                                             className="sr-only"
                                         >
-                                            Password
+                                            {t('deleteUser.password')}
                                         </Label>
 
                                         <PasswordInput
                                             id="password"
                                             name="password"
                                             ref={passwordInput}
-                                            placeholder="Password"
+                                            placeholder={t('deleteUser.password')}
                                             autoComplete="current-password"
                                         />
 
@@ -93,7 +92,7 @@ export default function DeleteUser() {
                                                     resetAndClearErrors()
                                                 }
                                             >
-                                                Cancel
+                                                {t('admission.form.copy.cancel')}
                                             </Button>
                                         </DialogClose>
 
@@ -106,7 +105,7 @@ export default function DeleteUser() {
                                                 type="submit"
                                                 data-test="confirm-delete-user-button"
                                             >
-                                                Delete account
+                                                {t('deleteUser.deleteAccount')}
                                             </button>
                                         </Button>
                                     </DialogFooter>

@@ -13,12 +13,14 @@ import { edit } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
 import { edit as editAppearance } from '@/routes/appearance';
 import type { User } from '@/types';
+import { useI18n } from '@/lib/i18n';
 
 type Props = {
     user: User;
 };
 
 export function UserMenuContent({ user }: Props) {
+    const { t } = useI18n();
     const cleanup = useMobileNavigation();
     const { tenancy } = usePage<{ tenancy: { current?: { role: string } } }>().props;
     const isStudent = tenancy.current?.role === 'student';
@@ -46,7 +48,7 @@ export function UserMenuContent({ user }: Props) {
                         onClick={cleanup}
                     >
                         <UserRound className="mr-2" />
-                        My profile
+                        {t('userMenuContent.myProfile')}
                     </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
@@ -57,7 +59,7 @@ export function UserMenuContent({ user }: Props) {
                         onClick={cleanup}
                     >
                         <ShieldCheck className="mr-2" />
-                        Security
+                        {t('userMenuContent.security')}
                     </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
@@ -68,7 +70,7 @@ export function UserMenuContent({ user }: Props) {
                         onClick={cleanup}
                     >
                         <Palette className="mr-2" />
-                        Appearance
+                        {t('userMenuContent.appearance')}
                     </Link>
                 </DropdownMenuItem>
             </DropdownMenuGroup>
@@ -82,7 +84,7 @@ export function UserMenuContent({ user }: Props) {
                     data-test="logout-button"
                 >
                     <LogOut className="mr-2" />
-                    Log out
+                    {t('userMenuContent.logOut')}
                 </Link>
             </DropdownMenuItem>
         </>
