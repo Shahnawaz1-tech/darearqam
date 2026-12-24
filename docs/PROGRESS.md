@@ -1,6 +1,6 @@
 # Progress: madrasa SaaS plan
 
-Start here in a new session. Last updated: 24 December 2026, branch `shan_darearqam`, after Phase 5 (committed locally, not pushed).
+Start here in a new session. Last updated: 24 December 2026, branch `shan_darearqam`, after Phase 5 (committed; check `git status` for what is pushed).
 
 **Status: Phases 0 to 5 are done. Phase 6 starts with a written proposal, when the owner asks.**
 
