@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
 import { getEcho } from '@/lib/echo';
+import { useI18n } from '@/lib/i18n';
 
 export interface NotificationItem {
     id: string;
@@ -73,6 +74,7 @@ function playNotificationChime() {
 }
 
 export function AdminHeaderNotifications() {
+    const { t } = useI18n();
     const { auth } = usePage().props as unknown as { auth: { user: { id: number } | null } };
     const [isOpen, setIsOpen] = useState(false);
     const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -269,7 +271,7 @@ export function AdminHeaderNotifications() {
                 <button
                     type="button"
                     className="relative flex size-9.5 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground-tertiary shadow-2xs transition-all duration-200 hover:border-border-strong hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-iris/30"
-                    aria-label={`Notifications (${unreadCount} unread)`}
+                    aria-label={t('adminHeaderNotifications.notificationsUnreadUnreadCount', { unreadCount })}
                 >
                     <Bell className="size-4.5 transition-transform group-hover:rotate-12" />
 
@@ -289,16 +291,16 @@ export function AdminHeaderNotifications() {
                 <div className="flex items-center justify-between border-b border-border-subtle bg-gradient-to-r from-iris-soft/80 via-card to-iris-soft/80 px-4 py-3">
                     <div className="flex items-center gap-2">
                         <h3 className="text-sm font-bold tracking-tight text-foreground">
-                            Notifications
+                            {t('adminHeaderNotifications.notifications')}
                         </h3>
                         {unreadCount > 0 ? (
                             <Badge className="bg-violet-600 hover:bg-violet-600 text-white text-[11px] font-semibold px-2 py-0.5">
-                                {unreadCount} new
+                                {t('adminHeaderNotifications.newUnreadCount', { unreadCount })}
                             </Badge>
                         ) : (
                             <span className="flex items-center gap-1.5 text-[11px] font-medium text-success-ink">
                                 <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                Live synced
+                                {t('adminHeaderNotifications.liveSynced')}
                             </span>
                         )}
                     </div>
@@ -309,7 +311,7 @@ export function AdminHeaderNotifications() {
                             onClick={() => fetchNotifications(false)}
                             disabled={isRefreshing}
                             className="rounded-lg p-1.5 text-muted-foreground hover:bg-subtle-strong/60 hover:text-foreground"
-                            title="Refresh notifications"
+                            title={t('adminHeaderNotifications.refreshNotifications')}
                         >
                             <RotateCw
                                 className={`size-3.5 ${isRefreshing ? 'animate-spin text-iris-ink' : ''}`}
@@ -322,7 +324,7 @@ export function AdminHeaderNotifications() {
                                 className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-iris-ink hover:bg-iris-soft/60 transition-colors"
                             >
                                 <CheckCheck className="size-3.5" />
-                                <span>Mark read</span>
+                                <span>{t('adminHeaderNotifications.markRead')}</span>
                             </button>
                         )}
                     </div>
@@ -339,7 +341,7 @@ export function AdminHeaderNotifications() {
                                 : 'text-muted-foreground hover:text-foreground'
                         }`}
                     >
-                        All ({notifications.length})
+                        {t('adminHeaderNotifications.allCount', { count: notifications.length })}
                     </button>
                     <button
                         type="button"
@@ -350,7 +352,7 @@ export function AdminHeaderNotifications() {
                                 : 'text-muted-foreground hover:text-foreground'
                         }`}
                     >
-                        Unread ({unreadCount})
+                        {t('adminHeaderNotifications.unreadUnreadCount', { unreadCount })}
                     </button>
                     <button
                         type="button"
@@ -361,7 +363,7 @@ export function AdminHeaderNotifications() {
                                 : 'text-muted-foreground hover:text-foreground'
                         }`}
                     >
-                        Urgent Alerts
+                        {t('adminHeaderNotifications.urgentAlerts')}
                     </button>
                 </div>
 
@@ -373,12 +375,12 @@ export function AdminHeaderNotifications() {
                                 <Check className="size-6" />
                             </div>
                             <h4 className="mt-3 text-sm font-semibold text-foreground">
-                                All caught up!
+                                {t('adminHeaderNotifications.allCaughtUp')}
                             </h4>
                             <p className="mt-1 text-xs text-muted-foreground">
                                 {filter === 'unread'
-                                    ? 'No unread notifications at the moment.'
-                                    : 'No notifications found in this category.'}
+                                    ? t('adminHeaderNotifications.noUnreadNotificationsAtThe')
+                                    : t('adminHeaderNotifications.noNotificationsFoundInThis')}
                             </p>
                         </div>
                     ) : (
@@ -426,7 +428,7 @@ export function AdminHeaderNotifications() {
                                                     type="button"
                                                     onClick={(e) => handleMarkAsRead(e, item.id)}
                                                     className="rounded p-1 text-foreground-faint hover:bg-subtle-strong/80 hover:text-foreground-secondary"
-                                                    title="Mark as read"
+                                                    title={t('adminHeaderNotifications.markAsRead')}
                                                 >
                                                     <Check className="size-3.5" />
                                                 </button>
@@ -435,7 +437,7 @@ export function AdminHeaderNotifications() {
                                                 type="button"
                                                 onClick={(e) => handleDelete(e, item.id)}
                                                 className="rounded p-1 text-foreground-faint hover:bg-danger-soft hover:text-danger-ink"
-                                                title="Dismiss notification"
+                                                title={t('adminHeaderNotifications.dismissNotification')}
                                             >
                                                 <Trash2 className="size-3.5" />
                                             </button>
@@ -461,7 +463,7 @@ export function AdminHeaderNotifications() {
                         }}
                         className="text-xs font-semibold text-iris-ink hover:text-iris-ink hover:underline"
                     >
-                        View all madrasa announcements & notices →
+                        {t('adminHeaderNotifications.viewAllMadrasaAnnouncementsNotices')}
                     </button>
                 </div>
             </DropdownMenuContent>

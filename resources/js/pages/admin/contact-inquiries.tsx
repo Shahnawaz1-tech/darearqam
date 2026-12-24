@@ -1,5 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { Check, Clock3, Inbox, Phone, RotateCcw } from 'lucide-react';
+import { useI18n, type TranslationKey } from '@/lib/i18n';
 
 type Inquiry = {
     id: number;
@@ -20,10 +21,10 @@ type Props = {
     };
 };
 
-const statusLabel: Record<Inquiry['status'], string> = {
-    new: 'New',
-    in_progress: 'In progress',
-    resolved: 'Resolved',
+const statusLabel: Record<Inquiry['status'], TranslationKey> = {
+    new: 'contactInquiries.new',
+    in_progress: 'platform.demo.status.in_progress',
+    resolved: 'contactInquiries.resolved',
 };
 
 function paginationLabel(label: string): string {
@@ -34,6 +35,7 @@ function paginationLabel(label: string): string {
 }
 
 export default function ContactInquiries({ inquiries }: Props) {
+    const { t } = useI18n();
     function update(inquiry: Inquiry, status: Inquiry['status']) {
         router.patch(
             `/admin/contact-inquiries/${inquiry.id}`,
@@ -44,20 +46,19 @@ export default function ContactInquiries({ inquiries }: Props) {
 
     return (
         <>
-            <Head title="Contact inquiries" />
+            <Head title={t('nav.contactInquiries')} />
             <main className="min-h-[calc(100svh-72px)] bg-page p-3 sm:p-5 lg:p-7">
                 <header className="mb-6 flex items-start justify-between gap-4">
                     <div>
                         <h1 className="text-2xl font-bold text-brand-ink">
-                            Contact inquiries
+                            {t('nav.contactInquiries')}
                         </h1>
                         <p className="mt-1 text-sm text-muted-foreground">
-                            Review requests sent through the public school
-                            website.
+                            {t('contactInquiries.reviewRequestsSentThroughThe')}
                         </p>
                     </div>
                     <span className="rounded-full bg-card px-3 py-1 text-sm text-muted-foreground">
-                        {inquiries.total} total
+                        {t('contactInquiries.totalTotal', { total: inquiries.total })}
                     </span>
                 </header>
 
@@ -68,10 +69,10 @@ export default function ContactInquiries({ inquiries }: Props) {
                             aria-hidden="true"
                         />
                         <p className="mt-3 font-medium text-foreground-secondary">
-                            No inquiries yet
+                            {t('contactInquiries.noInquiriesYet')}
                         </p>
                         <p className="mt-1 text-sm text-foreground-faint">
-                            New website requests will appear here.
+                            {t('platform.demo.emptyBody')}
                         </p>
                     </section>
                 ) : (
@@ -93,7 +94,7 @@ export default function ContactInquiries({ inquiries }: Props) {
                                     <span
                                         className={`rounded-full px-2.5 py-1 text-xs font-medium ${inquiry.status === 'resolved' ? 'bg-success-soft text-success-ink' : inquiry.status === 'in_progress' ? 'bg-info-soft text-info-ink' : 'bg-warning-soft text-warning-ink'}`}
                                     >
-                                        {statusLabel[inquiry.status]}
+                                        {t(statusLabel[inquiry.status])}
                                     </span>
                                 </div>
                                 <p className="mt-4 text-sm leading-6 break-words whitespace-pre-wrap text-foreground-secondary">
@@ -137,7 +138,7 @@ export default function ContactInquiries({ inquiries }: Props) {
                                                 className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium hover:bg-muted"
                                             >
                                                 <Clock3 className="size-3.5" />
-                                                In progress
+                                                {t('platform.demo.status.in_progress')}
                                             </button>
                                         )}
                                         {inquiry.status !== 'resolved' ? (
@@ -148,7 +149,7 @@ export default function ContactInquiries({ inquiries }: Props) {
                                                 className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-white hover:bg-brand-hover"
                                             >
                                                 <Check className="size-3.5" />
-                                                Mark resolved
+                                                {t('platform.demo.resolve')}
                                             </button>
                                         ) : (
                                             <button
@@ -158,7 +159,7 @@ export default function ContactInquiries({ inquiries }: Props) {
                                                 className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium hover:bg-muted"
                                             >
                                                 <RotateCcw className="size-3.5" />
-                                                Reopen
+                                                {t('platform.demo.reopen')}
                                             </button>
                                         )}
                                     </div>
@@ -170,7 +171,7 @@ export default function ContactInquiries({ inquiries }: Props) {
 
                 {inquiries.links.length > 3 && (
                     <nav
-                        aria-label="Pagination"
+                        aria-label={t('userApprovals.pagination')}
                         className="mt-6 flex flex-wrap justify-center gap-2"
                     >
                         {inquiries.links.map((link, index) => (

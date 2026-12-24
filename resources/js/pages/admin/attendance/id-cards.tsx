@@ -23,6 +23,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { useI18n } from '@/lib/i18n';
 
 type CardType = 'student' | 'staff';
 type CardField = [string, string];
@@ -409,6 +410,7 @@ function IdCardModal({
     onReissue: () => void;
     isReissuing: boolean;
 }) {
+    const { t } = useI18n();
     const [downloading, setDownloading] = useState(false);
     const initials = person.name
         .split(' ')
@@ -441,10 +443,10 @@ function IdCardModal({
             document.body.appendChild(link);
             link.click();
             link.remove();
-            toast.success('ID card downloaded.');
+            toast.success(t('idCards.idCardDownloaded'));
         } catch (error) {
             console.error('Unable to generate ID card download.', error);
-            toast.error('Could not generate the ID card. Please try again.');
+            toast.error(t('idCards.couldNotGenerateTheId'));
         } finally {
             setDownloading(false);
         }
@@ -456,12 +458,11 @@ function IdCardModal({
                 <DialogHeader className="pr-8">
                     <DialogTitle>
                         {type === 'student'
-                            ? 'Student ID card'
-                            : 'Staff ID card'}
+                            ? t('nav.idCard')
+                            : t('idCards.staffIdCard')}
                     </DialogTitle>
                     <DialogDescription>
-                        Review both sides before downloading or reissuing this
-                        card.
+                        {t('idCards.reviewBothSidesBeforeDownloading')}
                     </DialogDescription>
                 </DialogHeader>
 
@@ -507,7 +508,7 @@ function IdCardModal({
                                     {person.photo ? (
                                         <img
                                             src={person.photo}
-                                            alt={`${person.name} profile`}
+                                            alt={t('idCards.profileName', { name: person.name })}
                                             className="size-full object-cover"
                                             crossOrigin="anonymous"
                                         />
@@ -639,7 +640,7 @@ function IdCardModal({
                         onClick={onClose}
                         className="rounded-lg border px-4 py-2 text-sm font-medium hover:bg-muted"
                     >
-                        Close
+                        {t('mobile.close')}
                     </button>
                     <div className="flex flex-col gap-2 sm:flex-row">
                         <button
@@ -651,7 +652,7 @@ function IdCardModal({
                             <RefreshCw
                                 className={`size-4 ${isReissuing ? 'animate-spin' : ''}`}
                             />
-                            {isReissuing ? 'Reissuing…' : 'Reissue QR'}
+                            {isReissuing ? t('idCards.reissuing') : t('idCards.reissueQr')}
                         </button>
                         <button
                             type="button"
@@ -660,7 +661,7 @@ function IdCardModal({
                             className="inline-flex items-center justify-center gap-2 rounded-lg bg-plum px-4 py-2 text-sm font-semibold text-white hover:bg-plum/90 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                             <Download className="size-4" />
-                            {downloading ? 'Generating…' : 'Download PNG'}
+                            {downloading ? t('common.generating') : t('idCards.downloadPng')}
                         </button>
                     </div>
                 </div>
@@ -679,6 +680,7 @@ export default function AttendanceIdCards({
     schoolAddress,
     schoolLogo,
 }: Props) {
+    const { t } = useI18n();
     const [preview, setPreview] = useState<Person | null>(null);
     const [search, setSearch] = useState(filters.search);
     const [reissuingId, setReissuingId] = useState<number | null>(null);
@@ -701,11 +703,11 @@ export default function AttendanceIdCards({
                 onStart: () => setReissuingId(person.id),
                 onSuccess: () => {
                     toast.success(
-                        'QR reissued. The previous card is now invalid.',
+                        t('idCards.qrReissuedThePreviousCard'),
                     );
                     if (closePreview) setPreview(null);
                 },
-                onError: () => toast.error('Could not reissue card.'),
+                onError: () => toast.error(t('idCards.couldNotReissueCard')),
                 onFinish: () => setReissuingId(null),
             },
         );
@@ -713,7 +715,7 @@ export default function AttendanceIdCards({
 
     return (
         <>
-            <Head title="QR ID Cards" />
+            <Head title={t('idCards.qrIdCards')} />
             {preview && (
                 <IdCardModal
                     person={preview}
@@ -737,14 +739,13 @@ export default function AttendanceIdCards({
                             </div>
                             <div>
                                 <p className="text-sm text-muted-foreground">
-                                    Attendance management
+                                    {t('idCards.attendanceManagement')}
                                 </p>
                                 <h1 className="text-2xl font-bold tracking-tight">
-                                    QR ID Cards
+                                    {t('idCards.qrIdCards')}
                                 </h1>
                                 <p className="mt-1 text-sm text-muted-foreground">
-                                    Create, preview, and print secure cards for
-                                    your community.
+                                    {t('idCards.createPreviewAndPrintSecure')}
                                 </p>
                             </div>
                         </div>
@@ -753,20 +754,20 @@ export default function AttendanceIdCards({
                                 {people.total}
                             </span>{' '}
                             {filters.type === 'student'
-                                ? 'active students'
-                                : 'staff members'}
+                                ? t('admission.form.activeStudents')
+                                : t('idCards.staffMembers')}
                         </div>
                     </header>
 
                     {/* Type tabs */}
                     <nav
-                        aria-label="ID card category"
+                        aria-label={t('idCards.idCardCategory')}
                         className="mb-4 flex w-full max-w-md gap-1 rounded-xl border bg-card p-1 shadow-xs"
                     >
                         {[
-                            { label: 'Students', value: 'student' as const },
+                            { label: t('offline.students'), value: 'student' as const },
                             {
-                                label: 'Teachers & Staff',
+                                label: t('idCards.teachersStaff'),
                                 value: 'staff' as const,
                             },
                         ].map((tab) => (
@@ -792,7 +793,7 @@ export default function AttendanceIdCards({
                                 onClick={() => filter({ class_id: null })}
                                 className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${filters.class_id === null ? 'border-plum bg-plum text-white' : 'hover:bg-muted'}`}
                             >
-                                All Classes
+                                {t('common.allClasses')}
                             </button>
                             {classes.map((cls) => (
                                 <button
@@ -823,8 +824,8 @@ export default function AttendanceIdCards({
                                 onChange={(event) =>
                                     setSearch(event.target.value)
                                 }
-                                placeholder="Search name or ID…"
-                                aria-label="Search by name or ID"
+                                placeholder={t('idCards.searchNameOrId')}
+                                aria-label={t('idCards.searchByNameOrId')}
                                 className="h-10 w-full rounded-md border bg-background pr-3 pl-9 text-sm"
                             />
                         </div>
@@ -833,7 +834,7 @@ export default function AttendanceIdCards({
                             className="inline-flex shrink-0 items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium hover:bg-muted"
                         >
                             <Search className="size-4" />
-                            <span className="hidden sm:inline">Search</span>
+                            <span className="hidden sm:inline">{t('scanner.search')}</span>
                         </button>
                     </form>
 
@@ -843,16 +844,14 @@ export default function AttendanceIdCards({
                                 <GraduationCap className="size-6" />
                             </div>
                             <h2 className="mt-4 font-semibold">
-                                No{' '}
-                                {filters.type === 'student'
+                                {t('idCards.noFoundValue', { value: filters.type === 'student'
                                     ? 'students'
-                                    : 'staff'}{' '}
-                                found
+                                    : 'staff' })}
                             </h2>
                             <p className="mt-1 text-sm text-muted-foreground">
                                 {filters.search
-                                    ? 'Try another search term or clear your filters.'
-                                    : 'There are no active records available for ID cards.'}
+                                    ? t('idCards.tryAnotherSearchTermOr')
+                                    : t('idCards.thereAreNoActiveRecords')}
                             </p>
                         </div>
                     ) : (
@@ -892,9 +891,9 @@ export default function AttendanceIdCards({
                                                 {filters.type === 'student'
                                                     ? (person.admission_number ??
                                                       person.roll_number ??
-                                                      'Admission details unavailable')
+                                                      t('idCards.admissionDetailsUnavailable'))
                                                     : (person.email ??
-                                                      'Contact details unavailable')}
+                                                      t('idCards.contactDetailsUnavailable'))}
                                             </p>
                                         </div>
                                     </div>
@@ -905,7 +904,7 @@ export default function AttendanceIdCards({
                                             className="inline-flex min-w-0 flex-1 items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors hover:bg-muted"
                                         >
                                             <Eye className="size-4 shrink-0" />
-                                            Preview card
+                                            {t('idCards.previewCard')}
                                         </button>
                                         <button
                                             type="button"
@@ -913,7 +912,7 @@ export default function AttendanceIdCards({
                                                 handleReissue(person)
                                             }
                                             disabled={reissuingId === person.id}
-                                            title="Invalidate the current QR and issue a new one"
+                                            title={t('idCards.invalidateTheCurrentQrAnd')}
                                             className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
                                         >
                                             <RefreshCw
@@ -921,8 +920,8 @@ export default function AttendanceIdCards({
                                             />
                                             <span className="hidden sm:inline">
                                                 {reissuingId === person.id
-                                                    ? 'Reissuing…'
-                                                    : 'Reissue'}
+                                                    ? t('idCards.reissuing')
+                                                    : t('idCards.reissue')}
                                             </span>
                                         </button>
                                     </div>
@@ -933,7 +932,7 @@ export default function AttendanceIdCards({
 
                     {/* Pagination */}
                     <nav
-                        aria-label="ID card pagination"
+                        aria-label={t('idCards.idCardPagination')}
                         className="mt-5 flex flex-wrap gap-2"
                     >
                         {people.links.map((link, i) =>

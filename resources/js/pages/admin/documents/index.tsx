@@ -11,6 +11,7 @@ import {
     Search,
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { useI18n } from '@/lib/i18n';
 
 type StudentRow = {
     id: number;
@@ -103,6 +104,7 @@ function PaginationControls({
     to: number | null;
     total: number;
 }) {
+    const { t } = useI18n();
     if (lastPage < 2) return null;
     const navigate = (url: string | null) =>
         url && router.visit(url, { preserveState: true, preserveScroll: true });
@@ -110,7 +112,7 @@ function PaginationControls({
     return (
         <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 text-xs text-muted-foreground">
             <span>
-                Showing {from ?? 0}–{to ?? 0} of {total}
+                {t('index.showingOfValueValue2Total', { value: from ?? 0, value2: to ?? 0, total })}
             </span>
             <div className="flex items-center gap-2">
                 <button
@@ -119,10 +121,10 @@ function PaginationControls({
                     onClick={() => navigate(links[0]?.url ?? null)}
                     className="min-h-10 rounded-lg border px-3 font-semibold text-foreground disabled:opacity-40"
                 >
-                    Previous
+                    {t('admission.form.previous')}
                 </button>
                 <span>
-                    Page {currentPage} of {lastPage}
+                    {t('index.pageOfCurrentPageLastPage', { currentPage, lastPage })}
                 </span>
                 <button
                     type="button"
@@ -130,7 +132,7 @@ function PaginationControls({
                     onClick={() => navigate(links.at(-1)?.url ?? null)}
                     className="min-h-10 rounded-lg border px-3 font-semibold text-foreground disabled:opacity-40"
                 >
-                    Next
+                    {t('admission.form.next')}
                 </button>
             </div>
         </div>
@@ -138,15 +140,16 @@ function PaginationControls({
 }
 
 const tabs = [
-    { key: 'id-cards', label: 'Student ID Cards', icon: CreditCard },
-    { key: 'result-cards', label: 'Result Cards', icon: FileText },
-    { key: 'fee-vouchers', label: 'Fee Vouchers', icon: ReceiptText },
-    { key: 'fee-receipts', label: 'Fee Receipts', icon: ReceiptText },
-    { key: 'certificates', label: 'Certificates', icon: Award },
-    { key: 'student-reports', label: 'Student Reports', icon: BarChart3 },
+    { key: 'id-cards', labelKey: 'index.studentIdCards' as const, icon: CreditCard },
+    { key: 'result-cards', labelKey: 'index.resultCards' as const, icon: FileText },
+    { key: 'fee-vouchers', labelKey: 'index.feeVouchers' as const, icon: ReceiptText },
+    { key: 'fee-receipts', labelKey: 'index.feeReceipts' as const, icon: ReceiptText },
+    { key: 'certificates', labelKey: 'index.certificates' as const, icon: Award },
+    { key: 'student-reports', labelKey: 'index.studentReports' as const, icon: BarChart3 },
 ];
 
 export default function DocumentsIndex(props: PageProps) {
+    const { t } = useI18n();
     const { flash } = usePage<{ flash: { success?: string } }>().props;
     const [search, setSearch] = useState(props.filters.search ?? '');
     const [certificateType, setCertificateType] = useState(
@@ -155,7 +158,7 @@ export default function DocumentsIndex(props: PageProps) {
     const form = useForm({
         student_id: '',
         type: 'character',
-        title: 'Character Certificate',
+        title: t('index.characterCertificate'),
         content: '',
         issue_date: new Date().toISOString().slice(0, 10),
         principal_name: '',
@@ -190,18 +193,18 @@ export default function DocumentsIndex(props: PageProps) {
 
     return (
         <>
-            <Head title="Documents & Cards" />
+            <Head title={t('index.documentsCards')} />
             <main className="min-w-0 p-4 sm:p-6">
                 <div className="mx-auto max-w-7xl">
                     <header className="mb-5 rounded-2xl border bg-card p-5">
                         <p className="text-sm text-muted-foreground">
-                            Administration
+                            {t('userApprovals.administration')}
                         </p>
                         <h1 className="text-2xl font-bold">
-                            Documents & Cards
+                            {t('index.documentsCards')}
                         </h1>
                         <p className="mt-1 text-sm text-muted-foreground">
-                            Generate and print official student documents.
+                            {t('index.generateAndPrintOfficialStudent')}
                         </p>
                     </header>
 
@@ -218,7 +221,7 @@ export default function DocumentsIndex(props: PageProps) {
                                 }`}
                             >
                                 <tab.icon className="size-4 shrink-0" />
-                                <span>{tab.label}</span>
+                                <span>{t(tab.labelKey)}</span>
                             </button>
                         ))}
                     </nav>
@@ -235,7 +238,7 @@ export default function DocumentsIndex(props: PageProps) {
                                     onChange={(event) =>
                                         setSearch(event.target.value)
                                     }
-                                    placeholder="Search name or admission number"
+                                    placeholder={t('index.searchNameOrAdmissionNumber')}
                                     className="h-10 w-full rounded-lg border bg-background pr-3 pl-9 text-sm"
                                 />
                             </div>
@@ -259,7 +262,7 @@ export default function DocumentsIndex(props: PageProps) {
                                 }
                                 className="h-10 rounded-lg border bg-background px-3 text-sm"
                             >
-                                <option value="">All classes</option>
+                                <option value="">{t('exams.allClasses')}</option>
                                 {props.classes.map((item) => (
                                     <option key={item.id} value={item.id}>
                                         {item.name}
@@ -268,7 +271,7 @@ export default function DocumentsIndex(props: PageProps) {
                             </select>
                             {props.section === 'certificates' && (
                                 <select
-                                    aria-label="Filter by certificate type"
+                                    aria-label={t('index.filterByCertificateType')}
                                     value={certificateType}
                                     onChange={(event) => {
                                         setCertificateType(event.target.value);
@@ -291,16 +294,16 @@ export default function DocumentsIndex(props: PageProps) {
                                     className="h-10 rounded-lg border bg-background px-3 text-sm"
                                 >
                                     <option value="">
-                                        All certificate types
+                                        {t('index.allCertificateTypes')}
                                     </option>
-                                    <option value="character">Character</option>
+                                    <option value="character">{t('index.character')}</option>
                                     <option value="school_leaving">
-                                        School leaving
+                                        {t('index.schoolLeaving')}
                                     </option>
-                                    <option value="bonafide">Bonafide</option>
-                                    <option value="admission">Admission</option>
+                                    <option value="bonafide">{t('index.bonafide')}</option>
+                                    <option value="admission">{t('nav.admission')}</option>
                                     <option value="hifz_completion">
-                                        Hifz completion
+                                        {t('index.hifzCompletion')}
                                     </option>
                                 </select>
                             )}
@@ -321,25 +324,25 @@ export default function DocumentsIndex(props: PageProps) {
                                             </p>
                                             <p className="text-xs text-muted-foreground">
                                                 {student.class_name ??
-                                                    'No class'}{' '}
+                                                    t('index.noClass')}{' '}
                                                 ·{' '}
                                                 {student.admission_number ??
                                                     student.roll_number ??
-                                                    'No ID'}
+                                                    t('index.noId')}
                                             </p>
                                         </div>
                                         <a
                                             href="/admin/attendance/id-cards"
                                             className="rounded-lg border px-3 py-2 text-xs font-semibold hover:bg-muted"
                                         >
-                                            Open Card
+                                            {t('index.openCard')}
                                         </a>
                                     </article>
                                 ))}
                             </div>
                             {props.students.data.length === 0 && (
                                 <p className="p-8 text-center text-sm text-muted-foreground">
-                                    No students found.
+                                    {t('mobile.noStudents')}
                                 </p>
                             )}
                         </section>
@@ -350,10 +353,10 @@ export default function DocumentsIndex(props: PageProps) {
                             <table className="w-full text-left text-sm">
                                 <thead className="bg-muted text-xs text-muted-foreground uppercase">
                                     <tr>
-                                        <th className="p-3">Student</th>
-                                        <th className="p-3">Class</th>
-                                        <th className="p-3">Exam</th>
-                                        <th className="p-3">Action</th>
+                                        <th className="p-3">{t('role.student')}</th>
+                                        <th className="p-3">{t('dash.class')}</th>
+                                        <th className="p-3">{t('madrasa.category.exam')}</th>
+                                        <th className="p-3">{t('index.action')}</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -376,7 +379,7 @@ export default function DocumentsIndex(props: PageProps) {
                                                 </td>
                                                 <td className="p-3">
                                                     {exam?.title ??
-                                                        'No published exam'}
+                                                        t('index.noPublishedExam')}
                                                 </td>
                                                 <td className="p-3">
                                                     {exam && (
@@ -389,8 +392,7 @@ export default function DocumentsIndex(props: PageProps) {
                                                             }
                                                             className="flex items-center gap-1 rounded-lg border px-3 py-1.5"
                                                         >
-                                                            <Printer className="size-3" />{' '}
-                                                            Print
+                                                            <Printer className="size-3" />{t('exams.print')}
                                                         </button>
                                                     )}
                                                 </td>
@@ -409,11 +411,11 @@ export default function DocumentsIndex(props: PageProps) {
                                 <table className="w-full text-left text-sm">
                                     <thead className="bg-muted text-xs text-muted-foreground uppercase">
                                         <tr>
-                                            <th className="p-3">Invoice</th>
-                                            <th className="p-3">Student</th>
-                                            <th className="p-3">Total</th>
-                                            <th className="p-3">Balance</th>
-                                            <th className="p-3">Action</th>
+                                            <th className="p-3">{t('index.invoice')}</th>
+                                            <th className="p-3">{t('role.student')}</th>
+                                            <th className="p-3">{t('madrasa.total')}</th>
+                                            <th className="p-3">{t('index.balance')}</th>
+                                            <th className="p-3">{t('index.action')}</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -444,8 +446,7 @@ export default function DocumentsIndex(props: PageProps) {
                                                         }
                                                         className="flex items-center gap-1 rounded-lg border px-3 py-1.5"
                                                     >
-                                                        <Printer className="size-3" />{' '}
-                                                        Print
+                                                        <Printer className="size-3" />{t('exams.print')}
                                                     </button>
                                                 </td>
                                             </tr>
@@ -456,11 +457,11 @@ export default function DocumentsIndex(props: PageProps) {
                                 <table className="w-full text-left text-sm">
                                     <thead className="bg-muted text-xs text-muted-foreground uppercase">
                                         <tr>
-                                            <th className="p-3">Receipt</th>
-                                            <th className="p-3">Student</th>
-                                            <th className="p-3">Amount</th>
-                                            <th className="p-3">Method</th>
-                                            <th className="p-3">Action</th>
+                                            <th className="p-3">{t('finance.receipt')}</th>
+                                            <th className="p-3">{t('role.student')}</th>
+                                            <th className="p-3">{t('index.amount')}</th>
+                                            <th className="p-3">{t('index.method')}</th>
+                                            <th className="p-3">{t('index.action')}</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -491,8 +492,7 @@ export default function DocumentsIndex(props: PageProps) {
                                                         }
                                                         className="flex items-center gap-1 rounded-lg border px-3 py-1.5"
                                                     >
-                                                        <Printer className="size-3" />{' '}
-                                                        Print
+                                                        <Printer className="size-3" />{t('exams.print')}
                                                     </button>
                                                 </td>
                                             </tr>
@@ -527,16 +527,15 @@ export default function DocumentsIndex(props: PageProps) {
                                 >
                                     <div className="border-b bg-muted/40 px-5 py-4">
                                         <h2 className="font-semibold">
-                                            Generate Certificate
+                                            {t('index.generateCertificate')}
                                         </h2>
                                         <p className="mt-1 text-xs text-muted-foreground">
-                                            Create an official, verifiable
-                                            document.
+                                            {t('index.createAnOfficialVerifiableDocument')}
                                         </p>
                                     </div>
                                     <div className="grid gap-4 p-5">
                                         <label className="grid gap-1.5 text-xs font-semibold">
-                                            Student *
+                                            {t('index.student')}
                                             <select
                                                 value={form.data.student_id}
                                                 onChange={(event) =>
@@ -548,7 +547,7 @@ export default function DocumentsIndex(props: PageProps) {
                                                 className="h-11 rounded-xl border bg-background px-3 text-sm"
                                             >
                                                 <option value="">
-                                                    Select student
+                                                    {t('index.selectStudent')}
                                                 </option>
                                                 {props.students.data.map(
                                                     (student) => (
@@ -577,8 +576,7 @@ export default function DocumentsIndex(props: PageProps) {
                                         </label>
                                         <div className="-mt-3 space-y-1 text-[11px] text-muted-foreground">
                                             <p>
-                                                Use search and class filters
-                                                above to find the student.
+                                                {t('index.useSearchAndClassFilters')}
                                             </p>
                                             {props.students.last_page > 1 && (
                                                 <PaginationControls
@@ -597,7 +595,7 @@ export default function DocumentsIndex(props: PageProps) {
                                             )}
                                         </div>
                                         <label className="grid gap-1.5 text-xs font-semibold">
-                                            Certificate type *
+                                            {t('index.certificateType')}
                                             <select
                                                 value={form.data.type}
                                                 onChange={(event) => {
@@ -617,24 +615,24 @@ export default function DocumentsIndex(props: PageProps) {
                                                 className="h-11 rounded-xl border bg-background px-3 text-sm"
                                             >
                                                 <option value="character">
-                                                    Character
+                                                    {t('index.character')}
                                                 </option>
                                                 <option value="school_leaving">
-                                                    School Leaving
+                                                    {t('index.schoolLeaving2')}
                                                 </option>
                                                 <option value="bonafide">
-                                                    Bonafide
+                                                    {t('index.bonafide')}
                                                 </option>
                                                 <option value="admission">
-                                                    Admission
+                                                    {t('nav.admission')}
                                                 </option>
                                                 <option value="hifz_completion">
-                                                    Hifz Completion
+                                                    {t('index.hifzCompletion2')}
                                                 </option>
                                             </select>
                                         </label>
                                         <label className="grid gap-1.5 text-xs font-semibold">
-                                            Certificate title *
+                                            {t('index.certificateTitle')}
                                             <input
                                                 value={form.data.title}
                                                 onChange={(event) =>
@@ -652,7 +650,7 @@ export default function DocumentsIndex(props: PageProps) {
                                             )}
                                         </label>
                                         <label className="grid gap-1.5 text-xs font-semibold">
-                                            Certificate text *
+                                            {t('index.certificateText')}
                                             <textarea
                                                 maxLength={5000}
                                                 value={form.data.content}
@@ -663,7 +661,7 @@ export default function DocumentsIndex(props: PageProps) {
                                                     )
                                                 }
                                                 rows={5}
-                                                placeholder="Describe the student and the purpose of this certificate…"
+                                                placeholder={t('index.describeTheStudentAndThe')}
                                                 className="rounded-xl border bg-background p-3 text-sm"
                                             />
                                             <span className="text-right text-[11px] font-normal text-muted-foreground">
@@ -678,7 +676,7 @@ export default function DocumentsIndex(props: PageProps) {
                                         </label>
                                         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
                                             <label className="grid gap-1.5 text-xs font-semibold">
-                                                Issue date *
+                                                {t('index.issueDate')}
                                                 <input
                                                     type="date"
                                                     value={form.data.issue_date}
@@ -697,7 +695,7 @@ export default function DocumentsIndex(props: PageProps) {
                                                 )}
                                             </label>
                                             <label className="grid gap-1.5 text-xs font-semibold">
-                                                Principal / Authorized signatory
+                                                {t('index.principalAuthorizedSignatory')}
                                                 <input
                                                     value={
                                                         form.data.principal_name
@@ -708,7 +706,7 @@ export default function DocumentsIndex(props: PageProps) {
                                                             event.target.value,
                                                         )
                                                     }
-                                                    placeholder="Principal name"
+                                                    placeholder={t('index.principalName')}
                                                     className="h-11 rounded-xl border bg-background px-3 text-sm"
                                                 />
                                             </label>
@@ -717,13 +715,13 @@ export default function DocumentsIndex(props: PageProps) {
                                             'hifz_completion' && (
                                             <div className="grid gap-3 rounded-xl border bg-muted/30 p-3">
                                                 <p className="text-xs font-semibold">
-                                                    Hifz completion details{' '}
+                                                    {t('index.hifzCompletionDetails')}
                                                     <span className="font-normal text-muted-foreground">
-                                                        (all required)
+                                                        {t('index.allRequiredInBrackets')}
                                                     </span>
                                                 </p>
                                                 <label className="grid gap-1 text-xs">
-                                                    Completion date
+                                                    {t('index.completionDate')}
                                                     <input
                                                         type="date"
                                                         value={
@@ -750,7 +748,7 @@ export default function DocumentsIndex(props: PageProps) {
                                                     )}
                                                 </label>
                                                 <label className="grid gap-1 text-xs">
-                                                    Memorization status
+                                                    {t('index.memorizationStatus')}
                                                     <input
                                                         value={
                                                             form.data
@@ -763,7 +761,7 @@ export default function DocumentsIndex(props: PageProps) {
                                                                     .value,
                                                             )
                                                         }
-                                                        placeholder="For example: 30 Juz completed"
+                                                        placeholder={t('index.forExample30JuzCompleted')}
                                                         className="h-11 rounded-xl border bg-background px-3 text-sm"
                                                     />
                                                     {form.errors
@@ -777,7 +775,7 @@ export default function DocumentsIndex(props: PageProps) {
                                                     )}
                                                 </label>
                                                 <label className="grid gap-1 text-xs">
-                                                    Examiner name
+                                                    {t('index.examinerName')}
                                                     <input
                                                         value={
                                                             form.data
@@ -790,7 +788,7 @@ export default function DocumentsIndex(props: PageProps) {
                                                                     .value,
                                                             )
                                                         }
-                                                        placeholder="Name of the examiner"
+                                                        placeholder={t('index.nameOfTheExaminer')}
                                                         className="h-11 rounded-xl border bg-background px-3 text-sm"
                                                     />
                                                     {form.errors
@@ -811,8 +809,8 @@ export default function DocumentsIndex(props: PageProps) {
                                             className="h-11 rounded-xl bg-brand text-sm font-semibold text-white shadow-sm transition hover:opacity-90 disabled:opacity-60"
                                         >
                                             {form.processing
-                                                ? 'Generating…'
-                                                : 'Generate Certificate'}
+                                                ? t('common.generating')
+                                                : t('index.generateCertificate')}
                                         </button>
                                     </div>
                                 </form>
@@ -821,7 +819,7 @@ export default function DocumentsIndex(props: PageProps) {
                                     <div className="flex items-center justify-between gap-3 border-b px-5 py-4">
                                         <div>
                                             <h2 className="font-semibold">
-                                                Issued Certificates
+                                                {t('index.issuedCertificates')}
                                             </h2>
                                             <p className="mt-1 text-xs text-muted-foreground">
                                                 {props.certificates.total}{' '}
@@ -840,16 +838,16 @@ export default function DocumentsIndex(props: PageProps) {
                                                     <thead className="bg-muted/50 text-[11px] tracking-wide text-muted-foreground uppercase">
                                                         <tr>
                                                             <th className="px-5 py-3">
-                                                                Certificate
+                                                                {t('index.certificate')}
                                                             </th>
                                                             <th className="px-5 py-3">
-                                                                Student
+                                                                {t('role.student')}
                                                             </th>
                                                             <th className="px-5 py-3">
-                                                                Issue date
+                                                                {t('index.issueDate2')}
                                                             </th>
                                                             <th className="px-5 py-3 text-right">
-                                                                Action
+                                                                {t('index.action')}
                                                             </th>
                                                         </tr>
                                                     </thead>
@@ -892,7 +890,7 @@ export default function DocumentsIndex(props: PageProps) {
                                                                                 rel="noreferrer"
                                                                                 className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold hover:bg-muted"
                                                                             >
-                                                                                Verify{' '}
+                                                                                {t('index.verify')}
                                                                                 <ExternalLink className="size-3" />
                                                                             </a>
                                                                             <button
@@ -904,8 +902,7 @@ export default function DocumentsIndex(props: PageProps) {
                                                                                 }
                                                                                 className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold hover:bg-muted"
                                                                             >
-                                                                                <Printer className="size-3.5" />{' '}
-                                                                                Print
+                                                                                <Printer className="size-3.5" />{t('exams.print')}
                                                                             </button>
                                                                         </div>
                                                                     </td>
@@ -943,7 +940,7 @@ export default function DocumentsIndex(props: PageProps) {
                                                                         rel="noreferrer"
                                                                         className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold"
                                                                     >
-                                                                        Verify
+                                                                        {t('index.verify')}
                                                                     </a>
                                                                     <button
                                                                         type="button"
@@ -954,15 +951,14 @@ export default function DocumentsIndex(props: PageProps) {
                                                                         }
                                                                         className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold"
                                                                     >
-                                                                        <Printer className="size-3.5" />{' '}
-                                                                        Print
+                                                                        <Printer className="size-3.5" />{t('exams.print')}
                                                                     </button>
                                                                 </div>
                                                             </div>
                                                             <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">
                                                                 <div>
                                                                     <dt className="text-muted-foreground">
-                                                                        Student
+                                                                        {t('role.student')}
                                                                     </dt>
                                                                     <dd className="mt-1 font-medium">
                                                                         {certificate.student_name ??
@@ -971,8 +967,7 @@ export default function DocumentsIndex(props: PageProps) {
                                                                 </div>
                                                                 <div>
                                                                     <dt className="text-muted-foreground">
-                                                                        Issue
-                                                                        date
+                                                                        {t('index.issueDate2')}
                                                                     </dt>
                                                                     <dd className="mt-1 font-medium">
                                                                         {
@@ -991,11 +986,10 @@ export default function DocumentsIndex(props: PageProps) {
                                             <div>
                                                 <Award className="mx-auto size-10 text-muted-foreground" />
                                                 <h3 className="mt-3 font-semibold">
-                                                    No certificates issued
+                                                    {t('index.noCertificatesIssued')}
                                                 </h3>
                                                 <p className="mt-1 text-sm text-muted-foreground">
-                                                    Generate the first
-                                                    certificate using the form.
+                                                    {t('index.generateTheFirstCertificateUsing')}
                                                 </p>
                                             </div>
                                         </div>
@@ -1018,17 +1012,17 @@ export default function DocumentsIndex(props: PageProps) {
                     {props.section === 'student-reports' && (
                         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
                             {[
-                                ['Students', props.summary.students],
+                                [t('offline.students'), props.summary.students],
                                 [
-                                    'Active students',
+                                    t('index.activeStudents'),
                                     props.summary.active_students,
                                 ],
                                 [
-                                    'Published exams',
+                                    t('index.publishedExams'),
                                     props.summary.published_exams,
                                 ],
-                                ['Open invoices', props.summary.open_invoices],
-                                ['Certificates', props.summary.certificates],
+                                [t('index.openInvoices'), props.summary.open_invoices],
+                                [t('index.certificates'), props.summary.certificates],
                             ].map(([label, value]) => (
                                 <article
                                     key={String(label)}
