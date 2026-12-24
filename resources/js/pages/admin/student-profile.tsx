@@ -2,6 +2,7 @@ import { useI18n, type TranslationKey } from '@/lib/i18n';
 import { useStatusWords } from '@/lib/status-words';
 import { RemarkList, type Remark } from '@/components/classwork/remark-list';
 import { StudentLogins, type Logins } from '@/components/admin/student-logins';
+import { Field } from '@/components/classwork/shared';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { ArrowLeft, Download, Trash2, Upload } from 'lucide-react';
 import { useState } from 'react';
@@ -456,65 +457,71 @@ function StudentProfileDesktop({
                 {tab === 'Hifz' && (
                     <div className="space-y-3">
                         <form
-                            className="grid gap-3 rounded-xl border p-4 sm:grid-cols-3"
+                            className="grid items-end gap-3 rounded-xl border p-4 sm:grid-cols-3"
                             onSubmit={(event) => {
                                 event.preventDefault();
                                 hifzEnrollmentForm.patch(updateEnrollment.url({ student: student.id }));
                             }}
                         >
-                            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={hifzEnrollmentForm.data.hifz_program === '1'} onChange={(event) => hifzEnrollmentForm.setData('hifz_program', event.target.checked ? '1' : '0')} /> {' '}{t('studentProfile.hifzEnrolled')}</label>
-                            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={hifzEnrollmentForm.data.nazra_program === '1'} onChange={(event) => hifzEnrollmentForm.setData('nazra_program', event.target.checked ? '1' : '0')} /> {' '}{t('studentProfile.nazraEnrolled')}</label>
-                            <Input type="date" value={hifzEnrollmentForm.data.hifz_start_date} onChange={(event) => hifzEnrollmentForm.setData('hifz_start_date', event.target.value)} />
-                            <Input value={hifzEnrollmentForm.data.quran_learning_level} onChange={(event) => hifzEnrollmentForm.setData('quran_learning_level', event.target.value)} placeholder={t('studentProfile.quranLearningLevel')} />
-                            <Input value={hifzEnrollmentForm.data.assigned_hifz_teacher_id} onChange={(event) => hifzEnrollmentForm.setData('assigned_hifz_teacher_id', event.target.value)} placeholder={t('studentProfile.assignedHifzTeacherUserId')} />
-                            <Input value={hifzEnrollmentForm.data.previous_hifz_progress} onChange={(event) => hifzEnrollmentForm.setData('previous_hifz_progress', event.target.value)} placeholder={t('studentProfile.previousProgress')} />
-                            <Input type="date" value={hifzEnrollmentForm.data.hifz_completion_date} onChange={(event) => hifzEnrollmentForm.setData('hifz_completion_date', event.target.value)} aria-label={t('studentProfile.hifzCompletionDate')} />
-                            <Input type="date" value={hifzEnrollmentForm.data.dastarbandi_date} onChange={(event) => hifzEnrollmentForm.setData('dastarbandi_date', event.target.value)} aria-label={t('studentProfile.dastarbandiDate')} />
+                            <label className="flex h-9 items-center gap-2 text-sm"><input type="checkbox" checked={hifzEnrollmentForm.data.hifz_program === '1'} onChange={(event) => hifzEnrollmentForm.setData('hifz_program', event.target.checked ? '1' : '0')} /> {' '}{t('studentProfile.hifzEnrolled')}</label>
+                            <label className="flex h-9 items-center gap-2 text-sm"><input type="checkbox" checked={hifzEnrollmentForm.data.nazra_program === '1'} onChange={(event) => hifzEnrollmentForm.setData('nazra_program', event.target.checked ? '1' : '0')} /> {' '}{t('studentProfile.nazraEnrolled')}</label>
+                            <Field label={t('studentProfile.hifzStartDate')}><Input type="date" value={hifzEnrollmentForm.data.hifz_start_date} onChange={(event) => hifzEnrollmentForm.setData('hifz_start_date', event.target.value)} /></Field>
+                            <Field label={t('studentProfile.quranLearningLevel')}><Input value={hifzEnrollmentForm.data.quran_learning_level} onChange={(event) => hifzEnrollmentForm.setData('quran_learning_level', event.target.value)} /></Field>
+                            <Field label={t('studentProfile.assignedHifzTeacherUserId')}><Input value={hifzEnrollmentForm.data.assigned_hifz_teacher_id} onChange={(event) => hifzEnrollmentForm.setData('assigned_hifz_teacher_id', event.target.value)} /></Field>
+                            <Field label={t('studentProfile.previousProgress')}><Input value={hifzEnrollmentForm.data.previous_hifz_progress} onChange={(event) => hifzEnrollmentForm.setData('previous_hifz_progress', event.target.value)} /></Field>
+                            <Field label={t('studentProfile.hifzCompletionDate')}><Input type="date" value={hifzEnrollmentForm.data.hifz_completion_date} onChange={(event) => hifzEnrollmentForm.setData('hifz_completion_date', event.target.value)} /></Field>
+                            <Field label={t('studentProfile.dastarbandiDate')}><Input type="date" value={hifzEnrollmentForm.data.dastarbandi_date} onChange={(event) => hifzEnrollmentForm.setData('dastarbandi_date', event.target.value)} /></Field>
                             <Button type="submit" disabled={hifzEnrollmentForm.processing}>{t('studentProfile.saveEnrollment')}</Button>
                         </form>
 
                         {hifz.enrollment?.hifz_program ? (
                             <>
-                                <form dir="rtl"
-                                    className="grid gap-3 rounded-xl border p-4 sm:grid-cols-3"
+                                <form
+                                    className="grid items-end gap-3 rounded-xl border p-4 sm:grid-cols-3"
                                     onSubmit={(event) => {
                                         event.preventDefault();
                                         hifzLogForm.post(storeLog.url({ student: student.id }), { onSuccess: () => hifzLogForm.reset() });
                                     }}
                                 >
-                                    <Input type="date" value={hifzLogForm.data.date} onChange={(event) => hifzLogForm.setData('date', event.target.value)} />
-                                    <select value={hifzLogForm.data.type} onChange={(event) => hifzLogForm.setData('type', event.target.value)} className="h-9 rounded-md border px-3">
-                                        <option value="sabaq">{t('parent.sabaq')}</option>
-                                        <option value="sabqi">{t('parent.sabqi')}</option>
-                                        <option value="manzil">{t('parent.manzil')}</option>
-                                    </select>
-                                    <Input type="number" min="1" max="30" value={hifzLogForm.data.para} onChange={(event) => hifzLogForm.setData('para', event.target.value)} placeholder={t('studentProfile.para')} />
-                                    <Input type="number" min="1" max="604" value={hifzLogForm.data.page_from} onChange={(event) => hifzLogForm.setData('page_from', event.target.value)} placeholder={t('studentProfile.pageFrom')} />
-                                    <Input type="number" min="1" max="604" value={hifzLogForm.data.page_to} onChange={(event) => hifzLogForm.setData('page_to', event.target.value)} placeholder={t('studentProfile.pageTo')} />
-                                    <Input type="number" min="1" max="16" value={hifzLogForm.data.line_from} onChange={(event) => hifzLogForm.setData('line_from', event.target.value)} placeholder={t('studentProfile.lineFrom')} />
-                                    <Input type="number" min="1" max="16" value={hifzLogForm.data.line_to} onChange={(event) => hifzLogForm.setData('line_to', event.target.value)} placeholder={t('studentProfile.lineTo')} />
-                                    <Input type="number" min="1" value={hifzLogForm.data.total_lines} onChange={(event) => hifzLogForm.setData('total_lines', event.target.value)} placeholder={t('studentProfile.totalLines')} />
-                                    <label className="flex min-w-0 items-center gap-2 text-sm"><span className="shrink-0">{t('studentProfile.mistakes')}</span><Input type="number" min="0" value={hifzLogForm.data.mistakes} onChange={(event) => hifzLogForm.setData('mistakes', event.target.value)} /></label>
-                                    <label className="flex min-w-0 items-center gap-2 text-sm"><span className="shrink-0">{t('studentProfile.prompts')}</span><Input type="number" min="0" value={hifzLogForm.data.prompts} onChange={(event) => hifzLogForm.setData('prompts', event.target.value)} /></label>
-                                    <select value={hifzLogForm.data.status} onChange={(event) => hifzLogForm.setData('status', event.target.value)} className="h-9 rounded-md border px-3">
-                                        <option value="completed">{t('apply.hifz.completed')}</option><option value="not_done">{t('studentProfile.notDone')}</option>
-                                    </select>
-                                    {hifzLogForm.data.status === 'not_done' && <Input value={hifzLogForm.data.not_done_reason} onChange={(event) => hifzLogForm.setData('not_done_reason', event.target.value)} placeholder={t('studentProfile.reasonNotDone')} />}
-                                    <Input type="checkbox" checked={hifzLogForm.data.para_completed} onChange={(event) => hifzLogForm.setData('para_completed', event.target.checked)} />
-                                    <Input value={hifzLogForm.data.surah} onChange={(event) => hifzLogForm.setData('surah', event.target.value)} placeholder={t('studentProfile.surah')} />
-                                    <Input value={hifzLogForm.data.ayat_from} onChange={(event) => hifzLogForm.setData('ayat_from', event.target.value)} placeholder={t('studentProfile.ayatFrom')} />
-                                    <Input value={hifzLogForm.data.ayat_to} onChange={(event) => hifzLogForm.setData('ayat_to', event.target.value)} placeholder={t('studentProfile.ayatTo')} />
-                                    <Input value={hifzLogForm.data.sabaq_para} onChange={(event) => hifzLogForm.setData('sabaq_para', event.target.value)} placeholder={t('studentProfile.sabaqPara')} />
-                                    <Input value={hifzLogForm.data.sabaq_revision} onChange={(event) => hifzLogForm.setData('sabaq_revision', event.target.value)} placeholder={t('studentProfile.revision')} />
-                                    <Input value={hifzLogForm.data.from_ref} onChange={(event) => hifzLogForm.setData('from_ref', event.target.value)} placeholder={t('studentProfile.fromReference')} />
-                                    <Input value={hifzLogForm.data.to_ref} onChange={(event) => hifzLogForm.setData('to_ref', event.target.value)} placeholder={t('studentProfile.toReference')} />
-                                    <select value={hifzLogForm.data.rating} onChange={(event) => hifzLogForm.setData('rating', event.target.value)} className="h-9 rounded-md border px-3">
-                                        <option value="excellent">{t('studentProfile.excellent')}</option>
-                                        <option value="good">{t('studentProfile.good')}</option>
-                                        <option value="needs_work">{t('studentProfile.needsWork')}</option>
-                                    </select>
-                                    <Input type="number" min="1" max="5" value={hifzLogForm.data.memorization_quality} onChange={(event) => hifzLogForm.setData('memorization_quality', event.target.value)} placeholder={t('studentProfile.quality15')} />
-                                    <Input value={hifzLogForm.data.remarks} onChange={(event) => hifzLogForm.setData('remarks', event.target.value)} placeholder={t('studentProfile.teacherRemarks')} />
+                                    <Field label={t('studentProfile.date')}><Input type="date" value={hifzLogForm.data.date} onChange={(event) => hifzLogForm.setData('date', event.target.value)} /></Field>
+                                    <Field label={t('hifzDaily.lessonType')}>
+                                        <select value={hifzLogForm.data.type} onChange={(event) => hifzLogForm.setData('type', event.target.value)} className="h-9 w-full rounded-md border px-3">
+                                            <option value="sabaq">{t('parent.sabaq')}</option>
+                                            <option value="sabqi">{t('parent.sabqi')}</option>
+                                            <option value="manzil">{t('parent.manzil')}</option>
+                                        </select>
+                                    </Field>
+                                    <Field label={t('studentProfile.para')}><Input type="number" min="1" max="30" value={hifzLogForm.data.para} onChange={(event) => hifzLogForm.setData('para', event.target.value)} /></Field>
+                                    <Field label={t('studentProfile.pageFrom')}><Input type="number" min="1" max="604" value={hifzLogForm.data.page_from} onChange={(event) => hifzLogForm.setData('page_from', event.target.value)} /></Field>
+                                    <Field label={t('studentProfile.pageTo')}><Input type="number" min="1" max="604" value={hifzLogForm.data.page_to} onChange={(event) => hifzLogForm.setData('page_to', event.target.value)} /></Field>
+                                    <Field label={t('studentProfile.lineFrom')}><Input type="number" min="1" max="16" value={hifzLogForm.data.line_from} onChange={(event) => hifzLogForm.setData('line_from', event.target.value)} /></Field>
+                                    <Field label={t('studentProfile.lineTo')}><Input type="number" min="1" max="16" value={hifzLogForm.data.line_to} onChange={(event) => hifzLogForm.setData('line_to', event.target.value)} /></Field>
+                                    <Field label={t('studentProfile.totalLines')}><Input type="number" min="1" value={hifzLogForm.data.total_lines} onChange={(event) => hifzLogForm.setData('total_lines', event.target.value)} /></Field>
+                                    <Field label={t('studentProfile.mistakes')}><Input type="number" min="0" value={hifzLogForm.data.mistakes} onChange={(event) => hifzLogForm.setData('mistakes', event.target.value)} /></Field>
+                                    <Field label={t('studentProfile.prompts')}><Input type="number" min="0" value={hifzLogForm.data.prompts} onChange={(event) => hifzLogForm.setData('prompts', event.target.value)} /></Field>
+                                    <Field label={t('dash.status')}>
+                                        <select value={hifzLogForm.data.status} onChange={(event) => hifzLogForm.setData('status', event.target.value)} className="h-9 w-full rounded-md border px-3">
+                                            <option value="completed">{t('apply.hifz.completed')}</option><option value="not_done">{t('studentProfile.notDone')}</option>
+                                        </select>
+                                    </Field>
+                                    {hifzLogForm.data.status === 'not_done' && <Field label={t('studentProfile.reasonNotDone')}><Input value={hifzLogForm.data.not_done_reason} onChange={(event) => hifzLogForm.setData('not_done_reason', event.target.value)} /></Field>}
+                                    <label className="flex h-9 items-center gap-2 text-sm"><input type="checkbox" checked={hifzLogForm.data.para_completed} onChange={(event) => hifzLogForm.setData('para_completed', event.target.checked)} />{t('hifzDaily.paraCompleted')}</label>
+                                    <Field label={t('studentProfile.surah')}><Input value={hifzLogForm.data.surah} onChange={(event) => hifzLogForm.setData('surah', event.target.value)} /></Field>
+                                    <Field label={t('studentProfile.ayatFrom')}><Input value={hifzLogForm.data.ayat_from} onChange={(event) => hifzLogForm.setData('ayat_from', event.target.value)} /></Field>
+                                    <Field label={t('studentProfile.ayatTo')}><Input value={hifzLogForm.data.ayat_to} onChange={(event) => hifzLogForm.setData('ayat_to', event.target.value)} /></Field>
+                                    <Field label={t('studentProfile.sabaqPara')}><Input value={hifzLogForm.data.sabaq_para} onChange={(event) => hifzLogForm.setData('sabaq_para', event.target.value)} /></Field>
+                                    <Field label={t('studentProfile.revision')}><Input value={hifzLogForm.data.sabaq_revision} onChange={(event) => hifzLogForm.setData('sabaq_revision', event.target.value)} /></Field>
+                                    <Field label={t('studentProfile.fromReference')}><Input value={hifzLogForm.data.from_ref} onChange={(event) => hifzLogForm.setData('from_ref', event.target.value)} /></Field>
+                                    <Field label={t('studentProfile.toReference')}><Input value={hifzLogForm.data.to_ref} onChange={(event) => hifzLogForm.setData('to_ref', event.target.value)} /></Field>
+                                    <Field label={t('studentProfile.rating')}>
+                                        <select value={hifzLogForm.data.rating} onChange={(event) => hifzLogForm.setData('rating', event.target.value)} className="h-9 w-full rounded-md border px-3">
+                                            <option value="excellent">{t('studentProfile.excellent')}</option>
+                                            <option value="good">{t('studentProfile.good')}</option>
+                                            <option value="needs_work">{t('studentProfile.needsWork')}</option>
+                                        </select>
+                                    </Field>
+                                    <Field label={t('studentProfile.quality15')}><Input type="number" min="1" max="5" value={hifzLogForm.data.memorization_quality} onChange={(event) => hifzLogForm.setData('memorization_quality', event.target.value)} /></Field>
+                                    <Field label={t('studentProfile.teacherRemarks')}><Input value={hifzLogForm.data.remarks} onChange={(event) => hifzLogForm.setData('remarks', event.target.value)} /></Field>
                                     <Button type="submit" disabled={hifzLogForm.processing}>{t('studentProfile.saveHifzLog')}</Button>
                                 </form>
 
