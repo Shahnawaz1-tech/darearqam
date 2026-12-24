@@ -32,8 +32,8 @@ function DailyEntry({ student, date, linesPerPage, gradeThresholds }: { student:
         <Input aria-label={t('studentProfile.lineFrom')} type="number" min="1" max={linesPerPage} placeholder={t('studentProfile.lineFrom')} value={form.data.line_from} onChange={(event) => form.setData('line_from', event.target.value)} />
         <Input aria-label={t('studentProfile.lineTo')} type="number" min="1" max={linesPerPage} placeholder={t('studentProfile.lineTo')} value={form.data.line_to} onChange={(event) => form.setData('line_to', event.target.value)} />
         <Input aria-label={t('studentProfile.totalLines')} type="number" min="1" placeholder={t('studentProfile.totalLines')} value={form.data.total_lines} onChange={(event) => form.setData('total_lines', event.target.value)} />
-        <Input aria-label={t('studentProfile.mistakes')} type="number" min="0" placeholder={t('studentProfile.mistakes')} value={form.data.mistakes} onChange={(event) => form.setData('mistakes', event.target.value)} />
-        <Input aria-label={t('studentProfile.prompts')} type="number" min="0" placeholder={t('studentProfile.prompts')} value={form.data.prompts} onChange={(event) => form.setData('prompts', event.target.value)} />
+        <label className="flex min-w-0 items-center gap-2 text-sm"><span className="shrink-0">{t('studentProfile.mistakes')}</span><Input type="number" min="0" value={form.data.mistakes} onChange={(event) => form.setData('mistakes', event.target.value)} /></label>
+        <label className="flex min-w-0 items-center gap-2 text-sm"><span className="shrink-0">{t('studentProfile.prompts')}</span><Input type="number" min="0" value={form.data.prompts} onChange={(event) => form.setData('prompts', event.target.value)} /></label>
         <select aria-label={t('dash.status')} className="h-10 min-w-0 w-full rounded-md border px-3" value={form.data.status} onChange={(event) => form.setData('status', event.target.value)}>
             <option value="completed">{t('words.completed')}</option><option value="not_done">{t('studentProfile.notDone')}</option>
         </select>

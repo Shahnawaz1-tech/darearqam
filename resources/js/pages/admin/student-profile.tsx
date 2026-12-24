@@ -494,8 +494,8 @@ function StudentProfileDesktop({
                                     <Input type="number" min="1" max="16" value={hifzLogForm.data.line_from} onChange={(event) => hifzLogForm.setData('line_from', event.target.value)} placeholder={t('studentProfile.lineFrom')} />
                                     <Input type="number" min="1" max="16" value={hifzLogForm.data.line_to} onChange={(event) => hifzLogForm.setData('line_to', event.target.value)} placeholder={t('studentProfile.lineTo')} />
                                     <Input type="number" min="1" value={hifzLogForm.data.total_lines} onChange={(event) => hifzLogForm.setData('total_lines', event.target.value)} placeholder={t('studentProfile.totalLines')} />
-                                    <Input type="number" min="0" value={hifzLogForm.data.mistakes} onChange={(event) => hifzLogForm.setData('mistakes', event.target.value)} placeholder={t('studentProfile.mistakes')} />
-                                    <Input type="number" min="0" value={hifzLogForm.data.prompts} onChange={(event) => hifzLogForm.setData('prompts', event.target.value)} placeholder={t('studentProfile.prompts')} />
+                                    <label className="flex min-w-0 items-center gap-2 text-sm"><span className="shrink-0">{t('studentProfile.mistakes')}</span><Input type="number" min="0" value={hifzLogForm.data.mistakes} onChange={(event) => hifzLogForm.setData('mistakes', event.target.value)} /></label>
+                                    <label className="flex min-w-0 items-center gap-2 text-sm"><span className="shrink-0">{t('studentProfile.prompts')}</span><Input type="number" min="0" value={hifzLogForm.data.prompts} onChange={(event) => hifzLogForm.setData('prompts', event.target.value)} /></label>
                                     <select value={hifzLogForm.data.status} onChange={(event) => hifzLogForm.setData('status', event.target.value)} className="h-9 rounded-md border px-3">
                                         <option value="completed">{t('apply.hifz.completed')}</option><option value="not_done">{t('studentProfile.notDone')}</option>
                                     </select>
