@@ -2151,6 +2151,7 @@
     "library.lend": "إعارة",
     "library.lendTitle": "إعارة كتاب",
     "library.borrower": "المستعير",
+    "library.borrowerName": "المستعير",
     "library.student": "طالب",
     "library.staffMember": "من الموظفين",
     "library.borrowedOn": "تاريخ الإعارة",

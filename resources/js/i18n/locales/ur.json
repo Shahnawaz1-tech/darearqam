@@ -1989,6 +1989,7 @@
     "library.lend": "جاری کریں",
     "library.lendTitle": "کتاب جاری کریں",
     "library.borrower": "کسے دی جا رہی ہے",
+    "library.borrowerName": "لینے والا",
     "library.student": "طالب علم",
     "library.staffMember": "عملے کا رکن",
     "library.borrowedOn": "تاریخِ اجرا",

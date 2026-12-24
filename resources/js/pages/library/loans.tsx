@@ -161,7 +161,7 @@ export default function Loans({
                             ),
                         },
                         {
-                            label: t('library.borrower'),
+                            label: t('library.borrowerName'),
                             cell: (row) => (
                                 <>
                                     <bdi>{row.borrower}</bdi>
