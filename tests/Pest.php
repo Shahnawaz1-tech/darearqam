@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AcademicSession;
 use App\Models\AdmissionApplication;
 use App\Models\AdmissionDepartment;
 use App\Models\AdmissionDocumentType;
@@ -7,7 +8,9 @@ use App\Models\Branch;
 use App\Models\Madrasa;
 use App\Models\MadrasaClass;
 use App\Models\Student;
+use App\Models\StudentEnrollment;
 use App\Models\StudentFeeInvoice;
+use App\Models\StudentSection;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\AdmissionCatalogDefaults;
@@ -252,4 +255,65 @@ function realUpload(string $name, string $content): UploadedFile
     file_put_contents($path, $content);
 
     return new UploadedFile($path, $name, 'application/pdf', null, true);
+}
+
+/**
+ * A madrasa with a session that runs and the next one, a department, two
+ * branches and the people who work there. It becomes the open one.
+ *
+ * @return array{tenant: Tenant, owner: User, teacher: User, north: Branch, south: Branch, northAdmin: User, southTeacher: User, now: AcademicSession, next: AcademicSession, department: AdmissionDepartment}
+ */
+function academy(string $name = 'Academy'): array
+{
+    $tenant = Tenant::create(['name' => $name]);
+    app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
+    $north = branchOf($tenant, "{$name} North");
+    $south = branchOf($tenant, "{$name} South");
+
+    return [
+        'tenant' => $tenant,
+        'owner' => member($tenant, Tenant::ROLE_OWNER),
+        'teacher' => member($tenant, Tenant::ROLE_STAFF),
+        'north' => $north,
+        'south' => $south,
+        'northAdmin' => member($tenant, Tenant::ROLE_BRANCH_ADMIN, $north),
+        'southTeacher' => member($tenant, Tenant::ROLE_STAFF, $south),
+        'now' => AcademicSession::create(['name' => '2026-27', 'code' => '2026', 'starts_at' => now()->subMonths(6)->toDateString(), 'ends_at' => now()->addMonths(6)->toDateString(), 'is_active' => true, 'is_current' => true]),
+        'next' => AcademicSession::create(['name' => '2027-28', 'code' => '2027', 'starts_at' => now()->addMonths(7)->toDateString(), 'ends_at' => now()->addMonths(18)->toDateString(), 'is_active' => true, 'is_current' => false]),
+        'department' => AdmissionDepartment::create(['name' => 'Hifz', 'code' => 'HIFZ', 'is_active' => true]),
+    ];
+}
+
+/**
+ * @param  array<string, mixed>  $academy
+ * @param  array<string, mixed>  $change
+ */
+function classIn(array $academy, string $name, array $change = []): MadrasaClass
+{
+    return MadrasaClass::create([
+        'name' => $name, 'type' => 'hifz', 'department_id' => $academy['department']->id, 'academic_session_id' => $academy['now']->id,
+        'session' => $academy['now']->name, 'is_active' => true, ...$change,
+    ]);
+}
+
+/** @param array<string, mixed> $change */
+function sectionIn(MadrasaClass $class, string $name, array $change = []): StudentSection
+{
+    return StudentSection::create(['class_id' => $class->id, 'branch_id' => $class->branch_id, 'name' => $name, 'is_active' => true, ...$change]);
+}
+
+/** A student with a place in a class, and in one of its sections. */
+function studentIn(MadrasaClass $class, string $name, ?StudentSection $section = null, array $change = []): Student
+{
+    $session = AcademicSession::query()->findOrFail($class->academic_session_id);
+    $student = Student::create([
+        'name' => $name, 'father_name' => 'Father', 'gender' => 'male', 'status' => 'active', 'branch_id' => $class->branch_id, 'class_id' => $class->id,
+        'section_id' => $section?->id, 'academic_session_id' => $session->id, 'academic_year' => $session->name, 'session' => $session->name, ...$change,
+    ]);
+    StudentEnrollment::create([
+        'student_id' => $student->id, 'class_id' => $class->id, 'section_id' => $section?->id, 'branch_id' => $class->branch_id,
+        'academic_session_id' => $session->id, 'academic_year' => $session->name, 'started_at' => now()->subMonths(3)->toDateString(), 'status' => 'active',
+    ]);
+
+    return $student;
 }

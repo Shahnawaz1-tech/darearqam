@@ -31,15 +31,24 @@ class StudentPlacementCapacity
             ]);
         }
 
-        if ($sectionId === null) {
-            return;
+        if ($sectionId !== null) {
+            $this->ensureSectionAvailable($classId, $sectionId, $excludeStudentId);
         }
+    }
 
+    /** For a student who stays in the class, so a full class does not stop them. */
+    public function ensureSectionAvailable(int $classId, int $sectionId, ?int $excludeStudentId = null, bool $override = false): void
+    {
         $section = StudentSection::query()
-            ->where('class_id', $class->id)
+            ->where('class_id', $classId)
             ->whereKey($sectionId)
             ->lockForUpdate()
             ->firstOrFail();
+
+        if ($override) {
+            return;
+        }
+
         $sectionCount = $section->students()
             ->where('status', 'active')
             ->when($excludeStudentId !== null, fn ($query) => $query->whereKeyNot($excludeStudentId))

@@ -187,6 +187,12 @@ class Student extends Model
         return $this->hasMany(StudentEnrollment::class);
     }
 
+    /** @return HasMany<AdmissionApplication, $this> */
+    public function admissionApplications(): HasMany
+    {
+        return $this->hasMany(AdmissionApplication::class)->latest('id');
+    }
+
     public function academicSession(): BelongsTo
     {
         return $this->belongsTo(AcademicSession::class, 'academic_session_id');

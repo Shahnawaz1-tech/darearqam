@@ -2,205 +2,280 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Concerns\ActsInMadrasa;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreSubjectRequest;
 use App\Http\Requests\Admin\UpdateSubjectRequest;
 use App\Models\MadrasaClass;
 use App\Models\Subject;
-use App\Models\Tenant;
 use App\Models\User;
+use App\Services\Academics\AcademicLog;
+use App\Services\Academics\AcademicOptions;
+use App\Services\Academics\AcademicPresenter;
+use App\Services\Academics\TeacherAssignments;
 use App\Support\StudentAccess;
-use App\Tenancy\TenantContext;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class SubjectController extends Controller
 {
-    public function index(Request $request, TenantContext $context): Response
+    use ActsInMadrasa;
+
+    /** Tables that would lose records, or their subject, if a subject were deleted. */
+    private const USED_BY = ['syllabus_targets', 'timetable_slots', 'homework', 'exam_subjects'];
+
+    public function __construct(
+        private readonly TeacherAssignments $teachers,
+        private readonly AcademicLog $log,
+        private readonly AcademicOptions $options,
+        private readonly StudentAccess $access,
+    ) {}
+
+    public function index(Request $request): Response
     {
         Gate::authorize('viewAny', Subject::class);
-
-        $tenant = $context->current();
-        abort_unless($tenant instanceof Tenant, 403);
-        $tenantId = (int) $tenant->getKey();
-
-        $filters = $request->validate([
-            'search' => ['nullable', 'string', 'max:100'],
-            'class_id' => ['nullable', 'integer', Rule::exists('classes', 'id')->where('tenant_id', $tenantId)],
-            'status' => ['nullable', Rule::in(['all', 'active', 'inactive'])],
+        $user = $this->user($request);
+        $branchId = $this->access->branchLimit($user);
+        $request->validate([
+            'class_id' => ['nullable', 'integer', Rule::exists('classes', 'id')->where('tenant_id', $this->tenant()->id)],
         ]);
+        $status = $this->text($request, 'status', 10);
+        $kind = $this->text($request, 'kind', 10);
+        $filters = [
+            'search' => $this->text($request, 'search'),
+            'class_id' => $this->number($request, 'class_id'),
+            'academic_session_id' => $this->number($request, 'academic_session_id'),
+            'department_id' => $this->number($request, 'department_id'),
+            'teacher_id' => $this->number($request, 'teacher_id'),
+            'kind' => in_array($kind, ['compulsory', 'optional'], true) ? $kind : '',
+            'status' => in_array($status, ['active', 'inactive', 'archived'], true) ? $status : '',
+        ];
 
-        $branchId = app(StudentAccess::class)->branchLimit($request->user());
-        $classes = MadrasaClass::query()
-            ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
-            ->with('academicSession:id,name')
-            ->orderBy('name')
-            ->get(['id', 'name', 'type', 'is_active', 'academic_session_id', 'session'])
-            ->map(fn (MadrasaClass $class) => [
-                'id' => $class->id,
-                'name' => $class->name,
-                'type' => $class->type,
-                'session' => $class->academicSession?->name ?? $class->session,
-                'is_active' => $class->is_active,
-            ]);
-
-        $staffUsers = DB::table('tenant_user')
-            ->join('users', 'users.id', '=', 'tenant_user.user_id')
-            ->where('tenant_user.tenant_id', $tenantId)
-            ->whereIn('tenant_user.role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])
-            ->when($branchId !== null, fn ($query) => $query->where('tenant_user.branch_id', $branchId))
-            ->orderBy('users.name')
-            ->get(['users.id', 'users.name']);
-
-        $subjects = Subject::query()
-            ->with([
-                'class:id,name,type,academic_session_id,session',
-                'class.academicSession:id,name',
-                'teacher' => fn ($query) => $query->whereHas(
-                    'tenants',
-                    fn ($tenantQuery) => $tenantQuery->where('tenants.id', $tenantId),
-                ),
-            ])
-            ->when(($filters['search'] ?? '') !== '', function ($query) use ($filters): void {
-                $search = $filters['search'];
-                $query->where(fn ($subjectQuery) => $subjectQuery
-                    ->where('name', 'like', "%{$search}%")
-                    ->orWhere('code', 'like', "%{$search}%"));
-            })
-            ->when(isset($filters['class_id']), fn ($query) => $query->where('class_id', $filters['class_id']))
-            ->when(($filters['status'] ?? 'all') !== 'all', fn ($query) => $query->where('is_active', $filters['status'] === 'active'))
-            ->orderBy('name')
-            ->paginate(15)
-            ->withQueryString()
-            ->through(function (Subject $subject): array {
-                $teacher = $subject->getRelation('teacher');
-
-                return [
-                    'id' => $subject->id,
-                    'name' => $subject->name,
-                    'code' => $subject->code,
-                    'description' => $subject->description,
-                    'category' => $subject->category,
-                    'weekly_periods' => $subject->weekly_periods,
-                    'class_id' => $subject->class_id,
-                    'class_name' => $subject->class->name,
-                    'class_type' => $subject->class->type,
-                    'class_session' => $subject->class->academicSession?->name ?? $subject->class->session,
-                    'teacher_id' => $subject->teacher_id,
-                    'teacher_name' => $teacher instanceof User ? $teacher->name : '—',
-                    'is_active' => $subject->is_active,
-                    'total_marks' => $subject->total_marks,
-                    'passing_marks' => $subject->passing_marks,
-                    'unit_type' => $subject->unit_type,
-                    'total_units' => $subject->total_units,
-                    'created_at' => $subject->created_at?->toDateString(),
-                ];
-            });
+        $subjects = AcademicPresenter::withStatus(Subject::query(), $filters['status'])
+            ->with(['class:id,name,type,academic_session_id,session,branch_id', 'class.academicSession:id,name', 'classes:id,name,branch_id', 'teacher:id,name'])
+            ->when($branchId !== null, fn (Builder $query) => $this->taughtIn($query, fn (Builder $class) => $class->where('classes.branch_id', $branchId)))
+            ->when($filters['search'] !== '', fn (Builder $query) => $query->where(fn (Builder $match) => $match
+                ->where('name', 'like', $this->like($filters['search']))->orWhere('code', 'like', $this->like($filters['search']))
+                ->orWhere('category', 'like', $this->like($filters['search']))))
+            ->when($filters['class_id'] !== '', fn (Builder $query) => $this->taughtIn($query, fn (Builder $class) => $class->where('classes.id', $filters['class_id'])))
+            ->when($filters['department_id'] !== '', fn (Builder $query) => $this->taughtIn($query, fn (Builder $class) => $class->where('classes.department_id', $filters['department_id'])))
+            ->when($filters['academic_session_id'] !== '', fn (Builder $query) => $this->taughtIn($query, fn (Builder $class) => $class
+                ->where(fn (Builder $session) => $session->where('classes.academic_session_id', $filters['academic_session_id'])
+                    ->orWhereHas('academicSessions', fn (Builder $other) => $other->whereKey($filters['academic_session_id'])))))
+            ->when($filters['teacher_id'] !== '', fn (Builder $query) => $query->where('teacher_id', $filters['teacher_id']))
+            ->when($filters['kind'] !== '', fn (Builder $query) => $query->where('is_compulsory', $filters['kind'] === 'compulsory'))
+            ->orderBy('sort_order')->orderBy('name')->orderBy('id')
+            ->paginate(20)->withQueryString()
+            ->through(fn (Subject $subject): array => $this->row($subject, $branchId));
 
         return Inertia::render('admin/subjects', [
             'subjects' => $subjects,
-            'classes' => $classes,
-            'staffUsers' => $staffUsers,
-            'filters' => [
-                'search' => $filters['search'] ?? '',
-                'class_id' => isset($filters['class_id']) ? (string) $filters['class_id'] : '',
-                'status' => $filters['status'] ?? 'all',
-            ],
+            'classes' => $this->options->classes($user, archived: true),
+            'academicSessions' => $this->options->sessions(),
+            'departments' => $this->options->departments(),
+            'staffUsers' => $this->teachers->options($branchId),
+            'filters' => $filters,
+            'canManage' => Gate::allows('create', Subject::class),
         ]);
+    }
+
+    public function create(Request $request): Response
+    {
+        Gate::authorize('create', Subject::class);
+
+        return $this->form(null, $request);
+    }
+
+    public function edit(Request $request, Subject $subject): Response
+    {
+        abort_unless($this->user($request)->isMadrasaAdmin(), 403);
+        Gate::authorize('update', $subject);
+
+        return $this->form($subject, $request);
     }
 
     public function store(StoreSubjectRequest $request): RedirectResponse
     {
-        $subject = DB::transaction(function () use ($request): Subject {
-            $validated = $request->validated();
-            $subject = Subject::create($validated);
-            $tenantId = app(TenantContext::class)->current()?->getKey();
-            DB::table('class_subject')->insert([
-                'tenant_id' => $tenantId,
-                'class_id' => $validated['class_id'],
-                'subject_id' => $subject->id,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-            if (! empty($validated['teacher_id'])) {
-                DB::table('teacher_subject')->insert([
-                    'tenant_id' => $tenantId,
-                    'teacher_id' => $validated['teacher_id'],
-                    'subject_id' => $subject->id,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
-            }
-
-            return $subject;
+        $user = $this->user($request);
+        DB::transaction(function () use ($request, $user): void {
+            $subject = Subject::create($this->fields($request->validated()));
+            $this->teach($subject, $request->classIds(), $user);
+            $this->log->record('created', $subject, $user);
         });
-        Log::info('academic_subject.created', [
-            'tenant_id' => $subject->tenant_id,
-            'actor_id' => $request->user()->id,
-            'subject_id' => $subject->id,
-        ]);
 
-        return back()->with('success', __('Subject created.'));
+        return to_route('admin.subjects.index', ['class_id' => $request->integer('class_id')])->with('success', __('Subject created.'));
     }
 
     public function update(UpdateSubjectRequest $request, Subject $subject): RedirectResponse
     {
-        DB::transaction(function () use ($request, $subject): void {
-            $validated = $request->validated();
-            $subject->update($validated);
-            $tenantId = app(TenantContext::class)->current()?->getKey();
-            DB::table('class_subject')->where('tenant_id', $tenantId)->where('subject_id', $subject->id)->delete();
-            DB::table('class_subject')->insert([
-                'tenant_id' => $tenantId,
-                'class_id' => $validated['class_id'],
-                'subject_id' => $subject->id,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-            DB::table('teacher_subject')->where('tenant_id', $tenantId)->where('subject_id', $subject->id)->delete();
-            if (! empty($validated['teacher_id'])) {
-                DB::table('teacher_subject')->insert([
-                    'tenant_id' => $tenantId,
-                    'teacher_id' => $validated['teacher_id'],
-                    'subject_id' => $subject->id,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
-            }
+        $user = $this->user($request);
+        // Read before saving: the request compares with the stored subject.
+        $classIds = $request->classIds();
+        DB::transaction(function () use ($request, $subject, $classIds, $user): void {
+            $teacherBefore = $subject->teacher_id;
+            $subject->update($this->fields($request->validated(), $subject));
+            $changed = array_values(array_diff(array_keys($subject->getChanges()), ['updated_at']));
+            $this->teach($subject, $classIds, $user, $teacherBefore);
+            $this->log->record('updated', $subject, $user, ['changed' => $changed]);
         });
-        Log::info('academic_subject.updated', [
-            'tenant_id' => $subject->tenant_id,
-            'actor_id' => $request->user()->id,
-            'subject_id' => $subject->id,
-            'changed_fields' => array_keys($subject->getChanges()),
-        ]);
 
-        return back()->with('success', __('Subject updated.'));
+        return to_route('admin.subjects.index', ['class_id' => $subject->class_id])->with('success', __('Subject updated.'));
     }
 
-    public function destroy(Subject $subject): RedirectResponse
+    public function archive(Request $request, Subject $subject): RedirectResponse
     {
         Gate::authorize('delete', $subject);
-        abort_if(
-            $subject->results()->exists()
-                || $subject->students()->exists(),
-            422,
-            'This subject cannot be deleted while students, exams, or result history are assigned.',
-        );
+        $this->switch($subject, false, $this->user($request));
 
-        Log::info('academic_subject.deleted', [
-            'tenant_id' => $subject->tenant_id,
-            'actor_id' => request()->user()?->id,
-            'subject_id' => $subject->id,
+        return back()->with('success', __('The subject is in the archive. Its marks and syllabus are kept.'));
+    }
+
+    public function restore(Request $request, Subject $subject): RedirectResponse
+    {
+        Gate::authorize('delete', $subject);
+        $this->switch($subject, true, $this->user($request));
+
+        return back()->with('success', __('The subject is in use again.'));
+    }
+
+    public function destroy(Request $request, Subject $subject): RedirectResponse
+    {
+        Gate::authorize('delete', $subject);
+        $used = $subject->results()->exists() || $subject->students()->exists();
+        foreach ($used ? [] : self::USED_BY as $table) {
+            $used = $used || DB::table($table)->where('subject_id', $subject->id)->exists();
+        }
+        $this->refuseIf($used, __('This subject cannot be deleted while students, exams, syllabus, timetable or results use it. Archive it instead.'));
+
+        $user = $this->user($request);
+        DB::transaction(function () use ($subject, $user): void {
+            $classIds = $this->classIdsOf($subject);
+            $this->log->record('deleted', $subject, $user);
+            $subject->delete();
+            $this->teachers->syncMany($classIds, $user);
+        });
+
+        return to_route('admin.subjects.index')->with('success', __('Subject deleted.'));
+    }
+
+    /**
+     * Subjects taught in classes like this, as their first class or shared.
+     *
+     * @param  Builder<Subject>  $query
+     * @return Builder<Subject>
+     */
+    private function taughtIn(Builder $query, \Closure $class): Builder
+    {
+        return $query->where(fn (Builder $either) => $either->whereHas('class', $class)->orWhereHas('classes', $class));
+    }
+
+    private function switch(Subject $subject, bool $active, User $by): void
+    {
+        DB::transaction(function () use ($subject, $active, $by): void {
+            $subject->forceFill(['is_active' => $active, 'archived_at' => $active ? null : now()])->save();
+            $this->teachers->syncMany($this->classIdsOf($subject), $by);
+            $this->log->record($active ? 'restored' : 'archived', $subject, $by);
+        });
+    }
+
+    /**
+     * The classes and the teacher of a subject. Other classes and other
+     * teachers of the subject are only changed when the form says so.
+     *
+     * @param  list<int>  $classIds
+     */
+    private function teach(Subject $subject, array $classIds, User $by, ?int $teacherBefore = null): void
+    {
+        $before = $this->classIdsOf($subject);
+        DB::table('class_subject')->where('tenant_id', $subject->tenant_id)->where('subject_id', $subject->id)->whereNotIn('class_id', $classIds)->delete();
+        foreach ($classIds as $classId) {
+            DB::table('class_subject')->insertOrIgnore([
+                'tenant_id' => $subject->tenant_id, 'class_id' => $classId, 'subject_id' => $subject->id, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+
+        $teacherId = $subject->teacher_id === null ? null : (int) $subject->teacher_id;
+        if ($teacherBefore !== null && $teacherBefore !== $teacherId) {
+            DB::table('teacher_subject')->where('tenant_id', $subject->tenant_id)->where('subject_id', $subject->id)->where('teacher_id', $teacherBefore)->delete();
+        }
+        if ($teacherId !== null) {
+            DB::table('teacher_subject')->insertOrIgnore([
+                'tenant_id' => $subject->tenant_id, 'teacher_id' => $teacherId, 'subject_id' => $subject->id, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+        $this->teachers->syncMany([...$before, ...$classIds], $by);
+    }
+
+    /** @return list<int> */
+    private function classIdsOf(Subject $subject): array
+    {
+        return array_values(array_unique([(int) $subject->class_id, ...$subject->classes()->pluck('classes.id')->map(intval(...))->all()]));
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function fields(array $validated, ?Subject $subject = null): array
+    {
+        unset($validated['class_ids']);
+
+        return [...$validated, 'sort_order' => $validated['sort_order'] ?? $subject->sort_order ?? 0];
+    }
+
+    private function form(?Subject $subject, Request $request): Response
+    {
+        return Inertia::render('admin/subject-form', [
+            'subject' => $subject === null ? null : [
+                ...$this->row($subject->load(['class.academicSession', 'classes', 'teacher']), null),
+                'has_results' => $subject->results()->exists(),
+                'has_syllabus' => $subject->syllabusTargets()->exists(),
+            ],
+            'defaults' => ['class_id' => $this->number($request, 'class_id')],
+            'classes' => $this->options->classes($this->user($request), archived: $subject !== null),
+            'academicSessions' => $this->options->sessions(),
+            'departments' => $this->options->departments(),
+            'staffUsers' => $this->teachers->options(),
+            // Words already used, so the same category is not written two ways.
+            'categories' => Subject::query()->whereNotNull('category')->distinct()->orderBy('category')->pluck('category'),
         ]);
-        $subject->delete();
+    }
 
-        return back()->with('success', __('Subject deleted.'));
+    /** @return array<string, mixed> */
+    private function row(Subject $subject, ?int $branchId): array
+    {
+        // A branch admin is not shown the names of other branches' classes.
+        $classes = $subject->classes->push($subject->class)->filter()->unique('id')
+            ->when($branchId !== null, fn ($all) => $all->where('branch_id', $branchId))->sortBy('name');
+
+        return [
+            'id' => $subject->id,
+            'name' => $subject->name,
+            'code' => $subject->code,
+            'description' => $subject->description,
+            'category' => $subject->category,
+            'weekly_periods' => $subject->weekly_periods,
+            'class_id' => $subject->class_id,
+            'class_ids' => $classes->pluck('id')->values(),
+            'classes' => $classes->map(fn (MadrasaClass $class): array => ['id' => $class->id, 'name' => $class->name])->values(),
+            'class_name' => $subject->class->name,
+            'class_session' => $subject->class->academicSession->name ?? $subject->class->session,
+            'teacher_id' => $subject->teacher_id,
+            'teacher_name' => $subject->teacher?->name,
+            'is_compulsory' => $subject->is_compulsory,
+            'sort_order' => $subject->sort_order,
+            'is_active' => $subject->is_active,
+            'status' => AcademicPresenter::status($subject),
+            'total_marks' => $subject->total_marks,
+            'passing_marks' => $subject->passing_marks,
+            'unit_type' => $subject->unit_type,
+            'total_units' => $subject->total_units,
+        ];
     }
 }

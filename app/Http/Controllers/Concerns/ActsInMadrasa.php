@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 /** The madrasa, the person and the day of a request, and safe reading of list filters. */
 trait ActsInMadrasa
@@ -30,6 +31,15 @@ trait ActsInMadrasa
     private function today(): CarbonImmutable
     {
         return app(TenantContext::class)->today();
+    }
+
+    /** Says no to a step the records do not allow. A page gets the message in place, anything else a 422. */
+    private function refuseIf(bool $refused, string $message): void
+    {
+        if ($refused && request()->hasHeader('X-Inertia')) {
+            throw ValidationException::withMessages(['message' => $message]);
+        }
+        abort_if($refused, 422, $message);
     }
 
     private function text(Request $request, string $key, int $max = 100): string

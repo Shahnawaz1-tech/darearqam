@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToTenant;
 use App\Models\Scopes\TenantScope;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -16,8 +18,19 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $code
  * @property string $type
  * @property string $session
+ * @property string|null $description
  * @property int|null $capacity
+ * @property int|null $academic_session_id
+ * @property int|null $branch_id
+ * @property int|null $department_id
+ * @property int|null $class_teacher_id
+ * @property int $sort_order
  * @property bool $is_active
+ * @property CarbonImmutable|null $archived_at
+ * @property-read AcademicSession|null $academicSession
+ * @property-read AdmissionDepartment|null $department
+ * @property-read Branch|null $branch
+ * @property-read User|null $classTeacher
  */
 class MadrasaClass extends Model
 {
@@ -27,14 +40,20 @@ class MadrasaClass extends Model
 
     protected $fillable = [
         'name', 'code', 'description', 'capacity', 'type', 'session',
-        'academic_session_id', 'branch_id', 'department_id', 'is_active', 'is_demo',
+        'academic_session_id', 'branch_id', 'department_id', 'class_teacher_id', 'sort_order', 'is_active', 'is_demo',
     ];
 
-    protected $casts = ['is_active' => 'boolean'];
+    protected $casts = ['is_active' => 'boolean', 'sort_order' => 'integer', 'archived_at' => 'datetime'];
 
     protected static function booted(): void
     {
         static::addGlobalScope(new TenantScope);
+        // A class in use is never in the archive.
+        static::saving(function (MadrasaClass $class): void {
+            if ($class->is_active) {
+                $class->archived_at = null;
+            }
+        });
     }
 
     public function tenant(): BelongsTo
@@ -54,22 +73,38 @@ class MadrasaClass extends Model
         return $this->hasMany(StudentEnrollment::class, 'class_id');
     }
 
+    /** @return BelongsTo<AcademicSession, $this> */
     public function academicSession(): BelongsTo
     {
         return $this->belongsTo(AcademicSession::class, 'academic_session_id');
     }
 
+    /** @return BelongsTo<AdmissionDepartment, $this> */
     public function department(): BelongsTo
     {
         return $this->belongsTo(AdmissionDepartment::class, 'department_id');
     }
 
+    /** @return BelongsTo<Branch, $this> */
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class);
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function classTeacher(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'class_teacher_id');
+    }
+
+    /** @return BelongsToMany<AcademicSession, $this> */
     public function academicSessions(): BelongsToMany
     {
         return $this->belongsToMany(AcademicSession::class, 'class_academic_session', 'class_id', 'academic_session_id')
             ->withTimestamps();
     }
 
+    /** @return BelongsToMany<Subject, $this> */
     public function assignedSubjects(): BelongsToMany
     {
         return $this->belongsToMany(Subject::class, 'class_subject', 'class_id', 'subject_id')
@@ -93,12 +128,17 @@ class MadrasaClass extends Model
         return $this->hasMany(Attendance::class, 'class_id');
     }
 
+    /** @return HasMany<StudentSection, $this> */
     public function sections(): HasMany
     {
         return $this->hasMany(StudentSection::class, 'class_id');
     }
 
-    public function scopeActive($query)
+    /**
+     * @param  Builder<MadrasaClass>  $query
+     * @return Builder<MadrasaClass>
+     */
+    public function scopeActive(Builder $query): Builder
     {
         return $query->where('is_active', true);
     }
