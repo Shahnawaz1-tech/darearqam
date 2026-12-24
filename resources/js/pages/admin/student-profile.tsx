@@ -4,6 +4,7 @@ import { RemarkList, type Remark } from '@/components/classwork/remark-list';
 import { StudentLogins, type Logins } from '@/components/admin/student-logins';
 import { Field } from '@/components/classwork/shared';
 import AlertError from '@/components/alert-error';
+import { reveal } from '@/lib/utils';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { ArrowLeft, Download, Trash2, Upload } from 'lucide-react';
 import { useState } from 'react';
@@ -637,9 +638,6 @@ function StudentProfileDesktop({
         </>
     );
 }
-
-// Brings the summary of a refused save into view when it first appears.
-const reveal = (node: HTMLDivElement | null) => node?.scrollIntoView({ block: 'nearest' });
 
 export default function StudentProfile(props: Props) {
     const isMobile = useIsMobile();

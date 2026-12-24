@@ -19,6 +19,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ActionController extends Controller
 {
@@ -143,6 +144,10 @@ class ActionController extends Controller
             'rating' => ['nullable', 'in:excellent,good,needs_work'],
             'memorization_quality' => ['nullable', 'integer', 'min:1', 'max:5'],
             'remarks' => ['nullable', 'string', 'max:2000'],
+        ], [
+            'page_to.gte' => __('The last page cannot be before the first page.'),
+            'line_to.gte' => __('The last line cannot be before the first line.'),
+            'not_done_reason.required_if' => __('Write why the lesson was not done.'),
         ]);
         $enrollment = StudentHifzEnrollment::where('student_id', $student->id)
             ->where(fn ($query) => $query->where('hifz_program', true)->orWhere('nazra_program', true))
@@ -157,7 +162,13 @@ class ActionController extends Controller
 
         $settings = is_array($tenant->hifz_settings) ? $tenant->hifz_settings : [];
         $maxLines = (int) ($settings['lines_per_page'] ?? 15);
-        abort_if(($validated['line_from'] ?? 1) > $maxLines || ($validated['line_to'] ?? 1) > $maxLines, 422);
+        $tooFar = array_filter(['line_from', 'line_to'], fn (string $field): bool => ($validated[$field] ?? 1) > $maxLines);
+        if ($tooFar !== []) {
+            throw ValidationException::withMessages(array_fill_keys(
+                $tooFar,
+                (string) __('A page in this madrasa has only :count lines.', ['count' => $maxLines]),
+            ));
+        }
         $validated['from_ref'] = $validated['from_ref'] ?? (($validated['page_from'] ?? null) ? 'p'.$validated['page_from'] : '');
         $validated['to_ref'] = $validated['to_ref'] ?? (($validated['page_to'] ?? null) ? 'p'.$validated['page_to'] : '');
         $status = $validated['status'] ?? 'completed';
