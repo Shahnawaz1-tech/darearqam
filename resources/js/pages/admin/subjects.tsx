@@ -384,7 +384,7 @@ export default function SubjectsPage({
                                                         onClick={() =>
                                                             openEdit(subject)
                                                         }
-                                                        aria-label={t('common.edit', { name: subject.name })}
+                                                        aria-label={t('common.editName', { name: subject.name })}
                                                     >
                                                         <Pencil
                                                             className="size-4"
@@ -397,7 +397,7 @@ export default function SubjectsPage({
                                                         onClick={() =>
                                                             remove(subject)
                                                         }
-                                                        aria-label={t('common.delete', { name: subject.name })}
+                                                        aria-label={t('common.deleteName', { name: subject.name })}
                                                     >
                                                         <Trash2
                                                             className="size-4 text-destructive"
@@ -550,7 +550,7 @@ export default function SubjectsPage({
                                         {item.session
                                             ? `${item.name} — ${item.session}`
                                             : item.name}
-                                        {item.is_active ? '' : t('common.inactive')}
+                                        {item.is_active ? '' : t('common.inactiveInBrackets')}
                                     </option>
                                 ))}
                             </select>

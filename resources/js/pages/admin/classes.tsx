@@ -468,7 +468,7 @@ function ClassFormDialog({
                                             {department.name}
                                             {department.is_active
                                                 ? ''
-                                                : t('common.inactive')}
+                                                : t('common.inactiveInBrackets')}
                                         </option>
                                     ))}
                             </select>
@@ -541,7 +541,7 @@ function ClassFormDialog({
                                             {session.name} ({session.code})
                                             {session.is_active
                                                 ? ''
-                                                : t('common.inactive')}
+                                                : t('common.inactiveInBrackets')}
                                         </option>
                                     ))}
                             </select>
@@ -837,7 +837,7 @@ function ClassCard({
                         <button
                             type="button"
                             onClick={onEdit}
-                            aria-label={t('common.edit', { name: cls.name })}
+                            aria-label={t('common.editName', { name: cls.name })}
                             className="flex size-8 items-center justify-center rounded-lg text-foreground-tertiary transition-colors hover:bg-subtle hover:text-foreground"
                         >
                             <Pencil className="size-4" aria-hidden="true" />
@@ -853,7 +853,7 @@ function ClassCard({
                                 type="button"
                                 onClick={onDelete}
                                 disabled={!canDelete}
-                                aria-label={t('common.delete', { name: cls.name })}
+                                aria-label={t('common.deleteName', { name: cls.name })}
                                 className="flex size-8 items-center justify-center rounded-lg text-danger-ink transition-colors hover:bg-danger-soft disabled:pointer-events-none disabled:text-foreground-faint disabled:opacity-50"
                             >
                                 <Trash2 className="size-4" aria-hidden="true" />
