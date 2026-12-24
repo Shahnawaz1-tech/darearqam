@@ -37,6 +37,7 @@ use Illuminate\Support\Str;
  * @property array{lines_per_page?: int, sabqi_window_days?: int, grade_thresholds?: array{excellent?: int, good?: int}}|null $hifz_settings
  * @property array<string, mixed>|null $result_settings
  * @property array{due_day?: int, challan_note?: string|null}|null $finance_settings
+ * @property array<string, mixed>|null $admission_settings Read through AdmissionOptions.
  * @property-read TenantMembership $pivot
  */
 #[Fillable([
@@ -61,6 +62,7 @@ class Tenant extends Model
             'attendance_alert_settings' => 'array',
             'result_settings' => 'array',
             'finance_settings' => 'array',
+            'admission_settings' => 'array',
             'approved_at' => 'datetime',
             'is_trial' => 'boolean',
             'access_ends_on' => 'date',

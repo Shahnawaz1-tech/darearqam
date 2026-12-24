@@ -2,138 +2,168 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\AdmissionStatus;
+use App\Http\Controllers\Concerns\ActsInMadrasa;
 use App\Http\Controllers\Controller;
+use App\Jobs\DeliverAdmissionMessage;
+use App\Models\AcademicSession;
 use App\Models\AdmissionApplication;
-use App\Models\AdmissionApplicationAuditLog;
 use App\Models\AdmissionDepartment;
-use App\Models\AdmissionDocument;
+use App\Models\AdmissionMessage;
 use App\Models\Branch;
+use App\Models\ContactInquiry;
 use App\Models\Student;
-use App\Models\Tenant;
 use App\Models\User;
 use App\Services\AdmissionApplicationListing;
-use App\Services\OnlineAdmissions;
-use App\Support\Admissions\ApplicationRules;
+use App\Services\Admissions\AdmissionConversion;
+use App\Services\Admissions\AdmissionDocuments;
+use App\Services\Admissions\AdmissionForm;
+use App\Services\Admissions\AdmissionIntake;
+use App\Services\Admissions\AdmissionOptions;
+use App\Services\Admissions\AdmissionPresenter;
+use App\Services\Admissions\AdmissionWorkflow;
+use App\Support\Admissions\FormFields;
 use App\Support\Homepage\PublicTenant;
 use App\Support\StudentAccess;
-use App\Tenancy\TenantContext;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
-use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
-/** The office reads, corrects, accepts and refuses applications from the website. */
+/** The office writes, reads, corrects, accepts and refuses admission applications. */
 class AdmissionApplicationController extends Controller
 {
+    use ActsInMadrasa;
+
+    private const FILTERS = ['search', 'status', 'channel', 'department_id', 'branch_id', 'academic_session_id', 'from', 'to'];
+
     public function __construct(
-        private readonly OnlineAdmissions $admissions,
+        private readonly AdmissionIntake $intake,
+        private readonly AdmissionForm $form,
+        private readonly AdmissionOptions $options,
+        private readonly AdmissionDocuments $documents,
+        private readonly AdmissionWorkflow $workflow,
         private readonly StudentAccess $access,
-        private readonly TenantContext $context,
     ) {}
 
     public function index(Request $request, AdmissionApplicationListing $listing): Response
     {
         Gate::authorize('viewAny', AdmissionApplication::class);
-        /** @var User $user */
-        $user = $request->user();
-        $filters = $request->only(['search', 'status', 'department_id', 'branch_id', 'page']);
+        $user = $this->user($request);
 
         return Inertia::render('admin/admission-applications', [
-            'applications' => $listing->paginate($this->visible($user)->with(['department', 'branch']), $filters)
+            'applications' => $listing->paginate($this->visible($user)->with(['department', 'branch']), $request->only([...self::FILTERS, 'page']))
                 ->withQueryString()
-                ->through(fn (AdmissionApplication $application): array => $this->row($application)),
+                ->through(fn (AdmissionApplication $application): array => AdmissionPresenter::row($application)),
             'counts' => $this->visible($user)->toBase()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
-            'filters' => [
-                'search' => (string) $request->string('search'),
-                'status' => (string) $request->string('status'),
-                'department_id' => (string) $request->string('department_id'),
-                'branch_id' => (string) $request->string('branch_id'),
-            ],
+            'statuses' => AdmissionStatus::values(),
+            'filters' => array_combine(self::FILTERS, array_map(fn (string $key): string => $this->text($request, $key, 150), self::FILTERS)),
             'departments' => $this->departments(),
             'branches' => $this->branches($user),
+            'sessions' => AcademicSession::query()->orderByDesc('is_current')->orderByDesc('starts_at')->limit(20)->get(['id', 'name']),
             'online' => $user->isMadrasaAdmin() ? $this->online() : null,
         ]);
     }
 
-    public function show(Request $request, AdmissionApplication $application): Response
+    public function show(Request $request, AdmissionApplication $application, AdmissionPresenter $presenter): Response
     {
         Gate::authorize('view', $application);
-        /** @var User $user */
-        $user = $request->user();
-        $application->load(['department', 'branch', 'academicSession', 'documents.documentType', 'auditLogs' => fn ($logs) => $logs->latest('id')]);
-        $actors = User::query()->whereKey($application->auditLogs->pluck('actor_id')->filter()->unique())->pluck('name', 'id');
 
-        return Inertia::render('admin/admission-application', [
-            'application' => [
-                ...$this->row($application),
-                'fields' => [
-                    ...$application->only([
-                        'student_name', 'father_name', 'gender', 'department_id', 'branch_id', 'father_mobile', 'guardian_whatsapp', 'guardian_name',
-                        'guardian_relationship', 'current_address', 'previous_school', 'previous_class', 'hifz_status', 'current_para',
-                    ]),
-                    'date_of_birth' => $application->date_of_birth?->toDateString(),
-                ],
-                'session' => $application->academicSession?->name,
-                'message' => $application->family_message,
-                'documents' => $application->documents->map(fn (AdmissionDocument $document): array => [
-                    'id' => $document->id,
-                    'name' => $document->documentType?->localName() ?? $document->original_filename,
-                    'file' => $document->original_filename,
-                    'size_kb' => (int) ceil($document->size_bytes / 1024),
-                ])->values(),
-                'history' => $application->auditLogs->map(fn (AdmissionApplicationAuditLog $log): array => [
-                    'id' => $log->id,
-                    'action' => $log->action,
-                    'by' => $actors[$log->actor_id] ?? null,
-                    'remarks' => $log->remarks,
-                    'at' => $log->created_at?->toIso8601String(),
-                ])->values(),
-                'record' => $this->student($application),
-            ],
-            'departments' => $this->departments(),
-            'branches' => $this->branches($user),
-        ]);
+        return Inertia::render('admin/admission-application', $presenter->page($application, $this->user($request)));
+    }
+
+    /** A paper form, a visit or a phone call becomes an application. */
+    public function create(Request $request): Response
+    {
+        Gate::authorize('viewAny', AdmissionApplication::class);
+        $inquiry = ctype_digit($this->text($request, 'inquiry', 18)) ? ContactInquiry::query()->find((int) $this->text($request, 'inquiry', 18)) : null;
+
+        return $this->formPage($request, null, $inquiry === null ? [] : [
+            'father_name' => $inquiry->getAttribute('name'),
+            'father_mobile' => $inquiry->getAttribute('phone'),
+            'father_email' => $inquiry->getAttribute('email'),
+        ], $inquiry);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        Gate::authorize('viewAny', AdmissionApplication::class);
+        $user = $this->user($request);
+        $draft = $request->boolean('draft');
+        $limit = $this->branchOfWriter($user);
+        $data = $request->validate([
+            ...$this->form->rules($this->tenant()->id, AdmissionForm::OFFICE, draft: $draft, branchId: $limit),
+            ...$this->documents->rules(AdmissionForm::OFFICE),
+            'contact_inquiry_id' => ['nullable', 'integer', Rule::exists('contact_inquiries', 'id')->where('tenant_id', $this->tenant()->id)],
+        ], [], $this->documents->names(AdmissionForm::OFFICE));
+        $inquiry = $data['contact_inquiry_id'] ?? null;
+        $application = $this->intake->create($data, $this->files($request), $user, $draft, array_filter([
+            'branch_id' => $limit, 'contact_inquiry_id' => $inquiry,
+        ]));
+        if ($inquiry !== null) {
+            ContactInquiry::query()->whereKey($inquiry)->where('status', '!=', 'resolved')
+                ->update(['status' => 'resolved', 'handled_by_id' => $user->id, 'handled_at' => now()]);
+        }
+
+        return to_route('admin.admission-applications.show', $application)
+            ->with('success', $draft ? __('Saved as a draft. Finish it when the details are complete.') : __('The application is recorded.'));
+    }
+
+    public function edit(Request $request, AdmissionApplication $application): Response|RedirectResponse
+    {
+        Gate::authorize('update', $application);
+        if (! $application->stage()->isOpen() && $application->stage() !== AdmissionStatus::Draft) {
+            return to_route('admin.admission-applications.show', $application);
+        }
+        $values = [];
+        foreach (FormFields::all() as $key => $field) {
+            $value = $application->getAttribute($key);
+            $values[$key] = $field['type'] === 'date' ? $value?->toDateString() : $value;
+        }
+
+        return $this->formPage($request, $application, $values);
     }
 
     public function update(Request $request, AdmissionApplication $application): RedirectResponse
     {
         Gate::authorize('update', $application);
-        /** @var User $user */
-        $user = $request->user();
-        $rules = ApplicationRules::fields((int) $application->tenant_id);
+        $user = $this->user($request);
+        $isDraft = $application->stage() === AdmissionStatus::Draft;
+        $send = $isDraft && ! $request->boolean('draft');
         // A branch admin cannot hand an application to another branch.
-        if ($this->access->branchLimit($user) === null) {
-            $rules['branch_id'] = ApplicationRules::branch((int) $application->tenant_id, required: false);
-        }
+        $rules = $this->form->rules(
+            $this->tenant()->id, AdmissionForm::OFFICE, draft: $isDraft && ! $send, fixing: ! $isDraft, branchId: $this->access->branchLimit($user),
+        );
+        $this->intake->correct($application, $request->validate($rules, [], $this->form->names(AdmissionForm::OFFICE)), $user, $send);
 
-        $this->admissions->correct($application, $request->validate($rules), $user);
-
-        return back()->with('success', __('The application was corrected.'));
+        return to_route('admin.admission-applications.show', $application)
+            ->with('success', $send ? __('The application is recorded.') : __('The application was corrected.'));
     }
 
     public function status(Request $request, AdmissionApplication $application): RedirectResponse
     {
         Gate::authorize('update', $application);
         $data = $request->validate([
-            'status' => ['required', Rule::in(['under_review', 'correction_requested', 'rejected'])],
+            'status' => ['required', Rule::in(array_map(fn (AdmissionStatus $to): string => $to->value, AdmissionWorkflow::MOVES))],
             'message' => ['nullable', 'required_unless:status,under_review', 'string', 'min:5', 'max:500'],
         ]);
-        $this->admissions->move($application, $data['status'], $data['status'] === 'under_review' ? null : $data['message'], $request->user());
+        $to = AdmissionStatus::from($data['status']);
+        $this->workflow->move($application, $to, $to === AdmissionStatus::UnderReview ? null : $data['message'], $this->user($request));
 
         return back()->with('success', __('The family sees this when they check their application.'));
     }
 
-    public function accept(Request $request, AdmissionApplication $application): RedirectResponse
+    public function accept(Request $request, AdmissionApplication $application, AdmissionConversion $conversion): RedirectResponse
     {
         Gate::authorize('update', $application);
         Gate::authorize('create', Student::class);
-        $student = $this->admissions->accept($application, $request->user());
+        $data = $request->validate(['student_id' => ['nullable', 'integer'], 'different' => ['nullable', 'boolean']]);
+        $student = $conversion->accept($application, $this->user($request), isset($data['student_id']) ? (int) $data['student_id'] : null, (bool) ($data['different'] ?? false));
         abort_if($student->trashed(), 404);
 
         return $student->status === 'pending_admission'
@@ -141,65 +171,99 @@ class AdmissionApplicationController extends Controller
             : to_route('admin.admission-applications.show', $application);
     }
 
-    public function document(AdmissionApplication $application, AdmissionDocument $document): SymfonyResponse
+    public function confirm(Request $request, AdmissionApplication $application): RedirectResponse
     {
-        Gate::authorize('view', $application);
-        abort_unless((int) $document->admission_application_id === (int) $application->id, 404);
-        $folder = "tenants/{$application->tenant_id}/admissions/{$application->id}/";
-        abort_unless(str_starts_with($document->path, $folder) && ! str_contains($document->path, '..'), 404);
-        $disk = Storage::disk('private');
-        abort_unless($disk->exists($document->path), 404);
-        $inline = in_array(strtolower((string) $disk->mimeType($document->path)), ['application/pdf', 'image/jpeg', 'image/png'], true);
+        Gate::authorize('update', $application);
+        $this->workflow->confirm($application, $this->user($request));
 
-        return $disk->response($document->path, "application-{$application->id}-{$document->id}.".pathinfo($document->path, PATHINFO_EXTENSION), [
-            'Cache-Control' => 'private, no-store, max-age=0',
-            'X-Content-Type-Options' => 'nosniff',
-            'Content-Security-Policy' => 'sandbox',
-        ], $inline ? 'inline' : 'attachment');
+        return back()->with('success', __('The admission is confirmed.'));
+    }
+
+    /** Sends a message that failed, or that was skipped before the channel was set up. */
+    public function resend(AdmissionApplication $application, AdmissionMessage $message): RedirectResponse
+    {
+        Gate::authorize('update', $application);
+        abort_unless($message->admission_application_id === $application->id, 404);
+        if (! DeliverAdmissionMessage::ready($message->channel)) {
+            throw ValidationException::withMessages(['message' => __('This channel is not set up on the server yet.')]);
+        }
+        // Only one of two clicks finds it unsent.
+        $changed = AdmissionMessage::query()->whereKey($message->id)->whereIn('status', ['failed', 'skipped'])->whereNotNull('recipient')
+            ->update(['status' => 'queued', 'error' => null]);
+        if ($changed === 1) {
+            DeliverAdmissionMessage::dispatch((int) $message->tenant_id, $message->id);
+        } elseif ($message->fresh()?->status !== 'queued') {
+            throw ValidationException::withMessages(['message' => __('This message cannot be sent again.')]);
+        }
+
+        return back()->with('success', __('The message is being sent again.'));
     }
 
     public function print(AdmissionApplication $application): View
     {
         Gate::authorize('view', $application);
-        $application->load(['department', 'academicSession']);
 
         return view('documents.admission-application', [
             'locale' => app()->getLocale(),
-            'institutionName' => $this->madrasa()->name,
-            'application' => [
-                ...$application->only([
-                    'admission_number', 'student_name', 'father_name', 'father_mobile', 'guardian_name', 'guardian_relationship',
-                    'guardian_whatsapp', 'current_address', 'previous_school', 'previous_class',
-                ]),
-                'date_of_birth' => $application->date_of_birth?->format('d-m-Y'),
-                'gender' => match ($application->gender) {
-                    'male' => __('Boy'), 'female' => __('Girl'), default => null
-                },
-                'academic_session' => $application->academicSession?->name,
-                'department' => $application->department?->localName(),
-            ],
+            'institutionName' => $this->tenant()->name,
+            'application' => $application->loadMissing(['academicSession', 'department']),
+            'sections' => $this->form->read($application),
         ]);
-    }
-
-    /** @return array{open: bool, website_open: bool, url: string|null} */
-    private function online(): array
-    {
-        $madrasa = $this->madrasa();
-
-        return [
-            'open' => $madrasa->admissions_open,
-            'website_open' => PublicTenant::isOpen($madrasa),
-            'url' => $madrasa->slug === null ? null : route('madrasa-site.apply', ['site' => $madrasa->slug]),
-        ];
     }
 
     /** Opens or closes the form on the website. */
     public function toggle(Request $request): RedirectResponse
     {
         $open = $request->validate(['open' => ['required', 'boolean']])['open'];
-        $this->madrasa()->forceFill(['admissions_open' => $open])->save();
+        $this->tenant()->forceFill(['admissions_open' => $open])->save();
 
         return back()->with('success', $open ? __('Families can now apply online.') : __('Online admission is closed.'));
+    }
+
+    /** @param  array<string, mixed>  $values */
+    private function formPage(Request $request, ?AdmissionApplication $application, array $values, ?ContactInquiry $inquiry = null): Response
+    {
+        $user = $this->user($request);
+
+        return Inertia::render('admin/admission-application-form', [
+            'application' => $application === null ? null : [
+                'id' => $application->id, 'number' => $application->admission_number, 'draft' => $application->stage() === AdmissionStatus::Draft,
+            ],
+            'sections' => $this->form->present(AdmissionForm::OFFICE, $user),
+            // Papers of a saved application are added on its own page.
+            'documents' => $application !== null ? [] : $this->documents->offered(),
+            'values' => $values,
+            'custom' => (object) ($application->custom_fields ?? []),
+            'inquiry' => $inquiry === null ? null : ['id' => $inquiry->id, 'name' => $inquiry->getAttribute('name'), 'message' => $inquiry->getAttribute('message')],
+        ]);
+    }
+
+    /** @return array{documents: array<int|string, mixed>, files: array<string, mixed>} */
+    private function files(Request $request): array
+    {
+        return ['documents' => (array) $request->file('documents', []), 'files' => (array) $request->file('files', [])];
+    }
+
+    /** The branch every application of this person belongs to, or null for one who works for all. */
+    private function branchOfWriter(User $user): ?int
+    {
+        $limit = $this->access->branchLimit($user);
+        abort_if($limit === 0, 403);
+
+        return $limit;
+    }
+
+    /** @return array{open: bool, website_open: bool, url: string|null, reason: string|null} */
+    private function online(): array
+    {
+        $madrasa = $this->tenant();
+
+        return [
+            'open' => $madrasa->admissions_open,
+            'website_open' => PublicTenant::isOpen($madrasa),
+            'url' => $madrasa->slug === null ? null : route('madrasa-site.apply', ['site' => $madrasa->slug]),
+            'reason' => $this->options->closedBecause($madrasa),
+        ];
     }
 
     /** @return Builder<AdmissionApplication> */
@@ -210,46 +274,17 @@ class AdmissionApplicationController extends Controller
         return AdmissionApplication::query()->when($branch !== null, fn (Builder $query) => $query->where('admission_applications.branch_id', $branch));
     }
 
-    /** @return array<string, mixed> */
-    private function row(AdmissionApplication $application): array
-    {
-        return [
-            'id' => $application->id,
-            'number' => $application->admission_number,
-            'student' => $application->student_name,
-            'father' => $application->father_name,
-            'phone' => $application->father_mobile,
-            'department' => $application->department?->localName(),
-            'branch' => $application->branch?->name,
-            'status' => $application->status,
-            'sent_at' => $application->submitted_at?->toIso8601String(),
-        ];
-    }
-
-    /** @return array{id: int, waiting: bool, archived: bool}|null */
-    private function student(AdmissionApplication $application): ?array
-    {
-        $student = $application->student_id === null ? null : Student::query()->withTrashed()->find($application->student_id);
-
-        return $student === null ? null : ['id' => $student->id, 'waiting' => $student->status === 'pending_admission', 'archived' => $student->trashed()];
-    }
-
     /** @return list<array{id: int, name: string}> */
     private function departments(): array
     {
-        return array_values(AdmissionDepartment::query()->where('is_active', true)->orderBy('sort_order')->orderBy('id')->get()
+        return array_values($this->options->departments(office: true)
             ->map(fn (AdmissionDepartment $item): array => ['id' => $item->id, 'name' => $item->localName()])->all());
     }
 
     /** @return list<array{id: int, name: string}> Empty for someone who works in one branch. */
     private function branches(User $user): array
     {
-        return $this->access->branchLimit($user) !== null ? [] : array_values($this->admissions->branches()
+        return $this->access->branchLimit($user) !== null ? [] : array_values($this->options->branches(office: true)
             ->map(fn (Branch $branch): array => ['id' => $branch->id, 'name' => $branch->name])->all());
-    }
-
-    private function madrasa(): Tenant
-    {
-        return $this->context->current() ?? abort(403);
     }
 }

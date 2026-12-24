@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\AdmissionApplication;
+use App\Models\AdmissionInterview;
 use App\Models\Branch;
 use App\Models\Hostel;
 use App\Models\HostelResidency;
@@ -28,7 +30,8 @@ const MENU = [
     'staff.dashboard' => ['/staff/dashboard', '/teacher/timetable', '/teacher/homework', '/teacher/leave-requests', '/teacher/messages', '/teacher/discussions', '/teacher/class-diary', '/teacher/remarks', '/teacher/subjects', '/teacher/hifz', '/staff/id-card'],
     'student.portal' => ['/student/dashboard', '/student/courses', '/student/timetable', '/student/homework', '/student/attendance', '/student/leave-requests', '/student/discussions', '/student/class-diary', '/student/id-card', '/student/results', '/student/fees', '/student/notices', '/student/profile'],
     'parent.dashboard' => ['/parent/dashboard'],
-    'admission.manage' => ['/admin/admission', '/admin/hifz'],
+    'admission.manage' => ['/admin/admission', '/admin/hifz', '/admin/admissions', '/admin/admissions/reports', '/admin/admission-applications'],
+    'admission.examine' => ['/admission-meetings'],
     'students.view' => ['/admin/students'],
     'sessions.view' => ['/admin/academic-sessions'],
     'classes.view' => ['/admin/classes', '/admin/sections', '/admin/subjects', '/admin/timetable', '/admin/homework', '/admin/leave-requests', '/admin/messages', '/admin/discussions', '/admin/class-diary', '/admin/remarks'],
@@ -83,7 +86,7 @@ function menuUser(string $role): array
     return [$user->fresh(), $madrasa];
 }
 
-/** A hostel stay and a lent book, so the pages that show only then are checked too. */
+/** A hostel stay, a lent book and a planned interview, so the pages that show only then are checked too. */
 function giveSomethingToShow(User $user, Tenant $madrasa, string $role): void
 {
     app(TenantContext::class)->initialize($user->tenants()->get(), $madrasa);
@@ -106,6 +109,9 @@ function giveSomethingToShow(User $user, Tenant $madrasa, string $role): void
     ]);
     if ($staffSide) {
         LibraryLibrarian::create(['user_id' => $user->id]);
+        $application = (new AdmissionApplication)->forceFill(['tenant_id' => $madrasa->id, 'admission_number' => 'A-1', 'status' => 'interview_scheduled', 'student_name' => 'New child']);
+        $application->save();
+        (new AdmissionInterview)->forceFill(['tenant_id' => $madrasa->id, 'admission_application_id' => $application->id, 'interviewer_id' => $user->id, 'scheduled_on' => '2026-01-01'])->save();
     }
 }
 

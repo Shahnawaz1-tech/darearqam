@@ -46,6 +46,8 @@ import type { Permission } from '@/types';
 import { dashboard as adminDashboard } from '@/routes/admin';
 import { create as adminAdmission } from '@/routes/admin/admission';
 import { index as adminAdmissionApplications } from '@/routes/admin/admission-applications';
+import { dashboard as adminAdmissionDashboard } from '@/routes/admin/admissions';
+import { index as admissionMeetings } from '@/routes/admission-meetings';
 import { index as adminAcademicSessions } from '@/routes/admin/academic-sessions';
 import { idCards as adminIdCards } from '@/routes/admin/attendance';
 import { index as adminAttendance } from '@/routes/admin/attendance';
@@ -157,6 +159,13 @@ const GROUPS: NavGroup[] = [
         icon: GraduationCap,
         items: [
             {
+                key: 'admission-dashboard',
+                label: 'nav.admissionDashboard',
+                href: adminAdmissionDashboard.url(),
+                icon: BarChart3,
+                requires: ['admission.manage'],
+            },
+            {
                 key: 'admission-applications',
                 label: 'nav.admissionApplications',
                 href: adminAdmissionApplications.url(),
@@ -169,6 +178,13 @@ const GROUPS: NavGroup[] = [
                 href: adminAdmission.url(),
                 icon: ClipboardCheck,
                 requires: ['admission.manage'],
+            },
+            {
+                key: 'admission-meetings',
+                label: 'nav.admissionMeetings',
+                href: admissionMeetings.url(),
+                icon: ClipboardCheck,
+                requires: ['admission.examine'],
             },
             {
                 key: 'students',

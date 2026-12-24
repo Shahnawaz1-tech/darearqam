@@ -1,4 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
+import { BarChart3, Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { AdminPageContent } from '@/components/admin/admin-page-content';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
@@ -7,9 +8,11 @@ import {
     type Online,
 } from '@/components/admissions/online-switch';
 import {
+    STATUSES,
     StatusBadge,
     type ApplicationStatus,
 } from '@/components/admissions/status-badge';
+import type { ApplicationRow } from '@/components/admissions/types';
 import {
     EmptyCard,
     Pager,
@@ -20,24 +23,19 @@ import {
 import { cardClass, inputClass } from '@/components/exams/shared';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
-import { index, show } from '@/routes/admin/admission-applications';
+import { create, index, show } from '@/routes/admin/admission-applications';
+import { dashboard as admissionDashboard } from '@/routes/admin/admissions';
+import { isolate } from '@/components/admissions/isolate';
 
-export type ApplicationRow = {
-    id: number;
-    number: string | null;
-    student: string | null;
-    father: string | null;
-    phone: string | null;
-    department: string | null;
-    branch: string | null;
-    status: ApplicationStatus;
-    sent_at: string | null;
-};
 type Filters = {
     search: string;
     status: string;
+    channel: string;
     department_id: string;
     branch_id: string;
+    academic_session_id: string;
+    from: string;
+    to: string;
 };
 type Props = {
     applications: Paginated<ApplicationRow>;
@@ -45,16 +43,20 @@ type Props = {
     filters: Filters;
     departments: Option[];
     branches: Option[];
+    sessions: Option[];
     online: Online | null;
 };
 
-const STATUSES = [
-    'pending',
-    'under_review',
-    'correction_requested',
-    'approved',
-    'rejected',
-] as const;
+const NO_FILTERS: Filters = {
+    search: '',
+    status: '',
+    channel: '',
+    department_id: '',
+    branch_id: '',
+    academic_session_id: '',
+    from: '',
+    to: '',
+};
 
 export default function AdmissionApplications({
     applications,
@@ -62,6 +64,7 @@ export default function AdmissionApplications({
     filters,
     departments,
     branches,
+    sessions,
     online,
 }: Props) {
     const { t, locale } = useI18n();
@@ -71,6 +74,8 @@ export default function AdmissionApplications({
         0,
     );
     const filtered = Object.values(filters).some(Boolean);
+    // The dashboard links here with several statuses at once.
+    const chosen: string[] = filters.status.split(',');
 
     function apply(next: Filters) {
         setDraft(next);
@@ -84,9 +89,9 @@ export default function AdmissionApplications({
     }
 
     const select = (
-        key: 'department_id' | 'branch_id',
+        key: 'department_id' | 'branch_id' | 'academic_session_id' | 'channel',
         label: string,
-        items: Option[],
+        items: { id: number | string; name: string }[],
     ) => (
         <label className="text-sm font-medium">
             <span className="mb-1 block">{label}</span>
@@ -113,20 +118,50 @@ export default function AdmissionApplications({
             <AdminPageHeader
                 title={t('applications.heading')}
                 description={t('applications.description')}
+                actions={
+                    <>
+                        <Button asChild variant="outline">
+                            <Link href={admissionDashboard.url()}>
+                                <BarChart3
+                                    className="size-4"
+                                    aria-hidden="true"
+                                />
+                                {t('nav.admissionDashboard')}
+                            </Link>
+                        </Button>
+                        <Button asChild>
+                            <Link href={create.url()}>
+                                <Plus className="size-4" aria-hidden="true" />
+                                {t('applications.new')}
+                            </Link>
+                        </Button>
+                    </>
+                }
             />
             {online && <OnlineSwitch online={online} />}
             <nav
                 aria-label={t('applications.status')}
                 className="flex flex-wrap gap-2"
             >
-                {(['', ...STATUSES] as const).map((status) => (
+                {[
+                    '' as const,
+                    // The usual ones always; the rest when there are any.
+                    ...STATUSES.filter(
+                        (status) =>
+                            ['pending', 'under_review', 'approved'].includes(
+                                status,
+                            ) ||
+                            (counts[status] ?? 0) > 0 ||
+                            chosen.includes(status),
+                    ),
+                ].map((status) => (
                     <Button
                         key={status}
                         size="sm"
                         variant={
-                            filters.status === status ? 'default' : 'outline'
+                            chosen.includes(status) ? 'default' : 'outline'
                         }
-                        aria-pressed={filters.status === status}
+                        aria-pressed={chosen.includes(status)}
                         onClick={() => apply({ ...draft, status })}
                     >
                         {status === ''
@@ -167,20 +202,47 @@ export default function AdmissionApplications({
                     )}
                 {branches.length > 1 &&
                     select('branch_id', t('apply.branch_id'), branches)}
+                {sessions.length > 1 &&
+                    select(
+                        'academic_session_id',
+                        t('applications.session'),
+                        sessions,
+                    )}
+                {select('channel', t('applications.channel'), [
+                    { id: 'online', name: t('applications.channel.online') },
+                    { id: 'office', name: t('applications.channel.office') },
+                ])}
+                {(['from', 'to'] as const).map((key) => (
+                    <label key={key} className="text-sm font-medium">
+                        <span className="mb-1 block">
+                            {t(
+                                key === 'from'
+                                    ? 'applications.dateFrom'
+                                    : 'applications.dateTo',
+                            )}
+                        </span>
+                        <input
+                            type="date"
+                            className={inputClass}
+                            min={key === 'to' ? draft.from : undefined}
+                            max={key === 'from' ? draft.to : undefined}
+                            value={draft[key]}
+                            onChange={(event) =>
+                                setDraft({
+                                    ...draft,
+                                    [key]: event.target.value,
+                                })
+                            }
+                        />
+                    </label>
+                ))}
                 <div className="flex flex-wrap gap-2">
                     <Button type="submit">{t('applications.apply')}</Button>
                     {filtered && (
                         <Button
                             type="button"
                             variant="outline"
-                            onClick={() =>
-                                apply({
-                                    search: '',
-                                    status: '',
-                                    department_id: '',
-                                    branch_id: '',
-                                })
-                            }
+                            onClick={() => apply(NO_FILTERS)}
                         >
                             {t('applications.reset')}
                         </Button>
@@ -205,11 +267,14 @@ export default function AdmissionApplications({
                             <div className="flex flex-wrap items-start justify-between gap-2">
                                 <div className="min-w-0">
                                     <h2 className="font-semibold break-words">
-                                        <bdi>{application.student}</bdi>
+                                        <bdi>
+                                            {application.student ??
+                                                t('applications.noName')}
+                                        </bdi>
                                     </h2>
                                     <p className="text-sm text-muted-foreground">
                                         {t('applications.father')}:{' '}
-                                        <bdi>{application.father}</bdi>
+                                        <bdi>{application.father ?? '—'}</bdi>
                                     </p>
                                 </div>
                                 <StatusBadge status={application.status} />
@@ -218,6 +283,9 @@ export default function AdmissionApplications({
                                 {[
                                     application.department,
                                     application.branch,
+                                    t(
+                                        `applications.channel.${application.channel}`,
+                                    ),
                                     application.sent_at &&
                                         formatDateTime(
                                             application.sent_at,
@@ -225,11 +293,12 @@ export default function AdmissionApplications({
                                         ),
                                 ]
                                     .filter(Boolean)
+                                    .map(isolate)
                                     .join(' · ')}
                             </p>
                             <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
                                 <bdi dir="ltr" className="font-mono text-sm">
-                                    {application.number}
+                                    {application.number ?? '—'}
                                 </bdi>
                                 <Button asChild size="sm" variant="outline">
                                     <Link href={show.url(application.id)}>

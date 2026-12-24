@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\AdmissionStatus;
 use App\Http\Controllers\Controller;
 use App\Models\AdmissionApplication;
 use App\Models\Attendance;
@@ -221,6 +222,21 @@ class NotificationController extends Controller
                         trans_choice(':count new admission application|:count new admission applications', $new, ['count' => $new]),
                         __('Families are waiting for an answer.'),
                         '/admin/admission-applications?status=pending',
+                        __('Review'),
+                        $now,
+                    ));
+                }
+                $papers = AdmissionApplication::query()->whereIn('status', AdmissionStatus::open())->where('status', '!=', 'pending')
+                    ->when($branch !== null, fn ($query) => $query->where('branch_id', $branch))
+                    ->whereHas('documents', fn ($file) => $file->whereNull('superseded_at')->where('status', 'submitted')
+                        ->whereNull('uploaded_by_id')->where('created_at', '>=', $now->copy()->subDays(14)))->count();
+                if ($papers > 0) {
+                    $alerts->push($this->alert(
+                        "admission-papers-{$papers}",
+                        'system',
+                        trans_choice(':count application has new papers to check|:count applications have new papers to check', $papers, ['count' => $papers]),
+                        __('A family sent papers. Check them so that the admission can go on.'),
+                        '/admin/admissions/reports?report=documents',
                         __('Review'),
                         $now,
                     ));

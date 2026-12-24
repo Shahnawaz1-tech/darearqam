@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToTenant;
+use App\Services\Admissions\AdmissionWorkflow;
 use App\Services\StudentLimit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -17,6 +18,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int|null $class_id
  * @property int|null $user_id
  * @property string $name
+ * @property string|null $name_ur
  * @property string|null $father_name
  * @property string|null $roll_number
  * @property string|null $registration_number
@@ -45,6 +47,12 @@ class Student extends Model
                 $check($student);
             }
         });
+        // The application this student came from is finished at the same moment.
+        static::updated(function (Student $student): void {
+            if ($student->wasChanged('status') && $student->status === 'active' && $student->getOriginal('status') === 'pending_admission') {
+                app(AdmissionWorkflow::class)->studentEnrolled($student);
+            }
+        });
         static::restoring(function (Student $student) use ($check): void {
             if ($student->status === 'active') {
                 $check($student);
@@ -54,7 +62,7 @@ class Student extends Model
 
     protected $fillable = [
         'is_demo',
-        'class_id', 'user_id', 'name', 'father_name', 'roll_number',
+        'class_id', 'user_id', 'name', 'name_ur', 'father_name', 'roll_number',
         'registration_number', 'wifaq_registration_number', 'date_of_birth', 'gender', 'phone',
         'address', 'photo', 'b_form', 'status', 'admission_date', 'session',
         'admission_number', 'first_name', 'last_name', 'email', 'blood_group',

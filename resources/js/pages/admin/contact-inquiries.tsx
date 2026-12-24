@@ -1,7 +1,18 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { Check, Clock3, Inbox, Phone, RotateCcw } from 'lucide-react';
+import {
+    Check,
+    ClipboardList,
+    Clock3,
+    Inbox,
+    Phone,
+    RotateCcw,
+} from 'lucide-react';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
 import { formatDateTime } from '@/components/exams/shared';
+import {
+    create as createApplication,
+    show as showApplication,
+} from '@/routes/admin/admission-applications';
 
 type Inquiry = {
     id: number;
@@ -12,6 +23,8 @@ type Inquiry = {
     message: string;
     status: 'new' | 'in_progress' | 'resolved';
     created_at: string | null;
+    /** The admission application made from it. */
+    application_id: number | null;
 };
 
 type Props = {
@@ -59,7 +72,9 @@ export default function ContactInquiries({ inquiries }: Props) {
                         </p>
                     </div>
                     <span className="rounded-full bg-card px-3 py-1 text-sm text-muted-foreground">
-                        {t('contactInquiries.totalTotal', { total: inquiries.total })}
+                        {t('contactInquiries.totalTotal', {
+                            total: inquiries.total,
+                        })}
                     </span>
                 </header>
 
@@ -121,11 +136,39 @@ export default function ContactInquiries({ inquiries }: Props) {
                                         {inquiry.created_at && (
                                             <span className="inline-flex items-center gap-1.5">
                                                 <Clock3 className="size-3.5" />
-                                                {formatDateTime(inquiry.created_at, locale)}
+                                                {formatDateTime(
+                                                    inquiry.created_at,
+                                                    locale,
+                                                )}
                                             </span>
                                         )}
                                     </div>
-                                    <div className="flex gap-2">
+                                    <div className="flex flex-wrap gap-2">
+                                        <Link
+                                            href={
+                                                inquiry.application_id
+                                                    ? showApplication.url(
+                                                          inquiry.application_id,
+                                                      )
+                                                    : createApplication.url({
+                                                          query: {
+                                                              inquiry:
+                                                                  inquiry.id,
+                                                          },
+                                                      })
+                                            }
+                                            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium hover:bg-muted"
+                                        >
+                                            <ClipboardList
+                                                className="size-3.5"
+                                                aria-hidden="true"
+                                            />
+                                            {t(
+                                                inquiry.application_id
+                                                    ? 'contactInquiries.openApplication'
+                                                    : 'contactInquiries.makeApplication',
+                                            )}
+                                        </Link>
                                         {inquiry.status === 'new' && (
                                             <button
                                                 onClick={() =>
@@ -137,7 +180,9 @@ export default function ContactInquiries({ inquiries }: Props) {
                                                 className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium hover:bg-muted"
                                             >
                                                 <Clock3 className="size-3.5" />
-                                                {t('platform.demo.status.in_progress')}
+                                                {t(
+                                                    'platform.demo.status.in_progress',
+                                                )}
                                             </button>
                                         )}
                                         {inquiry.status !== 'resolved' ? (

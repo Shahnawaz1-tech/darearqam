@@ -27,6 +27,41 @@ class AdmissionCatalogDefaults
         'FATHER_CNIC_COPY' => 'والد کے شناختی کارڈ کی کاپی',
         'PREVIOUS_CERTIFICATE' => 'سابقہ اسکول یا مدرسے کی سند',
         'PREVIOUS_RESULT_CARD' => 'سابقہ رزلٹ کارڈ',
+        'BEGINNER' => 'ابتدائی',
+        'INTERMEDIATE' => 'درمیانی',
+        'ADVANCED' => 'اعلیٰ',
+        'PK-PB' => 'پنجاب',
+        'PK-SD' => 'سندھ',
+        'PK-KP' => 'خیبر پختونخوا',
+        'PK-BA' => 'بلوچستان',
+        'PK-IS' => 'اسلام آباد',
+        'PK-AJ' => 'آزاد جموں و کشمیر',
+        'PK-GB' => 'گلگت بلتستان',
+    ];
+
+    /** The same in Arabic. */
+    public const ARABIC = [
+        'HIFZ' => 'حفظ القرآن الكريم',
+        'NAZRA' => 'تلاوة القرآن نظرًا',
+        'TAJWEED' => 'التجويد والقراءات',
+        'DARS_NIZAMI' => 'الدرس النظامي',
+        'SCHOOL' => 'التعليم المدرسي',
+        'OTHER' => 'دورات أخرى',
+        'STUDENT_PHOTO' => 'صورة الطالب',
+        'B_FORM_COPY' => 'نسخة من شهادة تسجيل الطفل',
+        'FATHER_CNIC_COPY' => 'نسخة من بطاقة هوية الأب',
+        'PREVIOUS_CERTIFICATE' => 'شهادة المدرسة السابقة',
+        'PREVIOUS_RESULT_CARD' => 'كشف الدرجات السابق',
+        'BEGINNER' => 'مبتدئ',
+        'INTERMEDIATE' => 'متوسط',
+        'ADVANCED' => 'متقدم',
+        'PK-PB' => 'البنجاب',
+        'PK-SD' => 'السند',
+        'PK-KP' => 'خيبر بختونخوا',
+        'PK-BA' => 'بلوشستان',
+        'PK-IS' => 'إسلام آباد',
+        'PK-AJ' => 'آزاد جامو وكشمير',
+        'PK-GB' => 'جلجت بلتستان',
     ];
 
     public function seed(Tenant $tenant): void

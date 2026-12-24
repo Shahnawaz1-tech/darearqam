@@ -3,6 +3,8 @@
 namespace App\Support;
 
 use App\Models\AcademicSession;
+use App\Models\AdmissionAssessment;
+use App\Models\AdmissionInterview;
 use App\Models\HostelResidency;
 use App\Models\MadrasaClass;
 use App\Models\SalaryPerson;
@@ -51,6 +53,10 @@ class NavigationPermissions
             'madrasa.member' => true,
             'admin.dashboard' => $isAdminRole,
             'admission.manage' => $isAdminRole,
+            // Shown to a teacher only while a test or interview is theirs.
+            'admission.examine' => in_array($role, [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER], true)
+                && (AdmissionAssessment::query()->where('evaluator_id', $user->id)->where('status', 'scheduled')->exists()
+                    || AdmissionInterview::query()->where('interviewer_id', $user->id)->where('status', 'scheduled')->exists()),
             'students.view' => in_array($role, self::FINANCE_ROLES, true),
             'classes.view' => $isAdminRole && Gate::forUser($user)->allows('viewAny', MadrasaClass::class),
             'sessions.view' => $isAdminRole && Gate::forUser($user)->allows('viewAny', AcademicSession::class),

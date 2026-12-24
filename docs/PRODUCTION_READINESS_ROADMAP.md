@@ -26,7 +26,7 @@ Finding ids refer to the [master audit](MASTER_PROJECT_AUDIT.md), [security audi
 | 7 | Exams and marks screens | **High** | Endpoints only | 5, 6 |
 | 8 | Teacher daily work | **High** | Partial | 3 |
 | 9 | Academic and student record integrity | Medium | Partial | 6 |
-| 10 | Admission lifecycle | Medium | Manual only | 4, 9 |
+| 10 | Admission lifecycle | Medium | Built 24 December 2026; migrations applied to `darearqam_db` | 4, 9 |
 | 11 | Fee operations | Medium | Core works | 4, 6 |
 | 12 | Hifz and Nazra | Medium | Partial | 6, decision 6 |
 | 13 | Full Urdu and interface quality | Medium | Partial | 3; continues alongside later phases |
@@ -201,7 +201,7 @@ the shared service, BUG-10, and tests for every role and for two users saving at
 
 ## Phase 10: Admission lifecycle (Medium)
 
-**Current status:** manual admission works; the application process is missing.
+**Current status:** built on 24 December 2026, not deployed. See [the implementation report](../ADMISSION_MODULE_IMPLEMENTATION_REPORT.md) and [the test report](../ADMISSION_MODULE_TEST_REPORT.md). Real message delivery is untested.
 
 **Required improvements:** public form for the correct madrasa; private uploads; tracking number; review, assessment and decision; one-time conversion to a student; secure account setup links instead of emailed passwords (SEC-10, BUG-12).
 

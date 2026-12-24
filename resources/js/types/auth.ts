@@ -15,6 +15,7 @@ export type Permission =
     | 'platform.manage'
     | 'admin.dashboard'
     | 'admission.manage'
+    | 'admission.examine'
     | 'students.view'
     | 'classes.view'
     | 'staff.view'

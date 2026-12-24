@@ -1,5 +1,8 @@
 <?php
 
+use App\Models\AdmissionApplication;
+use App\Models\AdmissionDepartment;
+use App\Models\AdmissionDocumentType;
 use App\Models\Branch;
 use App\Models\Madrasa;
 use App\Models\MadrasaClass;
@@ -7,12 +10,17 @@ use App\Models\Student;
 use App\Models\StudentFeeInvoice;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\AdmissionCatalogDefaults;
+use App\Services\Admissions\AdmissionOptions;
 use App\Services\Finance\FeeLedger;
 use App\Support\BranchMembership;
+use App\Support\Homepage\PublicTenant;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -145,4 +153,103 @@ function billFor(Student $student, User $by, int $amount = 1000, ?string $month 
 function paymentForm(int $amount, array $changes = []): array
 {
     return ['amount' => $amount, 'paid_at' => app(TenantContext::class)->today()->toDateString(), 'method' => 'cash', 'request_key' => (string) Str::uuid(), ...$changes];
+}
+
+/** A madrasa whose website and online admission are open, with the standard admission lists. */
+function admissionMadrasa(string $name): Tenant
+{
+    $tenant = Tenant::create(['name' => $name]);
+    $tenant->forceFill(['website_enabled' => true, 'admissions_open' => true])->save();
+    app(AdmissionCatalogDefaults::class)->seed($tenant);
+
+    return $tenant;
+}
+
+/**
+ * The current session with an open class.
+ *
+ * @return array{session: int, class: int}
+ */
+function admissionClass(Tenant $tenant, ?Branch $branch = null): array
+{
+    $times = ['created_at' => now(), 'updated_at' => now()];
+    $session = DB::table('academic_sessions')->where('tenant_id', $tenant->id)->value('id')
+        ?? DB::table('academic_sessions')->insertGetId(['tenant_id' => $tenant->id, 'name' => '2026-27', 'code' => '2026', 'is_active' => true, 'is_current' => true, 'starts_at' => now()->subMonth()->toDateString(), 'ends_at' => now()->addMonths(10)->toDateString(), ...$times]);
+
+    return ['session' => (int) $session, 'class' => (int) DB::table('classes')->insertGetId([
+        'tenant_id' => $tenant->id, 'name' => 'Hifz '.Str::random(4), 'session' => '2026-27', 'academic_session_id' => $session, 'branch_id' => $branch?->id, 'is_active' => true, ...$times,
+    ])];
+}
+
+/** Change one section of the madrasa's admission settings, as the settings page does. */
+function admissionOptions(Tenant $tenant, string $section, array $values): void
+{
+    PublicTenant::run($tenant, function () use ($section, $values): void {
+        $options = app(AdmissionOptions::class);
+        $options->save($section, [...$options->all()[$section], ...$values]);
+    });
+}
+
+/**
+ * What the admission form sends to give an accepted child a class.
+ *
+ * @param  array{session: int, class: int}  $place
+ * @return array<string, mixed>
+ */
+function finishForm(Student $student, array $place, array $change = []): array
+{
+    return [
+        'admission_mode' => 1, 'name' => $student->name, 'father_name' => $student->father_name, 'guardian_name' => 'Karim Khan', 'guardian_phone' => '03001234567',
+        'emergency_contact' => '03001234567', 'class_id' => $place['class'], 'phone' => $student->phone ?? '', 'gender' => 'male', 'date_of_birth' => '2015-04-02',
+        'address' => 'Street 1, Lahore', 'admission_date' => now()->toDateString(), 'academic_session_id' => $place['session'],
+        'email' => '', 'create_student_account' => '0', 'parent_declaration_accepted' => '1', 'status' => 'pending_admission',
+        ...$change,
+    ];
+}
+
+function branchOf(Tenant $tenant, string $name): Branch
+{
+    return owned($tenant, Branch::class, ['name' => $name, 'is_active' => true]);
+}
+
+/** One question of an admission form as the page receives it. */
+function question(iterable $sections, string $key): ?array
+{
+    return collect($sections)->pluck('fields')->flatten(1)->firstWhere('key', $key);
+}
+
+/** @return array<string, mixed> */
+function familyForm(Tenant $tenant, array $change = []): array
+{
+    return [
+        'student_name' => 'Ali Khan', 'father_name' => 'Karim Khan', 'date_of_birth' => '2015-04-02', 'gender' => 'male',
+        'department_id' => PublicTenant::run($tenant, fn () => AdmissionDepartment::query()->where('code', 'HIFZ')->value('id')),
+        'father_mobile' => '+92 300-1234567', 'current_address' => 'Street 1, Lahore', 'hifz_status' => 'in_progress', 'current_para' => 3,
+        ...$change,
+    ];
+}
+
+function documentType(Tenant $tenant, string $code): int
+{
+    return (int) PublicTenant::run($tenant, fn () => AdmissionDocumentType::query()->where('code', $code)->value('id'));
+}
+
+function application(Tenant $tenant, array $change = []): AdmissionApplication
+{
+    test()->post("/m/{$tenant->slug}/apply", familyForm($tenant, $change))->assertSessionHasNoErrors();
+    test()->flushSession();
+
+    return AdmissionApplication::query()->withoutGlobalScopes()->latest('id')->firstOrFail();
+}
+
+/**
+ * An upload with real bytes. A fake one tells its kind by its name, so it cannot
+ * show that a file is judged by what is inside.
+ */
+function realUpload(string $name, string $content): UploadedFile
+{
+    $path = (string) tempnam(sys_get_temp_dir(), 'adm');
+    file_put_contents($path, $content);
+
+    return new UploadedFile($path, $name, 'application/pdf', null, true);
 }

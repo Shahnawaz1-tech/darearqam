@@ -8,6 +8,7 @@ use App\Http\Requests\Admin\StoreStudentRequest;
 use App\Http\Requests\Admin\UpdateStudentRequest;
 use App\Mail\PortalLoginReady;
 use App\Models\AcademicSession;
+use App\Models\AdmissionApplication;
 use App\Models\Branch;
 use App\Models\MadrasaClass;
 use App\Models\Student;
@@ -18,13 +19,12 @@ use App\Models\StudentSection;
 use App\Models\StudentStatusHistory;
 use App\Models\Subject;
 use App\Models\Tenant;
-use App\Models\TenantInvitation;
 use App\Models\User;
 use App\Services\AccountSuspension;
+use App\Services\ParentAccounts;
 use App\Services\PasswordSetupLink;
 use App\Services\StudentPlacementCapacity;
 use App\Services\StudentRollNumberGenerator;
-use App\Services\TenantInvitations;
 use App\Support\AccountProtection;
 use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
@@ -311,23 +311,27 @@ class StudentController extends Controller
 
         $admissionStudent = null;
         if (! empty($filters['student_id'])) {
-            $record = Student::query()->with(['user', 'guardians', 'subjects:id'])->findOrFail($filters['student_id']);
+            $record = Student::query()->with(['user', 'guardians', 'subjects:id'])->findOrFail((int) $filters['student_id']);
             Gate::authorize('update', $record);
             $guardian = $record->guardians->firstWhere('is_primary', true) ?? $record->guardians->first();
+            // What the family asked for fills the form; the office still chooses.
+            $wanted = $record->status === 'pending_admission' && $record->class_id === null
+                ? AdmissionApplication::query()->where('student_id', $record->id)->latest('id')->first(['id', 'class_id', 'section_id'])
+                : null;
             $admissionStudent = [
                 'id' => $record->id,
                 'admission_number' => $record->admission_number,
                 'name' => $record->name,
                 'father_name' => $record->father_name ?? '',
-                'class_id' => (string) ($record->class_id ?? ''),
+                'class_id' => (string) ($record->class_id ?? $wanted->class_id ?? ''),
                 'roll_number' => $record->roll_number ?? '',
                 'gender' => $record->gender ?? '',
                 'status' => $record->status,
-                'admission_date' => $record->admission_date?->toDateString() ?? '',
+                'admission_date' => $record->admission_date?->toDateString() ?? ($wanted === null ? '' : app(TenantContext::class)->today()->toDateString()),
                 'session' => $record->session ?? '',
                 'academic_session_id' => (string) ($record->academic_session_id ?? ''),
                 'branch_id' => (string) ($record->branch_id ?? ''),
-                'section_id' => (string) ($record->section_id ?? ''),
+                'section_id' => (string) ($record->section_id ?? $wanted->section_id ?? ''),
                 'assigned_teacher_id' => (string) ($record->assigned_teacher_id ?? ''),
                 'date_of_birth' => $record->date_of_birth?->toDateString() ?? '',
                 'phone' => $record->phone ?? '',
@@ -544,40 +548,17 @@ class StudentController extends Controller
 
                 $parentUser = null;
                 if ($guardianEmail !== '') {
-                    $parentUser = User::query()->where('email', $guardianEmail)->first();
-                    if ($parentUser !== null && ! $parentUser->is_parent_account) {
-                        abort(422, __('That email address is already used by a non-parent account.'));
-                    }
-                    if ($parentUser !== null) {
-                        $membership = $parentUser->tenants()->whereKey($tenant->id)->first();
-                        if ($membership !== null && $membership->pivot->role !== Tenant::ROLE_PARENT) {
-                            abort(422, __('That email is linked to a non-parent role in this madrasa.'));
-                        }
-                        if ($membership === null) {
-                            // Someone else's account: link it only after its owner accepts.
-                            $pending = TenantInvitation::query()->where('tenant_id', $tenant->id)->forUser($parentUser)->pending()->first();
-                            if ($pending !== null && $pending->role !== Tenant::ROLE_PARENT) {
-                                abort(422, __('That email has a pending invitation for another role in this madrasa.'));
-                            }
-                            app(TenantInvitations::class)->invite($tenant, $parentUser, Tenant::ROLE_PARENT, $request->user());
-                            $parentInvited = true;
-                            $parentUser = null;
-                        }
-                    }
-                    if ($parentUser === null && $createParentAccount) {
-                        $parentUser = User::create([
-                            'name' => $validated['guardian_name'] ?? $validated['father_name'] ?? 'Parent',
-                            'email' => $guardianEmail,
-                            'phone' => $validated['guardian_phone'] ?? null,
-                            'password' => Str::password(32),
-                        ]);
-                        $parentUser->forceFill([
-                            'email_verified_at' => now(),
-                            'is_parent_account' => true,
-                            'is_active' => true,
-                            'must_change_password' => true,
-                        ])->save();
-                        $tenant->users()->attach($parentUser->id, ['role' => Tenant::ROLE_PARENT]);
+                    $parent = app(ParentAccounts::class)->forGuardian(
+                        $tenant,
+                        $guardianEmail,
+                        $validated['guardian_name'] ?? $validated['father_name'] ?? 'Parent',
+                        $validated['guardian_phone'] ?? null,
+                        $createParentAccount,
+                        $request->user(),
+                    );
+                    $parentUser = $parent['login'];
+                    $parentInvited = $parent['invited'];
+                    if ($parent['created'] && $parentUser !== null) {
                         $newLogins[] = $parentUser;
                     }
                 }
@@ -694,9 +675,10 @@ class StudentController extends Controller
         $photoPath = $photo?->store("tenants/{$student->tenant_id}/students/photos", 'private');
         /** @var list<User> $newLogins */
         $newLogins = [];
+        $parentInvited = false;
 
         try {
-            DB::transaction(function () use ($student, $validated, $photoPath, $oldPhoto, $oldStatus, $oldClassId, $oldSectionId, $oldAcademicYear, $oldAcademicSessionId, $request, $admissionNumberGenerator, $rollNumberGenerator, &$newLogins): void {
+            DB::transaction(function () use ($student, $validated, $photoPath, $oldPhoto, $oldStatus, $oldClassId, $oldSectionId, $oldAcademicYear, $oldAcademicSessionId, $request, $admissionNumberGenerator, $rollNumberGenerator, &$newLogins, &$parentInvited): void {
                 if (
                     $request->boolean('admission_mode')
                     && $oldStatus === 'pending_admission'
@@ -792,6 +774,31 @@ class StudentController extends Controller
                     ]);
                 }
 
+                $guardianEmail = Str::lower((string) ($validated['existing_parent_email'] ?? $validated['guardian_email'] ?? ''));
+                $guardian = $student->guardians()->where('is_primary', true)->first();
+                if (
+                    (bool) ($validated['create_parent_account'] ?? false)
+                    && $guardianEmail !== ''
+                    && $guardian !== null
+                    && $guardian->user_id === null
+                ) {
+                    $parent = app(ParentAccounts::class)->forGuardian(
+                        Tenant::query()->findOrFail($student->tenant_id),
+                        $guardianEmail,
+                        $guardian->name ?: ($student->father_name ?? 'Parent'),
+                        $guardian->phone,
+                        true,
+                        $request->user(),
+                    );
+                    $parentInvited = $parent['invited'];
+                    if ($parent['login'] !== null) {
+                        $guardian->update(['user_id' => $parent['login']->id]);
+                        if ($parent['created']) {
+                            $newLogins[] = $parent['login'];
+                        }
+                    }
+                }
+
                 if ($oldStatus !== $student->status) {
                     StudentStatusHistory::create([
                         'student_id' => $student->id,
@@ -819,14 +826,21 @@ class StudentController extends Controller
                             'ended_at' => $startedAt,
                         ]));
 
-                    $exists = StudentEnrollment::where('student_id', $student->id)
+                    $earlier = StudentEnrollment::where('student_id', $student->id)
                         ->where('academic_year', $student->academic_year)
                         ->where('class_id', $student->class_id)
-                        ->exists();
+                        ->first();
 
-                    abort_if($exists, 422, __('This student already has an enrollment for the target class and academic year.'));
+                    abort_if($earlier !== null && $oldStatus !== 'pending_admission', 422, __('This student already has an enrollment for the target class and academic year.'));
 
-                    StudentEnrollment::create([
+                    // Someone who left and is admitted again to the same class goes on in it.
+                    $earlier !== null ? $earlier->update([
+                        'section_id' => $student->section_id,
+                        'branch_id' => $student->branch_id,
+                        'academic_session_id' => $student->academic_session_id,
+                        'status' => 'active',
+                        'ended_at' => null,
+                    ]) : StudentEnrollment::create([
                         'student_id' => $student->id,
                         'class_id' => $student->class_id,
                         'section_id' => $student->section_id,
@@ -889,7 +903,17 @@ class StudentController extends Controller
         }
 
         if ($request->boolean('admission_mode')) {
-            return to_route('admin.students.index')->with('success', __('Student admission details updated.'));
+            $message = $parentInvited
+                ? __('Student admitted. The parent was invited and sees this child after accepting.')
+                : __('Student admission details updated.');
+            // An admission that began with an application goes on there: fee and confirmation.
+            $application = $oldStatus === 'pending_admission' && $student->status === 'active'
+                ? AdmissionApplication::query()->where('student_id', $student->id)->latest('id')->first()
+                : null;
+
+            return $application !== null && Gate::allows('view', $application)
+                ? to_route('admin.admission-applications.show', $application)->with('success', $message)
+                : to_route('admin.students.index')->with('success', $message);
         }
 
         return back()->with('success', __('Student updated.'));
