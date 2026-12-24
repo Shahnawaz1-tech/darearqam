@@ -2,7 +2,7 @@
 
 Start here in a new session. Last updated: 24 December 2026, branch `shan_darearqam`, after Phase 5 (committed; check `git status` for what is pushed).
 
-**Status: Phases 0 to 5 are done. Phase 6 starts with a written proposal, when the owner asks.**
+**Status: Phases 0 to 5 are done. The Phase 6 proposal ([PHASE_6_PROPOSAL.md](PHASE_6_PROPOSAL.md)) is written and waits for the owner. Nothing of Phase 6 is built.**
 
 **Before using this code on any existing database, back it up and run `php artisan migrate`.** The code reads columns that these migrations add, so pages fail until they have run:
 
@@ -441,9 +441,11 @@ Not checked:
 - A branch admin in the browser, Arabic screens, a real phone.
 - Two people saving at the same moment on MySQL. The code locks rows and the database refuses duplicates; no load was applied.
 
-### Phase 6: WhatsApp alerts, JazzCash and Easypaisa, Wifaq export and import, mobile app
+### Phase 6: WhatsApp alerts, JazzCash and Easypaisa, Wifaq export and import, mobile app (proposed 24 December 2026)
 
-A written proposal comes first.
+See [PHASE_6_PROPOSAL.md](PHASE_6_PROPOSAL.md). Suggested order: Wifaq lists and results; phone install, push and send-on-WhatsApp buttons; Raast QR on challans; then automatic WhatsApp and recorded payments once there is a public server and the outside accounts. Decisions AA to FF are in its section 8.
+
+Do not turn on the existing attendance alerts for more than one madrasa: one WhatsApp number serves all, the message names no madrasa, and "sent" only means Meta accepted it.
 
 ### Before real data goes on a public server
 
@@ -533,3 +535,4 @@ These are questions only. Nothing here is decided.
 | 23 December 2026 | Phase 5 approved and done: hostels, night roll call, hostel fees, library, own room and books. Tests: 713, 711 passed, 2 skipped |
 | 24 December 2026 | Phase 5 screens checked in a browser; borrower label and library menu highlight fixed. The two migrations still wait for approval |
 | 24 December 2026 | Phase 5 migrations run on `darearqam_db` after a backup; pages loaded for every account with no server errors |
+| 24 December 2026 | Phase 6 proposal written: WhatsApp, fee payments, Wifaq, phone app. Nothing built |
