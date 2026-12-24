@@ -1,4 +1,5 @@
-import { useI18n } from '@/lib/i18n';
+import { useI18n, type TranslationKey } from '@/lib/i18n';
+import { useStatusWords } from '@/lib/status-words';
 import { RemarkList, type Remark } from '@/components/classwork/remark-list';
 import { StudentLogins, type Logins } from '@/components/admin/student-logins';
 import { Head, Link, router, useForm } from '@inertiajs/react';
@@ -91,6 +92,21 @@ const tabs = [
     'Activity',
 ];
 
+const tabLabels: Record<string, TranslationKey> = {
+    Overview: 'studentProfile.overview',
+    Personal: 'studentProfile.personal',
+    Guardian: 'studentProfile.guardian',
+    Logins: 'logins.title',
+    Academic: 'studentProfile.academic',
+    Attendance: 'studentProfile.attendance',
+    Fees: 'studentProfile.fees',
+    Results: 'studentProfile.results',
+    Hifz: 'studentProfile.hifz',
+    Assignments: 'studentProfile.assignments',
+    Documents: 'studentProfile.documents',
+    Activity: 'studentProfile.activity',
+};
+
 function StudentProfileDesktop({
     student,
     guardians,
@@ -176,6 +192,7 @@ function StudentProfileDesktop({
     });
 
     const { t, locale } = useI18n();
+    const word = useStatusWords();
     const info = (label: string, value: unknown) => (
         <div className="rounded-lg border border-border p-3">
             <p className="text-xs text-muted-foreground">{label}</p>
@@ -184,13 +201,13 @@ function StudentProfileDesktop({
     );
 
     function removeDocument(documentId: number) {
-        if (!window.confirm('Remove this student document?')) return;
+        if (!window.confirm(t('studentProfile.removeThisStudentDocument'))) return;
         router.delete(destroyDocument.url({ student: student.id, document: documentId }));
     }
 
     return (
         <>
-            <Head title={`${student.name} - Student Profile`} />
+            <Head title={t('studentProfile.studentProfile', { name: student.name })} />
             <main className="min-h-full p-4 sm:p-6">
                 <div className="mb-5 flex items-center gap-3">
                     <Link href={studentsIndex.url()} className="rounded-md border p-2">
@@ -198,58 +215,60 @@ function StudentProfileDesktop({
                     </Link>
                     <div>
                         <h1 className="text-2xl font-bold">{student.name}</h1>
-                        <p className="text-sm text-muted-foreground">{student.admission_number || 'No admission number'} · {student.status}</p>
+                        <p className="text-sm text-muted-foreground">{student.admission_number || t('studentProfile.noAdmissionNumber')} · {word(student.status)}</p>
                     </div>
                 </div>
 
                 <nav className="mb-5 flex gap-2 overflow-x-auto border-b pb-2">
                     {tabs.filter((name) => name !== 'Logins' || logins !== null).map((name) => (
                         <button key={name} type="button" onClick={() => setTab(name)} className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm ${tab === name ? 'bg-brand text-white' : 'hover:bg-subtle'}`}>
-                            {name === 'Logins' ? t('logins.title') : name}
+                            {t(tabLabels[name])}
                         </button>
                     ))}
                 </nav>
 
                 {tab === 'Overview' && (
                     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                        {info('Admission Number', student.admission_number)}
-                        {info('Class', student.class?.name)}
-                        {info('Section', student.section?.name)}
-                        {info('Academic Year', student.academic_year)}
-                        {info('Attendance', `${attendance.percentage}%`)}
-                        {info('Fee Balance', feeInvoices.reduce((total, bill) => total + Number(bill.balance), 0))}
-                        {info('Hifz Enrollment', hifz.enrollment?.hifz_program ? 'Enrolled' : 'Not enrolled')}
-                        {info('Latest Result', results[0]?.exam?.title)}
+                        {info(t('studentProfile.admissionNumber'), student.admission_number)}
+                        {info(t('dash.class'), student.class?.name)}
+                        {info(t('dash.section'), student.section?.name)}
+                        {info(t('studentProfile.academicYear'), student.academic_year)}
+                        {info(t('studentProfile.attendance'), `${attendance.percentage}%`)}
+                        {info(t('studentProfile.feeBalance'), feeInvoices.reduce((total, bill) => total + Number(bill.balance), 0))}
+                        {info(t('studentProfile.hifzEnrollment'), hifz.enrollment?.hifz_program
+                            ? t('studentProfile.enrolled')
+                            : t('studentProfile.notEnrolled'))}
+                        {info(t('studentProfile.latestResult'), results[0]?.exam?.title)}
                     </div>
                 )}
 
                 {tab === 'Personal' && (
                     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                        {info('Full Name', student.name)}
-                        {info('Date of Birth', student.date_of_birth)}
-                        {info('Gender', student.gender)}
-                        {info('Phone', student.phone)}
-                        {info('Email', student.email)}
-                        {info('Address', student.address)}
-                        {info('City', student.city)}
-                        {info('Province', student.province)}
-                        {info('Country', student.country)}
-                        {info('Blood Group', student.blood_group)}
-                        {info('Nationality', student.nationality)}
-                        {info('Emergency Contact', student.emergency_contact)}
+                        {info(t('studentProfile.fullName'), student.name)}
+                        {info(t('studentProfile.dateOfBirth'), student.date_of_birth)}
+                        {info(t('studentProfile.gender'), word(student.gender))}
+                        {info(t('studentProfile.phone'), student.phone)}
+                        {info(t('common.email'), student.email)}
+                        {info(t('studentProfile.address'), student.address)}
+                        {info(t('studentProfile.city'), student.city)}
+                        {info(t('studentProfile.province'), student.province)}
+                        {info(t('studentProfile.country'), student.country)}
+                        {info(t('studentProfile.bloodGroup'), student.blood_group)}
+                        {info(t('studentProfile.nationality'), student.nationality)}
+                        {info(t('studentProfile.emergencyContact'), student.emergency_contact)}
                     </div>
                 )}
 
                 {tab === 'Guardian' && (
                     <div className="space-y-3">
-                        {guardians.length === 0 && info('Guardian', student.guardian_name)}
+                        {guardians.length === 0 && info(t('studentProfile.guardian'), student.guardian_name)}
                         {guardians.map((guardian) => (
                             <div key={guardian.id} className="grid gap-3 rounded-xl border p-4 sm:grid-cols-3">
-                                {info('Name', guardian.name)}
-                                {info('Relationship', guardian.relationship)}
-                                {info('Phone', guardian.phone)}
-                                {info('Email', guardian.email)}
-                                {info('Address', guardian.address)}
+                                {info(t('studentProfile.name'), guardian.name)}
+                                {info(t('studentProfile.relationship'), guardian.relationship)}
+                                {info(t('studentProfile.phone'), guardian.phone)}
+                                {info(t('common.email'), guardian.email)}
+                                {info(t('studentProfile.address'), guardian.address)}
                             </div>
                         ))}
                     </div>
@@ -261,13 +280,13 @@ function StudentProfileDesktop({
                     <div className="space-y-3">
                         {enrollments.map((enrollment) => (
                             <div key={enrollment.id} className="grid gap-3 rounded-xl border p-4 sm:grid-cols-4">
-                                {info('Academic Year', enrollment.academic_year)}
-                                {info('Status', enrollment.status)}
-                                {info('Started', enrollment.started_at)}
-                                {info('Ended', enrollment.ended_at)}
+                                {info(t('studentProfile.academicYear'), enrollment.academic_year)}
+                                {info(t('dash.status'), word(enrollment.status))}
+                                {info(t('studentProfile.started'), enrollment.started_at)}
+                                {info(t('studentProfile.ended'), enrollment.ended_at)}
                             </div>
                         ))}
-                        {enrollments.length === 0 && <p className="text-sm text-muted-foreground">No academic enrollment history.</p>}
+                        {enrollments.length === 0 && <p className="text-sm text-muted-foreground">{t('studentProfile.noAcademicEnrollmentHistory')}</p>}
 
                         <form
                             className="grid gap-3 rounded-xl border p-4 sm:grid-cols-2 lg:grid-cols-3"
@@ -285,9 +304,9 @@ function StudentProfileDesktop({
                             }}
                         >
                             <select value={academicAction} onChange={(event) => setAcademicAction(event.target.value as typeof academicAction)} className="h-9 rounded-md border px-3">
-                                <option value="promote">Promote</option>
-                                <option value="transfer">Transfer</option>
-                                <option value="re-admit">Re-admit</option>
+                                <option value="promote">{t('studentProfile.promote')}</option>
+                                <option value="transfer">{t('studentProfile.transfer')}</option>
+                                <option value="re-admit">{t('studentProfile.reAdmit')}</option>
                             </select>
                             <select
                                 required
@@ -309,10 +328,10 @@ function StudentProfileDesktop({
                                 }}
                                 className="h-9 rounded-md border px-3"
                             >
-                                <option value="">Select academic session</option>
+                                <option value="">{t('studentProfile.selectAcademicSession')}</option>
                                 {academicOptions.sessions.map((session) => (
                                     <option key={session.id} value={session.id}>
-                                        {session.name}{session.is_current ? ' (Current)' : ''}
+                                        {session.name}{session.is_current ? t('common.currentInBrackets') : ''}
                                     </option>
                                 ))}
                             </select>
@@ -325,15 +344,15 @@ function StudentProfileDesktop({
                                 }))}
                                 className="h-9 rounded-md border px-3"
                             >
-                                <option value="">Select target class</option>
+                                <option value="">{t('studentProfile.selectTargetClass')}</option>
                                 {availableClasses.map((classOption) => (
                                     <option key={classOption.id} value={classOption.id}>
-                                        {classOption.name} — {classOption.session ?? 'No session'}
+                                        {classOption.name} — {classOption.session ?? t('studentProfile.noSession')}
                                     </option>
                                 ))}
                             </select>
                             <select value={academicForm.data.section_id} onChange={(event) => academicForm.setData('section_id', event.target.value)} className="h-9 rounded-md border px-3">
-                                <option value="">No section</option>
+                                <option value="">{t('common.noSection')}</option>
                                 {academicOptions.sections
                                     .filter((section) => section.class_id === Number(academicForm.data.class_id))
                                     .map((section) => (
@@ -343,12 +362,12 @@ function StudentProfileDesktop({
                                     ))}
                             </select>
                             <Input type="date" value={academicForm.data.started_at} onChange={(event) => academicForm.setData('started_at', event.target.value)} />
-                            <Input value={academicForm.data.reason} onChange={(event) => academicForm.setData('reason', event.target.value)} placeholder={academicAction === 'promote' ? 'Reason (optional)' : 'Reason (required)'} />
-                            {targetClass && <p className="text-sm text-muted-foreground">Class capacity: {targetClass.capacity === null ? 'Unlimited' : `${targetClass.active_students_count}/${targetClass.capacity}`}</p>}
-                            {targetAtCapacity && canOverrideCapacity && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={academicForm.data.capacity_override} onChange={(event) => academicForm.setData('capacity_override', event.target.checked)} /> Authorize capacity override</label>}
-                            {targetAtCapacity && !canOverrideCapacity && <p className="text-sm text-warning-ink">Selected placement is at capacity. Ask a madrasa administrator.</p>}
+                            <Input value={academicForm.data.reason} onChange={(event) => academicForm.setData('reason', event.target.value)} placeholder={academicAction === 'promote' ? t('hostel.reason') : t('common.reasonRequired')} />
+                            {targetClass && <p className="text-sm text-muted-foreground">{t('studentProfile.classCapacity')}{' '} {targetClass.capacity === null ? t('admission.form.unlimited') : `${targetClass.active_students_count}/${targetClass.capacity}`}</p>}
+                            {targetAtCapacity && canOverrideCapacity && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={academicForm.data.capacity_override} onChange={(event) => academicForm.setData('capacity_override', event.target.checked)} /> {' '}{t('studentProfile.authorizeCapacityOverride')}</label>}
+                            {targetAtCapacity && !canOverrideCapacity && <p className="text-sm text-warning-ink">{t('studentProfile.selectedPlacementIsAtCapacity')}</p>}
                             <Button type="submit" disabled={academicForm.processing || !academicForm.data.class_id || !academicForm.data.academic_session_id || (targetAtCapacity && !canOverrideCapacity)}>
-                                Apply
+                                {t('dash.applyFilters')}
                             </Button>
                             <InputError message={academicForm.errors.class_id} />
                             <InputError message={academicForm.errors.academic_session_id} />
@@ -361,22 +380,22 @@ function StudentProfileDesktop({
                 {tab === 'Attendance' && (
                     <div className="space-y-3">
                         <div className="grid gap-3 sm:grid-cols-4">
-                            {info('Percentage', `${attendance.percentage}%`)}
-                            {info('Present', attendance.present)}
-                            {info('Absent', attendance.absent)}
-                            {info('Leave', attendance.leave)}
+                            {info(t('studentProfile.percentage'), `${attendance.percentage}%`)}
+                            {info(t('offline.present'), attendance.present)}
+                            {info(t('offline.absent'), attendance.absent)}
+                            {info(t('offline.leave'), attendance.leave)}
                         </div>
                         {attendance.records.map((record: Record<string, any>) => (
                             <div key={record.id} className="grid grid-cols-1 gap-3 rounded-lg border p-3 text-sm sm:grid-cols-4">
-                                <span>{record.date}</span><span className="capitalize">{record.session === 'daily' ? 'Legacy daily' : record.session}</span><span className="capitalize">{record.status}</span><span>{record.note || '—'}</span>
+                                <span>{record.date}</span><span>{word(record.session)}</span><span>{word(record.status)}</span><span>{record.note || '—'}</span>
                             </div>
                         ))}
                         {attendance.history?.map((history: Record<string, any>) => (
                             <div key={history.id} className="grid grid-cols-1 gap-3 rounded-lg border p-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
                                 <span>{history.date}</span>
-                                <span>{history.previous_status || 'Unmarked'} → {history.new_status}</span>
+                                <span>{history.previous_status || t('mobile.unmarked')} → {history.new_status}</span>
                                 <span>{history.session}</span>
-                                <span>{history.reason || 'Attendance updated'}</span>
+                                <span>{history.reason || t('studentProfile.attendanceUpdated')}</span>
                             </div>
                         ))}
                     </div>
@@ -412,24 +431,24 @@ function StudentProfileDesktop({
                     <div className="space-y-2">
                         {examSummaries.map((summary) => (
                             <div key={summary.id} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-6">
-                                {info('Exam', summary.exam?.title)}
-                                {info('Obtained', summary.obtained_marks)}
-                                {info('Total', summary.total_marks)}
-                                {info('Percentage', `${summary.percentage}%`)}
-                                {info('Position', summary.position)}
-                                {info('Result', summary.passed ? 'Pass' : 'Fail')}
+                                {info(t('studentProfile.exam'), summary.exam?.title)}
+                                {info(t('studentProfile.obtained'), summary.obtained_marks)}
+                                {info(t('studentProfile.total'), summary.total_marks)}
+                                {info(t('studentProfile.percentage'), `${summary.percentage}%`)}
+                                {info(t('exams.position'), summary.position)}
+                                {info(t('studentProfile.result'), summary.passed ? t('exams.pass') : t('exams.fail'))}
                             </div>
                         ))}
                         {results.map((result) => (
                             <div key={result.id} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-4">
-                                {info('Exam', result.exam?.title)}
-                                {info('Subject', result.subject?.name)}
-                                {info('Marks', result.marks_obtained)}
-                                {info('Grade', result.grade)}
+                                {info(t('studentProfile.exam'), result.exam?.title)}
+                                {info(t('studentProfile.subject'), result.subject?.name)}
+                                {info(t('studentProfile.marks'), result.marks_obtained)}
+                                {info(t('studentProfile.grade'), result.grade)}
                             </div>
                         ))}
                         {results.length === 0 && examSummaries.length === 0 && (
-                            <EmptyState title="No examination results" description="Published or recorded results will appear here." />
+                            <EmptyState title={t('studentProfile.noExaminationResults')} description={t('studentProfile.publishedOrRecordedResultsWill')} />
                         )}
                     </div>
                 )}
@@ -443,15 +462,15 @@ function StudentProfileDesktop({
                                 hifzEnrollmentForm.patch(updateEnrollment.url({ student: student.id }));
                             }}
                         >
-                            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={hifzEnrollmentForm.data.hifz_program === '1'} onChange={(event) => hifzEnrollmentForm.setData('hifz_program', event.target.checked ? '1' : '0')} /> Hifz enrolled</label>
-                            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={hifzEnrollmentForm.data.nazra_program === '1'} onChange={(event) => hifzEnrollmentForm.setData('nazra_program', event.target.checked ? '1' : '0')} /> Nazra enrolled</label>
+                            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={hifzEnrollmentForm.data.hifz_program === '1'} onChange={(event) => hifzEnrollmentForm.setData('hifz_program', event.target.checked ? '1' : '0')} /> {' '}{t('studentProfile.hifzEnrolled')}</label>
+                            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={hifzEnrollmentForm.data.nazra_program === '1'} onChange={(event) => hifzEnrollmentForm.setData('nazra_program', event.target.checked ? '1' : '0')} /> {' '}{t('studentProfile.nazraEnrolled')}</label>
                             <Input type="date" value={hifzEnrollmentForm.data.hifz_start_date} onChange={(event) => hifzEnrollmentForm.setData('hifz_start_date', event.target.value)} />
-                            <Input value={hifzEnrollmentForm.data.quran_learning_level} onChange={(event) => hifzEnrollmentForm.setData('quran_learning_level', event.target.value)} placeholder="Quran learning level" />
-                            <Input value={hifzEnrollmentForm.data.assigned_hifz_teacher_id} onChange={(event) => hifzEnrollmentForm.setData('assigned_hifz_teacher_id', event.target.value)} placeholder="Assigned Hifz teacher user ID" />
-                            <Input value={hifzEnrollmentForm.data.previous_hifz_progress} onChange={(event) => hifzEnrollmentForm.setData('previous_hifz_progress', event.target.value)} placeholder="Previous progress" />
-                            <Input type="date" value={hifzEnrollmentForm.data.hifz_completion_date} onChange={(event) => hifzEnrollmentForm.setData('hifz_completion_date', event.target.value)} aria-label="Hifz completion date" />
-                            <Input type="date" value={hifzEnrollmentForm.data.dastarbandi_date} onChange={(event) => hifzEnrollmentForm.setData('dastarbandi_date', event.target.value)} aria-label="Dastarbandi date" />
-                            <Button type="submit" disabled={hifzEnrollmentForm.processing}>Save enrollment</Button>
+                            <Input value={hifzEnrollmentForm.data.quran_learning_level} onChange={(event) => hifzEnrollmentForm.setData('quran_learning_level', event.target.value)} placeholder={t('studentProfile.quranLearningLevel')} />
+                            <Input value={hifzEnrollmentForm.data.assigned_hifz_teacher_id} onChange={(event) => hifzEnrollmentForm.setData('assigned_hifz_teacher_id', event.target.value)} placeholder={t('studentProfile.assignedHifzTeacherUserId')} />
+                            <Input value={hifzEnrollmentForm.data.previous_hifz_progress} onChange={(event) => hifzEnrollmentForm.setData('previous_hifz_progress', event.target.value)} placeholder={t('studentProfile.previousProgress')} />
+                            <Input type="date" value={hifzEnrollmentForm.data.hifz_completion_date} onChange={(event) => hifzEnrollmentForm.setData('hifz_completion_date', event.target.value)} aria-label={t('studentProfile.hifzCompletionDate')} />
+                            <Input type="date" value={hifzEnrollmentForm.data.dastarbandi_date} onChange={(event) => hifzEnrollmentForm.setData('dastarbandi_date', event.target.value)} aria-label={t('studentProfile.dastarbandiDate')} />
+                            <Button type="submit" disabled={hifzEnrollmentForm.processing}>{t('studentProfile.saveEnrollment')}</Button>
                         </form>
 
                         {hifz.enrollment?.hifz_program ? (
@@ -465,62 +484,62 @@ function StudentProfileDesktop({
                                 >
                                     <Input type="date" value={hifzLogForm.data.date} onChange={(event) => hifzLogForm.setData('date', event.target.value)} />
                                     <select value={hifzLogForm.data.type} onChange={(event) => hifzLogForm.setData('type', event.target.value)} className="h-9 rounded-md border px-3">
-                                        <option value="sabaq">Sabaq</option>
-                                        <option value="sabqi">Sabqi</option>
-                                        <option value="manzil">Manzil</option>
+                                        <option value="sabaq">{t('parent.sabaq')}</option>
+                                        <option value="sabqi">{t('parent.sabqi')}</option>
+                                        <option value="manzil">{t('parent.manzil')}</option>
                                     </select>
-                                    <Input type="number" min="1" max="30" value={hifzLogForm.data.para} onChange={(event) => hifzLogForm.setData('para', event.target.value)} placeholder="Para" />
-                                    <Input type="number" min="1" max="604" value={hifzLogForm.data.page_from} onChange={(event) => hifzLogForm.setData('page_from', event.target.value)} placeholder="Page from" />
-                                    <Input type="number" min="1" max="604" value={hifzLogForm.data.page_to} onChange={(event) => hifzLogForm.setData('page_to', event.target.value)} placeholder="Page to" />
-                                    <Input type="number" min="1" max="16" value={hifzLogForm.data.line_from} onChange={(event) => hifzLogForm.setData('line_from', event.target.value)} placeholder="Line from" />
-                                    <Input type="number" min="1" max="16" value={hifzLogForm.data.line_to} onChange={(event) => hifzLogForm.setData('line_to', event.target.value)} placeholder="Line to" />
-                                    <Input type="number" min="1" value={hifzLogForm.data.total_lines} onChange={(event) => hifzLogForm.setData('total_lines', event.target.value)} placeholder="Total lines" />
-                                    <Input type="number" min="0" value={hifzLogForm.data.mistakes} onChange={(event) => hifzLogForm.setData('mistakes', event.target.value)} placeholder="Mistakes" />
-                                    <Input type="number" min="0" value={hifzLogForm.data.prompts} onChange={(event) => hifzLogForm.setData('prompts', event.target.value)} placeholder="Prompts" />
+                                    <Input type="number" min="1" max="30" value={hifzLogForm.data.para} onChange={(event) => hifzLogForm.setData('para', event.target.value)} placeholder={t('studentProfile.para')} />
+                                    <Input type="number" min="1" max="604" value={hifzLogForm.data.page_from} onChange={(event) => hifzLogForm.setData('page_from', event.target.value)} placeholder={t('studentProfile.pageFrom')} />
+                                    <Input type="number" min="1" max="604" value={hifzLogForm.data.page_to} onChange={(event) => hifzLogForm.setData('page_to', event.target.value)} placeholder={t('studentProfile.pageTo')} />
+                                    <Input type="number" min="1" max="16" value={hifzLogForm.data.line_from} onChange={(event) => hifzLogForm.setData('line_from', event.target.value)} placeholder={t('studentProfile.lineFrom')} />
+                                    <Input type="number" min="1" max="16" value={hifzLogForm.data.line_to} onChange={(event) => hifzLogForm.setData('line_to', event.target.value)} placeholder={t('studentProfile.lineTo')} />
+                                    <Input type="number" min="1" value={hifzLogForm.data.total_lines} onChange={(event) => hifzLogForm.setData('total_lines', event.target.value)} placeholder={t('studentProfile.totalLines')} />
+                                    <Input type="number" min="0" value={hifzLogForm.data.mistakes} onChange={(event) => hifzLogForm.setData('mistakes', event.target.value)} placeholder={t('studentProfile.mistakes')} />
+                                    <Input type="number" min="0" value={hifzLogForm.data.prompts} onChange={(event) => hifzLogForm.setData('prompts', event.target.value)} placeholder={t('studentProfile.prompts')} />
                                     <select value={hifzLogForm.data.status} onChange={(event) => hifzLogForm.setData('status', event.target.value)} className="h-9 rounded-md border px-3">
-                                        <option value="completed">Completed</option><option value="not_done">Not done</option>
+                                        <option value="completed">{t('apply.hifz.completed')}</option><option value="not_done">{t('studentProfile.notDone')}</option>
                                     </select>
-                                    {hifzLogForm.data.status === 'not_done' && <Input value={hifzLogForm.data.not_done_reason} onChange={(event) => hifzLogForm.setData('not_done_reason', event.target.value)} placeholder="Reason not done" />}
+                                    {hifzLogForm.data.status === 'not_done' && <Input value={hifzLogForm.data.not_done_reason} onChange={(event) => hifzLogForm.setData('not_done_reason', event.target.value)} placeholder={t('studentProfile.reasonNotDone')} />}
                                     <Input type="checkbox" checked={hifzLogForm.data.para_completed} onChange={(event) => hifzLogForm.setData('para_completed', event.target.checked)} />
-                                    <Input value={hifzLogForm.data.surah} onChange={(event) => hifzLogForm.setData('surah', event.target.value)} placeholder="Surah" />
-                                    <Input value={hifzLogForm.data.ayat_from} onChange={(event) => hifzLogForm.setData('ayat_from', event.target.value)} placeholder="Ayat from" />
-                                    <Input value={hifzLogForm.data.ayat_to} onChange={(event) => hifzLogForm.setData('ayat_to', event.target.value)} placeholder="Ayat to" />
-                                    <Input value={hifzLogForm.data.sabaq_para} onChange={(event) => hifzLogForm.setData('sabaq_para', event.target.value)} placeholder="Sabaq para" />
-                                    <Input value={hifzLogForm.data.sabaq_revision} onChange={(event) => hifzLogForm.setData('sabaq_revision', event.target.value)} placeholder="Revision" />
-                                    <Input value={hifzLogForm.data.from_ref} onChange={(event) => hifzLogForm.setData('from_ref', event.target.value)} placeholder="From reference" />
-                                    <Input value={hifzLogForm.data.to_ref} onChange={(event) => hifzLogForm.setData('to_ref', event.target.value)} placeholder="To reference" />
+                                    <Input value={hifzLogForm.data.surah} onChange={(event) => hifzLogForm.setData('surah', event.target.value)} placeholder={t('studentProfile.surah')} />
+                                    <Input value={hifzLogForm.data.ayat_from} onChange={(event) => hifzLogForm.setData('ayat_from', event.target.value)} placeholder={t('studentProfile.ayatFrom')} />
+                                    <Input value={hifzLogForm.data.ayat_to} onChange={(event) => hifzLogForm.setData('ayat_to', event.target.value)} placeholder={t('studentProfile.ayatTo')} />
+                                    <Input value={hifzLogForm.data.sabaq_para} onChange={(event) => hifzLogForm.setData('sabaq_para', event.target.value)} placeholder={t('studentProfile.sabaqPara')} />
+                                    <Input value={hifzLogForm.data.sabaq_revision} onChange={(event) => hifzLogForm.setData('sabaq_revision', event.target.value)} placeholder={t('studentProfile.revision')} />
+                                    <Input value={hifzLogForm.data.from_ref} onChange={(event) => hifzLogForm.setData('from_ref', event.target.value)} placeholder={t('studentProfile.fromReference')} />
+                                    <Input value={hifzLogForm.data.to_ref} onChange={(event) => hifzLogForm.setData('to_ref', event.target.value)} placeholder={t('studentProfile.toReference')} />
                                     <select value={hifzLogForm.data.rating} onChange={(event) => hifzLogForm.setData('rating', event.target.value)} className="h-9 rounded-md border px-3">
-                                        <option value="excellent">Excellent</option>
-                                        <option value="good">Good</option>
-                                        <option value="needs_work">Needs Work</option>
+                                        <option value="excellent">{t('studentProfile.excellent')}</option>
+                                        <option value="good">{t('studentProfile.good')}</option>
+                                        <option value="needs_work">{t('studentProfile.needsWork')}</option>
                                     </select>
-                                    <Input type="number" min="1" max="5" value={hifzLogForm.data.memorization_quality} onChange={(event) => hifzLogForm.setData('memorization_quality', event.target.value)} placeholder="Quality 1-5" />
-                                    <Input value={hifzLogForm.data.remarks} onChange={(event) => hifzLogForm.setData('remarks', event.target.value)} placeholder="Teacher remarks" />
-                                    <Button type="submit" disabled={hifzLogForm.processing}>Save Hifz log</Button>
+                                    <Input type="number" min="1" max="5" value={hifzLogForm.data.memorization_quality} onChange={(event) => hifzLogForm.setData('memorization_quality', event.target.value)} placeholder={t('studentProfile.quality15')} />
+                                    <Input value={hifzLogForm.data.remarks} onChange={(event) => hifzLogForm.setData('remarks', event.target.value)} placeholder={t('studentProfile.teacherRemarks')} />
+                                    <Button type="submit" disabled={hifzLogForm.processing}>{t('studentProfile.saveHifzLog')}</Button>
                                 </form>
 
                                 {hifz.monthly?.map((month: Record<string, any>) => (
                                     <div key={month.id} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-6">
-                                        {info('Month', month.month)}
-                                        {info('Sabaq', month.sabaq_count)}
-                                        {info('Sabqi', month.sabqi_count)}
-                                        {info('Manzil', month.manzil_count)}
-                                        {info('Excellent', month.excellent_count)}
-                                        {info('Needs Work', month.needs_work_count)}
+                                        {info(t('studentProfile.month'), month.month)}
+                                        {info(t('parent.sabaq'), month.sabaq_count)}
+                                        {info(t('parent.sabqi'), month.sabqi_count)}
+                                        {info(t('parent.manzil'), month.manzil_count)}
+                                        {info(t('studentProfile.excellent'), month.excellent_count)}
+                                        {info(t('studentProfile.needsWork'), month.needs_work_count)}
                                     </div>
                                 ))}
                                 {hifz.logs.map((log: Record<string, any>) => (
                                     <div key={log.id} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-6">
-                                        {info('Date', log.date)}
-                                        {info('Type', log.type)}
-                                        {info('Surah', log.surah)}
-                                        {info('Ayat', `${log.ayat_from || ''}-${log.ayat_to || ''}`)}
-                                        {info('Rating', log.rating)}
-                                        {info('Remarks', log.remarks)}
+                                        {info(t('studentProfile.date'), log.date)}
+                                        {info(t('exams.field.type'), word(log.type))}
+                                        {info(t('studentProfile.surah'), log.surah)}
+                                        {info(t('studentProfile.ayat'), `${log.ayat_from || ''}-${log.ayat_to || ''}`)}
+                                        {info(t('studentProfile.rating'), word(log.rating))}
+                                        {info(t('studentProfile.remarks'), log.remarks)}
                                     </div>
                                 ))}
                             </>
-                        ) : <p className="text-sm text-muted-foreground">The student is not enrolled in Hifz.</p>}
+                        ) : <p className="text-sm text-muted-foreground">{t('studentProfile.theStudentIsNotEnrolled')}</p>}
                     </div>
                 )}
 
@@ -528,14 +547,14 @@ function StudentProfileDesktop({
                     <div className="space-y-2">
                         {assignments.map((assignment) => (
                             <div key={assignment.id} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-4">
-                                {info('Assignment', assignment.title)}
-                                {info('Course', assignment.course)}
-                                {info('Status', assignment.status)}
-                                {info('Marks', assignment.marks)}
+                                {info(t('studentProfile.assignment'), assignment.title)}
+                                {info(t('studentProfile.course'), assignment.course)}
+                                {info(t('dash.status'), word(assignment.status))}
+                                {info(t('studentProfile.marks'), assignment.marks)}
                             </div>
                         ))}
                         {assignments.length === 0 && (
-                            <EmptyState title="No assignment submissions" description="Homework submissions and grades will appear here." />
+                            <EmptyState title={t('studentProfile.noAssignmentSubmissions')} description={t('studentProfile.homeworkSubmissionsAndGradesWill')} />
                         )}
                     </div>
                 )}
@@ -553,16 +572,16 @@ function StudentProfileDesktop({
                             }}
                         >
                             <select value={documentForm.data.type} onChange={(event) => documentForm.setData('type', event.target.value)} className="h-9 rounded-md border px-3">
-                                <option value="birth_certificate">Birth Certificate</option>
-                                <option value="b_form">B-Form</option>
-                                <option value="previous_certificate">Previous Certificate</option>
-                                <option value="photograph">Photograph</option>
-                                <option value="other">Other</option>
+                                <option value="birth_certificate">{t('studentProfile.birthCertificate')}</option>
+                                <option value="b_form">{t('studentProfile.bForm')}</option>
+                                <option value="previous_certificate">{t('studentProfile.previousCertificate')}</option>
+                                <option value="photograph">{t('studentProfile.photograph')}</option>
+                                <option value="other">{t('admission.form.other')}</option>
                             </select>
-                            <Input value={documentForm.data.title} onChange={(event) => documentForm.setData('title', event.target.value)} placeholder="Document title" />
+                            <Input value={documentForm.data.title} onChange={(event) => documentForm.setData('title', event.target.value)} placeholder={t('rules.documentTitle')} />
                             <Input type="file" accept=".jpg,.jpeg,.png,.pdf" onChange={(event) => documentForm.setData('file', event.target.files?.[0] ?? null)} />
                             <Button type="submit" disabled={documentForm.processing || !documentForm.data.file}>
-                                <Upload className="size-4" /> Upload
+                                <Upload className="size-4" /> {' '}{t('studentProfile.upload')}
                             </Button>
                             <InputError message={documentForm.errors.file} />
                             <InputError message={documentForm.errors.title} />
@@ -571,15 +590,15 @@ function StudentProfileDesktop({
                             <div key={document.id} className="flex items-center justify-between gap-3 rounded-lg border p-3">
                                 <div>
                                     <p className="font-medium">{document.title}</p>
-                                    <p className="text-xs text-muted-foreground">{document.type} · {document.file_size ? `${Math.ceil(document.file_size / 1024)} KB` : 'Unknown size'}</p>
+                                    <p className="text-xs text-muted-foreground">{word(document.type)} · {document.file_size ? `${Math.ceil(document.file_size / 1024)} KB` : t('studentProfile.unknownSize')}</p>
                                 </div>
                                 <div className="flex gap-2">
-                                    <a href={document.url} target="_blank" rel="noreferrer"><Button type="button" variant="outline"><Download className="size-4" /> View</Button></a>
+                                    <a href={document.url} target="_blank" rel="noreferrer"><Button type="button" variant="outline"><Download className="size-4" /> {' '}{t('common.view')}</Button></a>
                                     <Button type="button" variant="ghost" className="text-danger-ink" onClick={() => removeDocument(document.id)}><Trash2 className="size-4" /></Button>
                                 </div>
                             </div>
                         ))}
-                        {documents.length === 0 && <p className="text-sm text-muted-foreground">No documents uploaded.</p>}
+                        {documents.length === 0 && <p className="text-sm text-muted-foreground">{t('studentProfile.noDocumentsUploaded')}</p>}
                     </div>
                 )}
 
@@ -588,16 +607,16 @@ function StudentProfileDesktop({
                         {activityHistory.map((activity) => (
                             <div key={activity.id} className="rounded-lg border p-3">
                                 <p className="text-sm font-medium">{activity.description}</p>
-                                <p className="text-xs text-muted-foreground">{activity.action} · {activity.created_at}</p>
+                                <p className="text-xs text-muted-foreground">{word(activity.action)} · {activity.created_at}</p>
                             </div>
                         ))}
                         {statusHistory.map((history) => (
                             <div key={history.id} className="rounded-lg border p-3">
-                                <p className="text-sm font-medium">{history.previous_status || 'None'} → {history.new_status}</p>
+                                <p className="text-sm font-medium">{history.previous_status || t('platform.none')} → {history.new_status}</p>
                                 <p className="text-xs text-muted-foreground">{history.reason} · {history.created_at}</p>
                             </div>
                         ))}
-                        {activityHistory.length === 0 && statusHistory.length === 0 && <p className="text-sm text-muted-foreground">No activity history.</p>}
+                        {activityHistory.length === 0 && statusHistory.length === 0 && <p className="text-sm text-muted-foreground">{t('studentProfile.noActivityHistory')}</p>}
                         <div>
                             <h3 className="mb-3 font-semibold">{t('remarks.title')}</h3>
                             <RemarkList remarks={remarks as Remark[]} />

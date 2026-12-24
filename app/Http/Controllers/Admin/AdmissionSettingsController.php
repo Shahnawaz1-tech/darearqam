@@ -56,7 +56,7 @@ class AdmissionSettingsController extends Controller
         $model = $this->newCatalog($catalog);
         $model->create($this->validated($request, $model));
 
-        return back()->with('success', 'Admission setting created.');
+        return back()->with('success', __('Admission setting created.'));
     }
 
     public function update(Request $request, string $catalog, int $record): RedirectResponse
@@ -65,7 +65,7 @@ class AdmissionSettingsController extends Controller
         $item = $model->newQuery()->findOrFail($record);
         $item->update($this->validated($request, $model, $item->getKey()));
 
-        return back()->with('success', 'Admission setting updated.');
+        return back()->with('success', __('Admission setting updated.'));
     }
 
     public function destroy(string $catalog, int $record): RedirectResponse
@@ -73,11 +73,11 @@ class AdmissionSettingsController extends Controller
         $model = $this->newCatalog($catalog);
         $item = $model->newQuery()->findOrFail($record);
 
-        abort_if($this->hasDependencies($catalog, $item), 422, 'This setting is in use and cannot be deleted. Deactivate it instead.');
+        abort_if($this->hasDependencies($catalog, $item), 422, __('This setting is in use and cannot be deleted. Deactivate it instead.'));
 
         $item->delete();
 
-        return back()->with('success', 'Admission setting deleted.');
+        return back()->with('success', __('Admission setting deleted.'));
     }
 
     /**

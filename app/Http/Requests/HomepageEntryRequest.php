@@ -68,7 +68,7 @@ class HomepageEntryRequest extends FormRequest
                     $validator->errors()->add('approved_by', 'Enter the scholar who approved this answer before publishing.');
                 }
                 if (array_filter((array) $this->input('body')) === []) {
-                    $validator->errors()->add('body.ur', 'Write the answer before publishing.');
+                    $validator->errors()->add('body.ur', __('Write the answer before publishing.'));
                 }
             }
         }];

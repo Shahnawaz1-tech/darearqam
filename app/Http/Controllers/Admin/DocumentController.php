@@ -221,7 +221,7 @@ class DocumentController extends Controller
             ]);
         });
 
-        return back()->with('success', 'Certificate generated: '.$certificate->certificate_number);
+        return back()->with('success', __('Certificate generated: :number', ['number' => $certificate->certificate_number]));
     }
 
     public function printResultCard(Request $request, Exam $exam, Student $student, ResultCardPrinter $printer): SymfonyResponse

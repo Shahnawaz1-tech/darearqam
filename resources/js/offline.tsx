@@ -23,6 +23,7 @@ import type {
     OfflineSnapshot,
     PendingAttendance,
 } from '@/lib/offline-store';
+import { statusWordKey } from '@/lib/status-words';
 
 function OfflineWorkspace() {
     const [profiles, setProfiles] = useState<OfflineProfileRow[]>([]);
@@ -44,6 +45,11 @@ function OfflineWorkspace() {
     const [online, setOnline] = useState(navigator.onLine);
 
     const t = (key: string) => i18n.t(key);
+    const statusText = (value: string) => {
+        const key = statusWordKey(value);
+
+        return key ? t(key) : value.replace(/_/g, ' ');
+    };
     const role = snapshot?.role ?? '';
     const isStudent = role === 'student';
     const canRecord = [
@@ -242,7 +248,7 @@ function OfflineWorkspace() {
                         </h1>
                         <p className="text-xs text-foreground-secondary">
                             {snapshot
-                                ? `${t('offline.savedAt')}: ${new Date(snapshot.syncedAt).toLocaleString()}`
+                                ? `${t('offline.savedAt')}: ${new Date(snapshot.syncedAt).toLocaleString(i18n.language === 'en' ? 'en-PK' : `${i18n.language}-PK`)}`
                                 : t('offline.locked')}
                         </p>
                     </div>
@@ -255,7 +261,7 @@ function OfflineWorkspace() {
                     ) : (
                         <WifiOff className="size-3.5" />
                     )}
-                    {online ? 'Online' : 'Offline'}
+                    {online ? t('common.online') : t('offline.offline')}
                 </span>
             </header>
             {!snapshot ? (
@@ -284,7 +290,7 @@ function OfflineWorkspace() {
                                             value={profile.key}
                                         >
                                             {profile.tenantName} ·{' '}
-                                            {profile.role}
+                                            {statusText(profile.role)}
                                         </option>
                                     ))}
                                 </select>
@@ -354,7 +360,7 @@ function OfflineWorkspace() {
                                             .slice(0, 8)
                                             .map(
                                                 (item) =>
-                                                    `${item.date} ${item.session}: ${item.status}`,
+                                                    `${item.date} ${statusText(item.session)}: ${statusText(item.status)}`,
                                             )
                                             .join(' · ') || '—'}
                                     </p>
@@ -381,8 +387,8 @@ function OfflineWorkspace() {
                                             key={`${item.date}-${item.session}-${index}`}
                                             className="rounded-lg bg-subtle px-3 py-2 text-sm"
                                         >
-                                            {item.date} · {item.session} ·{' '}
-                                            {item.status}
+                                            {item.date} · {statusText(item.session)} ·{' '}
+                                            {statusText(item.status)}
                                         </li>
                                     ))}
                             </ul>
@@ -568,8 +574,8 @@ function OfflineWorkspace() {
                                                     student.id ===
                                                     item.student_id,
                                             )?.name ?? item.student_id}{' '}
-                                            · {item.date} · {item.session} ·{' '}
-                                            {item.status}
+                                            · {item.date} · {statusText(item.session)} ·{' '}
+                                            {statusText(item.status)}
                                         </span>
                                         <span className="text-xs text-foreground-secondary">
                                             {item.result

@@ -150,7 +150,7 @@ class AttendanceQrController extends Controller
             $subjectType = 'user';
         }
         $credentials->rotate((int) $tenant->id, $subjectType, (int) $person->id);
-        return back()->with('success', 'QR ID reissued. The previous card no longer works.');
+        return back()->with('success', __('QR ID reissued. The previous card no longer works.'));
     }
 
     public function scan(Request $request, TenantContext $context, QrCheckInService $checkIn): RedirectResponse

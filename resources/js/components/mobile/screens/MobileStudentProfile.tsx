@@ -64,7 +64,7 @@ export function MobileStudentProfile({ student, guardians, logins, enrollments, 
                     can['admission.manage'] ? (
                         <Link
                             href={`/admin/students/${student.id}/edit`}
-                            aria-label="Edit"
+                            aria-label={t('admission.form.edit')}
                             className="flex size-10 items-center justify-center rounded-xl hover:bg-white/10"
                         >
                             <Pencil className="size-5" aria-hidden />
@@ -131,8 +131,8 @@ export function MobileStudentProfile({ student, guardians, logins, enrollments, 
                     )}
                     {tab === 'parents' && (
                         <>
-                            {student.father_name && <Row icon={Users} label="Father" value={student.father_name} />}
-                            {student.mother_name && <Row icon={Users} label="Mother" value={student.mother_name} />}
+                            {student.father_name && <Row icon={Users} label={t('admission.form.father')} value={student.father_name} />}
+                            {student.mother_name && <Row icon={Users} label={t('mobileStudentProfile.mother')} value={student.mother_name} />}
                             {guardians.length === 0 && !student.father_name && !student.mother_name && (
                                 <p className="py-6 text-center text-sm text-foreground-tertiary">{t('mobile.noData')}</p>
                             )}
@@ -159,8 +159,8 @@ export function MobileStudentProfile({ student, guardians, logins, enrollments, 
                     {tab === 'academic' && (
                         <>
                             <Row icon={IdCard} label={t('mobile.class')} value={student.class?.name} />
-                            <Row icon={IdCard} label="Section" value={student.section?.name} />
-                            <Row icon={CalendarDays} label="Session" value={student.academic_year ?? student.session} />
+                            <Row icon={IdCard} label={t('dash.section')} value={student.section?.name} />
+                            <Row icon={CalendarDays} label={t('offline.session')} value={student.academic_year ?? student.session} />
                             <Row
                                 icon={CalendarDays}
                                 label={t('mobile.attendance')}

@@ -75,7 +75,7 @@ class StaffAttendanceController extends Controller
             $request->user()->id,
         );
 
-        return back()->with('success', 'Staff attendance saved.');
+        return back()->with('success', __('Staff attendance saved.'));
     }
 
     public function destroy(StaffAttendance $staffAttendance): RedirectResponse
@@ -83,6 +83,6 @@ class StaffAttendanceController extends Controller
         Gate::authorize('delete', $staffAttendance);
         $staffAttendance->delete();
 
-        return back()->with('success', 'Staff attendance record deleted.');
+        return back()->with('success', __('Staff attendance record deleted.'));
     }
 }

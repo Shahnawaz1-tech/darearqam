@@ -102,22 +102,22 @@ class UserApprovalController
         };
 
         if ($action === 'approve' && $from !== 'pending') {
-            throw ValidationException::withMessages(['action' => 'Only pending registrations can be approved.']);
+            throw ValidationException::withMessages(['action' => __('Only pending registrations can be approved.')]);
         }
         if ($action === 'reject' && $from !== 'pending') {
-            throw ValidationException::withMessages(['action' => 'Only pending registrations can be rejected.']);
+            throw ValidationException::withMessages(['action' => __('Only pending registrations can be rejected.')]);
         }
         if ($action === 'suspend' && $from !== 'approved') {
-            throw ValidationException::withMessages(['action' => 'Only approved accounts can be suspended.']);
+            throw ValidationException::withMessages(['action' => __('Only approved accounts can be suspended.')]);
         }
         if ($action === 'reactivate' && $from !== 'suspended') {
-            throw ValidationException::withMessages(['action' => 'Only suspended accounts can be reactivated.']);
+            throw ValidationException::withMessages(['action' => __('Only suspended accounts can be reactivated.')]);
         }
 
         DB::transaction(function () use ($user, $actor, $action, $to, $from, $data, $studentAccounts): void {
             $user = User::query()->lockForUpdate()->findOrFail($user->id);
             if ($user->registration_status !== $from) {
-                throw ValidationException::withMessages(['action' => 'This registration was already reviewed. Refresh and try again.']);
+                throw ValidationException::withMessages(['action' => __('This registration was already reviewed. Refresh and try again.')]);
             }
             $user->registration_status = $to;
             if ($action === 'approve') {
@@ -162,7 +162,7 @@ class UserApprovalController
             report($exception);
         }
 
-        return to_route('admin.users.index')->with('success', 'Registration status updated.');
+        return to_route('admin.users.index')->with('success', __('Registration status updated.'));
     }
 
     private function authorizeTenant(Request $request, User $user, TenantContext $context): void

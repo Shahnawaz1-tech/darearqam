@@ -126,7 +126,7 @@ export default function SectionsPage({
             preserveScroll: true,
             onSuccess: () => {
                 toast.success(
-                    editing ? 'Section updated.' : 'Section created.',
+                    editing ? t('sections.sectionUpdated') : t('sections.sectionCreated'),
                 );
                 reset();
                 setDialogOpen(false);
@@ -141,22 +141,22 @@ export default function SectionsPage({
     }
 
     function remove(section: Section) {
-        if (!window.confirm(`Delete section “${section.name}”?`)) return;
+        if (!window.confirm(t('sections.deleteSection', { name: section.name }))) return;
         router.delete(destroy.url({ section: section.id }), {
             preserveScroll: true,
-            onSuccess: () => toast.success('Section deleted.'),
+            onSuccess: () => toast.success(t('sections.sectionDeleted')),
         });
     }
 
     return (
         <>
-            <Head title="Sections" />
+            <Head title={t('nav.sections')} />
             <AdminPageContent className="max-w-7xl">
                 <AcademicTabs />
                 <AdminPageHeader
-                    eyebrow="Academic management"
-                    title="Sections"
-                    description="Create class sections and assign them to a branch."
+                    eyebrow={t('common.academicManagement')}
+                    title={t('nav.sections')}
+                    description={t('sections.createClassSectionsAndAssign')}
                     actions={
                         canManage && (
                             <button
@@ -167,26 +167,26 @@ export default function SectionsPage({
                                 }}
                                 className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-brand px-4 text-sm font-semibold text-white"
                             >
-                                <Plus className="size-4" /> Add section
+                                <Plus className="size-4" /> {' '}{t('sections.addSection')}
                             </button>
                         )
                     }
                 />
 
                 <form onSubmit={applyFilters} className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-4">
-                    <select value={filterSessionId} onChange={(event) => setFilterSessionId(event.target.value)} aria-label="Filter by academic session" className="h-10 rounded-md border bg-background px-3 text-sm">
-                        <option value="">All sessions</option>
+                    <select value={filterSessionId} onChange={(event) => setFilterSessionId(event.target.value)} aria-label={t('sections.filterByAcademicSession')} className="h-10 rounded-md border bg-background px-3 text-sm">
+                        <option value="">{t('attendance.reports.allSessions')}</option>
                         {academicSessions.map((session) => <option key={session.id} value={session.id}>{session.name}</option>)}
                     </select>
-                    <select value={filterClassId} onChange={(event) => setFilterClassId(event.target.value)} aria-label="Filter by class" className="h-10 rounded-md border bg-background px-3 text-sm">
-                        <option value="">All classes</option>
+                    <select value={filterClassId} onChange={(event) => setFilterClassId(event.target.value)} aria-label={t('attendance.page.filterClass')} className="h-10 rounded-md border bg-background px-3 text-sm">
+                        <option value="">{t('exams.allClasses')}</option>
                         {classes.map((item) => <option key={item.id} value={item.id}>{item.session ? `${item.name} — ${item.session}` : item.name}</option>)}
                     </select>
-                    <select value={filterBranchId} onChange={(event) => setFilterBranchId(event.target.value)} aria-label="Filter by branch" className="h-10 rounded-md border bg-background px-3 text-sm">
-                        <option value="">All branches</option>
+                    <select value={filterBranchId} onChange={(event) => setFilterBranchId(event.target.value)} aria-label={t('dash.branchFilter')} className="h-10 rounded-md border bg-background px-3 text-sm">
+                        <option value="">{t('dash.allBranches')}</option>
                         {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
                     </select>
-                    <button type="submit" className="h-10 rounded-lg border px-4 text-sm font-medium">Apply filters</button>
+                    <button type="submit" className="h-10 rounded-lg border px-4 text-sm font-medium">{t('applications.apply')}</button>
                 </form>
 
                 <Dialog
@@ -199,10 +199,10 @@ export default function SectionsPage({
                     <DialogContent className="rounded-2xl border-border bg-card sm:max-w-xl">
                         <DialogHeader>
                             <DialogTitle>
-                                {editing ? 'Edit section' : 'Add section'}
+                                {editing ? t('sections.editSection') : t('sections.addSection')}
                             </DialogTitle>
                             <DialogDescription>
-                                Choose a class and enter the section details.
+                                {t('sections.chooseAClassAndEnter')}
                             </DialogDescription>
                         </DialogHeader>
                         <form
@@ -210,7 +210,7 @@ export default function SectionsPage({
                             className="grid gap-4 sm:grid-cols-2"
                         >
                             <label className="text-xs font-medium sm:col-span-2">
-                                Section name
+                                {t('sections.sectionName')}
                                 <input
                                     required
                                     maxLength={60}
@@ -231,7 +231,7 @@ export default function SectionsPage({
                                 )}
                             </label>
                             <label className="text-xs font-medium">
-                                Class
+                                {t('dash.class')}
                                 <select
                                     required
                                     value={form.class_id}
@@ -243,7 +243,7 @@ export default function SectionsPage({
                                     }
                                     className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm"
                                 >
-                                    <option value="">Select class</option>
+                                    <option value="">{t('mobile.selectClass')}</option>
                                     {classes.map((item) => (
                                         <option key={item.id} value={item.id}>
                                             {item.session
@@ -259,7 +259,7 @@ export default function SectionsPage({
                                 )}
                             </label>
                             <label className="text-xs font-medium">
-                                Branch
+                                {t('admission.form.branch')}
                                 <select
                                     value={form.branch_id}
                                     onChange={(e) =>
@@ -286,7 +286,7 @@ export default function SectionsPage({
                                 )}
                             </label>
                             <label className="text-xs font-medium">
-                                Teacher
+                                {t('role.staff')}
                                 <select
                                     value={form.teacher_id}
                                     onChange={(e) =>
@@ -297,7 +297,7 @@ export default function SectionsPage({
                                     }
                                     className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm"
                                 >
-                                    <option value="">No teacher assigned</option>
+                                    <option value="">{t('admission.form.noTeacher')}</option>
                                     {staffUsers.map((item) => (
                                         <option key={item.id} value={item.id}>
                                             {item.name}
@@ -307,7 +307,7 @@ export default function SectionsPage({
                                 <InputError message={errors.teacher_id} />
                             </label>
                             <label className="text-xs font-medium">
-                                Room number
+                                {t('sections.roomNumber')}
                                 <input
                                     maxLength={60}
                                     value={form.room_number}
@@ -322,7 +322,7 @@ export default function SectionsPage({
                                 <InputError message={errors.room_number} />
                             </label>
                             <label className="text-xs font-medium">
-                                Student capacity
+                                {t('common.studentCapacity')}
                                 <input
                                     type="number"
                                     min={1}
@@ -334,13 +334,13 @@ export default function SectionsPage({
                                             capacity: e.target.value,
                                         })
                                     }
-                                    placeholder="Unlimited"
+                                    placeholder={t('admission.form.unlimited')}
                                     className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm"
                                 />
                                 <InputError message={errors.capacity} />
                             </label>
                             <label className="text-xs font-medium sm:col-span-2">
-                                Description
+                                {t('platform.plans.about')}
                                 <textarea
                                     maxLength={1000}
                                     rows={3}
@@ -365,8 +365,7 @@ export default function SectionsPage({
                                             is_active: e.target.checked,
                                         })
                                     }
-                                />{' '}
-                                Active
+                                />{t('mobile.active')}
                             </label>
                             <div className="flex justify-end gap-2 sm:col-span-2">
                                 <button
@@ -377,17 +376,17 @@ export default function SectionsPage({
                                     }}
                                     className="h-10 rounded-lg border px-4 text-sm"
                                 >
-                                    Cancel
+                                    {t('admission.form.copy.cancel')}
                                 </button>
                                 <button
                                     disabled={processing}
                                     className="h-10 rounded-lg bg-brand px-4 text-sm font-semibold text-white disabled:opacity-50"
                                 >
                                     {processing
-                                        ? 'Saving…'
+                                        ? t('admission.form.saving')
                                         : editing
-                                          ? 'Save changes'
-                                          : 'Create section'}
+                                          ? t('platform.site.save')
+                                          : t('sections.createSection')}
                                 </button>
                             </div>
                         </form>
@@ -398,14 +397,14 @@ export default function SectionsPage({
                     <table className="table-stack w-full min-w-[760px] text-left text-sm">
                         <thead className="bg-muted text-xs text-muted-foreground uppercase">
                             <tr>
-                                <th className="px-4 py-3">Section</th>
-                                <th className="px-4 py-3">Class</th>
-                                <th className="px-4 py-3">Branch</th>
-                                <th className="px-4 py-3">Teacher / room</th>
-                                <th className="px-4 py-3">Students</th>
-                                <th className="px-4 py-3">Status</th>
+                                <th className="px-4 py-3">{t('dash.section')}</th>
+                                <th className="px-4 py-3">{t('dash.class')}</th>
+                                <th className="px-4 py-3">{t('admission.form.branch')}</th>
+                                <th className="px-4 py-3">{t('sections.teacherRoom')}</th>
+                                <th className="px-4 py-3">{t('offline.students')}</th>
+                                <th className="px-4 py-3">{t('dash.status')}</th>
                                 <th className="px-4 py-3 text-right">
-                                    Actions
+                                    {t('dash.actions')}
                                 </th>
                             </tr>
                         </thead>
@@ -415,7 +414,7 @@ export default function SectionsPage({
                                     <td className="px-4 py-3 font-semibold">
                                         {section.name}
                                     </td>
-                                    <td data-label="Class" className="px-4 py-3">
+                                    <td data-label={t('dash.class')} className="px-4 py-3">
                                         <span>{section.class_name}</span>
                                         {section.class_session && (
                                             <span className="mt-0.5 block text-xs text-muted-foreground">
@@ -423,28 +422,28 @@ export default function SectionsPage({
                                             </span>
                                         )}
                                     </td>
-                                    <td data-label="Branch" className="px-4 py-3">
+                                    <td data-label={t('admission.form.branch')} className="px-4 py-3">
                                         {branches.find(
                                             (branch) =>
                                                 branch.id === section.branch_id,
                                         )?.name ?? t('branches.noBranch')}
                                     </td>
-                                    <td data-label="Teacher / room" className="px-4 py-3">
+                                    <td data-label={t('sections.teacherRoom')} className="px-4 py-3">
                                         <span>{section.teacher_name ?? '—'}</span>
                                         <span className="mt-0.5 block text-xs text-muted-foreground">
-                                            {section.room_number ?? 'No room'} ·{' '}
+                                            {section.room_number ?? t('sections.noRoom')} ·{' '}
                                             {section.capacity === null
-                                                ? 'Unlimited'
+                                                ? t('admission.form.unlimited')
                                                 : `${section.students_count} / ${section.capacity}`}
                                         </span>
                                     </td>
-                                    <td data-label="Students" className="px-4 py-3">
+                                    <td data-label={t('offline.students')} className="px-4 py-3">
                                         {section.students_count}
                                     </td>
-                                    <td data-label="Status" className="px-4 py-3">
+                                    <td data-label={t('dash.status')} className="px-4 py-3">
                                         {section.is_active
-                                            ? 'Active'
-                                            : 'Inactive'}
+                                            ? t('mobile.active')
+                                            : t('mobile.inactive')}
                                     </td>
                                     <td className="px-4 py-3">
                                         <div className="flex justify-end gap-2">
@@ -452,7 +451,7 @@ export default function SectionsPage({
                                                 <>
                                                     <button
                                                         type="button"
-                                                        title="Edit"
+                                                        title={t('admission.form.edit')}
                                                         onClick={() =>
                                                             startEdit(section)
                                                         }
@@ -462,7 +461,7 @@ export default function SectionsPage({
                                                     </button>
                                                     <button
                                                         type="button"
-                                                        title="Delete"
+                                                        title={t('branches.delete')}
                                                         onClick={() =>
                                                             remove(section)
                                                         }
@@ -482,8 +481,7 @@ export default function SectionsPage({
                                         colSpan={7}
                                         className="px-4 py-12 text-center text-muted-foreground"
                                     >
-                                        No sections yet. Create a section for
-                                        one of your classes.
+                                        {t('sections.noSectionsYetCreateA')}
                                     </td>
                                 </tr>
                             )}

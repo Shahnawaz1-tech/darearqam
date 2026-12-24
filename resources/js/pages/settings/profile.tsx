@@ -2,7 +2,6 @@ import { useState, useRef, useEffect } from 'react';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import {
     ArrowRight,
-    Bell,
     Building2,
     Camera,
     Check,
@@ -37,6 +36,7 @@ import { useInitials } from '@/hooks/use-initials';
 import { edit } from '@/routes/profile';
 import { send } from '@/routes/verification';
 import type { Auth } from '@/types';
+import { useI18n } from '@/lib/i18n';
 
 interface TenantInfo {
     id: number;
@@ -73,6 +73,7 @@ export default function Profile({
     tenant,
     userData,
 }: PageProps) {
+    const { t } = useI18n();
     const { auth } = usePage<PageProps>().props;
     const user = auth.user;
     const getInitials = useInitials();
@@ -81,27 +82,6 @@ export default function Profile({
     // Initial avatar preview
     const [avatarPreview, setAvatarPreview] = useState<string | null>(user.avatar ?? null);
     const [isDragging, setIsDragging] = useState(false);
-
-    // Advanced preference states (saved in localStorage for persistence)
-    const [emailAlerts, setEmailAlerts] = useState<boolean>(() => {
-        return localStorage.getItem('pref_email_alerts') !== 'false';
-    });
-    const [attendanceAlerts, setAttendanceAlerts] = useState<boolean>(() => {
-        return localStorage.getItem('pref_attendance_alerts') !== 'false';
-    });
-    const [noticeAlerts, setNoticeAlerts] = useState<boolean>(() => {
-        return localStorage.getItem('pref_notice_alerts') !== 'false';
-    });
-    const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
-        return localStorage.getItem('pref_sound_alerts') !== 'false';
-    });
-
-    const togglePref = (key: string, current: boolean, setter: (val: boolean) => void) => {
-        const next = !current;
-        setter(next);
-        localStorage.setItem(key, String(next));
-        toast.success('Preference updated');
-    };
 
     // Form management with Inertia useForm
     const { data, setData, post, processing, errors, recentlySuccessful, reset } = useForm<{
@@ -131,13 +111,13 @@ export default function Profile({
         if (!file) return;
 
         if (file.size > 2 * 1024 * 1024) {
-            toast.error('Image size must be less than 2MB');
+            toast.error(t('profile.imageSizeMustBeLess'));
             return;
         }
 
         const validTypes = ['image/jpeg', 'image/png', 'image/webp'];
         if (!validTypes.includes(file.type)) {
-            toast.error('Only JPG, PNG and WebP images are supported');
+            toast.error(t('profile.onlyJpgPngAndWebp'));
             return;
         }
 
@@ -172,11 +152,11 @@ export default function Profile({
             forceFormData: true,
             preserveScroll: true,
             onSuccess: () => {
-                toast.success('Profile updated successfully!');
+                toast.success(t('profile.profileUpdatedSuccessfully'));
             },
             onError: (err) => {
                 const firstError = Object.values(err)[0];
-                toast.error(firstError || 'Failed to update profile.');
+                toast.error(firstError || t('profile.failedToUpdateProfile'));
             },
         });
     };
@@ -190,18 +170,18 @@ export default function Profile({
     }, [avatarPreview]);
 
     const roleName = userData?.is_platform_admin
-        ? 'Platform Administrator'
+        ? t('profile.role.platform')
         : tenant?.role === 'owner'
-          ? 'Madrasa Owner'
+          ? t('profile.role.owner')
           : tenant?.role === 'admin'
-            ? 'Madrasa Administrator'
+            ? t('profile.role.admin')
             : tenant?.role === 'staff'
-              ? 'Teacher / Staff'
-              : 'Authorized Member';
+              ? t('invitations.roles.staff')
+              : t('profile.role.member');
 
     return (
         <>
-            <Head title="Profile Settings" />
+            <Head title={t('profile.profileSettings')} />
 
             <div className="space-y-8">
                 {/* ── Top Header Card ─────────────────────────────────────────── */}
@@ -219,7 +199,7 @@ export default function Profile({
                                         {getInitials(user.name)}
                                     </AvatarFallback>
                                 </Avatar>
-                                <span className="absolute bottom-0 end-0 size-4.5 rounded-full bg-emerald-400 ring-2 ring-violet-700" title="Online" />
+                                <span className="absolute bottom-0 end-0 size-4.5 rounded-full bg-emerald-400 ring-2 ring-violet-700" title={t('common.online')} />
                             </div>
 
                             <div>
@@ -237,7 +217,7 @@ export default function Profile({
                                 <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-violet-200">
                                     <span className="flex items-center gap-1">
                                         <Building2 className="size-3.5 text-violet-300" />
-                                        <span>{tenant?.name ?? 'Madrasa Workspace'}</span>
+                                        <span>{tenant?.name ?? t('profile.madrasaWorkspace')}</span>
                                     </span>
                                     <span>•</span>
                                     <span className="flex items-center gap-1">
@@ -245,7 +225,7 @@ export default function Profile({
                                         <span>ID: #ADM-00{user.id}</span>
                                     </span>
                                     <span>•</span>
-                                    <span>Joined {userData?.created_at ?? 'Recent'}</span>
+                                    <span>{t('profile.joined')}{' '} {userData?.created_at ?? t('profile.recent')}</span>
                                 </div>
                             </div>
                         </div>
@@ -253,7 +233,7 @@ export default function Profile({
                         <div className="flex sm:flex-col items-end justify-between sm:justify-center">
                             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 px-3 py-1 text-xs font-semibold text-emerald-200">
                                 <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                                Verified Account
+                                {t('profile.verifiedAccount')}
                             </span>
                         </div>
                     </div>
@@ -264,10 +244,10 @@ export default function Profile({
                     {/* Avatar Upload Box */}
                     <div className="rounded-2xl border border-border/90 bg-card p-5 sm:p-6 shadow-xs">
                         <h3 className="text-sm font-bold text-foreground mb-1">
-                            Profile Photo
+                            {t('profile.profilePhoto')}
                         </h3>
                         <p className="text-xs text-muted-foreground mb-5">
-                            Upload a high-quality picture so students, teachers, and parents can easily recognize you.
+                            {t('profile.uploadAHighQualityPicture')}
                         </p>
 
                         <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
@@ -287,7 +267,7 @@ export default function Profile({
                                     type="button"
                                     onClick={() => avatarInputRef.current?.click()}
                                     className="absolute inset-0 flex items-center justify-center rounded-2xl bg-black/40 text-white opacity-0 group-hover:opacity-100 transition-opacity"
-                                    title="Change Photo"
+                                    title={t('profile.changePhoto')}
                                 >
                                     <Camera className="size-6" />
                                 </button>
@@ -311,7 +291,7 @@ export default function Profile({
                                         className="rounded-xl border-border text-foreground-secondary hover:bg-muted gap-1.5 text-xs font-semibold"
                                     >
                                         <Upload className="size-3.5 text-iris-ink" />
-                                        <span>Upload New Photo</span>
+                                        <span>{t('profile.uploadNewPhoto')}</span>
                                     </Button>
 
                                     {avatarPreview && (
@@ -323,14 +303,14 @@ export default function Profile({
                                             className="rounded-xl text-danger-ink hover:bg-danger-soft hover:text-danger-ink gap-1.5 text-xs font-semibold"
                                         >
                                             <Trash2 className="size-3.5" />
-                                            <span>Remove</span>
+                                            <span>{t('admission.form.remove')}</span>
                                         </Button>
                                     )}
                                 </div>
 
                                 <div className="flex items-center gap-2 text-[11px] text-foreground-faint">
                                     <Info className="size-3.5" />
-                                    <span>Supports JPG, PNG or WebP · Maximum size 2MB</span>
+                                    <span>{t('profile.supportsJpgPngOrWebp')}</span>
                                 </div>
                                 <InputError message={errors.avatar} />
                             </div>
@@ -341,10 +321,10 @@ export default function Profile({
                     <div className="rounded-2xl border border-border/90 bg-card p-5 sm:p-6 shadow-xs space-y-5">
                         <div className="border-b border-border-subtle pb-3">
                             <h3 className="text-sm font-bold text-foreground">
-                                Personal Information
+                                {t('profile.personalInformation')}
                             </h3>
                             <p className="text-xs text-muted-foreground mt-0.5">
-                                Update your personal details and primary contact channels.
+                                {t('profile.updateYourPersonalDetailsAnd')}
                             </p>
                         </div>
 
@@ -353,14 +333,14 @@ export default function Profile({
                             <div className="space-y-1.5">
                                 <Label htmlFor="name" className="text-xs font-bold text-foreground-secondary flex items-center gap-1.5">
                                     <User className="size-3.5 text-iris-ink" />
-                                    <span>Full Name</span>
+                                    <span>{t('profile.fullName')}</span>
                                 </Label>
                                 <Input
                                     id="name"
                                     value={data.name}
                                     onChange={(e) => setData('name', e.target.value)}
                                     required
-                                    placeholder="e.g. Qari Muhammad Arif"
+                                    placeholder={t('profile.eGQariMuhammadArif')}
                                     className="h-10 rounded-xl border-border bg-muted/50 focus:bg-card text-xs"
                                 />
                                 <InputError message={errors.name} />
@@ -370,7 +350,7 @@ export default function Profile({
                             <div className="space-y-1.5">
                                 <Label htmlFor="phone" className="text-xs font-bold text-foreground-secondary flex items-center gap-1.5">
                                     <Phone className="size-3.5 text-iris-ink" />
-                                    <span>Phone Number</span>
+                                    <span>{t('profile.phoneNumber')}</span>
                                 </Label>
                                 <Input
                                     id="phone"
@@ -389,16 +369,16 @@ export default function Profile({
                             <div className="flex items-center justify-between">
                                 <Label htmlFor="email" className="text-xs font-bold text-foreground-secondary flex items-center gap-1.5">
                                     <Mail className="size-3.5 text-iris-ink" />
-                                    <span>Email Address</span>
+                                    <span>{t('profile.emailAddress')}</span>
                                 </Label>
                                 {user.email_verified_at ? (
                                     <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-success-ink">
                                         <CheckCircle2 className="size-3.5" />
-                                        Verified
+                                        {t('applications.document.verified')}
                                     </span>
                                 ) : (
                                     <span className="text-[11px] font-semibold text-warning-ink">
-                                        Unverified
+                                        {t('profile.unverified')}
                                     </span>
                                 )}
                             </div>
@@ -416,18 +396,18 @@ export default function Profile({
                             {mustVerifyEmail && user.email_verified_at === null && (
                                 <div className="mt-2 rounded-xl bg-warning-soft p-3 border border-warning-border text-xs text-warning-ink">
                                     <p>
-                                        Your email address is unverified.{' '}
+                                        {t('profile.yourEmailAddressIsUnverified')}
                                         <Link
                                             href={send()}
                                             as="button"
                                             className="font-bold underline hover:text-warning-ink"
                                         >
-                                            Click here to re-send the verification email.
+                                            {t('profile.clickHereToReSend')}
                                         </Link>
                                     </p>
                                     {status === 'verification-link-sent' && (
                                         <p className="mt-1 font-semibold text-success-ink">
-                                            A new verification link has been sent to your email.
+                                            {t('profile.aNewVerificationLinkHas')}
                                         </p>
                                     )}
                                 </div>
@@ -437,7 +417,7 @@ export default function Profile({
                         {/* Save Button */}
                         <div className="flex flex-col-reverse gap-3 border-t border-border-subtle pt-4 sm:flex-row sm:items-center sm:justify-between">
                             <p className="text-[11px] text-foreground-faint">
-                                Changes will be immediately reflected across your Madrasa workspace.
+                                {t('profile.changesWillBeImmediatelyReflected')}
                             </p>
 
                             <Button
@@ -445,7 +425,7 @@ export default function Profile({
                                 disabled={processing}
                                 className="w-full sm:w-auto rounded-xl bg-iris hover:bg-iris-hover text-white px-5 py-2 text-xs font-bold shadow-md shadow-[#5b4bf7]/30 transition-all"
                             >
-                                {processing ? 'Saving...' : 'Save Changes'}
+                                {processing ? t('mobile.saving') : t('profile.saveChanges')}
                             </Button>
                         </div>
                     </div>
@@ -461,24 +441,24 @@ export default function Profile({
                                     <Building2 className="size-5" />
                                 </div>
                                 <Badge className="bg-iris-soft text-iris-ink border-0 text-[10px] font-bold uppercase">
-                                    Workspace
+                                    {t('profile.workspace')}
                                 </Badge>
                             </div>
                             <h4 className="text-sm font-bold text-foreground">
-                                {tenant?.name ?? 'Madrasa Dar-e-Aqram Gurguri'}
+                                {tenant?.name ?? t('profile.madrasaWorkspace')}
                             </h4>
                             <p className="text-xs text-muted-foreground mt-1">
-                                Your account is registered as <strong>{roleName}</strong> in this madrasa branch.
+                                {t('profile.yourAccountIsRegisteredAs')}{' '} <strong>{roleName}</strong> {' '}{t('profile.inThisMadrasaBranch')}
                             </p>
                         </div>
 
                         <div className="mt-4 pt-3 border-t border-border-subtle flex items-center justify-between">
-                            <span className="text-[11px] text-foreground-faint">Status: Active & Operational</span>
+                            <span className="text-[11px] text-foreground-faint">{t('profile.statusActiveOperational')}</span>
                             <Link
                                 href="/admin/dashboard"
                                 className="inline-flex items-center gap-1 text-xs font-bold text-iris-ink hover:underline"
                             >
-                                <span>Open Dashboard</span>
+                                <span>{t('profile.openDashboard')}</span>
                                 <ArrowRight className="size-3 rtl:rotate-180" />
                             </Link>
                         </div>
@@ -503,145 +483,28 @@ export default function Profile({
                                             : 'text-warning-ink bg-warning-soft border-warning-border'
                                     }`}
                                 >
-                                    {userData?.two_factor_enabled ? '2FA Active' : '2FA Recommended'}
+                                    {userData?.two_factor_enabled ? t('profile.2faActive') : t('profile.2faRecommended')}
                                 </Badge>
                             </div>
                             <h4 className="text-sm font-bold text-foreground">
-                                Security & Authentication
+                                {t('profile.securityAuthentication')}
                             </h4>
                             <p className="text-xs text-muted-foreground mt-1">
                                 {userData?.two_factor_enabled
-                                    ? 'Your account is secured with Two-Factor Authentication.'
-                                    : 'Protect your administrator account by enabling two-factor authentication.'}
+                                    ? t('profile.yourAccountIsSecuredWith')
+                                    : t('profile.protectYourAdministratorAccountBy')}
                             </p>
                         </div>
 
                         <div className="mt-4 pt-3 border-t border-border-subtle flex items-center justify-between">
-                            <span className="text-[11px] text-foreground-faint">Password protected</span>
+                            <span className="text-[11px] text-foreground-faint">{t('profile.passwordProtected')}</span>
                             <Link
                                 href="/settings/security"
                                 className="inline-flex items-center gap-1 text-xs font-bold text-iris-ink hover:underline"
                             >
-                                <span>Security Settings</span>
+                                <span>{t('profile.securitySettings')}</span>
                                 <ArrowRight className="size-3 rtl:rotate-180" />
                             </Link>
-                        </div>
-                    </div>
-                </div>
-
-                {/* ── Advanced Feature 2: Notification & Alert Preferences ─────── */}
-                <div className="rounded-2xl border border-border/90 bg-card p-5 sm:p-6 shadow-xs space-y-4">
-                    <div className="border-b border-border-subtle pb-3 flex items-center justify-between">
-                        <div>
-                            <h3 className="text-sm font-bold text-foreground">
-                                Notification & Communication Preferences
-                            </h3>
-                            <p className="text-xs text-muted-foreground mt-0.5">
-                                Customize which alerts and updates you receive.
-                            </p>
-                        </div>
-                        <Bell className="size-4.5 text-iris-ink" />
-                    </div>
-
-                    <div className="divide-y divide-border-subtle">
-                        {/* Pref 1: Email Alerts */}
-                        <div className="flex items-center justify-between gap-4 py-3">
-                            <div>
-                                <p className="text-xs font-bold text-foreground">
-                                    Email Fee & Overdue Alerts
-                                </p>
-                                <p className="text-[11px] text-muted-foreground">
-                                    Receive email summaries when student fee vouchers are pending or overdue.
-                                </p>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={() => togglePref('pref_email_alerts', emailAlerts, setEmailAlerts)}
-                                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out focus:outline-none ${
-                                    emailAlerts ? 'bg-iris' : 'bg-subtle-strong'
-                                }`}
-                            >
-                                <span
-                                    className={`pointer-events-none inline-block size-5 transform rounded-full bg-card shadow-sm ring-0 transition duration-200 ease-in-out mt-0.5 ${
-                                        emailAlerts ? 'translate-x-5.5 rtl:-translate-x-5.5' : 'translate-x-0.5 rtl:-translate-x-0.5'
-                                    }`}
-                                />
-                            </button>
-                        </div>
-
-                        {/* Pref 2: Attendance Alerts */}
-                        <div className="flex items-center justify-between gap-4 py-3">
-                            <div>
-                                <p className="text-xs font-bold text-foreground">
-                                    Daily Attendance Status Alerts
-                                </p>
-                                <p className="text-[11px] text-muted-foreground">
-                                    Get notified when daily attendance records are finalized or missed.
-                                </p>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={() => togglePref('pref_attendance_alerts', attendanceAlerts, setAttendanceAlerts)}
-                                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out focus:outline-none ${
-                                    attendanceAlerts ? 'bg-iris' : 'bg-subtle-strong'
-                                }`}
-                            >
-                                <span
-                                    className={`pointer-events-none inline-block size-5 transform rounded-full bg-card shadow-sm ring-0 transition duration-200 ease-in-out mt-0.5 ${
-                                        attendanceAlerts ? 'translate-x-5.5 rtl:-translate-x-5.5' : 'translate-x-0.5 rtl:-translate-x-0.5'
-                                    }`}
-                                />
-                            </button>
-                        </div>
-
-                        {/* Pref 3: Notice Announcements */}
-                        <div className="flex items-center justify-between gap-4 py-3">
-                            <div>
-                                <p className="text-xs font-bold text-foreground">
-                                    Madrasa Notice Board Broadcasts
-                                </p>
-                                <p className="text-[11px] text-muted-foreground">
-                                    Instant in-app notification whenever a new notice or holiday announcement is posted.
-                                </p>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={() => togglePref('pref_notice_alerts', noticeAlerts, setNoticeAlerts)}
-                                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out focus:outline-none ${
-                                    noticeAlerts ? 'bg-iris' : 'bg-subtle-strong'
-                                }`}
-                            >
-                                <span
-                                    className={`pointer-events-none inline-block size-5 transform rounded-full bg-card shadow-sm ring-0 transition duration-200 ease-in-out mt-0.5 ${
-                                        noticeAlerts ? 'translate-x-5.5 rtl:-translate-x-5.5' : 'translate-x-0.5 rtl:-translate-x-0.5'
-                                    }`}
-                                />
-                            </button>
-                        </div>
-
-                        {/* Pref 4: Audio Chimes */}
-                        <div className="flex items-center justify-between gap-4 py-3">
-                            <div>
-                                <p className="text-xs font-bold text-foreground">
-                                    Real-time Notification Sound (Audio Chime)
-                                </p>
-                                <p className="text-[11px] text-muted-foreground">
-                                    Play a subtle pleasant audio chime when incoming live notifications arrive.
-                                </p>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={() => togglePref('pref_sound_alerts', soundEnabled, setSoundEnabled)}
-                                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out focus:outline-none ${
-                                    soundEnabled ? 'bg-iris' : 'bg-subtle-strong'
-                                }`}
-                            >
-                                <span
-                                    className={`pointer-events-none inline-block size-5 transform rounded-full bg-card shadow-sm ring-0 transition duration-200 ease-in-out mt-0.5 ${
-                                        soundEnabled ? 'translate-x-5.5 rtl:-translate-x-5.5' : 'translate-x-0.5 rtl:-translate-x-0.5'
-                                    }`}
-                                />
-                            </button>
                         </div>
                     </div>
                 </div>
@@ -655,15 +518,15 @@ export default function Profile({
                         <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-2">
                                 <h4 className="text-xs font-bold text-foreground">
-                                    Current Device & Session
+                                    {t('profile.currentDeviceSession')}
                                 </h4>
                                 <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-success-ink bg-success-soft px-2 py-0.5 rounded-full border border-success-border">
                                     <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                    Active Now
+                                    {t('profile.activeNow')}
                                 </span>
                             </div>
                             <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
-                                Windows PC • Authenticated session in Madrasa Dar-e-Aqram Workspace
+                                {t('profile.signedInHere')}
                             </p>
                         </div>
                     </div>

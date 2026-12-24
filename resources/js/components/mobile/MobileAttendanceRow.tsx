@@ -42,7 +42,7 @@ export function MobileAttendanceRow({ name, roll, photo, value, onChange, disabl
                         : 'bg-subtle text-foreground-faint',
                 )}
             >
-                P
+                {t('attendance.page.letterPresent')}
             </button>
             <button
                 type="button"
@@ -57,7 +57,7 @@ export function MobileAttendanceRow({ name, roll, photo, value, onChange, disabl
                         : 'bg-subtle text-foreground-faint',
                 )}
             >
-                A
+                {t('attendance.page.letterAbsent')}
             </button>
         </div>
     );

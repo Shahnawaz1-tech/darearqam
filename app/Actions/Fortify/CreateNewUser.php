@@ -29,7 +29,7 @@ class CreateNewUser implements CreatesNewUsers
     {
         $key = 'registration:'.hash('sha256', (string) request()->ip());
         if (RateLimiter::tooManyAttempts($key, 5)) {
-            throw ValidationException::withMessages(['email' => 'Too many registration attempts. Please try again later.']);
+            throw ValidationException::withMessages(['email' => __('Too many registration attempts. Please try again later.')]);
         }
         RateLimiter::hit($key, 3600);
 

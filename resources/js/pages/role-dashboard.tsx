@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { edit as editProfile } from '@/routes/profile';
 import type { TenantRole } from '@/types';
+import { useI18n, type TranslationKey } from '@/lib/i18n';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -23,7 +24,7 @@ type Props = {
 
 type RoleConfig = {
     icon: React.ElementType;
-    label: string;
+    labelKey: TranslationKey;
     gradientFrom: string;
     gradientTo: string;
     badgeClass: string;
@@ -32,13 +33,13 @@ type RoleConfig = {
     accentColor: string;
     roleCardBg: string;
     roleCardText: string;
-    comingSoonAction: string;
+    comingSoonKey: TranslationKey;
 };
 
 const roleConfigs: Record<string, RoleConfig> = {
     staff: {
         icon: UsersRound,
-        label: 'Staff',
+        labelKey: 'role.member',
         gradientFrom: 'from-plum-700',
         gradientTo: 'to-plum-600',
         badgeClass: 'bg-plum-100 text-plum-800',
@@ -47,11 +48,11 @@ const roleConfigs: Record<string, RoleConfig> = {
         accentColor: 'text-plum-100',
         roleCardBg: 'bg-plum-50',
         roleCardText: 'text-plum-800',
-        comingSoonAction: 'Staff schedule & attendance',
+        comingSoonKey: 'roleDashboard.staffSoon',
     },
     student: {
         icon: BookOpen,
-        label: 'Student',
+        labelKey: 'role.student',
         gradientFrom: 'from-spring-green-600',
         gradientTo: 'to-spring-green-500',
         badgeClass: 'bg-spring-green-100 text-spring-green-600',
@@ -60,11 +61,11 @@ const roleConfigs: Record<string, RoleConfig> = {
         accentColor: 'text-white/85',
         roleCardBg: 'bg-spring-green-50',
         roleCardText: 'text-spring-green-600',
-        comingSoonAction: 'View your results & attendance',
+        comingSoonKey: 'roleDashboard.studentSoon',
     },
     parent: {
         icon: GraduationCap,
-        label: 'Parent',
+        labelKey: 'role.parent',
         gradientFrom: 'from-plum-800',
         gradientTo: 'to-plum-600',
         badgeClass: 'bg-plum-100 text-plum-800',
@@ -73,7 +74,7 @@ const roleConfigs: Record<string, RoleConfig> = {
         accentColor: 'text-plum-100',
         roleCardBg: 'bg-plum-50',
         roleCardText: 'text-plum-800',
-        comingSoonAction: "Track your child's progress",
+        comingSoonKey: 'roleDashboard.parentSoon',
     },
 };
 
@@ -87,6 +88,7 @@ function getRoleConfig(role: TenantRole | undefined): RoleConfig {
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function RoleDashboard({ title, description }: Props) {
+    const { t } = useI18n();
     const { tenancy, auth } = usePage().props;
 
     const role = tenancy.current?.role;
@@ -101,7 +103,7 @@ export default function RoleDashboard({ title, description }: Props) {
 
                 {/* ── Hero card ────────────────────────────────────────────── */}
                 <section
-                    aria-label="Role dashboard overview"
+                    aria-label={t('roleDashboard.roleDashboardOverview')}
                     className={`relative overflow-hidden rounded-2xl bg-gradient-to-br ${config.gradientFrom} ${config.gradientTo} p-6 text-white shadow-sm sm:p-8`}
                 >
                     {/* Decorative rings */}
@@ -115,10 +117,10 @@ export default function RoleDashboard({ title, description }: Props) {
                             </div>
                             <div>
                                 <span className={`inline-block rounded-full border border-white/25 bg-white/15 px-3 py-0.5 text-xs font-semibold tracking-wide`}>
-                                    {config.label}
+                                    {t(config.labelKey)}
                                 </span>
                                 <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-                                    Assalamu Alaikum, {firstName}
+                                    {t('roleDashboard.assalamuAlaikumFirstName', { firstName })}
                                 </h1>
                                 <p className={`mt-2 max-w-xl text-sm leading-relaxed ${config.accentColor}`}>
                                     {description}
@@ -138,10 +140,10 @@ export default function RoleDashboard({ title, description }: Props) {
                         </div>
                         <div className="min-w-0">
                             <p className="text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase">
-                                Current madrasa
+                                {t('roleDashboard.currentMadrasa')}
                             </p>
                             <p className="mt-1 truncate font-semibold text-foreground">
-                                {tenancy.current?.name ?? 'Not assigned'}
+                                {tenancy.current?.name ?? t('roleDashboard.notAssigned')}
                             </p>
                         </div>
                     </div>
@@ -153,9 +155,9 @@ export default function RoleDashboard({ title, description }: Props) {
                         </div>
                         <div>
                             <p className="text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase">
-                                Your role
+                                {t('roleDashboard.yourRole')}
                             </p>
-                            <p className="mt-1 font-semibold text-foreground">{config.label}</p>
+                            <p className="mt-1 font-semibold text-foreground">{t(config.labelKey)}</p>
                             <span className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${config.badgeClass}`}>
                                 {title}
                             </span>
@@ -164,9 +166,9 @@ export default function RoleDashboard({ title, description }: Props) {
                 </div>
 
                 {/* ── Quick actions ─────────────────────────────────────────── */}
-                <section aria-label="Quick actions">
+                <section aria-label={t('roleDashboard.quickActions')}>
                     <p className="mb-3 text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase">
-                        Quick actions
+                        {t('roleDashboard.quickActions')}
                     </p>
                     <div className="grid gap-4 sm:grid-cols-3">
 
@@ -180,10 +182,10 @@ export default function RoleDashboard({ title, description }: Props) {
                             </span>
                             <div>
                                 <p className="font-semibold text-foreground group-hover:text-plum-700">
-                                    View Profile
+                                    {t('roleDashboard.viewProfile')}
                                 </p>
                                 <p className="mt-0.5 text-xs text-muted-foreground">
-                                    Update your name, email, and security settings.
+                                    {t('roleDashboard.updateYourNameEmailAnd')}
                                 </p>
                             </div>
                             <ArrowUpRight className="mt-auto size-4 text-muted-foreground transition group-hover:text-spring-green-600" aria-hidden="true" />
@@ -199,10 +201,10 @@ export default function RoleDashboard({ title, description }: Props) {
                             </span>
                             <div>
                                 <p className="font-semibold text-foreground group-hover:text-spring-green-600">
-                                    Home Page
+                                    {t('roleDashboard.homePage')}
                                 </p>
                                 <p className="mt-0.5 text-xs text-muted-foreground">
-                                    View the madrasa public website.
+                                    {t('roleDashboard.viewTheMadrasaPublicWebsite')}
                                 </p>
                             </div>
                             <ArrowUpRight className="mt-auto size-4 text-muted-foreground transition group-hover:text-spring-green-600" aria-hidden="true" />
@@ -211,19 +213,19 @@ export default function RoleDashboard({ title, description }: Props) {
                         {/* Role-specific coming soon */}
                         <div
                             className="flex flex-col gap-4 rounded-2xl border border-dashed border-border-strong bg-subtle p-5"
-                            aria-label="Coming soon"
+                            aria-label={t('roleDashboard.comingSoon')}
                         >
                             <span className="w-fit rounded-xl bg-butter-cream-200 p-2.5 text-muted-foreground">
                                 <Clock className="size-5" aria-hidden="true" />
                             </span>
                             <div>
-                                <p className="font-semibold text-muted-foreground">{config.comingSoonAction}</p>
+                                <p className="font-semibold text-muted-foreground">{t(config.comingSoonKey)}</p>
                                 <p className="mt-0.5 text-xs text-foreground-faint">
-                                    This module is being configured by your administrator.
+                                    {t('roleDashboard.thisModuleIsBeingConfigured')}
                                 </p>
                             </div>
                             <span className="mt-auto w-fit rounded-full bg-butter-cream-200 px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-                                Coming soon
+                                {t('roleDashboard.comingSoon')}
                             </span>
                         </div>
                     </div>
@@ -237,8 +239,8 @@ export default function RoleDashboard({ title, description }: Props) {
                 >
                     <Clock className="mt-0.5 size-4 shrink-0 text-plum-700" aria-hidden="true" />
                     <p className="text-sm text-plum-700">
-                        <span className="font-semibold text-plum-800">Module coming soon</span>
-                        {' '}— your administrator is setting up this workspace. Check back soon.
+                        <span className="font-semibold text-plum-800">{t('roleDashboard.moduleComingSoon')}</span>
+                        {t('roleDashboard.yourAdministratorIsSettingUp')}
                     </p>
                 </div>
             </main>

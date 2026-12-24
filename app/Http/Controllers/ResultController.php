@@ -12,6 +12,7 @@ use App\Support\Homepage\PublicTenant;
 use App\Support\Wifaq;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class ResultController extends Controller
 {
@@ -24,7 +25,7 @@ class ResultController extends Controller
 
         $roll = $request->string('roll')->trim()->value();
         $reg = $request->string('reg')->trim()->value();
-        $result = $roll === $reg ? null : $this->findInternal($roll, $reg);
+        $result = $this->isSingleIdentifier($roll, $reg) ? null : $this->findInternal($roll, $reg);
 
         if ($result === null) {
             return back()->with('result_error', __('result.not_found'));
@@ -45,13 +46,25 @@ class ResultController extends Controller
 
         $roll = $request->string('roll')->trim()->value();
         $reg = $request->string('reg')->trim()->value();
-        $result = $roll === $reg ? null : $this->findWifaq($roll, $reg);
+        $result = $this->isSingleIdentifier($roll, $reg) ? null : $this->findWifaq($roll, $reg);
 
         if ($result === null) {
             return back()->with('wifaq_error', __('result.not_found'));
         }
 
         return back()->with('wifaq_data', $result);
+    }
+
+    /**
+     * Whether the two boxes fail to give two identifiers: one is typed twice,
+     * or one counts as blank. The database decides, because it matches far
+     * more spellings than PHP does (letter case, accents, other digit scripts,
+     * invisible marks). This compares with the connection's collation, which
+     * the migrations also give the columns.
+     */
+    private function isSingleIdentifier(string $roll, string $reg): bool
+    {
+        return (bool) DB::scalar("select ? = ? or ? = '' or ? = ''", [$roll, $reg, $roll, $reg]);
     }
 
     private function findInternal(string $roll, string $reg): ?array

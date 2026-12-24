@@ -1,5 +1,7 @@
 import type { ImgHTMLAttributes } from 'react';
+import { useI18n } from '@/lib/i18n';
 
 export default function AppLogoIcon(props: ImgHTMLAttributes<HTMLImageElement>) {
-    return <img src="/madrasa-logo.png" alt="Madrasa Dar-e-Arqam Gurguri" {...props} />;
+    const { t } = useI18n();
+    return <img src="/madrasa-logo.png" alt={t('appLogoIcon.madrasaDarEArqamGurguri')} {...props} />;
 }

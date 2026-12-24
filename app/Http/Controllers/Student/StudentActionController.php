@@ -51,7 +51,7 @@ class StudentActionController extends Controller
 
         $data = $request->validated();
         $existing = HomeworkSubmission::query()->where('homework_id', $homework->id)->where('student_id', $student->id)->first();
-        abort_if($existing?->status === 'graded', 403, 'This submission has already been graded.');
+        abort_if($existing?->status === 'graded', 403, __('This submission has already been graded.'));
         $filePath = $existing?->file_path;
         $originalFilename = $existing?->original_filename;
         $previousFilePath = $existing?->file_path;

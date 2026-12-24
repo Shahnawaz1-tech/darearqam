@@ -11,6 +11,7 @@ import InputError from '@/components/input-error';
 import { AcademicTabs } from '@/components/admin/academic-tabs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useI18n, type TranslationKey } from '@/lib/i18n';
 
 type CatalogKey =
     | 'departments'
@@ -56,14 +57,14 @@ interface CatalogForm {
     sort_order: string;
 }
 
-const catalogTabs: { key: CatalogKey; label: string }[] = [
-    { key: 'departments', label: 'Departments' },
-    { key: 'tajweed-levels', label: 'Tajweed levels' },
-    { key: 'blood-groups', label: 'Blood groups' },
-    { key: 'provinces', label: 'Provinces' },
-    { key: 'districts', label: 'Districts' },
-    { key: 'cities', label: 'Cities' },
-    { key: 'document-types', label: 'Document types' },
+const catalogTabs: { key: CatalogKey; labelKey: TranslationKey }[] = [
+    { key: 'departments', labelKey: 'admissionSettings.departments' },
+    { key: 'tajweed-levels', labelKey: 'admissionSettings.tajweedLevels' },
+    { key: 'blood-groups', labelKey: 'admissionSettings.bloodGroups' },
+    { key: 'provinces', labelKey: 'admissionSettings.provinces' },
+    { key: 'districts', labelKey: 'admissionSettings.districts' },
+    { key: 'cities', labelKey: 'admissionSettings.cities' },
+    { key: 'document-types', labelKey: 'admissionSettings.documentTypes' },
 ];
 
 const emptyForm = (): CatalogForm => ({
@@ -92,6 +93,7 @@ function displayParent(item: CatalogItem, catalog: CatalogKey) {
 }
 
 export default function AdmissionSettingsPage({ catalogs }: Props) {
+    const { t } = useI18n();
     const [active, setActive] = useState<CatalogKey>('departments');
     const [editing, setEditing] = useState<CatalogItem | null>(null);
     const [formOpen, setFormOpen] = useState(false);
@@ -146,7 +148,7 @@ export default function AdmissionSettingsPage({ catalogs }: Props) {
             preserveScroll: true,
             onSuccess: () => {
                 toast.success(
-                    editing ? 'Setting updated.' : 'Setting created.',
+                    editing ? t('admissionSettings.settingUpdated') : t('admissionSettings.settingCreated'),
                 );
                 setFormOpen(false);
             },
@@ -181,7 +183,7 @@ export default function AdmissionSettingsPage({ catalogs }: Props) {
     }
 
     function remove(item: CatalogItem) {
-        if (!window.confirm(`Delete “${item.name}”?`)) return;
+        if (!window.confirm(t('admissionSettings.deleteName', { name: item.name }))) return;
 
         router.delete(
             destroyAdmissionSetting.url({
@@ -190,10 +192,10 @@ export default function AdmissionSettingsPage({ catalogs }: Props) {
             }),
             {
                 preserveScroll: true,
-                onSuccess: () => toast.success('Setting deleted.'),
+                onSuccess: () => toast.success(t('admissionSettings.settingDeleted')),
                 onError: () =>
                     toast.error(
-                        'This setting is in use, or could not be deleted. Deactivate it instead.',
+                        t('admissionSettings.thisSettingIsInUse'),
                     ),
             },
         );
@@ -201,18 +203,17 @@ export default function AdmissionSettingsPage({ catalogs }: Props) {
 
     return (
         <>
-            <Head title="Admission settings" />
+            <Head title={t('academicTabs.admissionSettings')} />
             <main className="min-h-[calc(100svh-72px)] bg-page px-3 py-5 sm:px-5 lg:px-7">
                 <div className="mx-auto max-w-6xl space-y-5">
                     <AcademicTabs />
                     <header className="flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <h1 className="text-xl font-bold text-foreground sm:text-2xl">
-                                Admission settings
+                                {t('academicTabs.admissionSettings')}
                             </h1>
                             <p className="text-sm text-muted-foreground">
-                                Manage admissions departments, education
-                                options, locations, and required documents.
+                                {t('admissionSettings.manageAdmissionsDepartmentsEducationOptions')}
                             </p>
                         </div>
                         <Button
@@ -220,12 +221,12 @@ export default function AdmissionSettingsPage({ catalogs }: Props) {
                             className="bg-brand text-white hover:bg-brand-hover"
                         >
                             <Plus className="size-4" aria-hidden="true" />
-                            Add setting
+                            {t('admissionSettings.addSetting')}
                         </Button>
                     </header>
 
                     <nav
-                        aria-label="Admission setting categories"
+                        aria-label={t('admissionSettings.admissionSettingCategories')}
                         className="flex gap-1 overflow-x-auto rounded-xl border border-border bg-card p-1 shadow-xs"
                     >
                         {catalogTabs.map((tab) => (
@@ -246,7 +247,7 @@ export default function AdmissionSettingsPage({ catalogs }: Props) {
                                         : 'text-foreground-tertiary hover:bg-subtle hover:text-foreground'
                                 }`}
                             >
-                                {tab.label}
+                                {t(tab.labelKey)}
                             </button>
                         ))}
                     </nav>
@@ -258,18 +259,18 @@ export default function AdmissionSettingsPage({ catalogs }: Props) {
                         >
                             <div className="flex items-center justify-between sm:col-span-2">
                                 <h2 className="font-semibold text-foreground">
-                                    {editing ? 'Edit setting' : 'New setting'}
+                                    {editing ? t('admissionSettings.editSetting') : t('admissionSettings.newSetting')}
                                 </h2>
                                 <button
                                     type="button"
                                     onClick={() => setFormOpen(false)}
                                     className="text-sm text-muted-foreground hover:text-foreground"
                                 >
-                                    Cancel
+                                    {t('admission.form.copy.cancel')}
                                 </button>
                             </div>
                             <label className="grid gap-1 text-sm font-medium text-foreground-secondary">
-                                Name (English)
+                                {t('admissionSettings.nameEnglish')}
                                 <Input
                                     value={form.name}
                                     onChange={(event) =>
@@ -281,7 +282,7 @@ export default function AdmissionSettingsPage({ catalogs }: Props) {
                                 <InputError message={errors.name} />
                             </label>
                             <label className="grid gap-1 text-sm font-medium text-foreground-secondary">
-                                Name (Urdu)
+                                {t('admissionSettings.nameUrdu')}
                                 <Input
                                     value={form.name_ur}
                                     onChange={(event) =>
@@ -301,7 +302,7 @@ export default function AdmissionSettingsPage({ catalogs }: Props) {
                                 <InputError message={errors.name_ur} />
                             </label>
                             <label className="grid gap-1 text-sm font-medium text-foreground-secondary">
-                                Code
+                                {t('admissionSettings.code')}
                                 <Input
                                     value={form.code}
                                     onChange={(event) =>
@@ -313,7 +314,7 @@ export default function AdmissionSettingsPage({ catalogs }: Props) {
                                 <InputError message={errors.code} />
                             </label>
                             <label className="grid gap-1 text-sm font-medium text-foreground-secondary">
-                                Display order
+                                {t('admissionSettings.displayOrder')}
                                 <Input
                                     type="number"
                                     min="0"
@@ -331,7 +332,7 @@ export default function AdmissionSettingsPage({ catalogs }: Props) {
 
                             {active === 'departments' && (
                                 <label className="grid gap-1 text-sm font-medium text-foreground-secondary sm:col-span-2">
-                                    Description
+                                    {t('platform.plans.about')}
                                     <textarea
                                         value={form.description}
                                         onChange={(event) =>
@@ -352,8 +353,8 @@ export default function AdmissionSettingsPage({ catalogs }: Props) {
                                 active === 'cities') && (
                                 <label className="grid gap-1 text-sm font-medium text-foreground-secondary">
                                     {active === 'districts'
-                                        ? 'Province'
-                                        : 'District'}
+                                        ? t('studentProfile.province')
+                                        : t('admission.form.copy.district')}
                                     <select
                                         value={
                                             active === 'districts'
@@ -371,7 +372,7 @@ export default function AdmissionSettingsPage({ catalogs }: Props) {
                                         className={inputClass}
                                         required
                                     >
-                                        <option value="">Select</option>
+                                        <option value="">{t('admission.form.select')}</option>
                                         {parentOptions.map((option) => (
                                             <option
                                                 key={option.id}
@@ -396,7 +397,7 @@ export default function AdmissionSettingsPage({ catalogs }: Props) {
                             {active === 'document-types' && (
                                 <>
                                     <div className="grid gap-2 text-sm text-foreground-secondary">
-                                        Allowed file types
+                                        {t('admissionSettings.allowedFileTypes')}
                                         <div className="flex flex-wrap gap-3">
                                             {['jpg', 'jpeg', 'png', 'pdf'].map(
                                                 (mime) => (
@@ -438,7 +439,7 @@ export default function AdmissionSettingsPage({ catalogs }: Props) {
                                         />
                                     </div>
                                     <label className="grid gap-1 text-sm font-medium text-foreground-secondary">
-                                        Maximum size (KB)
+                                        {t('admissionSettings.maximumSizeKb')}
                                         <Input
                                             type="number"
                                             min="1"
@@ -467,7 +468,7 @@ export default function AdmissionSettingsPage({ catalogs }: Props) {
                                                 )
                                             }
                                         />
-                                        Required document
+                                        {t('admissionSettings.requiredDocument')}
                                     </label>
                                 </>
                             )}
@@ -483,7 +484,7 @@ export default function AdmissionSettingsPage({ catalogs }: Props) {
                                         )
                                     }
                                 />
-                                Active
+                                {t('mobile.active')}
                             </label>
                             <div className="flex justify-end gap-2 sm:col-span-2">
                                 <Button
@@ -491,14 +492,14 @@ export default function AdmissionSettingsPage({ catalogs }: Props) {
                                     variant="outline"
                                     onClick={() => setFormOpen(false)}
                                 >
-                                    Cancel
+                                    {t('admission.form.copy.cancel')}
                                 </Button>
                                 <Button
                                     type="submit"
                                     disabled={saving}
                                     className="bg-brand text-white hover:bg-brand-hover"
                                 >
-                                    {saving ? 'Saving…' : 'Save setting'}
+                                    {saving ? t('admission.form.saving') : t('admissionSettings.saveSetting')}
                                 </Button>
                             </div>
                         </form>
@@ -507,7 +508,7 @@ export default function AdmissionSettingsPage({ catalogs }: Props) {
                     <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
                         {items.length === 0 ? (
                             <p className="p-8 text-center text-sm text-muted-foreground">
-                                No settings in this category yet.
+                                {t('admissionSettings.noSettingsInThisCategory')}
                             </p>
                         ) : (
                             <ul className="divide-y divide-border">
@@ -548,13 +549,13 @@ export default function AdmissionSettingsPage({ catalogs }: Props) {
                                             }`}
                                         >
                                             {item.is_active
-                                                ? 'Active'
-                                                : 'Inactive'}
+                                                ? t('mobile.active')
+                                                : t('mobile.inactive')}
                                         </span>
                                         <button
                                             type="button"
                                             onClick={() => openForm(item)}
-                                            aria-label={`Edit ${item.name}`}
+                                            aria-label={t('common.editName', { name: item.name })}
                                             className="flex size-9 items-center justify-center rounded-lg text-foreground-tertiary hover:bg-subtle hover:text-foreground"
                                         >
                                             <Pencil
@@ -565,7 +566,7 @@ export default function AdmissionSettingsPage({ catalogs }: Props) {
                                         <button
                                             type="button"
                                             onClick={() => remove(item)}
-                                            aria-label={`Delete ${item.name}`}
+                                            aria-label={t('common.deleteName', { name: item.name })}
                                             className="flex size-9 items-center justify-center rounded-lg text-danger-ink hover:bg-danger-soft"
                                         >
                                             <Trash2

@@ -135,7 +135,7 @@ export default function Reports({
                     <StatTile
                         label={t('mobile.totalStudents')}
                         value={n(stats.totalStudents)}
-                        sub={`${n(stats.activeStudents)} active`}
+                        sub={t('reports.activeActiveStudents', { activeStudents: n(stats.activeStudents) })}
                         icon={Users}
                         href="/admin/students"
                         tone="info"
@@ -144,7 +144,7 @@ export default function Reports({
                         <StatTile
                             label={t('mobile.present')}
                             value={attendanceRate !== null ? `${attendanceRate}%` : '—'}
-                            sub={markedToday > 0 ? `${n(stats.presentToday)} / ${n(markedToday)} marked` : 'Not marked yet'}
+                            sub={markedToday > 0 ? t('reports.markedPresentTodayMarkedToday', { presentToday: n(stats.presentToday), markedToday: n(markedToday) }) : t('reports.notMarkedYet')}
                             icon={CalendarCheck}
                             href="/admin/attendance"
                             tone="success"
@@ -154,7 +154,7 @@ export default function Reports({
                         <StatTile
                             label={t('mobile.absent')}
                             value={n(stats.absentToday)}
-                            sub={stats.lateToday > 0 ? `${n(stats.lateToday)} late` : undefined}
+                            sub={stats.lateToday > 0 ? t('reports.lateLateToday', { lateToday: n(stats.lateToday) }) : undefined}
                             icon={CalendarX}
                             href="/admin/attendance"
                             tone="danger"
@@ -164,7 +164,7 @@ export default function Reports({
                         <StatTile
                             label={t('mobile.teachers')}
                             value={stats.staffTotal > 0 ? `${n(stats.staffPresent)}/${n(stats.staffTotal)}` : '—'}
-                            sub="Staff present today"
+                            sub={t('reports.staffPresentToday')}
                             icon={UserCheck}
                             href="/admin/attendance?view=staff"
                             tone="default"
@@ -174,7 +174,7 @@ export default function Reports({
                         <StatTile
                             label={t('mobile.feeReport')}
                             value={feeProgress !== null ? `${feeProgress}%` : '—'}
-                            sub={`Rs ${n(stats.feeCollected)} collected`}
+                            sub={t('reports.rsCollectedFeeCollected', { feeCollected: n(stats.feeCollected) })}
                             icon={Wallet}
                             href="/admin/fees"
                             tone="warning"
@@ -182,9 +182,9 @@ export default function Reports({
                     )}
                     {canViewFees && stats.overdueCount > 0 && (
                         <StatTile
-                            label="Overdue Fees"
+                            label={t('reports.overdueFees')}
                             value={n(stats.overdueCount)}
-                            sub="invoices overdue"
+                            sub={t('reports.invoicesOverdue')}
                             icon={AlertTriangle}
                             href="/admin/fees"
                             tone="danger"
@@ -194,7 +194,7 @@ export default function Reports({
                         <StatTile
                             label={t('mobile.examResults')}
                             value={n(upcomingExams.length)}
-                            sub="upcoming exams"
+                            sub={t('reports.upcomingExams')}
                             icon={Trophy}
                             href="/admin/students"
                             tone="info"
@@ -203,8 +203,8 @@ export default function Reports({
                     {can['admin.dashboard'] && (
                         <StatTile
                             label={t('mobile.hifzReport')}
-                            value="View"
-                            sub="Hifz progress"
+                            value={t('common.view')}
+                            sub={t('site.feature.hifz.title')}
                             icon={BookOpenCheck}
                             href="/admin/hifz"
                             tone="success"
@@ -220,10 +220,10 @@ export default function Reports({
                         <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
                             <div className="mb-3 flex items-center gap-2">
                                 <TrendingUp className="size-4 text-plum" />
-                                <h2 className="text-sm font-bold">Attendance Trend (7 days)</h2>
+                                <h2 className="text-sm font-bold">{t('reports.attendanceTrend7Days')}</h2>
                             </div>
                             {recorded.length === 0 ? (
-                                <p className="py-8 text-center text-xs text-muted-foreground">No attendance recorded this week.</p>
+                                <p className="py-8 text-center text-xs text-muted-foreground">{t('reports.noAttendanceRecordedThisWeek')}</p>
                             ) : (
                                 <>
                                     <div dir="ltr" className="relative h-24 w-full">
@@ -245,7 +245,7 @@ export default function Reports({
                                     </div>
                                     <div dir="ltr" className="mt-1 flex justify-between text-[10px] font-semibold text-muted-foreground">
                                         {attendanceTrend.map((pt) => (
-                                            <span key={pt.date} className={pt.total === 0 ? 'opacity-30' : ''} title={pt.total > 0 ? `${pt.rate}%` : 'No data'}>
+                                            <span key={pt.date} className={pt.total === 0 ? 'opacity-30' : ''} title={pt.total > 0 ? `${pt.rate}%` : t('attendance.page.noData')}>
                                                 {pt.day}
                                             </span>
                                         ))}
@@ -263,7 +263,7 @@ export default function Reports({
                                 <h2 className="text-sm font-bold">{t('mobile.examResults')}</h2>
                             </div>
                             {upcomingExams.length === 0 ? (
-                                <p className="py-8 text-center text-xs text-muted-foreground">No upcoming exams.</p>
+                                <p className="py-8 text-center text-xs text-muted-foreground">{t('reports.noUpcomingExams')}</p>
                             ) : (
                                 <div className="divide-y divide-border-subtle">
                                     {upcomingExams.map((exam) => (
@@ -284,12 +284,12 @@ export default function Reports({
                         <div className="mb-3 flex items-center justify-between">
                             <div className="flex items-center gap-2">
                                 <CreditCard className="size-4 text-plum" />
-                                <h2 className="text-sm font-bold">{t('mobile.feeReport')} — Recent Payments</h2>
+                                <h2 className="text-sm font-bold">{t('mobile.feeReport')} {' '}{t('reports.recentPayments')}</h2>
                             </div>
-                            <Link href="/admin/fees" className="text-xs font-semibold text-plum">View all</Link>
+                            <Link href="/admin/fees" className="text-xs font-semibold text-plum">{t('reports.viewAll')}</Link>
                         </div>
                         {recentPayments.length === 0 ? (
-                            <p className="py-6 text-center text-xs text-muted-foreground">No payments recorded yet.</p>
+                            <p className="py-6 text-center text-xs text-muted-foreground">{t('mobile.noPayments')}</p>
                         ) : (
                             <div className="divide-y divide-border-subtle">
                                 {recentPayments.map((p, i) => (
@@ -298,7 +298,7 @@ export default function Reports({
                                             <p className="font-semibold text-foreground">{p.student ?? '—'}</p>
                                             <p className="text-muted-foreground">{p.paid_at ?? '—'}</p>
                                         </div>
-                                        <span className="font-bold text-foreground">Rs {p.amount.toLocaleString()}</span>
+                                        <span className="font-bold text-foreground">{t('finance.rupees', { amount: p.amount.toLocaleString() })}</span>
                                     </div>
                                 ))}
                             </div>

@@ -67,7 +67,7 @@ class OfflineAccessController extends Controller
         } elseif ($role === Tenant::ROLE_PARENT) {
             $classIds = [];
         } elseif ($allowedClasses !== [] && $classIds === []) {
-            abort(422, 'Select at least one class to save its roster for offline use.');
+            abort(422, __('Select at least one class to save its roster for offline use.'));
         }
 
         $deviceToken = Str::random(64);
@@ -100,7 +100,7 @@ class OfflineAccessController extends Controller
         OfflineAccessDevice::query()->where('tenant_id', $tenant->id)->where('user_id', $request->user()->id)
             ->where('device_uuid', $deviceId)->whereNull('revoked_at')->update(['revoked_at' => now()]);
 
-        return back()->with('success', 'Offline access on this device has been revoked.');
+        return back()->with('success', __('Offline access on this device has been revoked.'));
     }
 
     /** @return \Illuminate\Support\Collection<int, \stdClass> */
@@ -174,7 +174,7 @@ class OfflineAccessController extends Controller
         $students = DB::table('students')->where('tenant_id', $tenant->id)->where('status', 'active')->whereNull('deleted_at')
             ->whereIn('class_id', $classIds)->orderBy('name')->limit(5000)
             ->get(['id', 'name', 'roll_number', 'admission_number', 'class_id', 'section_id']);
-        abort_if($students->count() >= 5000, 422, 'Choose fewer classes so the offline roster stays manageable.');
+        abort_if($students->count() >= 5000, 422, __('Choose fewer classes so the offline roster stays manageable.'));
         $snapshot['students'] = $students->map(fn ($row): array => [
             'id' => (int) $row->id, 'name' => $row->name, 'rollNumber' => $row->roll_number,
             'admissionNumber' => $row->admission_number, 'classId' => (int) $row->class_id,

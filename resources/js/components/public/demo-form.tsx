@@ -248,7 +248,7 @@ export function DemoForm({
 
             {/* Honeypot: hidden from people, filled in by simple bots. */}
             <div className="sr-only" aria-hidden="true">
-                <label htmlFor="demo-website">Website</label>
+                <label htmlFor="demo-website">{t('nav.homepage')}</label>
                 <input
                     id="demo-website"
                     tabIndex={-1}

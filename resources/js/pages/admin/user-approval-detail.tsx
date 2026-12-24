@@ -1,6 +1,8 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useI18n } from '@/lib/i18n';
+import { formatDate, formatDateTime } from '@/components/exams/shared';
+import { useStatusWords } from '@/lib/status-words';
 import { AdminPageContent } from '@/components/admin/admin-page-content';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
 
@@ -32,7 +34,8 @@ export default function UserApprovalDetail({
     history,
     canSuspend,
 }: Props) {
-    const { t } = useTranslation();
+    const { t, locale } = useI18n();
+    const word = useStatusWords();
     const [action, setAction] = useState(
         user.registration_status === 'approved'
             ? 'suspend'
@@ -46,28 +49,28 @@ export default function UserApprovalDetail({
         (canSuspend && user.registration_status !== 'rejected');
     return (
         <>
-            <Head title={`Registration: ${user.name}`} />
+            <Head title={t('userApprovalDetail.registration', { name: user.name })} />
             <AdminPageContent className="max-w-4xl">
                 <Link
                     href="/admin/user-approvals"
                     className="text-sm font-semibold text-emerald-800"
                 >
-                    ← All registrations
+                    {t('userApprovalDetail.allRegistrations')}
                 </Link>
                 <section className="rounded-xl border bg-card p-5 sm:p-7">
                     <AdminPageHeader
-                        eyebrow="Registration details"
+                        eyebrow={t('userApprovalDetail.registrationDetails')}
                         title={user.name}
                     />
                     <dl className="mt-6 grid gap-4 sm:grid-cols-2">
                         {[
-                            ['Email', user.email],
-                            ['Phone', user.phone || 'Not provided'],
-                            ['Account type', user.registration_role],
-                            ['Status', user.registration_status],
+                            [t('common.email'), user.email],
+                            [t('studentProfile.phone'), user.phone || t('userApprovalDetail.notProvided')],
+                            [t('userApprovals.accountType'), word(user.registration_role)],
+                            [t('dash.status'), word(user.registration_status)],
                             [
-                                'Registered',
-                                new Date(user.created_at).toLocaleString(),
+                                t('userApprovals.registered'),
+                                formatDate(user.created_at, locale),
                             ],
                         ].map(([k, v]) => (
                             <div key={k}>
@@ -75,7 +78,7 @@ export default function UserApprovalDetail({
                                     {k}
                                 </dt>
                                 <dd
-                                    className={`mt-1 font-medium ${k === 'Email' ? 'break-all' : 'capitalize'}`}
+                                    className={`mt-1 font-medium ${v === user.email ? 'break-all' : ''}`}
                                 >
                                     {v}
                                 </dd>
@@ -100,7 +103,7 @@ export default function UserApprovalDetail({
                                 className="block text-sm font-semibold"
                                 htmlFor="action"
                             >
-                                Review action
+                                {t('userApprovalDetail.reviewAction')}
                             </label>
                             <select
                                 id="action"
@@ -111,16 +114,16 @@ export default function UserApprovalDetail({
                             >
                                 {user.registration_status === 'pending' && (
                                     <>
-                                        <option value="approve">Approve</option>
-                                        <option value="reject">Reject</option>
+                                        <option value="approve">{t('leave.approve')}</option>
+                                        <option value="reject">{t('common.reject')}</option>
                                     </>
                                 )}
                                 {user.registration_status === 'approved' && (
-                                    <option value="suspend">Suspend</option>
+                                    <option value="suspend">{t('platform.action.suspend')}</option>
                                 )}
                                 {user.registration_status === 'suspended' && (
                                     <option value="reactivate">
-                                        Reactivate
+                                        {t('userApprovalDetail.reactivate')}
                                     </option>
                                 )}
                             </select>
@@ -130,7 +133,7 @@ export default function UserApprovalDetail({
                                         htmlFor="reason"
                                         className="block text-sm font-semibold"
                                     >
-                                        Reason (required)
+                                        {t('common.reasonRequired')}
                                     </label>
                                     <textarea
                                         id="reason"
@@ -143,13 +146,13 @@ export default function UserApprovalDetail({
                                 </div>
                             )}
                             <button className="min-h-11 rounded-lg bg-emerald-800 px-5 font-semibold text-white">
-                                Save decision
+                                {t('userApprovalDetail.saveDecision')}
                             </button>
                         </Form>
                     )}
                 </section>
                 <section className="rounded-xl border bg-card p-5">
-                    <h2 className="text-lg font-bold">Approval history</h2>
+                    <h2 className="text-lg font-bold">{t('userApprovalDetail.approvalHistory')}</h2>
                     {history.length ? (
                         <ol className="mt-4 space-y-4">
                             {history.map((item, i) => (
@@ -157,15 +160,13 @@ export default function UserApprovalDetail({
                                     key={i}
                                     className="border-l-2 border-emerald-600 pl-4"
                                 >
-                                    <p className="font-semibold capitalize">
-                                        {item.action}:{' '}
-                                        {item.previous_status ?? 'new'} →{' '}
-                                        {item.new_status}
+                                    <p className="font-semibold">
+                                        {word(item.action)}:{' '}
+                                        {word(item.previous_status ?? 'new')} →{' '}
+                                        {word(item.new_status)}
                                     </p>
                                     <p className="text-sm text-muted-foreground">
-                                        {new Date(
-                                            item.created_at,
-                                        ).toLocaleString()}
+                                        {formatDateTime(item.created_at, locale)}
                                         {item.reason ? ` · ${item.reason}` : ''}
                                     </p>
                                 </li>
@@ -173,7 +174,7 @@ export default function UserApprovalDetail({
                         </ol>
                     ) : (
                         <p className="mt-3 text-sm text-muted-foreground">
-                            No review actions recorded.
+                            {t('userApprovalDetail.noReviewActionsRecorded')}
                         </p>
                     )}
                 </section>

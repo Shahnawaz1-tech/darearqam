@@ -131,7 +131,7 @@ class HifzController extends Controller
             $teacherBranchId = app(BranchMembership::class)->of(User::query()->findOrFail((int) $validated['assigned_hifz_teacher_id']), (int) app(TenantContext::class)->current()?->getKey());
             if ($teacherBranchId !== null && (int) $teacherBranchId !== $branchId) {
                 throw ValidationException::withMessages([
-                    'assigned_hifz_teacher_id' => 'Select a Hifz teacher assigned to this branch.',
+                    'assigned_hifz_teacher_id' => __('Select a Hifz teacher assigned to this branch.'),
                 ]);
             }
         }

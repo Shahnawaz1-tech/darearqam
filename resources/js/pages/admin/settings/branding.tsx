@@ -26,6 +26,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { Tenancy } from '@/types';
+import { useI18n } from '@/lib/i18n';
 
 interface WorkspaceSettings {
     name: string;
@@ -45,19 +46,20 @@ interface PageProps extends Record<string, unknown> {
 }
 
 const timezoneOptions = [
-    { value: 'Asia/Karachi', label: 'Pakistan Standard Time (UTC+05:00)' },
-    { value: 'Asia/Dubai', label: 'Gulf Standard Time (UTC+04:00)' },
-    { value: 'Asia/Riyadh', label: 'Arabia Standard Time (UTC+03:00)' },
-    { value: 'Asia/Kolkata', label: 'India Standard Time (UTC+05:30)' },
-    { value: 'Asia/Dhaka', label: 'Bangladesh Standard Time (UTC+06:00)' },
-    { value: 'Europe/Istanbul', label: 'Turkey Time (UTC+03:00)' },
-    { value: 'Europe/London', label: 'United Kingdom time' },
-    { value: 'Africa/Cairo', label: 'Egypt time' },
-    { value: 'America/New_York', label: 'Eastern Time (North America)' },
-    { value: 'UTC', label: 'Coordinated Universal Time (UTC)' },
+    { value: 'Asia/Karachi', labelKey: 'branding.pakistanStandardTimeUtc05' as const },
+    { value: 'Asia/Dubai', labelKey: 'branding.gulfStandardTimeUtc04' as const },
+    { value: 'Asia/Riyadh', labelKey: 'branding.arabiaStandardTimeUtc03' as const },
+    { value: 'Asia/Kolkata', labelKey: 'branding.indiaStandardTimeUtc05' as const },
+    { value: 'Asia/Dhaka', labelKey: 'branding.bangladeshStandardTimeUtc06' as const },
+    { value: 'Europe/Istanbul', labelKey: 'branding.turkeyTimeUtc0300' as const },
+    { value: 'Europe/London', labelKey: 'branding.unitedKingdomTime' as const },
+    { value: 'Africa/Cairo', labelKey: 'branding.egyptTime' as const },
+    { value: 'America/New_York', labelKey: 'branding.easternTimeNorthAmerica' as const },
+    { value: 'UTC', labelKey: 'branding.coordinatedUniversalTimeUtc' as const },
 ];
 
 export default function BrandingSettings() {
+    const { t } = useI18n();
     const { tenancy, tenantName, hasCustomLogo, settings } =
         usePage<PageProps>().props;
     const logoUrl = tenancy.current?.logo_url ?? '/madrasa-logo.png';
@@ -127,8 +129,8 @@ export default function BrandingSettings() {
             <Head
                 title={
                     data.name
-                        ? `${data.name} · Workspace settings`
-                        : 'Workspace settings'
+                        ? t('branding.workspaceSettingsName', { name: data.name })
+                        : t('branding.workspaceSettings')
                 }
             />
             <main className="min-h-full bg-muted/30 px-4 py-7 sm:px-6 sm:py-9 lg:px-8">
@@ -140,15 +142,14 @@ export default function BrandingSettings() {
                                     className="size-3.5"
                                     aria-hidden="true"
                                 />
-                                WORKSPACE SETTINGS
+                                {t('branding.workspaceSettings2')}
                             </div>
                             <div className="space-y-1.5">
                                 <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-                                    Make it yours.
+                                    {t('branding.makeItYours')}
                                 </h1>
                                 <p className="max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
-                                    Manage the identity, contact details, and
-                                    regional settings for {tenantName}.
+                                    {t('branding.manageTheIdentityContactDetailsTenantName', { tenantName })}
                                 </p>
                             </div>
                         </div>
@@ -157,12 +158,12 @@ export default function BrandingSettings() {
                                 className="size-4 text-emerald-600"
                                 aria-hidden="true"
                             />
-                            Only workspace admins can make changes
+                            {t('branding.onlyWorkspaceAdminsCanMake')}
                         </div>
                     </header>
 
                     <section
-                        aria-label="Live workspace preview"
+                        aria-label={t('branding.liveWorkspacePreview')}
                         className="relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-[#171b4b] via-[#252b68] to-[#176b58] p-6 text-white shadow-lg shadow-slate-950/10 sm:p-8"
                     >
                         <div
@@ -178,7 +179,7 @@ export default function BrandingSettings() {
                                 <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/20 bg-white/10 p-2 shadow-inner sm:size-20">
                                     <img
                                         src={previewUrl}
-                                        alt={`${data.name || tenantName} logo preview`}
+                                        alt={t('branding.logoPreviewValue', { value: data.name || tenantName })}
                                         className="size-full object-contain"
                                     />
                                 </div>
@@ -188,20 +189,20 @@ export default function BrandingSettings() {
                                             className="size-3.5"
                                             aria-hidden="true"
                                         />
-                                        Live identity preview
+                                        {t('branding.liveIdentityPreview')}
                                     </p>
                                     <h2 className="truncate text-xl font-bold sm:text-2xl">
-                                        {data.name || 'Your institution name'}
+                                        {data.name || t('branding.yourInstitutionName')}
                                     </h2>
                                     <p className="max-w-xl text-sm text-white/75">
                                         {data.tagline ||
-                                            'Your motto or a short introduction will appear here.'}
+                                            t('branding.yourMottoOrAShort')}
                                     </p>
                                 </div>
                             </div>
                             <div className="flex items-center gap-2 self-start rounded-full border border-white/15 bg-white/10 px-3 py-2 text-xs font-medium text-white/85 sm:self-center">
                                 <span className="size-2 rounded-full bg-emerald-300" />
-                                Changes preview instantly
+                                {t('branding.changesPreviewInstantly')}
                             </div>
                         </div>
                     </section>
@@ -209,7 +210,7 @@ export default function BrandingSettings() {
                     <div className="grid gap-7 xl:grid-cols-[230px_minmax(0,1fr)]">
                         <aside className="space-y-5 xl:sticky xl:top-6 xl:self-start">
                             <nav
-                                aria-label="Workspace settings sections"
+                                aria-label={t('branding.workspaceSettingsSections')}
                                 className="grid grid-cols-2 gap-2 rounded-2xl border border-border bg-card p-2 shadow-sm sm:grid-cols-4 xl:flex xl:flex-col"
                             >
                                 <a
@@ -220,7 +221,7 @@ export default function BrandingSettings() {
                                         className="size-4 shrink-0"
                                         aria-hidden="true"
                                     />
-                                    Institution
+                                    {t('branding.institution')}
                                 </a>
                                 <a
                                     href="#branding"
@@ -230,7 +231,7 @@ export default function BrandingSettings() {
                                         className="size-4 shrink-0"
                                         aria-hidden="true"
                                     />
-                                    Logo & brand
+                                    {t('branding.logoBrand')}
                                 </a>
                                 <a
                                     href="#contact"
@@ -240,7 +241,7 @@ export default function BrandingSettings() {
                                         className="size-4 shrink-0"
                                         aria-hidden="true"
                                     />
-                                    Contact
+                                    {t('site.nav.contact')}
                                 </a>
                                 <a
                                     href="#regional"
@@ -250,7 +251,7 @@ export default function BrandingSettings() {
                                         className="size-4 shrink-0"
                                         aria-hidden="true"
                                     />
-                                    Regional
+                                    {t('branding.regional')}
                                 </a>
                             </nav>
 
@@ -258,10 +259,10 @@ export default function BrandingSettings() {
                                 <div className="flex items-center justify-between gap-3">
                                     <div>
                                         <p className="text-sm font-semibold text-foreground">
-                                            Profile completeness
+                                            {t('branding.profileCompleteness')}
                                         </p>
                                         <p className="mt-1 text-xs text-muted-foreground">
-                                            {completedFields} of 5 details added
+                                            {t('branding.of5DetailsAddedCompletedFields', { completedFields })}
                                         </p>
                                     </div>
                                     <span className="text-lg font-bold text-primary">
@@ -271,7 +272,7 @@ export default function BrandingSettings() {
                                 <div
                                     className="mt-4 h-2 overflow-hidden rounded-full bg-muted"
                                     role="progressbar"
-                                    aria-label="Workspace profile completeness"
+                                    aria-label={t('branding.workspaceProfileCompleteness')}
                                     aria-valuenow={completion}
                                     aria-valuemin={0}
                                     aria-valuemax={100}
@@ -283,8 +284,8 @@ export default function BrandingSettings() {
                                 </div>
                                 <p className="mt-3 text-xs leading-5 text-muted-foreground">
                                     {completion === 100
-                                        ? 'Your workspace profile is ready to go.'
-                                        : 'Add your contact details to complete your workspace profile.'}
+                                        ? t('branding.yourWorkspaceProfileIsReady')
+                                        : t('branding.addYourContactDetailsTo')}
                                 </p>
                             </section>
                         </aside>
@@ -307,11 +308,10 @@ export default function BrandingSettings() {
                                         </div>
                                         <div>
                                             <h2 className="font-semibold text-foreground">
-                                                Institution details
+                                                {t('branding.institutionDetails')}
                                             </h2>
                                             <p className="mt-1 text-sm leading-5 text-muted-foreground">
-                                                These details personalize your
-                                                workspace across the app.
+                                                {t('branding.theseDetailsPersonalizeYourWorkspace')}
                                             </p>
                                         </div>
                                     </div>
@@ -319,7 +319,7 @@ export default function BrandingSettings() {
                                     <div className="grid gap-5 sm:grid-cols-2">
                                         <div className="space-y-2 sm:col-span-2">
                                             <Label htmlFor="name">
-                                                Institution name
+                                                {t('branding.institutionName')}
                                             </Label>
                                             <Input
                                                 id="name"
@@ -334,15 +334,15 @@ export default function BrandingSettings() {
                                                         event.target.value,
                                                     )
                                                 }
-                                                placeholder="e.g. Dar-e-Arqam Academy"
+                                                placeholder={t('branding.eGDarEArqam')}
                                             />
                                             <InputError message={errors.name} />
                                         </div>
                                         <div className="space-y-2 sm:col-span-2">
                                             <Label htmlFor="tagline">
-                                                Motto or short description
+                                                {t('branding.mottoOrShortDescription')}
                                                 <span className="ml-1 font-normal text-muted-foreground">
-                                                    (optional)
+                                                    {t('subjects.optional2')}
                                                 </span>
                                             </Label>
                                             <Input
@@ -358,7 +358,7 @@ export default function BrandingSettings() {
                                                         event.target.value,
                                                     )
                                                 }
-                                                placeholder="A short line that reflects your institution"
+                                                placeholder={t('branding.aShortLineThatReflects')}
                                             />
                                             <InputError
                                                 message={errors.tagline}
@@ -380,11 +380,10 @@ export default function BrandingSettings() {
                                         </div>
                                         <div>
                                             <h2 className="font-semibold text-foreground">
-                                                Contact information
+                                                {t('branding.contactInformation')}
                                             </h2>
                                             <p className="mt-1 text-sm leading-5 text-muted-foreground">
-                                                Keep your administration contact
-                                                details in one place.
+                                                {t('branding.keepYourAdministrationContactDetails')}
                                             </p>
                                         </div>
                                     </div>
@@ -392,7 +391,7 @@ export default function BrandingSettings() {
                                     <div className="grid gap-5 sm:grid-cols-2">
                                         <div className="space-y-2">
                                             <Label htmlFor="contact_email">
-                                                Email address
+                                                {t('site.form.email')}
                                             </Label>
                                             <div className="relative">
                                                 <Mail
@@ -422,7 +421,7 @@ export default function BrandingSettings() {
                                         </div>
                                         <div className="space-y-2">
                                             <Label htmlFor="contact_phone">
-                                                Phone number
+                                                {t('site.form.phone')}
                                             </Label>
                                             <div className="relative">
                                                 <Phone
@@ -452,7 +451,7 @@ export default function BrandingSettings() {
                                         </div>
                                         <div className="space-y-2 sm:col-span-2">
                                             <Label htmlFor="address">
-                                                Campus address
+                                                {t('branding.campusAddress')}
                                             </Label>
                                             <textarea
                                                 id="address"
@@ -468,7 +467,7 @@ export default function BrandingSettings() {
                                                         event.target.value,
                                                     )
                                                 }
-                                                placeholder="Street, area, city, and country"
+                                                placeholder={t('branding.streetAreaCityAndCountry')}
                                                 className="flex w-full min-w-0 resize-y rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30"
                                             />
                                             <InputError
@@ -491,19 +490,17 @@ export default function BrandingSettings() {
                                         </div>
                                         <div>
                                             <h2 className="font-semibold text-foreground">
-                                                Regional settings
+                                                {t('branding.regionalSettings')}
                                             </h2>
                                             <p className="mt-1 text-sm leading-5 text-muted-foreground">
-                                                Used for local dates, schedules,
-                                                and time-sensitive dashboard
-                                                information.
+                                                {t('branding.usedForLocalDatesSchedules')}
                                             </p>
                                         </div>
                                     </div>
 
                                     <div className="max-w-xl space-y-2">
                                         <Label htmlFor="default_locale">
-                                            Madrasa default language
+                                            {t('branding.madrasaDefaultLanguage')}
                                         </Label>
                                         <select
                                             id="default_locale"
@@ -527,7 +524,7 @@ export default function BrandingSettings() {
                                             }}
                                             className="flex h-10 w-full appearance-none rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20"
                                         >
-                                            <option value="en">English</option>
+                                            <option value="en">{t('rules.language.en')}</option>
                                             <option value="ur">اردو</option>
                                             <option value="ar">العربية</option>
                                         </select>
@@ -535,7 +532,7 @@ export default function BrandingSettings() {
                                     </div>
                                     <div className="max-w-xl space-y-2">
                                         <Label htmlFor="timezone">
-                                            Workspace time zone
+                                            {t('branding.workspaceTimeZone')}
                                         </Label>
                                         <select
                                             id="timezone"
@@ -556,7 +553,7 @@ export default function BrandingSettings() {
                                                     key={option.value}
                                                     value={option.value}
                                                 >
-                                                    {option.label}
+                                                    {t(option.labelKey)}
                                                 </option>
                                             ))}
                                             {!timezoneOptions.some(
@@ -570,9 +567,7 @@ export default function BrandingSettings() {
                                             )}
                                         </select>
                                         <p className="text-xs leading-5 text-muted-foreground">
-                                            Choose the time zone used by your
-                                            school. Your dashboards use this to
-                                            determine local dates and schedules.
+                                            {t('branding.chooseTheTimeZoneUsed')}
                                         </p>
                                         <InputError message={errors.timezone} />
                                     </div>
@@ -589,15 +584,15 @@ export default function BrandingSettings() {
                                                     className="size-4"
                                                     aria-hidden="true"
                                                 />
-                                                Workspace settings saved
+                                                {t('branding.workspaceSettingsSaved')}
                                             </p>
                                         ) : isDirty ? (
                                             <p className="text-amber-700 dark:text-amber-300">
-                                                You have unsaved changes
+                                                {t('branding.youHaveUnsavedChanges')}
                                             </p>
                                         ) : (
                                             <p className="text-muted-foreground">
-                                                Your workspace is up to date
+                                                {t('branding.yourWorkspaceIsUpTo')}
                                             </p>
                                         )}
                                     </div>
@@ -607,11 +602,11 @@ export default function BrandingSettings() {
                                         className="w-full sm:w-auto"
                                     >
                                         {processing ? (
-                                            'Saving changes...'
+                                            t('branding.savingChanges')
                                         ) : (
                                             <>
                                                 <Save aria-hidden="true" />
-                                                Save changes
+                                                {t('platform.site.save')}
                                             </>
                                         )}
                                     </Button>
@@ -631,11 +626,10 @@ export default function BrandingSettings() {
                                     </div>
                                     <div>
                                         <h2 className="font-semibold text-foreground">
-                                            Logo & brand
+                                            {t('branding.logoBrand')}
                                         </h2>
                                         <p className="mt-1 text-sm leading-5 text-muted-foreground">
-                                            Your logo appears in the admin
-                                            workspace navigation.
+                                            {t('branding.yourLogoAppearsInThe')}
                                         </p>
                                     </div>
                                 </div>
@@ -647,18 +641,17 @@ export default function BrandingSettings() {
                                     <div className="flex size-28 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-border bg-muted/50 p-3 sm:size-32">
                                         <img
                                             src={previewUrl}
-                                            alt={`${data.name || tenantName} logo`}
+                                            alt={t('branding.logoValue', { value: data.name || tenantName })}
                                             className="size-full object-contain"
                                         />
                                     </div>
                                     <div className="min-w-0 flex-1 space-y-4">
                                         <div className="space-y-1">
                                             <p className="text-sm font-semibold text-foreground">
-                                                Upload a new logo
+                                                {t('branding.uploadANewLogo')}
                                             </p>
                                             <p className="text-sm text-muted-foreground">
-                                                PNG, JPG, or WebP. Maximum file
-                                                size: 2 MB.
+                                                {t('branding.pngJpgOrWebpMaximum')}
                                             </p>
                                         </div>
                                         <input
@@ -685,11 +678,11 @@ export default function BrandingSettings() {
                                                 }
                                             >
                                                 <ImagePlus aria-hidden="true" />
-                                                Choose image
+                                                {t('branding.chooseImage')}
                                             </Button>
                                             <span className="max-w-full truncate text-xs text-muted-foreground">
                                                 {logoForm.data.logo?.name ??
-                                                    'No new image selected'}
+                                                    t('branding.noNewImageSelected')}
                                             </span>
                                         </div>
                                         <InputError
@@ -706,8 +699,8 @@ export default function BrandingSettings() {
                                                 >
                                                     <Trash2 aria-hidden="true" />
                                                     {removing
-                                                        ? 'Removing...'
-                                                        : 'Use default logo'}
+                                                        ? t('branding.removing')
+                                                        : t('branding.useDefaultLogo')}
                                                 </Button>
                                             )}
                                             <Button
@@ -718,11 +711,11 @@ export default function BrandingSettings() {
                                                 }
                                             >
                                                 {logoForm.processing ? (
-                                                    'Uploading...'
+                                                    t('branding.uploading')
                                                 ) : (
                                                     <>
                                                         <Check aria-hidden="true" />
-                                                        Save logo
+                                                        {t('branding.saveLogo')}
                                                     </>
                                                 )}
                                             </Button>
@@ -737,10 +730,7 @@ export default function BrandingSettings() {
                                     aria-hidden="true"
                                 />
                                 <p className="leading-6">
-                                    Workspace name and logo update throughout
-                                    the admin navigation as soon as they are
-                                    saved. Regional settings also affect
-                                    time-aware student and teacher dashboards.
+                                    {t('branding.workspaceNameAndLogoUpdate')}
                                 </p>
                             </div>
                         </div>

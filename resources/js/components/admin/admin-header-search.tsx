@@ -50,13 +50,13 @@ interface SearchResponse {
 }
 
 const CATEGORY_TABS = [
-    { key: 'all', label: 'All' },
-    { key: 'students', label: 'Students' },
-    { key: 'staff', label: 'Teachers' },
-    { key: 'classes', label: 'Classes' },
-    { key: 'fees', label: 'Fees' },
-    { key: 'notices', label: 'Notices' },
-    { key: 'actions', label: 'Actions' },
+    { key: 'all', labelKey: 'mobile.all' },
+    { key: 'students', labelKey: 'offline.students' },
+    { key: 'staff', labelKey: 'mobile.teachers' },
+    { key: 'classes', labelKey: 'offline.classes' },
+    { key: 'fees', labelKey: 'nav.fees' },
+    { key: 'notices', labelKey: 'nav.notices' },
+    { key: 'actions', labelKey: 'dash.actions' },
 ] as const;
 
 export function AdminHeaderSearch() {
@@ -231,7 +231,7 @@ export function AdminHeaderSearch() {
             {/* Global Search Dialog Modal */}
             <Dialog open={isOpen} onOpenChange={setIsOpen}>
                 <DialogContent className="max-w-2xl gap-0 overflow-hidden rounded-2xl border border-border bg-card/95 p-0 shadow-2xl backdrop-blur-xl sm:max-w-2xl">
-                    <DialogTitle className="sr-only">Global Search</DialogTitle>
+                    <DialogTitle className="sr-only">{t('adminHeaderSearch.globalSearch')}</DialogTitle>
 
                     {/* Search Input Bar */}
                     <div className="relative flex items-center border-b border-border/80 px-4 py-3">
@@ -241,7 +241,7 @@ export function AdminHeaderSearch() {
                             value={query}
                             onChange={(e) => setQuery(e.target.value)}
                             onKeyDown={handleInputKeyDown}
-                            placeholder="Type to search students, staff, classes, fees, notices..."
+                            placeholder={t('adminHeaderSearch.typeToSearchStudentsStaff')}
                             className="h-10 w-full bg-transparent text-sm text-foreground placeholder-foreground-faint focus:outline-none"
                         />
                         {query && (
@@ -271,7 +271,7 @@ export function AdminHeaderSearch() {
                                         : 'text-foreground-tertiary hover:bg-subtle-strong/70 hover:text-foreground'
                                 }`}
                             >
-                                {tab.label}
+                                {t(tab.labelKey)}
                             </button>
                         ))}
                     </div>
@@ -284,12 +284,12 @@ export function AdminHeaderSearch() {
                                     <Search className="size-6" />
                                 </div>
                                 <h3 className="mt-3 text-sm font-semibold text-foreground">
-                                    {query ? `No results found for "${query}"` : 'Quick Navigation'}
+                                    {query ? t('adminHeaderSearch.noResultsFoundForQuery', { query }) : t('adminHeaderSearch.quickNavigation')}
                                 </h3>
                                 <p className="mt-1 text-xs text-muted-foreground">
                                     {query
-                                        ? 'Try searching with a student name, roll number, or notice title.'
-                                        : 'Start typing or select a quick action below.'}
+                                        ? t('adminHeaderSearch.trySearchingWithAStudent')
+                                        : t('adminHeaderSearch.startTypingOrSelectA')}
                                 </p>
                             </div>
                         ) : (
@@ -341,7 +341,7 @@ export function AdminHeaderSearch() {
                                                         isSelected ? 'opacity-100' : 'opacity-0'
                                                     }`}
                                                 >
-                                                    Jump to
+                                                    {t('adminHeaderSearch.jumpTo')}
                                                 </span>
                                                 <ArrowRight
                                                     className={`size-4 text-foreground-faint transition-transform ${
@@ -368,21 +368,21 @@ export function AdminHeaderSearch() {
                                 <kbd className="rounded border border-border bg-card px-1 py-0.5 font-mono text-[10px] shadow-xs">
                                     ↓
                                 </kbd>
-                                Navigate
+                                {t('adminHeaderSearch.navigate')}
                             </span>
                             <span className="flex items-center gap-1">
                                 <kbd className="flex items-center gap-0.5 rounded border border-border bg-card px-1 py-0.5 font-mono text-[10px] shadow-xs">
                                     <CornerDownLeft className="size-2.5" />
                                     Enter
                                 </kbd>
-                                Select
+                                {t('admission.form.select')}
                             </span>
                         </div>
                         <span className="flex items-center gap-1">
                             <kbd className="rounded border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] shadow-xs">
                                 ESC
                             </kbd>
-                            Close
+                            {t('mobile.close')}
                         </span>
                     </div>
                 </DialogContent>

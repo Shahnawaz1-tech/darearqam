@@ -70,6 +70,12 @@ return [
     'url' => ':attribute درست URL ہونا چاہیے۔',
 
     'attributes' => [
+        'bank_name' => 'بینک کا نام',
+        'account_title' => 'اکاؤنٹ کا نام',
+        'account_number' => 'اکاؤنٹ نمبر',
+        'iban' => 'IBAN',
+        'raast_id' => 'راست آئی ڈی',
+        'qr' => 'کیو آر تصویر',
         'name' => 'نام',
         'email' => 'ای میل',
         'password' => 'پاس ورڈ',

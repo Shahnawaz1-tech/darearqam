@@ -14,6 +14,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { destroy, store, update } from '@/routes/admin/academic-sessions';
+import { useI18n } from '@/lib/i18n';
 
 type AcademicSession = {
     id: number;
@@ -62,6 +63,7 @@ const emptyForm = (): FormData => ({
 const dateValue = (value: string | null) => value?.slice(0, 10) ?? '';
 
 export default function AcademicSessionsPage({ sessions, overview }: Props) {
+    const { t } = useI18n();
     const [editing, setEditing] = useState<AcademicSession | null>(null);
     const [viewing, setViewing] = useState<AcademicSession | null>(null);
     const [open, setOpen] = useState(false);
@@ -96,14 +98,14 @@ export default function AcademicSessionsPage({ sessions, overview }: Props) {
             onSuccess: () => {
                 toast.success(
                     editing
-                        ? 'Academic session updated.'
-                        : 'Academic session created.',
+                        ? t('academicSessions.academicSessionUpdated')
+                        : t('academicSessions.academicSessionCreated'),
                 );
                 setOpen(false);
             },
             onError: (validation: Record<string, string>) => {
                 setErrors(validation);
-                toast.error('Could not save the academic session.');
+                toast.error(t('academicSessions.couldNotSaveTheAcademic'));
             },
             onFinish: () => setProcessing(false),
         };
@@ -128,63 +130,62 @@ export default function AcademicSessionsPage({ sessions, overview }: Props) {
                 onSuccess: () =>
                     toast.success(
                         session.is_active
-                            ? 'Academic session deactivated.'
-                            : 'Academic session activated.',
+                            ? t('academicSessions.academicSessionDeactivated')
+                            : t('academicSessions.academicSessionActivated'),
                     ),
                 onError: () =>
-                    toast.error('The academic session could not be updated.'),
+                    toast.error(t('academicSessions.theAcademicSessionCouldNot')),
             },
         );
     };
 
     const remove = (session: AcademicSession) => {
-        if (!window.confirm(`Delete "${session.name}"?`)) return;
+        if (!window.confirm(t('academicSessions.delete', { name: session.name }))) return;
         router.delete(destroy.url({ session: session.id }), {
             preserveScroll: true,
-            onSuccess: () => toast.success('Academic session deleted.'),
+            onSuccess: () => toast.success(t('academicSessions.academicSessionDeleted')),
             onError: () =>
-                toast.error('Session is in use or could not be deleted.'),
+                toast.error(t('academicSessions.sessionIsInUseOr')),
         });
     };
 
     return (
         <>
-            <Head title="Academic Sessions" />
+            <Head title={t('academicSessions.academicSessions')} />
             <main className="min-w-0 p-4 sm:p-6">
                 <div className="mx-auto max-w-7xl">
                     <AcademicTabs />
                     <header className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-5">
                         <div>
                             <p className="text-sm text-muted-foreground">
-                                Academic management
+                                {t('common.academicManagement')}
                             </p>
                             <h1 className="text-2xl font-bold">
-                                Academic Sessions
+                                {t('academicSessions.academicSessions')}
                             </h1>
                             <p className="mt-1 text-sm text-muted-foreground">
-                                Create an Islamic Hijri session and set its
-                                admission window.
+                                {t('academicSessions.createAnIslamicHijriSession')}
                             </p>
                         </div>
                         <Button type="button" onClick={create}>
                             <Plus className="size-4" />
-                            Add session
+                            {t('academicSessions.addSession')}
                         </Button>
                     </header>
 
                     <section className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                         {[
                             [
-                                'Current session',
-                                overview.current_session ?? 'Not set',
+                                t('dash.currentSession'),
+                                overview.current_session ?? t('academicSessions.notSet'),
                             ],
-                            ['Active sessions', overview.active_sessions],
+                            [t('academicSessions.activeSessions'), overview.active_sessions],
                             [
-                                'Classes / sections',
+                                t('academicSessions.classesSections'),
                                 `${overview.classes} / ${overview.sections}`,
                             ],
                             [
-                                'Subjects / active students',
+                                t('academicSessions.subjectsStudents'),
                                 `${overview.subjects} / ${overview.active_students}`,
                             ],
                         ].map(([label, value]) => (
@@ -204,12 +205,10 @@ export default function AcademicSessionsPage({ sessions, overview }: Props) {
 
                     <div className="mb-5 flex flex-wrap gap-3 text-xs text-muted-foreground">
                         <span>
-                            {overview.classes_without_sections} active classes
-                            need sections
+                            {t('academicSessions.activeClassesNeedSections', { classes_without_sections: overview.classes_without_sections })}
                         </span>
                         <span>
-                            {overview.classes_without_subjects} active classes
-                            need subjects
+                            {t('academicSessions.activeClassesNeedSubjects', { classes_without_subjects: overview.classes_without_subjects })}
                         </span>
                     </div>
 
@@ -217,11 +216,10 @@ export default function AcademicSessionsPage({ sessions, overview }: Props) {
                         <DialogContent className="rounded-2xl border-border bg-card sm:max-w-xl">
                             <DialogHeader>
                                 <DialogTitle>
-                                    {editing ? 'Edit session' : 'Add session'}
+                                    {editing ? t('academicSessions.editSession') : t('academicSessions.addSession')}
                                 </DialogTitle>
                                 <DialogDescription>
-                                    The session code and Hijri label are
-                                    generated from the session name.
+                                    {t('academicSessions.theSessionCodeAndHijri')}
                                 </DialogDescription>
                             </DialogHeader>
                             <form
@@ -229,7 +227,7 @@ export default function AcademicSessionsPage({ sessions, overview }: Props) {
                                 className="grid gap-4 sm:grid-cols-2"
                             >
                                 <label className="text-sm font-medium sm:col-span-2">
-                                    Session name
+                                    {t('academicSessions.sessionName')}
                                     <input
                                         required
                                         maxLength={30}
@@ -241,12 +239,12 @@ export default function AcademicSessionsPage({ sessions, overview }: Props) {
                                             })
                                         }
                                         className="mt-1 h-11 w-full rounded-md border bg-background px-3 text-sm"
-                                        placeholder="Session 1448–1449 AH"
+                                        placeholder={t('academicSessions.session14481449Ah')}
                                     />
                                     <InputError message={errors.name} />
                                 </label>
                                 <label className="text-sm font-medium">
-                                    Admission start date
+                                    {t('academicSessions.admissionStartDate')}
                                     <input
                                         type="date"
                                         value={form.admissions_open_at}
@@ -264,7 +262,7 @@ export default function AcademicSessionsPage({ sessions, overview }: Props) {
                                     />
                                 </label>
                                 <label className="text-sm font-medium">
-                                    Admission end date
+                                    {t('academicSessions.admissionEndDate')}
                                     <input
                                         type="date"
                                         min={
@@ -296,7 +294,7 @@ export default function AcademicSessionsPage({ sessions, overview }: Props) {
                                         }
                                         className="size-4 accent-brand"
                                     />
-                                    Active session
+                                    {t('academicSessions.activeSession')}
                                 </label>
                                 <DialogFooter className="gap-2 sm:col-span-2">
                                     <Button
@@ -304,14 +302,14 @@ export default function AcademicSessionsPage({ sessions, overview }: Props) {
                                         variant="outline"
                                         onClick={() => setOpen(false)}
                                     >
-                                        Cancel
+                                        {t('admission.form.copy.cancel')}
                                     </Button>
                                     <Button disabled={processing} type="submit">
                                         {processing
-                                            ? 'Saving…'
+                                            ? t('admission.form.saving')
                                             : editing
-                                              ? 'Save session'
-                                              : 'Create session'}
+                                              ? t('academicSessions.saveSession')
+                                              : t('academicSessions.createSession')}
                                     </Button>
                                 </DialogFooter>
                             </form>
@@ -327,17 +325,17 @@ export default function AcademicSessionsPage({ sessions, overview }: Props) {
                         <DialogContent className="rounded-2xl border-border bg-card sm:max-w-lg">
                             <DialogHeader>
                                 <DialogTitle>
-                                    {viewing?.name ?? 'Session details'}
+                                    {viewing?.name ?? t('academicSessions.sessionDetails')}
                                 </DialogTitle>
                                 <DialogDescription>
-                                    Academic and admission configuration.
+                                    {t('academicSessions.academicAndAdmissionConfiguration')}
                                 </DialogDescription>
                             </DialogHeader>
                             {viewing && (
                                 <dl className="grid gap-3 text-sm sm:grid-cols-2">
                                     <div>
                                         <dt className="text-muted-foreground">
-                                            Admission start
+                                            {t('academicSessions.admissionStart')}
                                         </dt>
                                         <dd className="font-medium">
                                             {dateValue(
@@ -347,7 +345,7 @@ export default function AcademicSessionsPage({ sessions, overview }: Props) {
                                     </div>
                                     <div>
                                         <dt className="text-muted-foreground">
-                                            Admission end
+                                            {t('academicSessions.admissionEnd')}
                                         </dt>
                                         <dd className="font-medium">
                                             {dateValue(
@@ -357,17 +355,17 @@ export default function AcademicSessionsPage({ sessions, overview }: Props) {
                                     </div>
                                     <div>
                                         <dt className="text-muted-foreground">
-                                            Status
+                                            {t('dash.status')}
                                         </dt>
                                         <dd className="font-medium">
                                             {viewing.is_active
-                                                ? 'Active'
-                                                : 'Inactive'}
+                                                ? t('mobile.active')
+                                                : t('mobile.inactive')}
                                         </dd>
                                     </div>
                                     <div>
                                         <dt className="text-muted-foreground">
-                                            Classes / enrollments
+                                            {t('academicSessions.classesEnrollments')}
                                         </dt>
                                         <dd className="font-medium">
                                             {viewing.classes_count} /{' '}
@@ -382,7 +380,7 @@ export default function AcademicSessionsPage({ sessions, overview }: Props) {
                                     variant="outline"
                                     onClick={() => setViewing(null)}
                                 >
-                                    Close
+                                    {t('mobile.close')}
                                 </Button>
                             </DialogFooter>
                         </DialogContent>
@@ -392,13 +390,13 @@ export default function AcademicSessionsPage({ sessions, overview }: Props) {
                         <table className="table-stack w-full min-w-[720px] text-left text-sm">
                             <thead className="bg-muted text-xs text-muted-foreground uppercase">
                                 <tr>
-                                    <th className="px-4 py-3">Session name</th>
+                                    <th className="px-4 py-3">{t('academicSessions.sessionName')}</th>
                                     <th className="px-4 py-3">
-                                        Admission dates
+                                        {t('academicSessions.admissionDates')}
                                     </th>
-                                    <th className="px-4 py-3">Status</th>
+                                    <th className="px-4 py-3">{t('dash.status')}</th>
                                     <th className="px-4 py-3 text-right">
-                                        Actions
+                                        {t('dash.actions')}
                                     </th>
                                 </tr>
                             </thead>
@@ -406,7 +404,7 @@ export default function AcademicSessionsPage({ sessions, overview }: Props) {
                                 {sessions.map((session) => (
                                     <tr key={session.id} className="border-t">
                                         <td
-                                            data-label="Session name"
+                                            data-label={t('academicSessions.sessionName')}
                                             className="px-4 py-3"
                                         >
                                             <div className="flex items-center gap-3">
@@ -419,14 +417,14 @@ export default function AcademicSessionsPage({ sessions, overview }: Props) {
                                                     </p>
                                                     {session.is_current && (
                                                         <p className="text-xs text-success-ink">
-                                                            Current session
+                                                            {t('dash.currentSession')}
                                                         </p>
                                                     )}
                                                 </div>
                                             </div>
                                         </td>
                                         <td
-                                            data-label="Admission dates"
+                                            data-label={t('academicSessions.admissionDates')}
                                             className="px-4 py-3"
                                         >
                                             {dateValue(
@@ -438,19 +436,19 @@ export default function AcademicSessionsPage({ sessions, overview }: Props) {
                                             ) || '—'}
                                         </td>
                                         <td
-                                            data-label="Status"
+                                            data-label={t('dash.status')}
                                             className="px-4 py-3"
                                         >
                                             <span
                                                 className={`rounded-full px-2 py-1 text-xs ${session.is_active ? 'bg-success-soft text-success-ink' : 'bg-subtle text-foreground-tertiary'}`}
                                             >
                                                 {session.is_active
-                                                    ? 'Active'
-                                                    : 'Inactive'}
+                                                    ? t('mobile.active')
+                                                    : t('mobile.inactive')}
                                             </span>
                                         </td>
                                         <td
-                                            data-label="Actions"
+                                            data-label={t('dash.actions')}
                                             className="px-4 py-3"
                                         >
                                             <div className="flex justify-end gap-2">
@@ -458,7 +456,7 @@ export default function AcademicSessionsPage({ sessions, overview }: Props) {
                                                     type="button"
                                                     size="icon"
                                                     variant="outline"
-                                                    title="View details"
+                                                    title={t('applications.view')}
                                                     onClick={() =>
                                                         setViewing(session)
                                                     }
@@ -469,7 +467,7 @@ export default function AcademicSessionsPage({ sessions, overview }: Props) {
                                                     type="button"
                                                     size="icon"
                                                     variant="outline"
-                                                    title="Edit"
+                                                    title={t('admission.form.edit')}
                                                     onClick={() =>
                                                         edit(session)
                                                     }
@@ -482,8 +480,8 @@ export default function AcademicSessionsPage({ sessions, overview }: Props) {
                                                     variant="outline"
                                                     title={
                                                         session.is_active
-                                                            ? 'Deactivate'
-                                                            : 'Activate'
+                                                            ? t('academicSessions.deactivate')
+                                                            : t('academicSessions.activate')
                                                     }
                                                     onClick={() =>
                                                         toggle(session)
@@ -495,7 +493,7 @@ export default function AcademicSessionsPage({ sessions, overview }: Props) {
                                                     type="button"
                                                     size="icon"
                                                     variant="outline"
-                                                    title="Delete"
+                                                    title={t('branches.delete')}
                                                     onClick={() =>
                                                         remove(session)
                                                     }

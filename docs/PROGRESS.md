@@ -1,8 +1,8 @@
 # Progress: madrasa SaaS plan
 
-Start here in a new session. Last updated: 24 December 2026, branch `shan_darearqam`, after step 6a, Wifaq (committed; check `git status` for what is pushed).
+Start here in a new session. Last updated: 24 December 2026, branch `shan_darearqam`, after step 6c, bank details on challans (check `git status` for what is committed and pushed).
 
-**Status: Phases 0 to 5 are done. Of Phase 6 ([PHASE_6_PROPOSAL.md](PHASE_6_PROPOSAL.md)), step 6a (Wifaq lists and results) is built. Its migration has not been run on `darearqam_db`. The other steps wait for the owner.**
+**Status: Phases 0 to 5 are done. Of Phase 6 ([PHASE_6_PROPOSAL.md](PHASE_6_PROPOSAL.md)), steps 6a (Wifaq lists and results) and 6c (bank details and Raast QR on challans) are built. Both migrations have been run on `darearqam_db`. The other steps wait for the owner.**
 
 **Before using this code on any existing database, back it up and run `php artisan migrate`.** The code reads columns that these migrations add, so pages fail until they have run:
 
@@ -22,7 +22,8 @@ Start here in a new session. Last updated: 24 December 2026, branch `shan_darear
 | `2027_12_27_000006_add_cash_transfers` | 4 | Applied, same day |
 | `2027_12_28_000001_add_hostels` | 5 | Applied 24 December 2026, after a backup |
 | `2027_12_28_000002_add_library` | 5 | Applied, same day |
-| `2027_12_29_000001_add_wifaq_records` | 6a | **Not applied.** Needs a backup and the owner's approval |
+| `2027_12_29_000001_add_wifaq_records` | 6a | Applied 24 December 2026, after a backup |
+| `2027_12_30_000001_add_payment_accounts` | 6c | Applied 24 December 2026, after a backup |
 
 The two Phase 2 migrations were run up, down and up again on a throwaway SQLite database with no rows lost. On the local MySQL 8.0 database only "up" was run: no row counts changed and no broken references. Undoing them has not been tried on MySQL. The backup is in `storage/app/private/backups` (not in git); restoring it has not been tried.
 
@@ -32,6 +33,8 @@ The six Phase 4 migrations ran on the empty MySQL test database `darearqam_test`
 Before they ran on `darearqam_db`, the backup taken for it was restored into `darearqam_test` (all 95 tables and 158 rows came back) and the six migrations were rehearsed on that copy. On both, the only old table that changed was the migration log, and the 11 new tables are empty. The local database had no fee records, so converting old fees on real data is covered by tests only. The test database was emptied afterwards.
 
 The two Phase 5 migrations add new tables and one column, `fee_structures.hostel_only`. They ran on a throwaway SQLite database that already held records, and on `darearqam_test` (MySQL 8.0) they were run, undone and run again. Before they ran on `darearqam_db`, its backup was restored into `darearqam_test` (all 106 tables and 159 rows matched) and the two migrations were rehearsed on that copy. On both, nine empty tables were added and the only old table that changed was the migration log. The test database was emptied afterwards. Undoing them on real data has not been tried.
+
+The 6a migration adds one table, `wifaq_entries`, and one column, `students.wifaq_registration_number`. Before it ran on `darearqam_db`, its backup was restored into `darearqam_test` (all 115 tables and 161 rows matched) and the migration was rehearsed on that copy. On both, one empty table was added and the only old table whose rows changed was the migration log. Afterwards 132 pages were loaded as each of the five local accounts and as a visitor: no server errors, and no record changed. The local database has no parent login linked to a child, so no child page was opened there. The test database was emptied.
 
 Older files in `docs/` are history. Where they differ from this file, this file is newer.
 
@@ -461,7 +464,43 @@ Checked on 24 December 2026:
 
 Not checked: upload, download, remove and hide through the screens (tests only); the student's own pages in a browser; a branch admin in the browser; Arabic screens; a real phone; real Wifaq numbers or results.
 
-**The rest of Phase 6** waits. Suggested order: phone install, push and send-on-WhatsApp buttons; Raast QR on challans; then automatic WhatsApp and recorded payments once there is a public server and the outside accounts. Decisions AA to FF are in its section 8.
+**6c, bank details and Raast QR: built 24 December 2026.** Under Maliyat, "Fee setup", the panel "Where parents pay":
+
+- One account for the whole madrasa, and one for any branch that has its own. A branch's challans print its account, the others print the madrasa's. The two are never mixed.
+- Only the owner or an admin adds, changes or removes one, and gives their password again (10 tries a minute). Each change is kept in the finance history with the old and new details. Branch admins and accountants can only look.
+- Bank, account title, account number, IBAN (its check digits are verified), Raast ID and the QR image from the bank. The image is saved again as a new PNG, and old images are kept.
+- Printed on the parent copy of a challan while something is owed, not on paid or cancelled ones. Parents and students see the same on their fee screens, with copy buttons and the QR to save.
+- The app does not make or check the QR code and takes no money. The office records a payment as before.
+
+Checked on 24 December 2026:
+
+- Tests: 770 on SQLite, 762 passed, 8 skipped, none failed. After a later change to the challan layout, the 73 finance tests passed again. The 7 new tests also passed on MySQL 8.0 (`darearqam_test`), where the migration was undone and run again. The database was emptied afterwards.
+- Type check, the build, and lint and code style of the changed files pass. PHPStan finds nothing in the new classes or the challan printer.
+- In a browser on a throwaway database: adding an account with a QR image, including a refused mistyped IBAN; a challan in Urdu with a note and an unpaid earlier month, whose two copies came to 886px against about 1,047px of A4 page; the parent's and student's fee pages at 375px.
+
+Not checked: a real bank QR scanned from a printed challan; a real print or PDF; changing or removing an account, and a branch's own account, through the screens (tests only); a branch admin or accountant in the browser; Arabic screens; a real phone.
+
+The 6c migration adds one table, `payment_accounts`. Before it ran on `darearqam_db`, its backup was restored into `darearqam_test` (116 tables and 162 rows, same checksums) and the migration was rehearsed on that copy. On both, one empty table was added and only the migration log changed. Afterwards 132 pages were loaded as each of the five local accounts and as a visitor: no server errors, and no record changed. The local database has no fee challan yet, so none was printed there. The test database was emptied.
+
+The copy buttons show only on an `https` address (or `localhost`), because browsers allow copying nowhere else.
+
+**6b, the send-on-WhatsApp buttons: built 24 December 2026.** Only this part of 6b; phone install and push notifications are not built.
+
+- Maliyat, "Fees still owed": a WhatsApp button on each student with a usable parent number. The message names the madrasa, the student and the amount owed.
+- Hazri, "Attendance": "Tell parents" lists the absent and late students of the saved roll call, each with a button, on the desktop and phone layouts. The message names the madrasa, student, date and session.
+- The button opens WhatsApp with the message written, in the language the office is using. A person presses send. The app sends nothing and keeps no record of it.
+- The number is a guardian's WhatsApp number, else their phone, never the student's own. Landlines and unclear entries get no button.
+- The "may receive alerts" ticks are for automatic alerts, so these buttons do not look at them.
+
+Checked on 24 December 2026:
+
+- Tests: 786 on SQLite, 778 passed, 8 skipped, none failed; the run reported one warning with no details. The 16 new tests cover how numbers are read, that only the absent and late carry one, that a branch sees only its own and another madrasa none, and that staff, parents and students are refused both screens.
+- Type check and the build pass, as do lint and code style of the new files. The two attendance pages and the attendance service were already unformatted and were left that way.
+- In a browser on a throwaway database: both screens in Urdu at phone width and at 1280px, with the message and number behind each button.
+
+Not checked: opening a button in real WhatsApp (none was pressed), a real phone, the English and Arabic screens, a branch admin or accountant in the browser, MySQL (no database change).
+
+**The rest of Phase 6** waits. Suggested order: phone install and push; then automatic WhatsApp and recorded payments once there is a public server and the outside accounts. Decisions AA to FF are in its section 8.
 
 Do not turn on the existing attendance alerts for more than one madrasa: one WhatsApp number serves all, the message names no madrasa, and "sent" only means Meta accepted it.
 
@@ -516,6 +555,9 @@ The database stays shared. A separate database per madrasa (CLAUDE.md section 5)
 | X | Which daily hostel work? | **Night roll call only.** No going-out passes or visitors register for now. Decided 23 December 2026 | Done |
 | Y | How are hostel charges billed? | **On the monthly challan, residents only.** Decided 23 December 2026 | Done |
 | Z | Fines for late books? | **None; an overdue list.** Decided 23 December 2026 | Done |
+| GG | Who may change the bank account and QR on challans? | **The owner and admins,** with their password again. Decided 24 December 2026 | Done |
+| HH | One account, or one per branch? | **A branch may have its own;** the others use the madrasa's. Decided 24 December 2026 | Done |
+| II | Do parents and students see the details on screen too? | **Yes,** while something is owed. Decided 24 December 2026 | Done |
 | N | Where is each madrasa's website? | **`/m/name` on one domain;** subdomains may come later. Decided 23 December 2026 | Done |
 
 ## 7. Shariah questions to confirm with a mufti
@@ -554,4 +596,11 @@ These are questions only. Nothing here is decided.
 | 24 December 2026 | Phase 5 screens checked in a browser; borrower label and library menu highlight fixed. The two migrations still wait for approval |
 | 24 December 2026 | Phase 5 migrations run on `darearqam_db` after a backup; pages loaded for every account with no server errors |
 | 24 December 2026 | Phase 6 proposal written: WhatsApp, fee payments, Wifaq, phone app. Nothing built |
-| 24 December 2026 | Step 6a approved and built: Wifaq lists, numbers, results, publishing, printed sheets. Migration not yet run on `darearqam_db`. Tests: 721, 719 passed, 2 skipped |
+| 24 December 2026 | Step 6a approved and built: Wifaq lists, numbers, results, publishing, printed sheets. Tests: 721, 719 passed, 2 skipped |
+| 24 December 2026 | 6a migration run on `darearqam_db` after a backup; pages loaded for every account with no server errors |
+| 24 December 2026 | Step 6c approved and built: bank details and Raast QR on challans and family fee pages. Tests: 770, 762 passed, 8 skipped |
+| 24 December 2026 | 6c migration run on `darearqam_db` after a backup; pages loaded for every account with no server errors |
+| 24 December 2026 | Send-on-WhatsApp buttons from step 6b built: fee reminders and absent or late students. No database change. Tests: 786, 778 passed, 8 skipped |
+| 24 December 2026 | Attendance page and phone roll call put into Urdu and Arabic, with the two server messages; the report buttons no longer overlap the student box. The downloaded CSV is still in English. Looked at on a throwaway database in all three languages. Tests: 786, 778 passed, 8 skipped |
+| 24 December 2026 | Every office, teacher, student and parent screen put into Urdu and Arabic, with server messages, form errors, dates and stored status words. Arabic gaps filled. New test fails if a word is added without both. Printed ID cards, downloaded CSVs, parent SMS/WhatsApp alert text and the syllabus reminder stay in English. Wording not yet reviewed by a native reader. Tests: 794, 786 passed, 8 skipped |
+| 24 December 2026 | Removed the four notification switches from the profile page at the owner's request: they only saved a setting in the browser that nothing read. No database change |

@@ -70,7 +70,7 @@ class ActionController extends Controller
             (int) $request->user()->id,
         );
 
-        return back()->with('success', 'Attendance saved.');
+        return back()->with('success', __('Attendance saved.'));
     }
 
     public function marks(Request $request, TenantContext $context, ExamResultService $results): RedirectResponse
@@ -90,7 +90,7 @@ class ActionController extends Controller
         $exam = Exam::query()->where('tenant_id', $tenant->id)->where('class_id', $validated['class_id'])->whereKey($validated['exam_id'])->first();
         abort_unless($exam !== null, 403);
         // Published marks may only change on the admin screen, which records an audit entry.
-        abort_if((bool) $exam->is_published, 422, 'Published results are locked. Ask an admin to correct or unpublish them.');
+        abort_if((bool) $exam->is_published, 422, __('Published results are locked. Ask an admin to correct or unpublish them.'));
         if ($request->boolean('publish')) {
             Gate::authorize('publish', $exam);
         }
@@ -108,7 +108,7 @@ class ActionController extends Controller
             }
         });
 
-        return back()->with('success', 'Marks saved.');
+        return back()->with('success', __('Marks saved.'));
     }
 
     public function hifz(Request $request, TenantContext $context)

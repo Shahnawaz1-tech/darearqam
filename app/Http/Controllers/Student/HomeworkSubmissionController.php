@@ -41,6 +41,6 @@ class HomeworkSubmissionController extends Controller
             Storage::disk('private')->delete($oldPath);
             Storage::disk('public')->delete($oldPath);
         }
-        return back()->with('success','Homework submitted.');
+        return back()->with('success',__('Homework submitted.'));
     }
 }

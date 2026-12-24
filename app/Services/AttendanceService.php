@@ -12,6 +12,7 @@ use App\Models\StudentSection;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\StudentAccess;
+use App\Support\WhatsApp;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
@@ -319,7 +320,7 @@ class AttendanceService
             ->with(['attendances' => fn ($q) => $q
                 ->whereDate('date', $date)
                 ->where('session', $session)])
-            ->with(['class:id,name', 'section:id,name'])
+            ->with(['class:id,name', 'section:id,name', 'guardians' => fn ($q) => $q->orderByDesc('is_primary')->orderBy('id')])
             ->when($classId, fn ($q) => $q->where('class_id', $classId))
             ->when($sectionId, fn ($q) => $q->where('section_id', $sectionId))
             ->when($search !== '', fn ($q) => $q->where(function ($q) use ($search) {
@@ -330,7 +331,7 @@ class AttendanceService
             ->orderBy('class_id')
             ->orderBy('roll_number')
             ->orderBy('name')
-            ->get(['id', 'name', 'father_name', 'roll_number', 'admission_number', 'class_id', 'section_id', 'photo'])
+            ->get(['id', 'name', 'father_name', 'roll_number', 'admission_number', 'class_id', 'section_id', 'photo', 'guardian_phone'])
             ->map(fn ($s) => [
                 'id'            => $s->id,
                 'name'          => $s->name,
@@ -346,6 +347,8 @@ class AttendanceService
                 'attendance_id' => $s->attendances->first()?->id,
                 'note'          => $s->attendances->first()?->note,
                 'session'       => $session,
+                // Only for those the office may need to tell: other parents' numbers stay on the server.
+                'whatsapp'      => in_array($s->attendances->first()?->status, ['absent', 'late'], true) ? WhatsApp::forParent($s) : null,
             ]);
     }
 

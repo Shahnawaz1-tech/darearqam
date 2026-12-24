@@ -27,7 +27,7 @@ class StudentPlacementCapacity
 
         if ($class->capacity !== null && $classCount >= $class->capacity) {
             throw ValidationException::withMessages([
-                'class_id' => 'The selected class has reached its student capacity.',
+                'class_id' => __('The selected class has reached its student capacity.'),
             ]);
         }
 
@@ -47,7 +47,7 @@ class StudentPlacementCapacity
 
         if ($section->capacity !== null && $sectionCount >= $section->capacity) {
             throw ValidationException::withMessages([
-                'section_id' => 'The selected section has reached its student capacity.',
+                'section_id' => __('The selected section has reached its student capacity.'),
             ]);
         }
     }

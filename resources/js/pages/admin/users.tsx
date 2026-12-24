@@ -29,6 +29,9 @@ import {
     Users,
     X,
 } from 'lucide-react';
+import { formatDate } from '@/components/exams/shared';
+import { useI18n, type TranslationKey } from '@/lib/i18n';
+import { useStatusWords } from '@/lib/status-words';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -79,19 +82,19 @@ type Props = {
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const roles: [string, string][] = [
-    ['member', 'Member'],
-    ['staff', 'Teacher / Staff'],
-    ['student', 'Student'],
-    ['parent', 'Parent'],
-    ['accountant', 'Accountant'],
-    ['computer_operator', 'Computer Operator'],
+const roles: [string, TranslationKey][] = [
+    ['member', 'common.member'],
+    ['staff', 'invitations.roles.staff'],
+    ['student', 'role.student'],
+    ['parent', 'role.parent'],
+    ['accountant', 'role.accountant'],
+    ['computer_operator', 'invitations.roles.computer_operator'],
 ];
 
 /** Groups shown as tabs, with their display info */
 const roleGroups: {
     key: string;
-    label: string;
+    labelKey: TranslationKey;
     roles: string[];
     icon: React.ElementType;
     color: string;
@@ -99,7 +102,7 @@ const roleGroups: {
 }[] = [
     {
         key: 'all',
-        label: 'All Users',
+        labelKey: 'users.allUsers',
         roles: [],
         icon: Users,
         color: 'text-brand-ink',
@@ -107,7 +110,7 @@ const roleGroups: {
     },
     {
         key: 'student',
-        label: 'Students',
+        labelKey: 'offline.students',
         roles: ['student'],
         icon: GraduationCap,
         color: 'text-sky-700 dark:text-sky-400',
@@ -115,7 +118,7 @@ const roleGroups: {
     },
     {
         key: 'staff',
-        label: 'Teachers & Staff',
+        labelKey: 'users.teachersStaff',
         roles: ['staff', 'member'],
         icon: BookUser,
         color: 'text-violet-700 dark:text-violet-400',
@@ -123,7 +126,7 @@ const roleGroups: {
     },
     {
         key: 'parent',
-        label: 'Parents',
+        labelKey: 'mobile.parents',
         roles: ['parent'],
         icon: UserCheck,
         color: 'text-emerald-700 dark:text-emerald-400',
@@ -131,7 +134,7 @@ const roleGroups: {
     },
     {
         key: 'accountant',
-        label: 'Accountants',
+        labelKey: 'users.accountants',
         roles: ['accountant'],
         icon: UserCog,
         color: 'text-amber-700 dark:text-amber-400',
@@ -139,7 +142,7 @@ const roleGroups: {
     },
     {
         key: 'computer_operator',
-        label: 'Computer Operators',
+        labelKey: 'users.computerOperators',
         roles: ['computer_operator'],
         icon: UserCog,
         color: 'text-cyan-700 dark:text-cyan-400',
@@ -170,16 +173,24 @@ const roleStyle: Record<string, string> = {
         'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300',
 };
 
-const roleLabel: Record<string, string> = {
-    student: 'Student',
-    staff: 'Teacher',
-    member: 'Staff',
-    parent: 'Parent',
-    accountant: 'Accountant',
-    computer_operator: 'Computer Operator',
-    admin: 'Admin',
-    owner: 'Owner',
-    branch_admin: 'Branch Admin',
+const roleLabel: Record<string, TranslationKey> = {
+    student: 'role.student',
+    staff: 'role.staff',
+    member: 'role.member',
+    parent: 'role.parent',
+    accountant: 'role.accountant',
+    computer_operator: 'role.computer_operator',
+    admin: 'invitations.roles.admin',
+    owner: 'role.owner',
+    branch_admin: 'role.branch_admin',
+};
+
+const statusLabel: Record<string, TranslationKey> = {
+    pending: 'applications.status.pending',
+    approved: 'applications.status.approved',
+    rejected: 'applications.status.rejected',
+    suspended: 'platform.count.suspended',
+    inactive: 'mobile.inactive',
 };
 
 function initials(name: string) {
@@ -189,15 +200,6 @@ function initials(name: string) {
         .slice(0, 2)
         .join('')
         .toUpperCase();
-}
-
-function shortDate(iso: string | null) {
-    if (!iso) return '—';
-    return new Date(iso).toLocaleDateString('en-GB', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-    });
 }
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
@@ -214,6 +216,7 @@ export default function UsersPage({
     const [createOpen, setCreateOpen] = useState(false);
     const [activeGroup, setActiveGroup] = useState('all');
     const { t } = useTranslation();
+    const word = useStatusWords();
 
     // Client-side group filter on current page data
     const group =
@@ -236,16 +239,16 @@ export default function UsersPage({
 
     return (
         <>
-            <Head title="Users" />
+            <Head title={t('nav.users')} />
             <main className="min-h-[calc(100svh-62px)] space-y-6 bg-page p-4 sm:p-6 lg:p-7">
                 {/* ── Page header ── */}
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h1 className="text-xl font-semibold text-brand-ink sm:text-2xl">
-                            Users
+                            {t('nav.users')}
                         </h1>
                         <p className="mt-0.5 text-sm text-muted-foreground">
-                            Manage school accounts and registration requests.
+                            {t('users.manageSchoolAccountsAndRegistration')}
                         </p>
                         {!canEditAccounts && (
                             <p className="mt-1 text-sm text-muted-foreground">
@@ -270,23 +273,23 @@ export default function UsersPage({
                         className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                     >
                         <UserPlus className="size-4" aria-hidden="true" />
-                        Create user
+                        {t('users.createUser')}
                     </button>
                 </div>
 
                 {/* ── Summary stat cards ── */}
                 <section
-                    aria-label="User totals"
+                    aria-label={t('users.userTotals')}
                     className="grid grid-cols-2 gap-3 sm:grid-cols-5"
                 >
                     {(
                         [
-                            ['Total', counts.total, 'text-brand-ink'],
-                            ['Pending', counts.pending, 'text-warning-ink'],
-                            ['Approved', counts.approved, 'text-success-ink'],
-                            ['Rejected', counts.rejected, 'text-danger-ink'],
+                            [t('dash.total'), counts.total, 'text-brand-ink'],
+                            [t('applications.status.pending'), counts.pending, 'text-warning-ink'],
+                            [t('applications.status.approved'), counts.approved, 'text-success-ink'],
+                            [t('applications.status.rejected'), counts.rejected, 'text-danger-ink'],
                             [
-                                'Suspended',
+                                t('platform.count.suspended'),
                                 counts.suspended,
                                 'text-foreground-tertiary',
                             ],
@@ -352,34 +355,34 @@ export default function UsersPage({
                     <input
                         name="search"
                         defaultValue={filters.search}
-                        placeholder="Search name or email…"
-                        aria-label="Search name or email"
+                        placeholder={t('users.searchNameOrEmail')}
+                        aria-label={t('common.searchNameOrEmail')}
                         className="h-9 min-w-48 flex-1 rounded-lg border border-input bg-background px-3 text-sm focus:ring-2 focus:ring-brand/40 focus:outline-none"
                     />
                     <select
                         name="role"
                         defaultValue={filters.role ?? ''}
-                        aria-label="Filter by role"
+                        aria-label={t('attendance.page.filterRole')}
                         className="h-9 rounded-lg border border-input bg-background px-3 text-sm"
                     >
-                        <option value="">All roles</option>
+                        <option value="">{t('attendance.page.allRoles')}</option>
                         {roles.map(([value, label]) => (
                             <option key={value} value={value}>
-                                {label}
+                                {t(label)}
                             </option>
                         ))}
                     </select>
                     <select
                         name="status"
                         defaultValue={filters.status ?? ''}
-                        aria-label="Filter by status"
+                        aria-label={t('common.filterByStatus')}
                         className="h-9 rounded-lg border border-input bg-background px-3 text-sm"
                     >
-                        <option value="">All statuses</option>
+                        <option value="">{t('dash.allStatuses')}</option>
                         {['pending', 'approved', 'rejected', 'suspended'].map(
                             (s) => (
                                 <option key={s} value={s}>
-                                    {s.charAt(0).toUpperCase() + s.slice(1)}
+                                    {word(s)}
                                 </option>
                             ),
                         )}
@@ -388,7 +391,7 @@ export default function UsersPage({
                         type="submit"
                         className="h-9 rounded-lg bg-brand px-4 text-sm font-semibold text-white transition hover:bg-brand-hover"
                     >
-                        Search
+                        {t('scanner.search')}
                     </button>
                 </Form>
 
@@ -409,7 +412,7 @@ export default function UsersPage({
                                 }`}
                             >
                                 <Icon className="size-4" aria-hidden="true" />
-                                {g.label}
+                                {t(g.labelKey)}
                                 <span
                                     className={`rounded-full px-1.5 py-0.5 text-xs font-bold ${
                                         active
@@ -429,12 +432,17 @@ export default function UsersPage({
                     {/* Table header */}
                     <div className="border-b border-border-subtle px-5 py-3.5">
                         <h2 className="text-sm font-semibold text-brand-ink">
-                            {group.label}
+                            {t(group.labelKey)}
                         </h2>
                         <p className="text-xs text-muted-foreground">
                             {visibleUsers.length === 0
-                                ? 'No users in this group'
-                                : `${visibleUsers.length} user${visibleUsers.length !== 1 ? 's' : ''} on this page`}
+                                ? t('users.noUsersInThisGroup')
+                                : t(
+                                      visibleUsers.length === 1
+                                          ? 'users.userOnThisPage'
+                                          : 'users.usersOnThisPage',
+                                      { count: visibleUsers.length },
+                                  )}
                         </p>
                     </div>
 
@@ -454,10 +462,12 @@ export default function UsersPage({
                                 })()}
                             </span>
                             <p className="font-semibold text-foreground">
-                                No {group.label.toLowerCase()} found
+                                {t('users.noneFound', {
+                                    label: t(group.labelKey).toLowerCase(),
+                                })}
                             </p>
                             <p className="text-sm text-muted-foreground">
-                                Try a different filter or create a new user.
+                                {t('users.tryADifferentFilterOr')}
                             </p>
                         </div>
                     ) : (
@@ -468,7 +478,6 @@ export default function UsersPage({
                                     user={user}
                                     canManageAdmissions={canManageAdmissions}
                                     canEditAccounts={canEditAccounts}
-                                    t={t}
                                 />
                             ))}
                         </div>
@@ -477,7 +486,7 @@ export default function UsersPage({
                     {/* Pagination */}
                     {users.links.some((l) => l.url) && (
                         <nav
-                            aria-label="User pages"
+                            aria-label={t('users.userPages')}
                             className="flex flex-wrap items-center gap-2 border-t border-border-subtle px-5 py-3.5"
                         >
                             {users.links.map((link, i) => (
@@ -514,11 +523,9 @@ export default function UsersPage({
                                 />
                             </span>
                             <div>
-                                <DialogTitle>Create a user account</DialogTitle>
+                                <DialogTitle>{t('users.createAUserAccount')}</DialogTitle>
                                 <DialogDescription className="mt-0.5">
-                                    Creates an approved account. The user
-                                    changes their temporary password after first
-                                    sign-in.
+                                    {t('users.createsAnApprovedAccountThe')}
                                 </DialogDescription>
                             </div>
                         </div>
@@ -534,24 +541,24 @@ export default function UsersPage({
                             <>
                                 <Field
                                     name="name"
-                                    label="Full name"
+                                    label={t('madrasa.fullName')}
                                     error={errors.name}
                                     required
                                 />
                                 <Field
                                     name="email"
-                                    label="Email"
+                                    label={t('common.email')}
                                     type="email"
                                     error={errors.email}
                                     required
                                 />
                                 <Field
                                     name="phone"
-                                    label="Phone"
+                                    label={t('mobile.phone')}
                                     error={errors.phone}
                                 />
                                 <label className="block text-sm font-medium text-foreground">
-                                    Account role
+                                    {t('users.accountRole')}
                                     <select
                                         name="role"
                                         required
@@ -559,7 +566,7 @@ export default function UsersPage({
                                         className="mt-1.5 h-11 w-full rounded-lg border border-input bg-background px-3 text-sm"
                                     >
                                         <option value="" disabled>
-                                            Choose a role
+                                            {t('users.chooseARole')}
                                         </option>
                                         {roles
                                             .filter(
@@ -573,7 +580,7 @@ export default function UsersPage({
                                                     key={value}
                                                     value={value}
                                                 >
-                                                    {label}
+                                                    {t(label)}
                                                 </option>
                                             ))}
                                     </select>
@@ -583,14 +590,14 @@ export default function UsersPage({
                                 </label>
                                 <Field
                                     name="password"
-                                    label="Temporary password"
+                                    label={t('users.temporaryPassword')}
                                     type="password"
                                     error={errors.password}
                                     required
                                 />
                                 <Field
                                     name="password_confirmation"
-                                    label="Confirm password"
+                                    label={t('users.confirmPassword')}
                                     type="password"
                                     required
                                 />
@@ -600,7 +607,7 @@ export default function UsersPage({
                                             type="button"
                                             className="h-11 rounded-xl border border-border px-5 text-sm font-semibold transition hover:bg-muted"
                                         >
-                                            Cancel
+                                            {t('admission.form.copy.cancel')}
                                         </button>
                                     </DialogClose>
                                     <button
@@ -608,8 +615,8 @@ export default function UsersPage({
                                         className="h-11 rounded-xl bg-brand px-5 text-sm font-semibold text-white transition hover:bg-brand-hover disabled:opacity-60"
                                     >
                                         {processing
-                                            ? 'Creating…'
-                                            : 'Create user'}
+                                            ? t('users.creating')
+                                            : t('users.createUser')}
                                     </button>
                                 </DialogFooter>
                             </>
@@ -627,13 +634,12 @@ function UserCard({
     user,
     canManageAdmissions,
     canEditAccounts,
-    t,
 }: {
     user: UserRow;
     canManageAdmissions: boolean;
     canEditAccounts: boolean;
-    t: (key: string) => string;
 }) {
+    const { t, locale } = useI18n();
     const [editOpen, setEditOpen] = useState(false);
     const status =
         user.access_stopped || !user.is_active && user.status === 'approved'
@@ -661,12 +667,14 @@ function UserCard({
                         <span
                             className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${roleBadgeClass}`}
                         >
-                            {roleLabel[user.role] ?? user.role}
+                            {roleLabel[user.role]
+                                ? t(roleLabel[user.role])
+                                : user.role}
                         </span>
                     )}
                     {user.is_self && (
                         <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[11px] font-semibold text-brand-ink">
-                            You
+                            {t('messages.you')}
                         </span>
                     )}
                 </div>
@@ -678,7 +686,7 @@ function UserCard({
                         </span>
                     )}
                     <span className="text-xs text-muted-foreground">
-                        Joined {shortDate(user.created_at)}
+                        {t('users.joined', { created_at: formatDate(user.created_at, locale) })}
                     </span>
                 </div>
             </div>
@@ -692,7 +700,7 @@ function UserCard({
                         className="size-1.5 rounded-full bg-current"
                         aria-hidden="true"
                     />
-                    {status}
+                    {statusLabel[status] ? t(statusLabel[status]) : status}
                 </span>
                 <span
                     className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${
@@ -706,7 +714,7 @@ function UserCard({
                     ) : (
                         <Clock3 className="size-3.5" aria-hidden="true" />
                     )}
-                    {user.is_member ? 'Member' : 'Registration'}
+                    {user.is_member ? t('common.member') : t('users.registration')}
                 </span>
             </div>
 
@@ -731,7 +739,7 @@ function UserCard({
                         className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-semibold transition hover:bg-muted"
                     >
                         <Pencil className="size-3.5" aria-hidden="true" />
-                        Edit
+                        {t('admission.form.edit')}
                     </button>
                 )}
 
@@ -748,14 +756,14 @@ function UserCard({
                                 value="approve"
                             />
                             <button
-                                aria-label={`Approve ${user.name}`}
+                                aria-label={t('users.approve', { name: user.name })}
                                 className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-success-soft px-3 text-xs font-semibold text-success-ink transition hover:bg-success-soft/80"
                             >
                                 <Check
                                     className="size-3.5"
                                     aria-hidden="true"
                                 />
-                                Approve
+                                {t('leave.approve')}
                             </button>
                         </Form>
                         <RejectPopover userId={user.id} userName={user.name} />
@@ -767,7 +775,7 @@ function UserCard({
                                 className="size-3.5"
                                 aria-hidden="true"
                             />
-                            View
+                            {t('common.view')}
                         </Link>
                     </>
                 )}
@@ -779,7 +787,7 @@ function UserCard({
                         className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground"
                     >
                         <History className="size-3.5" aria-hidden="true" />
-                        History
+                        {t('users.history')}
                     </Link>
                 )}
 
@@ -800,23 +808,23 @@ function UserCard({
                         onSubmit={(e) => {
                             if (
                                 !window.confirm(
-                                    `Remove ${user.name} from this school?`,
+                                    t('users.removeFromThisSchool', { name: user.name }),
                                 )
                             )
                                 e.preventDefault();
                         }}
                     >
                         <button
-                            aria-label={`Delete ${user.name}`}
+                            aria-label={t('common.deleteName', { name: user.name })}
                             className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-danger-border bg-background px-3 text-xs font-semibold text-danger-ink transition hover:bg-danger-soft"
                         >
                             <Trash2 className="size-3.5" aria-hidden="true" />
-                            Remove
+                            {t('admission.form.remove')}
                         </button>
                     </Form>
                 ) : (
                     <span className="inline-flex h-8 items-center px-2 text-xs text-muted-foreground">
-                        Current account
+                        {t('users.currentAccount')}
                     </span>
                 )}
             </div>
@@ -825,9 +833,9 @@ function UserCard({
             <Dialog open={editOpen} onOpenChange={setEditOpen}>
                 <DialogContent className="rounded-2xl border-border bg-card p-0 sm:max-w-lg">
                     <DialogHeader className="border-b border-border px-6 py-5 text-left">
-                        <DialogTitle>Edit {user.name}</DialogTitle>
+                        <DialogTitle>{t('common.editName', { name: user.name })}</DialogTitle>
                         <DialogDescription>
-                            Update account details for this user.
+                            {t('users.updateAccountDetailsForThis')}
                         </DialogDescription>
                     </DialogHeader>
                     <Form
@@ -840,7 +848,7 @@ function UserCard({
                             <>
                                 <Field
                                     name="name"
-                                    label="Full name"
+                                    label={t('madrasa.fullName')}
                                     defaultValue={user.name}
                                     error={errors.name}
                                     readOnly={user.is_shared}
@@ -853,7 +861,7 @@ function UserCard({
                                 />
                                 <Field
                                     name="email"
-                                    label="Email"
+                                    label={t('common.email')}
                                     type="email"
                                     defaultValue={user.email}
                                     error={errors.email}
@@ -863,14 +871,14 @@ function UserCard({
                                 />
                                 <Field
                                     name="phone"
-                                    label="Phone"
+                                    label={t('mobile.phone')}
                                     defaultValue={user.phone ?? ''}
                                     error={errors.phone}
                                     readOnly={user.is_shared}
                                 />
                                 {!user.is_privileged && (
                                     <label className="block text-sm font-medium text-foreground">
-                                        Role
+                                        {t('invitations.role')}
                                         <select
                                             name="role"
                                             defaultValue={user.role ?? 'member'}
@@ -881,7 +889,7 @@ function UserCard({
                                                     key={value}
                                                     value={value}
                                                 >
-                                                    {label}
+                                                    {t(label)}
                                                 </option>
                                             ))}
                                         </select>
@@ -896,7 +904,7 @@ function UserCard({
                                             type="button"
                                             className="h-10 rounded-xl border border-border px-5 text-sm font-semibold transition hover:bg-muted"
                                         >
-                                            Cancel
+                                            {t('admission.form.copy.cancel')}
                                         </button>
                                     </DialogClose>
                                     <button
@@ -904,8 +912,8 @@ function UserCard({
                                         className="h-10 rounded-xl bg-brand px-5 text-sm font-semibold text-white transition hover:bg-brand-hover disabled:opacity-60"
                                     >
                                         {processing
-                                            ? 'Saving…'
-                                            : 'Save changes'}
+                                            ? t('admission.form.saving')
+                                            : t('platform.site.save')}
                                     </button>
                                 </DialogFooter>
                             </>
@@ -977,6 +985,7 @@ function RejectPopover({
     userId: number;
     userName: string;
 }) {
+    const { t } = useI18n();
     const [open, setOpen] = useState(false);
     return (
         <div className="relative">
@@ -987,7 +996,7 @@ function RejectPopover({
                 className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-danger-border bg-background px-3 text-xs font-semibold text-danger-ink transition hover:bg-danger-soft"
             >
                 <X className="size-3.5" aria-hidden="true" />
-                Reject
+                {t('common.reject')}
             </button>
             {open && (
                 <>
@@ -1009,12 +1018,12 @@ function RejectPopover({
                                     value="reject"
                                 />
                                 <label className="grid gap-1 text-xs font-semibold text-foreground">
-                                    Rejection reason
+                                    {t('users.rejectionReason')}
                                     <input
                                         name="reason"
                                         required
-                                        placeholder="Enter a reason"
-                                        aria-label={`Rejection reason for ${userName}`}
+                                        placeholder={t('users.enterAReason')}
+                                        aria-label={t('users.rejectionReasonFor', { userName })}
                                         className="h-9 rounded-lg border border-input bg-background px-2 text-xs font-normal"
                                     />
                                 </label>
@@ -1027,8 +1036,8 @@ function RejectPopover({
                                         aria-hidden="true"
                                     />
                                     {processing
-                                        ? 'Rejecting…'
-                                        : 'Confirm reject'}
+                                        ? t('users.rejecting')
+                                        : t('users.confirmReject')}
                                 </button>
                             </>
                         )}

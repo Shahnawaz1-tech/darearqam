@@ -62,7 +62,7 @@ class DashboardStatsController extends Controller
             'custom' => [Carbon::parse($filters['attendance_from'] ?? $today->copy()->subDays(6)->toDateString()), Carbon::parse($filters['attendance_to'] ?? $today->toDateString())],
             default => [$today->copy()->subDays(6), $today->copy()],
         };
-        abort_if($attendanceStart->diffInDays($attendanceEnd) > 92, 422, 'Custom attendance ranges cannot exceed 93 days.');
+        abort_if($attendanceStart->diffInDays($attendanceEnd) > 92, 422, __('Custom attendance ranges cannot exceed 93 days.'));
         $scopeStudentQuery = fn ($query) => app(StudentAccess::class)->scope($query, $request->user())
             ->when(isset($filters['branch_id']) && $request->user()->isMadrasaAdmin(), fn ($students) => $students->where('branch_id', $filters['branch_id']))
             ->when($sessionId !== null, fn ($students) => $students->where(function ($sessionQuery) use ($sessionId): void {
@@ -237,9 +237,9 @@ class DashboardStatsController extends Controller
                 'section_name' => $s->section?->name,
                 'name' => $s->name,
                 'father_name' => $s->father_name ?? '—',
-                'class_name' => $s->class?->name ?? 'Unassigned',
+                'class_name' => $s->class?->name ?? __('Unassigned'),
                 'roll_number' => $s->roll_number ? (str_starts_with($s->roll_number, '#') ? $s->roll_number : '#'.$s->roll_number) : '#'.$s->admission_number,
-                'admission_date' => $s->admission_date ? $s->admission_date->format('d M Y') : '—',
+                'admission_date' => $s->admission_date ? $s->admission_date->translatedFormat('d M Y') : '—',
                 'status' => $s->status ?? 'active',
             ])->values()->all();
 
@@ -248,8 +248,8 @@ class DashboardStatsController extends Controller
         foreach ($scopeStudentQuery(Student::query())->latest('created_at')->limit(4)->get(['id', 'name', 'class_id', 'created_at']) as $student) {
             $activityRows->push([
                 'id' => 'student-'.$student->id,
-                'title' => 'New student added',
-                'description' => $student->name.' enrolled'.($student->class_id ? '' : ' (unassigned)'),
+                'title' => __('New student added'),
+                'description' => __($student->class_id ? ':name enrolled' : ':name enrolled (unassigned)', ['name' => $student->name]),
                 'time' => $student->created_at?->diffForHumans(),
                 'type' => 'student',
                 'color' => 'emerald',
@@ -262,8 +262,8 @@ class DashboardStatsController extends Controller
             $eventTime = $attendance->marked_at ?? $attendance->created_at;
             $activityRows->push([
                 'id' => 'attendance-'.$attendance->id,
-                'title' => 'Attendance marked',
-                'description' => ($attendance->student?->name ?? 'Student').' · '.ucfirst((string) $attendance->status),
+                'title' => __('Attendance marked'),
+                'description' => ($attendance->student?->name ?? __('Student')).' · '.__(ucfirst((string) $attendance->status)),
                 'time' => $eventTime?->diffForHumans(),
                 'type' => 'attendance',
                 'color' => 'blue',
@@ -273,8 +273,8 @@ class DashboardStatsController extends Controller
         foreach ($recentPayments->take(4) as $payment) {
             $activityRows->push([
                 'id' => 'fee-'.$payment['id'],
-                'title' => 'Fee payment received',
-                'description' => ($payment['student'] ?? 'Student').' · Rs '.number_format((float) $payment['amount']),
+                'title' => __('Fee payment received'),
+                'description' => ($payment['student'] ?? __('Student')).' · Rs '.number_format((float) $payment['amount']),
                 'time' => $payment['paid_at'] ?? '',
                 'type' => 'fee',
                 'color' => 'amber',
@@ -286,8 +286,8 @@ class DashboardStatsController extends Controller
             ->latest('created_at')->limit(4)->get(['id', 'student_id', 'type', 'created_at']) as $log) {
             $activityRows->push([
                 'id' => 'hifz-'.$log->id,
-                'title' => 'Hifz progress recorded',
-                'description' => ($log->student?->name ?? 'Student').' · '.ucfirst((string) $log->type),
+                'title' => __('Hifz progress recorded'),
+                'description' => ($log->student?->name ?? __('Student')).' · '.__(ucfirst((string) $log->type)),
                 'time' => $log->created_at?->diffForHumans(),
                 'type' => 'hifz',
                 'color' => 'emerald',
@@ -315,7 +315,7 @@ class DashboardStatsController extends Controller
             $total = (int) ($row->total ?? 0);
 
             $trend->push([
-                'day' => $day->format('D'),
+                'day' => $day->translatedFormat('D'),
                 'date' => $day->toDateString(),
                 'total' => $total,
                 'rate' => $total > 0 ? round(((int) $row->present / $total) * 100, 1) : 0,
@@ -336,8 +336,8 @@ class DashboardStatsController extends Controller
             'setup' => $request->user()->isMadrasaAdmin() ? app(SetupChecklist::class)->for($tenant) : null,
             'userName' => $request->user()?->name ?? 'Administrator',
             'todayDate' => $today->toDateString(),
-            'todayLabel' => $today->format('l, j F Y'),
-            'currentMonthLabel' => $today->format('F Y'),
+            'todayLabel' => $today->translatedFormat('l, j F Y'),
+            'currentMonthLabel' => $today->translatedFormat('F Y'),
             'academicSessions' => $academicSessions,
             'branches' => $branches,
             'currentAcademicSession' => $currentSession === null ? null : ['id' => (int) $currentSession->id, 'name' => $currentSession->name, 'code' => $currentSession->code],

@@ -18,6 +18,6 @@ class ClearApplicationCachesController extends Controller
 
         return redirect()
             ->route('admin.dashboard')
-            ->with('success', 'Application, config, route, and view caches cleared.');
+            ->with('success', __('Application, config, route, and view caches cleared.'));
     }
 }

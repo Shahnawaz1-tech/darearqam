@@ -54,7 +54,7 @@ class StudentController extends Controller
         $user = $data['account'] === 'student'
             ? $student->user
             : $student->guardians()->whereNotNull('user_id')->with('user')->get()->pluck('user')->filter()->first();
-        abort_unless($user instanceof User, 404, 'No linked login account was found.');
+        abort_unless($user instanceof User, 404, __('No linked login account was found.'));
 
         $tenant = app(TenantContext::class)->current();
         abort_unless($tenant instanceof Tenant, 403);
@@ -471,7 +471,7 @@ class StudentController extends Controller
                 $createParentAccount = (bool) ($validated['create_parent_account'] ?? false);
                 $guardianEmail = Str::lower((string) ($validated['existing_parent_email'] ?? $validated['guardian_email'] ?? ''));
                 if ($createParentAccount && $guardianEmail === '') {
-                    abort(422, 'An email address is required to create a parent login.');
+                    abort(422, __('An email address is required to create a parent login.'));
                 }
 
                 $studentData = collect($validated)->except([
@@ -546,18 +546,18 @@ class StudentController extends Controller
                 if ($guardianEmail !== '') {
                     $parentUser = User::query()->where('email', $guardianEmail)->first();
                     if ($parentUser !== null && ! $parentUser->is_parent_account) {
-                        abort(422, 'That email address is already used by a non-parent account.');
+                        abort(422, __('That email address is already used by a non-parent account.'));
                     }
                     if ($parentUser !== null) {
                         $membership = $parentUser->tenants()->whereKey($tenant->id)->first();
                         if ($membership !== null && $membership->pivot->role !== Tenant::ROLE_PARENT) {
-                            abort(422, 'That email is linked to a non-parent role in this madrasa.');
+                            abort(422, __('That email is linked to a non-parent role in this madrasa.'));
                         }
                         if ($membership === null) {
                             // Someone else's account: link it only after its owner accepts.
                             $pending = TenantInvitation::query()->where('tenant_id', $tenant->id)->forUser($parentUser)->pending()->first();
                             if ($pending !== null && $pending->role !== Tenant::ROLE_PARENT) {
-                                abort(422, 'That email has a pending invitation for another role in this madrasa.');
+                                abort(422, __('That email has a pending invitation for another role in this madrasa.'));
                             }
                             app(TenantInvitations::class)->invite($tenant, $parentUser, Tenant::ROLE_PARENT, $request->user());
                             $parentInvited = true;
@@ -604,7 +604,7 @@ class StudentController extends Controller
                 }
 
                 if ($createStudentAccount) {
-                    abort_if($student->user_id !== null, 422, 'This student already has a login account.');
+                    abort_if($student->user_id !== null, 422, __('This student already has a login account.'));
                     $username = Str::lower((string) $validated['email']);
                     $studentUser = User::create([
                         'name' => $student->name,
@@ -824,7 +824,7 @@ class StudentController extends Controller
                         ->where('class_id', $student->class_id)
                         ->exists();
 
-                    abort_if($exists, 422, 'This student already has an enrollment for the target class and academic year.');
+                    abort_if($exists, 422, __('This student already has an enrollment for the target class and academic year.'));
 
                     StudentEnrollment::create([
                         'student_id' => $student->id,
@@ -892,7 +892,7 @@ class StudentController extends Controller
             return to_route('admin.students.index')->with('success', __('Student admission details updated.'));
         }
 
-        return back()->with('success', 'Student updated.');
+        return back()->with('success', __('Student updated.'));
     }
 
     public function destroy(Student $student): RedirectResponse
@@ -906,7 +906,7 @@ class StudentController extends Controller
         ]);
         $student->delete();
 
-        return back()->with('success', 'Student removed.');
+        return back()->with('success', __('Student removed.'));
     }
 
     private function uniqueRollNumber(Tenant $tenant, ?string $requested): string
@@ -944,6 +944,6 @@ class StudentController extends Controller
             'description' => 'Student archive was restored',
         ]);
 
-        return back()->with('success', 'Student restored.');
+        return back()->with('success', __('Student restored.'));
     }
 }

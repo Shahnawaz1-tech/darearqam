@@ -37,6 +37,8 @@ import {
 import { index as studentsIndex } from '@/routes/admin/students';
 import { destroy, store, update } from '@/routes/admin/classes';
 import { AcademicTabs } from '@/components/admin/academic-tabs';
+import { useI18n, type TranslationKey } from '@/lib/i18n';
+import { useStatusWords } from '@/lib/status-words';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -84,13 +86,13 @@ type StatusFilter = 'all' | 'active' | 'inactive';
 // ─── Constants ───────────────────────────────────────────────────────────────
 
 const CLASS_TYPES = [
-    { value: 'hifz', label: 'Hifz' },
-    { value: 'nazra', label: 'Nazra' },
-    { value: 'dars_e_nizami', label: 'Dars-e-Nizami' },
-    { value: 'tajweed', label: 'Tajweed' },
-    { value: 'arabic', label: 'Arabic' },
-    { value: 'modern', label: 'Modern' },
-    { value: 'general', label: 'General' },
+    { value: 'hifz', labelKey: 'classes.hifz' },
+    { value: 'nazra', labelKey: 'classes.nazra' },
+    { value: 'dars_e_nizami', labelKey: 'admission.form.programDars' },
+    { value: 'tajweed', labelKey: 'classes.tajweed' },
+    { value: 'arabic', labelKey: 'rules.language.ar' },
+    { value: 'modern', labelKey: 'classes.modern' },
+    { value: 'general', labelKey: 'madrasa.category.general' },
 ] as const;
 
 type ClassType = (typeof CLASS_TYPES)[number]['value'];
@@ -98,49 +100,54 @@ type ClassType = (typeof CLASS_TYPES)[number]['value'];
 /** Visual identity per class type. Theme tokens only, so both modes stay readable. */
 const TYPE_STYLES: Record<
     ClassType,
-    { tile: string; bar: string; badge: string; label: string }
+    {
+        tile: string;
+        bar: string;
+        badge: string;
+        labelKey: TranslationKey;
+    }
 > = {
     hifz: {
         tile: 'bg-success-soft text-success-ink',
         bar: 'bg-success-ink',
         badge: 'bg-success-soft text-success-ink ring-success-border',
-        label: 'Hifz',
+        labelKey: 'classes.hifz',
     },
     nazra: {
         tile: 'bg-warning-soft text-warning-ink',
         bar: 'bg-warning-ink',
         badge: 'bg-warning-soft text-warning-ink ring-warning-border',
-        label: 'Nazra',
+        labelKey: 'classes.nazra',
     },
     dars_e_nizami: {
         tile: 'bg-iris-soft text-iris-ink',
         bar: 'bg-iris-ink',
         badge: 'bg-iris-soft text-iris-ink ring-iris-border',
-        label: 'Dars-e-Nizami',
+        labelKey: 'admission.form.programDars',
     },
     tajweed: {
         tile: 'bg-info-soft text-info-ink',
         bar: 'bg-info-ink',
         badge: 'bg-info-soft text-info-ink ring-info-border',
-        label: 'Tajweed',
+        labelKey: 'classes.tajweed',
     },
     arabic: {
         tile: 'bg-danger-soft text-danger-ink',
         bar: 'bg-danger-ink',
         badge: 'bg-danger-soft text-danger-ink ring-danger-border',
-        label: 'Arabic',
+        labelKey: 'rules.language.ar',
     },
     modern: {
         tile: 'bg-info-soft text-info-ink',
         bar: 'bg-info-ink',
         badge: 'bg-info-soft text-info-ink ring-info-border',
-        label: 'Modern',
+        labelKey: 'classes.modern',
     },
     general: {
         tile: 'bg-subtle text-foreground-secondary',
         bar: 'bg-foreground-faint',
         badge: 'bg-subtle text-foreground-secondary ring-border',
-        label: 'General',
+        labelKey: 'madrasa.category.general',
     },
 };
 
@@ -150,7 +157,7 @@ function typeStyle(type: string) {
             tile: 'bg-subtle text-foreground-secondary',
             bar: 'bg-foreground-faint',
             badge: 'bg-subtle text-foreground-secondary ring-border',
-            label: type,
+            labelKey: null,
         }
     );
 }
@@ -248,6 +255,7 @@ function ClassFormDialog({
     departments: DepartmentOption[];
     onClose: () => void;
 }) {
+    const { t } = useI18n();
     const [data, setData] = useState<ClassFormData>(() =>
         emptyForm(academicSessions, departments),
     );
@@ -294,8 +302,8 @@ function ClassFormDialog({
             onSuccess: () => {
                 toast.success(
                     editing
-                        ? `“${data.name}” updated.`
-                        : `“${data.name}” created.`,
+                        ? t('classes.updated', { name: data.name })
+                        : t('classes.created', { name: data.name }),
                 );
                 onClose();
             },
@@ -327,12 +335,12 @@ function ClassFormDialog({
                     </span>
                     <div className="space-y-1">
                         <DialogTitle className="text-foreground">
-                            {editing ? 'Edit Class' : 'Add New Class'}
+                            {editing ? t('classes.editClass') : t('classes.addNewClass')}
                         </DialogTitle>
                         <DialogDescription>
                             {editing
-                                ? 'Update the class details below.'
-                                : 'Create a class to start enrolling students.'}
+                                ? t('classes.updateTheClassDetailsBelow')
+                                : t('classes.createAClassToStart')}
                         </DialogDescription>
                     </div>
                 </DialogHeader>
@@ -344,7 +352,7 @@ function ClassFormDialog({
                                 htmlFor="class-name"
                                 className="mb-1 block text-xs font-medium text-foreground-tertiary"
                             >
-                                Class Name{' '}
+                                {t('classes.className')}
                                 <span className="text-danger-ink">*</span>
                             </label>
                             <Input
@@ -353,7 +361,7 @@ function ClassFormDialog({
                                 autoFocus
                                 value={data.name}
                                 onChange={(e) => set('name', e.target.value)}
-                                placeholder="e.g. Hifz Group A"
+                                placeholder={t('classes.eGHifzGroupA')}
                                 aria-invalid={!!errors.name}
                             />
                             <InputError
@@ -367,14 +375,14 @@ function ClassFormDialog({
                                 htmlFor="class-code"
                                 className="mb-1 block text-xs font-medium text-foreground-tertiary"
                             >
-                                Class code
+                                {t('classes.classCode')}
                             </label>
                             <Input
                                 id="class-code"
                                 value={data.code}
                                 onChange={(e) => set('code', e.target.value)}
                                 maxLength={30}
-                                placeholder="Optional unique code"
+                                placeholder={t('classes.optionalUniqueCode')}
                                 aria-invalid={!!errors.code}
                             />
                             <InputError message={errors.code} className="mt-1" />
@@ -385,7 +393,7 @@ function ClassFormDialog({
                                 htmlFor="class-capacity"
                                 className="mb-1 block text-xs font-medium text-foreground-tertiary"
                             >
-                                Student capacity
+                                {t('common.studentCapacity')}
                             </label>
                             <Input
                                 id="class-capacity"
@@ -394,7 +402,7 @@ function ClassFormDialog({
                                 max={100000}
                                 value={data.capacity}
                                 onChange={(e) => set('capacity', e.target.value)}
-                                placeholder="Unlimited"
+                                placeholder={t('admission.form.unlimited')}
                                 aria-invalid={!!errors.capacity}
                             />
                             <InputError
@@ -408,7 +416,7 @@ function ClassFormDialog({
                                 htmlFor="class-description"
                                 className="mb-1 block text-xs font-medium text-foreground-tertiary"
                             >
-                                Description
+                                {t('platform.plans.about')}
                             </label>
                             <textarea
                                 id="class-description"
@@ -432,7 +440,7 @@ function ClassFormDialog({
                                 htmlFor="class-department"
                                 className="mb-1 block text-xs font-medium text-foreground-tertiary"
                             >
-                                Department{' '}
+                                {t('apply.department_id')}
                                 <span className="text-danger-ink">*</span>
                             </label>
                             <select
@@ -445,7 +453,7 @@ function ClassFormDialog({
                                 className={selectClass}
                                 aria-invalid={!!errors.department_id}
                             >
-                                <option value="">Select a department</option>
+                                <option value="">{t('classes.selectADepartment')}</option>
                                 {departments
                                     .filter(
                                         (department) =>
@@ -461,7 +469,7 @@ function ClassFormDialog({
                                             {department.name}
                                             {department.is_active
                                                 ? ''
-                                                : ' (Inactive)'}
+                                                : t('common.inactiveInBrackets')}
                                         </option>
                                     ))}
                             </select>
@@ -476,7 +484,7 @@ function ClassFormDialog({
                                 htmlFor="class-type"
                                 className="mb-1 block text-xs font-medium text-foreground-tertiary"
                             >
-                                Type <span className="text-danger-ink">*</span>
+                                {t('exams.field.type')}{' '} <span className="text-danger-ink">*</span>
                             </label>
                             <select
                                 id="class-type"
@@ -486,9 +494,9 @@ function ClassFormDialog({
                                 }
                                 className={selectClass}
                             >
-                                {CLASS_TYPES.map((t) => (
-                                    <option key={t.value} value={t.value}>
-                                        {t.label}
+                                {CLASS_TYPES.map((type) => (
+                                    <option key={type.value} value={type.value}>
+                                        {t(type.labelKey)}
                                     </option>
                                 ))}
                             </select>
@@ -503,7 +511,7 @@ function ClassFormDialog({
                                 htmlFor="class-session"
                                 className="mb-1 block text-xs font-medium text-foreground-tertiary"
                             >
-                                Session{' '}
+                                {t('offline.session')}
                                 <span className="text-danger-ink">*</span>
                             </label>
                             <select
@@ -517,7 +525,7 @@ function ClassFormDialog({
                                 aria-invalid={!!errors.academic_session_id}
                             >
                                 <option value="">
-                                    Select an academic session
+                                    {t('classes.selectAnAcademicSession')}
                                 </option>
                                 {academicSessions
                                     .filter(
@@ -534,7 +542,7 @@ function ClassFormDialog({
                                             {session.name} ({session.code})
                                             {session.is_active
                                                 ? ''
-                                                : ' (Inactive)'}
+                                                : t('common.inactiveInBrackets')}
                                         </option>
                                     ))}
                             </select>
@@ -557,11 +565,10 @@ function ClassFormDialog({
                             >
                                 <span>
                                     <span className="block text-sm font-medium text-foreground">
-                                        Active class
+                                        {t('classes.activeClass')}
                                     </span>
                                     <span className="block text-xs text-muted-foreground">
-                                        Inactive classes can&apos;t receive new
-                                        admissions.
+                                        {t('classes.inactiveClassesCantReceiveNew')}
                                     </span>
                                 </span>
                                 <span
@@ -590,7 +597,7 @@ function ClassFormDialog({
                             onClick={onClose}
                             disabled={submitting}
                         >
-                            Cancel
+                            {t('admission.form.copy.cancel')}
                         </Button>
                         <Button
                             type="submit"
@@ -606,10 +613,10 @@ function ClassFormDialog({
                                 <Check className="size-4" aria-hidden="true" />
                             )}
                             {submitting
-                                ? 'Saving…'
+                                ? t('admission.form.saving')
                                 : editing
-                                  ? 'Save Changes'
-                                  : 'Create Class'}
+                                  ? t('classes.saveChanges')
+                                  : t('classes.createClass')}
                         </Button>
                     </DialogFooter>
                 </form>
@@ -627,6 +634,7 @@ function DeleteClassDialog({
     cls: ClassItem | null;
     onClose: () => void;
 }) {
+    const { t } = useI18n();
     const [deleting, setDeleting] = useState(false);
 
     function confirmDelete() {
@@ -636,10 +644,10 @@ function DeleteClassDialog({
         router.delete(destroy.url({ class: cls.id }), {
             preserveScroll: true,
             onSuccess: () => {
-                toast.success(`“${name}” deleted.`);
+                toast.success(t('classes.deleted', { name }));
                 onClose();
             },
-            onError: () => toast.error('Could not delete this class.'),
+            onError: () => toast.error(t('classes.couldNotDeleteThisClass')),
             onFinish: () => setDeleting(false),
         });
     }
@@ -652,7 +660,7 @@ function DeleteClassDialog({
                         <AlertTriangle className="size-5" aria-hidden="true" />
                     </span>
                     <DialogTitle className="text-foreground">
-                        Delete this class?
+                        {t('classes.deleteThisClass')}
                     </DialogTitle>
                     <DialogDescription>
                         <span
@@ -660,8 +668,7 @@ function DeleteClassDialog({
                             className="font-semibold text-foreground"
                         >
                             {cls?.name}
-                        </span>{' '}
-                        will be permanently removed. This can&apos;t be undone.
+                        </span>{t('classes.willBePermanentlyRemovedThis')}
                     </DialogDescription>
                 </DialogHeader>
                 <DialogFooter className="gap-2 sm:gap-2">
@@ -671,7 +678,7 @@ function DeleteClassDialog({
                         onClick={onClose}
                         disabled={deleting}
                     >
-                        Cancel
+                        {t('admission.form.copy.cancel')}
                     </Button>
                     <Button
                         type="button"
@@ -687,7 +694,7 @@ function DeleteClassDialog({
                         ) : (
                             <Trash2 className="size-4" aria-hidden="true" />
                         )}
-                        {deleting ? 'Deleting…' : 'Delete Class'}
+                        {deleting ? t('classes.deleting') : t('classes.deleteClass')}
                     </Button>
                 </DialogFooter>
             </DialogContent>
@@ -708,6 +715,7 @@ function ClassCard({
     onEdit: () => void;
     onDelete: () => void;
 }) {
+    const { t } = useI18n();
     const style = typeStyle(cls.type);
     const canDelete = cls.student_count === 0;
     const fill =
@@ -750,7 +758,7 @@ function ClassCard({
                             <span
                                 className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${style.badge}`}
                             >
-                                {style.label}
+                                {style.labelKey ? t(style.labelKey) : cls.type}
                             </span>
                             {cls.is_active ? (
                                 <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-semibold text-success-ink">
@@ -758,7 +766,7 @@ function ClassCard({
                                         className="size-3"
                                         aria-hidden="true"
                                     />
-                                    Active
+                                    {t('mobile.active')}
                                 </span>
                             ) : (
                                 <span className="inline-flex items-center gap-1 rounded-full bg-subtle px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
@@ -766,7 +774,7 @@ function ClassCard({
                                         className="size-3"
                                         aria-hidden="true"
                                     />
-                                    Inactive
+                                    {t('mobile.inactive')}
                                 </span>
                             )}
                         </div>
@@ -780,7 +788,11 @@ function ClassCard({
                             {cls.student_count}
                         </p>
                         <p className="mt-1 text-xs text-muted-foreground">
-                            active student{cls.student_count === 1 ? '' : 's'}
+                            {t(
+                                cls.student_count === 1
+                                    ? 'classes.activeStudent'
+                                    : 'classes.activeStudentsLabel',
+                            )}
                         </p>
                     </div>
                     <span className="inline-flex items-center gap-1 rounded-lg bg-muted px-2 py-1 text-xs font-medium text-foreground-tertiary">
@@ -790,10 +802,10 @@ function ClassCard({
                 </div>
 
                 <p className="mt-3 text-xs text-muted-foreground">
-                    {cls.sections_count} sections · {cls.subjects_count} subjects ·{' '}
+                    {t('classes.sectionsSubjects', { sections_count: cls.sections_count, subjects_count: cls.subjects_count })}
                     {cls.capacity === null
-                        ? 'Unlimited capacity'
-                        : `${cls.student_count} / ${cls.capacity} students`}
+                        ? t('classes.unlimitedCapacity')
+                        : t('classes.students', { student_count: cls.student_count, capacity: cls.capacity })}
                 </p>
                 {cls.description && (
                     <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">
@@ -802,7 +814,7 @@ function ClassCard({
                 )}
 
                 {/* Relative size vs. largest class */}
-                <div className="mt-3" title={`${fill}% of the largest class`}>
+                <div className="mt-3" title={t('classes.ofTheLargestClass', { fill })}>
                     <div className="h-1.5 overflow-hidden rounded-full bg-subtle">
                         <div
                             className={`h-full rounded-full transition-[width] duration-500 ${style.bar}`}
@@ -819,20 +831,20 @@ function ClassCard({
                     className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-brand-ink transition-colors hover:bg-brand/10"
                 >
                     <Users className="size-3.5" aria-hidden="true" />
-                    View students
+                    {t('classes.viewStudents')}
                 </Link>
                 <Tooltip>
                     <TooltipTrigger asChild>
                         <button
                             type="button"
                             onClick={onEdit}
-                            aria-label={`Edit ${cls.name}`}
+                            aria-label={t('common.editName', { name: cls.name })}
                             className="flex size-8 items-center justify-center rounded-lg text-foreground-tertiary transition-colors hover:bg-subtle hover:text-foreground"
                         >
                             <Pencil className="size-4" aria-hidden="true" />
                         </button>
                     </TooltipTrigger>
-                    <TooltipContent>Edit class</TooltipContent>
+                    <TooltipContent>{t('classes.editClass2')}</TooltipContent>
                 </Tooltip>
                 <Tooltip>
                     <TooltipTrigger asChild>
@@ -842,7 +854,7 @@ function ClassCard({
                                 type="button"
                                 onClick={onDelete}
                                 disabled={!canDelete}
-                                aria-label={`Delete ${cls.name}`}
+                                aria-label={t('common.deleteName', { name: cls.name })}
                                 className="flex size-8 items-center justify-center rounded-lg text-danger-ink transition-colors hover:bg-danger-soft disabled:pointer-events-none disabled:text-foreground-faint disabled:opacity-50"
                             >
                                 <Trash2 className="size-4" aria-hidden="true" />
@@ -851,8 +863,8 @@ function ClassCard({
                     </TooltipTrigger>
                     <TooltipContent>
                         {canDelete
-                            ? 'Delete class'
-                            : 'Move or remove its students first'}
+                            ? t('classes.deleteClass2')
+                            : t('classes.moveOrRemoveItsStudents')}
                     </TooltipContent>
                 </Tooltip>
             </div>
@@ -867,6 +879,8 @@ export default function ClassesPage({
     academicSessions,
     departments,
 }: Props) {
+    const { t } = useI18n();
+    const word = useStatusWords();
     const [formOpen, setFormOpen] = useState(false);
     const [editing, setEditing] = useState<ClassItem | null>(null);
     const [deleting, setDeleting] = useState<ClassItem | null>(null);
@@ -935,7 +949,7 @@ export default function ClassesPage({
 
     return (
         <>
-            <Head title="Classes" />
+            <Head title={t('offline.classes')} />
             <main className="min-h-[calc(100svh-72px)] bg-page px-3 py-5 sm:px-5 lg:px-7">
                 <div className="mx-auto max-w-[1600px] space-y-5">
                     <AcademicTabs />
@@ -943,11 +957,10 @@ export default function ClassesPage({
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <h1 className="text-xl font-bold text-foreground sm:text-2xl">
-                                Classes
+                                {t('offline.classes')}
                             </h1>
                             <p className="text-sm text-muted-foreground">
-                                Organise classes, sessions and enrolment at a
-                                glance.
+                                {t('classes.organiseClassesSessionsAndEnrolment')}
                             </p>
                         </div>
                         <Button
@@ -960,13 +973,12 @@ export default function ClassesPage({
                             className="bg-brand text-white shadow-sm hover:bg-brand-hover"
                         >
                             <PlusCircle className="size-4" aria-hidden="true" />
-                            Add Class
+                            {t('classes.addClass')}
                         </Button>
                     </div>
                     {!academicSessions.some((session) => session.is_active) && (
                         <p className="text-sm text-warning-ink">
-                            Create an active academic session before adding a
-                            class.
+                            {t('classes.createAnActiveAcademicSession')}
                         </p>
                     )}
 
@@ -974,30 +986,30 @@ export default function ClassesPage({
                     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                         <StatTile
                             icon={Layers}
-                            label="Total classes"
+                            label={t('classes.totalClasses')}
                             value={stats.total}
-                            hint={`${Object.keys(typeCounts).length} programme types`}
+                            hint={t('classes.programmeTypes', { count: Object.keys(typeCounts).length })}
                             tone="bg-brand/10 text-brand-ink"
                         />
                         <StatTile
                             icon={CheckCircle2}
-                            label="Active classes"
+                            label={t('classes.activeClasses')}
                             value={stats.active}
-                            hint={`${stats.inactive} inactive`}
+                            hint={t('classes.inactive', { inactive: stats.inactive })}
                             tone="bg-success-soft text-success-ink"
                         />
                         <StatTile
                             icon={Users}
-                            label="Active students"
+                            label={t('classes.activeStudents')}
                             value={stats.students}
-                            hint="across all classes"
+                            hint={t('classes.acrossAllClasses')}
                             tone="bg-info-soft text-info-ink"
                         />
                         <StatTile
                             icon={GraduationCap}
-                            label="Average class size"
+                            label={t('classes.averageClassSize')}
                             value={stats.average}
-                            hint={`largest: ${stats.max}`}
+                            hint={t('classes.largest', { max: stats.max })}
                             tone="bg-iris-soft text-iris-ink"
                         />
                     </div>
@@ -1016,14 +1028,14 @@ export default function ClassesPage({
                                         onChange={(e) =>
                                             setSearch(e.target.value)
                                         }
-                                        placeholder="Search by class name or session…"
-                                        aria-label="Search classes"
+                                        placeholder={t('classes.searchByClassNameOr')}
+                                        aria-label={t('branches.searchClasses')}
                                         className="ps-9"
                                     />
                                 </div>
                                 <div
                                     role="radiogroup"
-                                    aria-label="Filter by status"
+                                    aria-label={t('common.filterByStatus')}
                                     className="inline-flex shrink-0 rounded-lg border border-border bg-muted p-0.5"
                                 >
                                     {(
@@ -1035,13 +1047,13 @@ export default function ClassesPage({
                                             role="radio"
                                             aria-checked={statusFilter === s}
                                             onClick={() => setStatusFilter(s)}
-                                            className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold capitalize transition-colors sm:flex-none ${
+                                            className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors sm:flex-none ${
                                                 statusFilter === s
                                                     ? 'bg-card text-foreground shadow-xs'
                                                     : 'text-muted-foreground hover:text-foreground'
                                             }`}
                                         >
-                                            {s}
+                                            {s === 'all' ? t('mobile.all') : word(s)}
                                         </button>
                                     ))}
                                 </div>
@@ -1053,23 +1065,23 @@ export default function ClassesPage({
                                     onClick={() => setTypeFilter('all')}
                                     className={chip(typeFilter === 'all')}
                                 >
-                                    All types
+                                    {t('classes.allTypes')}
                                     <span className="opacity-70">
                                         {classes.length}
                                     </span>
                                 </button>
                                 {CLASS_TYPES.filter(
-                                    (t) => typeCounts[t.value],
-                                ).map((t) => (
+                                    (type) => typeCounts[type.value],
+                                ).map((type) => (
                                     <button
-                                        key={t.value}
+                                        key={type.value}
                                         type="button"
-                                        onClick={() => setTypeFilter(t.value)}
-                                        className={chip(typeFilter === t.value)}
+                                        onClick={() => setTypeFilter(type.value)}
+                                        className={chip(typeFilter === type.value)}
                                     >
-                                        {t.label}
+                                        {t(type.labelKey)}
                                         <span className="opacity-70">
-                                            {typeCounts[t.value]}
+                                            {typeCounts[type.value]}
                                         </span>
                                     </button>
                                 ))}
@@ -1087,11 +1099,10 @@ export default function ClassesPage({
                                 />
                             </span>
                             <p className="text-base font-semibold text-foreground">
-                                No classes yet
+                                {t('classes.noClassesYet')}
                             </p>
                             <p className="mt-1 mb-5 text-sm text-muted-foreground">
-                                Create your first class to start enrolling
-                                students.
+                                {t('classes.createYourFirstClassTo')}
                             </p>
                             <Button
                                 onClick={openCreate}
@@ -1106,7 +1117,7 @@ export default function ClassesPage({
                                     className="size-4"
                                     aria-hidden="true"
                                 />
-                                Add Class
+                                {t('classes.addClass')}
                             </Button>
                         </div>
                     ) : visible.length === 0 ? (
@@ -1116,7 +1127,7 @@ export default function ClassesPage({
                                 aria-hidden="true"
                             />
                             <p className="text-sm font-semibold text-foreground">
-                                No classes match your filters
+                                {t('classes.noClassesMatchYourFilters')}
                             </p>
                             <Button
                                 variant="outline"
@@ -1125,18 +1136,17 @@ export default function ClassesPage({
                                 onClick={clearFilters}
                             >
                                 <X className="size-4" aria-hidden="true" />
-                                Clear filters
+                                {t('classes.clearFilters')}
                             </Button>
                         </div>
                     ) : (
-                        <section aria-label="Classes" className="space-y-3">
+                        <section aria-label={t('offline.classes')} className="space-y-3">
                             <div className="flex items-center justify-between text-xs text-muted-foreground">
                                 <span>
-                                    Showing{' '}
+                                    {t('classes.showing')}
                                     <span className="font-semibold text-foreground">
                                         {visible.length}
-                                    </span>{' '}
-                                    of {classes.length} classes
+                                    </span>{t('classes.ofClasses', { count: classes.length })}
                                 </span>
                                 {hasFilters && (
                                     <button
@@ -1148,7 +1158,7 @@ export default function ClassesPage({
                                             className="size-3.5"
                                             aria-hidden="true"
                                         />
-                                        Clear filters
+                                        {t('classes.clearFilters')}
                                     </button>
                                 )}
                             </div>

@@ -2,6 +2,7 @@
 
 namespace App\Services\Finance;
 
+use App\Models\PaymentAccount;
 use App\Models\StudentFeeInvoice;
 use App\Models\StudentFeePayment;
 use App\Models\Tenant;
@@ -25,13 +26,22 @@ class FeePrinter
         $older = StudentFeeInvoice::query()->owing()->whereIn('student_id', $bills->pluck('student_id')->unique())
             ->orderBy('due_date')->orderBy('id')->get()->groupBy('student_id');
 
+        $accounts = PaymentAccount::byBranch();
+
         return $this->page('documents.fee-voucher', [
-            'sheets' => $bills->map(fn (StudentFeeInvoice $bill): array => [
-                'bill' => $bill,
+            'sheets' => $bills->map(function (StudentFeeInvoice $bill) use ($older, $accounts): array {
                 // What was already owed when this bill was made. Newer bills
                 // print on their own challan.
-                'arrears' => $older->get($bill->student_id, new Collection)->filter(fn (StudentFeeInvoice $other): bool => $other->id < $bill->id)->values(),
-            ]),
+                $arrears = $older->get($bill->student_id, new Collection)->filter(fn (StudentFeeInvoice $other): bool => $other->id < $bill->id)->values();
+                // Nothing to pay, nowhere to send money: that would invite paying twice.
+                $owes = $bill->cancelled_at === null && $bill->balance + $arrears->sum(fn (StudentFeeInvoice $other): int => $other->balance) > 0;
+
+                return [
+                    'bill' => $bill,
+                    'arrears' => $arrears,
+                    'account' => $owes ? ($accounts->get((int) $bill->branch_id) ?? $accounts->get(0)) : null,
+                ];
+            }),
             'note' => $this->tenant()->financeSetting('challan_note'),
             'left' => $left,
         ]);

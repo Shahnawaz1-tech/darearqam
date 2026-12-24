@@ -1,5 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
+import { type TranslationKey } from '@/lib/i18n';
 import {
     BookOpen,
     Copy,
@@ -71,14 +72,14 @@ type Props = {
 const input =
     'h-11 min-w-0 w-full rounded-xl border border-input bg-background px-3 text-sm';
 const terms = [
-    { value: 'quarterly', label: 'Quarterly / سہ ماہی' },
-    { value: 'half_yearly', label: 'Half-yearly / ششماہی' },
-    { value: 'annual', label: 'Annual / سالانہ' },
-];
-const statuses: Record<string, string> = {
-    completed: 'Completed fully',
-    partial: 'Partially completed',
-    not_started: 'Not started',
+    { value: 'quarterly', labelKey: 'syllabus.quarterly' },
+    { value: 'half_yearly', labelKey: 'syllabus.halfYearly' },
+    { value: 'annual', labelKey: 'syllabus.annual' },
+] as const;
+const statuses: Record<string, TranslationKey> = {
+    completed: 'syllabus.completedFully',
+    partial: 'syllabus.partiallyCompleted',
+    not_started: 'syllabus.notStarted',
 };
 const safePageLabel = (label: string) =>
     label
@@ -154,7 +155,7 @@ export default function SyllabusAdminPage({
             onError: (issue: Record<string, string>) => setErrors(issue),
             onSuccess: () => {
                 setErrors({});
-                toast.success('Syllabus target saved.');
+                toast.success(t('syllabus.syllabusTargetSaved'));
             },
             onFinish: () => setSaving(false),
         };
@@ -189,7 +190,7 @@ export default function SyllabusAdminPage({
                 preserveScroll: true,
                 onSuccess: () =>
                     toast.success(
-                        row.locked ? 'Term unlocked.' : 'Term locked.',
+                        row.locked ? t('syllabus.termUnlocked') : t('syllabus.termLocked'),
                     ),
             },
         );
@@ -201,16 +202,16 @@ export default function SyllabusAdminPage({
             {
                 preserveScroll: true,
                 onSuccess: () =>
-                    toast.success('Pending teachers were reminded.'),
+                    toast.success(t('syllabus.pendingTeachersWereReminded')),
             },
         );
     }
     function remove(row: Target) {
-        if (!window.confirm(`Delete target for ${row.subject} — ${row.class}?`))
+        if (!window.confirm(t('syllabus.deleteTargetForSubjectClass', { subject: row.subject, class: row.class })))
             return;
         router.delete(`/admin/syllabus/targets/${row.id}`, {
             preserveScroll: true,
-            onSuccess: () => toast.success('Target deleted.'),
+            onSuccess: () => toast.success(t('syllabus.targetDeleted')),
         });
     }
     function applyFilters(event: FormEvent<HTMLFormElement>) {
@@ -239,8 +240,7 @@ export default function SyllabusAdminPage({
                             </span>
                         </h1>
                         <p className="mt-1 text-sm text-muted-foreground">
-                            Set teaching targets and track each teacher before
-                            paper setting.
+                            {t('syllabus.setTeachingTargetsAndTrack')}
                         </p>
                     </div>
                     <div className="flex gap-2">
@@ -249,24 +249,24 @@ export default function SyllabusAdminPage({
                             className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-medium"
                         >
                             <Printer className="size-4" />
-                            Print / Save PDF
+                            {t('attendance.reports.pdf')}
                         </button>
                         <a
                             href={`/admin/syllabus/export${exportQuery ? `?${exportQuery}` : ''}`}
                             className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-medium"
                         >
                             <Download className="size-4" />
-                            Export CSV / Excel
+                            {t('syllabus.exportCsvExcel')}
                         </a>
                     </div>
                 </header>
                 <section className="grid grid-cols-2 gap-3 md:grid-cols-5">
                     {[
-                        ['Teachers', summary.teachers],
-                        ['Submitted', summary.submitted],
-                        ['Pending', summary.pending],
-                        ['Completed', summary.completed],
-                        ['Partial', summary.partial],
+                        [t('mobile.teachers'), summary.teachers],
+                        [t('words.submitted'), summary.submitted],
+                        [t('applications.status.pending'), summary.pending],
+                        [t('words.completed'), summary.completed],
+                        [t('syllabus.partial'), summary.partial],
                     ].map(([label, value]) => (
                         <article
                             key={label}
@@ -288,7 +288,7 @@ export default function SyllabusAdminPage({
                         defaultValue={filters.academic_year_id ?? ''}
                         className={input}
                     >
-                        <option value="">All academic years</option>
+                        <option value="">{t('syllabus.allAcademicYears')}</option>
                         {years.map((x) => (
                             <option key={x.id} value={x.id}>
                                 {x.name}
@@ -300,10 +300,10 @@ export default function SyllabusAdminPage({
                         defaultValue={filters.term ?? ''}
                         className={input}
                     >
-                        <option value="">All terms</option>
+                        <option value="">{t('syllabus.allTerms')}</option>
                         {terms.map((x) => (
                             <option key={x.value} value={x.value}>
-                                {x.label}
+                                {t(x.labelKey)}
                             </option>
                         ))}
                     </select>
@@ -312,7 +312,7 @@ export default function SyllabusAdminPage({
                         defaultValue={filters.class_id ?? ''}
                         className={input}
                     >
-                        <option value="">All classes</option>
+                        <option value="">{t('exams.allClasses')}</option>
                         {classes.map((x) => (
                             <option key={x.id} value={x.id}>
                                 {x.name}
@@ -324,7 +324,7 @@ export default function SyllabusAdminPage({
                         defaultValue={filters.teacher_id ?? ''}
                         className={input}
                     >
-                        <option value="">All teachers</option>
+                        <option value="">{t('syllabus.allTeachers')}</option>
                         {teachers.map((x) => (
                             <option key={x.id} value={x.id}>
                                 {x.name}
@@ -336,7 +336,7 @@ export default function SyllabusAdminPage({
                         defaultValue={filters.subject_id ?? ''}
                         className={input}
                     >
-                        <option value="">All books</option>
+                        <option value="">{t('syllabus.allBooks')}</option>
                         {subjects.map((item) => (
                             <option key={item.id} value={item.id}>
                                 {item.name}
@@ -348,22 +348,21 @@ export default function SyllabusAdminPage({
                         defaultValue={filters.status ?? ''}
                         className={input}
                     >
-                        <option value="">Submitted & pending</option>
-                        <option value="submitted">Submitted</option>
-                        <option value="pending">Pending</option>
-                        <option value="completed">Completed</option>
-                        <option value="partial">Partial</option>
-                        <option value="not_started">Not started</option>
+                        <option value="">{t('syllabus.submittedPending')}</option>
+                        <option value="submitted">{t('words.submitted')}</option>
+                        <option value="pending">{t('applications.status.pending')}</option>
+                        <option value="completed">{t('apply.hifz.completed')}</option>
+                        <option value="partial">{t('syllabus.partial')}</option>
+                        <option value="not_started">{t('apply.hifz.not_started')}</option>
                     </select>
                     <button className="min-h-11 rounded-xl bg-brand px-4 text-sm font-semibold text-white">
-                        Apply filters
+                        {t('applications.apply')}
                     </button>
                 </form>
                 {filters.academic_year_id && filters.term && (
                     <div className="border-warning/30 flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-warning-soft p-4 text-sm">
                         <span>
-                            Paper setting control · lock or reopen all books for
-                            the selected year and term.
+                            {t('syllabus.paperSettingControlLockOr')}
                         </span>
                         <div className="flex gap-2">
                             <button
@@ -375,7 +374,7 @@ export default function SyllabusAdminPage({
                                             preserveScroll: true,
                                             onSuccess: () =>
                                                 toast.success(
-                                                    'All targets in this term were locked.',
+                                                    t('syllabus.allTargetsInThisTerm'),
                                                 ),
                                         },
                                     )
@@ -383,7 +382,7 @@ export default function SyllabusAdminPage({
                                 className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand px-4 text-white"
                             >
                                 <Lock className="size-4" />
-                                Lock term
+                                {t('syllabus.lockTerm')}
                             </button>
                             <button
                                 onClick={() =>
@@ -394,7 +393,7 @@ export default function SyllabusAdminPage({
                                             preserveScroll: true,
                                             onSuccess: () =>
                                                 toast.success(
-                                                    'All targets in this term were unlocked.',
+                                                    t('syllabus.allTargetsInThisTerm2'),
                                                 ),
                                         },
                                     )
@@ -402,7 +401,7 @@ export default function SyllabusAdminPage({
                                 className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4"
                             >
                                 <Unlock className="size-4" />
-                                Unlock term
+                                {t('syllabus.unlockTerm')}
                             </button>
                         </div>
                     </div>
@@ -425,12 +424,12 @@ export default function SyllabusAdminPage({
                                 className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand px-4 text-sm font-semibold text-white"
                             >
                                 <Plus className="size-4" />
-                                Add target
+                                {t('syllabus.addTarget')}
                             </button>
                         </div>
                         {targets.data.length === 0 ? (
                             <div className="rounded-2xl border border-dashed border-border-strong p-10 text-center text-sm text-muted-foreground">
-                                No syllabus targets match these filters.
+                                {t('syllabus.noSyllabusTargetsMatchThese')}
                             </div>
                         ) : (
                             targets.data.map((row, index) => (
@@ -449,35 +448,37 @@ export default function SyllabusAdminPage({
                                             <p className="mt-1 text-xs text-muted-foreground">
                                                 {row.teacher} ·{' '}
                                                 {row.academic_year} ·{' '}
-                                                {terms.find(
-                                                    (x) => x.value === row.term,
-                                                )?.label ?? row.term}
+                                                {terms.some((x) => x.value === row.term)
+                                                    ? t(
+                                                          terms.find(
+                                                              (x) => x.value === row.term,
+                                                          )!.labelKey,
+                                                      )
+                                                    : row.term}
                                             </p>
                                         </div>
                                         <div className="flex flex-wrap gap-2">
                                             {row.locked && (
                                                 <span className="rounded-full bg-warning-soft px-2.5 py-1 text-xs">
-                                                    Locked
+                                                    {t('syllabus.locked')}
                                                 </span>
                                             )}
                                             {row.coverage && (
                                                 <span className="rounded-full bg-success-soft px-2.5 py-1 text-xs">
                                                     {
-                                                        statuses[
-                                                            row.coverage.status
-                                                        ]
+                                                        t(statuses[row.coverage.status])
                                                     }
                                                 </span>
                                             )}
                                             {!row.coverage && (
                                                 <span className="rounded-full bg-warning-soft px-2.5 py-1 text-xs">
-                                                    Pending
+                                                    {t('applications.status.pending')}
                                                 </span>
                                             )}
                                         </div>
                                     </div>
                                     <p className="mt-3 text-sm">
-                                        Target:{' '}
+                                        {t('syllabus.target')}
                                         <b>
                                             {row.from_unit} – {row.to_unit}
                                         </b>{' '}
@@ -492,24 +493,19 @@ export default function SyllabusAdminPage({
                                     </p>
                                     {row.coverage && (
                                         <p className="mt-1 text-sm text-muted-foreground">
-                                            Actual:{' '}
-                                            {row.coverage.completed_from || '—'}{' '}
-                                            – {row.coverage.completed_to || '—'}
-                                            {row.coverage.remarks
+                                            {t('syllabus.actualValueValue2Value3', { value: row.coverage.completed_from || '—', value2: row.coverage.completed_to || '—', value3: row.coverage.remarks
                                                 ? ` · ${row.coverage.remarks}`
-                                                : ''}
+                                                : '' })}
                                         </p>
                                     )}
                                     {row.progress.percent !== null && (
                                         <div className="mt-3">
                                             <div className="mb-1 flex justify-between text-xs">
                                                 <span>
-                                                    {row.progress.percent}%
-                                                    covered
+                                                    {t('syllabus.coveredPercent', { percent: row.progress.percent })}
                                                 </span>
                                                 <span>
-                                                    {row.progress.remaining}{' '}
-                                                    units remaining
+                                                    {t('syllabus.unitsRemainingRemaining', { remaining: row.progress.remaining })}
                                                 </span>
                                             </div>
                                             <div className="h-2 overflow-hidden rounded-full bg-muted">
@@ -523,20 +519,20 @@ export default function SyllabusAdminPage({
                                         </div>
                                     )}
                                     <p className="mt-2 text-sm font-semibold text-brand-ink">
-                                        Paper should be set up to:{' '}
+                                        {t('syllabus.paperShouldBeSetUp')}
                                         {!row.coverage
-                                            ? 'pending teacher submission'
+                                            ? t('syllabus.pendingTeacherSubmission')
                                             : row.coverage.status ===
                                                 'completed'
                                               ? row.to_unit
                                               : row.coverage.status ===
                                                   'partial'
                                                 ? (row.coverage.completed_to ??
-                                                  'not entered')
+                                                  t('syllabus.notEntered'))
                                                 : row.coverage.status ===
                                                     'not_started'
-                                                  ? 'no units taught yet'
-                                                  : 'no units taught yet'}
+                                                  ? t('syllabus.noUnitsTaughtYet')
+                                                  : t('syllabus.noUnitsTaughtYet')}
                                     </p>
                                     <div className="mt-3 flex flex-wrap gap-2 border-t border-border pt-3">
                                         {!row.locked && (
@@ -545,7 +541,7 @@ export default function SyllabusAdminPage({
                                                 className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3 text-xs"
                                             >
                                                 <Pencil className="size-4" />
-                                                Edit
+                                                {t('admission.form.edit')}
                                             </button>
                                         )}
                                         <button
@@ -558,8 +554,8 @@ export default function SyllabusAdminPage({
                                                 <Lock className="size-4" />
                                             )}
                                             {row.locked
-                                                ? 'Unlock term'
-                                                : 'Lock term'}
+                                                ? t('syllabus.unlockTerm')
+                                                : t('syllabus.lockTerm')}
                                         </button>
                                         {!row.coverage && (
                                             <button
@@ -567,7 +563,7 @@ export default function SyllabusAdminPage({
                                                 className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3 text-xs"
                                             >
                                                 <Send className="size-4" />
-                                                Remind
+                                                {t('syllabus.remind')}
                                             </button>
                                         )}
                                         {!row.locked && (
@@ -575,7 +571,7 @@ export default function SyllabusAdminPage({
                                                 onClick={() => remove(row)}
                                                 className="border-danger/30 text-danger min-h-11 rounded-lg border px-3 text-xs"
                                             >
-                                                Delete
+                                                {t('branches.delete')}
                                             </button>
                                         )}
                                     </div>
@@ -583,7 +579,7 @@ export default function SyllabusAdminPage({
                             ))
                         )}
                         <nav
-                            aria-label="Pagination"
+                            aria-label={t('userApprovals.pagination')}
                             className="flex flex-wrap justify-center gap-2"
                         >
                             {targets.links.map((link, i) => (
@@ -605,11 +601,11 @@ export default function SyllabusAdminPage({
                         >
                             <h2 className="text-lg font-semibold">
                                 {editing
-                                    ? 'Edit syllabus target'
-                                    : 'Define syllabus target'}
+                                    ? t('syllabus.editSyllabusTarget')
+                                    : t('syllabus.defineSyllabusTarget')}
                             </h2>
                             <label className="grid gap-1 text-sm">
-                                Academic year
+                                {t('admission.form.copy.academicYear')}
                                 <select
                                     className={input}
                                     value={form.academic_year_id}
@@ -620,7 +616,7 @@ export default function SyllabusAdminPage({
                                         })
                                     }
                                 >
-                                    <option value="">Select year</option>
+                                    <option value="">{t('syllabus.selectYear')}</option>
                                     {years.map((x) => (
                                         <option key={x.id} value={x.id}>
                                             {x.name}
@@ -630,7 +626,7 @@ export default function SyllabusAdminPage({
                                 <InputError message={errors.academic_year_id} />
                             </label>
                             <label className="grid gap-1 text-sm">
-                                Term
+                                {t('syllabus.term')}
                                 <select
                                     className={input}
                                     value={form.term}
@@ -643,14 +639,14 @@ export default function SyllabusAdminPage({
                                 >
                                     {terms.map((x) => (
                                         <option key={x.value} value={x.value}>
-                                            {x.label}
+                                            {t(x.labelKey)}
                                         </option>
                                     ))}
                                 </select>
                                 <InputError message={errors.term} />
                             </label>
                             <label className="grid gap-1 text-sm">
-                                Class
+                                {t('dash.class')}
                                 <select
                                     className={input}
                                     value={form.class_id}
@@ -662,7 +658,7 @@ export default function SyllabusAdminPage({
                                         })
                                     }
                                 >
-                                    <option value="">Select class</option>
+                                    <option value="">{t('mobile.selectClass')}</option>
                                     {classes.map((x) => (
                                         <option key={x.id} value={x.id}>
                                             {x.name}
@@ -672,7 +668,7 @@ export default function SyllabusAdminPage({
                                 <InputError message={errors.class_id} />
                             </label>
                             <label className="grid gap-1 text-sm">
-                                Book / subject
+                                {t('syllabus.bookSubject')}
                                 <select
                                     className={input}
                                     value={form.subject_id}
@@ -683,12 +679,12 @@ export default function SyllabusAdminPage({
                                         })
                                     }
                                 >
-                                    <option value="">Select book</option>
+                                    <option value="">{t('syllabus.selectBook')}</option>
                                     {filteredSubjects.map((x) => (
                                         <option key={x.id} value={x.id}>
                                             {x.name} · {x.unit_type}
                                             {x.total_units
-                                                ? ` (${x.total_units} units)`
+                                                ? t('syllabus.unitsTotal_unitsInBrackets', { total_units: x.total_units })
                                                 : ''}
                                         </option>
                                     ))}
@@ -697,7 +693,7 @@ export default function SyllabusAdminPage({
                             </label>
                             <div className="grid grid-cols-2 gap-3">
                                 <label className="grid gap-1 text-sm">
-                                    From unit
+                                    {t('syllabus.fromUnit')}
                                     <input
                                         className={input}
                                         value={form.from_unit}
@@ -712,7 +708,7 @@ export default function SyllabusAdminPage({
                                     <InputError message={errors.from_unit} />
                                 </label>
                                 <label className="grid gap-1 text-sm">
-                                    To unit
+                                    {t('syllabus.toUnit')}
                                     <input
                                         className={input}
                                         value={form.to_unit}
@@ -728,7 +724,7 @@ export default function SyllabusAdminPage({
                                 </label>
                             </div>
                             <label className="grid gap-1 text-sm">
-                                Description
+                                {t('platform.plans.about')}
                                 <textarea
                                     className="min-h-20 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm"
                                     value={form.description}
@@ -738,7 +734,7 @@ export default function SyllabusAdminPage({
                                             description: e.target.value,
                                         })
                                     }
-                                    placeholder="Para 1 to Para 5 up to page 12"
+                                    placeholder={t('syllabus.para1ToPara5')}
                                 />
                                 <InputError message={errors.description} />
                             </label>
@@ -748,10 +744,10 @@ export default function SyllabusAdminPage({
                                     className="min-h-11 flex-1 rounded-xl bg-brand px-4 text-sm font-semibold text-white"
                                 >
                                     {saving
-                                        ? 'Saving…'
+                                        ? t('admission.form.saving')
                                         : editing
-                                          ? 'Update target'
-                                          : 'Save target'}
+                                          ? t('syllabus.updateTarget')
+                                          : t('syllabus.saveTarget')}
                                 </button>
                                 {editing && (
                                     <button
@@ -759,7 +755,7 @@ export default function SyllabusAdminPage({
                                         onClick={startCreate}
                                         className="min-h-11 rounded-xl border px-4 text-sm"
                                     >
-                                        Cancel
+                                        {t('admission.form.copy.cancel')}
                                     </button>
                                 )}
                             </div>
@@ -770,18 +766,18 @@ export default function SyllabusAdminPage({
                                 router.post('/admin/syllabus/copy', copyForm, {
                                     preserveScroll: true,
                                     onSuccess: () =>
-                                        toast.success('Targets copied.'),
+                                        toast.success(t('syllabus.targetsCopied')),
                                 });
                             }}
                             className="space-y-3 rounded-2xl border border-border bg-card p-4"
                         >
                             <h2 className="flex items-center gap-2 text-lg font-semibold">
                                 <Copy className="size-4" />
-                                Copy from previous term/year
+                                {t('syllabus.copyFromPreviousTermYear')}
                             </h2>
                             <select
                                 className={input}
-                                aria-label="Source year"
+                                aria-label={t('syllabus.sourceYear')}
                                 value={copyForm.source_year_id}
                                 onChange={(e) =>
                                     setCopyForm({
@@ -790,7 +786,7 @@ export default function SyllabusAdminPage({
                                     })
                                 }
                             >
-                                <option value="">Source year</option>
+                                <option value="">{t('syllabus.sourceYear')}</option>
                                 {years.map((x) => (
                                     <option key={x.id} value={x.id}>
                                         {x.name}
@@ -799,7 +795,7 @@ export default function SyllabusAdminPage({
                             </select>
                             <select
                                 className={input}
-                                aria-label="Target year"
+                                aria-label={t('syllabus.targetYear')}
                                 value={copyForm.target_year_id}
                                 onChange={(e) =>
                                     setCopyForm({
@@ -808,7 +804,7 @@ export default function SyllabusAdminPage({
                                     })
                                 }
                             >
-                                <option value="">Target year</option>
+                                <option value="">{t('syllabus.targetYear')}</option>
                                 {years.map((x) => (
                                     <option key={x.id} value={x.id}>
                                         {x.name}
@@ -834,7 +830,7 @@ export default function SyllabusAdminPage({
                                                     key={x.value}
                                                     value={x.value}
                                                 >
-                                                    {x.label.split(' / ')[0]}
+                                                    {t(x.labelKey)}
                                                 </option>
                                             ))}
                                         </select>
@@ -842,13 +838,12 @@ export default function SyllabusAdminPage({
                                 )}
                             </div>
                             <button className="min-h-11 w-full rounded-xl border px-4 text-sm font-medium">
-                                Copy syllabus targets
+                                {t('syllabus.copySyllabusTargets')}
                             </button>
                         </form>
                         <div className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">
                             <BookOpen className="mb-2 size-5 text-brand" />
-                            Books use their unit type and optional total units
-                            from Academic Management → Subjects.
+                            {t('syllabus.booksUseTheirUnitType')}
                         </div>
                     </aside>
                 </div>

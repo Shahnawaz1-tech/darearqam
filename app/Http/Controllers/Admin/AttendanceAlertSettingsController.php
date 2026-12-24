@@ -73,19 +73,19 @@ class AttendanceAlertSettingsController extends Controller
         ]);
 
         if (! $settings['whatsapp_enabled'] && ! $settings['sms_enabled']) {
-            return back()->withErrors(['channels' => 'Select at least one parent messaging channel.']);
+            return back()->withErrors(['channels' => __('Select at least one parent messaging channel.')]);
         }
 
         if ($settings['enabled'] && $settings['whatsapp_enabled'] && (! filled(config('services.whatsapp_cloud.phone_number_id')) || ! filled(config('services.whatsapp_cloud.access_token')))) {
-            return back()->withErrors(['whatsapp_enabled' => 'Configure WhatsApp Cloud API credentials in the server environment before enabling these alerts.']);
+            return back()->withErrors(['whatsapp_enabled' => __('Configure WhatsApp Cloud API credentials in the server environment before enabling these alerts.')]);
         }
 
         if ($settings['enabled'] && $settings['sms_enabled'] && (! filled(config('services.twilio.account_sid')) || ! filled(config('services.twilio.auth_token')) || ! filled(config('services.twilio.sms_from')))) {
-            return back()->withErrors(['sms_enabled' => 'Configure Twilio SMS credentials in the server environment before enabling these alerts.']);
+            return back()->withErrors(['sms_enabled' => __('Configure Twilio SMS credentials in the server environment before enabling these alerts.')]);
         }
 
         $tenant->update(['attendance_alert_settings' => $settings]);
 
-        return back()->with('success', 'Attendance alert settings saved.');
+        return back()->with('success', __('Attendance alert settings saved.'));
     }
 }

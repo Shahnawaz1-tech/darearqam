@@ -4,6 +4,10 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { AdminPageContent } from '@/components/admin/admin-page-content';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
 import {
+    PaymentAccounts,
+    type PaymentSettings,
+} from '@/components/finance/payment-accounts';
+import {
     ConfirmDialog,
     EmptyCard,
     Field,
@@ -85,6 +89,7 @@ type Props = {
     canApprove: boolean;
     canSettings: boolean;
     settings: { dueDay: number; note: string | null };
+    payment: PaymentSettings;
     students?: StudentChoice[];
 };
 
@@ -97,6 +102,7 @@ export default function FeeSetup({
     canApprove,
     canSettings,
     settings,
+    payment,
     students,
 }: Props) {
     const { t, n, locale } = useI18n();
@@ -417,6 +423,8 @@ export default function FeeSetup({
                 )}
                 <Pager links={concessions.links} />
             </Panel>
+
+            <PaymentAccounts payment={payment} branches={branches} />
 
             {canSettings && <Settings settings={settings} />}
 

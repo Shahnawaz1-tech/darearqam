@@ -17,6 +17,7 @@ import {
 import { useState, type FormEvent } from 'react';
 import type { StudentCopy } from '@/components/student/copy';
 import { timetable } from '@/routes/student';
+import { useI18n } from '@/lib/i18n';
 
 type Course = {
     id: number;
@@ -114,17 +115,25 @@ type WeeklySlot = {
 
 const panel =
     'rounded-xl border border-[var(--student-border)] bg-[var(--student-card)] p-4 shadow-[var(--student-shadow)] sm:p-5';
-const dateText = (value: string | null, locale = 'en-PK') =>
+/** The page's own language, for dates and times. */
+const pageDateTag = () => {
+    const lang = typeof document === 'undefined' ? 'en' : document.documentElement.lang;
+
+    return lang === 'ur' || lang === 'ar' ? `${lang}-PK` : 'en-PK';
+};
+const dateText = (value: string | null, locale = pageDateTag()) =>
     value
         ? new Intl.DateTimeFormat(locale, {
               day: 'numeric',
               month: 'short',
+              numberingSystem: 'latn',
           }).format(new Date(value))
         : '—';
 const timeText = (value: string) =>
-    new Intl.DateTimeFormat('en-PK', {
+    new Intl.DateTimeFormat(pageDateTag(), {
         hour: 'numeric',
         minute: '2-digit',
+        numberingSystem: 'latn',
     }).format(new Date(value));
 
 export function SectionTitle({
@@ -1477,6 +1486,8 @@ export function Notices({
     }[];
     t: StudentCopy;
 }) {
+    const { t: translate } = useI18n();
+
     if (!items.length)
         return (
             <p className="py-6 text-center text-sm text-muted-foreground">
@@ -1496,7 +1507,7 @@ export function Notices({
                                 </p>
                                 {item.isNew && (
                                     <span className="rounded-full bg-danger-soft px-2 py-0.5 text-[9px] text-danger-ink">
-                                        New
+                                        {translate('platform.demo.status.new')}
                                     </span>
                                 )}
                             </div>

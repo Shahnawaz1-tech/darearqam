@@ -1,6 +1,9 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { AdminPageContent } from '@/components/admin/admin-page-content';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
+import { formatDate } from '@/components/exams/shared';
+import { useI18n } from '@/lib/i18n';
+import { useStatusWords } from '@/lib/status-words';
 
 type UserRow = {
     id: number;
@@ -27,21 +30,23 @@ const badge: Record<string, string> = {
 };
 
 export default function UserApprovals({ users, counts, filters }: Props) {
+    const { t, locale } = useI18n();
+    const word = useStatusWords();
     const cards = [
-        ['Registered', counts.total],
-        ['Pending', counts.pending],
-        ['Approved', counts.approved],
-        ['Rejected', counts.rejected],
-        ['Suspended', counts.suspended],
+        [t('userApprovals.registered'), counts.total],
+        [t('applications.status.pending'), counts.pending],
+        [t('applications.status.approved'), counts.approved],
+        [t('applications.status.rejected'), counts.rejected],
+        [t('platform.count.suspended'), counts.suspended],
     ];
     return (
         <>
-            <Head title="User approvals" />
+            <Head title={t('userApprovals.userApprovals')} />
             <AdminPageContent>
                 <AdminPageHeader
-                    eyebrow="Administration"
-                    title="User approvals"
-                    description="Review registrations for this school."
+                    eyebrow={t('userApprovals.administration')}
+                    title={t('userApprovals.userApprovals')}
+                    description={t('userApprovals.reviewRegistrationsForThisSchool')}
                 />
                 <section className="grid grid-cols-2 gap-3 lg:grid-cols-5">
                     {cards.map(([label, value]) => (
@@ -66,28 +71,28 @@ export default function UserApprovals({ users, counts, filters }: Props) {
                     <input
                         name="search"
                         defaultValue={filters.search}
-                        placeholder="Search name or email"
-                        aria-label="Search name or email"
+                        placeholder={t('common.searchNameOrEmail')}
+                        aria-label={t('common.searchNameOrEmail')}
                         className="min-h-11 rounded-lg border bg-background px-3"
                     />
                     <select
                         name="role"
                         defaultValue={filters.role ?? ''}
-                        aria-label="Filter account type"
+                        aria-label={t('userApprovals.filterAccountType')}
                         className="min-h-11 rounded-lg border bg-background px-3"
                     >
-                        <option value="">All account types</option>
-                        <option value="student">Student</option>
-                        <option value="parent">Parent</option>
-                        <option value="staff">Teacher / staff</option>
+                        <option value="">{t('userApprovals.allAccountTypes')}</option>
+                        <option value="student">{t('role.student')}</option>
+                        <option value="parent">{t('role.parent')}</option>
+                        <option value="staff">{t('userApprovals.teacherStaff')}</option>
                     </select>
                     <select
                         name="status"
                         defaultValue={filters.status ?? ''}
-                        aria-label="Filter approval status"
+                        aria-label={t('userApprovals.filterApprovalStatus')}
                         className="min-h-11 rounded-lg border bg-background px-3"
                     >
-                        <option value="">All statuses</option>
+                        <option value="">{t('dash.allStatuses')}</option>
                         {['pending', 'approved', 'rejected', 'suspended'].map(
                             (s) => (
                                 <option key={s}>{s}</option>
@@ -95,7 +100,7 @@ export default function UserApprovals({ users, counts, filters }: Props) {
                         )}
                     </select>
                     <button className="min-h-11 rounded-lg bg-emerald-800 px-5 font-semibold text-white">
-                        Filter
+                        {t('dash.filter')}
                     </button>
                 </Form>
                 <div className="overflow-hidden rounded-xl border bg-card">
@@ -104,12 +109,12 @@ export default function UserApprovals({ users, counts, filters }: Props) {
                             <thead className="bg-muted/60">
                                 <tr>
                                     {[
-                                        'Name',
-                                        'Email',
-                                        'Phone',
-                                        'Account type',
-                                        'Registered',
-                                        'Status',
+                                        t('studentProfile.name'),
+                                        t('common.email'),
+                                        t('studentProfile.phone'),
+                                        t('userApprovals.accountType'),
+                                        t('userApprovals.registered'),
+                                        t('dash.status'),
                                         '',
                                     ].map((h) => (
                                         <th
@@ -127,27 +132,23 @@ export default function UserApprovals({ users, counts, filters }: Props) {
                                         <td className="px-4 py-3 font-medium">
                                             {user.name}
                                         </td>
-                                        <td data-label="Email" className="px-4 py-3">
+                                        <td data-label={t('common.email')} className="px-4 py-3">
                                             {user.email}
                                         </td>
-                                        <td data-label="Phone" className="px-4 py-3">
+                                        <td data-label={t('mobile.phone')} className="px-4 py-3">
                                             {user.phone || '—'}
                                         </td>
-                                        <td data-label="Account type" className="px-4 py-3 capitalize">
-                                            {user.role}
+                                        <td data-label={t('userApprovals.accountType')} className="px-4 py-3 capitalize">
+                                            {word(user.role)}
                                         </td>
-                                        <td data-label="Registered" className="px-4 py-3">
-                                            {user.created_at
-                                                ? new Date(
-                                                      user.created_at,
-                                                  ).toLocaleDateString()
-                                                : '—'}
+                                        <td data-label={t('userApprovals.registered')} className="px-4 py-3">
+                                            {formatDate(user.created_at, locale)}
                                         </td>
-                                        <td data-label="Status" className="px-4 py-3">
+                                        <td data-label={t('dash.status')} className="px-4 py-3">
                                             <span
                                                 className={`rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${badge[user.status] ?? ''}`}
                                             >
-                                                {user.status}
+                                                {word(user.status)}
                                             </span>
                                         </td>
                                         <td className="px-4 py-3">
@@ -155,7 +156,7 @@ export default function UserApprovals({ users, counts, filters }: Props) {
                                                 href={`/admin/user-approvals/${user.id}`}
                                                 className="font-semibold text-emerald-800"
                                             >
-                                                View
+                                                {t('common.view')}
                                             </Link>
                                         </td>
                                     </tr>
@@ -166,8 +167,7 @@ export default function UserApprovals({ users, counts, filters }: Props) {
                                             colSpan={7}
                                             className="px-4 py-12 text-center text-muted-foreground"
                                         >
-                                            No registrations match these
-                                            filters.
+                                            {t('userApprovals.noRegistrationsMatchTheseFilters')}
                                         </td>
                                     </tr>
                                 )}
@@ -175,7 +175,7 @@ export default function UserApprovals({ users, counts, filters }: Props) {
                         </table>
                     </div>
                     <nav
-                        aria-label="Pagination"
+                        aria-label={t('userApprovals.pagination')}
                         className="flex flex-wrap gap-2 border-t p-3"
                     >
                         {users.links.map((link, i) => (

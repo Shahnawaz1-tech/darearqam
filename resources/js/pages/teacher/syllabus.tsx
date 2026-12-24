@@ -1,5 +1,6 @@
 import { Head, router, usePoll } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
+import { formatDate } from '@/components/exams/shared';
 import { BookOpenCheck, LockKeyhole, Save } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -66,7 +67,7 @@ export default function TeacherSyllabusPage({
             preserveScroll: true,
             onError: (issue) =>
                 setErrors((current) => ({ ...current, [item.id]: issue })),
-            onSuccess: () => toast.success('Coverage محفوظ ہو گئی۔'),
+            onSuccess: () => toast.success(t('syllabus.coverageSaved')),
             onFinish: () => setBusyId(null),
         });
     }
@@ -86,17 +87,16 @@ export default function TeacherSyllabusPage({
                 <header>
                     <h1 className="text-2xl font-bold text-brand-ink">
                         {operatorMode
-                            ? `${t('syllabus.operatorTitle')} · نصاب کا اندراج`
-                            : `${t('syllabus.myTitle')} · میرا نصاب`}
+                            ? t('syllabus.operatorTitle')
+                            : t('syllabus.myTitle')}
                     </h1>
                     <p className="mt-1 text-sm text-muted-foreground">
-                        Compare each term target with the teaching completed
-                        before exams.
+                        {t('syllabus.compareEachTermTargetWith')}
                     </p>
                 </header>
                 {operatorMode && (
                     <label className="grid max-w-xl gap-1.5 text-sm font-medium">
-                        Select teacher
+                        {t('syllabus.selectTeacher')}
                         <select
                             className={input}
                             value={selectedTeacherId ?? ''}
@@ -104,7 +104,7 @@ export default function TeacherSyllabusPage({
                                 updateTeacher(event.target.value)
                             }
                         >
-                            <option value="">Select teacher</option>
+                            <option value="">{t('syllabus.selectTeacher')}</option>
                             {teacherOptions.map((teacher) => (
                                 <option key={teacher.id} value={teacher.id}>
                                     {teacher.name}
@@ -115,12 +115,11 @@ export default function TeacherSyllabusPage({
                 )}
                 {operatorMode && !selectedTeacherId ? (
                     <section className="rounded-2xl border border-dashed border-border-strong bg-card p-10 text-center text-sm text-muted-foreground">
-                        Choose a teacher to enter their assigned syllabus
-                        coverage.
+                        {t('syllabus.chooseATeacherToEnter')}
                     </section>
                 ) : targets.length === 0 ? (
                     <section className="rounded-2xl border border-dashed border-border-strong bg-card p-10 text-center text-sm text-muted-foreground">
-                        No syllabus targets are assigned to you for this term.
+                        {t('syllabus.noSyllabusTargetsAreAssigned')}
                     </section>
                 ) : (
                     <div className="grid gap-4 lg:grid-cols-2">
@@ -140,25 +139,24 @@ export default function TeacherSyllabusPage({
                                             <p className="mt-1 text-sm text-muted-foreground">
                                                 {item.class} ·{' '}
                                                 {item.academic_year} ·{' '}
-                                                {item.term.replace('_', ' ')}
+                                                {t(item.term === 'half_yearly' ? 'syllabus.halfYearly' : item.term === 'annual' ? 'syllabus.annual' : 'syllabus.quarterly')}
                                             </p>
                                             {operatorMode && (
                                                 <p className="mt-1 text-sm font-medium">
-                                                    Teacher: {item.teacher_name}
+                                                    {t('syllabus.teacherTeacher_name', { teacher_name: item.teacher_name })}
                                                 </p>
                                             )}
                                         </div>
                                         {item.locked && (
                                             <span className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2.5 py-1 text-xs">
                                                 <LockKeyhole className="size-3.5" />
-                                                Locked
+                                                {t('syllabus.locked')}
                                             </span>
                                         )}
                                     </div>
                                     <div className="mt-4 rounded-xl bg-muted/50 p-3 text-sm">
                                         <p className="font-semibold">
-                                            Target: {item.from_unit} –{' '}
-                                            {item.to_unit}{' '}
+                                            {t('syllabus.targetFrom_unitTo_unit', { from_unit: item.from_unit, to_unit: item.to_unit })}
                                             <span className="font-normal text-muted-foreground">
                                                 ({item.unit_type})
                                             </span>
@@ -173,12 +171,10 @@ export default function TeacherSyllabusPage({
                                         <div className="mt-3">
                                             <div className="mb-1 flex justify-between text-xs">
                                                 <span>
-                                                    Progress{' '}
-                                                    {item.progress.percent}%
+                                                    {t('syllabus.progressPercent', { percent: item.progress.percent })}
                                                 </span>
                                                 <span>
-                                                    {item.progress.remaining}{' '}
-                                                    units remaining
+                                                    {t('syllabus.unitsRemainingRemaining', { remaining: item.progress.remaining })}
                                                 </span>
                                             </div>
                                             <div className="h-2 overflow-hidden rounded-full bg-muted">
@@ -199,7 +195,7 @@ export default function TeacherSyllabusPage({
                                         }}
                                     >
                                         <label className="grid gap-1 text-sm">
-                                            مکمل شدہ ابتدا
+                                            {t('syllabus.completedFrom')}
                                             <input
                                                 name="completed_from"
                                                 className={input}
@@ -210,7 +206,7 @@ export default function TeacherSyllabusPage({
                                             />
                                         </label>
                                         <label className="grid gap-1 text-sm">
-                                            مکمل شدہ اختتام
+                                            {t('syllabus.completedTo')}
                                             <input
                                                 name="completed_to"
                                                 className={input}
@@ -226,7 +222,7 @@ export default function TeacherSyllabusPage({
                                                 ''}
                                         </p>
                                         <label className="grid gap-1 text-sm sm:col-span-2">
-                                            حیثیت
+                                            {t('dash.status')}
                                             <select
                                                 name="status"
                                                 className={input}
@@ -237,13 +233,13 @@ export default function TeacherSyllabusPage({
                                                 disabled={item.locked}
                                             >
                                                 <option value="completed">
-                                                    مکمل نصاب پڑھا دیا
+                                                    {t('syllabus.taughtAll')}
                                                 </option>
                                                 <option value="partial">
-                                                    جزوی نصاب پڑھایا
+                                                    {t('syllabus.taughtPart')}
                                                 </option>
                                                 <option value="not_started">
-                                                    شروع نہیں کیا
+                                                    {t('syllabus.notStarted')}
                                                 </option>
                                             </select>
                                         </label>
@@ -251,7 +247,7 @@ export default function TeacherSyllabusPage({
                                             {rowErrors.status || ''}
                                         </p>
                                         <label className="grid gap-1 text-sm sm:col-span-2">
-                                            تبصرہ / باقی نصاب
+                                            {t('syllabus.remarksRemaining')}
                                             <textarea
                                                 name="remarks"
                                                 maxLength={2000}
@@ -264,14 +260,10 @@ export default function TeacherSyllabusPage({
                                         </label>
                                         {actual?.submitted_at && (
                                             <p className="text-xs text-muted-foreground sm:col-span-2">
-                                                Submitted{' '}
-                                                {new Date(
-                                                    actual.submitted_at,
-                                                ).toLocaleString()}{' '}
-                                                ·{' '}
+                                                {t('syllabus.submittedValue', { value: formatDate(actual.submitted_at, i18n.language) })}
                                                 {actual.source === 'operator'
-                                                    ? 'Entered by operator'
-                                                    : 'Entered by teacher'}
+                                                    ? t('syllabus.enteredByOperator')
+                                                    : t('syllabus.enteredByTeacher')}
                                             </p>
                                         )}
                                         <button
@@ -283,18 +275,16 @@ export default function TeacherSyllabusPage({
                                         >
                                             <Save className="size-4" />
                                             {busyId === item.id
-                                                ? 'محفوظ ہو رہا ہے…'
+                                                ? t('admission.form.saving')
                                                 : actual
-                                                  ? 'اندراج اپڈیٹ کریں'
-                                                  : 'اندراج جمع کریں'}
+                                                  ? t('syllabus.updateEntry')
+                                                  : t('syllabus.submitEntry')}
                                         </button>
                                     </form>
                                     {item.progress.percent === null && (
                                         <p className="mt-3 inline-flex items-center gap-1 text-xs text-muted-foreground">
                                             <BookOpenCheck className="size-3.5" />
-                                            Custom units use the written
-                                            description; numeric progress is not
-                                            available.
+                                            {t('syllabus.customUnitsUseTheWritten')}
                                         </p>
                                     )}
                                 </article>

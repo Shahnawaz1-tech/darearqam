@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Student;
 use App\Http\Controllers\Controller;
 use App\Models\ClassDiary;
 use App\Models\LeaveRequest;
+use App\Models\PaymentAccount;
 use App\Models\Student;
 use App\Models\StudentExamSummary;
 use App\Models\StudentFeeInvoice;
@@ -249,7 +250,7 @@ class DashboardController extends Controller
             $slotHours = $hoursOn($day->dayOfWeek);
             $hours = $attendedByDate->has($day->toDateString()) ? $slotHours : 0.0;
             $thisWeekHours += $hours;
-            $days[] = ['label' => $day->format('D'), 'date' => $day->toDateString(), 'hours' => round($hours, 1), 'lastWeekHours' => 0];
+            $days[] = ['label' => $day->translatedFormat('D'), 'date' => $day->toDateString(), 'hours' => round($hours, 1), 'lastWeekHours' => 0];
         }
         for ($i = 0; $i < 7; $i++) {
             $day = $lastWeekStart->addDays($i);
@@ -436,6 +437,7 @@ class DashboardController extends Controller
             'fees' => ['month' => $month, 'amount' => $feeAmount, 'paid' => $feePaid, 'balance' => max(0, $feeAmount - $feePaid), 'dueDate' => $dueDate, 'overdue' => (clone $bills)->overdue()->exists(), 'history' => StudentFeeInvoice::forFamily($studentId, 24)],
             'latestResult' => $latestResult,
             'resultsHistory' => $resultHistory,
+            'howToPay' => PaymentAccount::forOwing($studentId),
             'wifaqResults' => WifaqEntry::publishedFor($studentId),
             'upcomingExams' => $upcomingExams,
             'hifz' => $hifz,
@@ -484,7 +486,7 @@ class DashboardController extends Controller
     {
         $hijri = null;
         if (class_exists(\IntlDateFormatter::class)) {
-            $formatter = new \IntlDateFormatter('en_US@calendar=islamic-umalqura', \IntlDateFormatter::LONG, \IntlDateFormatter::NONE, $date->timezone->getName(), \IntlDateFormatter::TRADITIONAL, 'd MMMM yyyy');
+            $formatter = new \IntlDateFormatter(app()->getLocale().'_PK@calendar=islamic-umalqura;numbers=latn', \IntlDateFormatter::LONG, \IntlDateFormatter::NONE, $date->timezone->getName(), \IntlDateFormatter::TRADITIONAL, 'd MMMM yyyy');
             $hijri = $formatter->format($date);
         }
         if ($tenant->prayer_latitude === null || $tenant->prayer_longitude === null) {

@@ -6,6 +6,7 @@ import {
     index as attendanceIndex,
     store as storeStudentAttendance,
 } from '@/actions/App/Http/Controllers/Admin/AttendanceController';
+import { TellParents } from '@/components/attendance/tell-parents';
 import { MobileAttendanceRow } from '@/components/mobile/MobileAttendanceRow';
 import { MobilePageHeader } from '@/components/mobile/MobilePageHeader';
 import { useI18n } from '@/lib/i18n';
@@ -21,6 +22,10 @@ export interface MobileAttendanceStudent {
     section_id: number | null;
     photo_url: string | null;
     status: Status | null;
+    father_name: string | null;
+    class_name: string | null;
+    section_name: string | null;
+    whatsapp: string | null;
 }
 
 type Props = {
@@ -154,11 +159,11 @@ export function MobileAttendance({ students, classes, date, summary, filters }: 
                             type="button"
                             onClick={() => visit({ session: s })}
                             className={cn(
-                                'flex-1 rounded-xl border px-3 py-2 text-sm font-semibold capitalize',
+                                'flex-1 rounded-xl border px-3 py-2 text-sm font-semibold',
                                 session === s ? 'border-plum bg-plum-100 text-plum' : 'border-border bg-card',
                             )}
                         >
-                            {s === 'morning' ? 'Morning' : 'Evening'}
+                            {t(s === 'morning' ? 'attendance.reports.morning' : 'attendance.reports.evening')}
                         </button>
                     ))}
                 </div>
@@ -189,6 +194,7 @@ export function MobileAttendance({ students, classes, date, summary, filters }: 
                                 className="min-w-0 flex-1 bg-transparent text-sm outline-none"
                             />
                         </label>
+                        <TellParents students={students} date={date} session={session} className="h-11 w-full" />
                         {visible.length === 0 ? (
                             <p className="rounded-xl bg-card p-6 text-center text-sm text-foreground-tertiary shadow-sm">
                                 {students.length === 0 && !filters.class_id ? t('mobile.noClassSelected') : t('mobile.noStudents')}

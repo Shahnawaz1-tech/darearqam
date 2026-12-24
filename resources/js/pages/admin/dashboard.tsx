@@ -131,25 +131,26 @@ interface Props extends Record<string, unknown> {
 
 /* ─── Helpers ───────────────────────────────────────────────────── */
 function StatusBadge({ status }: { status: string }) {
+    const { t } = useI18n();
     const s = status.toLowerCase();
     if (s === 'active')
         return (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-success-soft px-2.5 py-0.5 text-[11px] font-bold text-success-ink ring-1 ring-success-border">
                 <span className="size-1.5 rounded-full bg-spring-green-600" />
-                Active
+                {t('mobile.active')}
             </span>
         );
     if (s === 'inactive')
         return (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-danger-soft px-2.5 py-0.5 text-[11px] font-bold text-danger-ink ring-1 ring-danger-border">
                 <span className="size-1.5 rounded-full bg-rose-500" />
-                Inactive
+                {t('mobile.inactive')}
             </span>
         );
     return (
         <span className="inline-flex items-center gap-1.5 rounded-full bg-warning-soft px-2.5 py-0.5 text-[11px] font-bold text-warning-ink ring-1 ring-warning-border">
             <span className="size-1.5 rounded-full bg-amber-500" />
-            Pending
+            {t('applications.status.pending')}
         </span>
     );
 }
@@ -285,7 +286,7 @@ function AdminDashboardDesktop({
     const peakPt = svgPts.find((p) => p.date === peak.date);
     const dayLabel = (date: string, fallback: string) =>
         date
-            ? new Intl.DateTimeFormat(locale === 'ur' ? 'ur-PK' : 'en-US', {
+            ? new Intl.DateTimeFormat(locale === 'en' ? 'en-US' : `${locale}-PK`, {
                   weekday: 'short',
               }).format(new Date(`${date}T00:00:00`))
             : fallback;
@@ -391,9 +392,9 @@ function AdminDashboardDesktop({
                     >
                         <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                         <p className="leading-6">
-                            <strong>DEMO DATA ACTIVE</strong> — These records are sample data.{' '}
+                            <strong>{t('dashboard.demoDataActive')}</strong> {' '}{t('dashboard.theseRecordsAreSampleData')}
                             <Link href="/admin/settings/demo-data" className="underline underline-offset-2 hover:no-underline">
-                                Remove from Settings → Demo Data Management
+                                {t('dashboard.removeFromSettingsDemoData')}
                             </Link>.
                         </p>
                     </div>
@@ -999,7 +1000,7 @@ function AdminDashboardDesktop({
                                         )}
                                         {act.type === 'fee' && (
                                             <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-warning-soft text-xs font-bold text-warning-ink">
-                                                Rs
+                                                {t('dashboard.rs')}
                                             </div>
                                         )}
                                         {act.type === 'notice' && (
@@ -1117,7 +1118,7 @@ function AdminDashboardDesktop({
                                     }}
                                     className="h-8.5 rounded-xl border border-border bg-muted/70 px-2.5 text-xs font-medium text-foreground-secondary focus:ring-1 focus:ring-iris focus:outline-none"
                                 >
-                                    <option value="all">All Classes</option>
+                                    <option value="all">{t('common.allClasses')}</option>
                                     {classes.map((c) => (
                                         <option key={c.id} value={String(c.id)}>
                                             {c.name}
@@ -1134,11 +1135,11 @@ function AdminDashboardDesktop({
                                     <option value="all">
                                         {t('dash.allStatuses')}
                                     </option>
-                                    <option value="active">Active</option>
+                                    <option value="active">{t('mobile.active')}</option>
                                     <option value="pending_admission">
-                                        Pending
+                                        {t('applications.status.pending')}
                                     </option>
-                                    <option value="inactive">Inactive</option>
+                                    <option value="inactive">{t('mobile.inactive')}</option>
                                 </select>
                                 {/* Search */}
                                 <div className="relative">
@@ -1224,7 +1225,7 @@ function AdminDashboardDesktop({
                                                 colSpan={7}
                                                 className="py-10 text-center text-sm text-foreground-faint"
                                             >
-                                                No students found
+                                                {t('dash.noStudents')}
                                             </td>
                                         </tr>
                                     ) : (
@@ -1324,7 +1325,7 @@ function AdminDashboardDesktop({
                                                         </p>
                                                     </div>
                                                     <span className="shrink-0 font-semibold text-foreground">
-                                                        Rs {n(payment.amount)}
+                                                        {t('finance.rupees', { amount: n(payment.amount) })}
                                                     </span>
                                                 </div>
                                             ))

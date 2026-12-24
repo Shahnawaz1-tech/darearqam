@@ -164,13 +164,13 @@ class AttendanceController extends Controller
 
             if ((int) $student->class_id !== (int) $entry['class_id']) {
                 throw ValidationException::withMessages([
-                    "attendance.{$index}.class_id" => 'The selected class does not match this student.',
+                    "attendance.{$index}.class_id" => __('The selected class does not match this student.'),
                 ]);
             }
 
             if (isset($entry['section_id']) && (int) $entry['section_id'] !== (int) $student->section_id) {
                 throw ValidationException::withMessages([
-                    "attendance.{$index}.section_id" => 'The selected section does not match this student.',
+                    "attendance.{$index}.section_id" => __('The selected section does not match this student.'),
                 ]);
             }
 
@@ -191,7 +191,7 @@ class AttendanceController extends Controller
             $request->user()->id,
         );
 
-        return back()->with('success', 'Attendance saved.');
+        return back()->with('success', __('Attendance saved.'));
     }
 
     public function destroy(Attendance $attendance): RedirectResponse
@@ -199,7 +199,7 @@ class AttendanceController extends Controller
         Gate::authorize('manageAttendance', $attendance->student);
         $attendance->delete();
 
-        return back()->with('success', 'Student attendance record deleted.');
+        return back()->with('success', __('Student attendance record deleted.'));
     }
 
     public function exportReport(Request $request): HttpResponse

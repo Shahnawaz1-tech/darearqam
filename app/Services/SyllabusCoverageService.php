@@ -62,7 +62,7 @@ class SyllabusCoverageService
         abort_unless($tenantId !== null && (int) $target->tenant_id === (int) $tenantId, 404);
 
         if ($target->locked_at !== null && ! $actor->can('manageTargets', $target)) {
-            throw ValidationException::withMessages(['status' => 'This term is locked for paper setting.']);
+            throw ValidationException::withMessages(['status' => __('This term is locked for paper setting.')]);
         }
 
         return DB::transaction(function () use ($target, $teacherId, $actor, $data, $tenantId): SyllabusCoverage {

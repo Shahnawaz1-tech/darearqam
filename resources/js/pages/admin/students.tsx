@@ -14,6 +14,8 @@ import {
     X,
 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
+import { formatDate } from '@/components/exams/shared';
+import { useStatusWords } from '@/lib/status-words';
 import { useI18n } from '@/lib/i18n';
 import type { LoginLinks } from '@/components/students/login-links-dialog';
 import { LoginLinksDialog } from '@/components/students/login-links-dialog';
@@ -179,15 +181,6 @@ const statusBadge: Record<string, string> = {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function shortDate(iso: string | null): string {
-    if (!iso) return '—';
-    return new Date(iso).toLocaleDateString('en-GB', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-    });
-}
-
 function formDataFromStudent(s: Student): StudentFormData {
     return {
         ...emptyForm,
@@ -246,6 +239,7 @@ function QuickStudentFormFields({
     teachers: TeacherOption[];
     onChange: (key: keyof StudentFormData, value: string) => void;
 }) {
+    const { t } = useI18n();
     const selectedClass = classes.find((item) => String(item.id) === data.class_id);
     const eligibleSections = sections.filter(
         (section) =>
@@ -290,38 +284,38 @@ function QuickStudentFormFields({
         <div className="space-y-5">
             <section className="space-y-3 rounded-xl border border-border bg-card p-4 sm:p-5">
                 <div>
-                    <h3 className="font-semibold text-foreground">Student details</h3>
-                    <p className="text-sm text-muted-foreground">Basic information for the student record.</p>
+                    <h3 className="font-semibold text-foreground">{t('common.studentDetails')}</h3>
+                    <p className="text-sm text-muted-foreground">{t('students.basicInformationForTheStudent')}</p>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     <div className="sm:col-span-2 lg:col-span-3">
-                        <label className="mb-1.5 block text-sm font-medium">Student name <span className="text-destructive">*</span></label>
-                        <Input autoFocus required maxLength={100} placeholder="Enter student's full name" {...field('name')} />
+                        <label className="mb-1.5 block text-sm font-medium">{t('dash.studentName')}{' '} <span className="text-destructive">*</span></label>
+                        <Input autoFocus required maxLength={100} placeholder={t('students.enterStudentsFullName')} {...field('name')} />
                         <InputError message={errors.name} className="mt-1" />
                     </div>
                     <div>
-                        <label className="mb-1.5 block text-sm font-medium">Gender <span className="text-destructive">*</span></label>
+                        <label className="mb-1.5 block text-sm font-medium">{t('mobile.gender')}{' '} <span className="text-destructive">*</span></label>
                         <select required className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" {...field('gender')}>
-                            <option value="">Select gender</option>
-                            <option value="male">Boy</option>
-                            <option value="female">Girl</option>
-                            <option value="other">Other</option>
+                            <option value="">{t('students.selectGender')}</option>
+                            <option value="male">{t('apply.male')}</option>
+                            <option value="female">{t('apply.female')}</option>
+                            <option value="other">{t('admission.form.other')}</option>
                         </select>
                         <InputError message={errors.gender} className="mt-1" />
                     </div>
                     <div>
-                        <label className="mb-1.5 block text-sm font-medium">Date of birth</label>
+                        <label className="mb-1.5 block text-sm font-medium">{t('students.dateOfBirth')}</label>
                         <Input type="date" max={new Date().toISOString().slice(0, 10)} {...field('date_of_birth')} />
                         <InputError message={errors.date_of_birth} className="mt-1" />
                     </div>
                     <div>
-                        <label className="mb-1.5 block text-sm font-medium">Father&apos;s name</label>
-                        <Input maxLength={100} placeholder="Father's full name" {...field('father_name')} />
+                        <label className="mb-1.5 block text-sm font-medium">{t('admission.form.copy.fatherName')}</label>
+                        <Input maxLength={100} placeholder={t('students.fathersFullName')} {...field('father_name')} />
                         <InputError message={errors.father_name} className="mt-1" />
                     </div>
                     <div>
-                        <label className="mb-1.5 block text-sm font-medium">Phone number</label>
-                        <Input type="tel" maxLength={32} placeholder="Student or family phone" {...field('phone')} />
+                        <label className="mb-1.5 block text-sm font-medium">{t('site.form.phone')}</label>
+                        <Input type="tel" maxLength={32} placeholder={t('students.studentOrFamilyPhone')} {...field('phone')} />
                         <InputError message={errors.phone} className="mt-1" />
                     </div>
                 </div>
@@ -329,100 +323,100 @@ function QuickStudentFormFields({
 
             <section className="space-y-3 rounded-xl border border-border bg-card p-4 sm:p-5">
                 <div>
-                    <h3 className="font-semibold text-foreground">Class & placement</h3>
-                    <p className="text-sm text-muted-foreground">Choose the student&apos;s class and admission status.</p>
+                    <h3 className="font-semibold text-foreground">{t('students.classPlacement')}</h3>
+                    <p className="text-sm text-muted-foreground">{t('students.chooseTheStudentsClassAnd')}</p>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     <div>
-                        <label className="mb-1.5 block text-sm font-medium">Class</label>
+                        <label className="mb-1.5 block text-sm font-medium">{t('dash.class')}</label>
                         <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" {...field('class_id')}>
-                            <option value="">No class assigned</option>
-                            {classes.map((item) => <option key={item.id} value={item.id} disabled={!item.is_active}>{item.name}{item.is_active ? '' : ' (Inactive)'}</option>)}
+                            <option value="">{t('students.noClassAssigned')}</option>
+                            {classes.map((item) => <option key={item.id} value={item.id} disabled={!item.is_active}>{item.name}{item.is_active ? '' : t('common.inactiveInBrackets')}</option>)}
                         </select>
                         <InputError message={errors.class_id} className="mt-1" />
                     </div>
                     <div>
-                        <label className="mb-1.5 block text-sm font-medium">Section</label>
+                        <label className="mb-1.5 block text-sm font-medium">{t('dash.section')}</label>
                         <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" disabled={!data.class_id} {...field('section_id')}>
-                            <option value="">No section assigned</option>
+                            <option value="">{t('students.noSectionAssigned')}</option>
                             {eligibleSections.map((section) => <option key={section.id} value={section.id}>{section.name}</option>)}
                         </select>
                         <InputError message={errors.section_id} className="mt-1" />
                     </div>
                     <div>
-                        <label className="mb-1.5 block text-sm font-medium">Branch</label>
+                        <label className="mb-1.5 block text-sm font-medium">{t('admission.form.branch')}</label>
                         <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" {...field('branch_id')}>
-                            <option value="">Main / unassigned</option>
+                            <option value="">{t('admission.form.mainBranch')}</option>
                             {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
                         </select>
                         <InputError message={errors.branch_id} className="mt-1" />
                     </div>
                     <div>
-                        <label className="mb-1.5 block text-sm font-medium">Assigned teacher</label>
+                        <label className="mb-1.5 block text-sm font-medium">{t('admission.form.teacher')}</label>
                         <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" disabled={!data.class_id} {...field('assigned_teacher_id')}>
-                            <option value="">No teacher assigned</option>
+                            <option value="">{t('admission.form.noTeacher')}</option>
                             {teachers.filter((teacher) => teacher.class_ids.includes(Number(data.class_id))).map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.name}</option>)}
                         </select>
                         <InputError message={errors.assigned_teacher_id} className="mt-1" />
                     </div>
                     <div>
-                        <label className="mb-1.5 block text-sm font-medium">Status <span className="text-destructive">*</span></label>
+                        <label className="mb-1.5 block text-sm font-medium">{t('dash.status')}{' '} <span className="text-destructive">*</span></label>
                         <select required className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" {...field('status')}>
-                            <option value="active">Active</option>
-                            <option value="pending_admission">Pending admission</option>
-                            <option value="inactive">Inactive</option>
-                            <option value="suspended">Suspended</option>
-                            <option value="transferred">Transferred</option>
-                            <option value="graduated">Graduated</option>
-                            <option value="withdrawn">Withdrawn</option>
+                            <option value="active">{t('mobile.active')}</option>
+                            <option value="pending_admission">{t('students.pendingAdmission')}</option>
+                            <option value="inactive">{t('mobile.inactive')}</option>
+                            <option value="suspended">{t('platform.count.suspended')}</option>
+                            <option value="transferred">{t('students.transferred')}</option>
+                            <option value="graduated">{t('students.graduated')}</option>
+                            <option value="withdrawn">{t('library.status.withdrawn')}</option>
                         </select>
                         <InputError message={errors.status} className="mt-1" />
                     </div>
                     <div>
-                        <label className="mb-1.5 block text-sm font-medium">Monthly fee</label>
+                        <label className="mb-1.5 block text-sm font-medium">{t('admission.form.monthlyFee')}</label>
                         <Input type="number" min="0" max="999999.99" step="0.01" placeholder="0.00" {...field('monthly_fee')} />
                         <InputError message={errors.monthly_fee} className="mt-1" />
                     </div>
-                    {selectedClass && <p className="text-sm text-muted-foreground sm:col-span-2">Academic session: <span className="font-medium text-foreground">{selectedClass.session || 'Not set'}</span></p>}
+                    {selectedClass && <p className="text-sm text-muted-foreground sm:col-span-2">{t('students.academicSession')}{' '} <span className="font-medium text-foreground">{selectedClass.session || t('academicSessions.notSet')}</span></p>}
                 </div>
             </section>
 
             <section className="space-y-3 rounded-xl border border-border bg-card p-4 sm:p-5">
                 <div>
-                    <h3 className="font-semibold text-foreground">Parent / guardian</h3>
-                    <p className="text-sm text-muted-foreground">Contact details used for communication and parent access.</p>
+                    <h3 className="font-semibold text-foreground">{t('students.parentGuardian')}</h3>
+                    <p className="text-sm text-muted-foreground">{t('students.contactDetailsUsedForCommunication')}</p>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     <div>
-                        <label className="mb-1.5 block text-sm font-medium">Mother&apos;s name</label>
+                        <label className="mb-1.5 block text-sm font-medium">{t('parent.motherName')}</label>
                         <Input maxLength={100} {...field('mother_name')} />
                     </div>
                     <div>
-                        <label className="mb-1.5 block text-sm font-medium">Guardian&apos;s name</label>
+                        <label className="mb-1.5 block text-sm font-medium">{t('students.guardiansName')}</label>
                         <Input maxLength={100} {...field('guardian_name')} />
                     </div>
                     <div>
-                        <label className="mb-1.5 block text-sm font-medium">Relationship</label>
-                        <Input maxLength={50} placeholder="e.g. Father, Mother" {...field('guardian_relationship')} />
+                        <label className="mb-1.5 block text-sm font-medium">{t('admission.form.relationship')}</label>
+                        <Input maxLength={50} placeholder={t('students.eGFatherMother')} {...field('guardian_relationship')} />
                     </div>
                     <div>
-                        <label className="mb-1.5 block text-sm font-medium">Guardian phone</label>
+                        <label className="mb-1.5 block text-sm font-medium">{t('students.guardianPhone')}</label>
                         <Input type="tel" maxLength={32} {...field('guardian_phone')} />
                         <InputError message={errors.guardian_phone} className="mt-1" />
                     </div>
                     <div>
-                        <label className="mb-1.5 block text-sm font-medium">B-Form number</label>
+                        <label className="mb-1.5 block text-sm font-medium">{t('admission.form.copy.bform')}</label>
                         <Input maxLength={20} {...field('b_form')} />
                         <InputError message={errors.b_form} className="mt-1" />
                     </div>
                     <div>
-                        <label className="mb-1.5 block text-sm font-medium">Emergency contact</label>
+                        <label className="mb-1.5 block text-sm font-medium">{t('admission.form.copy.emergency')}</label>
                         <Input type="tel" maxLength={32} {...field('emergency_contact')} />
                         <InputError message={errors.emergency_contact} className="mt-1" />
                     </div>
                     <div className="sm:col-span-2 lg:col-span-3">
-                        <label className="mb-1.5 block text-sm font-medium">Home address</label>
-                        <textarea maxLength={1000} className="min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] focus-visible:outline-none" placeholder="Street, area, city" value={data.address} onChange={(event) => onChange('address', event.target.value)} />
+                        <label className="mb-1.5 block text-sm font-medium">{t('apply.current_address')}</label>
+                        <textarea maxLength={1000} className="min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] focus-visible:outline-none" placeholder={t('students.streetAreaCity')} value={data.address} onChange={(event) => onChange('address', event.target.value)} />
                         <InputError message={errors.address} className="mt-1" />
                     </div>
                 </div>
@@ -450,6 +444,7 @@ function StudentsDesktop({
 }: Props) {
     const { url } = usePage();
     const admissionMode = new URL(url, typeof window === 'undefined' ? 'http://localhost' : window.location.origin).pathname === '/admin/admission';
+    const word = useStatusWords();
     const { locale } = useAppLocale();
     const { t } = useI18n();
     const admissionLang: AdmissionLang = locale;
@@ -608,7 +603,7 @@ function StudentsDesktop({
                 onSuccess: () => {
                     setSelectedIds([]);
                     setBulkDialogOpen(false);
-                    toast.success('Bulk promotion completed. Already-enrolled students are skipped.');
+                    toast.success(t('students.bulkPromotionCompletedAlreadyEnrolled'));
                 },
                 onError: (validation: Record<string, string>) =>
                     setBulkErrors(validation),
@@ -717,7 +712,7 @@ function StudentsDesktop({
                 closeAdd();
                 toast.success(admissionMode
                     ? admissionText(admissionLang, admissionStudent ? 'updated' : 'added').replace('{name}', name || admissionText(admissionLang, 'copy.studentName'))
-                    : admissionStudent ? `${name || 'Student'} admission updated.` : `${name || 'Student'} added successfully.`);
+                    : t(admissionStudent ? 'students.admissionUpdated' : 'students.addedSuccessfully', { name: name || t('role.student') }));
             },
             onError: (errs) => {
                 setAddErrors(errs as FormErrors);
@@ -766,7 +761,7 @@ function StudentsDesktop({
     function deleteStudent(id: number, name: string) {
         if (
             !window.confirm(
-                `Archive student "${name}"? You can restore this record later.`,
+                t('students.archiveStudentYouCanRestore', { name }),
             )
         )
             return;
@@ -778,8 +773,12 @@ function StudentsDesktop({
     }
 
     function accountAction(student: Student, account: 'student' | 'parent', action: 'enable' | 'disable' | 'reset') {
-        const label = account === 'student' ? 'student' : 'parent';
-        if (!window.confirm(action === 'reset' ? `Email a secure password reset link to the ${label}?` : `${action === 'disable' ? 'Disable' : 'Enable'} the ${label} login?`)) return;
+        const question = {
+            reset: { student: 'students.confirmResetStudent', parent: 'students.confirmResetParent' },
+            disable: { student: 'students.confirmDisableStudent', parent: 'students.confirmDisableParent' },
+            enable: { student: 'students.confirmEnableStudent', parent: 'students.confirmEnableParent' },
+        } as const;
+        if (!window.confirm(t(question[action][account]))) return;
         router.post(`/admin/students/${student.id}/account`, { account, action });
     }
 
@@ -794,7 +793,7 @@ function StudentsDesktop({
 
     return (
         <>
-            <Head title={admissionMode ? admissionCopy[admissionLang].title : 'Students'} />
+            <Head title={admissionMode ? admissionCopy[admissionLang].title : t('offline.students')} />
             <main className={admissionMode
                 ? 'min-w-0 bg-page md:min-h-[calc(100svh-72px)]'
                 : 'flex min-h-[calc(100svh-72px)] flex-col gap-5 bg-page p-3 sm:p-5 lg:p-7'}>
@@ -803,12 +802,12 @@ function StudentsDesktop({
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                         <h1 className="text-xl font-semibold text-brand-ink sm:text-2xl">
-                            Students
+                            {t('offline.students')}
                         </h1>
                         <div className="flex items-center gap-2 rounded-full bg-brand/10 px-3 py-1 text-sm font-semibold text-brand-ink">
                             <span>{overview.total_students}</span>
                             <span className="text-xs font-medium text-brand-ink/70">
-                                · {overview.active_students} active
+                                {t('students.active', { active_students: overview.active_students })}
                             </span>
                         </div>
                     </div>
@@ -819,7 +818,7 @@ function StudentsDesktop({
                                 variant="outline"
                                 onClick={openBulkPromotion}
                             >
-                                Promote {selectedIds.length} selected
+                                {t('students.promoteSelected', { count: selectedIds.length })}
                             </Button>
                         )}
                         {canManageStudents && (
@@ -832,7 +831,7 @@ function StudentsDesktop({
                                     className="size-4"
                                     aria-hidden="true"
                                 />
-                                Add Student
+                                {t('mobile.addStudent')}
                             </Button>
                         )}
                     </div>
@@ -843,14 +842,14 @@ function StudentsDesktop({
                     <div className="flex flex-wrap items-end justify-between gap-2">
                         <div>
                             <h2 className="text-sm font-semibold text-brand-ink">
-                                Browse by class
+                                {t('students.browseByClass')}
                             </h2>
                             <p className="text-xs text-muted-foreground">
-                                Choose a class to narrow the student list.
+                                {t('students.chooseAClassToNarrow')}
                             </p>
                         </div>
                         <span className="text-xs text-muted-foreground">
-                            {classes.length} classes
+                            {t('students.classes', { count: classes.length })}
                         </span>
                     </div>
 
@@ -884,10 +883,10 @@ function StudentsDesktop({
                                     </span>
                                     <div>
                                         <p className="text-sm font-semibold">
-                                            All Classes
+                                            {t('students.allClasses')}
                                         </p>
                                         <p className="text-xs text-white/75">
-                                            {classes.length} classes
+                                            {t('students.classes', { count: classes.length })}
                                         </p>
                                     </div>
                                 </div>
@@ -897,7 +896,7 @@ function StudentsDesktop({
                                             className="size-3"
                                             aria-hidden="true"
                                         />
-                                        Viewing
+                                        {t('students.viewing')}
                                     </span>
                                 )}
                             </div>
@@ -907,7 +906,7 @@ function StudentsDesktop({
                                         {overview.total_students}
                                     </p>
                                     <p className="mt-1 text-xs text-white/75">
-                                        total students
+                                        {t('students.totalStudents')}
                                     </p>
                                 </div>
                                 <div className="text-right">
@@ -915,7 +914,7 @@ function StudentsDesktop({
                                         {overview.active_students}
                                     </p>
                                     <p className="mt-1 text-xs text-white/75">
-                                        active
+                                        {t('students.active2')}
                                     </p>
                                 </div>
                             </div>
@@ -975,7 +974,7 @@ function StudentsDesktop({
                                         ) : (
                                             !classOption.is_active && (
                                                 <span className="rounded-full bg-subtle px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
-                                                    Inactive
+                                                    {t('mobile.inactive')}
                                                 </span>
                                             )
                                         )}
@@ -988,7 +987,7 @@ function StudentsDesktop({
                                             {classOption.students_count}
                                         </span>
                                         <span className="text-xs text-muted-foreground">
-                                            students
+                                            {t('students.students')}
                                         </span>
                                     </div>
                                     <div className="mt-auto pt-3">
@@ -999,8 +998,7 @@ function StudentsDesktop({
                                             />
                                         </div>
                                         <p className="mt-1.5 text-[11px] text-muted-foreground">
-                                            {classOption.active_students_count}{' '}
-                                            active · {activePct}%
+                                            {t('students.active3', { active_students_count: classOption.active_students_count, activePct })}
                                         </p>
                                     </div>
                                 </button>
@@ -1019,14 +1017,14 @@ function StudentsDesktop({
                 >
                     <DialogContent className="rounded-2xl border-border bg-card sm:max-w-xl">
                         <DialogHeader>
-                            <DialogTitle>Review bulk promotion</DialogTitle>
+                            <DialogTitle>{t('students.reviewBulkPromotion')}</DialogTitle>
                             <DialogDescription>
-                                Promote {selectedIds.length} selected students. Students already enrolled in this class and session will be skipped.
+                                {t('students.promoteSelectedStudentsStudentsAlready', { count: selectedIds.length })}
                             </DialogDescription>
                         </DialogHeader>
                         <form onSubmit={submitBulkPromotion} className="grid gap-4 sm:grid-cols-2">
                             <label className="grid gap-1.5 text-sm font-medium">
-                                Target class
+                                {t('students.targetClass')}
                                 <select
                                     required
                                     value={bulkForm.class_id}
@@ -1050,17 +1048,17 @@ function StudentsDesktop({
                                     }}
                                     className="h-10 rounded-md border border-input bg-background px-3 text-sm"
                                 >
-                                    <option value="">Select class</option>
+                                    <option value="">{t('mobile.selectClass')}</option>
                                     {classes.filter((item) => item.is_active).map((item) => (
                                         <option key={item.id} value={item.id}>
-                                            {item.name} — {item.session} · {item.capacity === null ? 'Unlimited' : `${item.active_students_count}/${item.capacity}`}
+                                            {item.name} — {item.session} · {item.capacity === null ? t('admission.form.unlimited') : `${item.active_students_count}/${item.capacity}`}
                                         </option>
                                     ))}
                                 </select>
                                 <InputError message={bulkErrors.class_id} />
                             </label>
                             <label className="grid gap-1.5 text-sm font-medium">
-                                Academic session
+                                {t('admission.form.session')}
                                 <select
                                     required
                                     value={bulkForm.academic_session_id}
@@ -1070,17 +1068,17 @@ function StudentsDesktop({
                                     }))}
                                     className="h-10 rounded-md border border-input bg-background px-3 text-sm"
                                 >
-                                    <option value="">Select session</option>
+                                    <option value="">{t('admission.form.selectSession')}</option>
                                     {bulkSessions.map((session) => (
                                         <option key={session.id} value={session.id}>
-                                            {session.name}{session.is_current ? ' (Current)' : ''}
+                                            {session.name}{session.is_current ? t('common.currentInBrackets') : ''}
                                         </option>
                                     ))}
                                 </select>
                                 <InputError message={bulkErrors.academic_session_id} />
                             </label>
                             <label className="grid gap-1.5 text-sm font-medium">
-                                Target section
+                                {t('students.targetSection')}
                                 <select
                                     value={bulkForm.section_id}
                                     onChange={(event) => setBulkForm((current) => ({
@@ -1089,17 +1087,17 @@ function StudentsDesktop({
                                     }))}
                                     className="h-10 rounded-md border border-input bg-background px-3 text-sm"
                                 >
-                                    <option value="">No section</option>
+                                    <option value="">{t('common.noSection')}</option>
                                     {bulkSections.map((section) => (
                                         <option key={section.id} value={section.id}>
-                                            {section.name} · {section.capacity === null ? 'Unlimited' : `${section.active_students_count}/${section.capacity}`}
+                                            {section.name} · {section.capacity === null ? t('admission.form.unlimited') : `${section.active_students_count}/${section.capacity}`}
                                         </option>
                                     ))}
                                 </select>
                                 <InputError message={bulkErrors.section_id} />
                             </label>
                             <label className="grid gap-1.5 text-sm font-medium">
-                                Starts on
+                                {t('finance.setup.from')}
                                 <Input
                                     type="date"
                                     value={bulkForm.started_at}
@@ -1112,7 +1110,7 @@ function StudentsDesktop({
                             </label>
                             {targetAtCapacity && !canOverrideCapacity && (
                                 <p className="rounded-lg bg-warning-soft p-3 text-sm text-warning-ink sm:col-span-2">
-                                    The selected class or section is at capacity. Ask a madrasa administrator to authorize an override.
+                                    {t('students.theSelectedClassOrSection')}
                                 </p>
                             )}
                             {targetAtCapacity && canOverrideCapacity && (
@@ -1126,7 +1124,7 @@ function StudentsDesktop({
                                         }))}
                                         className="mt-0.5 accent-brand"
                                     />
-                                    <span>Authorize promotion beyond the selected capacity.</span>
+                                    <span>{t('students.authorizePromotionBeyondTheSelected')}</span>
                                 </label>
                             )}
                             <InputError message={bulkErrors.student_ids} className="sm:col-span-2" />
@@ -1137,7 +1135,7 @@ function StudentsDesktop({
                                     disabled={bulkProcessing}
                                     onClick={() => setBulkDialogOpen(false)}
                                 >
-                                    Cancel
+                                    {t('admission.form.copy.cancel')}
                                 </Button>
                                 <Button
                                     type="submit"
@@ -1149,7 +1147,7 @@ function StudentsDesktop({
                                     }
                                     className="bg-brand text-white hover:bg-brand-hover"
                                 >
-                                    {bulkProcessing ? 'Promoting…' : `Promote ${selectedIds.length} students`}
+                                    {bulkProcessing ? t('students.promoting') : t('students.promoteStudents', { count: selectedIds.length })}
                                 </Button>
                             </DialogFooter>
                         </form>
@@ -1185,8 +1183,8 @@ function StudentsDesktop({
                                 : 'shrink-0 flex-row items-center gap-3 space-y-0 border-b border-border px-4 py-4 pr-12 text-left sm:px-6'}>
                                 {!admissionMode && <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand-ink"><UserPlus className="size-5" aria-hidden="true" /></span>}
                                 <div className="space-y-1">
-                                    <DialogTitle className="text-foreground">{admissionMode ? admissionCopy[admissionLang].title : admissionStudent ? 'Edit Student Admission' : 'Add New Student'}</DialogTitle>
-                                    <DialogDescription>{admissionMode ? admissionText(admissionLang, 'description') : "Enter the student's details and class placement."}</DialogDescription>
+                                    <DialogTitle className="text-foreground">{admissionMode ? admissionCopy[admissionLang].title : admissionStudent ? t('students.editStudentAdmission') : t('students.addNewStudent')}</DialogTitle>
+                                    <DialogDescription>{admissionMode ? admissionText(admissionLang, 'description') : t('students.enterTheStudentsDetailsAnd')}</DialogDescription>
                                 </div>
                             </DialogHeader>
                             {!admissionMode || admissionReady ? <form lang={admissionLang} dir={admissionLang === 'en' ? 'ltr' : 'rtl'} className={admissionMode ? 'mx-auto flex w-full max-w-6xl flex-col gap-5 pb-8' : 'flex min-h-0 flex-1 flex-col overflow-hidden'} onSubmit={submitAdd}>
@@ -1230,15 +1228,15 @@ function StudentsDesktop({
                                         )}
                                         {!admissionMode && <section className="rounded-xl border border-border bg-muted/40 p-4 sm:p-5">
                                             <div>
-                                                <h3 className="font-semibold text-foreground">Portal access</h3>
-                                                <p className="text-sm text-muted-foreground">Optional sign-in accounts for the student and parent.</p>
+                                                <h3 className="font-semibold text-foreground">{t('students.portalAccess')}</h3>
+                                                <p className="text-sm text-muted-foreground">{t('students.optionalSignInAccountsFor')}</p>
                                             </div>
                                             <div className="mt-3 space-y-4 text-sm">
-                                                <label className="flex items-start gap-3"><input type="checkbox" className="mt-1" checked={addData.create_student_account === '1'} onChange={(e) => handleAddField('create_student_account', e.target.checked ? '1' : '0')} /><span><span className="block font-medium">Create student portal login</span><span className="text-xs text-foreground-tertiary">The student gets a one-time link by email to choose a password.</span></span></label>
-                                                {addData.create_student_account === '1' && <div><label className="mb-1.5 block text-sm font-medium">Student email <span className="text-destructive">*</span></label><Input type="email" required readOnly={Boolean(admissionStudent)} value={addData.email} onChange={(e) => handleAddField('email', e.target.value)} /><InputError message={addErrors.email} className="mt-1" /></div>}
+                                                <label className="flex items-start gap-3"><input type="checkbox" className="mt-1" checked={addData.create_student_account === '1'} onChange={(e) => handleAddField('create_student_account', e.target.checked ? '1' : '0')} /><span><span className="block font-medium">{t('students.createStudentPortalLogin')}</span><span className="text-xs text-foreground-tertiary">{t('students.theStudentGetsAOne')}</span></span></label>
+                                                {addData.create_student_account === '1' && <div><label className="mb-1.5 block text-sm font-medium">{t('students.studentEmail')}{' '} <span className="text-destructive">*</span></label><Input type="email" required readOnly={Boolean(admissionStudent)} value={addData.email} onChange={(e) => handleAddField('email', e.target.value)} /><InputError message={addErrors.email} className="mt-1" /></div>}
                                                 <div className="space-y-3">
-                                                    <label className="flex items-start gap-3"><input type="checkbox" className="mt-1" checked={addData.create_parent_account === '1'} onChange={(e) => handleAddField('create_parent_account', e.target.checked ? '1' : '0')} /><span><span className="block font-medium">Create parent login</span><span className="text-xs text-foreground-tertiary">A unique guardian email is required. Existing parent accounts can be linked.</span></span></label>
-                                                    {addData.create_parent_account === '1' && <div><label className="mb-1.5 block text-sm font-medium">Guardian email <span className="text-destructive">*</span></label><Input type="email" required maxLength={150} value={addData.guardian_email} onChange={(e) => handleAddField('guardian_email', e.target.value)} /><InputError message={addErrors.guardian_email} className="mt-1" /></div>}
+                                                    <label className="flex items-start gap-3"><input type="checkbox" className="mt-1" checked={addData.create_parent_account === '1'} onChange={(e) => handleAddField('create_parent_account', e.target.checked ? '1' : '0')} /><span><span className="block font-medium">{t('students.createParentLogin')}</span><span className="text-xs text-foreground-tertiary">{t('students.aUniqueGuardianEmailIs')}</span></span></label>
+                                                    {addData.create_parent_account === '1' && <div><label className="mb-1.5 block text-sm font-medium">{t('admission.form.email')}{' '} <span className="text-destructive">*</span></label><Input type="email" required maxLength={150} value={addData.guardian_email} onChange={(e) => handleAddField('guardian_email', e.target.value)} /><InputError message={addErrors.guardian_email} className="mt-1" /></div>}
                                                     <InputError message={addErrors.create_parent_account} />
                                                 </div>
                                             </div>
@@ -1303,7 +1301,7 @@ function StudentsDesktop({
                         />
                         <Input
                             type="search"
-                            placeholder="Search name, roll no. or father"
+                            placeholder={t('students.searchNameRollNoOr')}
                             value={search}
                             onChange={handleSearchChange}
                             onKeyDown={handleSearchKey}
@@ -1315,46 +1313,46 @@ function StudentsDesktop({
                     <select
                         value={classId}
                         onChange={handleClassChange}
-                        aria-label="Filter by class"
+                        aria-label={t('attendance.page.filterClass')}
                         className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs"
                     >
-                        <option value="">All Classes</option>
+                        <option value="">{t('students.allClasses')}</option>
                         {classes.map((c) => (
                             <option key={c.id} value={c.id}>
                                 {c.name}
-                                {c.is_active ? '' : ' (Inactive)'}
+                                {c.is_active ? '' : t('common.inactiveInBrackets')}
                             </option>
                         ))}
                     </select>
 
-                    <select value={sectionId} onChange={(event) => { setSectionId(event.target.value); applyFilters({ section_id: event.target.value || undefined }); }} aria-label="Filter by section" className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs">
-                        <option value="">All Sections</option>{sections.filter((section) => !classId || section.class_id.toString() === classId).map((section) => <option key={section.id} value={section.id}>{section.name}</option>)}
+                    <select value={sectionId} onChange={(event) => { setSectionId(event.target.value); applyFilters({ section_id: event.target.value || undefined }); }} aria-label={t('attendance.page.filterSection')} className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs">
+                        <option value="">{t('students.allSections')}</option>{sections.filter((section) => !classId || section.class_id.toString() === classId).map((section) => <option key={section.id} value={section.id}>{section.name}</option>)}
                     </select>
-                    <select value={sessionId} onChange={(event) => { setSessionId(event.target.value); applyFilters({ academic_session_id: event.target.value || undefined }); }} aria-label="Filter by academic session" className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs">
-                        <option value="">All Sessions</option>{academicSessions.map((session) => <option key={session.id} value={session.id}>{session.name}</option>)}
+                    <select value={sessionId} onChange={(event) => { setSessionId(event.target.value); applyFilters({ academic_session_id: event.target.value || undefined }); }} aria-label={t('sections.filterByAcademicSession')} className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs">
+                        <option value="">{t('students.allSessions')}</option>{academicSessions.map((session) => <option key={session.id} value={session.id}>{session.name}</option>)}
                     </select>
-                    <select value={branchId} onChange={(event) => { setBranchId(event.target.value); applyFilters({ branch_id: event.target.value || undefined }); }} aria-label="Filter by branch" className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs">
-                        <option value="">All Branches</option>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+                    <select value={branchId} onChange={(event) => { setBranchId(event.target.value); applyFilters({ branch_id: event.target.value || undefined }); }} aria-label={t('dash.branchFilter')} className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs">
+                        <option value="">{t('students.allBranches')}</option>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
                     </select>
 
                     {/* Status filter */}
                     <select
                         value={status}
                         onChange={handleStatusChange}
-                        aria-label="Filter by status"
+                        aria-label={t('common.filterByStatus')}
                         className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs"
                     >
-                        <option value="">All Statuses</option>
-                        <option value="active">Active</option>
+                        <option value="">{t('students.allStatuses')}</option>
+                        <option value="active">{t('mobile.active')}</option>
                         <option value="pending_admission">
-                            Pending Admission
+                            {t('students.pendingAdmission2')}
                         </option>
-                        <option value="inactive">Inactive</option>
-                        <option value="suspended">Suspended</option>
-                        <option value="transferred">Transferred</option>
-                        <option value="graduated">Graduated</option>
-                        <option value="dropped">Dropped</option>
-                        <option value="withdrawn">Withdrawn</option>
+                        <option value="inactive">{t('mobile.inactive')}</option>
+                        <option value="suspended">{t('platform.count.suspended')}</option>
+                        <option value="transferred">{t('students.transferred')}</option>
+                        <option value="graduated">{t('students.graduated')}</option>
+                        <option value="dropped">{t('students.dropped')}</option>
+                        <option value="withdrawn">{t('library.status.withdrawn')}</option>
                     </select>
 
                     {canArchive && (
@@ -1370,7 +1368,7 @@ function StudentsDesktop({
                                     });
                                 }}
                             />
-                            Archived
+                            {t('mobile.archived')}
                         </label>
                     )}
 
@@ -1384,7 +1382,7 @@ function StudentsDesktop({
                             className="h-9"
                         >
                             <X className="size-4" aria-hidden="true" />
-                            Clear
+                            {t('classwork.clear')}
                         </Button>
                     )}
 
@@ -1396,7 +1394,7 @@ function StudentsDesktop({
                         className="h-9 bg-brand text-white hover:bg-brand-hover"
                     >
                         <Search className="size-4" aria-hidden="true" />
-                        Search
+                        {t('scanner.search')}
                     </Button>
                 </div>
 
@@ -1405,11 +1403,10 @@ function StudentsDesktop({
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle px-5 py-3.5">
                         <div>
                             <h2 className="text-sm font-semibold text-brand-ink">
-                                Student records
+                                {t('site.feature.students.title')}
                             </h2>
                             <p className="text-xs text-muted-foreground">
-                                Showing {students.data.length} of{' '}
-                                {students.total} matching students
+                                {t('students.showingOfMatchingStudents', { count: students.data.length, total: students.total })}
                             </p>
                         </div>
                         {classId && (
@@ -1417,7 +1414,7 @@ function StudentsDesktop({
                                 {classes.find(
                                     (classOption) =>
                                         String(classOption.id) === classId,
-                                )?.name ?? 'Selected class'}
+                                )?.name ?? t('students.selectedClass')}
                             </span>
                         )}
                     </div>
@@ -1426,19 +1423,19 @@ function StudentsDesktop({
                             <thead>
                                 <tr className="border-b border-border-subtle bg-muted text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                                     <th className="w-10 px-3 py-3">
-                                        <span className="sr-only">Select</span>
+                                        <span className="sr-only">{t('admission.form.select')}</span>
                                     </th>
-                                    <th className="px-5 py-3">Roll #</th>
-                                    <th className="px-4 py-3">Name</th>
+                                    <th className="px-5 py-3">{t('students.roll')}</th>
+                                    <th className="px-4 py-3">{t('finance.salaries.name')}</th>
                                     <th className="hidden px-4 py-3 md:table-cell">
-                                        Father
+                                        {t('admission.form.father')}
                                     </th>
-                                    <th className="px-4 py-3">Status</th>
+                                    <th className="px-4 py-3">{t('dash.status')}</th>
                                     <th className="hidden px-4 py-3 lg:table-cell">
-                                        Admitted
+                                        {t('students.admitted')}
                                     </th>
                                     <th className="px-4 py-3 text-right">
-                                        Actions
+                                        {t('dash.actions')}
                                     </th>
                                 </tr>
                             </thead>
@@ -1448,11 +1445,11 @@ function StudentsDesktop({
                                         <td colSpan={7} className="px-5 py-6">
                                             <EmptyState
                                                 icon={UsersRound}
-                                                title="No students found"
+                                                title={t('dash.noStudents')}
                                                 description={
                                                     hasFilters
-                                                        ? 'Try clearing the active filters or add a new student.'
-                                                        : 'Add your first student to start managing admissions.'
+                                                        ? t('students.tryClearingTheActiveFilters')
+                                                        : t('students.addYourFirstStudentTo')
                                                 }
                                                 action={
                                                     hasFilters ? (
@@ -1464,7 +1461,7 @@ function StudentsDesktop({
                                                                 clearFilters
                                                             }
                                                         >
-                                                            Clear filters
+                                                            {t('classes.clearFilters')}
                                                         </Button>
                                                     ) : undefined
                                                 }
@@ -1487,11 +1484,8 @@ function StudentsDesktop({
                                                             {group.name}
                                                         </span>
                                                         <span className="text-xs font-medium text-muted-foreground">
-                                                            {
-                                                                group.students
-                                                                    .length
-                                                            }{' '}
-                                                            shown on this page
+                                                            {t('students.shownOnThisPage', { count: group.students
+                                                                    .length })}
                                                         </span>
                                                     </div>
                                                 </th>
@@ -1519,7 +1513,7 @@ function StudentsDesktop({
                                                                             student.id,
                                                                         )
                                                                     }
-                                                                    aria-label={`Select ${student.name}`}
+                                                                    aria-label={t('students.select', { name: student.name })}
                                                                 />
                                                             )}
                                                         </td>
@@ -1567,8 +1561,8 @@ function StudentsDesktop({
                                                                         </Link>
                                                                     )}
                                                                     <div className="mt-1 flex flex-wrap gap-1.5 text-[10px] font-medium">
-                                                                        <span className={`rounded-full px-2 py-0.5 ${student.student_login?.active ? 'bg-success-soft text-success-ink' : 'bg-subtle text-foreground-tertiary'}`}>Student login {student.student_login ? (student.student_login.active ? 'active' : 'disabled') : 'not created'}</span>
-                                                                        <span className={`rounded-full px-2 py-0.5 ${student.parent_login?.active ? 'bg-success-soft text-success-ink' : 'bg-subtle text-foreground-tertiary'}`}>Parent login {student.parent_login ? (student.parent_login.active ? 'active' : 'disabled') : 'not created'}</span>
+                                                                        <span className={`rounded-full px-2 py-0.5 ${student.student_login?.active ? 'bg-success-soft text-success-ink' : 'bg-subtle text-foreground-tertiary'}`}>{t('students.studentLogin')}{' '} {student.student_login ? t(student.student_login.active ? 'students.loginActive' : 'students.loginDisabled') : t('students.notCreated')}</span>
+                                                                        <span className={`rounded-full px-2 py-0.5 ${student.parent_login?.active ? 'bg-success-soft text-success-ink' : 'bg-subtle text-foreground-tertiary'}`}>{t('students.parentLogin')}{' '} {student.parent_login ? t(student.parent_login.active ? 'students.loginActive' : 'students.loginDisabled') : t('students.notCreated')}</span>
                                                                     </div>
                                                                 </div>
                                                             </div>
@@ -1581,20 +1575,18 @@ function StudentsDesktop({
                                                             <span
                                                                 className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${statusBadge[student.status] ?? 'bg-subtle text-foreground-tertiary'}`}
                                                             >
-                                                                {student.status}
+                                                                {word(student.status)}
                                                             </span>
                                                         </td>
                                                         <td className="hidden px-4 py-3 text-muted-foreground lg:table-cell">
-                                                            {shortDate(
-                                                                student.admitted_at,
-                                                            )}
+                                                            {formatDate(student.admitted_at, locale)}
                                                         </td>
                                                         <td className="px-4 py-3">
                                                             <div className="flex items-center justify-end gap-2">
                                                                 {canManageStudents && (
                                                                     <>
-                                                                        {!student.deleted_at && student.student_login && <><Button type="button" size="sm" variant="outline" onClick={() => accountAction(student, 'student', 'reset')}>Email student password link</Button><Button type="button" size="sm" variant="ghost" onClick={() => accountAction(student, 'student', student.student_login?.active ? 'disable' : 'enable')}>{student.student_login.active ? 'Disable' : 'Enable'}</Button></>}
-                                                                        {!student.deleted_at && student.parent_login && <><Button type="button" size="sm" variant="outline" onClick={() => accountAction(student, 'parent', 'reset')}>Email parent password link</Button><Button type="button" size="sm" variant="ghost" onClick={() => accountAction(student, 'parent', student.parent_login?.active ? 'disable' : 'enable')}>{student.parent_login.active ? 'Disable' : 'Enable'}</Button></>}
+                                                                        {!student.deleted_at && student.student_login && <><Button type="button" size="sm" variant="outline" onClick={() => accountAction(student, 'student', 'reset')}>{t('students.emailStudentPasswordLink')}</Button><Button type="button" size="sm" variant="ghost" onClick={() => accountAction(student, 'student', student.student_login?.active ? 'disable' : 'enable')}>{student.student_login.active ? t('students.disable') : t('students.enable')}</Button></>}
+                                                                        {!student.deleted_at && student.parent_login && <><Button type="button" size="sm" variant="outline" onClick={() => accountAction(student, 'parent', 'reset')}>{t('students.emailParentPasswordLink')}</Button><Button type="button" size="sm" variant="ghost" onClick={() => accountAction(student, 'parent', student.parent_login?.active ? 'disable' : 'enable')}>{student.parent_login.active ? t('students.disable') : t('students.enable')}</Button></>}
                                                                         {!student.deleted_at &&
                                                                             (editingId === student.id ? (
                                                                                 <Button
@@ -1609,7 +1601,7 @@ function StudentsDesktop({
                                                                                         className="size-3.5"
                                                                                         aria-hidden="true"
                                                                                     />
-                                                                                    Cancel
+                                                                                    {t('admission.form.copy.cancel')}
                                                                                 </Button>
                                                                             ) : (
                                                                                 <Button
@@ -1626,7 +1618,7 @@ function StudentsDesktop({
                                                                                         className="size-3.5"
                                                                                         aria-hidden="true"
                                                                                     />
-                                                                                    Edit
+                                                                                    {t('admission.form.edit')}
                                                                                 </Button>
                                                                         ))}
                                                                         {!canArchive ? null : student.deleted_at ? (
@@ -1640,7 +1632,7 @@ function StudentsDesktop({
                                                                                     )
                                                                                 }
                                                                             >
-                                                                                Restore
+                                                                                {t('mobile.restore')}
                                                                             </Button>
                                                                         ) : (
                                                                             <Button
@@ -1660,10 +1652,7 @@ function StudentsDesktop({
                                                                                     aria-hidden="true"
                                                                                 />
                                                                                 <span className="sr-only">
-                                                                                    Archive{' '}
-                                                                                    {
-                                                                                        student.name
-                                                                                    }
+                                                                                    {t('students.archive', { name: student.name })}
                                                                                 </span>
                                                                             </Button>
                                                                         )}
@@ -1693,10 +1682,7 @@ function StudentsDesktop({
                                                                         noValidate
                                                                     >
                                                                         <p className="mb-3 text-xs font-semibold tracking-wide text-brand-ink uppercase">
-                                                                            Editing:{' '}
-                                                                            {
-                                                                                student.name
-                                                                            }
+                                                                            {t('students.editing', { name: student.name })}
                                                                         </p>
                                                                         <StudentFormFields
                                                                             data={
@@ -1728,8 +1714,8 @@ function StudentsDesktop({
                                                                                 className="bg-brand text-white hover:bg-brand-hover"
                                                                             >
                                                                                 {editProcessing
-                                                                                    ? 'Saving…'
-                                                                                    : 'Save Changes'}
+                                                                                    ? t('admission.form.saving')
+                                                                                    : t('students.saveChanges')}
                                                                             </Button>
                                                                             <Button
                                                                                 type="button"
@@ -1738,7 +1724,7 @@ function StudentsDesktop({
                                                                                     cancelEdit
                                                                                 }
                                                                             >
-                                                                                Cancel
+                                                                                {t('admission.form.copy.cancel')}
                                                                             </Button>
                                                                         </div>
                                                                     </form>
@@ -1758,10 +1744,9 @@ function StudentsDesktop({
                     {students.last_page > 1 && (
                         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle px-5 py-3.5">
                             <p className="text-xs text-muted-foreground">
-                                Page {students.current_page} of{' '}
-                                {students.last_page}
+                                {t('students.pageOf', { current_page: students.current_page, last_page: students.last_page })}
                                 <span className="ml-2 text-foreground-faint">
-                                    ({students.total} total)
+                                    {t('students.total', { total: students.total })}
                                 </span>
                             </p>
 
@@ -1779,7 +1764,7 @@ function StudentsDesktop({
                                         );
                                         goToPage(prev?.url ?? null);
                                     }}
-                                    aria-label="Previous page"
+                                    aria-label={t('students.previousPage')}
                                 >
                                     <ChevronLeft
                                         className="size-4"
@@ -1838,7 +1823,7 @@ function StudentsDesktop({
                                         );
                                         goToPage(next?.url ?? null);
                                     }}
-                                    aria-label="Next page"
+                                    aria-label={t('students.nextPage')}
                                 >
                                     <ChevronRight
                                         className="size-4"

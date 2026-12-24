@@ -114,8 +114,8 @@ class StaffController extends Controller
         }
 
         return back()->with('success', $status === Password::RESET_LINK_SENT
-            ? 'Teacher added and a password setup link was emailed.'
-            : 'Teacher added, but the password setup email could not be sent. Check mail settings and retry with Forgot password.');
+            ? __('Teacher added and a password setup link was emailed.')
+            : __('Teacher added, but the password setup email could not be sent. Check mail settings and retry with Forgot password.'));
     }
 
     public function update(Request $request, TenantContext $context, User $staff): RedirectResponse
@@ -150,7 +150,7 @@ class StaffController extends Controller
         $this->syncAssignments($tenant, $staff, $validated['class_ids']);
         $this->syncSubjectAssignments($tenant, $staff, $validated['subject_ids'] ?? [], $validated['class_ids']);
 
-        return back()->with('success', 'Teacher assignments updated.');
+        return back()->with('success', __('Teacher assignments updated.'));
     }
 
     public function destroy(Request $request, TenantContext $context, User $staff): RedirectResponse
@@ -165,7 +165,7 @@ class StaffController extends Controller
         DB::table('teacher_subject')->where('tenant_id', $tenant->id)->where('teacher_id', $staff->id)->delete();
         $tenant->users()->detach($staff->id);
 
-        return back()->with('success', 'Teacher removed from madrasa.');
+        return back()->with('success', __('Teacher removed from madrasa.'));
     }
 
     /** The teacher screen may only act on teacher and staff memberships. */
@@ -210,7 +210,7 @@ class StaffController extends Controller
                 ->whereIn('class_id', $classIds)
                 ->exists()
                 || (in_array((int) $subject->class_id, $classIds, true));
-            abort_unless($belongsToClass, 422, 'A teacher can only be assigned subjects belonging to their assigned classes.');
+            abort_unless($belongsToClass, 422, __('A teacher can only be assigned subjects belonging to their assigned classes.'));
 
             DB::table('teacher_subject')->insert([
                 'tenant_id' => $tenant->id,
