@@ -549,5 +549,7 @@
     "Account number": "اکاؤنٹ نمبر",
     "IBAN": "آئی بین (IBAN)",
     "Raast ID": "راست آئی ڈی",
-    "Write challan number :number in the payment remarks, and show the bank receipt to the office.": "ادائیگی کے ریمارکس میں چالان نمبر :number لکھیں، اور بینک کی رسید دفتر میں دکھائیں۔"
+    "Write challan number :number in the payment remarks, and show the bank receipt to the office.": "ادائیگی کے ریمارکس میں چالان نمبر :number لکھیں، اور بینک کی رسید دفتر میں دکھائیں۔",
+    "The selected class does not match this student.": "چنا ہوا درجہ اس طالب علم کا نہیں ہے۔",
+    "The selected section does not match this student.": "چنا ہوا سیکشن اس طالب علم کا نہیں ہے۔"
 }

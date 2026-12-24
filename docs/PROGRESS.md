@@ -601,3 +601,4 @@ These are questions only. Nothing here is decided.
 | 24 December 2026 | Step 6c approved and built: bank details and Raast QR on challans and family fee pages. Tests: 770, 762 passed, 8 skipped |
 | 24 December 2026 | 6c migration run on `darearqam_db` after a backup; pages loaded for every account with no server errors |
 | 24 December 2026 | Send-on-WhatsApp buttons from step 6b built: fee reminders and absent or late students. No database change. Tests: 786, 778 passed, 8 skipped |
+| 24 December 2026 | Attendance page and phone roll call put into Urdu and Arabic, with the two server messages; the report buttons no longer overlap the student box. The downloaded CSV is still in English. Looked at on a throwaway database in all three languages. Tests: 786, 778 passed, 8 skipped |

@@ -529,5 +529,7 @@
     "Account number": "رقم الحساب",
     "IBAN": "الآيبان (IBAN)",
     "Raast ID": "معرّف راست",
-    "Write challan number :number in the payment remarks, and show the bank receipt to the office.": "اكتب رقم القسيمة :number في ملاحظات الدفع، وأرِ المكتب إيصال البنك."
+    "Write challan number :number in the payment remarks, and show the bank receipt to the office.": "اكتب رقم القسيمة :number في ملاحظات الدفع، وأرِ المكتب إيصال البنك.",
+    "The selected class does not match this student.": "الصف المختار لا يخص هذا الطالب.",
+    "The selected section does not match this student.": "الشعبة المختارة لا تخص هذا الطالب."
 }

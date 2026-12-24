@@ -159,11 +159,11 @@ export function MobileAttendance({ students, classes, date, summary, filters }: 
                             type="button"
                             onClick={() => visit({ session: s })}
                             className={cn(
-                                'flex-1 rounded-xl border px-3 py-2 text-sm font-semibold capitalize',
+                                'flex-1 rounded-xl border px-3 py-2 text-sm font-semibold',
                                 session === s ? 'border-plum bg-plum-100 text-plum' : 'border-border bg-card',
                             )}
                         >
-                            {s === 'morning' ? 'Morning' : 'Evening'}
+                            {t(s === 'morning' ? 'attendance.reports.morning' : 'attendance.reports.evening')}
                         </button>
                     ))}
                 </div>

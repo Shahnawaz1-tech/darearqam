@@ -164,13 +164,13 @@ class AttendanceController extends Controller
 
             if ((int) $student->class_id !== (int) $entry['class_id']) {
                 throw ValidationException::withMessages([
-                    "attendance.{$index}.class_id" => 'The selected class does not match this student.',
+                    "attendance.{$index}.class_id" => __('The selected class does not match this student.'),
                 ]);
             }
 
             if (isset($entry['section_id']) && (int) $entry['section_id'] !== (int) $student->section_id) {
                 throw ValidationException::withMessages([
-                    "attendance.{$index}.section_id" => 'The selected section does not match this student.',
+                    "attendance.{$index}.section_id" => __('The selected section does not match this student.'),
                 ]);
             }
 
