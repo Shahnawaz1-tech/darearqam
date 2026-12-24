@@ -2,12 +2,16 @@ import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu"
 import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react"
 import * as React from "react"
 
+import { useI18n } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 
 function DropdownMenu({
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
-  return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />
+  // Radix lays its menus out from left to right unless it is told otherwise.
+  const { dir } = useI18n()
+
+  return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" dir={dir} {...props} />
 }
 
 function DropdownMenuPortal({

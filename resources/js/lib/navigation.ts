@@ -1,45 +1,67 @@
 import {
-    ArrowUpCircle,
     ArrowLeftRight,
+    ArrowUpCircle,
     Award,
     Banknote,
     BarChart3,
     BedDouble,
     Bell,
+    BellRing,
     BookMarked,
     BookOpen,
+    BookOpenCheck,
     BookText,
     Building2,
     CalendarCheck,
+    CalendarClock,
     CalendarDays,
     CalendarOff,
+    ChartPie,
     ClipboardCheck,
+    ClipboardList,
     CloudDownload,
+    FileBadge,
     FileText,
     FlaskConical,
+    FolderOpen,
+    Gauge,
     Globe,
     GraduationCap,
     HandCoins,
     HeartHandshake,
     IdCard,
     Inbox,
+    Landmark,
     Layers,
     LayoutDashboard,
     Library,
     ListX,
+    Mail,
+    Medal,
+    Megaphone,
     MessageCircle,
     MessageSquareText,
+    Network,
     NotebookPen,
     Palette,
+    Receipt,
     ReceiptText,
     ScanLine,
     School,
+    ScrollText,
+    Settings,
     Settings2,
     ShieldCheck,
+    SlidersHorizontal,
+    Target,
+    TrendingUp,
+    UserCheck,
+    UserPlus,
     UserRound,
+    UserRoundCog,
     Users,
+    UsersRound,
     Wallet,
-    ScrollText,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { TranslationKey } from '@/lib/i18n';
@@ -47,6 +69,7 @@ import type { Permission } from '@/types';
 import { dashboard as adminDashboard } from '@/routes/admin';
 import { create as adminAdmission } from '@/routes/admin/admission';
 import { index as adminAdmissionApplications } from '@/routes/admin/admission-applications';
+import { index as adminAdmissionSettings } from '@/routes/admin/admission-settings';
 import { dashboard as adminAdmissionDashboard } from '@/routes/admin/admissions';
 import { index as admissionMeetings } from '@/routes/admission-meetings';
 import { index as adminAcademicSessions } from '@/routes/admin/academic-sessions';
@@ -102,9 +125,14 @@ export interface NavLink {
     label: TranslationKey;
     href: string;
     icon: LucideIcon;
+    /** Any one of these is enough. */
     requires: Permission[];
+    /** Other addresses that belong to this item. */
     match?: string[];
-    exact?: boolean;
+    /** The address sends a file, so the browser opens it instead of the app. */
+    file?: boolean;
+    /** Place in the phone's bottom bar. The lowest three a person may open are shown. */
+    tab?: number;
 }
 
 export interface NavGroup {
@@ -116,7 +144,10 @@ export interface NavGroup {
 
 const staffDashboardUrl = staffDashboard.url();
 
-/** In the order a madrasa works: admission, teaching, attendance, exams, fees. */
+/**
+ * The only list of menu links. The sidebar, the phone drawer, the bottom bar
+ * and the breadcrumb all read it through useNavigation().
+ */
 const GROUPS: NavGroup[] = [
     {
         key: 'overview',
@@ -151,6 +182,7 @@ const GROUPS: NavGroup[] = [
                 href: parentDashboard.url(),
                 icon: LayoutDashboard,
                 requires: ['parent.dashboard'],
+                match: ['/parent/children'],
             },
         ],
     },
@@ -160,10 +192,18 @@ const GROUPS: NavGroup[] = [
         icon: GraduationCap,
         items: [
             {
+                key: 'students',
+                label: 'nav.students',
+                href: adminStudents.url(),
+                icon: GraduationCap,
+                requires: ['students.view'],
+                tab: 1,
+            },
+            {
                 key: 'admission-dashboard',
                 label: 'nav.admissionDashboard',
                 href: adminAdmissionDashboard.url(),
-                icon: BarChart3,
+                icon: Gauge,
                 requires: ['admission.manage'],
             },
             {
@@ -177,7 +217,7 @@ const GROUPS: NavGroup[] = [
                 key: 'admission',
                 label: 'nav.admission',
                 href: adminAdmission.url(),
-                icon: ClipboardCheck,
+                icon: UserPlus,
                 requires: ['admission.manage'],
             },
             {
@@ -188,11 +228,25 @@ const GROUPS: NavGroup[] = [
                 requires: ['admission.examine'],
             },
             {
-                key: 'students',
-                label: 'nav.students',
-                href: adminStudents.url(),
-                icon: GraduationCap,
-                requires: ['students.view'],
+                key: 'enrollments',
+                label: 'academics.enrollment',
+                href: '/admin/enrollments',
+                icon: UserCheck,
+                requires: ['classes.view'],
+            },
+            {
+                key: 'promotions',
+                label: 'academics.promotion',
+                href: '/admin/promotions',
+                icon: ArrowUpCircle,
+                requires: ['classes.view'],
+            },
+            {
+                key: 'admission-settings',
+                label: 'academicTabs.admissionSettings',
+                href: adminAdmissionSettings.url(),
+                icon: SlidersHorizontal,
+                requires: ['admission.manage'],
             },
         ],
     },
@@ -205,7 +259,7 @@ const GROUPS: NavGroup[] = [
                 key: 'academics',
                 label: 'academics.overview',
                 href: '/admin/academics',
-                icon: LayoutDashboard,
+                icon: ChartPie,
                 requires: ['classes.view'],
             },
             {
@@ -214,13 +268,12 @@ const GROUPS: NavGroup[] = [
                 href: adminAcademicSessions.url(),
                 icon: CalendarDays,
                 requires: ['sessions.view'],
-                match: ['/admin/admission-settings'],
             },
             {
                 key: 'departments',
                 label: 'academics.departments',
                 href: '/admin/departments',
-                icon: Building2,
+                icon: Network,
                 requires: ['classes.view'],
             },
             {
@@ -245,32 +298,12 @@ const GROUPS: NavGroup[] = [
                 requires: ['classes.view'],
             },
             {
-                key: 'teacher-assignments',
-                label: 'academics.teachers',
-                href: '/admin/teacher-assignments',
-                icon: UserRound,
-                requires: ['classes.view'],
-            },
-            {
-                key: 'enrollments',
-                label: 'academics.enrollment',
-                href: '/admin/enrollments',
-                icon: Users,
-                requires: ['classes.view'],
-            },
-            {
-                key: 'promotions',
-                label: 'academics.promotion',
-                href: '/admin/promotions',
-                icon: ArrowUpCircle,
-                requires: ['classes.view'],
-            },
-            {
                 key: 'teacher-classes',
                 label: 'nav.myClasses',
                 href: `${staffDashboardUrl}#classes`,
-                icon: BookOpen,
+                icon: School,
                 requires: ['staff.dashboard'],
+                tab: 2,
             },
             {
                 key: 'teacher-subjects',
@@ -290,43 +323,99 @@ const GROUPS: NavGroup[] = [
                 key: 'timetable',
                 label: 'nav.timetable',
                 href: '/admin/timetable',
-                icon: CalendarDays,
+                icon: CalendarClock,
                 requires: ['classes.view'],
             },
             {
                 key: 'teacher-timetable',
                 label: 'nav.timetable',
                 href: '/teacher/timetable',
-                icon: CalendarDays,
+                icon: CalendarClock,
                 requires: ['staff.dashboard'],
             },
             {
                 key: 'student-timetable',
                 label: 'nav.timetable',
                 href: studentTimetable.url(),
-                icon: CalendarDays,
+                icon: CalendarClock,
                 requires: ['student.portal'],
             },
+            {
+                key: 'miqdar',
+                label: 'nav.miqdar',
+                href: '/admin/miqdar/dashboard',
+                icon: BookText,
+                requires: ['syllabus.admin'],
+                match: ['/admin/miqdar'],
+            },
+            {
+                key: 'teacher-miqdar',
+                label: 'nav.miqdar',
+                href: '/teacher/miqdar/teach',
+                icon: BookText,
+                requires: ['staff.dashboard'],
+                match: ['/teacher/miqdar'],
+            },
+            {
+                key: 'operator-miqdar',
+                label: 'nav.miqdar',
+                href: '/operator/miqdar/dashboard',
+                icon: BookText,
+                requires: ['miqdar.read'],
+                match: ['/operator/miqdar'],
+                tab: 2,
+            },
+            {
+                key: 'syllabus-admin',
+                label: 'nav.syllabusCoverage',
+                href: '/admin/syllabus',
+                icon: Target,
+                requires: ['syllabus.admin'],
+            },
+            {
+                key: 'syllabus-teacher',
+                label: 'nav.mySyllabus',
+                href: '/teacher/syllabus',
+                icon: Target,
+                requires: ['syllabus.teacher'],
+            },
+            {
+                key: 'syllabus-operator',
+                label: 'nav.syllabusEntry',
+                href: '/operator/syllabus',
+                icon: Target,
+                requires: ['syllabus.operator'],
+                tab: 1,
+            },
+        ],
+    },
+    {
+        key: 'classwork',
+        label: 'nav.group.classwork',
+        icon: NotebookPen,
+        items: [
             {
                 key: 'homework',
                 label: 'nav.homework',
                 href: '/admin/homework',
-                icon: ClipboardCheck,
+                icon: BookOpenCheck,
                 requires: ['classes.view'],
             },
             {
                 key: 'teacher-homework',
                 label: 'nav.homework',
                 href: '/teacher/homework',
-                icon: ClipboardCheck,
+                icon: BookOpenCheck,
                 requires: ['staff.dashboard'],
+                tab: 3,
             },
             {
                 key: 'student-homework',
                 label: 'nav.homework',
                 href: studentHomework.url(),
-                icon: ClipboardCheck,
+                icon: BookOpenCheck,
                 requires: ['student.portal'],
+                tab: 2,
             },
             {
                 key: 'class-diary',
@@ -363,50 +452,26 @@ const GROUPS: NavGroup[] = [
                 icon: MessageSquareText,
                 requires: ['staff.dashboard'],
             },
+        ],
+    },
+    {
+        key: 'staff',
+        label: 'nav.group.people',
+        icon: Users,
+        items: [
             {
-                key: 'miqdar',
-                label: 'nav.miqdar',
-                href: '/admin/miqdar/dashboard',
-                icon: BookText,
-                requires: ['syllabus.admin'],
-                match: ['/admin/miqdar'],
+                key: 'staff',
+                label: 'nav.teachers',
+                href: adminStaff.url(),
+                icon: Users,
+                requires: ['staff.view'],
             },
             {
-                key: 'teacher-miqdar',
-                label: 'nav.miqdar',
-                href: '/teacher/miqdar/teach',
-                icon: BookText,
-                requires: ['staff.dashboard'],
-                match: ['/teacher/miqdar'],
-            },
-            {
-                key: 'operator-miqdar',
-                label: 'nav.miqdar',
-                href: '/operator/miqdar/dashboard',
-                icon: BookText,
-                requires: ['miqdar.read'],
-                match: ['/operator/miqdar'],
-            },
-            {
-                key: 'syllabus-admin',
-                label: 'nav.syllabusCoverage',
-                href: '/admin/syllabus',
-                icon: ClipboardCheck,
-                requires: ['syllabus.admin'],
-            },
-            {
-                key: 'syllabus-teacher',
-                label: 'nav.mySyllabus',
-                href: '/teacher/syllabus',
-                icon: BookMarked,
-                requires: ['syllabus.teacher'],
-            },
-            {
-                key: 'syllabus-operator',
-                label: 'nav.syllabusEntry',
-                href: '/operator/syllabus',
-                icon: ClipboardCheck,
-                requires: ['syllabus.operator'],
+                key: 'teacher-assignments',
+                label: 'nav.teacherAssignments',
+                href: '/admin/teacher-assignments',
+                icon: UserRoundCog,
+                requires: ['classes.view'],
             },
         ],
     },
@@ -421,7 +486,7 @@ const GROUPS: NavGroup[] = [
                 href: adminAttendance.url(),
                 icon: CalendarCheck,
                 requires: ['attendance.view'],
-                exact: true,
+                tab: 2,
             },
             {
                 key: 'teacher-attendance',
@@ -429,6 +494,7 @@ const GROUPS: NavGroup[] = [
                 href: `${staffDashboardUrl}#attendance`,
                 icon: CalendarCheck,
                 requires: ['staff.dashboard'],
+                tab: 1,
             },
             {
                 key: 'student-attendance',
@@ -436,6 +502,14 @@ const GROUPS: NavGroup[] = [
                 href: studentAttendance.url(),
                 icon: CalendarCheck,
                 requires: ['student.portal'],
+                tab: 1,
+            },
+            {
+                key: 'attendance-scan',
+                label: 'nav.attendanceScan',
+                href: '/attendance/scan',
+                icon: ScanLine,
+                requires: ['attendance.scan'],
             },
             {
                 key: 'leave',
@@ -458,34 +532,6 @@ const GROUPS: NavGroup[] = [
                 icon: CalendarOff,
                 requires: ['student.portal'],
             },
-            {
-                key: 'attendance-scan',
-                label: 'nav.attendanceScan',
-                href: '/attendance/scan',
-                icon: ScanLine,
-                requires: ['attendance.scan'],
-            },
-            {
-                key: 'id-cards',
-                label: 'nav.documents.idCards',
-                href: adminIdCards.url(),
-                icon: IdCard,
-                requires: ['attendance.view'],
-            },
-            {
-                key: 'staff-id-card',
-                label: 'nav.myIdCard',
-                href: '/staff/id-card',
-                icon: IdCard,
-                requires: ['staff.dashboard'],
-            },
-            {
-                key: 'student-id-card',
-                label: 'nav.idCard',
-                href: studentIdCard.url(),
-                icon: GraduationCap,
-                requires: ['student.portal'],
-            },
         ],
     },
     {
@@ -504,7 +550,7 @@ const GROUPS: NavGroup[] = [
                 key: 'teacher-hifz',
                 label: 'nav.hifzLog',
                 href: teacherHifz.url(),
-                icon: BookOpen,
+                icon: BookMarked,
                 requires: ['staff.dashboard'],
             },
         ],
@@ -529,32 +575,25 @@ const GROUPS: NavGroup[] = [
                 requires: ['exams.teach'],
             },
             {
-                key: 'wifaq',
-                label: 'nav.wifaq',
-                href: '/admin/wifaq',
-                icon: ScrollText,
-                requires: ['exams.manage'],
-            },
-            {
                 key: 'student-results',
                 label: 'nav.results',
                 href: studentResults.url(),
-                icon: GraduationCap,
+                icon: Medal,
                 requires: ['student.portal'],
-            },
-            {
-                key: 'result-cards',
-                label: 'nav.documents.resultCards',
-                href: '/admin/documents/result-cards',
-                icon: GraduationCap,
-                requires: ['admin.dashboard'],
             },
             {
                 key: 'teacher-performance',
                 label: 'nav.subjectPerformance',
                 href: `${staffDashboardUrl}#performance`,
-                icon: GraduationCap,
+                icon: TrendingUp,
                 requires: ['staff.dashboard'],
+            },
+            {
+                key: 'wifaq',
+                label: 'nav.wifaq',
+                href: '/admin/wifaq',
+                icon: ScrollText,
+                requires: ['exams.manage'],
             },
         ],
     },
@@ -577,7 +616,7 @@ const GROUPS: NavGroup[] = [
                 icon: Wallet,
                 requires: ['fees.view'],
                 match: ['/admin/fees/invoices'],
-                exact: true,
+                tab: 4,
             },
             {
                 key: 'fee-defaulters',
@@ -585,6 +624,7 @@ const GROUPS: NavGroup[] = [
                 href: adminDefaulters.url(),
                 icon: ListX,
                 requires: ['fees.view'],
+                tab: 5,
             },
             {
                 key: 'expenses',
@@ -611,7 +651,7 @@ const GROUPS: NavGroup[] = [
                 key: 'cash-book',
                 label: 'finance.book.title',
                 href: adminCashBook.url(),
-                icon: BookText,
+                icon: Landmark,
                 requires: ['money.record'],
             },
             {
@@ -627,6 +667,36 @@ const GROUPS: NavGroup[] = [
                 href: studentFees.url(),
                 icon: Wallet,
                 requires: ['student.portal'],
+                tab: 3,
+            },
+        ],
+    },
+    {
+        key: 'documents',
+        label: 'nav.group.documents',
+        icon: FolderOpen,
+        items: [
+            {
+                key: 'id-cards',
+                label: 'nav.documents.idCards',
+                href: adminIdCards.url(),
+                icon: IdCard,
+                requires: ['attendance.view'],
+                match: ['/admin/documents/id-cards'],
+            },
+            {
+                key: 'result-cards',
+                label: 'nav.documents.resultCards',
+                href: '/admin/documents/result-cards',
+                icon: FileBadge,
+                requires: ['admin.dashboard'],
+            },
+            {
+                key: 'certificates',
+                label: 'nav.documents.certificates',
+                href: '/admin/documents/certificates',
+                icon: Award,
+                requires: ['admin.dashboard'],
             },
             {
                 key: 'fee-vouchers',
@@ -639,22 +709,23 @@ const GROUPS: NavGroup[] = [
                 key: 'fee-receipts',
                 label: 'nav.documents.feeReceipts',
                 href: '/admin/documents/fee-receipts',
-                icon: Wallet,
+                icon: Receipt,
                 requires: ['admin.dashboard'],
             },
-        ],
-    },
-    {
-        key: 'staff',
-        label: 'nav.group.people',
-        icon: Users,
-        items: [
             {
-                key: 'staff',
-                label: 'nav.teachers',
-                href: adminStaff.url(),
-                icon: Users,
-                requires: ['staff.view'],
+                key: 'student-reports',
+                label: 'nav.documents.studentReports',
+                href: '/admin/documents/student-reports',
+                icon: ClipboardList,
+                requires: ['admin.dashboard'],
+            },
+            {
+                key: 'admin-reports',
+                label: 'nav.reports',
+                href: '/admin/reports',
+                icon: BarChart3,
+                requires: ['admin.dashboard'],
+                tab: 3,
             },
         ],
     },
@@ -688,8 +759,6 @@ const GROUPS: NavGroup[] = [
                 key: 'library',
                 label: 'library.books',
                 href: libraryIndex.url(),
-                // "Lent books" lives below this address.
-                exact: true,
                 match: ['/library/books'],
                 icon: Library,
                 requires: ['library.work'],
@@ -713,7 +782,7 @@ const GROUPS: NavGroup[] = [
     {
         key: 'communication',
         label: 'nav.group.communication',
-        icon: Bell,
+        icon: MessageCircle,
         items: [
             {
                 key: 'notices',
@@ -733,7 +802,7 @@ const GROUPS: NavGroup[] = [
                 key: 'teacher-announcements',
                 label: 'nav.announcements',
                 href: `${staffDashboardUrl}#announcements`,
-                icon: Bell,
+                icon: Megaphone,
                 requires: ['staff.dashboard'],
             },
             {
@@ -763,36 +832,8 @@ const GROUPS: NavGroup[] = [
                 key: 'contact-inquiries',
                 label: 'nav.contactInquiries',
                 href: '/admin/contact-inquiries',
-                icon: MessageCircle,
+                icon: Mail,
                 requires: ['notices.manage'],
-            },
-        ],
-    },
-    {
-        key: 'documents',
-        label: 'nav.group.documents',
-        icon: BarChart3,
-        items: [
-            {
-                key: 'admin-reports',
-                label: 'nav.reports',
-                href: '/admin/reports',
-                icon: BarChart3,
-                requires: ['admin.dashboard'],
-            },
-            {
-                key: 'student-reports',
-                label: 'nav.documents.studentReports',
-                href: '/admin/documents/student-reports',
-                icon: BarChart3,
-                requires: ['admin.dashboard'],
-            },
-            {
-                key: 'certificates',
-                label: 'nav.documents.certificates',
-                href: '/admin/documents/certificates',
-                icon: Award,
-                requires: ['admin.dashboard'],
             },
         ],
     },
@@ -813,7 +854,7 @@ const GROUPS: NavGroup[] = [
     {
         key: 'settings',
         label: 'nav.group.administration',
-        icon: Palette,
+        icon: Settings,
         items: [
             {
                 key: 'branding',
@@ -833,7 +874,7 @@ const GROUPS: NavGroup[] = [
                 key: 'users',
                 label: 'nav.users',
                 href: adminUsers.url(),
-                icon: Users,
+                icon: UsersRound,
                 requires: ['users.manage'],
             },
             {
@@ -847,7 +888,7 @@ const GROUPS: NavGroup[] = [
                 key: 'attendance-alerts',
                 label: 'nav.attendanceAlerts',
                 href: '/admin/settings/attendance-alerts',
-                icon: Bell,
+                icon: BellRing,
                 requires: ['branding.update'],
             },
             {
@@ -884,6 +925,23 @@ const GROUPS: NavGroup[] = [
                     'syllabus.operator',
                     'platform.manage',
                 ],
+                match: ['/settings'],
+                tab: 9,
+            },
+            {
+                key: 'staff-id-card',
+                label: 'nav.myIdCard',
+                href: '/staff/id-card',
+                icon: IdCard,
+                requires: ['staff.dashboard'],
+            },
+            {
+                key: 'student-id-card',
+                label: 'nav.myIdCard',
+                href: studentIdCard.url(),
+                icon: IdCard,
+                requires: ['student.portal'],
+                file: true,
             },
             {
                 key: 'offline-mode',
@@ -916,7 +974,6 @@ const PLATFORM_GROUPS: NavGroup[] = [
                 href: platformHome.url(),
                 icon: LayoutDashboard,
                 requires: ['platform.manage'],
-                exact: true,
             },
             {
                 key: 'madrasas',
@@ -966,6 +1023,7 @@ const PLATFORM_GROUPS: NavGroup[] = [
                     'syllabus.operator',
                     'platform.manage',
                 ],
+                match: ['/settings'],
             },
             {
                 key: 'back-to-madrasa',
@@ -978,11 +1036,11 @@ const PLATFORM_GROUPS: NavGroup[] = [
     },
 ];
 
+/** What this person may open. A group with nothing in it is left out. */
 export function buildNavigation(
     can: Partial<Record<Permission, boolean>>,
     url = '',
 ): NavGroup[] {
-    const seen = new Set<string>();
     const platform =
         can['platform.manage'] &&
         (url.startsWith('/platform') || !can['madrasa.member']);
@@ -990,13 +1048,9 @@ export function buildNavigation(
     return (platform ? PLATFORM_GROUPS : GROUPS)
         .map((group) => ({
             ...group,
-            items: group.items.filter((item) => {
-                if (!item.requires.some((permission) => can[permission]))
-                    return false;
-                if (seen.has(item.href)) return false;
-                seen.add(item.href);
-                return true;
-            }),
+            items: group.items.filter((item) =>
+                item.requires.some((permission) => can[permission]),
+            ),
         }))
         .filter((group) => group.items.length > 0);
 }
@@ -1012,32 +1066,46 @@ export function homeHref(can: Partial<Record<Permission, boolean>>): string {
     return '/dashboard';
 }
 
-export function isNavItemActive(item: NavLink, url: string): boolean {
-    const [currentUrl, currentHash] = url.split('#');
-    const currentPath = currentUrl.split('?')[0];
-    const [itemUrl, itemHash] = item.href.split('#');
-    const itemPath = itemUrl.split('?')[0];
+/** How closely an item fits the address: 0 is not at all, more is closer. */
+function closeness(item: NavLink, url: string): number {
+    const [address, hash = ''] = url.split('#');
+    const path = address.split('?')[0].replace(/(.)\/+$/, '$1');
+    const [itemPath, itemHash] = item.href.split('#');
 
+    // A part of a page, such as "My classes" on the teacher's dashboard.
     if (itemHash) {
-        return currentPath === itemPath && currentHash === itemHash;
+        return path === itemPath && hash === itemHash ? itemPath.length + 1 : 0;
     }
 
-    if (currentHash) {
-        return false;
-    }
-
-    const matched = (item.match ?? []).some(
-        (m) => currentPath === m || currentPath.startsWith(`${m}/`),
+    return Math.max(
+        0,
+        ...[itemPath, ...(item.match ?? [])]
+            .filter((own) => path === own || path.startsWith(`${own}/`))
+            .map((own) => own.length),
     );
+}
 
-    // An exact item has other items below its own address.
-    if (item.exact) {
-        return currentPath === itemPath || matched;
+/**
+ * The one item the open page belongs to. Several can fit an address, such as
+ * "Branding" and "Attendance alerts" on /admin/settings/attendance-alerts;
+ * the closest wins, so two items are never marked together.
+ */
+export function findActiveNavItem(
+    groups: NavGroup[],
+    url: string,
+): { group: NavGroup; item: NavLink } | null {
+    let best: { group: NavGroup; item: NavLink } | null = null;
+    let most = 0;
+
+    for (const group of groups) {
+        for (const item of group.items) {
+            const fit = closeness(item, url);
+            if (fit > most) {
+                most = fit;
+                best = { group, item };
+            }
+        }
     }
 
-    return (
-        currentPath === itemPath ||
-        matched ||
-        currentPath.startsWith(`${itemPath}/`)
-    );
+    return best;
 }

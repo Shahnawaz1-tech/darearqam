@@ -1,0 +1,164 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Branch;
+use App\Models\Student;
+use App\Models\Tenant;
+use App\Models\User;
+use App\Support\StudentAccess;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
+
+/**
+ * The people who can have an ID card, and what is printed on it.
+ *
+ * @phpstan-type CardFilters array{type: string, search: string, class_id: int|null, branch_id: int|null, person_id: int|null}
+ */
+class IdCards
+{
+    private const PER_PAGE = 50;
+
+    public function __construct(
+        private readonly AttendanceQrCredentialService $credentials,
+        private readonly StudentAccess $access,
+    ) {}
+
+    /** The branch a list is limited to: the viewer's own, or else the one they chose. */
+    public function branchFor(User $viewer, ?int $chosen): ?int
+    {
+        return $this->access->branchLimit($viewer) ?? $chosen;
+    }
+
+    /**
+     * The branches a viewer may choose between. Empty when there is no choice.
+     *
+     * @return Collection<int, Branch>
+     */
+    public function branchChoices(Tenant $tenant, User $viewer): Collection
+    {
+        if (! $this->access->seesWholeMadrasa($viewer)) {
+            return collect();
+        }
+
+        $branches = Branch::query()->where('tenant_id', $tenant->id)->orderBy('name')->get(['id', 'name']);
+
+        return $branches->count() > 1 ? $branches->toBase() : collect();
+    }
+
+    /**
+     * One page of cards. A person without a working QR code gets one here.
+     *
+     * @param  CardFilters  $filters
+     * @return LengthAwarePaginator<int, covariant mixed>
+     */
+    public function page(Tenant $tenant, User $viewer, array $filters): LengthAwarePaginator
+    {
+        $filters['branch_id'] = $this->branchFor($viewer, $filters['branch_id']);
+
+        return $filters['type'] === 'student'
+            ? $this->students($tenant, $filters)
+            : $this->staff($tenant, $filters);
+    }
+
+    /**
+     * @param  CardFilters  $filters
+     * @return LengthAwarePaginator<int, covariant mixed>
+     */
+    private function students(Tenant $tenant, array $filters): LengthAwarePaginator
+    {
+        $search = $filters['search'];
+        $page = Student::query()->where('tenant_id', $tenant->id)->where('status', 'active')
+            ->with(['class:id,name', 'section:id,name', 'academicSession:id,name'])
+            ->when($filters['person_id'] !== null, fn (Builder $query) => $query->whereKey($filters['person_id']))
+            ->when($filters['branch_id'] !== null, fn (Builder $query) => $query->where('branch_id', $filters['branch_id']))
+            ->when($filters['class_id'] !== null, fn (Builder $query) => $query->where('class_id', $filters['class_id']))
+            ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $match) => $match
+                ->where('name', 'like', "%{$search}%")
+                ->orWhere('admission_number', 'like', "%{$search}%")
+                ->orWhere('roll_number', 'like', "%{$search}%")))
+            ->orderBy('name')->orderBy('id')->paginate(self::PER_PAGE)->withQueryString();
+
+        $issued = $this->credentials->issueFor((int) $tenant->id, 'student', $page->getCollection()->modelKeys());
+        $branches = $this->branchNames($tenant);
+
+        return $page->through(function (Student $student) use ($issued, $branches): array {
+            $credential = $issued[$student->id];
+
+            return [
+                'id' => $student->id,
+                'name' => $student->name,
+                'role' => Tenant::ROLE_STUDENT,
+                'email' => $student->email,
+                'father_name' => $student->father_name,
+                'admission_number' => $student->admission_number,
+                'roll_number' => $student->roll_number,
+                'class_name' => $student->class?->name,
+                'section_name' => $student->section?->name,
+                'session_name' => $student->academicSession?->name ?? $student->academic_year ?? $student->session,
+                'branch_name' => $branches[$student->branch_id] ?? null,
+                'date_of_birth' => $student->date_of_birth?->toDateString(),
+                'blood_group' => $student->blood_group,
+                'phone' => $student->phone,
+                'address' => $student->address,
+                'admission_date' => $student->admission_date?->toDateString(),
+                'photo' => $student->photo ? route('student-files.students.photo', $student) : null,
+                'issued_at' => $credential->issued_at->toIso8601String(),
+                // Anyone can scan a student's card to check that it is real.
+                'qrSvg' => $this->credentials->svg(route('documents.verify-id-card', ['token' => $this->credentials->token($credential)])),
+            ];
+        });
+    }
+
+    /**
+     * @param  CardFilters  $filters
+     * @return LengthAwarePaginator<int, covariant mixed>
+     */
+    private function staff(Tenant $tenant, array $filters): LengthAwarePaginator
+    {
+        $search = $filters['search'];
+        $page = $tenant->users()->wherePivotIn('role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])
+            ->when($filters['person_id'] !== null, fn (Builder $query) => $query->where('users.id', $filters['person_id']))
+            ->when($filters['branch_id'] !== null, fn (Builder $query) => $query->where('tenant_user.branch_id', $filters['branch_id']))
+            ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $match) => $match
+                ->where('users.name', 'like', "%{$search}%")
+                ->orWhere('users.email', 'like', "%{$search}%")))
+            ->orderBy('users.name')->orderBy('users.id')->paginate(self::PER_PAGE)->withQueryString();
+
+        $issued = $this->credentials->issueFor((int) $tenant->id, 'user', $page->getCollection()->modelKeys());
+        $branches = $this->branchNames($tenant);
+
+        return $page->through(function (User $user) use ($issued, $branches): array {
+            $credential = $issued[$user->id];
+
+            return [
+                'id' => $user->id,
+                'name' => $user->name,
+                'role' => $user->pivot->role,
+                'email' => $user->email,
+                'father_name' => null,
+                'admission_number' => null,
+                'roll_number' => null,
+                'class_name' => null,
+                'section_name' => null,
+                'session_name' => null,
+                'branch_name' => $branches[$user->pivot->branch_id] ?? null,
+                'date_of_birth' => null,
+                'blood_group' => null,
+                'phone' => $user->phone,
+                'address' => null,
+                'admission_date' => null,
+                'photo' => $user->avatar,
+                'issued_at' => $credential->issued_at->toIso8601String(),
+                'qrSvg' => $this->credentials->svg($this->credentials->token($credential)),
+            ];
+        });
+    }
+
+    /** @return Collection<int, string> by branch id */
+    private function branchNames(Tenant $tenant): Collection
+    {
+        return Branch::query()->where('tenant_id', $tenant->id)->pluck('name', 'id');
+    }
+}

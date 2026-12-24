@@ -1,4 +1,4 @@
-import { Head, router, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import {
     Award,
     BarChart3,
@@ -11,6 +11,9 @@ import {
     Search,
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { index as idCards } from '@/actions/App/Http/Controllers/AttendanceQrController';
+import { formatDate } from '@/components/exams/shared';
+import { Button } from '@/components/ui/button';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
 
 type StudentRow = {
@@ -23,6 +26,8 @@ type StudentRow = {
     section_name: string | null;
     session_name: string | null;
     status: string;
+    /** When its QR code was made; null while there is none. */
+    card_issued_at: string | null;
 };
 type PaginationLink = { url: string | null; label: string; active: boolean };
 type Paginator<T> = {
@@ -148,7 +153,7 @@ function PaginationControls({
 }
 
 const tabs = [
-    { key: 'id-cards', labelKey: 'index.studentIdCards' as const, icon: CreditCard },
+    { key: 'id-cards', labelKey: 'nav.documents.idCards' as const, icon: CreditCard },
     { key: 'result-cards', labelKey: 'index.resultCards' as const, icon: FileText },
     { key: 'fee-vouchers', labelKey: 'index.feeVouchers' as const, icon: ReceiptText },
     { key: 'fee-receipts', labelKey: 'index.feeReceipts' as const, icon: ReceiptText },
@@ -157,8 +162,19 @@ const tabs = [
 ];
 
 export default function DocumentsIndex(props: PageProps) {
-    const { t } = useI18n();
-    const { flash } = usePage<{ flash: { success?: string } }>().props;
+    const { t, locale } = useI18n();
+    const { flash, auth } = usePage<{ flash: { success?: string } }>().props;
+    const canManageCards = auth.can['attendance.view'] === true;
+    const studentPages = (
+        <PaginationControls
+            links={props.students.links}
+            currentPage={props.students.current_page}
+            lastPage={props.students.last_page}
+            from={props.students.from}
+            to={props.students.to}
+            total={props.students.total}
+        />
+    );
     const [search, setSearch] = useState(props.filters.search ?? '');
     const [certificateType, setCertificateType] = useState(
         props.filters.certificate_type ?? '',
@@ -222,7 +238,7 @@ export default function DocumentsIndex(props: PageProps) {
                                 key={tab.key}
                                 type="button"
                                 onClick={() => changeSection(tab.key)}
-                                className={`flex min-h-16 items-center gap-2 rounded-xl border p-3 text-left text-sm font-semibold transition ${
+                                className={`flex min-h-16 items-center gap-2 rounded-xl border p-3 text-start text-sm font-semibold transition ${
                                     props.section === tab.key
                                         ? 'border-brand bg-brand text-white shadow-sm'
                                         : 'bg-card text-foreground-secondary hover:bg-muted'
@@ -240,14 +256,15 @@ export default function DocumentsIndex(props: PageProps) {
                             className="mb-4 flex flex-col gap-2 sm:flex-row"
                         >
                             <div className="relative max-w-md flex-1">
-                                <Search className="absolute top-2.5 left-3 size-4 text-muted-foreground" />
+                                <Search className="absolute start-3 top-3 size-4 text-muted-foreground" />
                                 <input
                                     value={search}
                                     onChange={(event) =>
                                         setSearch(event.target.value)
                                     }
                                     placeholder={t('index.searchNameOrAdmissionNumber')}
-                                    className="h-10 w-full rounded-lg border bg-background pr-3 pl-9 text-sm"
+                                    aria-label={t('index.searchNameOrAdmissionNumber')}
+                                    className="h-10 w-full rounded-lg border bg-background ps-9 pe-3 text-sm"
                                 />
                             </div>
                             <select
@@ -320,45 +337,84 @@ export default function DocumentsIndex(props: PageProps) {
 
                     {props.section === 'id-cards' && (
                         <section className="overflow-hidden rounded-2xl border bg-card">
-                            <div className="grid grid-cols-1 divide-y md:grid-cols-2 md:divide-x md:divide-y-0">
+                            {canManageCards && (
+                                <div className="flex flex-col gap-3 border-b bg-subtle p-4 sm:flex-row sm:items-center sm:justify-between">
+                                    <p className="text-sm text-muted-foreground">
+                                        {t('idCards.manageHint')}
+                                    </p>
+                                    <Button asChild className="min-h-10">
+                                        <Link href={idCards.url()}>
+                                            <CreditCard aria-hidden />
+                                            {t('idCards.manageAll')}
+                                        </Link>
+                                    </Button>
+                                </div>
+                            )}
+                            <ul className="grid gap-px bg-border md:grid-cols-2">
                                 {props.students.data.map((student) => (
-                                    <article
+                                    <li
                                         key={student.id}
-                                        className="flex items-center justify-between gap-3 p-4"
+                                        className="flex items-center justify-between gap-3 bg-card p-4"
                                     >
-                                        <div>
-                                            <p className="font-semibold">
-                                                {student.name}
+                                        <div className="min-w-0">
+                                            <p className="truncate font-semibold">
+                                                <bdi>{student.name}</bdi>
                                             </p>
                                             <p className="text-xs text-muted-foreground">
                                                 {student.class_name ??
                                                     t('index.noClass')}{' '}
                                                 ·{' '}
-                                                {student.admission_number ??
-                                                    student.roll_number ??
-                                                    t('index.noId')}
+                                                <bdi>
+                                                    {student.admission_number ??
+                                                        student.roll_number ??
+                                                        t('index.noId')}
+                                                </bdi>
+                                            </p>
+                                            <p className="mt-1 text-xs text-muted-foreground">
+                                                {student.card_issued_at
+                                                    ? t('idCards.issued', {
+                                                          date: formatDate(
+                                                              student.card_issued_at,
+                                                              locale,
+                                                          ),
+                                                      })
+                                                    : t('idCards.notMade')}
                                             </p>
                                         </div>
-                                        <a
-                                            href="/admin/attendance/id-cards"
-                                            className="rounded-lg border px-3 py-2 text-xs font-semibold hover:bg-muted"
-                                        >
-                                            {t('index.openCard')}
-                                        </a>
-                                    </article>
+                                        {canManageCards && (
+                                            <Button
+                                                asChild
+                                                variant="outline"
+                                                className="min-h-10 shrink-0"
+                                            >
+                                                <Link
+                                                    href={idCards.url({
+                                                        query: {
+                                                            type: 'student',
+                                                            person_id:
+                                                                student.id,
+                                                        },
+                                                    })}
+                                                >
+                                                    {t('idCards.viewCard')}
+                                                </Link>
+                                            </Button>
+                                        )}
+                                    </li>
                                 ))}
-                            </div>
+                            </ul>
                             {props.students.data.length === 0 && (
                                 <p className="p-8 text-center text-sm text-muted-foreground">
                                     {t('mobile.noStudents')}
                                 </p>
                             )}
+                            {studentPages}
                         </section>
                     )}
 
                     {props.section === 'result-cards' && (
                         <section className="overflow-x-auto rounded-2xl border bg-card">
-                            <table className="w-full text-left text-sm">
+                            <table className="w-full text-start text-sm">
                                 <thead className="bg-muted text-xs text-muted-foreground uppercase">
                                     <tr>
                                         <th className="p-3">{t('role.student')}</th>
@@ -409,6 +465,7 @@ export default function DocumentsIndex(props: PageProps) {
                                     })}
                                 </tbody>
                             </table>
+                            {studentPages}
                         </section>
                     )}
 
@@ -416,7 +473,7 @@ export default function DocumentsIndex(props: PageProps) {
                         props.section === 'fee-receipts') && (
                         <section className="overflow-x-auto rounded-2xl border bg-card">
                             {props.section === 'fee-vouchers' ? (
-                                <table className="w-full text-left text-sm">
+                                <table className="w-full text-start text-sm">
                                     <thead className="bg-muted text-xs text-muted-foreground uppercase">
                                         <tr>
                                             <th className="p-3">{t('index.invoice')}</th>
@@ -462,7 +519,7 @@ export default function DocumentsIndex(props: PageProps) {
                                     </tbody>
                                 </table>
                             ) : (
-                                <table className="w-full text-left text-sm">
+                                <table className="w-full text-start text-sm">
                                     <thead className="bg-muted text-xs text-muted-foreground uppercase">
                                         <tr>
                                             <th className="p-3">{t('finance.receipt')}</th>
@@ -842,7 +899,7 @@ export default function DocumentsIndex(props: PageProps) {
                                     {props.certificates.data.length > 0 ? (
                                         <>
                                             <div className="hidden overflow-x-auto md:block">
-                                                <table className="w-full text-left text-sm">
+                                                <table className="w-full text-start text-sm">
                                                     <thead className="bg-muted/50 text-[11px] tracking-wide text-muted-foreground uppercase">
                                                         <tr>
                                                             <th className="px-5 py-3">

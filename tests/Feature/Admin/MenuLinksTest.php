@@ -17,6 +17,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Support\NavigationPermissions;
 use App\Tenancy\TenantContext;
+use Illuminate\Support\Str;
 
 /*
  * The menu in resources/js/lib/navigation.ts shows a link when the user has
@@ -59,6 +60,17 @@ const MENU = [
     'library.work' => ['/library', '/library/loans'],
     'library.own' => ['/my/library'],
 ];
+
+/**
+ * What each role may do and the menu it sees. The frontend tests build the
+ * menu from the same file, so the two sides cannot drift apart.
+ *
+ * @return array{can: list<string>, menu: array<string, list<string>>}
+ */
+function menuOf(string $role): array
+{
+    return json_decode((string) file_get_contents(base_path('tests/Fixtures/navigation.json')), true, flags: JSON_THROW_ON_ERROR)[$role];
+}
 
 /** @return array{0: User, 1: Tenant} */
 function menuUser(string $role): array
@@ -122,16 +134,16 @@ test('every menu link opens for the roles that see it', function (string $role) 
     app(TenantContext::class)->initialize($memberships, $memberships->first());
     $can = app(NavigationPermissions::class)->for($user);
 
+    expect(array_keys(array_filter($can)))->toEqualCanonicalizing(menuOf($role)['can']);
+
+    $pages = collect(MENU)->filter(fn (array $pages, string $permission) => $can[$permission] ?? false)->flatten()
+        ->merge(collect(menuOf($role)['menu'])->flatten()->map(fn (string $link) => Str::before($link, '#')))
+        ->unique();
     $refused = [];
-    foreach (MENU as $permission => $pages) {
-        if (! ($can[$permission] ?? false)) {
-            continue;
-        }
-        foreach ($pages as $page) {
-            $status = $this->actingAs($user)->withSession(['current_tenant_id' => $madrasa->id])->get($page)->baseResponse->getStatusCode();
-            if ($status !== 200) {
-                $refused[] = "{$page} ({$status})";
-            }
+    foreach ($pages as $page) {
+        $status = $this->actingAs($user)->withSession(['current_tenant_id' => $madrasa->id])->get($page)->baseResponse->getStatusCode();
+        if ($status !== 200) {
+            $refused[] = "{$page} ({$status})";
         }
     }
 

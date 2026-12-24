@@ -1,14 +1,15 @@
-import { Link, router, usePage } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { Globe, LogOut, X } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
-import AppLogoIcon from '@/components/app-logo-icon';
-import { buildNavigation, isNavItemActive } from '@/lib/navigation';
-import type { NavLink } from '@/lib/navigation';
+import { useEffect, useRef, useState } from 'react';
+import { NavBrand } from '@/components/navigation/nav-brand';
+import { NavPanel } from '@/components/navigation/nav-panel';
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
+import { useNavigation } from '@/hooks/use-navigation';
 import { LOCALES, useI18n } from '@/lib/i18n';
-import { logout } from '@/routes';
 import { cn } from '@/lib/utils';
-import type { Permission } from '@/types';
+import { logout } from '@/routes';
 
+/** The whole menu on a phone. It slides in from the side the language starts on. */
 export function MobileNavigationDrawer({
     open,
     onClose,
@@ -16,155 +17,89 @@ export function MobileNavigationDrawer({
     open: boolean;
     onClose: () => void;
 }) {
-    const page = usePage();
-    const { t, locale, setLocale } = useI18n();
+    const { t, locale, setLocale, isRtl } = useI18n();
+    const { url, groups, active } = useNavigation();
     const [languageOpen, setLanguageOpen] = useState(false);
-    const can = page.props.auth.can as Partial<Record<Permission, boolean>>;
-    const tenant = page.props.tenancy.current;
-    const role = tenant
-        ? t(`role.${tenant.role}` as Parameters<typeof t>[0])
-        : t('brand.place');
+    const searchRef = useRef<HTMLInputElement>(null);
+    const closeRef = useRef<HTMLButtonElement>(null);
 
-    const onPlatform = page.url.startsWith('/platform');
-    const groups = useMemo(
-        () => buildNavigation(can, onPlatform ? '/platform' : ''),
-        [can, onPlatform],
-    );
-
-    // Close on route change and on Escape; lock body scroll while open.
+    // Back, forward and links outside the drawer change the page as well.
     useEffect(() => {
         onClose();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [page.url]);
+    }, [url]);
 
-    useEffect(() => {
-        if (!open) return;
-        const onKey = (event: KeyboardEvent) =>
-            event.key === 'Escape' && onClose();
-        document.addEventListener('keydown', onKey);
-        const previous = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
-
-        return () => {
-            document.removeEventListener('keydown', onKey);
-            document.body.style.overflow = previous;
-        };
-    }, [open, onClose]);
-
-    const renderItem = (item: NavLink) => {
-        const Icon = item.icon;
-        const active = isNavItemActive(item, page.url);
-
-        return (
-            <li key={item.key}>
-                <Link
-                    href={item.href}
-                    aria-current={active ? 'page' : undefined}
-                    className={cn(
-                        'mx-2 flex items-center gap-4 rounded-xl px-4 py-3 text-[15px]',
-                        active
-                            ? 'bg-success-soft font-semibold text-success-ink'
-                            : 'text-foreground-secondary hover:bg-subtle',
-                    )}
-                >
-                    <Icon className="size-5 shrink-0" aria-hidden />
-                    {t(item.label)}
-                </Link>
-            </li>
-        );
-    };
+    const footerRow =
+        'flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-start text-sm font-medium text-sidebar-foreground/85 outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring';
 
     return (
-        <div
-            className={cn('fixed inset-0 z-50', !open && 'pointer-events-none')}
-            aria-hidden={!open}
-        >
-            <div
-                onClick={onClose}
-                className={cn(
-                    'absolute inset-0 bg-black/45 transition-opacity duration-200',
-                    open ? 'opacity-100' : 'opacity-0',
-                )}
-            />
-            <aside
-                role="dialog"
-                aria-modal="true"
-                aria-label={t('mobile.navigation')}
-                className={cn(
-                    'absolute inset-y-0 start-0 flex w-[82%] max-w-[340px] flex-col bg-card text-foreground shadow-2xl transition-transform duration-250 ease-out',
-                    open
-                        ? 'translate-x-0'
-                        : 'ltr:-translate-x-full rtl:translate-x-full',
-                )}
+        <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
+            <SheetContent
+                side={isRtl ? 'right' : 'left'}
+                aria-describedby={undefined}
+                className="w-[86%] max-w-[340px] gap-0 border-sidebar-border bg-sidebar text-sidebar-foreground data-[state=closed]:duration-200 data-[state=open]:duration-300 motion-reduce:animate-none [&>button]:hidden"
+                // Focus on the search box would open the phone's keyboard.
+                onOpenAutoFocus={(event) => {
+                    event.preventDefault();
+                    closeRef.current?.focus();
+                }}
+                // The first Escape clears the search, the next one closes.
+                onEscapeKeyDown={(event) => {
+                    if (
+                        searchRef.current?.value &&
+                        document.activeElement === searchRef.current
+                    )
+                        event.preventDefault();
+                }}
             >
-                <div className="flex items-center gap-3 bg-sidebar px-4 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-5 text-sidebar-foreground">
-                    <span className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-card p-1 ring-2 ring-sidebar-ring">
-                        {tenant?.logo_url ? (
-                            <img
-                                src={tenant.logo_url}
-                                alt=""
-                                className="size-full object-contain"
-                            />
-                        ) : (
-                            <AppLogoIcon className="size-full object-contain" />
-                        )}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                        <p className="line-clamp-2 text-base leading-tight font-bold">
-                            {tenant?.name ?? t('brand.name')}
-                        </p>
-                        <p className="mt-1 flex items-center gap-1.5 text-xs text-sidebar-foreground/80 capitalize">
-                            <span className="size-1.5 rounded-full bg-spring-green-400" />
-                            {role}
-                        </p>
-                    </div>
+                <SheetTitle className="sr-only">
+                    {t('mobile.navigation')}
+                </SheetTitle>
+                <div className="flex items-center gap-3 px-3 pt-[calc(1rem+env(safe-area-inset-top))] pb-3">
+                    <NavBrand />
                     <button
+                        ref={closeRef}
                         type="button"
                         onClick={onClose}
                         aria-label={t('mobile.close')}
-                        className="flex size-9 items-center justify-center self-start rounded-full hover:bg-white/10"
+                        className="flex size-11 shrink-0 items-center justify-center rounded-full outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring"
                     >
                         <X className="size-5" aria-hidden />
                     </button>
                 </div>
 
-                <nav className="flex-1 overflow-y-auto bg-card py-2">
-                    {groups.map((group) => (
-                        <section key={group.key}>
-                            {group.key !== 'overview' && (
-                                <h2 className="px-6 pt-4 pb-1 text-xs font-semibold text-muted-foreground">
-                                    {t(group.label)}
-                                </h2>
-                            )}
-                            <ul className="space-y-0.5">
-                                {group.items.map(renderItem)}
-                            </ul>
-                        </section>
-                    ))}
-                </nav>
+                <NavPanel
+                    groups={groups}
+                    active={active}
+                    url={url}
+                    searchRef={searchRef}
+                    touch
+                    onOpen={onClose}
+                />
 
-                <div className="border-t border-border bg-card py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
+                <div className="border-t border-sidebar-border px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
                     <button
                         type="button"
                         onClick={() => setLanguageOpen((value) => !value)}
                         aria-expanded={languageOpen}
-                        className="mx-2 flex w-[calc(100%-1rem)] items-center gap-4 rounded-xl px-4 py-3 text-[15px] text-foreground-secondary hover:bg-subtle"
+                        className={footerRow}
                     >
-                        <Globe className="size-5" aria-hidden />
+                        <Globe className="size-4 shrink-0" aria-hidden />
                         {t('mobile.changeLanguage')}
                     </button>
                     {languageOpen && (
-                        <div className="mx-4 mb-2 flex gap-2">
+                        <div className="my-1 flex gap-2">
                             {LOCALES.map((item) => (
                                 <button
                                     key={item.value}
                                     type="button"
+                                    lang={item.value}
+                                    aria-pressed={locale === item.value}
                                     onClick={() => setLocale(item.value)}
                                     className={cn(
-                                        'flex-1 rounded-lg border px-2 py-2 text-sm font-semibold',
-                                        locale === item.value
-                                            ? 'border-emerald-700 bg-emerald-700 text-white'
-                                            : 'border-border bg-card',
+                                        'min-h-11 flex-1 rounded-lg border border-sidebar-border px-2 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+                                        locale === item.value &&
+                                            'bg-sidebar-primary text-sidebar-primary-foreground',
                                     )}
                                 >
                                     {item.native}
@@ -176,13 +111,16 @@ export function MobileNavigationDrawer({
                         href={logout()}
                         as="button"
                         onClick={() => router.flushAll()}
-                        className="mx-2 flex w-[calc(100%-1rem)] items-center gap-4 rounded-xl px-4 py-3 text-[15px] text-danger-ink hover:bg-danger-soft"
+                        className={footerRow}
                     >
-                        <LogOut className="size-5 rtl:rotate-180" aria-hidden />
+                        <LogOut
+                            className="size-4 shrink-0 rtl:rotate-180"
+                            aria-hidden
+                        />
                         {t('mobile.logout')}
                     </Link>
                 </div>
-            </aside>
-        </div>
+            </SheetContent>
+        </Sheet>
     );
 }

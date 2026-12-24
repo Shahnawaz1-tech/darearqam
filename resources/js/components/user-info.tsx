@@ -35,7 +35,7 @@ export function UserInfo({
             </Avatar>
             <div
                 className={cn(
-                    'grid min-w-0 flex-1 text-left text-sm leading-tight',
+                    'grid min-w-0 flex-1 text-start text-sm leading-tight',
                     collapsed && 'group-data-[collapsible=icon]:hidden',
                 )}
             >
@@ -45,7 +45,7 @@ export function UserInfo({
                         className={cn(
                             'truncate text-xs',
                             inSidebar
-                                ? 'text-white'
+                                ? 'text-sidebar-foreground/80'
                                 : 'text-muted-foreground',
                         )}
                     >
@@ -57,7 +57,7 @@ export function UserInfo({
                         className={cn(
                             'truncate text-xs',
                             inSidebar
-                                ? 'text-white'
+                                ? 'text-sidebar-foreground/80'
                                 : 'text-muted-foreground',
                         )}
                     >

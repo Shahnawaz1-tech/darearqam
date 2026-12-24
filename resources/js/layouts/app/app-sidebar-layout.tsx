@@ -24,18 +24,15 @@ import MobileAppLayout from '@/layouts/mobile/MobileAppLayout';
 import type { AppLayoutProps } from '@/types';
 
 function formatHeaderDateTime(date: Date, locale: string): string {
-    return new Intl.DateTimeFormat(
-        locale === 'en' ? 'en-PK' : `${locale}-PK`,
-        {
-            weekday: 'short',
-            day: 'numeric',
-            month: 'short',
-            year: 'numeric',
-            hour: 'numeric',
-            minute: '2-digit',
-            numberingSystem: 'latn',
-        },
-    ).format(date);
+    return new Intl.DateTimeFormat(locale === 'en' ? 'en-PK' : `${locale}-PK`, {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+        numberingSystem: 'latn',
+    }).format(date);
 }
 
 export default function AppSidebarLayout({ children }: AppLayoutProps) {
@@ -80,11 +77,11 @@ function LayoutFrame({ children }: { children: React.ReactNode }) {
             <AppSidebar />
             <AppContent
                 variant="sidebar"
-                className="min-w-0 overflow-x-clip bg-page"
+                className="min-w-0 overflow-x-clip bg-page transition-[margin] duration-200 ease-linear motion-reduce:transition-none print:ms-0!"
                 style={{ marginInlineStart: contentMargin }}
             >
                 {/* ── Premium Admin Header ── */}
-                <header className="sticky top-0 z-30 flex h-[56px] shrink-0 items-center justify-between gap-2 border-b border-border bg-card/95 px-2.5 text-foreground shadow-sm backdrop-blur-sm sm:h-[62px] sm:px-5 lg:px-6">
+                <header className="sticky top-0 z-30 flex h-[56px] shrink-0 items-center justify-between gap-2 border-b border-border bg-card/95 px-2.5 text-foreground shadow-sm backdrop-blur-sm sm:h-[62px] sm:px-5 lg:px-6 print:hidden">
                     {/* Left: Sidebar Toggle + Search Input */}
                     <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
                         <SidebarTrigger className="size-9 shrink-0 rounded-xl border border-border bg-card text-muted-foreground shadow-sm transition-all hover:border-border-strong hover:bg-page hover:text-foreground" />
@@ -161,7 +158,10 @@ function LayoutFrame({ children }: { children: React.ReactNode }) {
                                 <DropdownMenuTrigger asChild>
                                     <button
                                         type="button"
-                                        aria-label={t('appSidebarLayout.profileMenuForName', { name: user.name })}
+                                        aria-label={t(
+                                            'appSidebarLayout.profileMenuForName',
+                                            { name: user.name },
+                                        )}
                                         className="relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-border bg-subtle p-0 shadow-sm transition-all hover:border-spring-green-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-spring-green-600"
                                     >
                                         <Avatar className="size-full">

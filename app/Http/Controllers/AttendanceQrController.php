@@ -6,8 +6,8 @@ use App\Models\AttendanceQrCredential;
 use App\Models\MadrasaClass;
 use App\Models\Student;
 use App\Models\Tenant;
-use App\Models\User;
 use App\Services\AttendanceQrCredentialService;
+use App\Services\IdCards;
 use App\Services\QrCheckInService;
 use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
@@ -19,83 +19,43 @@ use Inertia\Response;
 
 class AttendanceQrController extends Controller
 {
-    public function index(Request $request, TenantContext $context, AttendanceQrCredentialService $credentials): Response
+    /** The ID cards of students or of teachers and staff. */
+    public function index(Request $request, TenantContext $context, IdCards $cards): Response
     {
         $tenant = $context->current();
         abort_unless($tenant instanceof Tenant, 403);
-        $filters = $request->validate([
-            'type'     => ['nullable', 'in:student,staff'],
-            'search'   => ['nullable', 'string', 'max:100'],
+        $data = $request->validate([
+            'type' => ['nullable', 'in:student,staff'],
+            'search' => ['nullable', 'string', 'max:100'],
             'class_id' => ['nullable', 'integer'],
+            'branch_id' => ['nullable', 'integer'],
+            'person_id' => ['nullable', 'integer'],
         ]);
-        $type    = $filters['type'] ?? 'student';
-        $search  = trim($filters['search'] ?? '');
-        $classId = isset($filters['class_id']) ? (int) $filters['class_id'] : null;
-        $branchId = app(StudentAccess::class)->branchLimit($request->user());
-
-        $classes = MadrasaClass::active()
-            ->where('tenant_id', $tenant->id)
-            ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId))
-            ->orderBy('name')->get(['id', 'name']);
-
-        if ($type === 'student') {
-            $people = Student::query()->where('tenant_id', $tenant->id)->where('status', 'active')
-                ->with(['class:id,name', 'section:id,name', 'academicSession:id,name'])
-                ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
-                ->when($classId !== null, fn ($query) => $query->where('class_id', $classId))
-                ->when($search !== '', fn ($query) => $query->where(fn ($sub) => $sub->where('name', 'like', "%{$search}%")
-                    ->orWhere('admission_number', 'like', "%{$search}%")->orWhere('roll_number', 'like', "%{$search}%")))
-                ->orderBy('name')->paginate(50)->withQueryString();
-
-            $people->getCollection()->transform(function (Student $student) use ($tenant, $credentials): array {
-                $credential = $credentials->issue((int) $tenant->id, 'student', (int) $student->id);
-                return [
-                    'id' => $student->id,
-                    'name' => $student->name,
-                    'email' => $student->email,
-                    'father_name' => $student->father_name,
-                    'mother_name' => $student->mother_name,
-                    'detail' => $student->admission_number ?? $student->roll_number ?? 'Student',
-                    'admission_number' => $student->admission_number,
-                    'roll_number' => $student->roll_number,
-                    'class_name' => $student->class?->name,
-                    'section_name' => $student->section?->name,
-                    'session_name' => $student->academicSession?->name ?? $student->academic_year ?? $student->session,
-                    'date_of_birth' => $student->date_of_birth?->format('d M Y'),
-                    'blood_group' => $student->blood_group,
-                    'phone' => $student->phone,
-                    'address' => $student->address,
-                    'admission_date' => $student->admission_date?->format('d M Y'),
-                    'photo' => $student->photo ? route('student-files.students.photo', $student) : null,
-                    'qrSvg' => $credentials->svg(route('documents.verify-id-card', ['token' => $credentials->token($credential)])),
-                ];
-            });
-        } else {
-            $people = $tenant->users()->wherePivotIn('role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])
-                ->when($branchId !== null, fn ($query) => $query->where('tenant_user.branch_id', $branchId))
-                ->when($search !== '', fn ($query) => $query->where(fn ($sub) => $sub->where('users.name', 'like', "%{$search}%")
-                    ->orWhere('users.email', 'like', "%{$search}%")))
-                ->orderBy('users.name')->paginate(50)->withQueryString();
-
-            $people->getCollection()->transform(function (User $user) use ($tenant, $credentials): array {
-                $credential = $credentials->issue((int) $tenant->id, 'user', (int) $user->id);
-                return ['id' => $user->id, 'name' => $user->name, 'detail' => $user->pivot->role === Tenant::ROLE_STAFF ? 'Teacher' : 'Staff',
-                    'photo' => $user->avatar, 'qrSvg' => $credentials->svg($credentials->token($credential)),
-                    'admission_number' => null, 'roll_number' => null, 'class_name' => null, 'section_name' => null,
-                    'father_name' => null, 'mother_name' => null, 'email' => $user->email, 'session_name' => null,
-                    'date_of_birth' => null, 'blood_group' => null,
-                    'phone' => $user->phone, 'address' => null, 'admission_date' => null];
-            });
-        }
+        $id = fn (string $name): ?int => isset($data[$name]) ? (int) $data[$name] : null;
+        $branches = $cards->branchChoices($tenant, $request->user());
+        $filters = [
+            'type' => $data['type'] ?? 'student',
+            'search' => trim($data['search'] ?? ''),
+            'class_id' => $id('class_id'),
+            'branch_id' => $branches->isEmpty() ? null : $id('branch_id'),
+            'person_id' => $id('person_id'),
+        ];
+        $branchId = $cards->branchFor($request->user(), $filters['branch_id']);
 
         return Inertia::render('admin/attendance/id-cards', [
-            'people'        => $people,
-            'filters'       => ['type' => $type, 'search' => $search, 'class_id' => $classId],
-            'classes'       => $classes,
-            'schoolName'    => $tenant->name,
-            'schoolPhone'   => $tenant->contact_phone,
-            'schoolAddress' => $tenant->address,
-            'schoolLogo'    => $tenant->logo_path ? asset('storage/'.$tenant->logo_path) : null,
+            'people' => $cards->page($tenant, $request->user(), $filters),
+            'filters' => $filters,
+            'classes' => MadrasaClass::active()
+                ->where('tenant_id', $tenant->id)
+                ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
+                ->orderBy('name')->get(['id', 'name']),
+            'branches' => $branches,
+            'school' => [
+                'name' => $tenant->name,
+                'phone' => $tenant->contact_phone,
+                'address' => $tenant->address,
+                'logo' => $tenant->logo_path ? asset('storage/'.$tenant->logo_path) : null,
+            ],
         ]);
     }
 
@@ -105,6 +65,7 @@ class AttendanceQrController extends Controller
         abort_unless($tenant instanceof Tenant, 403);
         $student = Student::query()->where('user_id', auth()->id())->where('tenant_id', $tenant->id)->firstOrFail();
         $credential = $credentials->issue((int) $tenant->id, 'student', (int) $student->id);
+
         return ['qrSvg' => $credentials->svg($credentials->token($credential)), 'checkInUrl' => route('student.attendance.check-in')];
     }
 
@@ -112,10 +73,12 @@ class AttendanceQrController extends Controller
     {
         $tenant = $context->current();
         abort_unless($tenant instanceof Tenant, 403);
-        abort_unless($tenant->users()->whereKey($request->user()->id)->wherePivotIn('role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])->exists(), 403);
+        $member = $tenant->users()->whereKey($request->user()->id)->wherePivotIn('role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])->first();
+        abort_unless($member !== null, 403);
         $credential = $credentials->issue((int) $tenant->id, 'user', (int) $request->user()->id);
+
         return Inertia::render('staff/id-card', [
-            'idCard' => ['schoolName' => $tenant->name, 'name' => $request->user()->name, 'role' => 'Teacher / Staff',
+            'idCard' => ['schoolName' => $tenant->name, 'name' => $request->user()->name, 'role' => $member->pivot->role,
                 'qrSvg' => $credentials->svg($credentials->token($credential))],
         ]);
     }
@@ -150,6 +113,7 @@ class AttendanceQrController extends Controller
             $subjectType = 'user';
         }
         $credentials->rotate((int) $tenant->id, $subjectType, (int) $person->id);
+
         return back()->with('success', __('QR ID reissued. The previous card no longer works.'));
     }
 

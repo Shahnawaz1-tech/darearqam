@@ -20,10 +20,10 @@ export function MobilePageHeader({ title, leading = 'menu', action }: Props) {
     const { openDrawer } = useMobileLayout();
     const { t } = useI18n();
     const cls =
-        'flex size-10 items-center justify-center rounded-xl hover:bg-white/10';
+        'flex size-11 items-center justify-center rounded-xl hover:bg-white/10';
 
     return (
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 bg-plum px-3 pt-[env(safe-area-inset-top)] text-white shadow-md">
+        <header className="sticky top-0 z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-2 bg-plum px-3 pt-[env(safe-area-inset-top)] text-white shadow-md print:hidden">
             {leading === 'menu' ? (
                 <button
                     type="button"
@@ -40,17 +40,29 @@ export function MobilePageHeader({ title, leading = 'menu', action }: Props) {
                     aria-label={t('mobile.back')}
                     className={cls}
                 >
-                    <ChevronLeft className="size-6 rtl:rotate-180" aria-hidden />
+                    <ChevronLeft
+                        className="size-6 rtl:rotate-180"
+                        aria-hidden
+                    />
                 </button>
             ) : (
-                <Link href={leading} aria-label={t('mobile.back')} className={cls}>
-                    <ChevronLeft className="size-6 rtl:rotate-180" aria-hidden />
+                <Link
+                    href={leading}
+                    aria-label={t('mobile.back')}
+                    className={cls}
+                >
+                    <ChevronLeft
+                        className="size-6 rtl:rotate-180"
+                        aria-hidden
+                    />
                 </Link>
             )}
             <h1 className="min-w-0 flex-1 truncate text-center text-lg font-semibold">
                 {title}
             </h1>
-            <div className="flex min-w-10 items-center justify-end">{action}</div>
+            <div className="flex min-w-10 items-center justify-end">
+                {action}
+            </div>
         </header>
     );
 }

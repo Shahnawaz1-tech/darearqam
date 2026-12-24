@@ -1,27 +1,17 @@
-import { Link, usePage } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { ChevronRight, Home } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
-import { buildNavigation } from '@/lib/navigation';
+import { useNavigation } from '@/hooks/use-navigation';
 
 /** Where the page sits in the menu, with the menu's own names and links. */
 export function AdminBreadcrumb() {
-    const page = usePage();
     const { t } = useI18n();
-    const path = page.url.split(/[?#]/)[0];
+    const { url, active } = useNavigation();
+    const path = url.split(/[?#]/)[0];
 
-    if (!path.startsWith('/admin')) return null;
+    if (!path.startsWith('/admin') || !active) return null;
 
-    const place = buildNavigation(page.props.auth.can ?? {})
-        .flatMap((group) => group.items.map((item) => ({ group, item })))
-        .filter(
-            ({ item }) =>
-                path === item.href || path.startsWith(`${item.href}/`),
-        )
-        .sort((a, b) => b.item.href.length - a.item.href.length)[0];
-
-    if (!place) return null;
-
-    const { group, item } = place;
+    const { group, item } = active;
     const crumb = 'flex min-w-0 items-center gap-1.5';
     const arrow = (
         <ChevronRight
@@ -33,7 +23,7 @@ export function AdminBreadcrumb() {
     return (
         <nav
             aria-label={t('nav.breadcrumb')}
-            className="border-b border-border/70 bg-card px-4 py-2.5 sm:px-6"
+            className="border-b border-border/70 bg-card px-4 py-2.5 sm:px-6 print:hidden"
         >
             <ol className="flex min-w-0 items-center gap-1.5 overflow-hidden text-xs">
                 <li className="shrink-0">
