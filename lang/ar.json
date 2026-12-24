@@ -765,5 +765,11 @@
     "Articles & research": "المقالات والبحوث",
     "Books & library": "الكتب والمكتبة",
     "Photo gallery": "معرض الصور",
-    "Recent": "حديث"
+    "Recent": "حديث",
+    "Enter the user ID of a teacher in this madrasa.": "أدخل معرّف المستخدم لمعلم في هذه المدرسة.",
+    "The Dastarbandi date cannot be before the Hifz completion date.": "لا يمكن أن يكون تاريخ حفل التتويج قبل تاريخ إتمام الحفظ.",
+    "The last page cannot be before the first page.": "لا يمكن أن تكون الصفحة الأخيرة قبل الصفحة الأولى.",
+    "The last line cannot be before the first line.": "لا يمكن أن يكون السطر الأخير قبل السطر الأول.",
+    "Write why the lesson was not done.": "اكتب سبب عدم إنجاز الدرس.",
+    "A page in this madrasa has only :count lines.": "الصفحة في هذه المدرسة تحتوي على :count سطرًا فقط."
 }

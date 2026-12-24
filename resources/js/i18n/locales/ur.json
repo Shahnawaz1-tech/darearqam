@@ -2443,6 +2443,8 @@
     "studentProfile.quranLearningLevel": "قرآن پڑھنے کا درجہ",
     "studentProfile.assignedHifzTeacherUserId": "حفظ کے مقرر استاد کی آئی ڈی",
     "studentProfile.previousProgress": "پچھلی پیش رفت",
+    "studentProfile.notSaved": "محفوظ نہیں ہوا",
+    "studentProfile.hifzStartDate": "حفظ شروع کرنے کی تاریخ",
     "studentProfile.hifzCompletionDate": "تکمیلِ حفظ کی تاریخ",
     "studentProfile.dastarbandiDate": "دستار بندی کی تاریخ",
     "studentProfile.saveEnrollment": "اندراج محفوظ کریں",

@@ -121,6 +121,9 @@ class HifzController extends Controller
             'previous_hifz_progress' => ['nullable', 'string', 'max:2000'],
             'hifz_completion_date' => ['nullable', 'date'],
             'dastarbandi_date' => ['nullable', 'date', 'after_or_equal:hifz_completion_date'],
+        ], [
+            'assigned_hifz_teacher_id.exists' => __('Enter the user ID of a teacher in this madrasa.'),
+            'dastarbandi_date.after_or_equal' => __('The Dastarbandi date cannot be before the Hifz completion date.'),
         ]);
         if (
             $request->user()->isBranchAdmin()
@@ -188,12 +191,22 @@ class HifzController extends Controller
             'rating' => ['nullable', 'in:excellent,good,needs_work'],
             'memorization_quality' => ['nullable', 'integer', 'min:1', 'max:5'],
             'remarks' => ['nullable', 'string', 'max:2000'],
+        ], [
+            'page_to.gte' => __('The last page cannot be before the first page.'),
+            'line_to.gte' => __('The last line cannot be before the first line.'),
+            'not_done_reason.required_if' => __('Write why the lesson was not done.'),
         ]);
 
         abort_unless((bool) $enrollment->hifz_program || $validated['type'] === 'sabaq', 422);
         $settings = is_array($tenant->hifz_settings) ? $tenant->hifz_settings : [];
         $maxLines = (int) ($settings['lines_per_page'] ?? 15);
-        abort_if(($validated['line_from'] ?? 1) > $maxLines || ($validated['line_to'] ?? 1) > $maxLines, 422);
+        $tooFar = array_filter(['line_from', 'line_to'], fn (string $field): bool => ($validated[$field] ?? 1) > $maxLines);
+        if ($tooFar !== []) {
+            throw ValidationException::withMessages(array_fill_keys(
+                $tooFar,
+                (string) __('A page in this madrasa has only :count lines.', ['count' => $maxLines]),
+            ));
+        }
         $status = $validated['status'] ?? 'completed';
         $score = max(0, 100 - ((int) ($validated['mistakes'] ?? 0) * 5) - ((int) ($validated['prompts'] ?? 0) * 2));
         $thresholds = is_array($settings['grade_thresholds'] ?? null) ? $settings['grade_thresholds'] : [];

@@ -276,3 +276,32 @@ test('archived students are left off the teacher roster so attendance can be sav
             ->where('attendanceWeek.classes.0.studentCount', 1)
             ->has('hifzPending', 1));
 });
+
+test('a refused Hifz entry tells the teacher why', function () {
+    $teacher = User::factory()->create();
+    $tenant = Tenant::create(['name' => 'Teacher Hifz Refusal Tenant']);
+    $tenant->users()->attach($teacher->id, ['role' => Tenant::ROLE_STAFF]);
+    app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
+    $class = MadrasaClass::create(['name' => 'Hifz Refusal Class', 'type' => 'hifz', 'session' => '2026']);
+    DB::table('teacher_class')->insert([
+        'tenant_id' => $tenant->id, 'user_id' => $teacher->id, 'class_id' => $class->id,
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
+    $student = Student::create(['class_id' => $class->id, 'name' => 'Refused Hifz Student', 'status' => 'active']);
+    StudentHifzEnrollment::create(['student_id' => $student->id, 'hifz_program' => true]);
+    $save = fn (array $entry) => $this->actingAs($teacher)->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('teacher.hifz.store'), [
+            'student_id' => $student->id, 'date' => '2026-12-10', 'type' => 'sabaq', ...$entry,
+        ]);
+
+    $save(['status' => 'not_done'])
+        ->assertSessionHasErrors(['not_done_reason' => 'Write why the lesson was not done.']);
+    $save(['page_from' => 5, 'page_to' => 2])
+        ->assertSessionHasErrors(['page_to' => 'The last page cannot be before the first page.']);
+    $save(['line_from' => 1, 'line_to' => 16])
+        ->assertRedirect()
+        ->assertSessionHasErrors(['line_to' => 'A page in this madrasa has only 15 lines.'])
+        ->assertSessionDoesntHaveErrors('line_from');
+
+    expect(HifzLog::count())->toBe(0);
+});
