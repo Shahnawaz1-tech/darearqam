@@ -2,7 +2,7 @@
 
 Start here in a new session. Last updated: 24 December 2026, branch `shan_darearqam`, after step 6c, bank details on challans (check `git status` for what is committed and pushed).
 
-**Status: Phases 0 to 5 are done. Of Phase 6 ([PHASE_6_PROPOSAL.md](PHASE_6_PROPOSAL.md)), steps 6a (Wifaq lists and results) and 6c (bank details and Raast QR on challans) are built. The 6a migration has been run on `darearqam_db`; the 6c migration has not. The other steps wait for the owner.**
+**Status: Phases 0 to 5 are done. Of Phase 6 ([PHASE_6_PROPOSAL.md](PHASE_6_PROPOSAL.md)), steps 6a (Wifaq lists and results) and 6c (bank details and Raast QR on challans) are built. Both migrations have been run on `darearqam_db`. The other steps wait for the owner.**
 
 **Before using this code on any existing database, back it up and run `php artisan migrate`.** The code reads columns that these migrations add, so pages fail until they have run:
 
@@ -23,7 +23,7 @@ Start here in a new session. Last updated: 24 December 2026, branch `shan_darear
 | `2027_12_28_000001_add_hostels` | 5 | Applied 24 December 2026, after a backup |
 | `2027_12_28_000002_add_library` | 5 | Applied, same day |
 | `2027_12_29_000001_add_wifaq_records` | 6a | Applied 24 December 2026, after a backup |
-| `2027_12_30_000001_add_payment_accounts` | 6c | **Not applied.** Until it is, fee setup, challan printing and the parent and student fee pages fail |
+| `2027_12_30_000001_add_payment_accounts` | 6c | Applied 24 December 2026, after a backup |
 
 The two Phase 2 migrations were run up, down and up again on a throwaway SQLite database with no rows lost. On the local MySQL 8.0 database only "up" was run: no row counts changed and no broken references. Undoing them has not been tried on MySQL. The backup is in `storage/app/private/backups` (not in git); restoring it has not been tried.
 
@@ -480,6 +480,8 @@ Checked on 24 December 2026:
 
 Not checked: a real bank QR scanned from a printed challan; a real print or PDF; changing or removing an account, and a branch's own account, through the screens (tests only); a branch admin or accountant in the browser; Arabic screens; a real phone.
 
+The 6c migration adds one table, `payment_accounts`. Before it ran on `darearqam_db`, its backup was restored into `darearqam_test` (116 tables and 162 rows, same checksums) and the migration was rehearsed on that copy. On both, one empty table was added and only the migration log changed. Afterwards 132 pages were loaded as each of the five local accounts and as a visitor: no server errors, and no record changed. The local database has no fee challan yet, so none was printed there. The test database was emptied.
+
 The copy buttons show only on an `https` address (or `localhost`), because browsers allow copying nowhere else.
 
 **The rest of Phase 6** waits. Suggested order: phone install, push and send-on-WhatsApp buttons; then automatic WhatsApp and recorded payments once there is a public server and the outside accounts. Decisions AA to FF are in its section 8.
@@ -580,4 +582,5 @@ These are questions only. Nothing here is decided.
 | 24 December 2026 | Phase 6 proposal written: WhatsApp, fee payments, Wifaq, phone app. Nothing built |
 | 24 December 2026 | Step 6a approved and built: Wifaq lists, numbers, results, publishing, printed sheets. Tests: 721, 719 passed, 2 skipped |
 | 24 December 2026 | 6a migration run on `darearqam_db` after a backup; pages loaded for every account with no server errors |
-| 24 December 2026 | Step 6c approved and built: bank details and Raast QR on challans and family fee pages. Tests: 770, 762 passed, 8 skipped. Its migration is not run yet |
+| 24 December 2026 | Step 6c approved and built: bank details and Raast QR on challans and family fee pages. Tests: 770, 762 passed, 8 skipped |
+| 24 December 2026 | 6c migration run on `darearqam_db` after a backup; pages loaded for every account with no server errors |
