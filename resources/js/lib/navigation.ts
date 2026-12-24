@@ -38,6 +38,7 @@ import {
     UserRound,
     Users,
     Wallet,
+    ScrollText,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { TranslationKey } from '@/lib/i18n';
@@ -450,6 +451,13 @@ const GROUPS: NavGroup[] = [
                 href: '/teacher/exams',
                 icon: FileText,
                 requires: ['exams.teach'],
+            },
+            {
+                key: 'wifaq',
+                label: 'nav.wifaq',
+                href: '/admin/wifaq',
+                icon: ScrollText,
+                requires: ['exams.manage'],
             },
             {
                 key: 'student-results',

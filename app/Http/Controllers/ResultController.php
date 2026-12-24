@@ -6,8 +6,10 @@ use App\Models\Exam;
 use App\Models\Result;
 use App\Models\Scopes\TenantScope;
 use App\Models\Student;
+use App\Models\WifaqEntry;
 use App\Services\ExamResultService;
 use App\Support\Homepage\PublicTenant;
+use App\Support\Wifaq;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -99,6 +101,12 @@ class ResultController extends Controller
         }
 
         return PublicTenant::run($tenant, function () use ($roll, $reg, $tenant): ?array {
+            // A result recorded from Wifaq's own announcement, found by the
+            // Wifaq roll number. Older madrasa-run "wifaq" exams follow below.
+            if (($announced = $this->announcedWifaq($roll, $reg)) !== null) {
+                return $announced;
+            }
+
             $students = Student::withoutGlobalScope(TenantScope::class)
                 ->where('tenant_id', $tenant->id)
                 ->where(function ($query) use ($roll): void {
@@ -127,6 +135,47 @@ class ResultController extends Controller
 
             return $this->publishedResultData($student, $exam);
         });
+    }
+
+    /**
+     * A published Wifaq result, for a Wifaq roll number together with the
+     * student's Wifaq registration, registration or admission number. Nothing
+     * is shown when the pair fits more than one student.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function announcedWifaq(string $roll, string $reg): ?array
+    {
+        $entries = WifaqEntry::query()
+            ->whereNotNull('published_at')
+            ->whereNotNull('outcome')
+            ->where('roll_number', $roll)
+            ->whereHas('student', fn ($student) => $student->where(fn ($query) => $query
+                ->where('wifaq_registration_number', $reg)
+                ->orWhere('registration_number', $reg)
+                ->orWhere('admission_number', $reg)))
+            ->with('student')
+            ->orderByDesc('year')
+            ->orderByDesc('id')
+            ->get();
+
+        if ($entries->unique('student_id')->count() !== 1) {
+            return null;
+        }
+        $entry = $entries->first();
+
+        return [
+            'name' => $entry->student->name,
+            'father' => $entry->student->father_name ?? '',
+            'course' => Wifaq::levelName($entry->level).' · '.$entry->year,
+            'subjects' => [],
+            'announced' => [
+                'obtained' => $entry->marks_obtained,
+                'total' => $entry->marks_total,
+                'grade' => $entry->grade,
+                'outcome' => Wifaq::outcomeName($entry->outcome),
+            ],
+        ];
     }
 
     private function publishedResultData(Student $student, ?Exam $exam): ?array

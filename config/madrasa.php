@@ -11,6 +11,28 @@ return [
     'roll_number_digits' => env('MADRASA_ROLL_NUMBER_DIGITS', 4),
     // Set to true to allow demo data generation/removal on a production server.
     'allow_demo_on_production' => env('ALLOW_DEMO_ON_PRODUCTION', false),
+    // Wifaq ul Madaris al-Arabia darjas in teaching order, with what its 1447
+    // online admission guide asks for. Read the guide again each year:
+    // https://www.wifaqulmadaris.org/downloads/OnlineAdmissionProcess_1447.pdf
+    //   register: who may be admitted here before having a registration number.
+    //   photo:    boys paste a photo on the list. Girls' photos are never asked.
+    //   attach:   copies sent to the Wifaq office with the list.
+    'wifaq_levels' => [
+        'hifz' => ['register' => 'all', 'photo' => true, 'attach' => 'bForm'],
+        'tajweed_huffaz' => ['register' => 'all', 'photo' => true, 'attach' => 'hifzSanad'],
+        'tajweed_ulama' => [],
+        'mutawassitah' => ['register' => 'all', 'photo' => true, 'attach' => 'bForm'],
+        'oola' => ['register' => 'all', 'photo' => true, 'attach' => 'bFormMiddle'],
+        'sanawiya_ammah' => [],
+        'khassa_1' => ['register' => 'female', 'attach' => 'bFormGirls'],
+        'khassa_2' => [],
+        'aliya_1' => ['photo' => true],
+        'aliya_2' => [],
+        'alamiya_1' => [],
+        'alamiya_2' => [],
+        'dirasat_1' => ['register' => 'all', 'photo' => true],
+        'dirasat_2' => [],
+    ],
     'finance' => [
         // The largest single amount accepted, in whole rupees: ten crore.
         'max_amount' => 100_000_000,

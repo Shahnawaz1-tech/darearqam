@@ -13,6 +13,8 @@ import {
     Search,
     Wallet,
 } from 'lucide-react';
+import { WifaqResultList } from '@/components/exams/wifaq-results';
+import { useI18n } from '@/lib/i18n';
 import {
     AttendanceGauge,
     ExamHistory,
@@ -67,6 +69,7 @@ export default function StudentSectionPage(
     props: Props & { section: StudentSection },
 ) {
     const { t, search, setSearch, lang } = useStudentShell();
+    const { t: translate } = useI18n();
     const detail = sectionDetails[props.section];
     const Icon = detail.icon;
     const DirectionIcon = lang !== 'en' ? ArrowRight : ArrowLeft;
@@ -104,6 +107,7 @@ export default function StudentSectionPage(
                 'fees',
                 'latestResult',
                 'resultsHistory',
+                'wifaqResults',
                 'upcomingExams',
                 'diary',
                 'leave',
@@ -162,6 +166,14 @@ export default function StudentSectionPage(
                                 t={t}
                             />
                         </div>
+                        {props.wifaqResults.length > 0 && (
+                            <div className="border-t border-border pt-4">
+                                <SectionTitle>
+                                    {translate('wifaq.title')}
+                                </SectionTitle>
+                                <WifaqResultList results={props.wifaqResults} />
+                            </div>
+                        )}
                     </div>
                 );
             case 'fees':

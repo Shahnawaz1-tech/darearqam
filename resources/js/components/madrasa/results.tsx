@@ -11,6 +11,13 @@ interface Result {
     father: string;
     course: string;
     subjects: { name: string; marks: number; total: number }[];
+    /** A Wifaq result as announced: one total, no subject list. */
+    announced?: {
+        obtained: number | null;
+        total: number | null;
+        grade: string | null;
+        outcome: string;
+    };
 }
 
 export default function Results({ site }: { site: Site }) {
@@ -112,44 +119,81 @@ export default function Results({ site }: { site: Site }) {
                                 {t('madrasa.father')}: {result.father} ·{' '}
                                 {result.course}
                             </p>
-                            <table className="mt-4 w-full text-sm">
-                                <thead>
-                                    <tr className="border-b border-forest/10">
-                                        <th className="py-2 text-start">
-                                            {t('madrasa.subjectName')}
-                                        </th>
-                                        <th className="py-2">
-                                            {t('madrasa.marks')}
-                                        </th>
-                                        <th className="py-2">
-                                            {t('madrasa.total')}
-                                        </th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {result.subjects.map((s) => (
-                                        <tr
-                                            key={s.name}
-                                            className="border-b border-forest/5"
-                                        >
-                                            <td className="py-2">{s.name}</td>
-                                            <td className="py-2 text-center font-semibold">
-                                                {s.marks}
-                                            </td>
-                                            <td className="py-2 text-center text-sage">
-                                                {s.total}
-                                            </td>
-                                        </tr>
+                            {result.announced ? (
+                                <dl className="mt-4 grid grid-cols-2 gap-3 rounded-lg bg-forest/8 p-3 text-center text-forest">
+                                    {[
+                                        [
+                                            t('madrasa.marks'),
+                                            result.announced.obtained === null
+                                                ? '—'
+                                                : `${result.announced.obtained} / ${result.announced.total ?? '—'}`,
+                                        ],
+                                        [
+                                            t('wifaq.grade'),
+                                            result.announced.grade ?? '—',
+                                        ],
+                                        [
+                                            t('wifaq.result'),
+                                            result.announced.outcome,
+                                        ],
+                                    ].map(([label, value]) => (
+                                        <div key={label}>
+                                            <dt className="text-xs text-sage">
+                                                {label}
+                                            </dt>
+                                            <dd className="font-bold">
+                                                <bdi>{value}</bdi>
+                                            </dd>
+                                        </div>
                                     ))}
-                                </tbody>
-                            </table>
-                            <p
-                                className="mt-4 rounded-lg bg-forest/8 p-3 text-center font-bold text-forest"
-                                dir="ltr"
-                            >
-                                {got} / {max} ·{' '}
-                                {max ? ((got / max) * 100).toFixed(1) : 0}%
-                            </p>
+                                </dl>
+                            ) : (
+                                <>
+                                    <table className="mt-4 w-full text-sm">
+                                        <thead>
+                                            <tr className="border-b border-forest/10">
+                                                <th className="py-2 text-start">
+                                                    {t('madrasa.subjectName')}
+                                                </th>
+                                                <th className="py-2">
+                                                    {t('madrasa.marks')}
+                                                </th>
+                                                <th className="py-2">
+                                                    {t('madrasa.total')}
+                                                </th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {result.subjects.map((s) => (
+                                                <tr
+                                                    key={s.name}
+                                                    className="border-b border-forest/5"
+                                                >
+                                                    <td className="py-2">
+                                                        {s.name}
+                                                    </td>
+                                                    <td className="py-2 text-center font-semibold">
+                                                        {s.marks}
+                                                    </td>
+                                                    <td className="py-2 text-center text-sage">
+                                                        {s.total}
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                    <p
+                                        className="mt-4 rounded-lg bg-forest/8 p-3 text-center font-bold text-forest"
+                                        dir="ltr"
+                                    >
+                                        {got} / {max} ·{' '}
+                                        {max
+                                            ? ((got / max) * 100).toFixed(1)
+                                            : 0}
+                                        %
+                                    </p>
+                                </>
+                            )}
                         </div>
                     )}
                 </div>

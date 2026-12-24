@@ -1,6 +1,10 @@
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, MessageCircle } from 'lucide-react';
 import type { ReactNode } from 'react';
+import {
+    WifaqResultList,
+    type WifaqResult,
+} from '@/components/exams/wifaq-results';
 import { AdminPageContent } from '@/components/admin/admin-page-content';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
 import { Badge } from '@/components/classwork/conversation';
@@ -63,6 +67,7 @@ type Props = {
         body: string | null;
         published_at: string | null;
     }[];
+    wifaqResults: WifaqResult[];
     resultCards: {
         examId: number;
         title: string | null;
@@ -285,6 +290,11 @@ export default function ParentChild(props: Props) {
                             </ul>
                         )}
                     </Section>
+                    {props.wifaqResults.length > 0 && (
+                        <Section title={t('wifaq.title')}>
+                            <WifaqResultList results={props.wifaqResults} />
+                        </Section>
+                    )}
                     <Section title={t('nav.results')}>
                         <Rows
                             rows={props.results.map((row) => [
