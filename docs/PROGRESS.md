@@ -2,7 +2,7 @@
 
 Start here in a new session. Last updated: 24 December 2026, branch `shan_darearqam`, after step 6a, Wifaq (committed; check `git status` for what is pushed).
 
-**Status: Phases 0 to 5 are done. Of Phase 6 ([PHASE_6_PROPOSAL.md](PHASE_6_PROPOSAL.md)), step 6a (Wifaq lists and results) is built. Its migration has not been run on `darearqam_db`. The other steps wait for the owner.**
+**Status: Phases 0 to 5 are done. Of Phase 6 ([PHASE_6_PROPOSAL.md](PHASE_6_PROPOSAL.md)), step 6a (Wifaq lists and results) is built. Its migration has been run on `darearqam_db`. The other steps wait for the owner.**
 
 **Before using this code on any existing database, back it up and run `php artisan migrate`.** The code reads columns that these migrations add, so pages fail until they have run:
 
@@ -22,7 +22,7 @@ Start here in a new session. Last updated: 24 December 2026, branch `shan_darear
 | `2027_12_27_000006_add_cash_transfers` | 4 | Applied, same day |
 | `2027_12_28_000001_add_hostels` | 5 | Applied 24 December 2026, after a backup |
 | `2027_12_28_000002_add_library` | 5 | Applied, same day |
-| `2027_12_29_000001_add_wifaq_records` | 6a | **Not applied.** Needs a backup and the owner's approval |
+| `2027_12_29_000001_add_wifaq_records` | 6a | Applied 24 December 2026, after a backup |
 
 The two Phase 2 migrations were run up, down and up again on a throwaway SQLite database with no rows lost. On the local MySQL 8.0 database only "up" was run: no row counts changed and no broken references. Undoing them has not been tried on MySQL. The backup is in `storage/app/private/backups` (not in git); restoring it has not been tried.
 
@@ -32,6 +32,8 @@ The six Phase 4 migrations ran on the empty MySQL test database `darearqam_test`
 Before they ran on `darearqam_db`, the backup taken for it was restored into `darearqam_test` (all 95 tables and 158 rows came back) and the six migrations were rehearsed on that copy. On both, the only old table that changed was the migration log, and the 11 new tables are empty. The local database had no fee records, so converting old fees on real data is covered by tests only. The test database was emptied afterwards.
 
 The two Phase 5 migrations add new tables and one column, `fee_structures.hostel_only`. They ran on a throwaway SQLite database that already held records, and on `darearqam_test` (MySQL 8.0) they were run, undone and run again. Before they ran on `darearqam_db`, its backup was restored into `darearqam_test` (all 106 tables and 159 rows matched) and the two migrations were rehearsed on that copy. On both, nine empty tables were added and the only old table that changed was the migration log. The test database was emptied afterwards. Undoing them on real data has not been tried.
+
+The 6a migration adds one table, `wifaq_entries`, and one column, `students.wifaq_registration_number`. Before it ran on `darearqam_db`, its backup was restored into `darearqam_test` (all 115 tables and 161 rows matched) and the migration was rehearsed on that copy. On both, one empty table was added and the only old table whose rows changed was the migration log. Afterwards 132 pages were loaded as each of the five local accounts and as a visitor: no server errors, and no record changed. The local database has no parent login linked to a child, so no child page was opened there. The test database was emptied.
 
 Older files in `docs/` are history. Where they differ from this file, this file is newer.
 
@@ -554,4 +556,5 @@ These are questions only. Nothing here is decided.
 | 24 December 2026 | Phase 5 screens checked in a browser; borrower label and library menu highlight fixed. The two migrations still wait for approval |
 | 24 December 2026 | Phase 5 migrations run on `darearqam_db` after a backup; pages loaded for every account with no server errors |
 | 24 December 2026 | Phase 6 proposal written: WhatsApp, fee payments, Wifaq, phone app. Nothing built |
-| 24 December 2026 | Step 6a approved and built: Wifaq lists, numbers, results, publishing, printed sheets. Migration not yet run on `darearqam_db`. Tests: 721, 719 passed, 2 skipped |
+| 24 December 2026 | Step 6a approved and built: Wifaq lists, numbers, results, publishing, printed sheets. Tests: 721, 719 passed, 2 skipped |
+| 24 December 2026 | 6a migration run on `darearqam_db` after a backup; pages loaded for every account with no server errors |
