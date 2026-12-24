@@ -2443,6 +2443,7 @@
     "studentProfile.quranLearningLevel": "Quran learning level",
     "studentProfile.assignedHifzTeacherUserId": "Assigned Hifz teacher user ID",
     "studentProfile.previousProgress": "Previous progress",
+    "studentProfile.notSaved": "Not saved",
     "studentProfile.hifzStartDate": "Hifz start date",
     "studentProfile.hifzCompletionDate": "Hifz completion date",
     "studentProfile.dastarbandiDate": "Dastarbandi date",

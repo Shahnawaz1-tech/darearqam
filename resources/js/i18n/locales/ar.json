@@ -2605,6 +2605,7 @@
     "studentProfile.quranLearningLevel": "مستوى تعلم القرآن",
     "studentProfile.assignedHifzTeacherUserId": "معرّف معلم الحفظ المكلف",
     "studentProfile.previousProgress": "التقدم السابق",
+    "studentProfile.notSaved": "لم يتم الحفظ",
     "studentProfile.hifzStartDate": "تاريخ بدء الحفظ",
     "studentProfile.hifzCompletionDate": "تاريخ إتمام الحفظ",
     "studentProfile.dastarbandiDate": "تاريخ حفل التتويج",

@@ -171,3 +171,49 @@ test('Hifz report and export respect branch scope and reject foreign student log
     expect($tenantCsv)->toContain('Hifz Branch A Student')->toContain('Hifz Branch B Secret')
         ->not->toContain('Foreign Tenant Hifz Secret');
 });
+
+test('a refused Hifz entry says which field is wrong', function () {
+    $admin = User::factory()->create();
+    $tenant = hifzManagementTenant($admin);
+    $student = Student::create(['name' => 'Hifz Student', 'gender' => 'male', 'status' => 'active']);
+    StudentHifzEnrollment::create(['student_id' => $student->id, 'hifz_program' => true]);
+    $save = fn (array $entry) => $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('admin.students.hifz.logs.store', $student), ['date' => '2026-12-08', 'type' => 'sabaq', ...$entry]);
+
+    $save(['status' => 'not_done'])
+        ->assertSessionHasErrors(['not_done_reason' => 'Write why the lesson was not done.']);
+    $save(['page_from' => 5, 'page_to' => 2])
+        ->assertSessionHasErrors(['page_to' => 'The last page cannot be before the first page.']);
+    $save(['line_from' => 1, 'line_to' => 16])
+        ->assertRedirect()
+        ->assertSessionHasErrors(['line_to' => 'A page in this madrasa has only 15 lines.'])
+        ->assertSessionDoesntHaveErrors('line_from');
+
+    expect(HifzLog::count())->toBe(0);
+
+    $admin->forceFill(['locale' => 'ur'])->save();
+    $save(['total_lines' => 999])->assertSessionHasErrors('total_lines');
+
+    $message = session('errors')->first('total_lines');
+    expect($message)->toContain('کل سطریں')->not->toContain('total lines');
+});
+
+test('a refused Hifz enrollment says which field is wrong', function () {
+    $admin = User::factory()->create();
+    $tenant = hifzManagementTenant($admin);
+    $student = Student::create(['name' => 'Hifz Student', 'gender' => 'male', 'status' => 'active']);
+
+    $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])
+        ->patch(route('admin.students.hifz.enrollment', $student), [
+            'hifz_program' => true,
+            'nazra_program' => false,
+            'assigned_hifz_teacher_id' => User::factory()->create()->id,
+            'hifz_completion_date' => '2026-12-10',
+            'dastarbandi_date' => '2026-12-08',
+        ])->assertSessionHasErrors([
+            'assigned_hifz_teacher_id' => 'Enter the user ID of a teacher in this madrasa.',
+            'dastarbandi_date' => 'The Dastarbandi date cannot be before the Hifz completion date.',
+        ]);
+
+    expect(StudentHifzEnrollment::count())->toBe(0);
+});

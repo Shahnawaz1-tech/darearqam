@@ -765,5 +765,11 @@
     "Articles & research": "مضامین اور تحقیق",
     "Books & library": "کتابیں اور کتب خانہ",
     "Photo gallery": "تصاویر",
-    "Recent": "حالیہ"
+    "Recent": "حالیہ",
+    "Enter the user ID of a teacher in this madrasa.": "اس مدرسہ کے کسی استاد کی صارف آئی ڈی لکھیں۔",
+    "The Dastarbandi date cannot be before the Hifz completion date.": "دستار بندی کی تاریخ تکمیلِ حفظ کی تاریخ سے پہلے کی نہیں ہو سکتی۔",
+    "The last page cannot be before the first page.": "آخری صفحہ پہلے صفحے سے پہلے نہیں ہو سکتا۔",
+    "The last line cannot be before the first line.": "آخری سطر پہلی سطر سے پہلے نہیں ہو سکتی۔",
+    "Write why the lesson was not done.": "لکھیں کہ سبق کیوں نہیں ہوا۔",
+    "A page in this madrasa has only :count lines.": "اس مدرسہ میں ایک صفحے پر صرف :count سطریں ہیں۔"
 }
