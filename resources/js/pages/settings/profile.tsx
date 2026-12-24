@@ -2,7 +2,6 @@ import { useState, useRef, useEffect } from 'react';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import {
     ArrowRight,
-    Bell,
     Building2,
     Camera,
     Check,
@@ -83,27 +82,6 @@ export default function Profile({
     // Initial avatar preview
     const [avatarPreview, setAvatarPreview] = useState<string | null>(user.avatar ?? null);
     const [isDragging, setIsDragging] = useState(false);
-
-    // Advanced preference states (saved in localStorage for persistence)
-    const [emailAlerts, setEmailAlerts] = useState<boolean>(() => {
-        return localStorage.getItem('pref_email_alerts') !== 'false';
-    });
-    const [attendanceAlerts, setAttendanceAlerts] = useState<boolean>(() => {
-        return localStorage.getItem('pref_attendance_alerts') !== 'false';
-    });
-    const [noticeAlerts, setNoticeAlerts] = useState<boolean>(() => {
-        return localStorage.getItem('pref_notice_alerts') !== 'false';
-    });
-    const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
-        return localStorage.getItem('pref_sound_alerts') !== 'false';
-    });
-
-    const togglePref = (key: string, current: boolean, setter: (val: boolean) => void) => {
-        const next = !current;
-        setter(next);
-        localStorage.setItem(key, String(next));
-        toast.success(t('profile.preferenceUpdated'));
-    };
 
     // Form management with Inertia useForm
     const { data, setData, post, processing, errors, recentlySuccessful, reset } = useForm<{
@@ -527,123 +505,6 @@ export default function Profile({
                                 <span>{t('profile.securitySettings')}</span>
                                 <ArrowRight className="size-3 rtl:rotate-180" />
                             </Link>
-                        </div>
-                    </div>
-                </div>
-
-                {/* ── Advanced Feature 2: Notification & Alert Preferences ─────── */}
-                <div className="rounded-2xl border border-border/90 bg-card p-5 sm:p-6 shadow-xs space-y-4">
-                    <div className="border-b border-border-subtle pb-3 flex items-center justify-between">
-                        <div>
-                            <h3 className="text-sm font-bold text-foreground">
-                                {t('profile.notificationCommunicationPreferences')}
-                            </h3>
-                            <p className="text-xs text-muted-foreground mt-0.5">
-                                {t('profile.customizeWhichAlertsAndUpdates')}
-                            </p>
-                        </div>
-                        <Bell className="size-4.5 text-iris-ink" />
-                    </div>
-
-                    <div className="divide-y divide-border-subtle">
-                        {/* Pref 1: Email Alerts */}
-                        <div className="flex items-center justify-between gap-4 py-3">
-                            <div>
-                                <p className="text-xs font-bold text-foreground">
-                                    {t('profile.emailFeeOverdueAlerts')}
-                                </p>
-                                <p className="text-[11px] text-muted-foreground">
-                                    {t('profile.receiveEmailSummariesWhenStudent')}
-                                </p>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={() => togglePref('pref_email_alerts', emailAlerts, setEmailAlerts)}
-                                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out focus:outline-none ${
-                                    emailAlerts ? 'bg-iris' : 'bg-subtle-strong'
-                                }`}
-                            >
-                                <span
-                                    className={`pointer-events-none inline-block size-5 transform rounded-full bg-card shadow-sm ring-0 transition duration-200 ease-in-out mt-0.5 ${
-                                        emailAlerts ? 'translate-x-5.5 rtl:-translate-x-5.5' : 'translate-x-0.5 rtl:-translate-x-0.5'
-                                    }`}
-                                />
-                            </button>
-                        </div>
-
-                        {/* Pref 2: Attendance Alerts */}
-                        <div className="flex items-center justify-between gap-4 py-3">
-                            <div>
-                                <p className="text-xs font-bold text-foreground">
-                                    {t('profile.dailyAttendanceStatusAlerts')}
-                                </p>
-                                <p className="text-[11px] text-muted-foreground">
-                                    {t('profile.getNotifiedWhenDailyAttendance')}
-                                </p>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={() => togglePref('pref_attendance_alerts', attendanceAlerts, setAttendanceAlerts)}
-                                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out focus:outline-none ${
-                                    attendanceAlerts ? 'bg-iris' : 'bg-subtle-strong'
-                                }`}
-                            >
-                                <span
-                                    className={`pointer-events-none inline-block size-5 transform rounded-full bg-card shadow-sm ring-0 transition duration-200 ease-in-out mt-0.5 ${
-                                        attendanceAlerts ? 'translate-x-5.5 rtl:-translate-x-5.5' : 'translate-x-0.5 rtl:-translate-x-0.5'
-                                    }`}
-                                />
-                            </button>
-                        </div>
-
-                        {/* Pref 3: Notice Announcements */}
-                        <div className="flex items-center justify-between gap-4 py-3">
-                            <div>
-                                <p className="text-xs font-bold text-foreground">
-                                    {t('profile.madrasaNoticeBoardBroadcasts')}
-                                </p>
-                                <p className="text-[11px] text-muted-foreground">
-                                    {t('profile.instantInAppNotificationWhenever')}
-                                </p>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={() => togglePref('pref_notice_alerts', noticeAlerts, setNoticeAlerts)}
-                                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out focus:outline-none ${
-                                    noticeAlerts ? 'bg-iris' : 'bg-subtle-strong'
-                                }`}
-                            >
-                                <span
-                                    className={`pointer-events-none inline-block size-5 transform rounded-full bg-card shadow-sm ring-0 transition duration-200 ease-in-out mt-0.5 ${
-                                        noticeAlerts ? 'translate-x-5.5 rtl:-translate-x-5.5' : 'translate-x-0.5 rtl:-translate-x-0.5'
-                                    }`}
-                                />
-                            </button>
-                        </div>
-
-                        {/* Pref 4: Audio Chimes */}
-                        <div className="flex items-center justify-between gap-4 py-3">
-                            <div>
-                                <p className="text-xs font-bold text-foreground">
-                                    {t('profile.realTimeNotificationSoundAudio')}
-                                </p>
-                                <p className="text-[11px] text-muted-foreground">
-                                    {t('profile.playASubtlePleasantAudio')}
-                                </p>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={() => togglePref('pref_sound_alerts', soundEnabled, setSoundEnabled)}
-                                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out focus:outline-none ${
-                                    soundEnabled ? 'bg-iris' : 'bg-subtle-strong'
-                                }`}
-                            >
-                                <span
-                                    className={`pointer-events-none inline-block size-5 transform rounded-full bg-card shadow-sm ring-0 transition duration-200 ease-in-out mt-0.5 ${
-                                        soundEnabled ? 'translate-x-5.5 rtl:-translate-x-5.5' : 'translate-x-0.5 rtl:-translate-x-0.5'
-                                    }`}
-                                />
-                            </button>
                         </div>
                     </div>
                 </div>
