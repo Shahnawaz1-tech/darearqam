@@ -2,198 +2,342 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Concerns\ActsInMadrasa;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\Academics\SaveSessionRequest;
 use App\Models\AcademicSession;
+use App\Models\MadrasaClass;
 use App\Models\Student;
-use App\Tenancy\TenantContext;
+use App\Models\StudentEnrollment;
+use App\Models\StudentPlacement;
+use App\Models\StudentSection;
+use App\Models\Subject;
+use App\Services\Academics\AcademicLog;
+use App\Services\Academics\AcademicPresenter;
+use App\Services\Academics\SessionCopier;
+use App\Services\Academics\SessionLifecycle;
+use App\Support\ClassAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class AcademicSessionController extends Controller
 {
-    public function index(Request $request): Response
+    use ActsInMadrasa;
+
+    public function __construct(
+        private readonly SessionLifecycle $lifecycle,
+        private readonly SessionCopier $copier,
+        private readonly AcademicLog $log,
+    ) {}
+
+    public function index(): Response
     {
         Gate::authorize('viewAny', AcademicSession::class);
 
         $sessions = AcademicSession::query()
-            ->withCount(['classes', 'enrollments'])
-            ->orderByDesc('is_current')
-            ->orderByDesc('starts_at')
-            ->get()
-            ->map(function (AcademicSession $session): AcademicSession {
-                $session->setAttribute('operational_status', $session->operationalStatus());
-
-                return $session;
-            });
-
-        $currentSession = $sessions->firstWhere('is_current', true);
+            ->withCount(['classes', 'enrollments', 'enrollments as open_places_count' => fn ($query) => $query->active()->whereHas('student')])
+            ->orderByDesc('is_current')->orderByDesc('starts_at')->orderByDesc('id')
+            ->get();
+        $current = $sessions->firstWhere('is_current', true);
+        $classes = $current === null ? collect() : $current->classes()->active()->get(['id']);
 
         return Inertia::render('admin/academic-sessions', [
-            'sessions' => $sessions,
+            'sessions' => $sessions->map(fn (AcademicSession $session): array => $this->row($session)),
             'overview' => [
-                'current_session' => $currentSession?->name,
+                'current_session' => $current?->name,
                 'active_sessions' => $sessions->where('is_active', true)->count(),
-                'classes' => $currentSession?->classes()->active()->count() ?? 0,
-                'sections' => $currentSession?->classes()->withCount('sections')->get()->sum('sections_count') ?? 0,
-                'subjects' => $currentSession?->classes()->withCount('subjects')->get()->sum('subjects_count') ?? 0,
-                'active_students' => $currentSession?->students()->where('status', 'active')->count() ?? 0,
-                'classes_without_sections' => $currentSession?->classes()
-                    ->whereDoesntHave('sections', fn ($query) => $query->where('is_active', true))
-                    ->count() ?? 0,
-                'classes_without_subjects' => $currentSession?->classes()
-                    ->whereDoesntHave('subjects', fn ($query) => $query->where('is_active', true))
-                    ->count() ?? 0,
+                'classes' => $classes->count(),
+                'sections' => StudentSection::query()->where('is_active', true)->whereIn('class_id', $classes->pluck('id'))->count(),
+                'subjects' => Subject::idsByClass($classes->pluck('id')->all())->flatten()->unique()->count(),
+                'active_students' => $current === null ? 0 : $this->lifecycle->openPlaces($current)->whereHas('student', fn ($query) => $query->active())->count(),
             ],
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function create(): Response
     {
         Gate::authorize('create', AcademicSession::class);
-        $tenantId = app(TenantContext::class)->current()?->getKey();
-        $request->merge([
-            'code' => $request->filled('code') ? $request->input('code') : $request->input('name'),
-            'hijri_label' => $request->filled('hijri_label') ? $request->input('hijri_label') : $request->input('name'),
-            'is_current' => $request->has('is_current')
-                ? $request->boolean('is_current')
-                : $request->boolean('is_active'),
+
+        return Inertia::render('admin/academic-session-form', [
+            'session' => null,
+            'hasCurrent' => AcademicSession::query()->current()->exists(),
         ]);
-
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:30', Rule::unique('academic_sessions', 'name')->where('tenant_id', $tenantId)],
-            'code' => ['required', 'string', 'max:30', Rule::unique('academic_sessions', 'code')->where('tenant_id', $tenantId)],
-            'hijri_label' => ['nullable', 'string', 'max:30'],
-            'starts_at' => ['nullable', 'date'],
-            'ends_at' => ['nullable', 'date', 'after_or_equal:starts_at'],
-            'admissions_open_at' => ['nullable', 'date'],
-            'admissions_close_at' => ['nullable', 'date', 'after_or_equal:admissions_open_at'],
-            'description' => ['nullable', 'string', 'max:2000'],
-            'is_active' => ['required', 'boolean'],
-            'is_current' => ['required', 'boolean'],
-        ]);
-        $this->ensureCurrentSessionIsActive($validated);
-
-        $session = DB::transaction(function () use ($validated): AcademicSession {
-            $this->lockTenantSessionSlot();
-            if ($validated['is_current']) {
-                AcademicSession::query()->update(['is_current' => false]);
-            }
-
-            return AcademicSession::create($validated);
-        });
-        Log::info('academic_session.created', [
-            'tenant_id' => $tenantId,
-            'actor_id' => $request->user()->id,
-            'academic_session_id' => $session->id,
-        ]);
-
-        return back()->with('success', __('Academic session created.'));
     }
 
-    public function update(Request $request, AcademicSession $session): RedirectResponse
+    public function edit(AcademicSession $session): Response
     {
         Gate::authorize('update', $session);
-        $tenantId = app(TenantContext::class)->current()?->getKey();
-        $request->merge([
-            'code' => $request->filled('code') ? $request->input('code') : $request->input('name'),
-            'hijri_label' => $request->filled('hijri_label') ? $request->input('hijri_label') : $request->input('name'),
-            'is_current' => $request->has('is_current')
-                ? $request->boolean('is_current')
-                : $request->boolean('is_active'),
-        ]);
 
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:30', Rule::unique('academic_sessions', 'name')->where('tenant_id', $tenantId)->ignore($session->id)],
-            'code' => ['required', 'string', 'max:30', Rule::unique('academic_sessions', 'code')->where('tenant_id', $tenantId)->ignore($session->id)],
-            'hijri_label' => ['nullable', 'string', 'max:30'],
-            'starts_at' => ['nullable', 'date'],
-            'ends_at' => ['nullable', 'date', 'after_or_equal:starts_at'],
-            'admissions_open_at' => ['nullable', 'date'],
-            'admissions_close_at' => ['nullable', 'date', 'after_or_equal:admissions_open_at'],
-            'description' => ['nullable', 'string', 'max:2000'],
-            'is_active' => ['required', 'boolean'],
-            'is_current' => ['required', 'boolean'],
+        return Inertia::render('admin/academic-session-form', [
+            'session' => $this->row($session),
+            'hasCurrent' => AcademicSession::query()->current()->whereKeyNot($session->id)->exists(),
         ]);
-        $this->ensureCurrentSessionIsActive($validated);
-
-        DB::transaction(function () use ($session, $validated): void {
-            $this->lockTenantSessionSlot();
-            if ($validated['is_current']) {
-                AcademicSession::query()->where('id', '!=', $session->id)->update(['is_current' => false]);
-            }
-            $session->update($validated);
-        });
-        Log::info('academic_session.updated', [
-            'tenant_id' => $tenantId,
-            'actor_id' => $request->user()->id,
-            'academic_session_id' => $session->id,
-            'changed_fields' => array_keys($session->getChanges()),
-        ]);
-
-        return back()->with('success', __('Academic session updated.'));
     }
 
-    public function destroy(AcademicSession $session): RedirectResponse
+    public function show(AcademicSession $session): Response
+    {
+        Gate::authorize('view', $session);
+        $session->loadCount(['classes', 'enrollments']);
+        $classes = $this->copier->classesOf($session)->with(['department', 'branch:id,name', 'classTeacher:id,name'])
+            ->withCount(['sections as sections_count' => fn ($query) => $query->whereNull('archived_at')])
+            ->orderBy('sort_order')->orderBy('name')->get();
+        $students = $this->lifecycle->openPlaces($session)->selectRaw('class_id, count(*) as total')->groupBy('class_id')->pluck('total', 'class_id');
+        $open = $this->lifecycle->openPlaces($session)->count();
+        $others = AcademicSession::query()->whereKeyNot($session->id)->orderByDesc('starts_at')->orderByDesc('id')->get();
+
+        return Inertia::render('admin/academic-session', [
+            'session' => [...$this->row($session), 'open_places_count' => $open],
+            'classes' => $classes->map(fn (MadrasaClass $class): array => [
+                'id' => $class->id,
+                'name' => $class->name,
+                'code' => $class->code,
+                'department' => $class->department?->localName(),
+                'branch' => $class->branch?->name,
+                'teacher' => $class->classTeacher?->name,
+                'sections' => (int) $class->getAttribute('sections_count'),
+                'students' => (int) ($students[$class->id] ?? 0),
+                'capacity' => $class->capacity,
+                'status' => AcademicPresenter::status($class),
+            ]),
+            // How the places of this session ended.
+            'outcomes' => StudentEnrollment::query()
+                ->where(fn ($query) => $query->where('academic_session_id', $session->id)
+                    ->orWhere(fn ($old) => $old->whereNull('academic_session_id')->where('academic_year', $session->name)))
+                ->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
+            'promotions' => StudentPlacement::query()->where('from_session_id', $session->id)->whereIn('kind', ['promoted', 'repeated', 'completed'])->count(),
+            'nextSessions' => $others->filter(fn (AcademicSession $other): bool => $other->is_active && $other->closed_at === null && $other->archived_at === null)
+                ->map(fn (AcademicSession $other): array => ['id' => $other->id, 'name' => $other->name])->values(),
+            // Sessions whose classes can be copied into this one.
+            'sources' => $others->map(fn (AcademicSession $other): array => [
+                'id' => $other->id,
+                'name' => $other->name,
+                'classes' => $this->copier->classesOf($other)->orderBy('sort_order')->orderBy('name')->with('branch:id,name')->get()
+                    ->map(fn (MadrasaClass $class): array => [
+                        'id' => $class->id, 'name' => $class->name, 'branch' => $class->branch?->name,
+                        'exists' => $classes->contains(fn (MadrasaClass $here): bool => $here->name === $class->name && $here->branch_id === $class->branch_id),
+                    ])->values(),
+            ])->filter(fn (array $source): bool => $source['classes']->isNotEmpty())->take(5)->values(),
+            'activities' => AcademicPresenter::activitiesOf('session', $session->id),
+        ]);
+    }
+
+    public function store(SaveSessionRequest $request): RedirectResponse
+    {
+        $validated = $request->validated();
+        $user = $this->user($request);
+        $session = DB::transaction(function () use ($validated, $user): AcademicSession {
+            $this->lifecycle->lock();
+            if ($validated['is_current']) {
+                AcademicSession::query()->where('is_current', true)->update(['is_current' => false]);
+            }
+            $session = AcademicSession::create($validated);
+            $this->log->record('created', $session, $user);
+
+            return $session;
+        });
+
+        return to_route('admin.academic-sessions.show', $session)->with('success', __('Academic session created.'));
+    }
+
+    public function update(SaveSessionRequest $request, AcademicSession $session): RedirectResponse
+    {
+        $validated = $request->validated();
+        $user = $this->user($request);
+        DB::transaction(function () use ($session, $validated, $user): void {
+            $this->lifecycle->lock();
+            if ($validated['is_current']) {
+                AcademicSession::query()->whereKeyNot($session->id)->where('is_current', true)->update(['is_current' => false]);
+            }
+            $renamed = $session->name !== $validated['name'] ? $session->name : null;
+            $session->update($validated);
+            if ($renamed !== null) {
+                $this->rename($session, $renamed);
+            }
+            $changed = array_values(array_diff(array_keys($session->getChanges()), ['updated_at']));
+            if ($changed !== []) {
+                $this->log->record('updated', $session, $user, ['changed' => $changed]);
+            }
+        });
+
+        return to_route('admin.academic-sessions.show', $session)->with('success', __('Academic session updated.'));
+    }
+
+    public function current(Request $request, AcademicSession $session): RedirectResponse
+    {
+        Gate::authorize('update', $session);
+        $this->lifecycle->makeCurrent($session, $this->user($request));
+
+        return back()->with('success', __(':name is now the current session.', ['name' => $session->name]));
+    }
+
+    public function close(Request $request, AcademicSession $session): RedirectResponse
+    {
+        Gate::authorize('update', $session);
+        $data = $request->validate([
+            'next_session_id' => ['nullable', 'integer', Rule::exists('academic_sessions', 'id')->where('tenant_id', $this->tenant()->id)],
+            'archive_classes' => ['boolean'],
+            'confirmed' => ['accepted'],
+        ]);
+        $this->lifecycle->close(
+            $session,
+            $this->user($request),
+            isset($data['next_session_id']) ? (int) $data['next_session_id'] : null,
+            (bool) ($data['archive_classes'] ?? false),
+        );
+
+        return back()->with('success', __('The session is closed. Its records are kept.'));
+    }
+
+    public function reopen(Request $request, AcademicSession $session): RedirectResponse
+    {
+        Gate::authorize('update', $session);
+        $this->lifecycle->reopen($session, $this->user($request));
+
+        return back()->with('success', __('The session is open again.'));
+    }
+
+    public function archive(Request $request, AcademicSession $session): RedirectResponse
+    {
+        Gate::authorize('update', $session);
+        $this->lifecycle->archive($session, $this->user($request));
+
+        return back()->with('success', __('The session is in the archive.'));
+    }
+
+    public function restore(Request $request, AcademicSession $session): RedirectResponse
+    {
+        Gate::authorize('update', $session);
+        $this->lifecycle->restore($session, $this->user($request));
+
+        return back()->with('success', __('The session is back from the archive.'));
+    }
+
+    /** Copies classes of an earlier session into this one, without their students. */
+    public function prepare(Request $request, AcademicSession $session): RedirectResponse
+    {
+        Gate::authorize('update', $session);
+        $data = $request->validate([
+            'from_session_id' => ['required', 'integer', Rule::exists('academic_sessions', 'id')->where('tenant_id', $this->tenant()->id)],
+            'class_ids' => ['required', 'array', 'min:1', 'max:300'],
+            'class_ids.*' => ['integer', 'distinct', Rule::exists('classes', 'id')->where('tenant_id', $this->tenant()->id)],
+            'sections' => ['boolean'],
+            'subjects' => ['boolean'],
+            'teachers' => ['boolean'],
+        ]);
+        $done = $this->copier->copy(
+            AcademicSession::query()->findOrFail((int) $data['from_session_id']),
+            $session,
+            array_values(array_map(intval(...), $data['class_ids'])),
+            ['sections' => (bool) ($data['sections'] ?? false), 'subjects' => (bool) ($data['subjects'] ?? false), 'teachers' => (bool) ($data['teachers'] ?? false)],
+            $this->user($request),
+        );
+
+        return back()->with('success', $done['classes'] === 0
+            ? __('Nothing new was copied: these classes are already in the session.')
+            : __('Copied: :classes classes, :sections sections, :subjects subjects.', $done));
+    }
+
+    public function destroy(Request $request, AcademicSession $session): RedirectResponse
     {
         Gate::authorize('delete', $session);
-        abort_if(
-            $session->classes()->exists()
-                || $session->enrollments()->exists()
-                || Student::query()->where('academic_session_id', $session->id)->exists()
-                || DB::table('class_academic_session')->where('academic_session_id', $session->id)->exists()
-                || (Schema::hasTable('admission_applications')
-                    && Schema::hasColumn('admission_applications', 'academic_session_id')
-                    && DB::table('admission_applications')->where('academic_session_id', $session->id)->exists())
-                || (Schema::hasTable('student_roll_sequences')
-                    && Schema::hasColumn('student_roll_sequences', 'academic_session_id')
-                    && DB::table('student_roll_sequences')->where('academic_session_id', $session->id)->exists()),
-            422,
-            'This academic session cannot be deleted because students, classes, or enrollment history are assigned to it.',
-        );
-        Log::info('academic_session.deleted', [
-            'tenant_id' => $session->tenant_id,
-            'actor_id' => request()->user()?->id,
-            'academic_session_id' => $session->id,
-        ]);
-        $session->delete();
+        $this->refuseIf($this->isUsed($session), __('This academic session cannot be deleted because students, classes, or enrollment history are assigned to it.'));
 
-        return back()->with('success', __('Academic session deleted.'));
+        DB::transaction(function () use ($session, $request): void {
+            $this->log->record('deleted', $session, $this->user($request));
+            $session->delete();
+        });
+
+        return to_route('admin.academic-sessions.index')->with('success', __('Academic session deleted.'));
     }
 
-    public function options(Request $request): array
+    /** @return array<int, array<string, mixed>> */
+    public function options(): array
     {
         Gate::authorize('viewAny', AcademicSession::class);
 
-        return AcademicSession::active()
+        return AcademicSession::query()->active()
             ->orderByDesc('is_current')
             ->orderByDesc('starts_at')
             ->get(['id', 'name', 'code', 'is_current', 'starts_at', 'ends_at'])
             ->toArray();
     }
 
-    /** @param array<string, mixed> $validated */
-    private function ensureCurrentSessionIsActive(array $validated): void
+    /**
+     * The active classes of a session that the user may work in, for a form.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function classes(Request $request, AcademicSession $session, ClassAccess $access): array
     {
-        if ($validated['is_current'] && ! $validated['is_active']) {
-            throw ValidationException::withMessages([
-                'is_current' => __('The current academic session must be active.'),
-            ]);
-        }
+        Gate::authorize('viewAny', MadrasaClass::class);
+        abort_unless($session->tenant_id === (int) $this->tenant()->id, 404);
+
+        return $access->query($this->user($request))
+            ->where(fn ($query) => $query->where('academic_session_id', $session->id)
+                ->orWhere('session', $session->name)
+                ->orWhere('session', $session->code)
+                ->orWhereHas('academicSessions', fn ($other) => $other->whereKey($session->id)))
+            ->active()
+            ->orderBy('sort_order')->orderBy('name')
+            ->get(['id', 'name', 'type', 'department_id'])
+            ->toArray();
     }
 
-    private function lockTenantSessionSlot(): void
+    /** Older records find their session by its name, so the name changes there too. */
+    private function rename(AcademicSession $session, string $before): void
     {
-        $tenantId = app(TenantContext::class)->current()?->getKey();
-        abort_unless($tenantId !== null, 403);
+        MadrasaClass::query()->where('academic_session_id', $session->id)->where('session', $before)->update(['session' => $session->name]);
+        StudentEnrollment::query()->where('academic_session_id', $session->id)->where('academic_year', $before)->update(['academic_year' => $session->name]);
+        Student::withTrashed()->where('academic_session_id', $session->id)->where('academic_year', $before)->update(['academic_year' => $session->name]);
+        Student::withTrashed()->where('academic_session_id', $session->id)->where('session', $before)->update(['session' => $session->name]);
+    }
 
-        DB::table('tenants')->where('id', $tenantId)->lockForUpdate()->first();
+    private function isUsed(AcademicSession $session): bool
+    {
+        if ($session->classes()->exists() || $session->enrollments()->exists()
+            || Student::withTrashed()->where('academic_session_id', $session->id)->exists()
+            || StudentPlacement::query()->where(fn ($query) => $query->where('from_session_id', $session->id)->orWhere('to_session_id', $session->id))->exists()
+            || DB::table('syllabus_targets')->where('academic_year_id', $session->id)->exists()) {
+            return true;
+        }
+
+        foreach (['class_academic_session', 'admission_applications', 'student_roll_sequences'] as $table) {
+            if (Schema::hasTable($table) && Schema::hasColumn($table, 'academic_session_id')
+                && DB::table($table)->where('academic_session_id', $session->id)->exists()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @return array<string, mixed> */
+    private function row(AcademicSession $session): array
+    {
+        return [
+            'id' => $session->id,
+            'name' => $session->name,
+            'code' => $session->code,
+            'hijri_label' => $session->hijri_label,
+            'starts_at' => $session->starts_at?->toDateString(),
+            'ends_at' => $session->ends_at?->toDateString(),
+            'admissions_open_at' => $session->admissions_open_at?->toDateString(),
+            'admissions_close_at' => $session->admissions_close_at?->toDateString(),
+            'description' => $session->description,
+            'is_active' => $session->is_active,
+            'is_current' => $session->is_current,
+            'closed_at' => $session->closed_at?->toDateString(),
+            'archived_at' => $session->archived_at?->toDateString(),
+            'operational_status' => $session->operationalStatus(),
+            'classes_count' => (int) $session->getAttribute('classes_count'),
+            'enrollments_count' => (int) $session->getAttribute('enrollments_count'),
+            'open_places_count' => (int) $session->getAttribute('open_places_count'),
+        ];
     }
 }

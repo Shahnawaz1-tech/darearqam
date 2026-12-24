@@ -2,8 +2,10 @@
 
 namespace App\Policies;
 
+use App\Models\MadrasaClass;
 use App\Models\Subject;
 use App\Models\User;
+use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 
@@ -20,8 +22,16 @@ class SubjectPolicy
             return false;
         }
 
-        if ($user->isMadrasaAdmin() || $user->isBranchAdmin()) {
+        if ($user->isMadrasaAdmin()) {
             return true;
+        }
+
+        // A branch admin sees what is taught in the branch.
+        if ($user->isBranchAdmin()) {
+            $branchId = app(StudentAccess::class)->authorizedBranchId($user);
+
+            return $branchId !== null && (MadrasaClass::query()->whereKey($subject->class_id)->where('branch_id', $branchId)->exists()
+                || $subject->classes()->where('classes.branch_id', $branchId)->exists());
         }
 
         // Teacher can view only subjects assigned to them

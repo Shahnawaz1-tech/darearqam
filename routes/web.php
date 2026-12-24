@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AcademicReportController;
 use App\Http\Controllers\Admin\AcademicSessionController;
 use App\Http\Controllers\Admin\AdmissionApplicationController;
 use App\Http\Controllers\Admin\AdmissionDocumentController;
@@ -20,9 +21,11 @@ use App\Http\Controllers\Admin\ContactInquiryController;
 use App\Http\Controllers\Admin\DashboardStatsController;
 use App\Http\Controllers\Admin\DefaulterController;
 use App\Http\Controllers\Admin\DemoDataController;
+use App\Http\Controllers\Admin\DepartmentController;
 use App\Http\Controllers\Admin\DismissSetupController;
 use App\Http\Controllers\Admin\DocumentController;
 use App\Http\Controllers\Admin\DonationController;
+use App\Http\Controllers\Admin\EnrollmentController;
 use App\Http\Controllers\Admin\ExamController;
 use App\Http\Controllers\Admin\ExpenseController;
 use App\Http\Controllers\Admin\FeeController;
@@ -34,6 +37,7 @@ use App\Http\Controllers\Admin\HomepageController;
 use App\Http\Controllers\Admin\NoticeController;
 use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\Admin\PaymentAccountController;
+use App\Http\Controllers\Admin\PromotionController;
 use App\Http\Controllers\Admin\ReportsController;
 use App\Http\Controllers\Admin\SalaryController;
 use App\Http\Controllers\Admin\StaffAttendanceController;
@@ -45,6 +49,7 @@ use App\Http\Controllers\Admin\StudentProfileController;
 use App\Http\Controllers\Admin\StudentSectionController;
 use App\Http\Controllers\Admin\SubjectController;
 use App\Http\Controllers\Admin\SyllabusController;
+use App\Http\Controllers\Admin\TeacherAssignmentController;
 use App\Http\Controllers\Admin\UserApprovalController;
 use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\Admin\WifaqController;
@@ -318,31 +323,80 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::patch('admin/staff/{staff}', [StaffController::class, 'update'])->name('admin.staff.update');
         Route::delete('admin/staff/{staff}', [StaffController::class, 'destroy'])->name('admin.staff.destroy');
 
+        // Academics. What a branch admin may only read is decided by the policies.
+        Route::get('admin/academics', [AcademicReportController::class, 'dashboard'])->name('admin.academics.index');
+        Route::get('admin/academics/reports', [AcademicReportController::class, 'index'])->name('admin.academics.reports');
+        Route::get('admin/academics/reports/export', [AcademicReportController::class, 'export'])->name('admin.academics.reports.export');
+        Route::get('admin/academics/reports/print', [AcademicReportController::class, 'print'])->name('admin.academics.reports.print');
+
+        Route::get('admin/departments', [DepartmentController::class, 'index'])->name('admin.departments.index');
+        Route::post('admin/departments', [DepartmentController::class, 'store'])->name('admin.departments.store');
+        Route::patch('admin/departments/{department}', [DepartmentController::class, 'update'])->name('admin.departments.update');
+        Route::delete('admin/departments/{department}', [DepartmentController::class, 'destroy'])->name('admin.departments.destroy');
+
         // Classes
         Route::get('admin/classes', [ClassController::class, 'index'])->name('admin.classes.index');
+        Route::get('admin/classes/create', [ClassController::class, 'create'])->name('admin.classes.create');
         Route::post('admin/classes', [ClassController::class, 'store'])->name('admin.classes.store');
+        Route::get('admin/classes/{class}', [ClassController::class, 'show'])->name('admin.classes.show');
+        Route::get('admin/classes/{class}/edit', [ClassController::class, 'edit'])->name('admin.classes.edit');
         Route::patch('admin/classes/{class}', [ClassController::class, 'update'])->name('admin.classes.update');
         Route::delete('admin/classes/{class}', [ClassController::class, 'destroy'])->name('admin.classes.destroy');
+        Route::post('admin/classes/{class}/archive', [ClassController::class, 'archive'])->name('admin.classes.archive');
+        Route::post('admin/classes/{class}/restore', [ClassController::class, 'restore'])->name('admin.classes.restore');
+        Route::get('admin/classes/{class}/subjects', [ClassController::class, 'subjects'])->name('admin.classes.subjects');
 
         Route::get('admin/sections', [StudentSectionController::class, 'index'])->name('admin.sections.index');
+        Route::get('admin/sections/create', [StudentSectionController::class, 'create'])->name('admin.sections.create');
         Route::post('admin/sections', [StudentSectionController::class, 'store'])->name('admin.sections.store');
+        Route::get('admin/sections/{section}', [StudentSectionController::class, 'show'])->name('admin.sections.show');
+        Route::get('admin/sections/{section}/edit', [StudentSectionController::class, 'edit'])->name('admin.sections.edit');
         Route::patch('admin/sections/{section}', [StudentSectionController::class, 'update'])->name('admin.sections.update');
         Route::delete('admin/sections/{section}', [StudentSectionController::class, 'destroy'])->name('admin.sections.destroy');
+        Route::post('admin/sections/{section}/archive', [StudentSectionController::class, 'archive'])->name('admin.sections.archive');
+        Route::post('admin/sections/{section}/restore', [StudentSectionController::class, 'restore'])->name('admin.sections.restore');
+        Route::post('admin/sections/{section}/move-students', [StudentSectionController::class, 'moveStudents'])->name('admin.sections.move-students');
 
         // Subjects
         Route::get('admin/subjects', [SubjectController::class, 'index'])->name('admin.subjects.index');
+        Route::get('admin/subjects/create', [SubjectController::class, 'create'])->name('admin.subjects.create');
         Route::post('admin/subjects', [SubjectController::class, 'store'])->name('admin.subjects.store');
+        Route::get('admin/subjects/{subject}/edit', [SubjectController::class, 'edit'])->name('admin.subjects.edit');
         Route::patch('admin/subjects/{subject}', [SubjectController::class, 'update'])->name('admin.subjects.update');
         Route::delete('admin/subjects/{subject}', [SubjectController::class, 'destroy'])->name('admin.subjects.destroy');
+        Route::post('admin/subjects/{subject}/archive', [SubjectController::class, 'archive'])->name('admin.subjects.archive');
+        Route::post('admin/subjects/{subject}/restore', [SubjectController::class, 'restore'])->name('admin.subjects.restore');
 
         // Academic sessions
         Route::get('admin/academic-sessions', [AcademicSessionController::class, 'index'])->name('admin.academic-sessions.index');
+        Route::get('admin/academic-sessions/options', [AcademicSessionController::class, 'options'])->name('admin.academic-sessions.options');
+        Route::get('admin/academic-sessions/create', [AcademicSessionController::class, 'create'])->name('admin.academic-sessions.create');
         Route::post('admin/academic-sessions', [AcademicSessionController::class, 'store'])->name('admin.academic-sessions.store');
+        Route::get('admin/academic-sessions/{session}', [AcademicSessionController::class, 'show'])->name('admin.academic-sessions.show');
+        Route::get('admin/academic-sessions/{session}/edit', [AcademicSessionController::class, 'edit'])->name('admin.academic-sessions.edit');
         Route::patch('admin/academic-sessions/{session}', [AcademicSessionController::class, 'update'])->name('admin.academic-sessions.update');
         Route::delete('admin/academic-sessions/{session}', [AcademicSessionController::class, 'destroy'])->name('admin.academic-sessions.destroy');
-        Route::get('admin/academic-sessions/options', [AcademicSessionController::class, 'options'])->name('admin.academic-sessions.options');
-        Route::get('admin/academic-sessions/{session}/classes', [ClassController::class, 'bySession'])->name('admin.academic-sessions.classes');
-        Route::get('admin/classes/{class}/subjects', [ClassController::class, 'subjects'])->name('admin.classes.subjects');
+        Route::post('admin/academic-sessions/{session}/current', [AcademicSessionController::class, 'current'])->name('admin.academic-sessions.current');
+        Route::post('admin/academic-sessions/{session}/close', [AcademicSessionController::class, 'close'])->name('admin.academic-sessions.close');
+        Route::post('admin/academic-sessions/{session}/reopen', [AcademicSessionController::class, 'reopen'])->name('admin.academic-sessions.reopen');
+        Route::post('admin/academic-sessions/{session}/archive', [AcademicSessionController::class, 'archive'])->name('admin.academic-sessions.archive');
+        Route::post('admin/academic-sessions/{session}/restore', [AcademicSessionController::class, 'restore'])->name('admin.academic-sessions.restore');
+        Route::post('admin/academic-sessions/{session}/prepare', [AcademicSessionController::class, 'prepare'])->name('admin.academic-sessions.prepare');
+        Route::get('admin/academic-sessions/{session}/classes', [AcademicSessionController::class, 'classes'])->name('admin.academic-sessions.classes');
+
+        // Who has which place, and who goes where at the end of a session
+        Route::get('admin/enrollments', [EnrollmentController::class, 'index'])->name('admin.enrollments.index');
+        Route::post('admin/enrollments/{student}/place', [EnrollmentController::class, 'place'])->name('admin.enrollments.place');
+        Route::post('admin/enrollments/{student}/section', [EnrollmentController::class, 'section'])->name('admin.enrollments.section');
+        Route::post('admin/enrollments/{student}/withdraw', [EnrollmentController::class, 'withdraw'])->name('admin.enrollments.withdraw');
+        Route::get('admin/promotions', [PromotionController::class, 'index'])->name('admin.promotions.index');
+        Route::post('admin/promotions', [PromotionController::class, 'plan'])->name('admin.promotions.plan');
+        Route::get('admin/promotions/review/{key}', [PromotionController::class, 'review'])->whereUuid('key')->name('admin.promotions.review');
+        Route::post('admin/promotions/review/{key}', [PromotionController::class, 'confirm'])->whereUuid('key')->name('admin.promotions.confirm');
+        Route::get('admin/promotions/{batch}', [PromotionController::class, 'show'])->whereUuid('batch')->name('admin.promotions.show');
+
+        Route::get('admin/teacher-assignments', [TeacherAssignmentController::class, 'index'])->name('admin.teacher-assignments.index');
+        Route::post('admin/teacher-assignments', [TeacherAssignmentController::class, 'store'])->name('admin.teacher-assignments.store');
 
         Route::get('admin/syllabus', [SyllabusController::class, 'index'])->name('admin.syllabus.index');
         Route::patch('admin/syllabus/terms/{year}/{term}/lock', [SyllabusController::class, 'lockTerm'])->name('admin.syllabus.terms.lock');

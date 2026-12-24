@@ -1,4 +1,5 @@
 import {
+    ArrowUpCircle,
     ArrowLeftRight,
     Award,
     Banknote,
@@ -201,12 +202,26 @@ const GROUPS: NavGroup[] = [
         icon: BookOpen,
         items: [
             {
+                key: 'academics',
+                label: 'academics.overview',
+                href: '/admin/academics',
+                icon: LayoutDashboard,
+                requires: ['classes.view'],
+            },
+            {
                 key: 'academic-sessions',
                 label: 'nav.academicSessions',
                 href: adminAcademicSessions.url(),
                 icon: CalendarDays,
                 requires: ['sessions.view'],
                 match: ['/admin/admission-settings'],
+            },
+            {
+                key: 'departments',
+                label: 'academics.departments',
+                href: '/admin/departments',
+                icon: Building2,
+                requires: ['classes.view'],
             },
             {
                 key: 'classes',
@@ -227,6 +242,27 @@ const GROUPS: NavGroup[] = [
                 label: 'nav.subjects',
                 href: '/admin/subjects',
                 icon: BookOpen,
+                requires: ['classes.view'],
+            },
+            {
+                key: 'teacher-assignments',
+                label: 'academics.teachers',
+                href: '/admin/teacher-assignments',
+                icon: UserRound,
+                requires: ['classes.view'],
+            },
+            {
+                key: 'enrollments',
+                label: 'academics.enrollment',
+                href: '/admin/enrollments',
+                icon: Users,
+                requires: ['classes.view'],
+            },
+            {
+                key: 'promotions',
+                label: 'academics.promotion',
+                href: '/admin/promotions',
+                icon: ArrowUpCircle,
                 requires: ['classes.view'],
             },
             {

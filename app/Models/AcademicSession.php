@@ -2,10 +2,27 @@
 
 namespace App\Models;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
+/**
+ * @property int $id
+ * @property string $name
+ * @property string $code
+ * @property string|null $hijri_label
+ * @property CarbonImmutable|null $starts_at
+ * @property CarbonImmutable|null $ends_at
+ * @property CarbonImmutable|null $admissions_open_at
+ * @property CarbonImmutable|null $admissions_close_at
+ * @property string|null $description
+ * @property bool $is_active
+ * @property bool $is_current
+ * @property CarbonImmutable|null $closed_at
+ * @property int|null $closed_by
+ * @property CarbonImmutable|null $archived_at
+ */
 class AcademicSession extends TenantOwnedModel
 {
     protected $fillable = [
@@ -23,19 +40,24 @@ class AcademicSession extends TenantOwnedModel
             'admissions_close_at' => 'date',
             'is_active' => 'boolean',
             'is_current' => 'boolean',
+            'closed_at' => 'datetime',
+            'archived_at' => 'datetime',
         ];
     }
 
+    /** @return HasMany<MadrasaClass, $this> */
     public function classes(): HasMany
     {
         return $this->hasMany(MadrasaClass::class, 'academic_session_id');
     }
 
+    /** @return HasMany<StudentEnrollment, $this> */
     public function enrollments(): HasMany
     {
         return $this->hasMany(StudentEnrollment::class, 'academic_session_id');
     }
 
+    /** @return HasMany<Student, $this> */
     public function students(): HasMany
     {
         return $this->hasMany(Student::class, 'academic_session_id');
@@ -50,8 +72,18 @@ class AcademicSession extends TenantOwnedModel
             && ($this->admissions_close_at === null || $date->lessThanOrEqualTo($this->admissions_close_at));
     }
 
+    /**
+     * archived, completed (closed), inactive, upcoming, ended (the last day has
+     * passed but nobody closed it yet) or active.
+     */
     public function operationalStatus(?Carbon $date = null): string
     {
+        if ($this->archived_at !== null) {
+            return 'archived';
+        }
+        if ($this->closed_at !== null) {
+            return 'completed';
+        }
         if (! $this->is_active) {
             return 'inactive';
         }
@@ -63,7 +95,7 @@ class AcademicSession extends TenantOwnedModel
         }
 
         if ($this->ends_at !== null && $date->greaterThan($this->ends_at)) {
-            return 'completed';
+            return 'ended';
         }
 
         return 'active';

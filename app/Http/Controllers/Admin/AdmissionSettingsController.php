@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Actions\Students\GenerateAdmissionNumber;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\Academics\SaveDepartmentRequest;
 use App\Jobs\DeliverAdmissionMessage;
 use App\Models\AcademicSession;
 use App\Models\AdmissionApplication;
@@ -168,6 +169,11 @@ class AdmissionSettingsController extends Controller
 
         if ($catalog === 'departments') {
             $rules['description'] = ['nullable', 'string', 'max:2000'];
+            $rules['name'][] = function (string $attribute, mixed $value, \Closure $fail) use ($ignoreId): void {
+                if (is_string($value) && SaveDepartmentRequest::nameTaken($value, $ignoreId)) {
+                    $fail(__('A department with this name already exists.'));
+                }
+            };
         }
 
         if ($catalog === 'districts') {

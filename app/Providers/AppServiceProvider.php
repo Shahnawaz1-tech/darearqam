@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\AcademicSession;
+use App\Models\AdmissionDepartment;
 use App\Models\Attendance;
 use App\Models\Branch;
 use App\Models\Exam;
@@ -21,6 +22,7 @@ use App\Policies\AcademicSessionPolicy;
 use App\Policies\AttendancePolicy;
 use App\Policies\BranchPolicy;
 use App\Policies\ClassPolicy;
+use App\Policies\DepartmentPolicy;
 use App\Policies\ExamPolicy;
 use App\Policies\FeePolicy;
 use App\Policies\HifzPolicy;
@@ -109,6 +111,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Tenant::class, TenantPolicy::class);
         Gate::policy(Subject::class, SubjectPolicy::class);
         Gate::policy(AcademicSession::class, AcademicSessionPolicy::class);
+        Gate::policy(AdmissionDepartment::class, DepartmentPolicy::class);
         Gate::policy(SyllabusTarget::class, SyllabusPolicy::class);
     }
 

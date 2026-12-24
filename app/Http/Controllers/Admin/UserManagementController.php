@@ -6,6 +6,7 @@ use App\Models\Student;
 use App\Models\Tenant;
 use App\Models\TenantInvitation;
 use App\Models\User;
+use App\Services\Academics\TeacherAssignments;
 use App\Services\AccountSuspension;
 use App\Support\AccountProtection;
 use App\Support\BranchMembership;
@@ -229,6 +230,7 @@ class UserManagementController
 
         DB::transaction(function () use ($tenant, $user, $request, $isShared): void {
             $previous = $user->registration_status;
+            app(TeacherAssignments::class)->release($user, $request->user());
             $tenant->users()->detach($user->id);
             $registrationBelongsToTenant = (int) $user->registration_tenant_id === (int) $tenant->id;
             if ($registrationBelongsToTenant) {

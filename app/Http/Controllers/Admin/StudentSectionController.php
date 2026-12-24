@@ -2,206 +2,321 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Concerns\ActsInMadrasa;
 use App\Http\Controllers\Controller;
-use App\Models\AcademicSession;
-use App\Models\Branch;
+use App\Http\Requests\Admin\Academics\SaveSectionRequest;
 use App\Models\MadrasaClass;
+use App\Models\Student;
+use App\Models\StudentPlacement;
 use App\Models\StudentSection;
-use App\Models\Tenant;
+use App\Models\TeacherAssignment;
+use App\Services\Academics\AcademicLog;
+use App\Services\Academics\AcademicOptions;
+use App\Services\Academics\AcademicPresenter;
+use App\Services\Academics\StudentPlacements;
+use App\Services\Academics\TeacherAssignments;
 use App\Support\StudentAccess;
-use App\Tenancy\TenantContext;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class StudentSectionController extends Controller
 {
+    use ActsInMadrasa;
+
+    public function __construct(
+        private readonly TeacherAssignments $teachers,
+        private readonly AcademicLog $log,
+        private readonly AcademicOptions $options,
+        private readonly StudentAccess $access,
+    ) {}
+
     public function index(Request $request): Response
     {
         Gate::authorize('viewAny', MadrasaClass::class);
-        $tenantId = app(TenantContext::class)->current()?->id;
-        abort_unless($tenantId !== null, 403);
-        $branchId = app(StudentAccess::class)->branchLimit($request->user());
-        $filters = $request->validate([
+        $tenantId = $this->tenant()->id;
+        $user = $this->user($request);
+        $branchId = $this->access->branchLimit($user);
+        $validated = $request->validate([
             'class_id' => ['nullable', 'integer', Rule::exists('classes', 'id')->where('tenant_id', $tenantId)],
             'academic_session_id' => ['nullable', 'integer', Rule::exists('academic_sessions', 'id')->where('tenant_id', $tenantId)],
             'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('tenant_id', $tenantId)],
         ]);
-        if ($request->user()->isBranchAdmin() && isset($filters['branch_id']) && (int) $filters['branch_id'] !== (int) $branchId) {
+        if ($branchId !== null && isset($validated['branch_id']) && (int) $validated['branch_id'] !== $branchId) {
             abort(404);
         }
+        $filters = [
+            'search' => $this->text($request, 'search'),
+            'class_id' => $this->number($request, 'class_id'),
+            'academic_session_id' => $this->number($request, 'academic_session_id'),
+            'department_id' => $this->number($request, 'department_id'),
+            'branch_id' => $this->number($request, 'branch_id'),
+            'teacher_id' => $this->number($request, 'teacher_id'),
+            'status' => in_array($status = $this->text($request, 'status', 10), ['active', 'inactive', 'archived'], true) ? $status : '',
+        ];
+
+        $sections = AcademicPresenter::withStatus(StudentSection::query(), $filters['status'])
+            ->with(['class:id,name,academic_session_id,session,branch_id,department_id', 'class.academicSession:id,name', 'class.department', 'teacher:id,name', 'assistantTeacher:id,name'])
+            ->withCount(['students', 'students as active_students_count' => fn (Builder $query) => $query->where('status', 'active')])
+            ->when($branchId !== null, fn (Builder $query) => $this->access->scopeSections($query, (int) $branchId))
+            ->when($filters['class_id'] !== '', fn (Builder $query) => $query->where('class_id', $filters['class_id']))
+            ->when($filters['branch_id'] !== '', fn (Builder $query) => $this->access->scopeSections($query, (int) $filters['branch_id']))
+            ->when($filters['teacher_id'] !== '', fn (Builder $query) => $query->where(fn (Builder $either) => $either
+                ->where('teacher_id', $filters['teacher_id'])->orWhere('assistant_teacher_id', $filters['teacher_id'])))
+            ->when($filters['department_id'] !== '', fn (Builder $query) => $query->whereHas('class', fn (Builder $class) => $class->where('department_id', $filters['department_id'])))
+            ->when($filters['academic_session_id'] !== '', fn (Builder $query) => $query->whereHas('class', fn (Builder $class) => $class
+                ->where(fn (Builder $session) => $session->where('academic_session_id', $filters['academic_session_id'])
+                    ->orWhereHas('academicSessions', fn (Builder $other) => $other->whereKey($filters['academic_session_id'])))))
+            ->when($filters['search'] !== '', fn (Builder $query) => $query->where(fn (Builder $match) => $match
+                ->where('name', 'like', $this->like($filters['search']))->orWhere('code', 'like', $this->like($filters['search']))
+                ->orWhere('room_number', 'like', $this->like($filters['search']))))
+            ->orderBy('class_id')->orderBy('sort_order')->orderBy('name')->get();
 
         return Inertia::render('admin/sections', [
-            'sections' => StudentSection::query()
-                ->with(['class:id,name,academic_session_id,session,branch_id', 'class.academicSession:id,name', 'teacher:id,name'])
-                ->withCount([
-                    'students',
-                    'students as active_students_count' => fn ($query) => $query->where('status', 'active'),
-                ])
-                ->when($branchId !== null, fn ($query) => app(StudentAccess::class)->scopeSections($query, (int) $branchId))
-                ->when(isset($filters['class_id']), fn ($query) => $query->where('class_id', $filters['class_id']))
-                ->when(isset($filters['branch_id']), fn ($query) => app(StudentAccess::class)->scopeSections($query, (int) $filters['branch_id']))
-                ->when(isset($filters['academic_session_id']), fn ($query) => $query->whereHas('class', fn ($classQuery) => $classQuery
-                    ->where('academic_session_id', $filters['academic_session_id'])
-                    ->orWhereHas('academicSessions', fn ($sessionQuery) => $sessionQuery->whereKey($filters['academic_session_id']))))
-                ->orderBy('class_id')->orderBy('name')->get()
-                ->map(fn (StudentSection $section) => [
-                    'id' => $section->id,
-                    'name' => $section->name,
-                    'class_id' => $section->class_id,
-                    'class_name' => $section->class?->name,
-                    'class_session' => $section->class?->academicSession?->name ?? $section->class?->session,
-                    'branch_id' => $section->branch_id,
-                    'teacher_id' => $section->teacher_id,
-                    'teacher_name' => $section->teacher?->name,
-                    'room_number' => $section->room_number,
-                    'capacity' => $section->capacity,
-                    'description' => $section->description,
-                    'is_active' => $section->is_active,
-                    'students_count' => $section->students_count,
-                    'active_students_count' => $section->active_students_count,
-                ]),
-            'classes' => MadrasaClass::query()
-                ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
-                ->with('academicSession:id,name')
-                ->orderBy('name')
-                ->get(['id', 'name', 'academic_session_id', 'session', 'is_active', 'branch_id'])
-                ->map(fn (MadrasaClass $class) => [
-                    'id' => $class->id,
-                    'name' => $class->name,
-                    'session' => $class->academicSession?->name ?? $class->session,
-                    'is_active' => $class->is_active,
-                    'branch_id' => $class->branch_id,
-                ]),
-            'branches' => Branch::query()
-                ->when($branchId !== null, fn ($query) => $query->whereKey($branchId))
-                ->orderBy('name')->get(['id', 'name']),
-            'staffUsers' => DB::table('tenant_user')
-                ->join('users', 'users.id', '=', 'tenant_user.user_id')
-                ->where('tenant_user.tenant_id', $tenantId)
-                ->whereIn('tenant_user.role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])
-                ->when($branchId !== null, fn ($query) => $query->where('tenant_user.branch_id', $branchId))
-                ->orderBy('users.name')
-                ->get(['users.id', 'users.name']),
-            'academicSessions' => AcademicSession::query()
-                ->orderByDesc('is_current')->orderByDesc('starts_at')->get(['id', 'name']),
-            'filters' => [
-                'class_id' => isset($filters['class_id']) ? (string) $filters['class_id'] : '',
-                'academic_session_id' => isset($filters['academic_session_id']) ? (string) $filters['academic_session_id'] : '',
-                'branch_id' => isset($filters['branch_id']) ? (string) $filters['branch_id'] : '',
-            ],
+            'sections' => $sections->map($this->row(...)),
+            'classes' => $this->options->classes($user, archived: true),
+            'branches' => $this->options->branches($user),
+            'departments' => $this->options->departments(),
+            'staffUsers' => $this->teachers->options($branchId),
+            'academicSessions' => $this->options->sessions(),
+            'filters' => $filters,
             'canManage' => Gate::allows('create', MadrasaClass::class),
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function create(Request $request): Response
     {
         Gate::authorize('create', MadrasaClass::class);
-        $validated = $this->validateSection($request);
-        $section = StudentSection::create($validated);
-        Log::info('academic_section.created', [
-            'tenant_id' => $section->tenant_id,
-            'actor_id' => $request->user()->id,
-            'section_id' => $section->id,
-        ]);
 
-        return back()->with('success', __('Section created.'));
+        return $this->form(null, $request);
     }
 
-    public function update(Request $request, StudentSection $section): RedirectResponse
+    public function edit(Request $request, StudentSection $section): Response
     {
         Gate::authorize('update', $section->class);
-        $validated = $this->validateSection($request, $section);
-        $section->update($validated);
-        Log::info('academic_section.updated', [
-            'tenant_id' => $section->tenant_id,
-            'actor_id' => $request->user()->id,
-            'section_id' => $section->id,
-            'changed_fields' => array_keys($section->getChanges()),
-        ]);
 
-        return back()->with('success', __('Section updated.'));
+        return $this->form($section, $request);
     }
 
-    public function destroy(StudentSection $section): RedirectResponse
+    public function show(Request $request, StudentSection $section): Response
     {
-        Gate::authorize('delete', $section->class);
-        abort_if(
-            $section->students()->exists() || $section->enrollments()->exists() || $section->attendances()->exists(),
-            422,
-            'This section cannot be deleted while students, enrollment history, or attendance records are assigned.',
-        );
-        Log::info('academic_section.deleted', [
-            'tenant_id' => $section->tenant_id,
-            'actor_id' => request()->user()?->id,
-            'section_id' => $section->id,
-        ]);
-        $section->delete();
+        $this->authorizeView($request, $section);
+        $user = $this->user($request);
+        $search = $this->text($request, 'search');
+        $students = $this->access->scopeStudents($user)->where('students.section_id', $section->id)->where('students.status', 'active');
+        // The list holds only students this person may see, so this is what
+        // StudentPolicy::manageAcademic says about each of them. Saving asks the policy itself.
+        $mayMove = $user->isMadrasaAdmin() || $user->isBranchAdmin();
 
-        return back()->with('success', __('Section deleted.'));
+        return Inertia::render('admin/section', [
+            'section' => $this->row($section->load(['class.academicSession', 'class.department', 'teacher:id,name', 'assistantTeacher:id,name'])
+                ->loadCount(['students', 'students as active_students_count' => fn (Builder $query) => $query->where('status', 'active')])),
+            'students' => (clone $students)
+                ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $match) => $match
+                    ->where('students.name', 'like', $this->like($search))->orWhere('students.roll_number', 'like', $this->like($search))
+                    ->orWhere('students.admission_number', 'like', $this->like($search))))
+                ->orderBy('students.name')->orderBy('students.id')->paginate(50)->withQueryString()
+                ->through(fn (Student $student): array => [
+                    'id' => $student->id,
+                    'name' => $student->name,
+                    'father' => $student->father_name,
+                    'number' => $student->roll_number,
+                    'can_move' => $mayMove,
+                ]),
+            // Other sections of the class that can take students.
+            'others' => StudentSection::query()->where('class_id', $section->class_id)->whereKeyNot($section->id)->where('is_active', true)
+                ->withCount(['students as taken' => fn (Builder $query) => $query->where('status', 'active')])
+                ->orderBy('sort_order')->orderBy('name')->get()
+                ->map(fn (StudentSection $other): array => [
+                    'id' => $other->id, 'name' => $other->name,
+                    'seats' => $other->capacity === null ? null : max(0, $other->capacity - (int) $other->getAttribute('taken')),
+                ]),
+            'teachers' => TeacherAssignment::query()->where('section_id', $section->id)->with(['teacher:id,name', 'section:id,name', 'subject:id,name', 'class:id,name'])
+                ->orderByRaw('ended_on is not null')->orderByDesc('started_on')->orderByDesc('id')->limit(30)->get()
+                ->map(AcademicPresenter::assignment(...)),
+            'moves' => StudentPlacement::query()->with(AcademicPresenter::PLACEMENT_WITH)
+                ->where(fn (Builder $query) => $query->where('from_section_id', $section->id)->orWhere('to_section_id', $section->id))
+                ->whereIn('student_id', $this->access->scopeStudents($user)->select('students.id'))
+                ->latest('id')->limit(15)->get()->map(AcademicPresenter::placement(...)),
+            'filters' => ['search' => $search],
+            'canManage' => $section->class !== null && Gate::allows('update', $section->class),
+            'canOverride' => $user->isMadrasaAdmin(),
+        ]);
     }
 
-    /** @return array<string, mixed> */
-    private function validateSection(Request $request, ?StudentSection $section = null): array
+    public function store(SaveSectionRequest $request): RedirectResponse
     {
-        $tenantId = app(TenantContext::class)->current()?->id;
-        abort_unless($tenantId !== null, 403);
+        $validated = $request->validated();
+        $user = $this->user($request);
+        $section = DB::transaction(function () use ($validated, $user): StudentSection {
+            $section = StudentSection::create([...$validated, 'sort_order' => $validated['sort_order'] ?? 0]);
+            $this->teachers->syncMany([$section->class_id], $user);
+            $this->log->record('created', $section, $user);
 
-        $validator = Validator::make($request->all(), [
-            'name' => ['required', 'string', 'max:60', Rule::unique('student_sections', 'name')
-                ->where('tenant_id', $tenantId)
-                ->where('class_id', $request->input('class_id'))
-                ->ignore($section?->id)],
-            'class_id' => ['required', 'integer', Rule::exists('classes', 'id')->where('tenant_id', $tenantId)
-                ->where(fn ($query) => $query->where('is_active', true)->orWhere('id', $section?->class_id))],
-            'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('tenant_id', $tenantId)],
-            'teacher_id' => [
-                'nullable',
-                'integer',
-                Rule::exists('tenant_user', 'user_id')->where(fn ($query) => $query
-                    ->where('tenant_id', $tenantId)
-                    ->whereIn('role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])),
-            ],
-            'room_number' => ['nullable', 'string', 'max:60'],
-            'capacity' => ['nullable', 'integer', 'min:1', 'max:100000'],
-            'description' => ['nullable', 'string', 'max:1000'],
-            'is_active' => ['required', 'boolean'],
+            return $section;
+        });
+
+        return to_route('admin.sections.show', $section)->with('success', __('Section created.'));
+    }
+
+    public function update(SaveSectionRequest $request, StudentSection $section): RedirectResponse
+    {
+        $validated = $request->validated();
+        $user = $this->user($request);
+        $classBefore = $section->class_id;
+        DB::transaction(function () use ($section, $validated, $user, $classBefore): void {
+            $section->update([...$validated, 'sort_order' => $validated['sort_order'] ?? $section->sort_order]);
+            $changed = array_values(array_diff(array_keys($section->getChanges()), ['updated_at']));
+            $this->teachers->syncMany([$classBefore, (int) $section->class_id], $user);
+            $this->log->record('updated', $section->unsetRelation('class'), $user, ['changed' => $changed]);
+        });
+
+        return to_route('admin.sections.show', $section)->with('success', __('Section updated.'));
+    }
+
+    /**
+     * Puts a section away. With students in it, the user must confirm that they
+     * know: the students stay in it until they are moved.
+     */
+    public function archive(Request $request, StudentSection $section): RedirectResponse
+    {
+        Gate::authorize('update', $section->class);
+        $request->validate(['confirmed' => ['boolean']]);
+        $user = $this->user($request);
+        DB::transaction(function () use ($request, $section, $user): void {
+            $section = StudentSection::query()->whereKey($section->id)->lockForUpdate()->firstOrFail();
+            $students = $section->students()->where('status', 'active')->count();
+            if ($students > 0 && ! $request->boolean('confirmed')) {
+                throw ValidationException::withMessages(['confirmed' => __(':count students are still in this section. Confirm that you want to archive it with them.', ['count' => $students])]);
+            }
+            $section->forceFill(['is_active' => false, 'archived_at' => now()])->save();
+            $this->teachers->syncMany([$section->class_id], $user);
+            $this->log->record('archived', $section, $user, ['students' => $students]);
+        });
+
+        return back()->with('success', __('The section is in the archive.'));
+    }
+
+    public function restore(Request $request, StudentSection $section): RedirectResponse
+    {
+        Gate::authorize('update', $section->class);
+        $user = $this->user($request);
+        DB::transaction(function () use ($section, $user): void {
+            $section->forceFill(['is_active' => true])->save();
+            $this->teachers->syncMany([$section->class_id], $user);
+            $this->log->record('restored', $section, $user);
+        });
+
+        return back()->with('success', __('The section is in use again.'));
+    }
+
+    /** Moves chosen students to another section of the same class. */
+    public function moveStudents(Request $request, StudentSection $section, StudentPlacements $placements): RedirectResponse
+    {
+        $this->authorizeView($request, $section);
+        $user = $this->user($request);
+        $data = $request->validate([
+            'student_ids' => ['required', 'array', 'min:1', 'max:500'],
+            'student_ids.*' => ['integer', 'distinct'],
+            'section_id' => ['required', 'integer', Rule::notIn([$section->id]), Rule::exists('student_sections', 'id')
+                ->where('tenant_id', $this->tenant()->id)->where('class_id', $section->class_id)->where('is_active', true)],
+            'reason' => ['nullable', 'string', 'max:255'],
+            'capacity_override' => ['nullable', 'boolean'],
         ]);
-        $validator->after(function ($validator) use ($request, $section, $tenantId): void {
-            if ($validator->errors()->hasAny(['class_id', 'branch_id', 'teacher_id'])) {
-                return;
-            }
+        $ids = array_map(intval(...), $data['student_ids']);
 
-            $class = MadrasaClass::query()->whereKey($request->input('class_id'))->where('tenant_id', $tenantId)->first();
-            if ($class === null) {
-                return;
+        DB::transaction(function () use ($ids, $data, $section, $placements, $user): void {
+            $students = Student::query()->whereKey($ids)->where('section_id', $section->id)->where('status', 'active')->orderBy('id')->get();
+            if ($students->count() !== count($ids)) {
+                throw ValidationException::withMessages(['student_ids' => __('Some of these students are not in this section any more. Load the page again.')]);
             }
-
-            $branchId = $request->filled('branch_id') ? $request->integer('branch_id') : null;
-            if ($class->branch_id !== null && $branchId !== (int) $class->branch_id) {
-                $validator->errors()->add('branch_id', 'The section branch must match the class branch.');
-            }
-            if ($section !== null && (int) $class->id !== (int) $section->class_id
-                && ($section->students()->exists() || $section->enrollments()->exists() || $section->attendances()->exists())) {
-                $validator->errors()->add(
-                    'class_id',
-                    'A section cannot be moved to another class after student, enrollment, or attendance records are assigned.',
-                );
-            }
-            if ($request->filled('teacher_id') && $class->branch_id !== null) {
-                $teacherBranchId = DB::table('tenant_user')->where('tenant_id', $tenantId)->where('user_id', $request->integer('teacher_id'))->value('branch_id');
-                if ($teacherBranchId !== null && (int) $teacherBranchId !== (int) $class->branch_id) {
-                    $validator->errors()->add('teacher_id', 'The selected teacher belongs to another branch.');
-                }
+            $batch = (string) Str::uuid();
+            foreach ($students as $student) {
+                Gate::authorize('manageAcademic', $student);
+                $placements->changeSection($student, (int) $data['section_id'], $user, [
+                    'reason' => $data['reason'] ?? null, 'override' => (bool) ($data['capacity_override'] ?? false), 'batch' => $batch,
+                ]);
             }
         });
 
-        return $validator->validate();
+        return back()->with('success', __('Students moved: :count.', ['count' => count($ids)]));
+    }
+
+    public function destroy(Request $request, StudentSection $section): RedirectResponse
+    {
+        Gate::authorize('delete', $section->class);
+        $this->refuseIf(
+            Student::withTrashed()->where('section_id', $section->id)->exists() || $section->enrollments()->exists() || $section->attendances()->exists()
+                || StudentPlacement::query()->where(fn (Builder $query) => $query->where('from_section_id', $section->id)->orWhere('to_section_id', $section->id))->exists()
+                || DB::table('timetable_slots')->where('section_id', $section->id)->exists(),
+            __('This section cannot be deleted while students, enrollment history, timetable or attendance records are assigned. Archive it instead.'),
+        );
+
+        $user = $this->user($request);
+        DB::transaction(function () use ($section, $user): void {
+            $this->log->record('deleted', $section, $user);
+            $classId = $section->class_id;
+            $section->delete();
+            $this->teachers->syncMany([$classId], $user);
+        });
+
+        return to_route('admin.sections.index')->with('success', __('Section deleted.'));
+    }
+
+    private function authorizeView(Request $request, StudentSection $section): void
+    {
+        Gate::authorize('viewAny', MadrasaClass::class);
+        $branchId = $this->access->branchLimit($this->user($request));
+        abort_unless($branchId === null || $this->access->scopeSections(StudentSection::query(), $branchId)->whereKey($section->id)->exists(), 403);
+    }
+
+    private function form(?StudentSection $section, Request $request): Response
+    {
+        return Inertia::render('admin/section-form', [
+            'section' => $section === null ? null : $this->row($section->load(['class.academicSession', 'class.department', 'teacher', 'assistantTeacher'])
+                ->loadCount(['students', 'students as active_students_count' => fn (Builder $query) => $query->where('status', 'active')])),
+            'defaults' => ['class_id' => $this->number($request, 'class_id')],
+            'classes' => $this->options->classes($this->user($request), archived: $section !== null),
+            'academicSessions' => $this->options->sessions(),
+            'departments' => $this->options->departments(),
+            'staffUsers' => $this->teachers->options(),
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function row(StudentSection $section): array
+    {
+        $active = (int) $section->getAttribute('active_students_count');
+
+        return [
+            'id' => $section->id,
+            'name' => $section->name,
+            'code' => $section->code,
+            'class_id' => $section->class_id,
+            'class_name' => $section->class?->name,
+            'class_session' => $section->class?->academicSession->name ?? $section->class?->session,
+            'department_name' => $section->class?->department?->localName(),
+            'branch_id' => $section->branch_id,
+            'teacher_id' => $section->teacher_id,
+            'teacher_name' => $section->teacher?->name,
+            'assistant_teacher_id' => $section->assistant_teacher_id,
+            'assistant_teacher_name' => $section->assistantTeacher?->name,
+            'room_number' => $section->room_number,
+            'capacity' => $section->capacity,
+            'seats_left' => $section->capacity === null ? null : max(0, $section->capacity - $active),
+            'description' => $section->description,
+            'sort_order' => $section->sort_order,
+            'is_active' => $section->is_active,
+            'status' => AcademicPresenter::status($section),
+            'students_count' => (int) $section->getAttribute('students_count'),
+            'active_students_count' => $active,
+        ];
     }
 }

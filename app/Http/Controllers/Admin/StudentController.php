@@ -20,6 +20,7 @@ use App\Models\StudentStatusHistory;
 use App\Models\Subject;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\Academics\StudentPlacements;
 use App\Services\AccountSuspension;
 use App\Services\ParentAccounts;
 use App\Services\PasswordSetupLink;
@@ -509,7 +510,7 @@ class StudentController extends Controller
                 ]);
 
                 if ($student->class_id && $student->academic_year) {
-                    StudentEnrollment::create([
+                    $enrollment = StudentEnrollment::create([
                         'student_id' => $student->id,
                         'class_id' => $student->class_id,
                         'section_id' => $student->section_id,
@@ -520,6 +521,7 @@ class StudentController extends Controller
                         'status' => 'active',
                         'created_by' => $request->user()->id,
                     ]);
+                    app(StudentPlacements::class)->admitted($student, $enrollment, $request->user());
                 }
 
                 $subjectIds = collect($validated['subject_ids'] ?? [])
@@ -852,6 +854,12 @@ class StudentController extends Controller
                         'created_by' => $request->user()->id,
                     ]);
                 }
+                app(StudentPlacements::class)->follow($student, [
+                    'status' => $oldStatus,
+                    'session' => $oldAcademicSessionId === null ? null : (int) $oldAcademicSessionId,
+                    'class' => $oldClassId === null ? null : (int) $oldClassId,
+                    'section' => $oldSectionId === null ? null : (int) $oldSectionId,
+                ], $request->user());
 
                 $subjectIds = collect($validated['subject_ids'] ?? [])
                     ->map(fn ($id) => (int) $id)

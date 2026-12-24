@@ -7,6 +7,7 @@ use App\Models\MadrasaClass;
 use App\Models\Subject;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\Academics\TeacherAssignments;
 use App\Support\AccountProtection;
 use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -91,9 +93,9 @@ class StaffController extends Controller
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'class_ids' => ['required', 'array'],
-            'class_ids.*' => ['integer', 'distinct', 'exists:classes,id'],
+            'class_ids.*' => ['integer', 'distinct', Rule::exists('classes', 'id')->where('tenant_id', $tenant->id)],
             'subject_ids' => ['array'],
-            'subject_ids.*' => ['integer', 'distinct', 'exists:subjects,id'],
+            'subject_ids.*' => ['integer', 'distinct', Rule::exists('subjects', 'id')->where('tenant_id', $tenant->id)],
         ]);
 
         $user = User::create([
@@ -131,9 +133,9 @@ class StaffController extends Controller
             'email' => ['required', 'email', 'max:255', 'unique:users,email,'.$staff->id],
             'role' => ['required', 'in:staff,member'],
             'class_ids' => ['required', 'array'],
-            'class_ids.*' => ['integer', 'distinct', 'exists:classes,id'],
+            'class_ids.*' => ['integer', 'distinct', Rule::exists('classes', 'id')->where('tenant_id', $tenant->id)],
             'subject_ids' => ['array'],
-            'subject_ids.*' => ['integer', 'distinct', 'exists:subjects,id'],
+            'subject_ids.*' => ['integer', 'distinct', Rule::exists('subjects', 'id')->where('tenant_id', $tenant->id)],
         ]);
 
         if (mb_strtolower($validated['email']) !== mb_strtolower($staff->email)) {
@@ -161,9 +163,11 @@ class StaffController extends Controller
         abort_unless($tenant instanceof Tenant, 403);
         $this->authorizeTeacherAccount($request, $tenant, $staff);
 
-        DB::table('teacher_class')->where('tenant_id', $tenant->id)->where('user_id', $staff->id)->delete();
-        DB::table('teacher_subject')->where('tenant_id', $tenant->id)->where('teacher_id', $staff->id)->delete();
-        $tenant->users()->detach($staff->id);
+        DB::transaction(function () use ($request, $tenant, $staff): void {
+            // Every role in the classes becomes free; the history stays.
+            app(TeacherAssignments::class)->release($staff, $request->user());
+            $tenant->users()->detach($staff->id);
+        });
 
         return back()->with('success', __('Teacher removed from madrasa.'));
     }
@@ -180,19 +184,17 @@ class StaffController extends Controller
     /** @param array<int, int|string> $classIds */
     private function syncAssignments(Tenant $tenant, User $staff, array $classIds): void
     {
-        DB::table('teacher_class')->where('tenant_id', $tenant->id)->where('user_id', $staff->id)->delete();
+        $classIds = array_values(array_unique(array_map('intval', $classIds)));
+        abort_unless(MadrasaClass::query()->whereKey($classIds)->count() === count($classIds), 422);
 
-        foreach (array_unique(array_map('intval', $classIds)) as $classId) {
-            abort_unless(MadrasaClass::whereKey($classId)->where('tenant_id', $tenant->id)->exists(), 422);
-            DB::table('teacher_class')->insert([
-                'tenant_id' => $tenant->id,
-                'user_id' => $staff->id,
-                'class_id' => $classId,
-                'course_id' => null,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
+        $assignments = app(TeacherAssignments::class);
+        $byRole = $assignments->classesByRole($staff)->diff($classIds);
+        if ($byRole->isNotEmpty()) {
+            throw ValidationException::withMessages(['class_ids' => __('This teacher leads or teaches in :names. Name another teacher there first.', [
+                'names' => MadrasaClass::query()->whereKey($byRole)->orderBy('name')->pluck('name')->implode(', '),
+            ])]);
         }
+        $assignments->setExtraClasses($staff, $classIds, request()->user());
     }
 
     /** @param array<int, int|string> $subjectIds @param array<int, int|string> $classIds */

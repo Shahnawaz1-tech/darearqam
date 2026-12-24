@@ -13,6 +13,11 @@ class AcademicSessionPolicy
         return $user->isMadrasaAdmin();
     }
 
+    public function view(User $user, AcademicSession $session): bool
+    {
+        return $this->update($user, $session);
+    }
+
     public function create(User $user): bool
     {
         return $user->isMadrasaAdmin();
