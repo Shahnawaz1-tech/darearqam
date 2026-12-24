@@ -607,7 +607,7 @@ function StudentProfileDesktop({
                         {activityHistory.map((activity) => (
                             <div key={activity.id} className="rounded-lg border p-3">
                                 <p className="text-sm font-medium">{activity.description}</p>
-                                <p className="text-xs text-muted-foreground">{activity.action} · {activity.created_at}</p>
+                                <p className="text-xs text-muted-foreground">{word(activity.action)} · {activity.created_at}</p>
                             </div>
                         ))}
                         {statusHistory.map((history) => (

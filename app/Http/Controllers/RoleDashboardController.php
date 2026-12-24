@@ -11,16 +11,16 @@ class RoleDashboardController extends Controller
     {
         $dashboard = match ($role) {
             'staff' => [
-                'title' => 'Staff dashboard',
-                'description' => 'Your Madrasa staff workspace.',
+                'title' => __('Staff dashboard'),
+                'description' => __('Your Madrasa staff workspace.'),
             ],
             'student' => [
-                'title' => 'Student dashboard',
-                'description' => 'Your learning workspace.',
+                'title' => __('Student dashboard'),
+                'description' => __('Your learning workspace.'),
             ],
             'parent' => [
-                'title' => 'Parent dashboard',
-                'description' => 'Your family and student workspace.',
+                'title' => __('Parent dashboard'),
+                'description' => __('Your family and student workspace.'),
             ],
             default => abort(404),
         };

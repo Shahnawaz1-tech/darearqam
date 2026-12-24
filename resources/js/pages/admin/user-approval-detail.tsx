@@ -1,7 +1,7 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
 import { useI18n } from '@/lib/i18n';
-import { formatDate } from '@/components/exams/shared';
+import { formatDate, formatDateTime } from '@/components/exams/shared';
 import { useStatusWords } from '@/lib/status-words';
 import { AdminPageContent } from '@/components/admin/admin-page-content';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
@@ -160,15 +160,13 @@ export default function UserApprovalDetail({
                                     key={i}
                                     className="border-l-2 border-emerald-600 pl-4"
                                 >
-                                    <p className="font-semibold capitalize">
-                                        {item.action}:{' '}
-                                        {item.previous_status ?? 'new'} →{' '}
-                                        {item.new_status}
+                                    <p className="font-semibold">
+                                        {word(item.action)}:{' '}
+                                        {word(item.previous_status ?? 'new')} →{' '}
+                                        {word(item.new_status)}
                                     </p>
                                     <p className="text-sm text-muted-foreground">
-                                        {new Date(
-                                            item.created_at,
-                                        ).toLocaleString()}
+                                        {formatDateTime(item.created_at, locale)}
                                         {item.reason ? ` · ${item.reason}` : ''}
                                     </p>
                                 </li>

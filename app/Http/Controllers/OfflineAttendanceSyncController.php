@@ -33,15 +33,15 @@ class OfflineAttendanceSyncController extends Controller
 
         $device = OfflineAccessDevice::query()->where('secret_hash', hash('sha256', $validated['device_token']))
             ->whereNull('revoked_at')->where('expires_at', '>', now())->first();
-        abort_unless($device !== null, 401, 'This device permission has expired or been revoked.');
+        abort_unless($device !== null, 401, __('This device permission has expired or been revoked.'));
         $tenant = Tenant::query()->find($device->tenant_id);
         $user = User::query()->find($device->user_id);
         abort_unless($tenant !== null && $user !== null && $user->is_active, 401);
         // The device keeps its records and can send them again later.
-        abort_unless($tenant->isWritable(), 423, 'This school cannot receive records at the moment.');
+        abort_unless($tenant->isWritable(), 423, __('This school cannot receive records at the moment.'));
         $role = DB::table('tenant_user')->where('tenant_id', $tenant->id)->where('user_id', $user->id)
             ->whereNull('suspended_at')->value('role');
-        abort_unless(is_string($role), 403, 'Your account no longer has access to this school.');
+        abort_unless(is_string($role), 403, __('Your account no longer has access to this school.'));
 
         // This route has no session, so the enrolled device decides the madrasa.
         // Tenant-scoped models return nothing until that context is set.
@@ -102,7 +102,7 @@ class OfflineAttendanceSyncController extends Controller
             $student = Student::query()->where('tenant_id', $tenant->id)->whereKey($operation['student_id'])
                 ->where('status', 'active')->where('class_id', $operation['class_id'])->first();
             if ($student === null) {
-                $detail = 'Student is no longer active in this class.';
+                $detail = (string) __('Student is no longer active in this class.');
                 $this->finish($device, $operation['operation_id'], 'rejected', $detail);
 
                 return $this->result($operation['operation_id'], 'rejected', $detail);
@@ -119,7 +119,7 @@ class OfflineAttendanceSyncController extends Controller
                 (int) $user->id,
             );
             $result = $saved ? 'accepted' : 'conflict';
-            $detail = $saved ? 'Attendance synchronized.' : 'Attendance was already changed on another device; the existing record was kept.';
+            $detail = $saved ? __('Attendance synchronized.') : __('Attendance was already changed on another device; the existing record was kept.');
             $this->finish($device, $operation['operation_id'], $result, $detail);
 
             return $this->result($operation['operation_id'], $result, $detail);
@@ -133,22 +133,22 @@ class OfflineAttendanceSyncController extends Controller
         $studentId = (int) $operation['student_id'];
         $classIds = array_map('intval', $device->class_ids ?? []);
         if (! in_array($classId, $classIds, true)) {
-            return 'This class was not included in the device download.';
+            return (string) __('This class was not included in the device download.');
         }
 
         $today = CarbonImmutable::now($tenant->timezone ?: 'Asia/Karachi')->toDateString();
         $minDate = CarbonImmutable::parse($today)->subDays(7)->toDateString();
         if ($operation['date'] < $minDate || $operation['date'] > $today) {
-            return 'Attendance date is outside the allowed offline window.';
+            return (string) __('Attendance date is outside the allowed offline window.');
         }
 
         $class = DB::table('classes')->where('tenant_id', $tenant->id)->where('id', $classId)->first(['branch_id']);
         if ($class === null) {
-            return 'Class no longer belongs to this school.';
+            return (string) __('Class no longer belongs to this school.');
         }
         $student = Student::query()->where('tenant_id', $tenant->id)->whereKey($studentId)->where('status', 'active')->first();
         if ($student === null || (int) $student->class_id !== $classId) {
-            return 'Student is no longer active in this class.';
+            return (string) __('Student is no longer active in this class.');
         }
 
         if (in_array($role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN], true)) {
@@ -156,7 +156,7 @@ class OfflineAttendanceSyncController extends Controller
         }
         if ($role === Tenant::ROLE_BRANCH_ADMIN) {
             return $user->branch_id !== null && (int) $class->branch_id === (int) $user->branch_id && (int) $student->branch_id === (int) $user->branch_id
-                ? null : 'This class is outside your branch access.';
+                ? null : (string) __('This class is outside your branch access.');
         }
         if (in_array($role, [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER], true)) {
             $assigned = DB::table('teacher_class')->where('tenant_id', $tenant->id)->where('user_id', $user->id)->where('class_id', $classId)->exists()
@@ -164,13 +164,13 @@ class OfflineAttendanceSyncController extends Controller
                 || DB::table('courses')->where('tenant_id', $tenant->id)->where('teacher_id', $user->id)->where('class_id', $classId)->exists();
 
             return $assigned && ($user->branch_id === null || (int) $class->branch_id === (int) $user->branch_id)
-                ? null : 'Your class assignment no longer permits attendance changes.';
+                ? null : (string) __('Your class assignment no longer permits attendance changes.');
         }
         if ($role === Tenant::ROLE_STUDENT) {
-            return 'Self check-in is not available. Show your ID card to the attendance operator.';
+            return (string) __('Self check-in is not available. Show your ID card to the attendance operator.');
         }
 
-        return 'This account can view offline data but cannot submit attendance.';
+        return (string) __('This account can view offline data but cannot submit attendance.');
     }
 
     private function finish(OfflineAccessDevice $device, string $operationId, string $status, string $detail): void
@@ -182,6 +182,6 @@ class OfflineAttendanceSyncController extends Controller
     /** @return array{operationId:string,status:string,detail:string} */
     private function result(string $operationId, ?string $status, ?string $detail): array
     {
-        return ['operationId' => $operationId, 'status' => $status ?? 'processing', 'detail' => $detail ?? 'Synchronization is still processing.'];
+        return ['operationId' => $operationId, 'status' => $status ?? 'processing', 'detail' => $detail ?? __('Synchronization is still processing.')];
     }
 }

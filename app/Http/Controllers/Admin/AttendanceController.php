@@ -191,7 +191,7 @@ class AttendanceController extends Controller
             $request->user()->id,
         );
 
-        return back()->with('success', 'Attendance saved.');
+        return back()->with('success', __('Attendance saved.'));
     }
 
     public function destroy(Attendance $attendance): RedirectResponse
@@ -199,7 +199,7 @@ class AttendanceController extends Controller
         Gate::authorize('manageAttendance', $attendance->student);
         $attendance->delete();
 
-        return back()->with('success', 'Student attendance record deleted.');
+        return back()->with('success', __('Student attendance record deleted.'));
     }
 
     public function exportReport(Request $request): HttpResponse

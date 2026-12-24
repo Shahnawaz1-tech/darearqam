@@ -250,7 +250,7 @@ class DashboardController extends Controller
             $slotHours = $hoursOn($day->dayOfWeek);
             $hours = $attendedByDate->has($day->toDateString()) ? $slotHours : 0.0;
             $thisWeekHours += $hours;
-            $days[] = ['label' => $day->format('D'), 'date' => $day->toDateString(), 'hours' => round($hours, 1), 'lastWeekHours' => 0];
+            $days[] = ['label' => $day->translatedFormat('D'), 'date' => $day->toDateString(), 'hours' => round($hours, 1), 'lastWeekHours' => 0];
         }
         for ($i = 0; $i < 7; $i++) {
             $day = $lastWeekStart->addDays($i);
@@ -486,7 +486,7 @@ class DashboardController extends Controller
     {
         $hijri = null;
         if (class_exists(\IntlDateFormatter::class)) {
-            $formatter = new \IntlDateFormatter('en_US@calendar=islamic-umalqura', \IntlDateFormatter::LONG, \IntlDateFormatter::NONE, $date->timezone->getName(), \IntlDateFormatter::TRADITIONAL, 'd MMMM yyyy');
+            $formatter = new \IntlDateFormatter(app()->getLocale().'_PK@calendar=islamic-umalqura;numbers=latn', \IntlDateFormatter::LONG, \IntlDateFormatter::NONE, $date->timezone->getName(), \IntlDateFormatter::TRADITIONAL, 'd MMMM yyyy');
             $hijri = $formatter->format($date);
         }
         if ($tenant->prayer_latitude === null || $tenant->prayer_longitude === null) {

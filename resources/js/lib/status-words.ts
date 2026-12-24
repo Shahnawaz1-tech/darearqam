@@ -40,6 +40,31 @@ const words: Record<string, TranslationKey> = {
     good: 'studentProfile.good',
     needs_work: 'studentProfile.needsWork',
 
+    partial: 'words.partial',
+    sent: 'words.sent',
+    failed: 'words.failed',
+    skipped: 'words.skipped',
+
+    new: 'words.new',
+    approve: 'applications.status.approved',
+    reject: 'applications.status.rejected',
+    suspend: 'platform.count.suspended',
+    reactivate: 'words.reactivated',
+
+    admission_created: 'words.admissionCreated',
+    branch_changed: 'words.branchChanged',
+    document_uploaded: 'words.documentUploaded',
+    document_removed: 'words.documentRemoved',
+    student_account_enable: 'words.loginEnabled',
+    student_account_disable: 'words.loginDisabled',
+    student_account_reset: 'words.passwordReset',
+    student_archived: 'words.studentArchived',
+    student_restored: 'words.studentRestored',
+    student_updated: 'words.studentUpdated',
+    student_promoted: 'words.studentPromoted',
+    student_readmitted: 'words.studentReadmitted',
+    student_transferred: 'words.studentTransferred',
+
     birth_certificate: 'studentProfile.birthCertificate',
     b_form: 'studentProfile.bForm',
     previous_certificate: 'studentProfile.previousCertificate',
@@ -57,6 +82,9 @@ const words: Record<string, TranslationKey> = {
 };
 
 /** A stored word in the reader's language; a word we do not know is shown as it is. */
+/** The key for a stored word, for code that is outside an Inertia page. */
+export const statusWordKey = (value: string): TranslationKey | undefined => words[value];
+
 export function useStatusWords() {
     const { t } = useI18n();
 

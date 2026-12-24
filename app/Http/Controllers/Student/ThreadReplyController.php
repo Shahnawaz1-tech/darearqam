@@ -13,6 +13,6 @@ class ThreadReplyController extends Controller
         $student=Student::where('user_id',$request->user()->id)->firstOrFail();
         abort_unless($thread->class_id===null || (int)$thread->class_id === (int)$student->class_id,403);
         ThreadMessage::create(['thread_id'=>$thread->id,'author_id'=>$request->user()->id,'body'=>$request->validated('body')]);
-        return back()->with('success','Reply posted.');
+        return back()->with('success',__('Reply posted.'));
     }
 }

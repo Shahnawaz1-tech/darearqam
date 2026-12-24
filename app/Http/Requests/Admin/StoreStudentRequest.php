@@ -213,7 +213,7 @@ class StoreStudentRequest extends FormRequest
                 }
 
                 if ($this->boolean('capacity_override') && ! ($this->user()?->isMadrasaAdmin() ?? false)) {
-                    $errors->add('capacity_override', 'Only a madrasa administrator can override class or section capacity.');
+                    $errors->add('capacity_override', __('Only a madrasa administrator can override class or section capacity.'));
                 }
 
                 if (! $errors->hasAny(['class_id', 'subject_ids', 'subject_ids.*'])) {

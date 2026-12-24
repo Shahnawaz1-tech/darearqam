@@ -1,3 +1,5 @@
+import i18n from '@/i18n';
+
 export type OfflineStudent = {
     id: number;
     name: string;
@@ -90,7 +92,7 @@ function openDatabase(): Promise<IDBDatabase> {
         request.onsuccess = () => resolve(request.result);
         request.onerror = () =>
             reject(
-                request.error ?? new Error('Could not open offline storage.'),
+                request.error ?? new Error(i18n.t('offline.error.open')),
             );
     });
 }
@@ -100,7 +102,7 @@ function requestResult<T>(request: IDBRequest<T>): Promise<T> {
         request.onsuccess = () => resolve(request.result);
         request.onerror = () =>
             reject(
-                request.error ?? new Error('Offline storage request failed.'),
+                request.error ?? new Error(i18n.t('offline.error.request')),
             );
     });
 }
@@ -118,12 +120,12 @@ async function withStore<T>(
             transaction.onerror = () =>
                 reject(
                     transaction.error ??
-                        new Error('Offline storage transaction failed.'),
+                        new Error(i18n.t('offline.error.transaction')),
                 );
             transaction.onabort = () =>
                 reject(
                     transaction.error ??
-                        new Error('Offline storage transaction was cancelled.'),
+                        new Error(i18n.t('offline.error.cancelled')),
                 );
         });
         const result = await requestResult(work(transaction.objectStore(name)));
@@ -279,7 +281,7 @@ export async function enqueueOfflineAttendance(
     )) as SyncCredential | undefined;
     if (!credential)
         throw new Error(
-            'The offline device key is missing. Prepare offline access again while online.',
+            i18n.t('offline.error.deviceKey'),
         );
     const encrypted = await encryptJson(credential.key, operation);
     const row: OutboxRow = {
@@ -339,7 +341,7 @@ export async function syncOfflineAttendance(deviceId: string): Promise<{
         (store) => store.get(deviceId),
     )) as SyncCredential | undefined;
     if (!credential)
-        throw new Error('No offline sync key is available for this device.');
+        throw new Error(i18n.t('offline.error.syncKey'));
     const { deviceToken } = await decryptJson<{ deviceToken: string }>(
         credential.key,
         credential.iv,
@@ -370,10 +372,10 @@ export async function syncOfflineAttendance(deviceId: string): Promise<{
     if (!response.ok) {
         if (response.status === 401 || response.status === 403)
             throw new Error(
-                'Offline access expired or was revoked. Reconnect and prepare offline data again.',
+                i18n.t('offline.error.expired'),
             );
         throw new Error(
-            'Sync could not finish. Your attendance remains saved on this device and will retry.',
+            i18n.t('offline.error.sync'),
         );
     }
     const payload = (await response.json()) as {

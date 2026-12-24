@@ -146,7 +146,7 @@ class SubjectController extends Controller
             'subject_id' => $subject->id,
         ]);
 
-        return back()->with('success', 'Subject created.');
+        return back()->with('success', __('Subject created.'));
     }
 
     public function update(UpdateSubjectRequest $request, Subject $subject): RedirectResponse
@@ -181,7 +181,7 @@ class SubjectController extends Controller
             'changed_fields' => array_keys($subject->getChanges()),
         ]);
 
-        return back()->with('success', 'Subject updated.');
+        return back()->with('success', __('Subject updated.'));
     }
 
     public function destroy(Subject $subject): RedirectResponse
@@ -201,6 +201,6 @@ class SubjectController extends Controller
         ]);
         $subject->delete();
 
-        return back()->with('success', 'Subject deleted.');
+        return back()->with('success', __('Subject deleted.'));
     }
 }

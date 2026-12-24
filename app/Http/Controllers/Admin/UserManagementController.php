@@ -161,7 +161,7 @@ class UserManagementController
             ]);
         });
 
-        return to_route('admin.users.index')->with('success', 'User created. They will be asked to change their password at first sign in.');
+        return to_route('admin.users.index')->with('success', __('User created. They will be asked to change their password at first sign in.'));
     }
 
     public function update(Request $request, User $user, TenantContext $context): RedirectResponse
@@ -184,7 +184,7 @@ class UserManagementController
             abort_unless($request->user()->tenants()->whereKey($tenant->id)->wherePivot('role', Tenant::ROLE_OWNER)->exists(), 403);
         }
         if ($isSelf && isset($data['role'])) {
-            throw ValidationException::withMessages(['role' => 'You cannot change your own role here.']);
+            throw ValidationException::withMessages(['role' => __('You cannot change your own role here.')]);
         }
 
         if (mb_strtolower($data['email']) !== mb_strtolower($user->email)) {
@@ -210,7 +210,7 @@ class UserManagementController
             }
         });
 
-        return to_route('admin.users.index')->with('success', 'User details updated.');
+        return to_route('admin.users.index')->with('success', __('User details updated.'));
     }
 
     public function destroy(Request $request, User $user, TenantContext $context): RedirectResponse
@@ -219,7 +219,7 @@ class UserManagementController
         $membership = $tenant->users()->whereKey($user->id)->first();
         abort_unless($membership !== null || (int) $user->registration_tenant_id === (int) $tenant->id, 404);
         $this->authorizeUserManagement($request, $tenant, 'delete', $user);
-        abort_if($user->is($request->user()), 403, 'You cannot remove your own account.');
+        abort_if($user->is($request->user()), 403, __('You cannot remove your own account.'));
         abort_if(AccountProtection::isProtected($user, $membership?->pivot?->role), 403);
         if ($membership !== null && in_array($membership->pivot->role, [Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN], true)) {
             abort_unless($request->user()->tenants()->whereKey($tenant->id)->wherePivot('role', Tenant::ROLE_OWNER)->exists(), 403);
@@ -248,7 +248,7 @@ class UserManagementController
             ]);
         });
 
-        return to_route('admin.users.index')->with('success', 'User removed from this school.');
+        return to_route('admin.users.index')->with('success', __('User removed from this school.'));
     }
 
     /** Stops or restores a person's access to this madrasa only. */

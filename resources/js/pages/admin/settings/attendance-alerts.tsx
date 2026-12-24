@@ -3,6 +3,7 @@ import { BellRing, CheckCircle2, MessageCircle, Save, ShieldAlert } from 'lucide
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useI18n } from '@/lib/i18n';
+import { useStatusWords } from '@/lib/status-words';
 
 type Settings = {
     enabled: boolean;
@@ -21,6 +22,7 @@ type Props = Record<string, unknown> & {
 
 export default function AttendanceAlertsSettings() {
     const { t } = useI18n();
+    const word = useStatusWords();
     const { settings, providers, recentDeliveries } = usePage<Props>().props;
     const { data, setData, patch, processing, recentlySuccessful, errors } = useForm(settings);
     const channelError = (errors as Record<string, string | undefined>).channels;
@@ -95,8 +97,8 @@ export default function AttendanceAlertsSettings() {
                         <div className="border-b border-border p-4 sm:px-6"><h2 className="font-semibold">{t('attendanceAlerts.recentAlertDeliveries')}</h2><p className="mt-1 text-sm text-muted-foreground">{t('attendanceAlerts.latestQueuedMessagesAndProvider')}</p></div>
                         {recentDeliveries.length === 0 ? <p className="p-5 text-sm text-muted-foreground">{t('attendanceAlerts.noRepeatedAttendanceAlertsHave')}</p> : <div className="divide-y divide-border">
                             {recentDeliveries.map((delivery) => <div key={delivery.id} className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between">
-                                <div><p className="text-sm font-semibold">{delivery.student} · <span className="capitalize">{delivery.type}</span></p><p className="text-xs text-muted-foreground">{t('attendanceAlerts.occurrencesDateSessionOccurrences', { date: delivery.date, session: delivery.session, occurrences: delivery.occurrences })}{' '} {delivery.channels.join(', ') || t('attendanceAlerts.noChannelResponse')}</p></div>
-                                <span className="w-fit rounded-full bg-muted px-2.5 py-1 text-xs font-semibold capitalize">{delivery.status}</span>
+                                <div><p className="text-sm font-semibold">{delivery.student} · <span>{word(delivery.type)}</span></p><p className="text-xs text-muted-foreground">{t('attendanceAlerts.occurrencesDateSessionOccurrences', { date: delivery.date, session: delivery.session, occurrences: delivery.occurrences })}{' '} {delivery.channels.join(', ') || t('attendanceAlerts.noChannelResponse')}</p></div>
+                                <span className="w-fit rounded-full bg-muted px-2.5 py-1 text-xs font-semibold">{word(delivery.status)}</span>
                             </div>)}
                         </div>}
                     </section>

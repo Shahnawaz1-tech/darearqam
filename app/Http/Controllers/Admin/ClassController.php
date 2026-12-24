@@ -166,7 +166,7 @@ class ClassController extends Controller
             'class_id' => $class->id,
         ]);
 
-        return back()->with('success', 'Class created.');
+        return back()->with('success', __('Class created.'));
     }
 
     public function update(Request $request, MadrasaClass $class): RedirectResponse
@@ -228,7 +228,7 @@ class ClassController extends Controller
 
         if ($academicSessionId !== $currentSession?->id && $this->hasHistoricalRecords($class)) {
             throw ValidationException::withMessages([
-                'academic_session_id' => 'A class session cannot be changed after students, enrollment, attendance, exam, or application records are assigned.',
+                'academic_session_id' => __('A class session cannot be changed after students, enrollment, attendance, exam, or application records are assigned.'),
             ]);
         }
 
@@ -255,7 +255,7 @@ class ClassController extends Controller
             'changed_fields' => array_keys($class->getChanges()),
         ]);
 
-        return back()->with('success', 'Class updated.');
+        return back()->with('success', __('Class updated.'));
     }
 
     public function destroy(MadrasaClass $class): RedirectResponse
@@ -282,7 +282,7 @@ class ClassController extends Controller
         ]);
         $class->delete();
 
-        return back()->with('success', 'Class deleted.');
+        return back()->with('success', __('Class deleted.'));
     }
 
     public function bySession(AcademicSession $session): array

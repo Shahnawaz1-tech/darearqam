@@ -44,7 +44,7 @@ class NoticeController extends Controller
 
         Notice::create($validated + ['created_by' => $request->user()->id]);
 
-        return back()->with('success', 'Notice published.');
+        return back()->with('success', __('Notice published.'));
     }
 
     public function update(Request $request, Notice $notice): RedirectResponse
@@ -60,7 +60,7 @@ class NoticeController extends Controller
         ]);
 
         $notice->update($validated);
-        return back()->with('success', 'Notice updated.');
+        return back()->with('success', __('Notice updated.'));
     }
 
     public function destroy(Notice $notice): RedirectResponse
@@ -68,6 +68,6 @@ class NoticeController extends Controller
         Gate::authorize('delete', $notice);
 
         $notice->delete();
-        return back()->with('success', 'Notice deleted.');
+        return back()->with('success', __('Notice deleted.'));
     }
 }

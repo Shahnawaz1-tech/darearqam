@@ -80,7 +80,7 @@ class TenantController extends Controller
 
         if ($tenant->users()->whereKey($member->getKey())->exists()) {
             throw ValidationException::withMessages([
-                'email' => 'This account is already a member of this Madrasa.',
+                'email' => __('This account is already a member of this Madrasa.'),
             ]);
         }
 
@@ -132,7 +132,7 @@ class TenantController extends Controller
             && $tenant->users()->wherePivot('role', Tenant::ROLE_OWNER)->count() === 1
         ) {
             throw ValidationException::withMessages([
-                'role' => 'Transfer ownership before changing the only owner.',
+                'role' => __('Transfer ownership before changing the only owner.'),
             ]);
         } else {
             $tenant->users()->updateExistingPivot(
@@ -151,7 +151,7 @@ class TenantController extends Controller
 
         if ($member->pivot->role === Tenant::ROLE_OWNER) {
             throw ValidationException::withMessages([
-                'member' => 'Transfer ownership before removing an owner.',
+                'member' => __('Transfer ownership before removing an owner.'),
             ]);
         }
 

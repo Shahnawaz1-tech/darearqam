@@ -44,7 +44,7 @@ class ProfileController extends Controller
                 'is_parent_account' => $user->is_parent_account,
                 'is_verified' => $user->email_verified_at !== null,
                 'email_verified_at' => $user->email_verified_at?->format('d M Y'),
-                'created_at' => $user->created_at?->format('F Y') ?? 'Recent',
+                'created_at' => $user->created_at?->translatedFormat('F Y') ?? __('Recent'),
                 'two_factor_enabled' => ! is_null($user->two_factor_secret),
                 'is_platform_admin' => $user->isPlatformAdmin(),
                 'is_madrasa_admin' => $user->isMadrasaAdmin(),
@@ -120,7 +120,7 @@ class ProfileController extends Controller
 
         if ($user->tenants()->wherePivot('role', Tenant::ROLE_OWNER)->exists()) {
             return back()->withErrors([
-                'tenant' => 'Transfer ownership of each Madrasa before deleting your account.',
+                'tenant' => __('Transfer ownership of each Madrasa before deleting your account.'),
             ]);
         }
 

@@ -42,6 +42,6 @@ class ContactInquiryController extends Controller
             'handled_at' => $validated['status'] === 'new' ? null : now(),
         ]);
 
-        return back()->with('success', 'Contact inquiry updated.');
+        return back()->with('success', __('Contact inquiry updated.'));
     }
 }

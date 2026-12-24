@@ -89,13 +89,20 @@ class GlobalSearchController extends Controller
             ],
         ];
 
+        $translate = static fn (array $action): array => [
+            ...$action,
+            'title' => __($action['title']),
+            'subtitle' => __($action['subtitle']),
+            'badge' => __($action['badge']),
+        ];
+
         // If query is empty or 1 char, return quick actions and top recommendations
         if (mb_strlen($q) < 2) {
             return response()->json([
                 'query'   => $q,
                 'total'   => count($quickActions),
                 'results' => [
-                    'actions'  => $quickActions,
+                    'actions'  => array_map($translate, $quickActions),
                     'students' => [],
                     'staff'    => [],
                     'classes'  => [],
@@ -114,12 +121,16 @@ class GlobalSearchController extends Controller
             'notices'  => [],
         ];
 
-        // Filter matching quick actions
+        // Filter matching quick actions. English words still find them on an Urdu or Arabic screen.
         if ($category === 'all' || $category === 'actions') {
-            $results['actions'] = array_values(array_filter($quickActions, function ($act) use ($q) {
-                return str_contains(strtolower($act['title']), strtolower($q))
-                    || str_contains(strtolower($act['subtitle']), strtolower($q));
-            }));
+            $needle = mb_strtolower($q);
+            $matches = array_filter($quickActions, function (array $action) use ($needle, $translate): bool {
+                $shown = $translate($action);
+                $words = [$action['title'], $action['subtitle'], $shown['title'], $shown['subtitle']];
+
+                return array_filter($words, fn ($word) => str_contains(mb_strtolower($word), $needle)) !== [];
+            });
+            $results['actions'] = array_values(array_map($translate, $matches));
         }
 
         // 1. Students Search
@@ -137,10 +148,14 @@ class GlobalSearchController extends Controller
                 ->map(fn ($s) => [
                     'id'       => "student-{$s->id}",
                     'title'    => $s->name,
-                    'subtitle' => 'Roll: '.($s->roll_number ?? 'N/A').' • Class: '.($s->class?->name ?? 'Unassigned').' • Father: '.($s->father_name ?? 'N/A'),
+                    'subtitle' => __('Roll: :roll • Class: :class • Father: :father', [
+                        'roll' => $s->roll_number ?? __('N/A'),
+                        'class' => $s->class?->name ?? __('Unassigned'),
+                        'father' => $s->father_name ?? __('N/A'),
+                    ]),
                     'category' => 'students',
                     'url'      => '/admin/students?search='.urlencode($s->name),
-                    'badge'    => ucfirst($s->status ?? 'active'),
+                    'badge'    => __(ucfirst($s->status ?? 'active')),
                     'icon'     => 'GraduationCap',
                 ])
                 ->all();
@@ -184,7 +199,7 @@ class GlobalSearchController extends Controller
                     'subtitle' => $u->email.($u->phone ? " • {$u->phone}" : ''),
                     'category' => 'staff',
                     'url'      => '/admin/staff',
-                    'badge'    => ucfirst($u->pivot->role ?? 'Staff'),
+                    'badge'    => __(ucfirst(str_replace('_', ' ', $u->pivot->role ?? 'staff'))),
                     'icon'     => 'UserRound',
                 ])
                 ->all();
@@ -203,10 +218,13 @@ class GlobalSearchController extends Controller
                 ->map(fn ($c) => [
                     'id'       => "class-{$c->id}",
                     'title'    => $c->name,
-                    'subtitle' => 'Session: '.($c->session ?? 'Current').' • Type: '.ucfirst($c->type ?? 'General'),
+                    'subtitle' => __('Session: :session • Type: :type', [
+                        'session' => $c->session ?? __('Current'),
+                        'type' => __(ucfirst($c->type ?? 'General')),
+                    ]),
                     'category' => 'classes',
                     'url'      => '/admin/classes',
-                    'badge'    => 'Class',
+                    'badge'    => __('Class'),
                     'icon'     => 'BookOpen',
                 ])
                 ->all();
@@ -229,11 +247,16 @@ class GlobalSearchController extends Controller
                 ->get()
                 ->map(fn (StudentFeeInvoice $f): array => [
                     'id'       => "fee-{$f->id}",
-                    'title'    => ($f->student?->name ?? 'Student').' Fee',
-                    'subtitle' => $f->invoice_number.' • '.$f->title.' • Rs. '.number_format($f->total).' (Paid: '.number_format($f->paid_amount).')',
+                    'title'    => __(':name Fee', ['name' => $f->student?->name ?? __('Student')]),
+                    'subtitle' => __(':number • :title • Rs. :total (Paid: :paid)', [
+                        'number' => $f->invoice_number,
+                        'title' => $f->title,
+                        'total' => number_format($f->total),
+                        'paid' => number_format($f->paid_amount),
+                    ]),
                     'category' => 'fees',
                     'url'      => route('admin.fees.show', $f, false),
-                    'badge'    => ucfirst($f->status),
+                    'badge'    => __(ucfirst($f->status)),
                     'icon'     => 'Wallet',
                 ])
                 ->all();
@@ -250,10 +273,13 @@ class GlobalSearchController extends Controller
                 ->map(fn ($n) => [
                     'id'       => "notice-{$n->id}",
                     'title'    => $n->title,
-                    'subtitle' => 'Category: '.ucfirst($n->type).' • Published: '.($n->published_at?->toDateString() ?? 'Draft'),
+                    'subtitle' => __('Category: :type • Published: :date', [
+                        'type' => __(ucfirst($n->type)),
+                        'date' => $n->published_at?->toDateString() ?? __('Draft'),
+                    ]),
                     'category' => 'notices',
                     'url'      => '/admin/notices',
-                    'badge'    => ucfirst($n->type),
+                    'badge'    => __(ucfirst($n->type)),
                     'icon'     => 'Bell',
                 ])
                 ->all();

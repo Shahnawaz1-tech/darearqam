@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { formatDate } from '@/components/exams/shared';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
+import { useStatusWords } from '@/lib/status-words';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -215,6 +216,7 @@ export default function UsersPage({
     const [createOpen, setCreateOpen] = useState(false);
     const [activeGroup, setActiveGroup] = useState('all');
     const { t } = useTranslation();
+    const word = useStatusWords();
 
     // Client-side group filter on current page data
     const group =
@@ -380,7 +382,7 @@ export default function UsersPage({
                         {['pending', 'approved', 'rejected', 'suspended'].map(
                             (s) => (
                                 <option key={s} value={s}>
-                                    {s.charAt(0).toUpperCase() + s.slice(1)}
+                                    {word(s)}
                                 </option>
                             ),
                         )}

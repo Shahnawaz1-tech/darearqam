@@ -90,7 +90,7 @@ class SubjectController extends Controller
     {
         $subject->update($request->validated());
 
-        return back()->with('success', 'Subject updated.');
+        return back()->with('success', __('Subject updated.'));
     }
 
     public function students(Request $request, Subject $subject): Response

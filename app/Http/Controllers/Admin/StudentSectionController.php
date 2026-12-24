@@ -111,7 +111,7 @@ class StudentSectionController extends Controller
             'section_id' => $section->id,
         ]);
 
-        return back()->with('success', 'Section created.');
+        return back()->with('success', __('Section created.'));
     }
 
     public function update(Request $request, StudentSection $section): RedirectResponse
@@ -126,7 +126,7 @@ class StudentSectionController extends Controller
             'changed_fields' => array_keys($section->getChanges()),
         ]);
 
-        return back()->with('success', 'Section updated.');
+        return back()->with('success', __('Section updated.'));
     }
 
     public function destroy(StudentSection $section): RedirectResponse
@@ -144,7 +144,7 @@ class StudentSectionController extends Controller
         ]);
         $section->delete();
 
-        return back()->with('success', 'Section deleted.');
+        return back()->with('success', __('Section deleted.'));
     }
 
     /** @return array<string, mixed> */

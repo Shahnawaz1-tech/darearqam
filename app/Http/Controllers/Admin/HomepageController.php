@@ -78,7 +78,7 @@ class HomepageController extends Controller
 
         $this->settings->save($next, $request->user());
 
-        return back()->with('success', 'Website settings saved.');
+        return back()->with('success', __('Website settings saved.'));
     }
 
     /** Opens or closes the website, and sets its address. */
@@ -127,7 +127,7 @@ class HomepageController extends Controller
         $file = $request->file('image');
 
         if ($file === null && ! $request->boolean('remove')) {
-            return back()->withErrors(['image' => 'Choose an image first.']);
+            return back()->withErrors(['image' => __('Choose an image first.')]);
         }
 
         Arr::set($settings, $path, $file ? PublicImage::store($file, $this->tenantId()) : null);
@@ -136,7 +136,7 @@ class HomepageController extends Controller
             Storage::disk('public')->delete($old);
         }
 
-        return back()->with('success', 'Image updated.');
+        return back()->with('success', __('Image updated.'));
     }
 
     public function store(HomepageEntryRequest $request, string $type): RedirectResponse
@@ -183,7 +183,7 @@ class HomepageController extends Controller
     {
         $starter->apply($request->user(), Tenant::query()->findOrFail($this->tenantId()));
 
-        return back()->with('success', 'Starter content added. Review it before publishing the website.');
+        return back()->with('success', __('Starter content added. Review it before publishing the website.'));
     }
 
     private function find(string $type, int $id): Model

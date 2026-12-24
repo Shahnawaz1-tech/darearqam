@@ -286,7 +286,7 @@ function AdminDashboardDesktop({
     const peakPt = svgPts.find((p) => p.date === peak.date);
     const dayLabel = (date: string, fallback: string) =>
         date
-            ? new Intl.DateTimeFormat(locale === 'ur' ? 'ur-PK' : 'en-US', {
+            ? new Intl.DateTimeFormat(locale === 'en' ? 'en-US' : `${locale}-PK`, {
                   weekday: 'short',
               }).format(new Date(`${date}T00:00:00`))
             : fallback;

@@ -1,6 +1,7 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { Check, Clock3, Inbox, Phone, RotateCcw } from 'lucide-react';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
+import { formatDateTime } from '@/components/exams/shared';
 
 type Inquiry = {
     id: number;
@@ -35,7 +36,7 @@ function paginationLabel(label: string): string {
 }
 
 export default function ContactInquiries({ inquiries }: Props) {
-    const { t } = useI18n();
+    const { t, locale } = useI18n();
     function update(inquiry: Inquiry, status: Inquiry['status']) {
         router.patch(
             `/admin/contact-inquiries/${inquiry.id}`,
@@ -120,9 +121,7 @@ export default function ContactInquiries({ inquiries }: Props) {
                                         {inquiry.created_at && (
                                             <span className="inline-flex items-center gap-1.5">
                                                 <Clock3 className="size-3.5" />
-                                                {new Date(
-                                                    inquiry.created_at,
-                                                ).toLocaleString()}
+                                                {formatDateTime(inquiry.created_at, locale)}
                                             </span>
                                         )}
                                     </div>

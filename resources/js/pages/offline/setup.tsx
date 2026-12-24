@@ -16,6 +16,7 @@ import {
     saveSyncCredential,
 } from '@/lib/offline-store';
 import type { Enrollment } from '@/lib/offline-store';
+import { formatDate } from '@/components/exams/shared';
 
 type Props = {
     classes: { id: number; name: string }[];
@@ -39,7 +40,7 @@ export default function OfflineSetup({
     profile,
     existingDevices,
 }: Props) {
-    const { t, dir } = useI18n();
+    const { t, dir, locale } = useI18n();
     const [selected, setSelected] = useState<number[]>([]);
     const [pin, setPin] = useState('');
     const [confirmPin, setConfirmPin] = useState('');
@@ -297,9 +298,7 @@ export default function OfflineSetup({
                                         <p className="text-xs text-foreground-tertiary">
                                             {t('offline.expires')}:{' '}
                                             {device.expiresAt
-                                                ? new Date(
-                                                      device.expiresAt,
-                                                  ).toLocaleDateString()
+                                                ? formatDate(device.expiresAt, locale)
                                                 : '—'}
                                         </p>
                                     </div>

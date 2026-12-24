@@ -22,6 +22,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import InputError from '@/components/input-error';
 import { useI18n } from '@/lib/i18n';
+import { formatDateTime } from '@/components/exams/shared';
 
 interface DemoStatus {
     has_demo: number;
@@ -42,7 +43,7 @@ interface PageProps extends Record<string, unknown> {
 }
 
 export default function DemoDataPage() {
-    const { t } = useI18n();
+    const { t, locale } = useI18n();
     const { status, isDemoAllowed } = usePage<PageProps>().props;
     const [showRemoveModal, setShowRemoveModal] = useState(false);
     const [confirmText, setConfirmText] = useState('');
@@ -183,7 +184,7 @@ export default function DemoDataPage() {
                         {status.last_generated && (
                             <p className="mt-4 flex items-center gap-1.5 text-xs text-muted-foreground">
                                 <Clock className="size-3.5" aria-hidden="true" />
-                                {t('demoData.lastGeneratedValue', { value: new Date(status.last_generated).toLocaleString() })}
+                                {t('demoData.lastGeneratedValue', { value: formatDateTime(status.last_generated, locale) })}
                             </p>
                         )}
                     </section>

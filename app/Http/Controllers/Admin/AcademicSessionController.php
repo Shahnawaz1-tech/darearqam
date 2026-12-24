@@ -95,7 +95,7 @@ class AcademicSessionController extends Controller
             'academic_session_id' => $session->id,
         ]);
 
-        return back()->with('success', 'Academic session created.');
+        return back()->with('success', __('Academic session created.'));
     }
 
     public function update(Request $request, AcademicSession $session): RedirectResponse
@@ -138,7 +138,7 @@ class AcademicSessionController extends Controller
             'changed_fields' => array_keys($session->getChanges()),
         ]);
 
-        return back()->with('success', 'Academic session updated.');
+        return back()->with('success', __('Academic session updated.'));
     }
 
     public function destroy(AcademicSession $session): RedirectResponse
@@ -165,7 +165,7 @@ class AcademicSessionController extends Controller
         ]);
         $session->delete();
 
-        return back()->with('success', 'Academic session deleted.');
+        return back()->with('success', __('Academic session deleted.'));
     }
 
     public function options(Request $request): array
@@ -184,7 +184,7 @@ class AcademicSessionController extends Controller
     {
         if ($validated['is_current'] && ! $validated['is_active']) {
             throw ValidationException::withMessages([
-                'is_current' => 'The current academic session must be active.',
+                'is_current' => __('The current academic session must be active.'),
             ]);
         }
     }

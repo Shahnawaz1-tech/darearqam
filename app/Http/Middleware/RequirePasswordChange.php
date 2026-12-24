@@ -12,7 +12,7 @@ class RequirePasswordChange
     {
         if ($request->user()?->must_change_password
             && ! $request->routeIs('security.edit', 'user-password.update', 'logout', 'verification.*')) {
-            return redirect()->route('security.edit')->with('status', 'Please change your temporary password before continuing.');
+            return redirect()->route('security.edit')->with('status', __('Please change your temporary password before continuing.'));
         }
 
         return $next($request);

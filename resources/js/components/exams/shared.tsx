@@ -59,6 +59,14 @@ export function formatDate(value: string | null, locale: string): string {
     }).format(new Date(value.length === 10 ? `${value}T00:00:00` : value));
 }
 
+export function formatDateTime(value: string | number, locale: string): string {
+    return new Intl.DateTimeFormat(locale === 'en' ? 'en-PK' : `${locale}-PK`, {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+        numberingSystem: 'latn',
+    }).format(new Date(value));
+}
+
 export function typeKey(type: string): TranslationKey {
     return `exams.type.${type}` as TranslationKey;
 }

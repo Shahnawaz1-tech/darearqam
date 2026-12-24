@@ -192,14 +192,14 @@ export default function Profile({
     }, [avatarPreview]);
 
     const roleName = userData?.is_platform_admin
-        ? 'Platform Administrator'
+        ? t('profile.role.platform')
         : tenant?.role === 'owner'
-          ? 'Madrasa Owner'
+          ? t('profile.role.owner')
           : tenant?.role === 'admin'
-            ? 'Madrasa Administrator'
+            ? t('profile.role.admin')
             : tenant?.role === 'staff'
-              ? 'Teacher / Staff'
-              : 'Authorized Member';
+              ? t('invitations.roles.staff')
+              : t('profile.role.member');
 
     return (
         <>

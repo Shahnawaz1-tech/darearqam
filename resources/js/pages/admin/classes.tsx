@@ -38,6 +38,7 @@ import { index as studentsIndex } from '@/routes/admin/students';
 import { destroy, store, update } from '@/routes/admin/classes';
 import { AcademicTabs } from '@/components/admin/academic-tabs';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
+import { useStatusWords } from '@/lib/status-words';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -879,6 +880,7 @@ export default function ClassesPage({
     departments,
 }: Props) {
     const { t } = useI18n();
+    const word = useStatusWords();
     const [formOpen, setFormOpen] = useState(false);
     const [editing, setEditing] = useState<ClassItem | null>(null);
     const [deleting, setDeleting] = useState<ClassItem | null>(null);
@@ -1045,13 +1047,13 @@ export default function ClassesPage({
                                             role="radio"
                                             aria-checked={statusFilter === s}
                                             onClick={() => setStatusFilter(s)}
-                                            className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold capitalize transition-colors sm:flex-none ${
+                                            className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors sm:flex-none ${
                                                 statusFilter === s
                                                     ? 'bg-card text-foreground shadow-xs'
                                                     : 'text-muted-foreground hover:text-foreground'
                                             }`}
                                         >
-                                            {s}
+                                            {s === 'all' ? t('mobile.all') : word(s)}
                                         </button>
                                     ))}
                                 </div>

@@ -375,7 +375,7 @@ class StudentProfileController extends Controller
         Storage::disk('private')->delete($filePath);
         Storage::disk('public')->delete($filePath);
 
-        return back()->with('success', 'Document removed.');
+        return back()->with('success', __('Document removed.'));
     }
 
     public function downloadDocument(Student $student, StudentDocument $document): SymfonyResponse

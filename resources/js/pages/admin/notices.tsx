@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input';
 import InputError from '@/components/input-error';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
+import { formatDate } from '@/components/exams/shared';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -60,12 +61,12 @@ function typeBadgeClass(type: string): string {
     return map[type] ?? 'bg-subtle text-foreground-secondary';
 }
 
-function formatDate(dateStr: string | null): string {
+function noticeDate(dateStr: string | null, locale: string): string {
     if (!dateStr) return '';
     const d = new Date(dateStr);
     return isNaN(d.getTime())
         ? dateStr
-        : d.toLocaleDateString('en-PK', { day: 'numeric', month: 'short', year: 'numeric' });
+        : formatDate(dateStr, locale);
 }
 
 // ─── Notice form ──────────────────────────────────────────────────────────────
@@ -231,7 +232,7 @@ interface NoticeCardProps {
 }
 
 function NoticeCard({ notice }: NoticeCardProps) {
-    const { t } = useI18n();
+    const { t, locale } = useI18n();
     const [editing, setEditing] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -297,11 +298,11 @@ function NoticeCard({ notice }: NoticeCardProps) {
                     {/* Card header */}
                     <div className="mb-3 flex flex-wrap items-start gap-2">
                         <span
-                            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${typeBadgeClass(
+                            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${typeBadgeClass(
                                 notice.type,
                             )}`}
                         >
-                            {notice.type}
+                            {t(NOTICE_TYPES.find((type) => type.value === notice.type)?.labelKey ?? 'madrasa.category.general')}
                         </span>
                         <span
                             className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
@@ -315,7 +316,7 @@ function NoticeCard({ notice }: NoticeCardProps) {
                         {notice.published_at && (
                             <span className="ml-auto flex items-center gap-1 text-xs text-foreground-faint">
                                 <CalendarDays className="size-3" aria-hidden="true" />
-                                {formatDate(notice.published_at)}
+                                {noticeDate(notice.published_at, locale)}
                             </span>
                         )}
                     </div>

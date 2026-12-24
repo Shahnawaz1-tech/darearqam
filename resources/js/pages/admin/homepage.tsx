@@ -24,7 +24,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useI18n } from '@/lib/i18n';
+import { useI18n, type TranslationKey } from '@/lib/i18n';
 
 type Localized = { ur: string; en: string; ar: string };
 type Kind =
@@ -85,8 +85,31 @@ const BLANK: Localized = { ur: '', en: '', ar: '' };
 const AREA =
     'w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-ring';
 const CARD = 'rounded-2xl border border-border bg-card p-4 sm:p-5';
-const pretty = (value: string) =>
-    value.charAt(0).toUpperCase() + value.slice(1).replace(/_/g, ' ');
+/** Stored codes for sections, icons and figures, and how to say them. */
+const CODE_KEYS: Record<string, TranslationKey> = {
+    hero: 'words.sectionHero', services: 'words.sectionServices', about: 'words.sectionAbout', stats: 'words.sectionStats',
+    departments: 'words.sectionDepartments', news: 'words.sectionNews', questions: 'words.sectionQuestions',
+    articles: 'words.sectionArticles', library: 'words.sectionLibrary', prayer: 'words.sectionPrayer',
+    gallery: 'words.sectionGallery', results: 'words.sectionResults', achievers: 'words.sectionAchievers',
+    app: 'words.sectionApp', contact: 'words.sectionContact',
+    mosque: 'words.iconMosque', book: 'words.iconBook', graduation: 'words.iconGraduation', form: 'words.iconForm',
+    phone: 'words.iconPhone', users: 'words.iconUsers', star: 'words.iconStar',
+    manual: 'words.sourceManual', students: 'words.sourceStudents', teachers: 'words.sourceTeachers',
+    classes: 'words.sourceClasses', branches: 'words.sourceBranches', years: 'words.sourceYears',
+    general: 'madrasa.category.general', admission: 'madrasa.category.admission', event: 'madrasa.category.event',
+    urgent: 'madrasa.category.urgent', exam: 'madrasa.category.exam', holiday: 'madrasa.category.holiday',
+    fee: 'madrasa.category.fee', quran: 'madrasa.category.quran', hadith: 'madrasa.category.hadith',
+    fiqh: 'madrasa.category.fiqh', education: 'madrasa.category.education', character: 'madrasa.category.character',
+    history: 'madrasa.category.history', research: 'madrasa.category.research', campus: 'madrasa.category.campus',
+    events: 'madrasa.category.events', convocation: 'madrasa.category.convocation', programs: 'madrasa.category.programs',
+};
+
+function usePretty() {
+    const { t } = useI18n();
+
+    return (value: string) =>
+        CODE_KEYS[value] ? t(CODE_KEYS[value]) : value.charAt(0).toUpperCase() + value.slice(1).replace(/_/g, ' ');
+}
 
 function LocalizedInput({
     label,
@@ -177,6 +200,7 @@ function EntryForm({
     entry: Entry | null;
     close: () => void;
 }) {
+    const pretty = usePretty();
     const { t } = useI18n();
     const initial: Record<string, any> = {};
     for (const field of definition.fields) {
@@ -605,6 +629,7 @@ function Order({
 }
 
 function SettingsForm({ settings }: { settings: Settings }) {
+    const pretty = usePretty();
     const { t } = useI18n();
     const form = useForm<Settings>(settings);
     const data = form.data;

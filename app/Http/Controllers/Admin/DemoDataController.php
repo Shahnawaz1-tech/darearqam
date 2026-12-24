@@ -37,7 +37,7 @@ class DemoDataController extends Controller
         $this->requireOwner();
 
         if (app()->isProduction() && ! config('madrasa.allow_demo_on_production', false)) {
-            return back()->withErrors(['demo' => 'Demo data generation is disabled in production. Set ALLOW_DEMO_ON_PRODUCTION=true to enable.']);
+            return back()->withErrors(['demo' => __('Demo data generation is disabled in production. Set ALLOW_DEMO_ON_PRODUCTION=true to enable.')]);
         }
 
         try {
@@ -46,7 +46,7 @@ class DemoDataController extends Controller
             return back()->withErrors(['demo' => $e->getMessage()]);
         }
 
-        return back()->with('success', 'Demo data generated successfully.');
+        return back()->with('success', __('Demo data generated successfully.'));
     }
 
     public function destroy(Request $request): RedirectResponse
@@ -64,7 +64,7 @@ class DemoDataController extends Controller
             return back()->withErrors(['demo' => $e->getMessage()]);
         }
 
-        return back()->with('success', 'All demo data has been permanently removed.');
+        return back()->with('success', __('All demo data has been permanently removed.'));
     }
 
     public function status(): JsonResponse
@@ -77,6 +77,6 @@ class DemoDataController extends Controller
     private function requireOwner(): void
     {
         $role = $this->tenantContext->current()?->pivot?->role;
-        abort_unless($role === Tenant::ROLE_OWNER, 403, 'Only the workspace owner can manage demo data.');
+        abort_unless($role === Tenant::ROLE_OWNER, 403, __('Only the workspace owner can manage demo data.'));
     }
 }

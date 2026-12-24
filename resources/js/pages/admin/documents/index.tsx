@@ -11,7 +11,7 @@ import {
     Search,
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { useI18n } from '@/lib/i18n';
+import { useI18n, type TranslationKey } from '@/lib/i18n';
 
 type StudentRow = {
     id: number;
@@ -87,6 +87,14 @@ type PageProps = {
         certificates: number;
     };
     filters: { search?: string; class_id?: number; certificate_type?: string };
+};
+
+const CERTIFICATE_TYPES: Record<string, TranslationKey> = {
+    character: 'index.character',
+    school_leaving: 'index.schoolLeaving',
+    bonafide: 'index.bonafide',
+    admission: 'nav.admission',
+    hifz_completion: 'index.hifzCompletion',
 };
 
 function PaginationControls({
@@ -479,8 +487,8 @@ export default function DocumentsIndex(props: PageProps) {
                                                 <td className="p-3">
                                                     {payment.amount}
                                                 </td>
-                                                <td className="p-3 capitalize">
-                                                    {payment.method}
+                                                <td className="p-3">
+                                                    {t(`finance.method.${payment.method}` as TranslationKey)}
                                                 </td>
                                                 <td className="p-3">
                                                     <button
@@ -866,11 +874,8 @@ export default function DocumentsIndex(props: PageProps) {
                                                                                 certificate.certificate_number
                                                                             }
                                                                         </p>
-                                                                        <p className="mt-1 text-xs text-muted-foreground capitalize">
-                                                                            {certificate.type.replaceAll(
-                                                                                '_',
-                                                                                ' ',
-                                                                            )}
+                                                                        <p className="mt-1 text-xs text-muted-foreground">
+                                                                            {t(CERTIFICATE_TYPES[certificate.type] ?? 'index.character')}
                                                                         </p>
                                                                     </td>
                                                                     <td className="px-5 py-4">
@@ -926,11 +931,8 @@ export default function DocumentsIndex(props: PageProps) {
                                                                             certificate.certificate_number
                                                                         }
                                                                     </p>
-                                                                    <p className="mt-1 text-xs text-muted-foreground capitalize">
-                                                                        {certificate.type.replaceAll(
-                                                                            '_',
-                                                                            ' ',
-                                                                        )}
+                                                                    <p className="mt-1 text-xs text-muted-foreground">
+                                                                        {t(CERTIFICATE_TYPES[certificate.type] ?? 'index.character')}
                                                                     </p>
                                                                 </div>
                                                                 <div className="flex gap-2">

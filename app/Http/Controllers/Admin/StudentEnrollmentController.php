@@ -61,7 +61,7 @@ class StudentEnrollmentController extends Controller
 
             if ($students->count() !== count($studentIds)) {
                 throw ValidationException::withMessages([
-                    'student_ids' => 'Only active students in your madrasa can be promoted.',
+                    'student_ids' => __('Only active students in your madrasa can be promoted.'),
                 ]);
             }
 
@@ -165,7 +165,7 @@ class StudentEnrollmentController extends Controller
                 ->where('class_id', $validated['class_id'])
                 ->exists()) {
                 throw ValidationException::withMessages([
-                    'class_id' => 'This student already has an enrollment for the selected class and academic session.',
+                    'class_id' => __('This student already has an enrollment for the selected class and academic session.'),
                 ]);
             }
 
@@ -248,17 +248,17 @@ class StudentEnrollmentController extends Controller
         Gate::authorize('view', $class);
 
         if (! $class->is_active) {
-            throw ValidationException::withMessages(['class_id' => 'Only active classes can receive students.']);
+            throw ValidationException::withMessages(['class_id' => __('Only active classes can receive students.')]);
         }
         if ($class->branch_id !== null && (int) $class->branch_id !== (int) $student->branch_id) {
-            throw ValidationException::withMessages(['class_id' => "The selected class does not belong to the student's branch."]);
+            throw ValidationException::withMessages(['class_id' => __("The selected class does not belong to the student's branch.")]);
         }
 
         $sessionMatches = (int) $class->academic_session_id === (int) $session->id
             || $class->academicSessions()->whereKey($session->id)->exists()
             || in_array($class->session, [$session->name, $session->code], true);
         if (! $sessionMatches) {
-            throw ValidationException::withMessages(['academic_session_id' => 'The selected class is not assigned to this academic session.']);
+            throw ValidationException::withMessages(['academic_session_id' => __('The selected class is not assigned to this academic session.')]);
         }
 
         $hasActiveSections = $class->sections()
@@ -266,7 +266,7 @@ class StudentEnrollmentController extends Controller
             ->where(fn ($query) => $query->whereNull('branch_id')->orWhere('branch_id', $student->branch_id))
             ->exists();
         if ($sectionId === null && $hasActiveSections) {
-            throw ValidationException::withMessages(['section_id' => 'Select an active section for the selected class.']);
+            throw ValidationException::withMessages(['section_id' => __('Select an active section for the selected class.')]);
         }
         if ($sectionId === null) {
             return;
@@ -278,10 +278,10 @@ class StudentEnrollmentController extends Controller
             ->where('is_active', true)
             ->first();
         if ($section === null) {
-            throw ValidationException::withMessages(['section_id' => 'The selected active section does not belong to the selected class.']);
+            throw ValidationException::withMessages(['section_id' => __('The selected active section does not belong to the selected class.')]);
         }
         if ($section->branch_id !== null && (int) $section->branch_id !== (int) $student->branch_id) {
-            throw ValidationException::withMessages(['section_id' => "The selected section does not belong to the student's branch."]);
+            throw ValidationException::withMessages(['section_id' => __("The selected section does not belong to the student's branch.")]);
         }
     }
 
@@ -290,7 +290,7 @@ class StudentEnrollmentController extends Controller
     {
         if (($validated['capacity_override'] ?? false) && ! ($request->user()?->isMadrasaAdmin() ?? false)) {
             throw ValidationException::withMessages([
-                'capacity_override' => 'Only a madrasa administrator can override class or section capacity.',
+                'capacity_override' => __('Only a madrasa administrator can override class or section capacity.'),
             ]);
         }
     }

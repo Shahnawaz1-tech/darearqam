@@ -139,7 +139,7 @@ export default function TeacherSyllabusPage({
                                             <p className="mt-1 text-sm text-muted-foreground">
                                                 {item.class} ·{' '}
                                                 {item.academic_year} ·{' '}
-                                                {item.term.replace('_', ' ')}
+                                                {t(item.term === 'half_yearly' ? 'syllabus.halfYearly' : item.term === 'annual' ? 'syllabus.annual' : 'syllabus.quarterly')}
                                             </p>
                                             {operatorMode && (
                                                 <p className="mt-1 text-sm font-medium">

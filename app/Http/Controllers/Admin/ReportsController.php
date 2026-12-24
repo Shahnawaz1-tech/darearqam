@@ -86,7 +86,7 @@ class ReportsController extends Controller
             $row = $trendRows->get($d->toDateString());
             $total = (int) ($row->total ?? 0);
             $trend[] = [
-                'day' => $d->format('D'),
+                'day' => $d->translatedFormat('D'),
                 'date' => $d->toDateString(),
                 'rate' => $total > 0 ? round(((int) $row->present / $total) * 100, 1) : 0,
                 'total' => $total,
@@ -110,7 +110,7 @@ class ReportsController extends Controller
             'recentPayments' => $recentPayments,
             'attendanceTrend' => $trend,
             'canViewFees' => $canViewFees,
-            'todayLabel' => $today->format('l, j F Y'),
+            'todayLabel' => $today->translatedFormat('l, j F Y'),
         ]);
     }
 }

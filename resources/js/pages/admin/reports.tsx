@@ -203,7 +203,7 @@ export default function Reports({
                     {can['admin.dashboard'] && (
                         <StatTile
                             label={t('mobile.hifzReport')}
-                            value="View"
+                            value={t('common.view')}
                             sub={t('site.feature.hifz.title')}
                             icon={BookOpenCheck}
                             href="/admin/hifz"
