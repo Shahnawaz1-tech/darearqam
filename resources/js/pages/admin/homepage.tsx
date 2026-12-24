@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useI18n } from '@/lib/i18n';
 
 type Localized = { ur: string; en: string; ar: string };
 type Kind =
@@ -176,6 +177,7 @@ function EntryForm({
     entry: Entry | null;
     close: () => void;
 }) {
+    const { t } = useI18n();
     const initial: Record<string, any> = {};
     for (const field of definition.fields) {
         const value = entry?.[field.key];
@@ -262,14 +264,13 @@ function EntryForm({
                                 {field.kind === 'image' && entry?.image_url && (
                                     <img
                                         src={entry.image_url}
-                                        alt="Current"
+                                        alt={t('admission.form.current')}
                                         className="h-24 rounded-md object-cover"
                                     />
                                 )}
                                 {field.kind === 'file' && entry?.has_file && (
                                     <p className="text-xs text-muted-foreground">
-                                        A PDF is uploaded. Choose a file to
-                                        replace it.
+                                        {t('homepage.aPdfIsUploadedChoose')}
                                     </p>
                                 )}
                                 <Input
@@ -317,13 +318,12 @@ function EntryForm({
             })}
             <div className="flex justify-end gap-2">
                 <Button type="button" variant="outline" onClick={close}>
-                    Cancel
+                    {t('admission.form.copy.cancel')}
                 </Button>
                 <Button type="submit" disabled={form.processing}>
                     {form.processing && (
                         <Loader2 className="size-4 animate-spin" />
-                    )}{' '}
-                    Save
+                    )}{t('exams.save')}
                 </Button>
             </div>
         </form>
@@ -341,13 +341,14 @@ function EntryList({
     entries: NonNullable<Props['entries']>;
     q: string;
 }) {
+    const { t } = useI18n();
     const [editing, setEditing] = useState<Entry | 'new' | null>(null);
     const [term, setTerm] = useState(q);
 
     function remove(entry: Entry) {
         if (
             window.confirm(
-                `Delete "${entry.title.ur || entry.title.en || entry.title.ar}"? This cannot be undone.`,
+                t('homepage.deleteThisCannotBeUndoneValue', { value: entry.title.ur || entry.title.en || entry.title.ar }),
             )
         ) {
             router.delete(`/admin/homepage/entries/${type}/${entry.id}`, {
@@ -373,15 +374,15 @@ function EntryList({
                     <Input
                         value={term}
                         onChange={(e) => setTerm(e.target.value)}
-                        aria-label="Search"
-                        placeholder="Search"
+                        aria-label={t('scanner.search')}
+                        placeholder={t('scanner.search')}
                     />
                     <Button type="submit" variant="outline">
-                        Search
+                        {t('scanner.search')}
                     </Button>
                 </form>
                 <Button onClick={() => setEditing('new')}>
-                    <Plus className="size-4" /> Add
+                    <Plus className="size-4" /> {' '}{t('homepage.add')}
                 </Button>
             </div>
 
@@ -389,8 +390,7 @@ function EntryList({
                 <p
                     className={`${CARD} border-dashed py-12 text-center text-muted-foreground`}
                 >
-                    Nothing here yet. Use “Add”; this section stays hidden on
-                    the website until something is published.
+                    {t('homepage.nothingHereYetUseAdd')}
                 </p>
             ) : (
                 <ul className="space-y-2">
@@ -415,13 +415,13 @@ function EntryList({
                                 <span
                                     className={`rounded-full px-2 py-0.5 text-xs ${entry.is_published ? 'bg-success-soft text-success-ink' : 'bg-warning-soft text-warning-ink'}`}
                                 >
-                                    {entry.is_published ? 'Published' : 'Draft'}
+                                    {entry.is_published ? t('rules.status.published') : t('rules.status.draft')}
                                 </span>
                             </div>
                             <Button
                                 variant="outline"
                                 size="icon"
-                                aria-label="Edit"
+                                aria-label={t('admission.form.edit')}
                                 onClick={() => setEditing(entry)}
                             >
                                 <Pencil className="size-4" />
@@ -429,7 +429,7 @@ function EntryList({
                             <Button
                                 variant="outline"
                                 size="icon"
-                                aria-label="Delete"
+                                aria-label={t('branches.delete')}
                                 onClick={() => remove(entry)}
                             >
                                 <Trash2 className="size-4" />
@@ -441,7 +441,7 @@ function EntryList({
 
             {entries.links.length > 3 && (
                 <nav
-                    aria-label="Pagination"
+                    aria-label={t('userApprovals.pagination')}
                     className="flex flex-wrap justify-center gap-2"
                 >
                     {entries.links.map((link, i) => (
@@ -466,12 +466,11 @@ function EntryList({
                 <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
                     <DialogHeader>
                         <DialogTitle>
-                            {editing === 'new' ? 'Add' : 'Edit'} —{' '}
+                            {editing === 'new' ? t('homepage.add') : t('admission.form.edit')} —{' '}
                             {definition.label}
                         </DialogTitle>
                         <DialogDescription>
-                            Write at least one language. Empty languages fall
-                            back to Urdu, then English.
+                            {t('homepage.writeAtLeastOneLanguage')}
                         </DialogDescription>
                     </DialogHeader>
                     {editing !== null && (
@@ -497,6 +496,7 @@ function ImageSlot({
     label: string;
     path: string | null;
 }) {
+    const { t } = useI18n();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const send = (data: Record<string, File | boolean>) =>
@@ -541,7 +541,7 @@ function ImageSlot({
                         disabled={busy}
                         onClick={() => send({ remove: true })}
                     >
-                        Remove
+                        {t('admission.form.remove')}
                     </Button>
                 )}
             </div>
@@ -577,13 +577,14 @@ function Order({
     count: number;
     onMove: (by: number) => void;
 }) {
+    const { t } = useI18n();
     return (
         <>
             <Button
                 type="button"
                 size="icon"
                 variant="ghost"
-                aria-label="Move up"
+                aria-label={t('rules.moveUp')}
                 disabled={index === 0}
                 onClick={() => onMove(-1)}
             >
@@ -593,7 +594,7 @@ function Order({
                 type="button"
                 size="icon"
                 variant="ghost"
-                aria-label="Move down"
+                aria-label={t('rules.moveDown')}
                 disabled={index === count - 1}
                 onClick={() => onMove(1)}
             >
@@ -604,6 +605,7 @@ function Order({
 }
 
 function SettingsForm({ settings }: { settings: Settings }) {
+    const { t } = useI18n();
     const form = useForm<Settings>(settings);
     const data = form.data;
     const errors = form.errors as Record<string, string>;
@@ -681,26 +683,26 @@ function SettingsForm({ settings }: { settings: Settings }) {
                     role="alert"
                     className="rounded-lg bg-danger-soft p-3 text-sm text-danger-ink"
                 >
-                    Not saved. {Object.values(errors)[0]}
+                    {t('homepage.notSavedValue', { value: Object.values(errors)[0] })}
                 </p>
             )}
-            <Group title="Identity and announcement">
+            <Group title={t('homepage.identityAndAnnouncement')}>
                 <p className="text-xs text-muted-foreground">
-                    The logo comes from Settings → Branding.
+                    {t('homepage.theLogoComesFromSettings')}
                 </p>
-                {i18n('identity', 'name', 'Institution name')}
-                {i18n('identity', 'tagline', 'Tagline')}
-                {i18n('identity', 'intro', 'Short introduction', true)}
+                {i18n('identity', 'name', t('homepage.institutionName'))}
+                {i18n('identity', 'tagline', t('homepage.tagline'))}
+                {i18n('identity', 'intro', t('homepage.shortIntroduction'), true)}
                 <Check
-                    label="Show announcement in the top bar"
+                    label={t('homepage.showAnnouncementInTheTop')}
                     checked={data.announcement.enabled}
                     onChange={(v) => set('announcement', 'enabled', v)}
                 />
-                {i18n('announcement', 'text', 'Announcement')}
-                {text('announcement', 'url', 'Announcement link (optional)')}
+                {i18n('announcement', 'text', t('homepage.announcement'))}
+                {text('announcement', 'url', t('homepage.announcementLink'))}
             </Group>
 
-            <Group title="Sections: show, hide and reorder">
+            <Group title={t('homepage.sectionsShowHideAndReorder')}>
                 <ul className="space-y-1">
                     {data.sections.map((section, i) => (
                         <li
@@ -733,64 +735,62 @@ function SettingsForm({ settings }: { settings: Settings }) {
                     ))}
                 </ul>
                 <p className="text-xs text-muted-foreground">
-                    A section with no published content is hidden even when
-                    enabled. Enable “Questions” only if scholars approve the
-                    answers.
+                    {t('homepage.aSectionWithNoPublished')}
                 </p>
             </Group>
 
-            <Group title="About the institution and founder">
-                {i18n('about', 'intro', 'Introduction', true)}
-                {i18n('about', 'history', 'History', true)}
-                {i18n('about', 'mission', 'Mission', true)}
-                {i18n('about', 'vision', 'Vision', true)}
-                {i18n('about', 'founder', 'Founder introduction', true)}
-                {text('about', 'established', 'Established on', 'date')}
+            <Group title={t('homepage.aboutTheInstitutionAndFounder')}>
+                {i18n('about', 'intro', t('homepage.introduction'), true)}
+                {i18n('about', 'history', t('homepage.history'), true)}
+                {i18n('about', 'mission', t('homepage.mission'), true)}
+                {i18n('about', 'vision', t('homepage.vision'), true)}
+                {i18n('about', 'founder', t('homepage.founderIntroduction'), true)}
+                {text('about', 'established', t('homepage.establishedOn'), 'date')}
                 <ImageSlot
                     slot="about"
-                    label="Campus photograph (saves immediately)"
+                    label={t('homepage.campusPhotographSavesImmediately')}
                     path={settings.about.image_path}
                 />
                 <ImageSlot
                     slot="founder"
-                    label="Founder photograph (saves immediately)"
+                    label={t('homepage.founderPhotographSavesImmediately')}
                     path={settings.about.founder_image_path}
                 />
             </Group>
 
-            <Group title="Information pages">
-                {i18n('pages', 'admissions', 'Admissions', true)}
-                {i18n('pages', 'academics', 'Academic system', true)}
+            <Group title={t('homepage.informationPages')}>
+                {i18n('pages', 'admissions', t('homepage.admissions'), true)}
+                {i18n('pages', 'academics', t('homepage.academicSystem'), true)}
                 {i18n(
                     'pages',
                     'privacy',
-                    'Privacy policy (page appears once written)',
+                    t('homepage.privacyPolicy'),
                     true,
                 )}
                 {i18n(
                     'pages',
                     'terms',
-                    'Terms and conditions (page appears once written)',
+                    t('homepage.terms'),
                     true,
                 )}
             </Group>
 
-            <Group title="Contact and social media">
-                {i18n('contact', 'address', 'Address')}
-                {i18n('contact', 'hours', 'Office hours')}
+            <Group title={t('homepage.contactAndSocialMedia')}>
+                {i18n('contact', 'address', t('homepage.address'))}
+                {i18n('contact', 'hours', t('homepage.officeHours'))}
                 <div className="grid gap-4 sm:grid-cols-3">
-                    {text('contact', 'phone', 'Phone')}
+                    {text('contact', 'phone', t('homepage.phone'))}
                     {text(
                         'contact',
                         'whatsapp',
-                        'WhatsApp (with country code)',
+                        t('homepage.whatsappWithCode'),
                     )}
-                    {text('contact', 'email', 'Email', 'email')}
+                    {text('contact', 'email', t('homepage.email'), 'email')}
                 </div>
                 {text(
                     'contact',
                     'map_embed_url',
-                    'Google Maps embed link (Share → Embed a map → copy the src address)',
+                    t('homepage.mapsLink'),
                 )}
                 <div className="grid gap-4 sm:grid-cols-2">
                     {[
@@ -813,7 +813,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
                 </div>
             </Group>
 
-            <Group title="Navigation menu">
+            <Group title={t('homepage.navigationMenu')}>
                 {data.nav.map((item, i) => {
                     const update = (next: Partial<NavItem>) =>
                         setNav(
@@ -830,7 +830,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
                         >
                             <LocalizedInput
                                 name={`nav.${i}.label`}
-                                label={`Menu item ${i + 1}`}
+                                label={t('homepage.menuItemValue', { value: i + 1 })}
                                 value={item.label}
                                 onChange={(label) => update({ label })}
                                 errors={errors}
@@ -838,7 +838,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
                             <div className="flex gap-1">
                                 <Input
                                     dir="ltr"
-                                    aria-label="Link"
+                                    aria-label={t('homepage.link')}
                                     value={item.url}
                                     onChange={(e) =>
                                         update({ url: e.target.value })
@@ -855,7 +855,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
                                     type="button"
                                     size="icon"
                                     variant="ghost"
-                                    aria-label="Remove menu item"
+                                    aria-label={t('homepage.removeMenuItem')}
                                     onClick={() =>
                                         setNav(
                                             data.nav.filter((_, k) => k !== i),
@@ -881,7 +881,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
                                     >
                                         <LocalizedInput
                                             name={`nav.${i}.children.${c}.label`}
-                                            label="Dropdown item"
+                                            label={t('homepage.dropdownItem')}
                                             value={child.label}
                                             onChange={(label) =>
                                                 updateChild({ label })
@@ -891,7 +891,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
                                         <div className="flex gap-1">
                                             <Input
                                                 dir="ltr"
-                                                aria-label="Dropdown link"
+                                                aria-label={t('homepage.dropdownLink')}
                                                 value={child.url}
                                                 onChange={(e) =>
                                                     updateChild({
@@ -903,7 +903,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
                                                 type="button"
                                                 size="icon"
                                                 variant="ghost"
-                                                aria-label="Remove dropdown item"
+                                                aria-label={t('homepage.removeDropdownItem')}
                                                 onClick={() =>
                                                     update({
                                                         children:
@@ -940,7 +940,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
                                     })
                                 }
                             >
-                                Add dropdown item
+                                {t('homepage.addDropdownItem')}
                             </Button>
                         </div>
                     );
@@ -955,66 +955,64 @@ function SettingsForm({ settings }: { settings: Settings }) {
                         ])
                     }
                 >
-                    Add menu item
+                    {t('homepage.addMenuItem')}
                 </Button>
             </Group>
 
-            <Group title="Prayer times and Hijri date">
+            <Group title={t('homepage.prayerTimesAndHijriDate')}>
                 <p className="text-xs text-muted-foreground">
-                    Prayer times stay hidden until latitude and longitude are
-                    entered.
+                    {t('homepage.prayerTimesStayHiddenUntil')}
                 </p>
-                {i18n('prayer', 'city', 'City name')}
+                {i18n('prayer', 'city', t('homepage.cityName'))}
                 <div className="grid gap-4 sm:grid-cols-3">
-                    {text('prayer', 'latitude', 'Latitude', 'number')}
-                    {text('prayer', 'longitude', 'Longitude', 'number')}
-                    {text('prayer', 'timezone', 'Time zone')}
-                    {choose('prayer', 'method', 'Calculation method', [
-                        ['karachi', 'Karachi (18° / 18°)'],
-                        ['mwl', 'Muslim World League'],
+                    {text('prayer', 'latitude', t('homepage.latitude'), 'number')}
+                    {text('prayer', 'longitude', t('homepage.longitude'), 'number')}
+                    {text('prayer', 'timezone', t('homepage.timeZone'))}
+                    {choose('prayer', 'method', t('homepage.calculationMethod'), [
+                        ['karachi', t('homepage.methodKarachi')],
+                        ['mwl', t('homepage.methodMwl')],
                         ['isna', 'ISNA'],
-                        ['egypt', 'Egyptian'],
-                        ['makkah', 'Umm al-Qura'],
+                        ['egypt', t('homepage.methodEgypt')],
+                        ['makkah', t('homepage.methodMakkah')],
                     ])}
-                    {choose('prayer', 'asr', 'Asr method', [
-                        ['hanafi', 'Hanafi'],
-                        ['standard', 'Shafi‘i, Maliki, Hanbali'],
+                    {choose('prayer', 'asr', t('homepage.asrMethod'), [
+                        ['hanafi', t('homepage.hanafi')],
+                        ['standard', t('homepage.otherSchools')],
                     ])}
                     {choose(
                         'prayer',
                         'hijri_offset',
-                        'Hijri date adjustment (moon sighting)',
+                        t('homepage.hijriAdjustment'),
                         [
-                            [-2, '-2 days'],
-                            [-1, '-1 day'],
-                            [0, 'None'],
-                            [1, '+1 day'],
-                            [2, '+2 days'],
+                            [-2, t('homepage.minusTwo')],
+                            [-1, t('homepage.minusOne')],
+                            [0, t('homepage.noAdjustment')],
+                            [1, t('homepage.plusOne')],
+                            [2, t('homepage.plusTwo')],
                         ],
                     )}
                 </div>
             </Group>
 
-            <Group title="Mobile app, footer and search engines">
-                {i18n('app', 'description', 'App description', true)}
-                {text('app', 'play_url', 'Google Play link', 'url', 'https://')}
-                {text('app', 'store_url', 'App Store link', 'url', 'https://')}
+            <Group title={t('homepage.mobileAppFooterAndSearch')}>
+                {i18n('app', 'description', t('homepage.appDescription'), true)}
+                {text('app', 'play_url', t('homepage.playLink'), 'url', 'https://')}
+                {text('app', 'store_url', t('homepage.storeLink'), 'url', 'https://')}
                 <ImageSlot
                     slot="app"
-                    label="App screenshot (saves immediately)"
+                    label={t('homepage.appScreenshotSavesImmediately')}
                     path={settings.app.image_path}
                 />
-                {i18n('footer', 'text', 'Footer introduction', true)}
-                {i18n('seo', 'title', 'Search engine title')}
-                {i18n('seo', 'description', 'Search engine description', true)}
+                {i18n('footer', 'text', t('homepage.footerIntroduction'), true)}
+                {i18n('seo', 'title', t('homepage.seoTitle'))}
+                {i18n('seo', 'description', t('homepage.seoDescription'), true)}
             </Group>
 
             <div className="sticky bottom-0 flex justify-end border-t border-border bg-page py-3">
                 <Button type="submit" disabled={form.processing}>
                     {form.processing && (
                         <Loader2 className="size-4 animate-spin" />
-                    )}{' '}
-                    Save settings
+                    )}{t('homepage.saveSettings')}
                 </Button>
             </div>
         </form>
@@ -1029,23 +1027,24 @@ export default function Homepage({
     settings,
     website,
 }: Props) {
+    const { t } = useI18n();
     const [loading, setLoading] = useState(false);
     const tabs = [
-        ['settings', 'Settings'],
+        ['settings', t('homepage.settingsTab')],
         ...Object.entries(types).map(([key, type]) => [key, type.label]),
     ];
 
     return (
         <>
-            <Head title="Website" />
+            <Head title={t('nav.homepage')} />
             <main className="min-h-[calc(100svh-72px)] space-y-5 bg-page p-3 sm:p-5 lg:p-7">
                 <header className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                         <h1 className="text-2xl font-bold text-brand-ink">
-                            Website
+                            {t('nav.homepage')}
                         </h1>
                         <p className="mt-1 text-sm text-muted-foreground">
-                            Everything visitors see on your public website.
+                            {t('homepage.everythingVisitorsSeeOnYour')}
                         </p>
                     </div>
                     <div className="flex gap-2">
@@ -1064,7 +1063,7 @@ export default function Homepage({
                                 )
                             }
                         >
-                            Add starter content
+                            {t('homepage.addStarterContent')}
                         </Button>
                         {website.url && (
                             <Button asChild variant="outline">
@@ -1073,7 +1072,7 @@ export default function Homepage({
                                     target="_blank"
                                     rel="noopener"
                                 >
-                                    <ExternalLink className="size-4" /> Preview
+                                    <ExternalLink className="size-4" /> {' '}{t('rules.preview')}
                                 </a>
                             </Button>
                         )}
@@ -1083,7 +1082,7 @@ export default function Homepage({
                 <WebsiteSwitch website={website} />
 
                 <nav
-                    aria-label="Website content"
+                    aria-label={t('nav.websiteContent')}
                     className="flex flex-wrap gap-2"
                 >
                     {tabs.map(([key, label]) => (

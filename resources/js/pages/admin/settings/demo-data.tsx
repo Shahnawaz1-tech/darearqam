@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import InputError from '@/components/input-error';
+import { useI18n } from '@/lib/i18n';
 
 interface DemoStatus {
     has_demo: number;
@@ -41,6 +42,7 @@ interface PageProps extends Record<string, unknown> {
 }
 
 export default function DemoDataPage() {
+    const { t } = useI18n();
     const { status, isDemoAllowed } = usePage<PageProps>().props;
     const [showRemoveModal, setShowRemoveModal] = useState(false);
     const [confirmText, setConfirmText] = useState('');
@@ -80,17 +82,17 @@ export default function DemoDataPage() {
     }
 
     const statCards = [
-        { label: 'Demo Students', value: status.students, icon: Users, color: 'text-emerald-600' },
-        { label: 'Demo Classes', value: status.classes, icon: BookOpen, color: 'text-blue-600' },
-        { label: 'Demo Subjects', value: status.subjects, icon: GraduationCap, color: 'text-violet-600' },
-        { label: 'Attendance Records', value: status.attendance, icon: CalendarCheck, color: 'text-amber-600' },
-        { label: 'Fee Records', value: status.fees, icon: Wallet, color: 'text-rose-600' },
-        { label: 'Exam Records', value: status.exams, icon: Database, color: 'text-sky-600' },
+        { label: t('demoData.demoStudents'), value: status.students, icon: Users, color: 'text-emerald-600' },
+        { label: t('demoData.demoClasses'), value: status.classes, icon: BookOpen, color: 'text-blue-600' },
+        { label: t('demoData.demoSubjects'), value: status.subjects, icon: GraduationCap, color: 'text-violet-600' },
+        { label: t('demoData.attendanceRecords'), value: status.attendance, icon: CalendarCheck, color: 'text-amber-600' },
+        { label: t('demoData.feeRecords'), value: status.fees, icon: Wallet, color: 'text-rose-600' },
+        { label: t('demoData.examRecords'), value: status.exams, icon: Database, color: 'text-sky-600' },
     ];
 
     return (
         <>
-            <Head title="Demo Data Management" />
+            <Head title={t('demoData.demoDataManagement')} />
 
             <main className="min-h-full bg-muted/30 px-4 py-7 sm:px-6 sm:py-9 lg:px-8">
                 <div className="mx-auto max-w-4xl space-y-8">
@@ -99,13 +101,13 @@ export default function DemoDataPage() {
                     <header className="space-y-3">
                         <div className="inline-flex items-center gap-2 rounded-full border border-primary/15 bg-primary/5 px-3 py-1 text-xs font-semibold tracking-wide text-primary">
                             <FlaskConical className="size-3.5" aria-hidden="true" />
-                            DEMO DATA MANAGEMENT
+                            {t('demoData.demoDataManagement2')}
                         </div>
                         <h1 className="text-3xl font-bold tracking-tight text-foreground">
-                            Sample Data
+                            {t('demoData.sampleData')}
                         </h1>
                         <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
-                            Generate realistic Madrasa sample data for client presentations. Remove it safely at any time — your real records are never affected.
+                            {t('demoData.generateRealisticMadrasaSampleData')}
                         </p>
                     </header>
 
@@ -117,8 +119,8 @@ export default function DemoDataPage() {
                         >
                             <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                             <p className="leading-6">
-                                <strong>DEMO DATA ACTIVE</strong> — These records are sample data and can be removed from{' '}
-                                <strong>Settings → Demo Data Management</strong>.
+                                <strong>{t('dashboard.demoDataActive')}</strong>{' '}
+                                {t('demoData.sampleRecords')}
                             </p>
                         </div>
                     )}
@@ -128,10 +130,8 @@ export default function DemoDataPage() {
                         <div className="flex items-start gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
                             <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                             <p className="leading-6">
-                                Demo data <strong>generation</strong> is disabled in production. Set{' '}
-                                <code className="rounded bg-destructive/10 px-1 font-mono text-xs">ALLOW_DEMO_ON_PRODUCTION=true</code>{' '}
-                                in <code className="rounded bg-destructive/10 px-1 font-mono text-xs">.env</code> to enable it.
-                                Removal is always available.
+                                {t('demoData.disabledInProduction')}{' '}
+                                <code dir="ltr" className="rounded bg-destructive/10 px-1 font-mono text-xs">ALLOW_DEMO_ON_PRODUCTION=true</code>
                             </p>
                         </div>
                     )}
@@ -144,9 +144,9 @@ export default function DemoDataPage() {
                                     <Database className="size-5" aria-hidden="true" />
                                 </div>
                                 <div>
-                                    <h2 className="font-semibold text-foreground">Demo Data Status</h2>
+                                    <h2 className="font-semibold text-foreground">{t('demoData.demoDataStatus')}</h2>
                                     <p className="text-sm text-muted-foreground">
-                                        {hasDemo ? 'Demo data is currently active' : 'No demo data present'}
+                                        {hasDemo ? t('demoData.demoDataIsCurrentlyActive') : t('demoData.noDemoDataPresent')}
                                     </p>
                                 </div>
                             </div>
@@ -158,9 +158,9 @@ export default function DemoDataPage() {
                                 }`}
                             >
                                 {hasDemo ? (
-                                    <><AlertTriangle className="size-3" />Active</>
+                                    <><AlertTriangle className="size-3" />{t('mobile.active')}</>
                                 ) : (
-                                    <><CheckCircle2 className="size-3" />Clean</>
+                                    <><CheckCircle2 className="size-3" />{t('demoData.clean')}</>
                                 )}
                             </span>
                         </div>
@@ -183,22 +183,22 @@ export default function DemoDataPage() {
                         {status.last_generated && (
                             <p className="mt-4 flex items-center gap-1.5 text-xs text-muted-foreground">
                                 <Clock className="size-3.5" aria-hidden="true" />
-                                Last generated: {new Date(status.last_generated).toLocaleString()}
+                                {t('demoData.lastGeneratedValue', { value: new Date(status.last_generated).toLocaleString() })}
                             </p>
                         )}
                     </section>
 
                     {/* Actions */}
                     <section className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-7">
-                        <h2 className="mb-5 font-semibold text-foreground">Actions</h2>
+                        <h2 className="mb-5 font-semibold text-foreground">{t('dash.actions')}</h2>
 
                         <div className="space-y-4">
                             {/* Generate */}
                             <div className="flex flex-col gap-3 rounded-xl border border-border p-4 sm:flex-row sm:items-center sm:justify-between">
                                 <div>
-                                    <p className="font-medium text-foreground">Generate Demo Data</p>
+                                    <p className="font-medium text-foreground">{t('demoData.generateDemoData')}</p>
                                     <p className="mt-0.5 text-sm text-muted-foreground">
-                                        Creates ~50 students, 9 classes, subjects, 30 days of attendance, fees, exams, and notices.
+                                        {t('demoData.creates50Students9Classes')}
                                     </p>
                                     {generateForm.errors.demo && (
                                         <InputError message={generateForm.errors.demo} className="mt-1" />
@@ -210,9 +210,9 @@ export default function DemoDataPage() {
                                     className="shrink-0"
                                 >
                                     {generateForm.processing ? (
-                                        <><Loader2 className="size-4 animate-spin" />Generating…</>
+                                        <><Loader2 className="size-4 animate-spin" />{t('common.generating')}</>
                                     ) : (
-                                        <><FlaskConical className="size-4" />Generate Demo Data</>
+                                        <><FlaskConical className="size-4" />{t('demoData.generateDemoData')}</>
                                     )}
                                 </Button>
                             </div>
@@ -220,9 +220,9 @@ export default function DemoDataPage() {
                             {/* Refresh */}
                             <div className="flex flex-col gap-3 rounded-xl border border-border p-4 sm:flex-row sm:items-center sm:justify-between">
                                 <div>
-                                    <p className="font-medium text-foreground">Reset &amp; Regenerate</p>
+                                    <p className="font-medium text-foreground">{t('demoData.resetRegenerate')}</p>
                                     <p className="mt-0.5 text-sm text-muted-foreground">
-                                        Removes existing demo data and generates a fresh set. Real data is never touched.
+                                        {t('demoData.removesExistingDemoDataAnd')}
                                     </p>
                                 </div>
                                 <Button
@@ -232,16 +232,16 @@ export default function DemoDataPage() {
                                     className="shrink-0"
                                 >
                                     <RefreshCw className="size-4" />
-                                    Reset &amp; Regenerate
+                                    {t('demoData.resetRegenerate')}
                                 </Button>
                             </div>
 
                             {/* Remove */}
                             <div className="flex flex-col gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4 sm:flex-row sm:items-center sm:justify-between">
                                 <div>
-                                    <p className="font-medium text-foreground">Remove All Demo Data</p>
+                                    <p className="font-medium text-foreground">{t('demoData.removeAllDemoData')}</p>
                                     <p className="mt-0.5 text-sm text-muted-foreground">
-                                        Permanently deletes all demo-flagged records. Your real data remains completely safe.
+                                        {t('demoData.permanentlyDeletesAllDemoFlagged')}
                                     </p>
                                 </div>
                                 <Button
@@ -251,7 +251,7 @@ export default function DemoDataPage() {
                                     className="shrink-0"
                                 >
                                     <Trash2 className="size-4" />
-                                    Remove All Demo Data
+                                    {t('demoData.removeAllDemoData')}
                                 </Button>
                             </div>
                         </div>
@@ -274,24 +274,24 @@ export default function DemoDataPage() {
                             </div>
                             <div>
                                 <h3 id="remove-modal-title" className="font-semibold text-foreground">
-                                    Remove All Demo Data?
+                                    {t('demoData.removeAllDemoData2')}
                                 </h3>
                                 <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                                    This will permanently delete all sample students, teachers, attendance, fees, examinations, and related demo records.{' '}
-                                    <strong>Your real data will remain safe.</strong>
+                                    {t('demoData.thisWillPermanentlyDeleteAll')}
+                                    <strong>{t('demoData.yourRealDataWillRemain')}</strong>
                                 </p>
                             </div>
                         </div>
 
                         <div className="mb-5 space-y-2">
                             <Label htmlFor="confirm-delete">
-                                Type <strong>DELETE</strong> to confirm
+                                {t('exams.field.type')}{' '} <strong>{t('demoData.delete')}</strong> {' '}{t('demoData.toConfirm')}
                             </Label>
                             <Input
                                 id="confirm-delete"
                                 value={confirmText}
                                 onChange={(e) => setConfirmText(e.target.value)}
-                                placeholder="DELETE"
+                                placeholder={t('demoData.delete')}
                                 autoComplete="off"
                             />
                             {removeForm.errors.confirmation && (
@@ -306,7 +306,7 @@ export default function DemoDataPage() {
                                 disabled={removeForm.processing}
                             >
                                 <XCircle className="size-4" />
-                                Cancel
+                                {t('admission.form.copy.cancel')}
                             </Button>
                             <Button
                                 variant="destructive"
@@ -314,9 +314,9 @@ export default function DemoDataPage() {
                                 disabled={confirmText !== 'DELETE' || removeForm.processing}
                             >
                                 {removeForm.processing ? (
-                                    <><Loader2 className="size-4 animate-spin" />Removing…</>
+                                    <><Loader2 className="size-4 animate-spin" />{t('demoData.removing')}</>
                                 ) : (
-                                    <><Trash2 className="size-4" />Remove Demo Data</>
+                                    <><Trash2 className="size-4" />{t('demoData.removeDemoData')}</>
                                 )}
                             </Button>
                         </div>
