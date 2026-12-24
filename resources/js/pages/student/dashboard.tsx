@@ -33,6 +33,7 @@ import {
     SectionTitle,
     UpcomingClasses,
 } from '@/components/student/dashboard-widgets';
+import type { WifaqResult } from '@/components/exams/wifaq-results';
 import type { DiaryEntry } from '@/components/classwork/diary-list';
 import { LeavePanel, type Leave } from '@/components/classwork/leave-panel';
 import { RemarkCategory } from '@/components/classwork/remark-list';
@@ -180,6 +181,7 @@ export type Props = Record<string, unknown> & {
         examId: number;
         subjects: { name: string; marks: number; total: number }[];
     }[];
+    wifaqResults: WifaqResult[];
     upcomingExams: {
         id: number;
         title: string;
@@ -247,6 +249,7 @@ export default function StudentDashboard(props: Props) {
                 'fees',
                 'latestResult',
                 'resultsHistory',
+                'wifaqResults',
                 'upcomingExams',
                 'hifz',
                 'remarks',

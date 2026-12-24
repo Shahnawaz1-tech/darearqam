@@ -55,7 +55,7 @@ class Student extends Model
     protected $fillable = [
         'is_demo',
         'class_id', 'user_id', 'name', 'father_name', 'roll_number',
-        'registration_number', 'date_of_birth', 'gender', 'phone',
+        'registration_number', 'wifaq_registration_number', 'date_of_birth', 'gender', 'phone',
         'address', 'photo', 'b_form', 'status', 'admission_date', 'session',
         'admission_number', 'first_name', 'last_name', 'email', 'blood_group',
         'nationality', 'religion', 'city', 'province', 'country', 'mother_name',
@@ -130,6 +130,12 @@ class Student extends Model
     public function bookLoans(): HasMany
     {
         return $this->hasMany(LibraryLoan::class);
+    }
+
+    /** @return HasMany<WifaqEntry, $this> */
+    public function wifaqEntries(): HasMany
+    {
+        return $this->hasMany(WifaqEntry::class);
     }
 
     /**

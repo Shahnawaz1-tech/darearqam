@@ -41,6 +41,7 @@ use App\Http\Controllers\Admin\SubjectController;
 use App\Http\Controllers\Admin\SyllabusController;
 use App\Http\Controllers\Admin\UserApprovalController;
 use App\Http\Controllers\Admin\UserManagementController;
+use App\Http\Controllers\Admin\WifaqController;
 use App\Http\Controllers\AttendanceQrController;
 use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\MadrasaApplicationController;
@@ -278,6 +279,17 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::post('admin/exams/{exam}/publish', [ExamController::class, 'publish'])->name('admin.exams.publish');
         Route::post('admin/exams/{exam}/unpublish', [ExamController::class, 'unpublish'])->name('admin.exams.unpublish');
         Route::get('admin/exams/{exam}/students/{student}/report-card', [ExamController::class, 'reportCard'])->name('admin.exams.report-card');
+
+        // Wifaq ul Madaris: admission lists, roll numbers and results.
+        Route::get('admin/wifaq', [WifaqController::class, 'index'])->name('admin.wifaq.index');
+        Route::post('admin/wifaq', [WifaqController::class, 'store'])->name('admin.wifaq.store');
+        Route::put('admin/wifaq/sheet', [WifaqController::class, 'save'])->name('admin.wifaq.save');
+        Route::post('admin/wifaq/publish', [WifaqController::class, 'publish'])->name('admin.wifaq.publish');
+        Route::get('admin/wifaq/export', [WifaqController::class, 'export'])->name('admin.wifaq.export');
+        Route::post('admin/wifaq/import', [WifaqController::class, 'import'])->name('admin.wifaq.import');
+        Route::get('admin/wifaq/print', [WifaqController::class, 'print'])->name('admin.wifaq.print');
+        Route::get('admin/wifaq/{entry}/card', [WifaqController::class, 'card'])->name('admin.wifaq.card');
+        Route::delete('admin/wifaq/{entry}', [WifaqController::class, 'destroy'])->name('admin.wifaq.destroy');
         Route::patch('admin/students/{student}/hifz/enrollment', [HifzController::class, 'updateEnrollment'])->name('admin.students.hifz.enrollment');
         Route::post('admin/students/{student}/hifz/logs', [HifzController::class, 'storeLog'])->name('admin.students.hifz.logs.store');
         Route::patch('admin/hifz/settings', [HifzController::class, 'updateSettings'])->name('admin.hifz.settings.update');

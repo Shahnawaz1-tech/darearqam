@@ -13,6 +13,7 @@ use App\Models\StudentHifzMonthlySummary;
 use App\Models\Subject;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Models\WifaqEntry;
 use App\Services\StudentAccountProvisioner;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
@@ -435,6 +436,7 @@ class DashboardController extends Controller
             'fees' => ['month' => $month, 'amount' => $feeAmount, 'paid' => $feePaid, 'balance' => max(0, $feeAmount - $feePaid), 'dueDate' => $dueDate, 'overdue' => (clone $bills)->overdue()->exists(), 'history' => StudentFeeInvoice::forFamily($studentId, 24)],
             'latestResult' => $latestResult,
             'resultsHistory' => $resultHistory,
+            'wifaqResults' => WifaqEntry::publishedFor($studentId),
             'upcomingExams' => $upcomingExams,
             'hifz' => $hifz,
             'remarks' => $remarks,

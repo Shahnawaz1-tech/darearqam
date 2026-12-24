@@ -158,6 +158,7 @@ export function FormButtons({
     onCancel,
     onSubmit,
     destructive = false,
+    disabled = false,
 }: {
     label: string;
     cancel?: string;
@@ -165,6 +166,8 @@ export function FormButtons({
     onCancel: () => void;
     onSubmit?: () => void;
     destructive?: boolean;
+    /** Nothing to submit yet. Unlike processing, the label stays. */
+    disabled?: boolean;
 }) {
     const { t } = useI18n();
 
@@ -176,7 +179,7 @@ export function FormButtons({
             <Button
                 type={onSubmit ? 'button' : 'submit'}
                 variant={destructive ? 'destructive' : 'default'}
-                disabled={processing}
+                disabled={processing || disabled}
                 onClick={onSubmit}
             >
                 {processing ? t('classwork.saving') : label}

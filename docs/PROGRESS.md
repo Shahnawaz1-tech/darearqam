@@ -1,8 +1,8 @@
 # Progress: madrasa SaaS plan
 
-Start here in a new session. Last updated: 23 December 2026, branch `shan_darearqam`, after Phase 4 (committed locally, not pushed).
+Start here in a new session. Last updated: 24 December 2026, branch `shan_darearqam`, after step 6a, Wifaq (committed; check `git status` for what is pushed).
 
-**Status: Phases 0 to 5 are done. Phase 6 starts with a written proposal, when the owner asks.**
+**Status: Phases 0 to 5 are done. Of Phase 6 ([PHASE_6_PROPOSAL.md](PHASE_6_PROPOSAL.md)), step 6a (Wifaq lists and results) is built. Its migration has not been run on `darearqam_db`. The other steps wait for the owner.**
 
 **Before using this code on any existing database, back it up and run `php artisan migrate`.** The code reads columns that these migrations add, so pages fail until they have run:
 
@@ -20,6 +20,9 @@ Start here in a new session. Last updated: 23 December 2026, branch `shan_darear
 | `2027_12_27_000004_add_salaries` | 4 | Applied, same day |
 | `2027_12_27_000005_add_donations` | 4 | Applied, same day |
 | `2027_12_27_000006_add_cash_transfers` | 4 | Applied, same day |
+| `2027_12_28_000001_add_hostels` | 5 | Applied 24 December 2026, after a backup |
+| `2027_12_28_000002_add_library` | 5 | Applied, same day |
+| `2027_12_29_000001_add_wifaq_records` | 6a | **Not applied.** Needs a backup and the owner's approval |
 
 The two Phase 2 migrations were run up, down and up again on a throwaway SQLite database with no rows lost. On the local MySQL 8.0 database only "up" was run: no row counts changed and no broken references. Undoing them has not been tried on MySQL. The backup is in `storage/app/private/backups` (not in git); restoring it has not been tried.
 
@@ -27,6 +30,8 @@ The three Phase 3 migrations were run up, down and up again on a throwaway SQLit
 
 The six Phase 4 migrations ran on the empty MySQL test database `darearqam_test`, and as an upgrade on a throwaway SQLite database that already held records. On a copy of it they were undone and run again: students, accounts, madrasas, classes, fee bills and payments were all kept, with no broken references. Undoing them drops the new finance tables, so anything entered in those would be lost. 
 Before they ran on `darearqam_db`, the backup taken for it was restored into `darearqam_test` (all 95 tables and 158 rows came back) and the six migrations were rehearsed on that copy. On both, the only old table that changed was the migration log, and the 11 new tables are empty. The local database had no fee records, so converting old fees on real data is covered by tests only. The test database was emptied afterwards.
+
+The two Phase 5 migrations add new tables and one column, `fee_structures.hostel_only`. They ran on a throwaway SQLite database that already held records, and on `darearqam_test` (MySQL 8.0) they were run, undone and run again. Before they ran on `darearqam_db`, its backup was restored into `darearqam_test` (all 106 tables and 159 rows matched) and the two migrations were rehearsed on that copy. On both, nine empty tables were added and the only old table that changed was the migration log. The test database was emptied afterwards. Undoing them on real data has not been tried.
 
 Older files in `docs/` are history. Where they differ from this file, this file is newer.
 
@@ -422,10 +427,43 @@ Choices made while building, for the owner to confirm:
 - A student who moves in after the month's challans were made is not charged hostel fees for that month.
 - A concession on monthly fees also reduces monthly hostel fees.
 - A stay ended on the day it began is treated as a wrong entry and is not charged.
+- A student saved without a gender counts as male, so they can only be put in a boys' hostel. The admission form asks for it.
 
-### Phase 6: WhatsApp alerts, JazzCash and Easypaisa, Wifaq export and import, mobile app
+Checked on 23 and 24 December 2026:
 
-A written proposal comes first.
+- After migrating `darearqam_db`, every page without a record number in its address (129) was loaded as each of the five local accounts and as a visitor: no server errors, and no record changed.
+- Tests: 713 on SQLite, 711 passed, 2 skipped. The 92 hostel, library, finance and menu tests also passed on MySQL 8.0 (`darearqam_test`). After the last two screen fixes the menu and translation tests passed again (14).
+- Type check, lint of the new screens, code style and the frontend build pass. PHPStan still reports 563 older notes; none are on lines from this phase.
+- In a browser on a throwaway database: the hostel list at 360px in English; the hostel page, roll call, lending list and lend form at 360px in Urdu; the book list at 768px in Urdu; the fee form, a roll call saved and a book lent at 1280px in English; a student's own room and books, a warden's hostel page and menu, and a parent's menu at 360px.
+
+Not checked:
+
+- Through the screens (tests only): adding a hostel or room, giving a bed, moving or ending a stay, adding a book, taking a copy back or marking it lost, naming a librarian.
+- A branch admin in the browser, Arabic screens, a real phone.
+- Two people saving at the same moment on MySQL. The code locks rows and the database refuses duplicates; no load was applied.
+
+### Phase 6: WhatsApp alerts, JazzCash and Easypaisa, Wifaq export and import, mobile app (proposed 24 December 2026)
+
+**6a, Wifaq: built 24 December 2026.** Under Exams, "Wifaq ul Madaris", for the owner, admins and branch admins (own branch only):
+
+- An admission list per darja and Hijri year, naming who lacks a B-form, date of birth, photo (boys, in the darjas that need one) or registration number. Printable, and as a spreadsheet.
+- Wifaq roll numbers and results typed on screen or uploaded from that spreadsheet. A save or upload with one bad row saves nothing.
+- Publish and hide per darja. A published result shows to the student, the parent and on the website lookup, and is locked.
+- A results sheet for a darja and a result card for one student, both marked "not a Wifaq certificate".
+
+The darja rules are in `config/madrasa.php` (`wifaq_levels`), taken from Wifaq's 1447 admission guide. The order of columns on the list is our guess: we have not seen Wifaq's own screens. The app does not log in to Wifaq or keep its password.
+
+Checked on 24 December 2026:
+
+- Tests: 721 on SQLite, 719 passed, 2 skipped. The 8 Wifaq tests also passed on MySQL 8.0 (`darearqam_test`), where the migration was undone and run again. The database was emptied afterwards.
+- Type check, the build, and lint and code style of the new files pass. PHPStan finds nothing in the new classes.
+- In a browser on a throwaway database: adding students, saving (including a refused duplicate roll number) and publishing at 1280px; the results view at 375px; the list, printed list and result card in Urdu; the website lookup in Urdu; the parent's page.
+
+Not checked: upload, download, remove and hide through the screens (tests only); the student's own pages in a browser; a branch admin in the browser; Arabic screens; a real phone; real Wifaq numbers or results.
+
+**The rest of Phase 6** waits. Suggested order: phone install, push and send-on-WhatsApp buttons; Raast QR on challans; then automatic WhatsApp and recorded payments once there is a public server and the outside accounts. Decisions AA to FF are in its section 8.
+
+Do not turn on the existing attendance alerts for more than one madrasa: one WhatsApp number serves all, the message names no madrasa, and "sent" only means Meta accepted it.
 
 ### Before real data goes on a public server
 
@@ -513,3 +551,7 @@ These are questions only. Nothing here is decided.
 | 23 December 2026 | Phase 4 done: fee faults fixed, fee setup and concessions, monthly challans, fees still owed, expenses, salaries, donations, cash book. Tests: 698, 696 passed, 2 skipped |
 | 23 December 2026 | Local database backed up, the backup test-restored, then the six Phase 4 migrations applied |
 | 23 December 2026 | Phase 5 approved and done: hostels, night roll call, hostel fees, library, own room and books. Tests: 713, 711 passed, 2 skipped |
+| 24 December 2026 | Phase 5 screens checked in a browser; borrower label and library menu highlight fixed. The two migrations still wait for approval |
+| 24 December 2026 | Phase 5 migrations run on `darearqam_db` after a backup; pages loaded for every account with no server errors |
+| 24 December 2026 | Phase 6 proposal written: WhatsApp, fee payments, Wifaq, phone app. Nothing built |
+| 24 December 2026 | Step 6a approved and built: Wifaq lists, numbers, results, publishing, printed sheets. Migration not yet run on `darearqam_db`. Tests: 721, 719 passed, 2 skipped |

@@ -17,6 +17,7 @@ use App\Models\StudentFeeInvoice;
 use App\Models\StudentGuardian;
 use App\Models\StudentRemark;
 use App\Models\Tenant;
+use App\Models\WifaqEntry;
 use App\Services\ExamResultService;
 use App\Services\LeaveRequestService;
 use App\Services\ParentMessageService;
@@ -74,6 +75,7 @@ class ParentPortalController extends Controller
                 ->limit(30)
                 ->get(['date', 'session', 'status']),
             'results' => $this->publishedResults($student, $examResults),
+            'wifaqResults' => WifaqEntry::publishedFor($student->id),
             'resultCards' => StudentExamSummary::query()
                 ->where('student_id', $student->id)
                 ->whereHas('exam', fn ($query) => $query->where('is_published', true))
