@@ -2,32 +2,56 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Attendance;
 use App\Models\OfflineAccessDevice;
-use App\Models\Student;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\Attendance\ApprovedLeave;
+use App\Services\Attendance\AttendanceSettings;
+use App\Services\Attendance\Days;
+use App\Services\Attendance\MarkingRules;
+use App\Services\Attendance\SessionClock;
 use App\Services\AttendanceService;
+use App\Support\ClassAccess;
+use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
+/**
+ * Takes in what a device recorded without a connection. Every record has its
+ * own number, so sending it twice changes nothing, and it never overwrites what
+ * somebody saved here in the meantime.
+ */
 class OfflineAttendanceSyncController extends Controller
 {
-    public function __invoke(Request $request, AttendanceService $attendance, TenantContext $context): JsonResponse
+    public function __construct(
+        private readonly AttendanceService $attendance,
+        private readonly AttendanceSettings $settings,
+        private readonly MarkingRules $rules,
+        private readonly SessionClock $clock,
+        private readonly ApprovedLeave $leave,
+        private readonly ClassAccess $classes,
+        private readonly StudentAccess $students,
+    ) {}
+
+    public function __invoke(Request $request, TenantContext $context): JsonResponse
     {
         $validated = $request->validate([
             'device_token' => ['required', 'string', 'size:64'],
             'operations' => ['required', 'array', 'min:1', 'max:50'],
-            'operations.*.operation_id' => ['required', 'uuid'],
+            'operations.*.operation_id' => ['required', 'uuid', 'distinct'],
             'operations.*.student_id' => ['required', 'integer', 'min:1'],
             'operations.*.class_id' => ['required', 'integer', 'min:1'],
             'operations.*.date' => ['required', 'date_format:Y-m-d'],
-            'operations.*.session' => ['required', Rule::in(['morning', 'evening', 'daily'])],
-            'operations.*.status' => ['required', Rule::in(['present', 'absent', 'late', 'half_day', 'leave', 'excused'])],
+            // An unknown session is refused alone, so that it does not hold up the others.
+            'operations.*.session' => ['required', 'string', 'max:20'],
+            'operations.*.status' => ['required', Rule::in(AttendanceSettings::STATUSES)],
             'operations.*.client_recorded_at' => ['nullable', 'date'],
         ]);
 
@@ -36,7 +60,8 @@ class OfflineAttendanceSyncController extends Controller
         abort_unless($device !== null, 401, __('This device permission has expired or been revoked.'));
         $tenant = Tenant::query()->find($device->tenant_id);
         $user = User::query()->find($device->user_id);
-        abort_unless($tenant !== null && $user !== null && $user->is_active, 401);
+        abort_unless($tenant !== null && $user !== null && $user->is_active
+            && ! in_array($user->registration_status, ['pending', 'rejected', 'suspended'], true), 401);
         // The device keeps its records and can send them again later.
         abort_unless($tenant->isWritable(), 423, __('This school cannot receive records at the moment.'));
         $role = DB::table('tenant_user')->where('tenant_id', $tenant->id)->where('user_id', $user->id)
@@ -49,9 +74,10 @@ class OfflineAttendanceSyncController extends Controller
         $context->initialize(new Collection([$tenant]), $tenant);
 
         try {
+            abort_unless($this->settings->all()['offline_enabled'], 423, __('Offline attendance is switched off in the attendance settings.'));
             $results = [];
             foreach ($validated['operations'] as $operation) {
-                $results[] = $this->syncOne($device, $tenant, $user, $role, $operation, $attendance);
+                $results[] = $this->syncOne($device, $tenant, $user, $role, $operation);
             }
             $device->update(['last_sync_at' => now()]);
         } finally {
@@ -61,16 +87,14 @@ class OfflineAttendanceSyncController extends Controller
         return response()->json(['results' => $results])->header('Cache-Control', 'no-store, private');
     }
 
-    /** @param array<string, mixed> $operation @return array{operationId:string,status:string,detail:string} */
-    private function syncOne(OfflineAccessDevice $device, Tenant $tenant, User $user, string $role, array $operation, AttendanceService $attendance): array
+    /**
+     * @param  array<string, mixed>  $operation
+     * @return array{operationId: string, status: string, detail: string}
+     */
+    private function syncOne(OfflineAccessDevice $device, Tenant $tenant, User $user, string $role, array $operation): array
     {
-        $existingOperation = DB::table('offline_sync_operations')->where('device_id', $device->id)->where('operation_uuid', $operation['operation_id'])->first();
-        if ($existingOperation !== null) {
-            return $this->result($operation['operation_id'], $existingOperation->result, $existingOperation->result_detail);
-        }
-
-        return DB::transaction(function () use ($device, $tenant, $user, $role, $operation, $attendance): array {
-            $now = now();
+        return DB::transaction(function () use ($device, $tenant, $user, $role, $operation): array {
+            $mine = fn () => DB::table('offline_sync_operations')->where('device_id', $device->id)->where('operation_uuid', $operation['operation_id']);
             $created = DB::table('offline_sync_operations')->insertOrIgnore([
                 'tenant_id' => $tenant->id,
                 'device_id' => $device->id,
@@ -81,107 +105,107 @@ class OfflineAttendanceSyncController extends Controller
                 'session' => $operation['session'],
                 'status' => $operation['status'],
                 'result' => 'processing',
-                'server_received_at' => $now,
-                'client_recorded_at' => $operation['client_recorded_at'] ?? null,
-                'created_at' => $now,
-                'updated_at' => $now,
+                'server_received_at' => now(),
+                'client_recorded_at' => $this->recordedAt($operation),
+                'created_at' => now(),
+                'updated_at' => now(),
             ]);
             if ($created !== 1) {
-                $previous = DB::table('offline_sync_operations')->where('device_id', $device->id)->where('operation_uuid', $operation['operation_id'])->first();
+                $previous = $mine()->first();
 
-                return $this->result($operation['operation_id'], $previous?->result ?? 'processing', $previous?->result_detail);
+                return ['operationId' => $operation['operation_id'], 'status' => $previous->result ?? 'processing', 'detail' => $previous->result_detail ?? __('Synchronization is still processing.')];
             }
 
-            $detail = $this->authorizationFailure($device, $tenant, $user, $role, $operation);
-            if ($detail !== null) {
-                $this->finish($device, $operation['operation_id'], 'rejected', $detail);
+            [$status, $detail] = $this->apply($device, $tenant, $user, $role, $operation);
+            $detail = mb_substr($detail, 0, 120);
+            $mine()->update(['result' => $status, 'result_detail' => $detail, 'updated_at' => now()]);
 
-                return $this->result($operation['operation_id'], 'rejected', $detail);
-            }
-
-            $student = Student::query()->where('tenant_id', $tenant->id)->whereKey($operation['student_id'])
-                ->where('status', 'active')->where('class_id', $operation['class_id'])->first();
-            if ($student === null) {
-                $detail = (string) __('Student is no longer active in this class.');
-                $this->finish($device, $operation['operation_id'], 'rejected', $detail);
-
-                return $this->result($operation['operation_id'], 'rejected', $detail);
-            }
-
-            $saved = $attendance->saveOfflineStudentAttendance(
-                $tenant,
-                $operation['date'],
-                $operation['session'],
-                (int) $student->id,
-                (int) $student->class_id,
-                $student->section_id === null ? null : (int) $student->section_id,
-                $operation['status'],
-                (int) $user->id,
-            );
-            $result = $saved ? 'accepted' : 'conflict';
-            $detail = $saved ? __('Attendance synchronized.') : __('Attendance was already changed on another device; the existing record was kept.');
-            $this->finish($device, $operation['operation_id'], $result, $detail);
-
-            return $this->result($operation['operation_id'], $result, $detail);
+            return ['operationId' => $operation['operation_id'], 'status' => $status, 'detail' => $detail];
         }, 3);
     }
 
-    /** @param array<string, mixed> $operation */
-    private function authorizationFailure(OfflineAccessDevice $device, Tenant $tenant, User $user, string $role, array $operation): ?string
+    /**
+     * @param  array<string, mixed>  $operation
+     * @return array{string, string} accepted, conflict or rejected, and what to tell the person.
+     */
+    private function apply(OfflineAccessDevice $device, Tenant $tenant, User $user, string $role, array $operation): array
     {
-        $classId = (int) $operation['class_id'];
-        $studentId = (int) $operation['student_id'];
-        $classIds = array_map('intval', $device->class_ids ?? []);
-        if (! in_array($classId, $classIds, true)) {
-            return (string) __('This class was not included in the device download.');
+        $refusal = $this->refusal($device, $user, $role, $operation);
+        if ($refusal !== null) {
+            return ['rejected', $refusal];
+        }
+        $student = $this->students->scopeStudents($user)->whereKey($operation['student_id'])->where('status', 'active')
+            ->where('class_id', $operation['class_id'])->first();
+        if ($student === null || Gate::forUser($user)->denies('manageAttendance', $student)) {
+            return ['rejected', (string) __('Student is no longer active in this class.')];
+        }
+        $closed = $this->rules->refusal($user, $operation['date'], $student->branch_id);
+        if ($closed !== null) {
+            return ['rejected', $closed];
         }
 
-        $today = CarbonImmutable::now($tenant->timezone ?: 'Asia/Karachi')->toDateString();
-        $minDate = CarbonImmutable::parse($today)->subDays(7)->toDateString();
-        if ($operation['date'] < $minDate || $operation['date'] > $today) {
-            return (string) __('Attendance date is outside the allowed offline window.');
+        $find = fn (): ?Attendance => Days::between(Attendance::query(), 'date', $operation['date'], $operation['date'])
+            ->where('student_id', $student->id)->where('session', $operation['session'])->first();
+        if ($find() === null && $this->rules->isLocked($user, (int) $student->class_id, $student->section_id, $operation['date'], $operation['session'])) {
+            return ['rejected', (string) __('This register has been handed in. Ask for a correction to change it.')];
         }
 
-        $class = DB::table('classes')->where('tenant_id', $tenant->id)->where('id', $classId)->first(['branch_id']);
-        if ($class === null) {
-            return (string) __('Class no longer belongs to this school.');
-        }
-        $student = Student::query()->where('tenant_id', $tenant->id)->whereKey($studentId)->where('status', 'active')->first();
-        if ($student === null || (int) $student->class_id !== $classId) {
-            return (string) __('Student is no longer active in this class.');
+        $saved = $this->attendance->saveStudentAttendance($tenant, $operation['date'], $operation['session'], [[
+            'student_id' => $student->id, 'class_id' => (int) $student->class_id, 'section_id' => $student->section_id, 'status' => $operation['status'],
+        ]], $user->id, ['source' => 'offline', 'keep_existing' => true, 'marked_at' => $this->recordedAt($operation)]);
+        if ($saved > 0) {
+            return ['accepted', (string) __('Attendance synchronized.')];
         }
 
-        if (in_array($role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN], true)) {
-            return null;
-        }
-        if ($role === Tenant::ROLE_BRANCH_ADMIN) {
-            return $user->branch_id !== null && (int) $class->branch_id === (int) $user->branch_id && (int) $student->branch_id === (int) $user->branch_id
-                ? null : (string) __('This class is outside your branch access.');
-        }
-        if (in_array($role, [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER], true)) {
-            $assigned = DB::table('teacher_class')->where('tenant_id', $tenant->id)->where('user_id', $user->id)->where('class_id', $classId)->exists()
-                || DB::table('timetable_slots')->where('tenant_id', $tenant->id)->where('teacher_id', $user->id)->where('class_id', $classId)->exists()
-                || DB::table('courses')->where('tenant_id', $tenant->id)->where('teacher_id', $user->id)->where('class_id', $classId)->exists();
+        // Somebody was quicker. Nothing is lost when both say the same.
+        $there = $find()?->status;
+        $same = $there === $operation['status']
+            || ($there === 'leave' && $operation['status'] === 'absent' && $this->leave->ofStudents([$student->id], $operation['date']) !== []);
 
-            return $assigned && ($user->branch_id === null || (int) $class->branch_id === (int) $user->branch_id)
-                ? null : (string) __('Your class assignment no longer permits attendance changes.');
-        }
+        return $same ? ['accepted', (string) __('The same attendance was already saved.')]
+            : ['conflict', (string) __('Attendance was already changed on another device; the existing record was kept.')];
+    }
+
+    /** @param array<string, mixed> $operation */
+    private function refusal(OfflineAccessDevice $device, User $user, string $role, array $operation): ?string
+    {
         if ($role === Tenant::ROLE_STUDENT) {
             return (string) __('Self check-in is not available. Show your ID card to the attendance operator.');
         }
+        if (! in_array($role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN, Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER], true)) {
+            return (string) __('This account can view offline data but cannot submit attendance.');
+        }
 
-        return (string) __('This account can view offline data but cannot submit attendance.');
+        $classId = (int) $operation['class_id'];
+        if (! in_array($classId, array_map(intval(...), $device->class_ids ?? []), true)) {
+            return (string) __('This class was not included in the device download.');
+        }
+        $today = $this->clock->today();
+        $oldest = CarbonImmutable::parse($today)->subDays($this->settings->all()['offline_days'])->toDateString();
+        if ($operation['date'] < $oldest || $operation['date'] > $today) {
+            return (string) __('Attendance date is outside the allowed offline window.');
+        }
+        $session = $this->settings->session($operation['session']);
+        if (! in_array($operation['session'], $this->settings->keys(), true)
+            || ($session !== null && $session['class_ids'] !== [] && ! in_array($classId, $session['class_ids'], true))) {
+            return (string) __('This session is no longer used for this class.');
+        }
+
+        return $this->classes->allows($user, $classId) ? null : (string) __('Your class assignment no longer permits attendance changes.');
     }
 
-    private function finish(OfflineAccessDevice $device, string $operationId, string $status, string $detail): void
+    /**
+     * When it was marked on the device, unless its clock is plainly wrong.
+     *
+     * @param  array<string, mixed>  $operation
+     */
+    private function recordedAt(array $operation): ?CarbonImmutable
     {
-        DB::table('offline_sync_operations')->where('device_id', $device->id)->where('operation_uuid', $operationId)
-            ->update(['result' => $status, 'result_detail' => $detail, 'updated_at' => now()]);
-    }
+        if (! isset($operation['client_recorded_at'])) {
+            return null;
+        }
+        $at = CarbonImmutable::parse($operation['client_recorded_at'])->utc();
 
-    /** @return array{operationId:string,status:string,detail:string} */
-    private function result(string $operationId, ?string $status, ?string $detail): array
-    {
-        return ['operationId' => $operationId, 'status' => $status ?? 'processing', 'detail' => $detail ?? __('Synchronization is still processing.')];
+        return $at->between(now()->subDays(61), now()->addMinutes(5)) ? $at : null;
     }
 }

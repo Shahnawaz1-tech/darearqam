@@ -1,0 +1,553 @@
+import { Head, router } from '@inertiajs/react';
+import { Plus, Trash2 } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { Check, CheckList, FormSection } from '@/components/academics/form';
+import { AttendancePage } from '@/components/attendance/shared';
+import type { Choices } from '@/components/attendance/types';
+import {
+    Field,
+    formatClock,
+    useSave,
+    WEEK,
+    weekdayName,
+} from '@/components/classwork/shared';
+import { inputClass } from '@/components/exams/shared';
+import { useErrors } from '@/components/finance/dialogs';
+import { Panel, Pill, newKey } from '@/components/finance/shared';
+import { Holidays, type Holiday } from '@/components/miqdar/holidays';
+import { Button } from '@/components/ui/button';
+import { useI18n } from '@/lib/i18n';
+
+type DaySession = {
+    key: string | null;
+    name: string;
+    starts: string | null;
+    ends: string | null;
+    is_active: boolean;
+    class_ids: number[];
+};
+const SWITCHES = [
+    'block_off_days',
+    'lock_after_submit',
+    'bulk_absent',
+    'teacher_corrections',
+    'reason_required',
+    'scan_students',
+    'scan_staff',
+    'scan_after_close',
+    'leave_in_percentage',
+    'offline_enabled',
+] as const;
+type Switch = (typeof SWITCHES)[number];
+const NUMBERS = [
+    'open_before',
+    'late_after',
+    'half_day_after',
+    'early_leave',
+    'half_day_before',
+    'submit_by',
+    'teacher_edit_days',
+    'office_edit_days',
+    'offline_days',
+    'offline_device_days',
+] as const;
+type NumberName = (typeof NUMBERS)[number];
+/** Left empty these rules do not apply. */
+const OPTIONAL: NumberName[] = [
+    'half_day_after',
+    'half_day_before',
+    'submit_by',
+    'office_edit_days',
+];
+type Settings = {
+    sessions: DaySession[];
+    working_days: number[];
+    unmarked: 'keep' | 'block' | 'absent';
+} & Record<Switch, boolean> &
+    Record<NumberName, number | null>;
+
+/** Sessions, hours, deadlines and permissions of attendance, in one place. */
+export default function AttendanceSettings({
+    settings,
+    names,
+    timezone,
+    holidays,
+    choices,
+    canManage,
+    canAddHoliday,
+}: {
+    settings: Settings;
+    /** What each session is called, also those without a name of their own. */
+    names: Record<string, string>;
+    timezone: string;
+    holidays: Holiday[];
+    choices: Choices;
+    canManage: boolean;
+    canAddHoliday: boolean;
+    base: string;
+}) {
+    const { t } = useI18n();
+
+    return (
+        <AttendancePage
+            title={t('attendance.settings')}
+            hint={t(
+                canManage
+                    ? 'attendance.settingsHint'
+                    : 'attendance.settingsReadHint',
+            )}
+        >
+            <Head title={t('attendance.settings')} />
+            {canManage ? (
+                <SettingsForm
+                    key={JSON.stringify(settings)}
+                    settings={settings}
+                    names={names}
+                    timezone={timezone}
+                    choices={choices}
+                />
+            ) : (
+                <SessionList settings={settings} names={names} />
+            )}
+            <Holidays
+                holidays={holidays}
+                canAdd={canAddHoliday}
+                branches={canManage ? choices.branches : []}
+                base="/admin/miqdar"
+            />
+        </AttendancePage>
+    );
+}
+
+function SessionList({
+    settings,
+    names,
+}: {
+    settings: Settings;
+    names: Record<string, string>;
+}) {
+    const { t, locale } = useI18n();
+
+    return (
+        <Panel title={t('attendance.sessions')}>
+            <ul className="divide-y divide-border text-sm">
+                {settings.sessions.map((session) => (
+                    <li
+                        key={session.key}
+                        className="flex flex-wrap items-center justify-between gap-2 py-2"
+                    >
+                        <bdi className="font-medium">
+                            {session.name || names[session.key ?? '']}
+                        </bdi>
+                        <span className="flex items-center gap-2 text-muted-foreground">
+                            {session.starts && session.ends
+                                ? `${formatClock(session.starts, locale)} – ${formatClock(session.ends, locale)}`
+                                : t('attendance.anyHour')}
+                            <Pill tone={session.is_active ? 'good' : 'quiet'}>
+                                {t(
+                                    session.is_active
+                                        ? 'attendance.inUse'
+                                        : 'attendance.notInUse',
+                                )}
+                            </Pill>
+                        </span>
+                    </li>
+                ))}
+            </ul>
+        </Panel>
+    );
+}
+
+function SettingsForm({
+    settings,
+    names,
+    timezone,
+    choices,
+}: {
+    settings: Settings;
+    names: Record<string, string>;
+    timezone: string;
+    choices: Choices;
+}) {
+    const { t, locale } = useI18n();
+    const errors = useErrors();
+    const { processing, options } = useSave();
+    const [form, setForm] = useState(() => ({
+        ...settings,
+        ...(Object.fromEntries(
+            NUMBERS.map((name) => [name, String(settings[name] ?? '')]),
+        ) as Record<NumberName, string>),
+        // A row needs an identity of its own; new sessions have no key yet.
+        sessions: settings.sessions.map((session) => ({
+            ...session,
+            row: session.key ?? newKey(),
+        })),
+    }));
+    const set = (change: Partial<typeof form>) =>
+        setForm((current) => ({ ...current, ...change }));
+    const setSession = (row: string, change: Partial<DaySession>) =>
+        setForm((current) => ({
+            ...current,
+            sessions: current.sessions.map((session) =>
+                session.row === row ? { ...session, ...change } : session,
+            ),
+        }));
+
+    const number = (name: NumberName, min: number, max: number) => (
+        <Field
+            key={name}
+            label={t(`attendance.setting.${name}`)}
+            hint={t(`attendance.settingHint.${name}`)}
+            error={errors[name]}
+        >
+            <input
+                type="number"
+                inputMode="numeric"
+                dir="ltr"
+                required={!OPTIONAL.includes(name)}
+                min={min}
+                max={max}
+                className={`${inputClass} text-start`}
+                value={form[name]}
+                onChange={(event) => set({ [name]: event.target.value })}
+            />
+        </Field>
+    );
+    const toggle = (name: Switch) => (
+        <Check
+            key={name}
+            label={t(`attendance.setting.${name}`)}
+            hint={t(`attendance.settingHint.${name}`)}
+            checked={form[name]}
+            onChange={(on) => set({ [name]: on })}
+            error={errors[name]}
+        />
+    );
+
+    function save(event: FormEvent) {
+        event.preventDefault();
+        if (processing) return;
+        router.put(
+            '/admin/attendance/settings',
+            {
+                ...form,
+                ...Object.fromEntries(
+                    NUMBERS.map((name) => [
+                        name,
+                        form[name] === '' ? null : Number(form[name]),
+                    ]),
+                ),
+                sessions: form.sessions.map((session) => ({
+                    key: session.key,
+                    name: session.name,
+                    starts: session.starts || null,
+                    ends: session.ends || null,
+                    is_active: session.is_active,
+                    class_ids: session.class_ids,
+                })),
+            },
+            options(),
+        );
+    }
+
+    return (
+        <form className="grid gap-4" onSubmit={save}>
+            <FormSection
+                title={t('attendance.sessions')}
+                hint={t('attendance.sessionsHint', { zone: timezone })}
+            >
+                <ul className="col-span-full grid gap-3">
+                    {form.sessions.map((session, index) => {
+                        const fallback = names[session.key ?? ''] ?? '';
+                        const known = settings.sessions.some(
+                            (one) => one.key === session.key,
+                        );
+
+                        return (
+                            <li
+                                key={session.row}
+                                className="grid gap-3 rounded-xl border border-border p-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr]"
+                            >
+                                <Field
+                                    label={t('attendance.sessionName')}
+                                    error={
+                                        errors[`sessions.${index}.name`] ??
+                                        errors[`sessions.${index}.key`]
+                                    }
+                                    className="sm:col-span-2 lg:col-span-1"
+                                >
+                                    <input
+                                        className={inputClass}
+                                        dir="auto"
+                                        maxLength={40}
+                                        required={!known}
+                                        placeholder={fallback}
+                                        value={session.name}
+                                        onChange={(event) =>
+                                            setSession(session.row, {
+                                                name: event.target.value,
+                                            })
+                                        }
+                                    />
+                                </Field>
+                                <Field
+                                    label={t('attendance.starts')}
+                                    error={errors[`sessions.${index}.starts`]}
+                                >
+                                    <input
+                                        type="time"
+                                        className={inputClass}
+                                        value={session.starts ?? ''}
+                                        onChange={(event) =>
+                                            setSession(session.row, {
+                                                starts:
+                                                    event.target.value || null,
+                                            })
+                                        }
+                                    />
+                                </Field>
+                                <Field
+                                    label={t('attendance.ends')}
+                                    error={errors[`sessions.${index}.ends`]}
+                                >
+                                    <input
+                                        type="time"
+                                        className={inputClass}
+                                        value={session.ends ?? ''}
+                                        onChange={(event) =>
+                                            setSession(session.row, {
+                                                ends:
+                                                    event.target.value || null,
+                                            })
+                                        }
+                                    />
+                                </Field>
+                                <details className="sm:col-span-2 lg:col-span-3">
+                                    <summary className="w-fit cursor-pointer py-1 text-sm font-medium text-brand-ink">
+                                        {session.class_ids.length === 0
+                                            ? t('attendance.allClasses')
+                                            : t('attendance.someClasses', {
+                                                  count: session.class_ids
+                                                      .length,
+                                              })}
+                                    </summary>
+                                    <CheckList
+                                        label={t('attendance.sessionClasses')}
+                                        items={choices.classes
+                                            .filter(
+                                                (item) =>
+                                                    item.is_active ||
+                                                    session.class_ids.includes(
+                                                        item.id,
+                                                    ),
+                                            )
+                                            .map((item) => ({
+                                                id: item.id,
+                                                name: item.name,
+                                            }))}
+                                        chosen={session.class_ids}
+                                        onChange={(class_ids) =>
+                                            setSession(session.row, {
+                                                class_ids,
+                                            })
+                                        }
+                                        empty={t('attendance.noClasses')}
+                                        error={
+                                            errors[
+                                                `sessions.${index}.class_ids`
+                                            ]
+                                        }
+                                    />
+                                </details>
+                                <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2 lg:col-span-3">
+                                    <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm">
+                                        <input
+                                            type="checkbox"
+                                            className="size-4"
+                                            checked={session.is_active}
+                                            onChange={(event) =>
+                                                setSession(session.row, {
+                                                    is_active:
+                                                        event.target.checked,
+                                                })
+                                            }
+                                        />
+                                        {t('attendance.inUse')}
+                                    </label>
+                                    {form.sessions.length > 1 && (
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="ghost"
+                                            onClick={() =>
+                                                set({
+                                                    sessions:
+                                                        form.sessions.filter(
+                                                            (one) =>
+                                                                one.row !==
+                                                                session.row,
+                                                        ),
+                                                })
+                                            }
+                                        >
+                                            <Trash2
+                                                className="size-4"
+                                                aria-hidden="true"
+                                            />
+                                            {t('attendance.removeSession')}
+                                        </Button>
+                                    )}
+                                </div>
+                            </li>
+                        );
+                    })}
+                </ul>
+                {errors.sessions && (
+                    <p
+                        role="alert"
+                        className="col-span-full text-sm text-destructive"
+                    >
+                        {errors.sessions}
+                    </p>
+                )}
+                {form.sessions.length < 8 && (
+                    <Button
+                        type="button"
+                        variant="outline"
+                        className="w-fit"
+                        onClick={() =>
+                            set({
+                                sessions: [
+                                    ...form.sessions,
+                                    {
+                                        row: newKey(),
+                                        key: null,
+                                        name: '',
+                                        starts: null,
+                                        ends: null,
+                                        is_active: true,
+                                        class_ids: [],
+                                    },
+                                ],
+                            })
+                        }
+                    >
+                        <Plus className="size-4" aria-hidden="true" />
+                        {t('attendance.addSession')}
+                    </Button>
+                )}
+            </FormSection>
+
+            <FormSection
+                title={t('attendance.hours')}
+                hint={t('attendance.hoursHint')}
+            >
+                {number('open_before', 0, 600)}
+                {number('late_after', 0, 240)}
+                {number('half_day_after', 1, 600)}
+                {number('early_leave', 0, 240)}
+                {number('half_day_before', 1, 600)}
+            </FormSection>
+
+            <FormSection title={t('attendance.days')}>
+                <fieldset className="col-span-full">
+                    <legend className="mb-1 text-sm font-medium">
+                        {t('miqdar.workingDays')}
+                    </legend>
+                    <p className="mb-2 text-xs text-muted-foreground">
+                        {t('attendance.workingDaysHint')}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                        {WEEK.map((day) => (
+                            <label
+                                key={day}
+                                className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-input px-3 text-sm has-checked:border-brand"
+                            >
+                                <input
+                                    type="checkbox"
+                                    className="size-4"
+                                    checked={form.working_days.includes(day)}
+                                    onChange={(event) =>
+                                        set({
+                                            working_days: event.target.checked
+                                                ? [...form.working_days, day]
+                                                : form.working_days.filter(
+                                                      (item) => item !== day,
+                                                  ),
+                                        })
+                                    }
+                                />
+                                {weekdayName(day, locale)}
+                            </label>
+                        ))}
+                    </div>
+                    {errors.working_days && (
+                        <p
+                            role="alert"
+                            className="mt-1 text-sm text-destructive"
+                        >
+                            {errors.working_days}
+                        </p>
+                    )}
+                </fieldset>
+                {toggle('block_off_days')}
+            </FormSection>
+
+            <FormSection
+                title={t('attendance.registers')}
+                hint={t('attendance.registersHint')}
+            >
+                {number('submit_by', 5, 1440)}
+                {number('teacher_edit_days', 0, 365)}
+                {number('office_edit_days', 0, 3650)}
+                <Field
+                    label={t('attendance.setting.unmarked')}
+                    hint={t('attendance.settingHint.unmarked')}
+                    error={errors.unmarked}
+                >
+                    <select
+                        className={inputClass}
+                        value={form.unmarked}
+                        onChange={(event) =>
+                            set({
+                                unmarked: event.target
+                                    .value as Settings['unmarked'],
+                            })
+                        }
+                    >
+                        {(['keep', 'block', 'absent'] as const).map((rule) => (
+                            <option key={rule} value={rule}>
+                                {t(`attendance.unmarkedRule.${rule}`)}
+                            </option>
+                        ))}
+                    </select>
+                </Field>
+                {toggle('lock_after_submit')}
+                {toggle('teacher_corrections')}
+                {toggle('reason_required')}
+                {toggle('bulk_absent')}
+                {toggle('leave_in_percentage')}
+            </FormSection>
+
+            <FormSection
+                title={t('attendance.scanAndOffline')}
+                hint={t('attendance.scanAndOfflineHint')}
+            >
+                {toggle('scan_students')}
+                {toggle('scan_staff')}
+                {toggle('scan_after_close')}
+                {toggle('offline_enabled')}
+                {number('offline_days', 1, 60)}
+                {number('offline_device_days', 1, 90)}
+            </FormSection>
+
+            <div className="sticky bottom-20 z-10 flex justify-end rounded-2xl border border-border bg-card p-3 shadow-lg md:bottom-3">
+                <Button type="submit" disabled={processing}>
+                    {processing
+                        ? t('classwork.saving')
+                        : t('miqdar.saveSettings')}
+                </Button>
+            </div>
+        </form>
+    );
+}

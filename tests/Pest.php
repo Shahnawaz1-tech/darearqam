@@ -4,6 +4,7 @@ use App\Models\AcademicSession;
 use App\Models\AdmissionApplication;
 use App\Models\AdmissionDepartment;
 use App\Models\AdmissionDocumentType;
+use App\Models\Attendance;
 use App\Models\Branch;
 use App\Models\Madrasa;
 use App\Models\MadrasaClass;
@@ -375,4 +376,52 @@ function progressOf(SyllabusAssignment $assignment, ?int $sectionId = null, ?str
     $track = app(Tracks::class)->all()->get($assignment->id.':'.($sectionId ?? 0));
 
     return app(Coverage::class)->one($track, $day === null ? null : CarbonImmutable::parse($day));
+}
+
+/**
+ * A madrasa on Tuesday 10 March 2026, 08:10 in Karachi: two classes, one teacher
+ * who has only the first class, and three students. It becomes the open one.
+ *
+ * @param  array<string, mixed>  $settings  Attendance settings that differ from the usual ones.
+ * @return array{tenant: Tenant, owner: User, teacher: User, class: MadrasaClass, other: MadrasaClass, students: list<Student>, stranger: Student}
+ */
+function attendanceMadrasa(string $name = 'Attendance Madrasa', array $settings = []): array
+{
+    test()->travelTo(CarbonImmutable::parse('2026-03-10 08:10', 'Asia/Karachi'));
+    $tenant = Tenant::create(['name' => $name, 'timezone' => 'Asia/Karachi']);
+    $tenant->forceFill(['attendance_settings' => $settings === [] ? null : $settings])->save();
+    app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
+    $class = fn (string $title): MadrasaClass => owned($tenant, MadrasaClass::class, ['name' => $title, 'type' => 'general', 'session' => '2026', 'is_active' => true]);
+    $student = fn (string $title, MadrasaClass $in, string $roll): Student => owned($tenant, Student::class, ['name' => $title, 'class_id' => $in->id, 'roll_number' => $roll, 'admission_number' => "{$name}-{$roll}", 'status' => 'active']);
+    [$first, $second] = [$class('Ula'), $class('Sania')];
+    $teacher = member($tenant, Tenant::ROLE_STAFF);
+    DB::table('teacher_class')->insert(['tenant_id' => $tenant->id, 'user_id' => $teacher->id, 'class_id' => $first->id]);
+
+    return [
+        'tenant' => $tenant, 'owner' => member($tenant, Tenant::ROLE_OWNER), 'teacher' => $teacher, 'class' => $first, 'other' => $second,
+        'students' => [$student('Ahmad', $first, '1'), $student('Bilal', $first, '2'), $student('Umar', $first, '3')],
+        'stranger' => $student('Zaid', $second, '9'),
+    ];
+}
+
+/** What the register sends for these students. */
+function marks(array $statuses, array $more = []): array
+{
+    return ['date' => '2026-03-10', 'session' => 'morning', 'attendance' => array_map(
+        fn (array $mark): array => ['student_id' => $mark[0]->id, 'class_id' => $mark[0]->class_id, 'status' => $mark[1], ...($mark[2] ?? [])], $statuses,
+    ), ...$more];
+}
+
+/** A session with hours, as the attendance settings keep it. */
+function daySession(string $key, ?string $starts = null, ?string $ends = null, array $classes = [], string $name = ''): array
+{
+    return ['key' => $key, 'name' => $name, 'starts' => $starts, 'ends' => $ends, 'is_active' => true, 'class_ids' => $classes];
+}
+
+/** One saved attendance record, without the rules of the register. */
+function attended(Student $student, string $date, string $status, string $session = 'morning', array $more = []): Attendance
+{
+    return owned(Tenant::query()->findOrFail($student->tenant_id), Attendance::class, [
+        'student_id' => $student->id, 'class_id' => $student->class_id, 'date' => $date, 'session' => $session, 'status' => $status, ...$more,
+    ]);
 }

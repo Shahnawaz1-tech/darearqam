@@ -24,12 +24,6 @@ type Row = {
     whatsapp: string | null;
 };
 
-const SESSIONS = {
-    morning: 'attendance.reports.morning',
-    evening: 'attendance.reports.evening',
-    daily: 'attendance.reports.daily',
-} as const;
-
 /** The absent and late students of the saved roll call, each with a message to the parent. */
 export function TellParents({
     students,
@@ -39,6 +33,7 @@ export function TellParents({
 }: {
     students: Row[];
     date: string;
+    /** Its name, as the madrasa calls it. */
     session: string;
     className?: string;
 }) {
@@ -55,9 +50,7 @@ export function TellParents({
 
     const when = {
         date: formatDate(date, locale),
-        session: t(
-            SESSIONS[session as keyof typeof SESSIONS] ?? SESSIONS.daily,
-        ),
+        session,
     };
 
     return (

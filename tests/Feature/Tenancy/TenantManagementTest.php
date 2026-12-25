@@ -130,8 +130,9 @@ test('the dashboard shows members of only the active tenant', function () {
             ->component('admin/dashboard')
             ->where('tenantName', 'Active Madrasa')
             ->where('userName', $owner->name)
-            ->where('todayDate', now()->toDateString())
-            ->where('currentMonthLabel', now()->format('F Y'))
+            // The day at the madrasa: after midnight there it is still yesterday for the server.
+            ->where('todayDate', now('Asia/Karachi')->toDateString())
+            ->where('currentMonthLabel', now('Asia/Karachi')->format('F Y'))
             ->has('members', 1)
             ->where('members.0.email', $owner->email));
 });

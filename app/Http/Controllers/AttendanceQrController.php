@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\AttendanceQrCredential;
 use App\Models\MadrasaClass;
+use App\Models\StaffAttendance;
 use App\Models\Student;
 use App\Models\Tenant;
+use App\Models\User;
+use App\Services\Attendance\AttendanceSettings;
+use App\Services\Attendance\SessionClock;
 use App\Services\AttendanceQrCredentialService;
 use App\Services\IdCards;
 use App\Services\QrCheckInService;
@@ -13,6 +16,8 @@ use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -83,17 +88,34 @@ class AttendanceQrController extends Controller
         ]);
     }
 
-    public function scanPage(Request $request, TenantContext $context, QrCheckInService $checkIn): Response
+    public function scanPage(Request $request, TenantContext $context, QrCheckInService $checkIn, AttendanceSettings $settings, SessionClock $clock): Response
     {
         $tenant = $context->current();
-        abort_unless($tenant instanceof Tenant, 403);
-        $search = trim((string) ($request->validate(['search' => ['nullable', 'string', 'max:60']])['search'] ?? ''));
+        $user = $request->user();
+        abort_unless($tenant instanceof Tenant && $user instanceof User, 403);
+        $data = $request->validate(['search' => ['nullable', 'string', 'max:60'], ...$this->deskRules($settings)]);
+        $search = trim($data['search'] ?? '');
+        $desk = $this->desk($data, 'manual', $clock);
+        $rules = $settings->all();
+        $recordsStaff = Gate::allows('create', StaffAttendance::class);
 
         return Inertia::render('admin/attendance/scan', [
             'scanUrl' => route('attendance.qr.scan'),
             'manualUrl' => route('attendance.qr.manual'),
             'search' => $search,
-            'matches' => $checkIn->search($tenant, $request->user(), $search),
+            'matches' => $checkIn->search($tenant, $user, $search, $data['mode'] ?? null),
+            'desk' => ['date' => $desk['date'], 'session' => $desk['session'], 'direction' => $desk['direction'], 'mode' => $data['mode'] ?? ''],
+            'today' => $clock->today(),
+            'sessions' => array_map(fn (array $session): array => [
+                ...$session, 'state' => $desk['date'] === $clock->today() ? $clock->state([...$session, 'is_active' => true]) : 'open',
+            ], $settings->options()),
+            'may' => [
+                'date' => $checkIn->maySetDate($user),
+                'staff' => $recordsStaff && $rules['scan_staff'],
+                'students' => $rules['scan_students'],
+                'after_close' => $rules['scan_after_close'],
+            ],
+            'recent' => $checkIn->recent($user, $clock->today()),
         ]);
     }
 
@@ -117,45 +139,62 @@ class AttendanceQrController extends Controller
         return back()->with('success', __('QR ID reissued. The previous card no longer works.'));
     }
 
-    public function scan(Request $request, TenantContext $context, QrCheckInService $checkIn): RedirectResponse
+    public function scan(Request $request, TenantContext $context, QrCheckInService $checkIn, AttendanceSettings $settings, SessionClock $clock): RedirectResponse
     {
         $data = $request->validate([
-            'token' => ['required', 'string', function (string $attribute, mixed $value, \Closure $fail): void {
+            'token' => ['required', 'string', 'max:500', function (string $attribute, mixed $value, \Closure $fail): void {
                 if (! preg_match('/^[A-Za-z0-9]{64}$/', $this->tokenFrom($value))) {
                     $fail(__('The QR code is invalid.'));
                 }
             }],
+            ...$this->deskRules($settings),
         ]);
         $tenant = $context->current();
-        abort_unless($tenant instanceof Tenant, 403);
-        $credential = AttendanceQrCredential::query()->where('tenant_id', $tenant->id)
-            ->where('token_hash', hash('sha256', $this->tokenFrom($data['token'])))->where('is_active', true)->first();
-        if ($credential === null || ! in_array($credential->subject_type, ['student', 'user'], true)) {
-            throw ValidationException::withMessages(['token' => __('This card is not valid. It may have been replaced.')]);
-        }
+        $user = $request->user();
+        abort_unless($tenant instanceof Tenant && $user instanceof User, 403);
 
-        $result = $credential->subject_type === 'student'
-            ? $checkIn->student($tenant, $request->user(), (int) $credential->subject_id, 'QR check-in')
-            : $checkIn->staff($tenant, $request->user(), (int) $credential->subject_id, 'QR check-in');
-        $credential->update(['last_used_at' => now()]);
-
-        return back()->with('scan', $result);
+        return back()->with('scan', $checkIn->card($tenant, $user, $this->tokenFrom($data['token']), $data['mode'] ?? null, $this->desk($data, 'card', $clock)));
     }
 
     /** Record a person found by name, for a missing or unreadable card. */
-    public function manual(Request $request, TenantContext $context, QrCheckInService $checkIn): RedirectResponse
+    public function manual(Request $request, TenantContext $context, QrCheckInService $checkIn, AttendanceSettings $settings, SessionClock $clock): RedirectResponse
     {
         $data = $request->validate([
             'type' => ['required', 'in:student,staff'],
             'id' => ['required', 'integer', 'min:1'],
+            ...$this->deskRules($settings),
         ]);
         $tenant = $context->current();
-        abort_unless($tenant instanceof Tenant, 403);
-        $note = 'Manual check-in at scanner';
+        $user = $request->user();
+        abort_unless($tenant instanceof Tenant && $user instanceof User, 403);
 
-        return back()->with('scan', $data['type'] === 'student'
-            ? $checkIn->student($tenant, $request->user(), (int) $data['id'], $note)
-            : $checkIn->staff($tenant, $request->user(), (int) $data['id'], $note));
+        return back()->with('scan', $checkIn->person($tenant, $user, $data['type'], (int) $data['id'], $this->desk($data, 'manual', $clock)));
+    }
+
+    /** @return array<string, array<int, mixed>> What the desk is set to. Without a choice it records arrivals now. */
+    private function deskRules(AttendanceSettings $settings): array
+    {
+        return [
+            'date' => ['nullable', 'date_format:Y-m-d'],
+            'session' => ['nullable', Rule::in(array_column($settings->sessions(), 'key'))],
+            'direction' => ['nullable', 'in:in,out'],
+            'mode' => ['nullable', 'in:student,staff'],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  'card'|'manual'  $method
+     * @return array{date: string, session: string, direction: 'in'|'out', method: 'card'|'manual'}
+     */
+    private function desk(array $data, string $method, SessionClock $clock): array
+    {
+        return [
+            'date' => $data['date'] ?? $clock->today(),
+            'session' => $data['session'] ?? $clock->current()['key'] ?? AttendanceSettings::LEGACY,
+            'direction' => ($data['direction'] ?? 'in') === 'out' ? 'out' : 'in',
+            'method' => $method,
+        ];
     }
 
     /**

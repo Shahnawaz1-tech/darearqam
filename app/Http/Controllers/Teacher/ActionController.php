@@ -4,15 +4,17 @@ namespace App\Http\Controllers\Teacher;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Teacher\BulkAttendanceRequest;
+use App\Models\Attendance;
 use App\Models\Exam;
 use App\Models\HifzLog;
 use App\Models\Student;
 use App\Models\StudentHifzEnrollment;
 use App\Models\StudentHifzMonthlySummary;
 use App\Models\Tenant;
+use App\Services\Attendance\MarkingRules;
+use App\Services\AttendanceService;
 use App\Services\ExamResultService;
 use App\Support\SafeCsv;
-use App\Services\AttendanceService;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,7 +39,7 @@ class ActionController extends Controller
             ->unique()->map(fn ($id) => (int) $id)->values()->all();
     }
 
-    public function attendance(BulkAttendanceRequest $request, TenantContext $context, AttendanceService $attendanceService)
+    public function attendance(BulkAttendanceRequest $request, TenantContext $context, AttendanceService $attendanceService, MarkingRules $rules)
     {
         $tenant = $context->current();
         abort_unless($tenant instanceof Tenant, 403);
@@ -48,20 +50,28 @@ class ActionController extends Controller
         $studentIds = array_column($request->validated('entries'), 'student_id');
         $students = DB::table('students')->where('tenant_id', $tenant->id)->where('class_id', $classId)->where('status', 'active')->whereIn('id', $studentIds)
             ->when($request->user()->branch_id !== null, fn ($query) => $query->where('branch_id', $request->user()->branch_id))
-            ->get(['id', 'class_id', 'section_id'])->keyBy('id');
+            ->get(['id', 'class_id', 'section_id', 'branch_id'])->keyBy('id');
         abort_unless($students->count() === count($studentIds), 403);
+        $rules->check($request->user(), $request->validated('date'), $students->first()?->branch_id);
 
         $entries = array_map(function (array $entry) use ($students, $classId): array {
             $student = $students->get($entry['student_id']);
             abort_unless($student !== null, 403);
+
+            // A note is only touched when the form sent one.
             return [
+                ...$entry,
                 'student_id' => (int) $student->id,
                 'class_id' => $classId,
                 'section_id' => $student->section_id === null ? null : (int) $student->section_id,
-                'status' => $entry['status'],
-                'note' => $entry['note'] ?? null,
             ];
         }, $request->validated('entries'));
+        foreach ($students->unique('section_id') as $student) {
+            if ($rules->isLocked($request->user(), $classId, $student->section_id, $request->validated('date'), $session)) {
+                throw ValidationException::withMessages(['date' => __('This register has been handed in. Ask for a correction to change it.')]);
+            }
+        }
+        $rules->checkReason(Attendance::class, 'student_id', $entries, $request->validated('date'), $session, null);
 
         $attendanceService->saveStudentAttendance(
             $tenant,

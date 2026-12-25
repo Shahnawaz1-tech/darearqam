@@ -2,90 +2,102 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Concerns\ActsInMadrasa;
 use App\Http\Controllers\Controller;
+use App\Jobs\DeliverAttendanceAlert;
+use App\Models\AttendanceAlertLog;
 use App\Models\Tenant;
-use App\Tenancy\TenantContext;
+use App\Services\Attendance\AlertSettings;
+use App\Services\Attendance\AttendanceSettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
+/** Whom the madrasa tells about attendance, and what became of the messages. */
 class AttendanceAlertSettingsController extends Controller
 {
-    private const DEFAULTS = [
-        'enabled' => false,
-        'late_threshold' => 3,
-        'absent_threshold' => 2,
-        'lookback_days' => 30,
-        'whatsapp_enabled' => true,
-        'sms_enabled' => false,
-    ];
+    use ActsInMadrasa;
 
-    public function edit(TenantContext $tenantContext): Response
+    private const RETRYABLE = ['failed', 'partial', 'skipped'];
+
+    public function edit(Request $request, AlertSettings $alerts, AttendanceSettings $attendance): Response
     {
         Gate::authorize('update', Tenant::class);
-        $tenant = $tenantContext->current();
-        abort_unless($tenant instanceof Tenant, 403);
+        $status = $this->text($request, 'status', 10);
+        $status = in_array($status, ['pending', 'sent', ...self::RETRYABLE], true) ? $status : '';
+        $names = $attendance->names();
 
         return Inertia::render('admin/settings/attendance-alerts', [
-            'settings' => array_merge(self::DEFAULTS, $tenant->attendance_alert_settings ?? []),
+            'settings' => $alerts->all(),
             'providers' => [
-                'whatsapp' => filled(config('services.whatsapp_cloud.phone_number_id')) && filled(config('services.whatsapp_cloud.access_token')),
-                'sms' => filled(config('services.twilio.account_sid')) && filled(config('services.twilio.auth_token')) && filled(config('services.twilio.sms_from')),
-                'whatsapp_template' => config('services.whatsapp_cloud.template'),
-                'whatsapp_language' => config('services.whatsapp_cloud.language'),
+                ...array_combine(AlertSettings::CHANNELS, array_map(AlertSettings::ready(...), AlertSettings::CHANNELS)),
+                'whatsapp_template' => (string) config('services.whatsapp_cloud.template'),
+                'whatsapp_language' => (string) config('services.whatsapp_cloud.language'),
             ],
-            'recentDeliveries' => DB::table('attendance_alert_logs as logs')
-                ->join('students', 'students.id', '=', 'logs.student_id')
-                ->where('logs.tenant_id', $tenant->id)
-                ->orderByDesc('logs.created_at')
-                ->limit(20)
-                ->get(['logs.id', 'students.name as student', 'logs.alert_type', 'logs.alert_date', 'logs.session', 'logs.occurrences', 'logs.status', 'logs.delivery_results', 'logs.created_at'])
-                ->map(fn ($row): array => [
-                    'id' => (int) $row->id,
-                    'student' => $row->student,
-                    'type' => $row->alert_type,
-                    'date' => $row->alert_date,
-                    'session' => $row->session,
-                    'occurrences' => (int) $row->occurrences,
-                    'status' => $row->status,
-                    'channels' => is_string($row->delivery_results) ? array_keys(json_decode($row->delivery_results, true) ?? []) : [],
-                    'created_at' => $row->created_at,
-                ])->all(),
+            'deliveries' => AttendanceAlertLog::query()->with('student:id,name,tenant_id')
+                ->when($status !== '', fn ($query) => $query->where('status', $status))
+                ->orderByDesc('id')->paginate(20)->withQueryString()
+                ->through(fn (AttendanceAlertLog $log): array => [
+                    'id' => $log->id, 'student' => $log->student?->name, 'type' => $log->alert_type,
+                    'date' => $log->alert_date->toDateString(), 'session' => $names[$log->session] ?? $log->session,
+                    'occurrences' => $log->occurrences, 'status' => $log->status, 'attempts' => $log->attempts,
+                    'reason' => is_string($log->delivery_results['reason'] ?? null) ? $log->delivery_results['reason'] : null,
+                    'channels' => array_map(fn (string $channel, array $result): array => [
+                        'channel' => $channel, 'ok' => (bool) ($result['ok'] ?? false), 'detail' => (string) ($result['detail'] ?? ''),
+                    ], array_keys($results = array_filter($log->delivery_results ?? [], is_array(...))), $results),
+                    'created_at' => $log->created_at?->toIso8601String(),
+                    'can_retry' => in_array($log->status, self::RETRYABLE, true),
+                ]),
+            'filters' => ['status' => $status],
         ]);
     }
 
-    public function update(Request $request, TenantContext $tenantContext): RedirectResponse
+    public function update(Request $request): RedirectResponse
     {
         Gate::authorize('update', Tenant::class);
-        $tenant = $tenantContext->current();
-        abort_unless($tenant instanceof Tenant, 403);
-
+        $switches = array_fill_keys([
+            'enabled', ...array_unique(array_values(AlertSettings::TYPES)), ...array_map(fn (string $channel): string => $channel.'_enabled', AlertSettings::CHANNELS),
+        ], ['required', 'boolean']);
         $settings = $request->validate([
-            'enabled' => ['required', 'boolean'],
+            ...$switches,
             'late_threshold' => ['required', 'integer', 'between:2,20'],
             'absent_threshold' => ['required', 'integer', 'between:2,20'],
             'lookback_days' => ['required', 'integer', 'between:1,90'],
-            'whatsapp_enabled' => ['required', 'boolean'],
-            'sms_enabled' => ['required', 'boolean'],
+            'consecutive_threshold' => ['required', 'integer', 'between:2,30'],
+            'low_percent' => ['nullable', 'integer', 'between:1,99', 'required_if:tell_low,true'],
+            'low_min_sessions' => ['required', 'integer', 'between:1,100'],
         ]);
+        $chosen = array_values(array_filter(AlertSettings::CHANNELS, fn (string $channel): bool => (bool) $settings[$channel.'_enabled']));
 
-        if (! $settings['whatsapp_enabled'] && ! $settings['sms_enabled']) {
-            return back()->withErrors(['channels' => __('Select at least one parent messaging channel.')]);
+        if ($settings['enabled'] && $chosen === []) {
+            throw ValidationException::withMessages(['channels' => __('Select at least one parent messaging channel.')]);
+        }
+        foreach ($settings['enabled'] ? $chosen : [] as $channel) {
+            if (! AlertSettings::ready($channel)) {
+                throw ValidationException::withMessages([$channel.'_enabled' => match ($channel) {
+                    'whatsapp' => __('Configure WhatsApp Cloud API credentials in the server environment before enabling these alerts.'),
+                    'sms' => __('Configure Twilio SMS credentials in the server environment before enabling these alerts.'),
+                    default => __('This channel is not set up on the server, so it cannot be switched on.'),
+                }]);
+            }
         }
 
-        if ($settings['enabled'] && $settings['whatsapp_enabled'] && (! filled(config('services.whatsapp_cloud.phone_number_id')) || ! filled(config('services.whatsapp_cloud.access_token')))) {
-            return back()->withErrors(['whatsapp_enabled' => __('Configure WhatsApp Cloud API credentials in the server environment before enabling these alerts.')]);
-        }
-
-        if ($settings['enabled'] && $settings['sms_enabled'] && (! filled(config('services.twilio.account_sid')) || ! filled(config('services.twilio.auth_token')) || ! filled(config('services.twilio.sms_from')))) {
-            return back()->withErrors(['sms_enabled' => __('Configure Twilio SMS credentials in the server environment before enabling these alerts.')]);
-        }
-
-        $tenant->update(['attendance_alert_settings' => $settings]);
+        $this->tenant()->update(['attendance_alert_settings' => $settings]);
 
         return back()->with('success', __('Attendance alert settings saved.'));
+    }
+
+    /** Only the channels that did not accept the message are tried again. */
+    public function retry(AttendanceAlertLog $alert): RedirectResponse
+    {
+        Gate::authorize('update', Tenant::class);
+        $waiting = AttendanceAlertLog::query()->whereKey($alert->id)->whereIn('status', self::RETRYABLE)->update(['status' => 'pending']);
+        $this->refuseIf($waiting === 0, __('This alert is already on its way or was sent.'));
+        DeliverAttendanceAlert::dispatch($this->tenant()->id, $alert->id);
+
+        return back()->with('success', __('The message will be tried again.'));
     }
 }

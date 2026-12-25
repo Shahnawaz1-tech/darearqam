@@ -18,6 +18,9 @@ use App\Models\StudentHifzEnrollment;
 use App\Models\StudentSection;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\Attendance\AttendanceSettings;
+use App\Services\Attendance\Rate;
+use App\Services\Attendance\SessionClock;
 use App\Services\DemoDataService;
 use App\Services\SetupChecklist;
 use App\Support\NavigationPermissions;
@@ -40,7 +43,8 @@ class DashboardStatsController extends Controller
         abort_unless($tenant !== null, 403);
         $canViewFees = (bool) (app(NavigationPermissions::class)->for($request->user())['fees.view'] ?? false);
 
-        $today = Carbon::today();
+        // The day of the madrasa, not of the server.
+        $today = Carbon::parse(app(SessionClock::class)->today());
         $thisMonth = $today->format('Y-m');
         $currentSession = AcademicSession::query()->active()->current()->first(['id', 'name', 'code']);
         $filters = $request->validate([
@@ -49,7 +53,7 @@ class DashboardStatsController extends Controller
             'class_id' => ['nullable', 'integer', Rule::exists('classes', 'id')->where('tenant_id', $tenant->id)],
             'section_id' => ['nullable', 'integer'],
             'attendance_period' => ['nullable', Rule::in(['today', 'week', 'month', 'custom'])],
-            'attendance_session' => ['nullable', Rule::in(['all', 'morning', 'evening', 'daily'])],
+            'attendance_session' => ['nullable', Rule::in(['all', AttendanceSettings::LEGACY, ...app(AttendanceSettings::class)->keys()])],
             'attendance_from' => ['nullable', 'date_format:Y-m-d'],
             'attendance_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:attendance_from'],
         ]);
@@ -127,13 +131,15 @@ class DashboardStatsController extends Controller
             ->whereHas('student', fn ($q) => $scopeStudentQuery($q))
             ->when(isset($filters['class_id']), fn ($q) => $q->where('class_id', $filters['class_id']))
             ->when($attendanceSession !== 'all', fn ($q) => $q->where('session', $attendanceSession))
-            ->selectRaw('status, count(*) as cnt')
+            ->selectRaw('status, count(*) as cnt, count(distinct student_id) as people')
             ->groupBy('status')
-            ->pluck('cnt', 'status');
+            ->get()->keyBy('status');
 
-        $presentToday = (int) ($todayAttendance['present'] ?? 0);
-        $absentToday = (int) ($todayAttendance['absent'] ?? 0);
-        $lateToday = (int) ($todayAttendance['late'] ?? 0);
+        // People, not records: who comes in the morning and the evening is one student.
+        $presentToday = (int) ($todayAttendance->get('present')->people ?? 0);
+        $absentToday = (int) ($todayAttendance->get('absent')->people ?? 0);
+        $lateToday = (int) ($todayAttendance->get('late')->people ?? 0);
+        $attendanceRate = Rate::here($todayAttendance->pluck('cnt', 'status')->all());
 
         // ── Staff attendance today (teachers & staff, branch-scoped) ─────
         $teacherIds = $tenant->users()
@@ -143,11 +149,9 @@ class DashboardStatsController extends Controller
             ->pluck('users.id');
         $staffToday = StaffAttendance::whereDate('date', $today)
             ->whereIn('user_id', $teacherIds)
-            ->selectRaw('status, count(*) as cnt')
-            ->groupBy('status')
-            ->pluck('cnt', 'status');
-        $staffMarkedToday = (int) $staffToday->sum();
-        $staffPresentToday = (int) ($staffToday['present'] ?? 0) + (int) ($staffToday['late'] ?? 0);
+            ->get(['user_id', 'status']);
+        $staffMarkedToday = $staffToday->unique('user_id')->count();
+        $staffPresentToday = $staffToday->whereIn('status', AttendanceSettings::ATTENDED)->unique('user_id')->count();
 
         $quranPrograms = StudentHifzEnrollment::query()
             ->whereHas('student', fn ($query) => $scopeStudentQuery($query)->where('status', 'active'))
@@ -301,24 +305,24 @@ class DashboardStatsController extends Controller
         // ── Attendance trend (last 7 days) ───────────────────────────────
         // One grouped query instead of two per day (was 14 queries).
         $trendRows = Attendance::query()
-            ->whereBetween('date', [$attendanceStart->toDateString(), $attendanceEnd->toDateString()])
+            ->where('date', '>=', $attendanceStart->toDateString())->where('date', '<', $attendanceEnd->copy()->addDay()->toDateString())
             ->when($attendanceSession !== 'all', fn ($query) => $query->where('session', $attendanceSession))
             ->when(isset($filters['class_id']), fn ($query) => $query->where('class_id', $filters['class_id']))
             ->whereHas('student', fn ($q) => $scopeStudentQuery($q))
-            ->selectRaw("date(date) as day, count(*) as total, sum(case when status in ('present', 'late') then 1 else 0 end) as present")
-            ->groupBy('day')
+            ->toBase()->selectRaw('date(date) as day, status, count(*) as total')
+            ->groupBy('day', 'status')
             ->get()
-            ->keyBy('day');
+            ->groupBy('day')->map(fn ($rows) => $rows->pluck('total', 'status')->map(fn (mixed $value): int => (int) $value)->all());
         $trend = collect();
         for ($day = $attendanceStart->copy(); $day->lte($attendanceEnd); $day->addDay()) {
-            $row = $trendRows->get($day->toDateString());
-            $total = (int) ($row->total ?? 0);
+            $counts = $trendRows->get($day->toDateString(), []);
+            $total = array_sum($counts);
 
             $trend->push([
                 'day' => $day->translatedFormat('D'),
                 'date' => $day->toDateString(),
                 'total' => $total,
-                'rate' => $total > 0 ? round(((int) $row->present / $total) * 100, 1) : 0,
+                'rate' => Rate::here($counts) ?? 0,
             ]);
         }
         $trend = $trend->values()->all();
@@ -370,6 +374,7 @@ class DashboardStatsController extends Controller
                 'activeGrowth' => $totalStudents > 0 ? round(($activeStudents / $totalStudents) * 100, 1) : 0,
                 'inactiveGrowth' => $totalStudents > 0 ? round(($inactiveStudents / $totalStudents) * 100, 1) : 0,
                 'presentToday' => $presentToday,
+                'attendanceRate' => $attendanceRate,
                 'absentToday' => $absentToday,
                 'lateToday' => $lateToday,
                 'feeTotal' => (int) ($feeSummary->total ?? 0),
@@ -387,6 +392,7 @@ class DashboardStatsController extends Controller
             'students' => $studentsList,
             'activities' => $activities,
             'attendanceTrend' => $trend,
+            'attendanceSessions' => app(AttendanceSettings::class)->options(),
             'hasDemo' => $this->demoDataService->status()['has_demo'] === 1,
             'filters' => [
                 'academic_session_id' => $sessionId === null ? '' : (string) $sessionId,

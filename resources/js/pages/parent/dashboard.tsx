@@ -3,8 +3,11 @@ import { GraduationCap } from 'lucide-react';
 import { AdminPageContent } from '@/components/admin/admin-page-content';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
 import { Badge } from '@/components/classwork/conversation';
-import { EmptyCard } from '@/components/classwork/shared';
+import { EmptyCard, formatDateTime } from '@/components/classwork/shared';
 import { cardClass } from '@/components/exams/shared';
+import { Panel } from '@/components/finance/shared';
+import { Button } from '@/components/ui/button';
+import { useRefresh } from '@/hooks/use-refresh';
 import { useI18n } from '@/lib/i18n';
 
 export type ChildSummary = {
@@ -20,12 +23,24 @@ export type ChildSummary = {
     unreadMessages: number;
 };
 
+type News = {
+    id: string;
+    title: string;
+    message: string;
+    child: number | null;
+    at: string | null;
+    isNew: boolean;
+};
+
 export default function ParentDashboard({
     children,
+    news,
 }: {
     children: ChildSummary[];
+    news: News[];
 }) {
     const { t } = useI18n();
+    useRefresh(60000, ['children', 'news']);
 
     return (
         <>
@@ -35,6 +50,7 @@ export default function ParentDashboard({
                     title={t('parent.title')}
                     description={t('parent.description')}
                 />
+                {news.length > 0 && <AttendanceNews news={news} />}
                 {children.length === 0 ? (
                     <EmptyCard>{t('parent.noChildren')}</EmptyCard>
                 ) : (
@@ -116,5 +132,57 @@ export default function ParentDashboard({
                 )}
             </AdminPageContent>
         </>
+    );
+}
+
+/** What the madrasa told this parent about attendance. */
+function AttendanceNews({ news }: { news: News[] }) {
+    const { t, locale } = useI18n();
+
+    return (
+        <Panel
+            title={t('parent.attendanceNews')}
+            actions={
+                news.some((item) => item.isNew) && (
+                    <Button asChild size="sm" variant="outline">
+                        <Link
+                            href="/parent/attendance-news/read"
+                            method="post"
+                            as="button"
+                            preserveScroll
+                        >
+                            {t('parent.markSeen')}
+                        </Link>
+                    </Button>
+                )
+            }
+        >
+            <ul className="divide-y divide-border text-sm">
+                {news.map((item) => (
+                    <li key={item.id} className="grid gap-1 py-2">
+                        <div className="flex items-start justify-between gap-2">
+                            <p className="font-semibold break-words">
+                                <bdi>{item.title}</bdi>
+                            </p>
+                            {item.isNew && <Badge>{t('parent.new')}</Badge>}
+                        </div>
+                        <p className="break-words">
+                            <bdi>{item.message}</bdi>
+                        </p>
+                        <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+                            {item.at && formatDateTime(item.at, locale)}
+                            {item.child !== null && (
+                                <Link
+                                    href={`/parent/children/${item.child}`}
+                                    className="font-medium text-brand-ink underline-offset-4 hover:underline"
+                                >
+                                    {t('parent.openChild')}
+                                </Link>
+                            )}
+                        </p>
+                    </li>
+                ))}
+            </ul>
+        </Panel>
     );
 }

@@ -42,7 +42,9 @@ test('the syllabus tables are added beside the old records, and can be taken awa
     }
     $madrasaNow = (array) DB::table('tenants')->first();
     expect($madrasaNow)->toHaveKey('syllabus_settings', null);
-    unset($madrasaNow['syllabus_settings']);
+    // Attendance settings came later and are empty for a madrasa that already works.
+    expect($madrasaNow)->toHaveKey('attendance_settings', null);
+    unset($madrasaNow['syllabus_settings'], $madrasaNow['attendance_settings']);
     expect([$madrasaNow, (array) DB::table('syllabus_targets')->find($target), DB::table('classes')->count(), DB::table('subjects')->count()])->toBe($before);
 
     // The new tables work, and leaving again touches nothing else.

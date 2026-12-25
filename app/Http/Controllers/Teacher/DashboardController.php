@@ -4,6 +4,10 @@ namespace App\Http\Controllers\Teacher;
 
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
+use App\Services\Attendance\AlertSettings;
+use App\Services\Attendance\AttendanceSettings;
+use App\Services\Attendance\Rate;
+use App\Services\Attendance\SessionClock;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -60,7 +64,7 @@ class DashboardController extends Controller
             ->where('tenant_id', $tenantId)->whereIn('student_id', $studentIds->all())->whereDate('date', $today)
             ->get(['status']);
         $attendancePercent = $attendanceToday->isNotEmpty()
-            ? round(($attendanceToday->whereIn('status', ['present', 'late'])->count() / $attendanceToday->count()) * 100, 1)
+            ? Rate::here($attendanceToday->countBy('status')->all())
             : null;
 
         $schedule = $classIds->isEmpty() ? collect() : DB::table('timetable_slots as s')
@@ -89,6 +93,7 @@ class DashboardController extends Controller
             })->values();
         $upcoming = $schedule->where('weekday', $today->dayOfWeek)->map(function (array $slot) use ($today): array {
             $date = $today->toDateString();
+
             return [...$slot,
                 'startsAt' => CarbonImmutable::parse($date.' '.$slot['startsAt'], $today->timezone)->toIso8601String(),
                 'endsAt' => CarbonImmutable::parse($date.' '.$slot['endsAt'], $today->timezone)->toIso8601String()];
@@ -151,14 +156,16 @@ class DashboardController extends Controller
         $attendanceWeekRows = $classIds->isEmpty() ? collect() : DB::table('attendances')
             ->join('students as attendance_students', 'attendance_students.id', '=', 'attendances.student_id')
             ->where('attendances.tenant_id', $tenantId)->whereIn('attendances.class_id', $classIds->all())
-            ->whereBetween('attendances.date', [$today->startOfWeek()->toDateString(), $today->endOfWeek()->toDateString()])
+            ->where('attendances.date', '>=', $today->startOfWeek()->toDateString())->where('attendances.date', '<', $today->endOfWeek()->addDay()->toDateString())
             ->where('attendance_students.tenant_id', $tenantId)
             ->when($branchId !== null, fn ($query) => $query->where('attendance_students.branch_id', $branchId))
-            ->selectRaw('DATE(attendances.date) as day')->selectRaw('COUNT(*) as total')->selectRaw("SUM(attendances.status='present') as present")
-            ->selectRaw("SUM(attendances.status='absent') as absent")->selectRaw("SUM(attendances.status='late') as late")->groupBy('day')->get()
-            ->map(fn ($row): array => ['day' => $row->day, 'total' => (int) $row->total, 'present' => (int) $row->present,
-                'absent' => (int) $row->absent, 'late' => (int) $row->late,
-                'percent' => $row->total ? round((($row->present + $row->late) / $row->total) * 100, 1) : 0])->values();
+            ->selectRaw('DATE(attendances.date) as day, attendances.status, COUNT(*) as total')->groupBy('day', 'attendances.status')->orderBy('day')->get()
+            ->groupBy('day')->map(function ($rows, string $day): array {
+                $counts = $rows->pluck('total', 'status')->map(fn (mixed $value): int => (int) $value);
+
+                return ['day' => $day, 'total' => $counts->sum(), 'present' => $counts->get('present', 0),
+                    'absent' => $counts->get('absent', 0), 'late' => $counts->get('late', 0), 'percent' => Rate::here($counts->all())];
+            })->values();
 
         $topStudents = $classIds->isEmpty() ? collect() : DB::table('results as r')
             ->join('students as st', 'st.id', '=', 'r.student_id')->join('exams as e', 'e.id', '=', 'r.exam_id')
@@ -183,31 +190,18 @@ class DashboardController extends Controller
             ->where('st.tenant_id', $tenantId)->whereIn('st.id', $studentIds->all())->whereNull('h.id')
             ->select('st.id', 'st.name')->limit(20)->get()->map(fn ($row): array => ['id' => (int) $row->id, 'name' => $row->name])->values();
 
-        $atRisk = $studentIds->isEmpty() ? collect() : DB::table('students')
-            ->leftJoinSub(
-                DB::table('attendances')
-                    ->where('tenant_id', $tenantId)
-                    ->selectRaw('student_id')
-                    ->selectRaw('SUM(status = \'present\' OR status = \'late\') * 100.0 / NULLIF(COUNT(*), 0) as attendance_percent')
-                    ->groupBy('student_id'),
-                'attendance_summary',
-                'attendance_summary.student_id',
-                '=',
-                'students.id'
-            )
-            ->where('students.tenant_id', $tenantId)
-            ->whereIn('students.id', $studentIds->all())
-            ->whereNotNull('attendance_summary.attendance_percent')
-            ->where('attendance_summary.attendance_percent', '<', 75)
-            ->select('students.id', 'students.name')
-            ->limit(5)
-            ->get()
-            ->map(fn ($row): array => [
-                'id' => (int) $row->id,
-                'name' => $row->name,
-                'reason' => 'attendance',
-            ])
-            ->values();
+        // Only when the madrasa has said below which percentage a student needs attention.
+        $limits = app(AlertSettings::class)->all();
+        $lowAttendance = $limits['low_percent'] === null || $studentIds->isEmpty() ? collect() : DB::table('attendances')
+            ->where('tenant_id', $tenantId)->whereIn('student_id', $studentIds->all())
+            ->where('date', '>', $today->subDays($limits['lookback_days'])->toDateString())->where('date', '<', $today->addDay()->toDateString())
+            ->groupBy('student_id', 'status')->selectRaw('student_id, status, COUNT(*) as total')->get()->groupBy('student_id')
+            ->map(fn ($rows): array => $rows->pluck('total', 'status')->map(fn (mixed $value): int => (int) $value)->all())
+            ->filter(fn (array $counts): bool => array_sum($counts) >= $limits['low_min_sessions'])
+            ->map(fn (array $counts): ?float => Rate::here($counts))
+            ->filter(fn (?float $rate): bool => $rate !== null && $rate < $limits['low_percent'])->sort()->take(5);
+        $lowNames = $lowAttendance->isEmpty() ? collect() : DB::table('students')->whereIn('id', $lowAttendance->keys())->pluck('name', 'id');
+        $atRisk = $lowAttendance->map(fn (float $rate, int $id): array => ['id' => $id, 'name' => $lowNames[$id] ?? '', 'reason' => 'attendance', 'percent' => $rate])->values();
 
         $pendingLeaves = $studentIds->isEmpty() ? collect() : DB::table('leave_requests')
             ->join('students', 'students.id', '=', 'leave_requests.student_id')->where('leave_requests.tenant_id', $tenantId)
@@ -237,6 +231,7 @@ class DashboardController extends Controller
             ])
             ->values();
 
+        $attendanceSessions = app(AttendanceSettings::class)->options();
         $attendanceStudents = $classIds->isEmpty() ? collect() : DB::table('students')
             ->where('tenant_id', $tenantId)
             ->whereIn('class_id', $classIds->all())
@@ -249,7 +244,6 @@ class DashboardController extends Controller
             ->where('tenant_id', $tenantId)
             ->whereIn('student_id', $attendanceStudents->pluck('id'))
             ->whereDate('date', $today)
-            ->whereIn('session', ['morning', 'evening'])
             ->get(['student_id', 'session', 'status'])
             ->keyBy(fn ($record) => $record->student_id.'-'.$record->session);
         $attendanceRoster = $attendanceStudents->map(fn ($student): array => [
@@ -260,6 +254,7 @@ class DashboardController extends Controller
             'sectionId' => $student->section_id === null ? null : (int) $student->section_id,
             'morningStatus' => $attendanceStatuses->get($student->id.'-morning')?->status,
             'eveningStatus' => $attendanceStatuses->get($student->id.'-evening')?->status,
+            'statuses' => (object) collect($attendanceSessions)->mapWithKeys(fn (array $session): array => [$session['key'] => $attendanceStatuses->get($student->id.'-'.$session['key'])?->status])->all(),
         ])->values();
 
         $studentRemarks = $studentIds->isEmpty() ? collect() : DB::table('student_remarks as r')
@@ -295,6 +290,8 @@ class DashboardController extends Controller
             'homeworkStatus' => $homework,
             'attendanceWeek' => ['classes' => $classes, 'rows' => $attendanceWeekRows],
             'attendanceRoster' => $attendanceRoster,
+            'attendanceSessions' => $attendanceSessions,
+            'attendanceSession' => app(SessionClock::class)->current()['key'] ?? null,
             'attendanceDate' => $today->toDateString(),
             'topStudents' => $topStudents,
             'parentMessages' => $parentMessages,
@@ -308,4 +305,4 @@ class DashboardController extends Controller
             'atRisk' => $atRisk,
         ];
     }
-};
+}

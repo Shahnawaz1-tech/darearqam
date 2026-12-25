@@ -969,27 +969,29 @@ export function AttendanceGauge({
     value,
     present,
     absent,
+    other,
     total,
     trend,
     t,
 }: {
-    value: number;
+    value: number | null;
     present: number;
     absent: number;
+    /** Half days, leave and excused. */
+    other: number;
     total: number;
-    trend: string;
+    /** Only when the madrasa has set a limit. */
+    trend: 'steady' | 'dropping' | null;
     t: StudentCopy;
 }) {
-    const pct = Math.max(0, Math.min(value, 100));
-    const shown = total > 0 ? `${pct}%` : '—';
+    const pct = Math.max(0, Math.min(value ?? 0, 100));
+    const shown = value === null ? '—' : `${pct}%`;
     const color =
-        pct >= 90 ? 'var(--ok)' : pct >= 75 ? 'var(--warn)' : 'var(--danger)';
-    const label =
-        trend === 'steady'
-            ? t.steady
-            : trend === 'watch'
-              ? t.watch
-              : t.dropping;
+        trend === null
+            ? 'var(--brand)'
+            : trend === 'steady'
+              ? 'var(--ok)'
+              : 'var(--danger)';
     return (
         <div className="text-center">
             <div
@@ -1024,10 +1026,11 @@ export function AttendanceGauge({
                     {shown}
                 </span>
             </div>
-            <div className="mt-4 grid grid-cols-1 gap-2 min-[420px]:grid-cols-3">
+            <div className="mt-4 grid grid-cols-2 gap-2">
                 {[
                     [t.present, present],
                     [t.absent, absent],
+                    [t.halfOrLeave, other],
                     [t.totalDays, total],
                 ].map(([labelText, n], i) => (
                     <div
@@ -1043,7 +1046,7 @@ export function AttendanceGauge({
                     </div>
                 ))}
             </div>
-            {total > 0 && (
+            {trend !== null && (
                 <span
                     className="mt-3 inline-flex rounded-full px-3 py-1 text-xs font-medium"
                     style={{
@@ -1051,7 +1054,7 @@ export function AttendanceGauge({
                         background: `color-mix(in srgb, ${color} 12%, transparent)`,
                     }}
                 >
-                    {label}
+                    {trend === 'steady' ? t.steady : t.dropping}
                 </span>
             )}
         </div>

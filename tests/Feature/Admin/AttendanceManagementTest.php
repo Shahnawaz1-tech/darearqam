@@ -134,7 +134,7 @@ test('attendance exports support an individual student and printable pdf report'
         'format' => 'pdf',
     ]))->assertOk()
         ->assertSee('Selected Report Student')
-        ->assertSee('Save as PDF');
+        ->assertSee('save as PDF');
 });
 
 test('ID card listings include the student academic session and staff contact details', function () {

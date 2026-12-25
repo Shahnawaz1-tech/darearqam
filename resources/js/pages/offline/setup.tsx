@@ -10,7 +10,10 @@ import {
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
 import {
+    adoptUnsent,
+    countUnsent,
     deleteDeviceData,
+    listOfflineProfiles,
     profileKey,
     saveOfflineProfile,
     saveSyncCredential,
@@ -28,6 +31,7 @@ type Props = {
         locale: 'en' | 'ur' | 'ar';
         canRecordAttendance: boolean;
     };
+    rules: { enabled: boolean; deviceDays: number; days: number };
     existingDevices: {
         deviceId: string;
         expiresAt: string | null;
@@ -38,6 +42,7 @@ type Props = {
 export default function OfflineSetup({
     classes,
     profile,
+    rules,
     existingDevices,
 }: Props) {
     const { t, dir, locale } = useI18n();
@@ -74,7 +79,16 @@ export default function OfflineSetup({
         }
         setProcessing(true);
         try {
-            const deviceId = crypto.randomUUID();
+            // One permission per person and browser. A second one would leave
+            // records behind that were marked with the first and not sent yet.
+            const own = (await listOfflineProfiles())
+                .filter(
+                    (item) =>
+                        item.tenantId === profile.tenantId &&
+                        item.userId === profile.userId,
+                )
+                .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+            const deviceId = own[0]?.deviceId ?? crypto.randomUUID();
             const csrfToken = document.querySelector<HTMLMetaElement>(
                 'meta[name="csrf-token"]',
             )?.content;
@@ -119,6 +133,10 @@ export default function OfflineSetup({
                 pin,
                 { snapshot: enrolled.snapshot },
             );
+            for (const old of own.slice(1)) {
+                await adoptUnsent(old.deviceId, deviceId);
+                await deleteDeviceData(old);
+            }
             setPin('');
             setConfirmPin('');
             setMessage(t('offline.ready'));
@@ -134,7 +152,16 @@ export default function OfflineSetup({
         }
     }
 
-    function revoke(deviceId: string) {
+    async function revoke(deviceId: string) {
+        const unsent = await countUnsent(deviceId).catch(() => 0);
+        if (
+            !window.confirm(
+                unsent > 0
+                    ? t('offline.revokeLoses', { count: unsent })
+                    : t('offline.revokeAsk'),
+            )
+        )
+            return;
         router.delete(`/offline/devices/${encodeURIComponent(deviceId)}`, {
             preserveScroll: true,
             onSuccess: async () => {
@@ -160,7 +187,7 @@ export default function OfflineSetup({
                     href="/dashboard"
                     className="inline-flex min-h-11 w-fit items-center gap-2 text-sm font-medium text-brand hover:underline"
                 >
-                    <ArrowLeft className="size-4" />
+                    <ArrowLeft className="size-4 rtl:rotate-180" />
                     {t('nav.dashboard')}
                 </Link>
                 <header className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6">
@@ -172,6 +199,14 @@ export default function OfflineSetup({
                     </h1>
                     <p className="mt-2 text-sm text-foreground-secondary">
                         {t('offline.setupDescription')}
+                    </p>
+                    <p className="mt-2 text-sm text-foreground-secondary">
+                        {rules.enabled
+                            ? t('offline.rules', {
+                                  deviceDays: rules.deviceDays,
+                                  days: rules.days,
+                              })
+                            : t('attendance.offlineOff')}
                     </p>
                 </header>
                 <form
@@ -266,7 +301,7 @@ export default function OfflineSetup({
                     <div className="flex flex-wrap gap-2">
                         <Button
                             type="submit"
-                            disabled={processing}
+                            disabled={processing || !rules.enabled}
                             className="min-h-11"
                         >
                             {processing
@@ -307,7 +342,7 @@ export default function OfflineSetup({
                                         variant="ghost"
                                         size="icon"
                                         aria-label={t('offline.revoke')}
-                                        onClick={() => revoke(device.deviceId)}
+                                        onClick={() => void revoke(device.deviceId)}
                                     >
                                         <Trash2 className="size-4 text-destructive" />
                                     </Button>

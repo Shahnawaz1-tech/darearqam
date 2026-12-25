@@ -15,6 +15,8 @@ use App\Models\Subject;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\WifaqEntry;
+use App\Services\Attendance\AlertSettings;
+use App\Services\Attendance\Rate;
 use App\Services\StudentAccountProvisioner;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
@@ -233,14 +235,13 @@ class DashboardController extends Controller
             ->groupBy('day', 'status')->get();
         $present = (int) $attendanceRows->whereIn('status', ['present', 'late'])->sum('total');
         $absent = (int) $attendanceRows->where('status', 'absent')->sum('total');
-        $halfDays = (int) $attendanceRows->where('status', 'half_day')->sum('total');
         $attendanceTotal = (int) $attendanceRows->sum('total');
         $slotsByDay = $classId === null ? collect() : DB::table('timetable_slots')->where('tenant_id', $tenantId)->where('class_id', $classId)
             ->where($forSection('section_id'))->get(['weekday', 'starts_at', 'ends_at'])->groupBy('weekday');
         $hoursOn = fn (int $weekday): float => (float) $slotsByDay->get($weekday, collect())
             ->sum(fn ($slot) => max(0, CarbonImmutable::parse($slot->starts_at)->diffInMinutes(CarbonImmutable::parse($slot->ends_at))) / 60);
         $attendedByDate = DB::table('attendances')->where('tenant_id', $tenantId)->where('student_id', $studentId)
-            ->whereIn('status', ['present', 'late'])->whereBetween('date', [$lastWeekStart->toDateString(), $weekEnd->toDateString()])
+            ->whereIn('status', ['present', 'late'])->where('date', '>=', $lastWeekStart->toDateString())->where('date', '<', $weekEnd->addDay()->toDateString())
             ->selectRaw('DATE(date) as day, COUNT(*) as total')->groupBy('day')->pluck('total', 'day');
         $days = [];
         $thisWeekHours = 0.0;
@@ -408,7 +409,8 @@ class DashboardController extends Controller
             ->orderByDesc('published_at')->limit(6)->get(['id', 'title', 'body', 'type', 'published_at'])->map(fn ($notice): array => ['id' => (int) $notice->id, 'title' => $notice->title, 'body' => $notice->body ?? '', 'type' => $notice->type, 'date' => $notice->published_at, 'isNew' => $notice->published_at !== null && CarbonImmutable::parse($notice->published_at)->greaterThanOrEqualTo($today->subDays(7))])->values();
         $remarks = DB::table('student_remarks as r')->leftJoin('users as u', 'u.id', '=', 'r.teacher_id')->where('r.tenant_id', $tenantId)->where('r.student_id', $studentId)->orderByDesc('r.date')->limit(5)->get(['r.id', 'r.category', 'r.body', 'r.date', 'u.name as teacher'])->map(fn ($remark): array => ['id' => (int) $remark->id, 'category' => $remark->category, 'body' => $remark->body, 'date' => $remark->date, 'teacher' => $remark->teacher ?? ''])->values();
         $leave = LeaveRequest::query()->where('student_id', $studentId)->orderByDesc('id')->limit(20)->get()->map(fn (LeaveRequest $item): array => $item->forFamily())->values();
-        $attendancePct = $attendanceTotal > 0 ? round((($present + $halfDays * 0.5) / $attendanceTotal) * 100, 1) : 0;
+        $attendancePct = Rate::here($attendanceRows->groupBy('status')->map(fn ($rows): int => (int) $rows->sum('total'))->all());
+        $attendanceLimit = app(AlertSettings::class)->all()['low_percent'];
         $stats = ['student' => $student->name, 'class' => $student->class->name ?? '', 'roll' => $student->roll_number ?? '', 'average' => $latestPct, 'grade' => $resultGrade, 'trend' => $previousExamRows->isEmpty() ? null : round($latestPct - $previousPct, 1), 'todayClasses' => $upcoming->count(), 'nextClassMinutes' => $upcoming->first()['minutesUntil'] ?? null, 'dueHomework' => $homeworkPending->count(), 'overdueHomework' => $overdueHomework];
 
         return [
@@ -432,7 +434,7 @@ class DashboardController extends Controller
             'timetable' => $weeklyTimetable,
             'homework' => $homework,
             'studyHours' => ['thisWeek' => round($thisWeekHours, 1), 'lastWeek' => round($lastWeekHours, 1), 'days' => $days],
-            'attendance' => ['percent' => $attendancePct, 'present' => $present, 'absent' => $absent, 'total' => $attendanceTotal, 'trend' => $attendancePct >= 90 ? 'steady' : ($attendancePct >= 75 ? 'watch' : 'dropping')],
+            'attendance' => ['percent' => $attendancePct, 'present' => $present, 'absent' => $absent, 'other' => $attendanceTotal - $present - $absent, 'total' => $attendanceTotal, 'trend' => $attendanceLimit === null || $attendancePct === null ? null : ($attendancePct < $attendanceLimit ? 'dropping' : 'steady')],
             'threads' => $discussion, 'messages' => $discussion,
             'fees' => ['month' => $month, 'amount' => $feeAmount, 'paid' => $feePaid, 'balance' => max(0, $feeAmount - $feePaid), 'dueDate' => $dueDate, 'overdue' => (clone $bills)->overdue()->exists(), 'history' => StudentFeeInvoice::forFamily($studentId, 24)],
             'latestResult' => $latestResult,

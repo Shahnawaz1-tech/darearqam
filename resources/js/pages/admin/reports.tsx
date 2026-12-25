@@ -24,6 +24,7 @@ interface Stats {
     presentToday: number;
     absentToday: number;
     lateToday: number;
+    attendanceRate: number | null;
     staffPresent: number;
     staffTotal: number;
     feeCollected: number;
@@ -97,9 +98,7 @@ export default function Reports({
     const can = usePage().props.auth.can as Partial<Record<Permission, boolean>>;
 
     const markedToday = stats.presentToday + stats.absentToday + stats.lateToday;
-    const attendanceRate = markedToday > 0
-        ? Math.round(((stats.presentToday + stats.lateToday) / markedToday) * 100)
-        : null;
+    const { attendanceRate } = stats;
     const feeProgress = stats.feeTotal > 0
         ? Math.round((stats.feeCollected / stats.feeTotal) * 100)
         : null;

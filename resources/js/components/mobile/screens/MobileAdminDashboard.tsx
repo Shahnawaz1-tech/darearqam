@@ -27,6 +27,7 @@ export interface MobileDashboardStats {
     presentToday: number;
     absentToday: number;
     lateToday: number;
+    attendanceRate: number | null;
 }
 
 export interface MobileDashboardActivity {
@@ -106,14 +107,7 @@ export function MobileAdminDashboard({
         Record<Permission, boolean>
     >;
     const [branchId, setBranchId] = useState(filters.branch_id ?? '');
-    const marked = stats.presentToday + stats.absentToday + stats.lateToday;
-    // Present + late count as attending, matching the desktop attendance trend.
-    const rate =
-        marked > 0
-            ? Math.round(
-                  ((stats.presentToday + stats.lateToday) / marked) * 100,
-              )
-            : null;
+    const rate = stats.attendanceRate;
 
     return (
         <>

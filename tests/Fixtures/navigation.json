@@ -58,6 +58,7 @@
             "staff": ["/admin/staff", "/admin/teacher-assignments"],
             "attendance": [
                 "/admin/attendance",
+                "/admin/attendance/dashboard",
                 "/attendance/scan",
                 "/admin/leave-requests"
             ],
@@ -160,6 +161,7 @@
             "staff": ["/admin/staff", "/admin/teacher-assignments"],
             "attendance": [
                 "/admin/attendance",
+                "/admin/attendance/dashboard",
                 "/attendance/scan",
                 "/admin/leave-requests"
             ],
@@ -256,6 +258,7 @@
             "staff": ["/admin/staff", "/admin/teacher-assignments"],
             "attendance": [
                 "/admin/attendance",
+                "/admin/attendance/dashboard",
                 "/attendance/scan",
                 "/admin/leave-requests"
             ],
@@ -369,7 +372,8 @@
                 "/teacher/remarks"
             ],
             "attendance": [
-                "/staff/dashboard#attendance",
+                "/teacher/attendance",
+                "/staff/attendance",
                 "/attendance/scan",
                 "/teacher/leave-requests"
             ],
@@ -416,7 +420,8 @@
                 "/teacher/remarks"
             ],
             "attendance": [
-                "/staff/dashboard#attendance",
+                "/teacher/attendance",
+                "/staff/attendance",
                 "/attendance/scan",
                 "/teacher/leave-requests"
             ],

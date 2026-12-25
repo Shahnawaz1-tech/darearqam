@@ -71,6 +71,8 @@ interface Stats {
     presentToday: number;
     absentToday: number;
     lateToday: number;
+    /** In percent, by the rule of the attendance module; null when nobody is marked. */
+    attendanceRate: number | null;
     feeTotal: number;
     feeCollected: number;
     feePending: number;
@@ -85,6 +87,7 @@ interface Props extends Record<string, unknown> {
     userName: string;
     hasDemo: boolean;
     stats: Stats;
+    attendanceSessions: { key: string; name: string }[];
     students: StudentRow[];
     activities: ActivityItem[];
     attendanceTrend: {
@@ -161,6 +164,7 @@ function AdminDashboardDesktop({
     userName,
     hasDemo,
     stats,
+    attendanceSessions,
     students = [],
     activities = [],
     attendanceTrend = [],
@@ -292,14 +296,7 @@ function AdminDashboardDesktop({
             : fallback;
 
     /* KPI figures (all from the server) */
-    const markedToday =
-        stats.presentToday + stats.absentToday + stats.lateToday;
-    const attendanceRate =
-        markedToday > 0
-            ? Math.round(
-                  ((stats.presentToday + stats.lateToday) / markedToday) * 100,
-              )
-            : null;
+    const { attendanceRate } = stats;
     const feeProgress =
         stats.feeTotal > 0
             ? Math.round((stats.feeCollected / stats.feeTotal) * 100)
@@ -747,13 +744,14 @@ function AdminDashboardDesktop({
                                 <option value="all">
                                     {t('dash.allSessions')}
                                 </option>
-                                <option value="morning">
-                                    {t('dash.morning')}
-                                </option>
-                                <option value="evening">
-                                    {t('dash.evening')}
-                                </option>
-                                <option value="daily">{t('dash.daily')}</option>
+                                {attendanceSessions.map((session) => (
+                                    <option
+                                        key={session.key}
+                                        value={session.key}
+                                    >
+                                        {session.name}
+                                    </option>
+                                ))}
                             </select>
                             {attendancePeriod === 'custom' && (
                                 <>
