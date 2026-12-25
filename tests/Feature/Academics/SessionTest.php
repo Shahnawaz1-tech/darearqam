@@ -175,3 +175,38 @@ test('a session of another madrasa does not exist here', function () {
     openAs($a['owner'], $a['tenant'])->post(route('admin.academic-sessions.prepare', $a['next']), ['from_session_id' => $other['now']->id, 'class_ids' => [1]])->assertSessionHasErrors('from_session_id');
     expect(DB::table('academic_sessions')->where('id', $other['now']->id)->value('closed_at'))->toBeNull();
 });
+
+test('the form knows the day of the madrasa, the other current session and what the session holds', function () {
+    // Late evening on the server is already the next day in Karachi.
+    $this->travelTo(now()->setDate(2027, 5, 1)->setTime(20, 30));
+    $a = academy();
+    studentIn(classIn($a, 'Class 1'), 'Bilal');
+
+    openAs($a['owner'], $a['tenant'])->get(route('admin.academic-sessions.edit', $a['now']))
+        ->assertInertia(fn (Page $page) => $page->component('admin/academic-session-form')
+            ->where('today', '2027-05-02')->where('otherCurrent', null)
+            ->where('session.classes_count', 1)->where('session.enrollments_count', 1));
+
+    openAs($a['owner'], $a['tenant'])->get(route('admin.academic-sessions.edit', $a['next']))
+        ->assertInertia(fn (Page $page) => $page->where('otherCurrent', '2026-27')->where('session.classes_count', 0));
+
+    openAs($a['owner'], $a['tenant'])->get(route('admin.academic-sessions.create'))
+        ->assertInertia(fn (Page $page) => $page->where('session', null)->where('otherCurrent', '2026-27'));
+});
+
+test('the current session of another madrasa is not named in the form', function () {
+    academy('Other');
+    $tenant = Tenant::create(['name' => 'New madrasa']);
+    $owner = member($tenant, Tenant::ROLE_OWNER);
+
+    openAs($owner, $tenant)->get(route('admin.academic-sessions.create'))
+        ->assertInertia(fn (Page $page) => $page->where('otherCurrent', null));
+});
+
+test('the form of a closed session leads to its page, where it can be opened again', function () {
+    $a = academy();
+    openAs($a['owner'], $a['tenant'])->post(route('admin.academic-sessions.close', $a['now']), ['confirmed' => true])->assertSessionHasNoErrors();
+
+    openAs($a['owner'], $a['tenant'])->get(route('admin.academic-sessions.edit', $a['now']))
+        ->assertRedirect(route('admin.academic-sessions.show', $a['now']));
+});

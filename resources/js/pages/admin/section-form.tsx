@@ -1,23 +1,29 @@
-import { Head, router } from '@inertiajs/react';
-import { useState } from 'react';
+import { Head } from '@inertiajs/react';
+import { ClassPicker } from '@/components/academics/class-picker';
 import {
-    Check,
+    Choices,
+    FormBody,
     FormSection,
     PageForm,
     TeacherSelect,
 } from '@/components/academics/form';
-import { AcademicPage } from '@/components/academics/shared';
+import { Fact, Outlook, Small } from '@/components/academics/outlook';
+import { useSeatLabel } from '@/components/academics/place-fields';
+import { AcademicPage, RecordPill, Seats } from '@/components/academics/shared';
 import type {
     ClassOption,
     SessionOption,
     TeacherOption,
 } from '@/components/academics/types';
-import { Field, useSave, type Option } from '@/components/classwork/shared';
+import { Field, type Option } from '@/components/classwork/shared';
 import { inputClass } from '@/components/exams/shared';
-import { useErrors } from '@/components/finance/dialogs';
+import { useDraft } from '@/hooks/use-draft';
 import { useI18n } from '@/lib/i18n';
 import type { SectionRow } from '@/pages/admin/sections';
 import { index, show, store, update } from '@/routes/admin/sections';
+
+const text = (value: string | number | null | undefined) =>
+    value == null ? '' : String(value);
 
 export default function SectionForm({
     section,
@@ -27,7 +33,12 @@ export default function SectionForm({
     departments,
     staffUsers,
 }: {
-    section: SectionRow | null;
+    section:
+        | (SectionRow & {
+              /** It has students or records, so it stays in its class. */
+              class_fixed: boolean;
+          })
+        | null;
     defaults: { class_id: string };
     classes: ClassOption[];
     academicSessions: SessionOption[];
@@ -35,11 +46,8 @@ export default function SectionForm({
     staffUsers: TeacherOption[];
 }) {
     const { t, n } = useI18n();
-    const errors = useErrors();
-    const { processing, options } = useSave();
-    const text = (value: string | number | null | undefined) =>
-        value == null ? '' : String(value);
-    const [form, setForm] = useState({
+    const seatLabel = useSeatLabel();
+    const draft = useDraft({
         class_id: section ? text(section.class_id) : defaults.class_id,
         name: section?.name ?? '',
         code: section?.code ?? '',
@@ -51,259 +59,335 @@ export default function SectionForm({
         assistant_teacher_id: text(section?.assistant_teacher_id),
         is_active: section?.is_active ?? true,
     });
-    const set = (change: Partial<typeof form>) =>
-        setForm((now) => ({ ...now, ...change }));
+    const { form, set, refused } = draft;
     const chosen = classes.find((item) => String(item.id) === form.class_id);
-    // Session and department only narrow the list of classes.
-    const [sessionId, setSessionId] = useState(
-        text(
-            chosen
-                ? chosen.session_ids[0]
-                : academicSessions.find((item) => item.is_current)?.id,
-        ),
-    );
-    const [departmentId, setDepartmentId] = useState(
-        text(chosen?.department_id),
-    );
-    const offered = classes.filter(
-        (item) =>
-            String(item.id) === text(section?.class_id) ||
-            (item.is_active &&
-                (sessionId === '' ||
-                    item.session_ids.includes(Number(sessionId))) &&
-                (departmentId === '' ||
-                    item.department_id === Number(departmentId))),
-    );
+    const others =
+        chosen?.sections.filter((item) => item.id !== section?.id) ?? [];
+    const besides = others.filter((item) => item.is_active);
+    const students = section?.active_students_count ?? 0;
     const title = t(section ? 'sections.editSection' : 'sections.addSection');
-    const narrow = (
-        label: string,
-        value: string,
-        items: Option[],
-        change: (value: string) => void,
-    ) => (
-        <Field label={label}>
-            <select
-                className={inputClass}
-                value={value}
-                onChange={(event) => {
-                    change(event.target.value);
-                    set({ class_id: '' });
-                }}
-            >
-                <option value="">{t('applications.all')}</option>
-                {items.map((item) => (
-                    <option key={item.id} value={item.id}>
-                        {item.name}
-                    </option>
-                ))}
-            </select>
-        </Field>
-    );
+    const teacher = (id: string, saved?: string | null) =>
+        staffUsers.find((item) => String(item.id) === id)?.name ??
+        (id ? saved : null);
+
+    const typed = form.name.trim().toLowerCase();
+    const nameError = others.some((item) => item.name.toLowerCase() === typed)
+        ? t('academics.form.sectionTaken')
+        : refused('name', ['name', 'class_id']);
+    const codeError = refused('code', ['code', 'class_id']);
+    const capacityError =
+        form.capacity !== '' && Number(form.capacity) < students
+            ? t('academics.form.belowStudents', { count: n(students) })
+            : refused('capacity');
+    const roomError = refused('room_number');
+    const orderError = refused('sort_order');
 
     return (
-        <AcademicPage title={title} hint={t('academics.sectionFormHint')}>
+        <AcademicPage title={title} hint={t('academics.form.sectionHint')}>
             <Head title={title} />
             <PageForm
-                label={t('classwork.save')}
-                processing={processing}
+                label={t(section ? 'classwork.save' : 'sections.createSection')}
+                processing={draft.processing}
+                changed={draft.changed}
                 cancel={section ? show.url(section.id) : index.url()}
                 onSubmit={() =>
                     section
-                        ? router.patch(update.url(section.id), form, options())
-                        : router.post(store.url(), form, options())
+                        ? draft.save('patch', update.url(section.id), form)
+                        : draft.save('post', store.url(), form)
                 }
             >
-                <FormSection
-                    title={t('classwork.class')}
-                    hint={
-                        section && section.students_count > 0
-                            ? t('academics.sectionClassFixed')
-                            : undefined
-                    }
-                >
-                    {(!section || section.students_count === 0) && (
-                        <>
-                            {narrow(
-                                t('academics.session'),
-                                sessionId,
-                                academicSessions,
-                                setSessionId,
-                            )}
-                            {departments.length > 0 &&
-                                narrow(
-                                    t('academics.department'),
-                                    departmentId,
-                                    departments,
-                                    setDepartmentId,
-                                )}
-                        </>
-                    )}
-                    <Field
-                        label={t('classwork.class')}
-                        error={errors.class_id}
-                        hint={
-                            offered.length === 0
-                                ? t('academics.noClassForChoice')
-                                : undefined
-                        }
-                    >
-                        <select
-                            required
-                            className={inputClass}
-                            aria-invalid={Boolean(errors.class_id)}
-                            disabled={(section?.students_count ?? 0) > 0}
-                            value={form.class_id}
-                            onChange={(event) =>
-                                set({ class_id: event.target.value })
+                <FormBody
+                    fields={draft.fields}
+                    summary={
+                        <Outlook
+                            label={t('academics.form.sectionOutlook')}
+                            name={form.name}
+                            pills={
+                                <RecordPill
+                                    status={
+                                        form.is_active
+                                            ? 'active'
+                                            : section?.status === 'archived'
+                                              ? 'archived'
+                                              : 'inactive'
+                                    }
+                                />
                             }
                         >
-                            <option value="">{t('classwork.choose')}</option>
-                            {offered.map((item) => (
-                                <option key={item.id} value={item.id}>
-                                    {item.name}
-                                </option>
-                            ))}
-                        </select>
-                    </Field>
-                </FormSection>
-                <FormSection title={t('academics.basics')}>
-                    <Field label={t('academics.name')} error={errors.name}>
-                        <input
-                            required
-                            maxLength={60}
-                            className={inputClass}
-                            aria-invalid={Boolean(errors.name)}
-                            value={form.name}
-                            onChange={(event) =>
-                                set({ name: event.target.value })
-                            }
-                        />
-                    </Field>
-                    <Field
-                        label={t('academics.code')}
-                        hint={t('academics.optional')}
-                        error={errors.code}
-                    >
-                        <input
-                            maxLength={30}
-                            dir="ltr"
-                            className={`${inputClass} text-start`}
-                            aria-invalid={Boolean(errors.code)}
-                            value={form.code}
-                            onChange={(event) =>
-                                set({ code: event.target.value })
-                            }
-                        />
-                    </Field>
-                    <Field
-                        label={t('academics.room')}
-                        error={errors.room_number}
-                    >
-                        <input
-                            maxLength={60}
-                            className={inputClass}
-                            value={form.room_number}
-                            onChange={(event) =>
-                                set({ room_number: event.target.value })
-                            }
-                        />
-                    </Field>
-                    <Field
-                        label={t('academics.capacity')}
-                        hint={
-                            section && section.active_students_count > 0
-                                ? t('academics.capacityNow', {
-                                      count: n(section.active_students_count),
-                                  })
-                                : t('academics.capacityHint')
-                        }
-                        error={errors.capacity}
-                    >
-                        <input
-                            type="number"
-                            min={1}
-                            max={100000}
-                            className={inputClass}
-                            aria-invalid={Boolean(errors.capacity)}
-                            value={form.capacity}
-                            onChange={(event) =>
-                                set({ capacity: event.target.value })
-                            }
-                        />
-                    </Field>
-                    <Field
-                        label={t('academics.order')}
-                        hint={t('academics.orderHint')}
-                        error={errors.sort_order}
-                    >
-                        <input
-                            type="number"
-                            min={0}
-                            max={65000}
-                            className={inputClass}
-                            value={form.sort_order}
-                            onChange={(event) =>
-                                set({ sort_order: event.target.value })
-                            }
-                        />
-                    </Field>
-                    <Field
-                        label={t('academics.description')}
-                        error={errors.description}
-                        className="sm:col-span-2"
-                    >
-                        <textarea
-                            maxLength={1000}
-                            className={`${inputClass} h-20 py-2`}
-                            value={form.description}
-                            onChange={(event) =>
-                                set({ description: event.target.value })
-                            }
-                        />
-                    </Field>
-                </FormSection>
-                <FormSection
-                    title={t('academics.teachers')}
-                    hint={t('academics.sectionTeachersHint')}
+                            <Fact label={t('classwork.class')}>
+                                {chosen && (
+                                    <>
+                                        <bdi>{chosen.name}</bdi>
+                                        <Small>
+                                            <bdi>
+                                                {academicSessions
+                                                    .filter((item) =>
+                                                        chosen.session_ids.includes(
+                                                            item.id,
+                                                        ),
+                                                    )
+                                                    .map((item) => item.name)
+                                                    .join(', ')}
+                                            </bdi>
+                                        </Small>
+                                    </>
+                                )}
+                            </Fact>
+                            <Fact label={t('academics.capacity')}>
+                                {form.capacity === '' ? (
+                                    t('academics.form.noLimit')
+                                ) : (
+                                    <Seats
+                                        students={students}
+                                        capacity={Number(form.capacity)}
+                                    />
+                                )}
+                            </Fact>
+                            {section && form.capacity === '' && (
+                                <Fact label={t('academics.studentsNow')}>
+                                    {n(students)}
+                                </Fact>
+                            )}
+                            <Fact label={t('academics.room')}>
+                                {form.room_number.trim() && (
+                                    <bdi>{form.room_number}</bdi>
+                                )}
+                            </Fact>
+                            <Fact label={t('academics.role.section_teacher')}>
+                                {teacher(
+                                    form.teacher_id,
+                                    section?.teacher_name,
+                                )}
+                            </Fact>
+                            <Fact label={t('academics.role.assistant_teacher')}>
+                                {teacher(
+                                    form.assistant_teacher_id,
+                                    section?.assistant_teacher_name,
+                                )}
+                            </Fact>
+                            {chosen && (
+                                <Fact label={t('academics.form.otherSections')}>
+                                    {besides.length === 0 ? (
+                                        t('academics.form.none')
+                                    ) : (
+                                        <ul>
+                                            {besides.map((item) => (
+                                                <li key={item.id}>
+                                                    <bdi>{seatLabel(item)}</bdi>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    )}
+                                </Fact>
+                            )}
+                        </Outlook>
+                    }
                 >
-                    <TeacherSelect
-                        label={t('academics.role.section_teacher')}
-                        error={errors.teacher_id}
-                        value={form.teacher_id}
-                        onChange={(teacher_id) => set({ teacher_id })}
-                        teachers={staffUsers}
-                        branchId={chosen?.branch_id ?? null}
-                        without={form.assistant_teacher_id}
-                        current={{
-                            id: section?.teacher_id ?? null,
-                            name: section?.teacher_name ?? null,
-                        }}
-                    />
-                    <TeacherSelect
-                        label={t('academics.role.assistant_teacher')}
-                        error={errors.assistant_teacher_id}
-                        value={form.assistant_teacher_id}
-                        onChange={(assistant_teacher_id) =>
-                            set({ assistant_teacher_id })
+                    <FormSection
+                        title={t('classwork.class')}
+                        hint={
+                            section?.class_fixed
+                                ? undefined
+                                : t('academics.sectionFormHint')
                         }
-                        teachers={staffUsers}
-                        branchId={chosen?.branch_id ?? null}
-                        without={form.teacher_id}
-                        current={{
-                            id: section?.assistant_teacher_id ?? null,
-                            name: section?.assistant_teacher_name ?? null,
-                        }}
-                    />
-                </FormSection>
-                <FormSection title={t('academics.statusLabel')}>
-                    <Check
-                        label={t('academics.sectionActive')}
-                        hint={t('academics.sectionActiveHint')}
-                        checked={form.is_active}
-                        error={errors.is_active}
-                        onChange={(is_active) => set({ is_active })}
-                    />
-                </FormSection>
+                    >
+                        <ClassPicker
+                            label={t('classwork.class')}
+                            value={form.class_id}
+                            onChange={(class_id) => set({ class_id })}
+                            before={text(section?.class_id)}
+                            fixed={
+                                section?.class_fixed
+                                    ? t('academics.sectionClassFixed')
+                                    : undefined
+                            }
+                            error={refused('class_id')}
+                            classes={classes}
+                            academicSessions={academicSessions}
+                            departments={departments}
+                        />
+                    </FormSection>
+
+                    <FormSection title={t('academics.basics')}>
+                        <Field
+                            label={t('academics.name')}
+                            error={nameError}
+                            className="sm:col-span-2"
+                        >
+                            <input
+                                required
+                                maxLength={60}
+                                dir="auto"
+                                className={inputClass}
+                                aria-invalid={Boolean(nameError)}
+                                value={form.name}
+                                onChange={(event) =>
+                                    set({ name: event.target.value })
+                                }
+                            />
+                        </Field>
+                        <Field
+                            label={t('academics.code')}
+                            hint={t('academics.optional')}
+                            error={codeError}
+                        >
+                            <input
+                                maxLength={30}
+                                dir="ltr"
+                                className={`${inputClass} text-start`}
+                                aria-invalid={Boolean(codeError)}
+                                value={form.code}
+                                onChange={(event) =>
+                                    set({ code: event.target.value })
+                                }
+                            />
+                        </Field>
+                        <Field
+                            label={t('academics.room')}
+                            hint={t('academics.optional')}
+                            error={roomError}
+                        >
+                            <input
+                                maxLength={60}
+                                dir="auto"
+                                className={inputClass}
+                                aria-invalid={Boolean(roomError)}
+                                value={form.room_number}
+                                onChange={(event) =>
+                                    set({ room_number: event.target.value })
+                                }
+                            />
+                        </Field>
+                        <Field
+                            label={t('academics.capacity')}
+                            hint={
+                                students > 0
+                                    ? t('academics.capacityNow', {
+                                          count: n(students),
+                                      })
+                                    : t('academics.capacityHint')
+                            }
+                            error={capacityError}
+                        >
+                            <input
+                                type="number"
+                                min={Math.max(1, students)}
+                                max={100000}
+                                className={inputClass}
+                                aria-invalid={Boolean(capacityError)}
+                                value={form.capacity}
+                                onChange={(event) =>
+                                    set({ capacity: event.target.value })
+                                }
+                            />
+                        </Field>
+                        <Field
+                            label={t('academics.order')}
+                            hint={t('academics.orderHint')}
+                            error={orderError}
+                        >
+                            <input
+                                type="number"
+                                min={0}
+                                max={65000}
+                                className={inputClass}
+                                aria-invalid={Boolean(orderError)}
+                                value={form.sort_order}
+                                onChange={(event) =>
+                                    set({ sort_order: event.target.value })
+                                }
+                            />
+                        </Field>
+                        <Field
+                            label={t('academics.description')}
+                            hint={t('academics.optional')}
+                            error={refused('description')}
+                            className="sm:col-span-2"
+                        >
+                            <textarea
+                                maxLength={1000}
+                                dir="auto"
+                                className={`${inputClass} h-20 py-2`}
+                                value={form.description}
+                                onChange={(event) =>
+                                    set({ description: event.target.value })
+                                }
+                            />
+                        </Field>
+                    </FormSection>
+
+                    <FormSection
+                        title={t('academics.teachers')}
+                        hint={t('academics.sectionTeachersHint')}
+                    >
+                        <TeacherSelect
+                            label={t('academics.role.section_teacher')}
+                            error={refused('teacher_id', [
+                                'teacher_id',
+                                'class_id',
+                            ])}
+                            value={form.teacher_id}
+                            onChange={(teacher_id) => set({ teacher_id })}
+                            teachers={staffUsers}
+                            branchId={chosen?.branch_id ?? null}
+                            without={form.assistant_teacher_id}
+                            current={{
+                                id: section?.teacher_id ?? null,
+                                name: section?.teacher_name ?? null,
+                            }}
+                        />
+                        <TeacherSelect
+                            label={t('academics.role.assistant_teacher')}
+                            error={refused('assistant_teacher_id', [
+                                'assistant_teacher_id',
+                                'teacher_id',
+                                'class_id',
+                            ])}
+                            value={form.assistant_teacher_id}
+                            onChange={(assistant_teacher_id) =>
+                                set({ assistant_teacher_id })
+                            }
+                            teachers={staffUsers}
+                            branchId={chosen?.branch_id ?? null}
+                            without={form.teacher_id}
+                            current={{
+                                id: section?.assistant_teacher_id ?? null,
+                                name: section?.assistant_teacher_name ?? null,
+                            }}
+                        />
+                    </FormSection>
+
+                    <FormSection title={t('academics.statusLabel')}>
+                        <Choices
+                            name="status"
+                            options={[
+                                {
+                                    value: 'active',
+                                    label: t('academics.status.active'),
+                                    hint: t('academics.form.sectionActive'),
+                                },
+                                {
+                                    value: 'off',
+                                    label: t('academics.status.inactive'),
+                                    // The server refuses it too.
+                                    disabled:
+                                        section?.is_active && students > 0,
+                                    hint:
+                                        section?.is_active && students > 0
+                                            ? t('academics.form.moveFirst', {
+                                                  count: n(students),
+                                              })
+                                            : t('academics.form.sectionOff'),
+                                },
+                            ]}
+                            value={form.is_active ? 'active' : 'off'}
+                            onChange={(value) =>
+                                set({ is_active: value === 'active' })
+                            }
+                            error={refused('is_active')}
+                        />
+                    </FormSection>
+                </FormBody>
             </PageForm>
         </AcademicPage>
     );

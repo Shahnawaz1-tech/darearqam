@@ -1,5 +1,5 @@
 import { Link, router } from '@inertiajs/react';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type FormEvent, type ReactNode, type Ref } from 'react';
 import type { TeacherOption } from '@/components/academics/types';
 import { ConfirmDialog, Field, useSave } from '@/components/classwork/shared';
 import { cardClass, inputClass } from '@/components/exams/shared';
@@ -34,6 +34,7 @@ export function PageForm({
     processing,
     label,
     cancel,
+    changed,
     children,
 }: {
     onSubmit: () => void;
@@ -41,20 +42,33 @@ export function PageForm({
     label: string;
     /** The address to go back to. */
     cancel: string;
+    /** For a wide form: its buttons stay in view and say when something is not saved. */
+    changed?: boolean;
     children: ReactNode;
 }) {
     const { t } = useI18n();
+    const wide = changed !== undefined;
 
     return (
         <form
-            className="grid max-w-4xl gap-5"
+            className={`grid gap-5 ${wide ? '@container' : 'max-w-4xl'}`}
             onSubmit={(event: FormEvent) => {
                 event.preventDefault();
                 if (!processing) onSubmit();
             }}
         >
             {children}
-            <div className="flex flex-wrap justify-end gap-2">
+            <div
+                className={`flex flex-wrap items-center justify-end gap-2 ${wide ? 'sticky bottom-20 z-10 rounded-2xl border border-border bg-card p-3 shadow-lg md:bottom-3' : ''}`}
+            >
+                {wide && (
+                    <p
+                        role="status"
+                        className="me-auto text-sm text-muted-foreground"
+                    >
+                        {changed && t('branding.youHaveUnsavedChanges')}
+                    </p>
+                )}
                 <Button asChild variant="outline">
                     <Link href={cancel}>{t('classwork.cancel')}</Link>
                 </Button>
@@ -63,6 +77,87 @@ export function PageForm({
                 </Button>
             </div>
         </form>
+    );
+}
+
+/** The fields, with a summary that stays beside them where there is room, and below them where not. */
+export function FormBody({
+    fields,
+    summary,
+    children,
+}: {
+    fields: Ref<HTMLDivElement>;
+    summary: ReactNode;
+    children: ReactNode;
+}) {
+    return (
+        <div className="grid items-start gap-5 @4xl:grid-cols-[minmax(0,1fr)_20rem]">
+            <div ref={fields} className="grid min-w-0 gap-5">
+                {children}
+            </div>
+            <div className="min-w-0 rounded-2xl @4xl:sticky @4xl:top-20 @4xl:max-h-[calc(100dvh-11rem)] @4xl:overflow-y-auto">
+                {summary}
+            </div>
+        </div>
+    );
+}
+
+/** One of a few, each with a line that says what it means. */
+export function Choices<Value extends string>({
+    name,
+    options,
+    value,
+    onChange,
+    error,
+}: {
+    name: string;
+    options: {
+        value: Value;
+        label: string;
+        hint: string;
+        /** Its hint then says why. */
+        disabled?: boolean;
+    }[];
+    value: Value;
+    onChange: (value: Value) => void;
+    error?: string;
+}) {
+    return (
+        <div className="grid gap-3 sm:col-span-2">
+            <div
+                className={`grid gap-3 ${options.length > 2 ? '@2xl:grid-cols-3' : '@md:grid-cols-2'}`}
+            >
+                {options.map((option) => (
+                    <label
+                        key={option.value}
+                        className={`flex items-start gap-2.5 rounded-xl border p-3 text-sm has-focus-visible:ring-2 has-focus-visible:ring-ring/40 ${option.value === value ? 'border-brand-ink bg-subtle' : 'border-border'} ${option.disabled ? '' : 'cursor-pointer hover:bg-subtle'}`}
+                    >
+                        <input
+                            type="radio"
+                            name={name}
+                            className="mt-0.5 size-4 shrink-0 accent-brand"
+                            aria-invalid={Boolean(error)}
+                            disabled={option.disabled}
+                            checked={option.value === value}
+                            onChange={() => onChange(option.value)}
+                        />
+                        <span className="min-w-0">
+                            <span className="block font-medium">
+                                {option.label}
+                            </span>
+                            <span className="mt-0.5 block text-xs text-muted-foreground">
+                                {option.hint}
+                            </span>
+                        </span>
+                    </label>
+                ))}
+            </div>
+            {error && (
+                <p role="alert" className="text-sm text-destructive">
+                    {error}
+                </p>
+            )}
+        </div>
     );
 }
 
@@ -148,6 +243,7 @@ export function TeacherSelect({
         <Field label={label} hint={hint} error={error}>
             <select
                 className={inputClass}
+                aria-invalid={Boolean(error)}
                 value={value}
                 onChange={(event) => onChange(event.target.value)}
             >

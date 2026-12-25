@@ -66,17 +66,23 @@ class AcademicSessionController extends Controller
 
         return Inertia::render('admin/academic-session-form', [
             'session' => null,
-            'hasCurrent' => AcademicSession::query()->current()->exists(),
+            'otherCurrent' => AcademicSession::query()->current()->value('name'),
+            'today' => $this->today()->toDateString(),
         ]);
     }
 
-    public function edit(AcademicSession $session): Response
+    public function edit(AcademicSession $session): Response|RedirectResponse
     {
         Gate::authorize('update', $session);
+        // Nothing can be saved in a closed session. Its own page has the button that opens it again.
+        if ($session->closed_at !== null || $session->archived_at !== null) {
+            return to_route('admin.academic-sessions.show', $session);
+        }
 
         return Inertia::render('admin/academic-session-form', [
-            'session' => $this->row($session),
-            'hasCurrent' => AcademicSession::query()->current()->whereKeyNot($session->id)->exists(),
+            'session' => $this->row($session->loadCount(['classes', 'enrollments'])),
+            'otherCurrent' => AcademicSession::query()->current()->whereKeyNot($session->id)->value('name'),
+            'today' => $this->today()->toDateString(),
         ]);
     }
 

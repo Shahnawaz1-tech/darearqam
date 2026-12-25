@@ -290,7 +290,12 @@ class ClassController extends Controller
         $extras = $class === null ? null : $this->extras([$class->id], manualTeachers: true)->get($class->id);
 
         return Inertia::render('admin/class-form', [
-            'class' => $class === null ? null : [...$this->row($class->load(['academicSession', 'department', 'branch', 'classTeacher'])), ...($extras ?? ['subject_ids' => [], 'teacher_ids' => []])],
+            'class' => $class === null ? null : [
+                ...$this->row($class->load(['academicSession', 'department', 'branch', 'classTeacher'])
+                    ->loadCount(['sections' => fn (Builder $query) => $query->whereNull('archived_at'), 'students' => fn (Builder $query) => $query->where('status', 'active')])),
+                ...($extras ?? ['subject_ids' => [], 'teacher_ids' => []]),
+                'session_fixed' => $class->hasHistory(),
+            ],
             'defaults' => [
                 'academic_session_id' => $this->number($request, 'academic_session_id'),
                 'department_id' => $this->number($request, 'department_id'),

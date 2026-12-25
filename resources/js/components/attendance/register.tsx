@@ -7,7 +7,7 @@ import {
     Trash2,
     Undo2,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useQuestion } from '@/components/academics/form';
 import {
     CorrectionDialog,
@@ -35,6 +35,7 @@ import { cardClass, formatDate, inputClass } from '@/components/exams/shared';
 import { FormDialog, useErrors } from '@/components/finance/dialogs';
 import { Pill } from '@/components/finance/shared';
 import { Button } from '@/components/ui/button';
+import { useUnsaved } from '@/hooks/use-unsaved';
 import { useI18n } from '@/lib/i18n';
 import { isolate } from '@/lib/utils';
 
@@ -703,26 +704,4 @@ export function Register({
             {dialog}
         </section>
     );
-}
-
-/** Asks before marks that were not saved yet are lost. */
-function useUnsaved(unsaved: boolean, question: string) {
-    useEffect(() => {
-        if (!unsaved) return;
-        const stay = (event: BeforeUnloadEvent) => event.preventDefault();
-        window.addEventListener('beforeunload', stay);
-        const stop = router.on('before', (event) => {
-            const { method, only } = event.detail.visit;
-
-            // A refresh of this page brings new values and loses nothing.
-            return method !== 'get' || only.length > 0
-                ? undefined
-                : window.confirm(question);
-        });
-
-        return () => {
-            window.removeEventListener('beforeunload', stay);
-            stop();
-        };
-    }, [unsaved, question]);
 }

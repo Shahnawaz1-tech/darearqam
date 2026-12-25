@@ -73,7 +73,7 @@ class SaveSectionRequest extends AcademicRequest
                 $errors->add('branch_id', __('The section branch must match the class branch.'));
             }
             if ($section !== null) {
-                if ($class->id !== $section->class_id && ($section->students()->exists() || $section->enrollments()->exists() || $section->attendances()->exists())) {
+                if ($class->id !== $section->class_id && $section->hasHistory()) {
                     $errors->add('class_id', __('A section cannot be moved to another class after student, enrollment, or attendance records are assigned.'));
                 }
                 $students = $section->students()->where('status', 'active')->count();
