@@ -98,6 +98,8 @@ return [
         'remarks' => 'الملاحظات',
         'password_confirmation' => 'تأكيد كلمة المرور',
         'phone' => 'رقم الهاتف',
+        'photo' => 'الصورة',
+        'avatar' => 'الصورة',
         'class_id' => 'الصف',
         'roll_number' => 'رقم القيد',
         'admission_date' => 'تاريخ القبول',

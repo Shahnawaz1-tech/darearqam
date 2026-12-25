@@ -55,12 +55,7 @@ class AttendanceQrController extends Controller
                 ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
                 ->orderBy('name')->get(['id', 'name']),
             'branches' => $branches,
-            'school' => [
-                'name' => $tenant->name,
-                'phone' => $tenant->contact_phone,
-                'address' => $tenant->address,
-                'logo' => $tenant->logo_path ? asset('storage/'.$tenant->logo_path) : null,
-            ],
+            'school' => $cards->school($tenant),
         ]);
     }
 

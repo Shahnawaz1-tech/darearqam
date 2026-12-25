@@ -2,9 +2,9 @@
 
 namespace App\Http\Requests\Admin\Academics;
 
-use App\Models\AdmissionApplication;
 use App\Models\MadrasaClass;
 use App\Models\Subject;
+use App\Services\Academics\AcademicOptions;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -75,7 +75,9 @@ class SaveClassRequest extends AcademicRequest
             if ($class !== null) {
                 $students = $class->students()->where('status', 'active')->count();
                 $this->checkCapacity($validator, $students);
-                if (! $errors->has('academic_session_id') && $this->integer('academic_session_id') !== $class->academicSession?->id && $this->hasHistory($class)) {
+                // Older classes know their session only by its name.
+                $sessionId = $class->academicSession->id ?? app(AcademicOptions::class)->sessionNamed($class->session)?->id;
+                if (! $errors->has('academic_session_id') && $this->integer('academic_session_id') !== $sessionId && $class->hasHistory()) {
                     $errors->add('academic_session_id', __('A class session cannot be changed after students, enrollment, attendance, exam, or application records are assigned.'));
                 }
                 if ($class->is_active && $this->has('is_active') && ! $this->boolean('is_active') && $students > 0) {
@@ -108,15 +110,6 @@ class SaveClassRequest extends AcademicRequest
         if ($foreign->isNotEmpty()) {
             $validator->errors()->add('subject_ids', __('These subjects belong to another branch: :names', ['names' => $foreign->implode(', ')]));
         }
-    }
-
-    private function hasHistory(MadrasaClass $class): bool
-    {
-        return $class->students()->exists()
-            || $class->enrollments()->exists()
-            || $class->exams()->exists()
-            || $class->attendances()->exists()
-            || AdmissionApplication::query()->where('class_id', $class->id)->exists();
     }
 
     private function record(): ?MadrasaClass

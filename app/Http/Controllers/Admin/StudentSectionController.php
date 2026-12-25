@@ -282,8 +282,11 @@ class StudentSectionController extends Controller
     private function form(?StudentSection $section, Request $request): Response
     {
         return Inertia::render('admin/section-form', [
-            'section' => $section === null ? null : $this->row($section->load(['class.academicSession', 'class.department', 'teacher', 'assistantTeacher'])
-                ->loadCount(['students', 'students as active_students_count' => fn (Builder $query) => $query->where('status', 'active')])),
+            'section' => $section === null ? null : [
+                ...$this->row($section->load(['class.academicSession', 'class.department', 'teacher', 'assistantTeacher'])
+                    ->loadCount(['students', 'students as active_students_count' => fn (Builder $query) => $query->where('status', 'active')])),
+                'class_fixed' => $section->hasHistory(),
+            ],
             'defaults' => ['class_id' => $this->number($request, 'class_id')],
             'classes' => $this->options->classes($this->user($request), archived: $section !== null),
             'academicSessions' => $this->options->sessions(),

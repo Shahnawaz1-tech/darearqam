@@ -6,6 +6,7 @@ use App\Models\Student;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Tenancy\TenantContext;
+
 class StudentAccountProvisioner
 {
     public function ensureStudentRecord(User $user, Tenant $tenant, TenantContext $context): Student
@@ -20,6 +21,14 @@ class StudentAccountProvisioner
         if ($student !== null) {
             return $student;
         }
+
+        // A login has one student record. An archived one, or one in another
+        // madrasa, is neither opened here nor replaced.
+        abort_if(
+            Student::query()->withoutGlobalScopes()->where('user_id', $user->id)->exists(),
+            403,
+            __('Your student record is not open in this madrasa. Please ask the madrasa office.'),
+        );
 
         // Link an existing admission record when it uses the same email.
         $student = Student::query()

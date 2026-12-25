@@ -37,6 +37,15 @@ async function loadSvg(svg: string): Promise<HTMLImageElement> {
     }
 }
 
+/** Widths for texts side by side: each gets the room it needs, and the rest is shared. */
+export function columnWidths(needed: number[], room: number): number[] {
+    const total = needed.reduce((sum, width) => sum + width, 0);
+
+    return total > room
+        ? needed.map((width) => (width / total) * room)
+        : needed.map((width) => width + (room - total) / needed.length);
+}
+
 /** Draws with the units of the preview and turns the card around for right to left. */
 function pen(ctx: CanvasRenderingContext2D, rtl: boolean, top: number) {
     const family = getComputedStyle(document.body).fontFamily;
@@ -85,6 +94,11 @@ function pen(ctx: CanvasRenderingContext2D, rtl: boolean, top: number) {
                 height,
             );
             ctx.restore();
+        },
+        measure(words: string, size: number, bold = false): number {
+            ctx.font = `${bold ? '700' : '400'} ${size * UNIT}px ${family}`;
+
+            return ctx.measureText(words).width / UNIT;
         },
         /** The words in one or two lines; what is left over stays on the second. */
         wrap(words: string, size: number, max: number): string[] {
@@ -165,14 +179,17 @@ export async function cardImage(
     const facts = (
         draw: ReturnType<typeof pen>,
         list: CardField[],
-        [x, y, w]: [number, number, number],
-        columns: number,
+        [x, y, gap]: [number, number, number],
+        widths: number[],
         [soft, strong]: [string, string],
     ) =>
         list.forEach((fact, index) => {
-            const at = x + (index % columns) * (w / columns);
-            const row = y + Math.floor(index / columns) * 8.5;
-            const max = w / columns - 2;
+            const column = index % widths.length;
+            const at = widths
+                .slice(0, column)
+                .reduce((sum, width) => sum + width + gap, x);
+            const row = y + Math.floor(index / widths.length) * 8.5;
+            const max = widths[column];
             draw.write(fact.label, at, row, 2.2, soft, max);
             draw.write(fact.value, at, row + 4, 2.9, strong, max, {
                 bold: true,
@@ -219,7 +236,16 @@ export async function cardImage(
         front.write(text.place, 25.5, below + 5, 3, '#ffffff', 40, {
             bold: true,
         });
-    facts(front, text.front, [PAD, 48, 63], text.front.length, [
+    const numbers = columnWidths(
+        text.front.map((fact) =>
+            Math.max(
+                front.measure(fact.label, 2.2),
+                front.measure(fact.value, 2.9, true),
+            ),
+        ),
+        62 - 2.5 * (text.front.length - 1),
+    );
+    facts(front, text.front, [PAD, 48, 2.5], numbers, [
         'rgba(255,255,255,0.75)',
         '#ffffff',
     ]);
@@ -238,7 +264,8 @@ export async function cardImage(
     back.write(person.name, PAD, 8, 3.2, strong, 92, { bold: true });
     back.write(text.holder, PAD, 11.6, 2.4, soft, 92);
     back.line(PAD, 13.5, 92, '#e2d3e8');
-    facts(back, text.back, [PAD, 18, 92], 3, [soft, strong]);
+    const third = 92 / 3 - 2;
+    facts(back, text.back, [PAD, 18, 2], [third, third, third], [soft, strong]);
     if (text.address) {
         const row = 18 + Math.ceil(text.back.length / 3) * 8.5;
         back.write(text.address.label, PAD, row, 2.2, soft, 92);

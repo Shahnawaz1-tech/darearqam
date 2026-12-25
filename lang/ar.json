@@ -1357,5 +1357,10 @@
     "There are no active students here.": "لا يوجد طلاب نشطون هنا.",
     ":count students are not marked yet. Mark everyone before handing in the register.": "طلاب لم يُسجَّلوا بعد: :count. سجّل الجميع قبل تسليم السجل.",
     ":count students are not marked. Confirm that they are absent.": "طلاب لم يُسجَّلوا: :count. أكّد أنهم غائبون.",
-    "Not marked when the register was handed in": "لم يُسجَّل عند تسليم السجل"
+    "Not marked when the register was handed in": "لم يُسجَّل عند تسليم السجل",
+    "This photo could not be opened. Choose a smaller JPG, PNG or WebP photo.": "تعذر فتح هذه الصورة. اختر صورة أصغر بصيغة JPG أو PNG أو WebP.",
+    "This photo is too small. Choose one that is at least 200 pixels wide and high.": "هذه الصورة صغيرة جداً. اختر صورة لا يقل عرضها وارتفاعها عن 200 بكسل.",
+    "Your photo was saved.": "تم حفظ صورتك.",
+    "Your photo was removed.": "تمت إزالة صورتك.",
+    "Your student record is not open in this madrasa. Please ask the madrasa office.": "سجلك الطلابي غير مفتوح في هذه المدرسة. يرجى مراجعة مكتب المدرسة."
 }

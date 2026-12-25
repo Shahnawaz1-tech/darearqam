@@ -81,4 +81,10 @@ class StudentSection extends TenantOwnedModel
     {
         return $this->hasMany(Attendance::class, 'section_id');
     }
+
+    /** With students, enrollments or attendance it stays in its class. */
+    public function hasHistory(): bool
+    {
+        return $this->students()->exists() || $this->enrollments()->exists() || $this->attendances()->exists();
+    }
 }

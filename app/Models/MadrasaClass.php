@@ -56,6 +56,7 @@ class MadrasaClass extends Model
         });
     }
 
+    /** @return BelongsTo<Tenant, $this> */
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(Tenant::class);
@@ -118,11 +119,13 @@ class MadrasaClass extends Model
         return $this->hasMany(Subject::class, 'class_id');
     }
 
+    /** @return HasMany<Exam, $this> */
     public function exams(): HasMany
     {
         return $this->hasMany(Exam::class, 'class_id');
     }
 
+    /** @return HasMany<Attendance, $this> */
     public function attendances(): HasMany
     {
         return $this->hasMany(Attendance::class, 'class_id');
@@ -132,6 +135,16 @@ class MadrasaClass extends Model
     public function sections(): HasMany
     {
         return $this->hasMany(StudentSection::class, 'class_id');
+    }
+
+    /** With students, enrollments, exams, attendance or applications it stays in its session. */
+    public function hasHistory(): bool
+    {
+        return $this->students()->exists()
+            || $this->enrollments()->exists()
+            || $this->exams()->exists()
+            || $this->attendances()->exists()
+            || AdmissionApplication::query()->where('class_id', $this->id)->exists();
     }
 
     /**
