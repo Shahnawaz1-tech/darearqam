@@ -17,13 +17,13 @@ use App\Models\User;
 use App\Services\AdmissionApplicationListing;
 use App\Services\Admissions\AdmissionConversion;
 use App\Services\Admissions\AdmissionDocuments;
+use App\Services\Admissions\AdmissionFigures;
 use App\Services\Admissions\AdmissionForm;
 use App\Services\Admissions\AdmissionIntake;
 use App\Services\Admissions\AdmissionOptions;
 use App\Services\Admissions\AdmissionPresenter;
 use App\Services\Admissions\AdmissionWorkflow;
 use App\Support\Admissions\FormFields;
-use App\Support\Homepage\PublicTenant;
 use App\Support\StudentAccess;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -40,7 +40,7 @@ class AdmissionApplicationController extends Controller
 {
     use ActsInMadrasa;
 
-    private const FILTERS = ['search', 'status', 'channel', 'department_id', 'branch_id', 'academic_session_id', 'from', 'to'];
+    private const FILTERS = ['search', 'status', 'channel', 'department_id', 'branch_id', 'academic_session_id', 'from', 'to', 'show'];
 
     public function __construct(
         private readonly AdmissionIntake $intake,
@@ -51,22 +51,26 @@ class AdmissionApplicationController extends Controller
         private readonly StudentAccess $access,
     ) {}
 
-    public function index(Request $request, AdmissionApplicationListing $listing): Response
+    public function index(Request $request, AdmissionApplicationListing $listing, AdmissionFigures $figures): Response
     {
         Gate::authorize('viewAny', AdmissionApplication::class);
         $user = $this->user($request);
+        // The overview links here with the group of applications it counted.
+        $show = $this->text($request, 'show', 20);
+        $show = in_array($show, AdmissionFigures::SETS, true) ? $show : '';
+        $applications = $this->visible($user)->with(['department', 'branch']);
 
         return Inertia::render('admin/admission-applications', [
-            'applications' => $listing->paginate($this->visible($user)->with(['department', 'branch']), $request->only([...self::FILTERS, 'page']))
+            'applications' => $listing->paginate($show === '' ? $applications : $figures->only($show, $applications), $request->only([...self::FILTERS, 'page']))
                 ->withQueryString()
                 ->through(fn (AdmissionApplication $application): array => AdmissionPresenter::row($application)),
             'counts' => $this->visible($user)->toBase()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
             'statuses' => AdmissionStatus::values(),
-            'filters' => array_combine(self::FILTERS, array_map(fn (string $key): string => $this->text($request, $key, 150), self::FILTERS)),
+            'filters' => [...array_combine(self::FILTERS, array_map(fn (string $key): string => $this->text($request, $key, 150), self::FILTERS)), 'show' => $show],
             'departments' => $this->departments(),
             'branches' => $this->branches($user),
             'sessions' => AcademicSession::query()->orderByDesc('is_current')->orderByDesc('starts_at')->limit(20)->get(['id', 'name']),
-            'online' => $user->isMadrasaAdmin() ? $this->online() : null,
+            'online' => $user->isMadrasaAdmin() ? $this->options->online($this->tenant()) : null,
         ]);
     }
 
@@ -251,19 +255,6 @@ class AdmissionApplicationController extends Controller
         abort_if($limit === 0, 403);
 
         return $limit;
-    }
-
-    /** @return array{open: bool, website_open: bool, url: string|null, reason: string|null} */
-    private function online(): array
-    {
-        $madrasa = $this->tenant();
-
-        return [
-            'open' => $madrasa->admissions_open,
-            'website_open' => PublicTenant::isOpen($madrasa),
-            'url' => $madrasa->slug === null ? null : route('madrasa-site.apply', ['site' => $madrasa->slug]),
-            'reason' => $this->options->closedBecause($madrasa),
-        ];
     }
 
     /** @return Builder<AdmissionApplication> */

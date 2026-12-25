@@ -7,6 +7,7 @@ import {
     useState,
     type ReactNode,
 } from 'react';
+import { AdminBreadcrumb } from '@/components/admin/admin-breadcrumb';
 import { MobileBottomNavigation } from '@/components/mobile/MobileBottomNavigation';
 import { MobileHeader } from '@/components/mobile/MobileHeader';
 import { MobileNavigationDrawer } from '@/components/mobile/MobileNavigationDrawer';
@@ -62,6 +63,8 @@ export default function MobileAppLayout({ children }: { children: ReactNode }) {
                 {customHeaders === 0 && (
                     <MobileHeader onMenu={() => setDrawerOpen(true)} />
                 )}
+                {/* A page with its own header has its own way back. */}
+                {customHeaders === 0 && <AdminBreadcrumb phone />}
                 <main className="min-w-0 overflow-x-clip pb-[calc(4.75rem+env(safe-area-inset-bottom))]">
                     {children}
                 </main>

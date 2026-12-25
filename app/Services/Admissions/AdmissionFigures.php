@@ -8,6 +8,7 @@ use App\Models\AdmissionApplication;
 use App\Models\AdmissionAssessment;
 use App\Models\AdmissionDepartment;
 use App\Models\AdmissionDocument;
+use App\Models\AdmissionInterview;
 use App\Models\Branch;
 use App\Models\User;
 use App\Support\StudentAccess;
@@ -25,6 +26,9 @@ use Illuminate\Database\Eloquent\Builder;
 class AdmissionFigures
 {
     public const GROUPS = ['daily', 'monthly', 'session', 'branch', 'program', 'source', 'channel'];
+
+    /** Groups of applications that the overview counts and the list of applications can show. */
+    public const SETS = ['received', 'open', 'papers', 'late_results', 'today', 'to_confirm'];
 
     public function __construct(private readonly StudentAccess $access, private readonly TenantContext $context) {}
 
@@ -61,8 +65,11 @@ class AdmissionFigures
         $enrolled = $of(AdmissionStatus::Enrolled);
 
         return [
+            'counted_at' => now()->toIso8601String(),
+            'today' => $this->context->today()->toDateString(),
             'cards' => [
                 'total' => $total,
+                'open' => array_sum(array_intersect_key($counts, array_flip(AdmissionStatus::open()))),
                 'new' => $of(AdmissionStatus::Pending),
                 'review' => $of(AdmissionStatus::UnderReview, AdmissionStatus::AssessmentCompleted, AdmissionStatus::InterviewCompleted),
                 'documents' => $of(AdmissionStatus::DocumentsIncomplete, AdmissionStatus::CorrectionRequested),
@@ -74,6 +81,7 @@ class AdmissionFigures
                 'rate' => $total === 0 ? null : round($enrolled / $total * 100, 1),
             ],
             'waiting' => $this->waiting($query),
+            'upcoming' => $this->upcoming($query),
             'recent' => array_values((clone $query)->with(['department', 'branch'])->orderByDesc('submitted_at')->orderByDesc('id')->limit(6)->get()
                 ->map(fn (AdmissionApplication $application): array => AdmissionPresenter::row($application))->all()),
             'by' => [
@@ -81,8 +89,8 @@ class AdmissionFigures
                 'program' => $this->tally('program', clone $query),
                 'session' => $this->tally('session', clone $query),
             ],
-            'daily' => $this->trend(clone $query, 'daily'),
-            'monthly' => $this->trend(clone $query, 'monthly'),
+            'daily' => $this->trend(clone $query, 'daily', $filters),
+            'monthly' => $this->trend(clone $query, 'monthly', $filters),
         ];
     }
 
@@ -146,6 +154,33 @@ class AdmissionFigures
     }
 
     /**
+     * Only the applications of one of the SETS. The overview counts with it and
+     * the list shows with it, so a number and the list behind it cannot differ.
+     *
+     * @param  Builder<AdmissionApplication>  $query
+     * @return Builder<AdmissionApplication>
+     */
+    public function only(string $set, Builder $query): Builder
+    {
+        $today = $this->context->today()->toDateString();
+        // A test or an interview that is planned and has no result yet.
+        $planned = fn (string $when) => fn (Builder $any) => $any
+            ->whereHas('assessments', fn (Builder $test) => $test->where('status', 'scheduled')->whereDate('scheduled_on', $when, $today))
+            ->orWhereHas('interviews', fn (Builder $interview) => $interview->where('status', 'scheduled')->whereDate('scheduled_on', $when, $today));
+        $query->where('admission_applications.status', '!=', AdmissionStatus::Draft->value);
+
+        return match ($set) {
+            'open' => $query->whereIn('admission_applications.status', AdmissionStatus::open()),
+            'papers' => $query->whereIn('admission_applications.status', AdmissionStatus::open())
+                ->whereHas('documents', fn (Builder $file) => $file->whereNull('superseded_at')->whereIn('status', ['submitted', 'under_verification'])),
+            'late_results' => $query->where($planned('<')),
+            'today' => $query->where($planned('=')),
+            'to_confirm' => $query->where('admission_applications.status', AdmissionStatus::Enrolled->value)->whereNull('confirmed_at'),
+            default => $query,
+        };
+    }
+
+    /**
      * Work the office can do now, with the number behind each.
      *
      * @param  Builder<AdmissionApplication>  $query
@@ -153,37 +188,85 @@ class AdmissionFigures
      */
     private function waiting(Builder $query): array
     {
-        $today = $this->context->today()->toDateString();
-        $open = AdmissionStatus::open();
         $items = [
             'new' => (clone $query)->where('status', AdmissionStatus::Pending->value)->count(),
-            'papers' => (clone $query)->whereIn('status', $open)->whereHas('documents', fn (Builder $file) => $file->whereNull('superseded_at')->whereIn('status', ['submitted', 'under_verification']))->count(),
-            'late_results' => (clone $query)->where(fn (Builder $any) => $any
-                ->whereHas('assessments', fn (Builder $test) => $test->where('status', 'scheduled')->whereDate('scheduled_on', '<', $today))
-                ->orWhereHas('interviews', fn (Builder $interview) => $interview->where('status', 'scheduled')->whereDate('scheduled_on', '<', $today)))->count(),
-            'today' => (clone $query)->where(fn (Builder $any) => $any
-                ->whereHas('assessments', fn (Builder $test) => $test->where('status', 'scheduled')->whereDate('scheduled_on', $today))
-                ->orWhereHas('interviews', fn (Builder $interview) => $interview->where('status', 'scheduled')->whereDate('scheduled_on', $today)))->count(),
+            'papers' => $this->only('papers', clone $query)->count(),
+            'late_results' => $this->only('late_results', clone $query)->count(),
+            'today' => $this->only('today', clone $query)->count(),
             'to_enroll' => (clone $query)->where('status', AdmissionStatus::Approved->value)->count(),
-            'to_confirm' => (clone $query)->where('status', AdmissionStatus::Enrolled->value)->whereNull('confirmed_at')->count(),
+            'to_confirm' => $this->only('to_confirm', clone $query)->count(),
         ];
 
         return array_map(fn (string $key, int $total): array => ['key' => $key, 'total' => $total], array_keys($items), $items);
     }
 
     /**
-     * Every day or month of the stretch, those without an application included.
+     * The next tests and interviews, today's first.
      *
      * @param  Builder<AdmissionApplication>  $query
+     * @return list<array<string, mixed>>
+     */
+    private function upcoming(Builder $query): array
+    {
+        $all = array_map($this->meeting(...), [...$this->nextOf(AdmissionAssessment::query(), $query), ...$this->nextOf(AdmissionInterview::query(), $query)]);
+        // One without a time comes after the others of its day.
+        usort($all, fn (array $one, array $two): int => [$one['date'], $one['time'] ?? '99'] <=> [$two['date'], $two['time'] ?? '99']);
+
+        return array_slice($all, 0, 5);
+    }
+
+    /**
+     * @param  Builder<AdmissionAssessment>|Builder<AdmissionInterview>  $meetings
+     * @param  Builder<AdmissionApplication>  $query
+     * @return array<int, AdmissionAssessment|AdmissionInterview>
+     */
+    private function nextOf(Builder $meetings, Builder $query): array
+    {
+        return $meetings->with('application')->where('status', 'scheduled')
+            ->whereDate('scheduled_on', '>=', $this->context->today()->toDateString())
+            ->whereIn('admission_application_id', (clone $query)->select('admission_applications.id'))
+            ->orderBy('scheduled_on')->orderBy('scheduled_time')->orderBy('id')->limit(5)->get()->all();
+    }
+
+    /** @return array<string, mixed> */
+    private function meeting(AdmissionAssessment|AdmissionInterview $meeting): array
+    {
+        $test = $meeting instanceof AdmissionAssessment;
+
+        return [
+            'id' => $meeting->id,
+            'kind' => $test ? 'test' : 'interview',
+            'name' => $test ? $meeting->name : null,
+            'application_id' => $meeting->admission_application_id,
+            'student' => $meeting->application?->student_name,
+            'date' => $meeting->scheduled_on->toDateString(),
+            'time' => $meeting->scheduled_time,
+            'place' => $meeting->place,
+            'examiner' => $test ? $meeting->evaluator_name : $meeting->interviewer_name,
+        ];
+    }
+
+    /**
+     * Every day or month of the stretch, those without an application included:
+     * the last thirty days or twelve months, inside the chosen dates.
+     *
+     * @param  Builder<AdmissionApplication>  $query
+     * @param  Filters  $filters
      * @return list<array{key: string, total: int}>
      */
-    private function trend(Builder $query, string $by): array
+    private function trend(Builder $query, string $by, array $filters): array
     {
         $today = $this->context->today();
-        $from = $by === 'daily' ? $today->subDays(29) : $today->startOfMonth()->subMonthsNoOverflow(11);
-        $counted = array_column($this->tally($by, $query->where('submitted_at', '>=', $from->startOfDay()->setTimezone(config('app.timezone')))), 'received', 'label');
+        $zone = $today->getTimezone();
+        $last = $filters['to'] === '' ? $today : $today->min(CarbonImmutable::parse($filters['to'], $zone));
+        $first = $by === 'daily' ? $last->subDays(29) : $last->startOfMonth()->subMonthsNoOverflow(11);
+        if ($filters['from'] !== '') {
+            $chosen = CarbonImmutable::parse($filters['from'], $zone);
+            $first = $first->max($by === 'daily' ? $chosen : $chosen->startOfMonth());
+        }
+        $counted = array_column($this->tally($by, $query->where('submitted_at', '>=', $first->startOfDay()->setTimezone(config('app.timezone')))), 'received', 'label');
         $points = [];
-        for ($day = $from; $day->lte($today); $day = $by === 'daily' ? $day->addDay() : $day->addMonthNoOverflow()) {
+        for ($day = $first; $day->lte($last); $day = $by === 'daily' ? $day->addDay() : $day->addMonthNoOverflow()) {
             $key = $day->format($by === 'daily' ? 'Y-m-d' : 'Y-m');
             $points[] = ['key' => $key, 'total' => $counted[$key] ?? 0];
         }

@@ -1129,3 +1129,23 @@ export function findActiveNavItem(
 
     return best;
 }
+
+/**
+ * One step up from the open page: a page inside an item leads to the item, an
+ * item to the first page of its group, and that one to the start page. Null on
+ * the start page itself. The label is the page it leads to.
+ */
+export function stepBack(
+    active: { group: NavGroup; item: NavLink },
+    url: string,
+    home: string,
+): Pick<NavLink, 'href' | 'label'> | null {
+    const path = url.split(/[?#]/)[0].replace(/(.)\/+$/, '$1');
+    const first = active.group.items[0];
+
+    if (path === home) return null;
+    if (path !== active.item.href) return active.item;
+    if (path !== first.href) return first;
+
+    return { href: home, label: 'nav.dashboard' };
+}

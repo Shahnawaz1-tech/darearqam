@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from 'react';
+import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import { cardClass } from '@/components/exams/shared';
 import { useI18n } from '@/lib/i18n';
 
@@ -41,16 +41,19 @@ function roof(highest: number): number {
 /** Applications over time, one column a day or month. */
 export function Columns({
     title,
+    actions,
     points,
 }: {
     title: string;
+    /** Beside the title: another view of the same figures. */
+    actions?: ReactNode;
     points: { key: string; label: string; short: string; total: number }[];
 }) {
     const { t, n } = useI18n();
     const [at, setAt] = useState<number | null>(null);
     const total = points.reduce((sum, point) => sum + point.total, 0);
     const top = roof(Math.max(...points.map((point) => point.total), 0));
-    const shown = at === null ? null : points[at];
+    const shown = at === null ? null : (points[at] ?? null);
     // About six labels, however many columns there are.
     const every = Math.ceil(points.length / 6);
 
@@ -69,18 +72,26 @@ export function Columns({
 
     return (
         <section className={`${cardClass} min-w-0`}>
-            <h2 className="font-semibold">{title}</h2>
-            <p className="text-sm text-muted-foreground" aria-live="polite">
-                {shown
-                    ? t('admissions.onDay', {
-                          total: shown.total,
-                          day: shown.label,
-                      })
-                    : t('admissions.inAll', { total })}
-            </p>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                    <h2 className="font-semibold">{title}</h2>
+                    <p
+                        className="text-sm text-muted-foreground"
+                        aria-live="polite"
+                    >
+                        {shown
+                            ? t('admissions.onDay', {
+                                  total: shown.total,
+                                  day: shown.label,
+                              })
+                            : t('admissions.inAll', { total })}
+                    </p>
+                </div>
+                {actions}
+            </div>
             {/* Time runs from left to right in every language here, as in the other charts. */}
             <div dir="ltr" className="mt-4 flex gap-2">
-                <div className="flex h-36 shrink-0 flex-col justify-between text-end text-xs text-muted-foreground tabular-nums">
+                <div className="flex h-44 shrink-0 flex-col justify-between text-end text-xs text-muted-foreground tabular-nums">
                     {[top, top / 2, 0].map((step) => (
                         <span key={step} className="-my-2 leading-4">
                             {n(step)}
@@ -96,7 +107,7 @@ export function Columns({
                         onFocus={() => setAt(at ?? points.length - 1)}
                         onBlur={() => setAt(null)}
                         onPointerLeave={() => setAt(null)}
-                        className="relative flex h-36 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                        className="relative flex h-44 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                     >
                         {[0, 50, 100].map((height) => (
                             <span
@@ -114,7 +125,7 @@ export function Columns({
                                 className="relative flex h-full min-w-0 flex-1 items-end justify-center px-px"
                             >
                                 <span
-                                    className={`block w-full max-w-6 rounded-t-sm bg-chart-1 transition-opacity motion-reduce:transition-none ${at !== null && at !== index ? 'opacity-45' : ''}`}
+                                    className={`block w-full max-w-6 rounded-t bg-chart-1 transition-opacity motion-reduce:transition-none ${at !== null && at !== index ? 'opacity-45' : ''}`}
                                     style={{
                                         height: `${(point.total / top) * 100}%`,
                                         minHeight: point.total > 0 ? 2 : 0,
@@ -174,46 +185,75 @@ export function Columns({
 }
 
 /** Applications by branch, program or session, the largest first. */
-export function Bars({ title, rows }: { title: string; rows: Tally[] }) {
+export function Bars({
+    title,
+    actions,
+    rows,
+}: {
+    title: string;
+    actions?: ReactNode;
+    rows: Tally[];
+}) {
     const { t, n } = useI18n();
     const highest = Math.max(...rows.map((row) => row.received), 1);
-    // A long tail is in the table; ten bars are enough to compare.
-    const shown = rows.slice(0, 10);
+    // A long tail is in the table; eight bars are enough to compare.
+    const shown = rows.slice(0, 8);
 
     return (
         <section className={`${cardClass} min-w-0`}>
-            <h2 className="mb-3 font-semibold">{title}</h2>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-semibold">{title}</h2>
+                {actions}
+            </div>
             {rows.length === 0 && (
                 <p className="text-sm text-muted-foreground">
                     {t('admissions.nothing')}
                 </p>
             )}
             {rows.length > 0 && (
-                <ul className="grid gap-3 text-sm">
+                <ul className="grid gap-4 text-sm">
                     {shown.map((row, index) => (
-                        <li
-                            key={index}
-                            className="group"
-                            title={t('admissions.barHint', {
-                                received: row.received,
-                                enrolled: row.enrolled,
-                            })}
-                        >
-                            <span className="mb-1 block truncate">
-                                {row.label ?? t('admissions.notChosen')}
+                        <li key={index}>
+                            <span className="mb-1.5 flex items-baseline justify-between gap-3">
+                                <span className="min-w-0 font-medium break-words">
+                                    <bdi>
+                                        {row.label ?? t('admissions.notChosen')}
+                                    </bdi>
+                                </span>
+                                <span className="font-semibold tabular-nums">
+                                    {n(row.received)}
+                                </span>
                             </span>
-                            <span className="flex items-center gap-2">
+                            <span
+                                aria-hidden="true"
+                                className="block h-2 overflow-hidden rounded-full bg-subtle"
+                            >
                                 <span
-                                    aria-hidden="true"
-                                    className="block h-3 rounded-e-sm bg-chart-1 transition-opacity group-hover:opacity-80"
+                                    className="block h-full rounded-e-full bg-chart-1 transition-[width] duration-500 motion-reduce:transition-none"
                                     style={{
-                                        width: `${(row.received / highest) * 85}%`,
+                                        width: `${(row.received / highest) * 100}%`,
                                         minWidth: 2,
                                     }}
                                 />
-                                <span className="tabular-nums">
-                                    {n(row.received)}
-                                </span>
+                            </span>
+                            <span className="mt-1.5 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+                                {(
+                                    [
+                                        'waiting',
+                                        'approved',
+                                        'enrolled',
+                                        'rejected',
+                                    ] as const
+                                )
+                                    .filter((key) => row[key] > 0)
+                                    .map((key) => (
+                                        <span key={key}>
+                                            {t(`admissions.${key}`)}:{' '}
+                                            <span className="tabular-nums">
+                                                {n(row[key])}
+                                            </span>
+                                        </span>
+                                    ))}
                             </span>
                         </li>
                     ))}

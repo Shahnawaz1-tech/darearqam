@@ -13,9 +13,11 @@ use App\Models\AdmissionDocumentType;
 use App\Models\Branch;
 use App\Models\User;
 use App\Services\Admissions\AdmissionFigures;
+use App\Services\Admissions\AdmissionOptions;
 use App\Services\Admissions\AdmissionPresenter;
 use App\Support\MoneyList;
 use App\Support\StudentAccess;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -41,7 +43,7 @@ class AdmissionReportController extends Controller
     /** @var array<int, int>|null */
     private ?array $required = null;
 
-    public function __construct(private readonly AdmissionFigures $figures, private readonly StudentAccess $access) {}
+    public function __construct(private readonly AdmissionFigures $figures, private readonly StudentAccess $access, private readonly AdmissionOptions $options) {}
 
     public function dashboard(Request $request): Response
     {
@@ -50,8 +52,10 @@ class AdmissionReportController extends Controller
         $filters = $this->filters($request);
 
         return Inertia::render('admin/admission-dashboard', [
-            'figures' => $this->figures->dashboard($user, $filters),
+            'figures' => fn (): array => $this->figures->dashboard($user, $filters),
             'filters' => $filters,
+            'season' => fn (): ?array => $this->season(),
+            'online' => fn (): ?array => $user->isMadrasaAdmin() ? $this->options->online($this->tenant()) : null,
             ...$this->choices($user),
         ]);
     }
@@ -237,6 +241,26 @@ class AdmissionReportController extends Controller
             'branch_id' => $this->number($request, 'branch_id'),
             'from' => $day('from'),
             'to' => $day('to'),
+        ];
+    }
+
+    /** @return array{name: string, hijri: string|null, opens: string|null, closes: string|null, open: bool, days_left: int|null}|null The admission days of the current session. */
+    private function season(): ?array
+    {
+        $session = AcademicSession::query()->active()->current()->first();
+        if ($session === null) {
+            return null;
+        }
+        $open = $session->admissionsAreOpen();
+
+        return [
+            'name' => $session->name,
+            'hijri' => $session->hijri_label,
+            'opens' => $session->admissions_open_at?->toDateString(),
+            'closes' => $session->admissions_close_at?->toDateString(),
+            'open' => $open,
+            'days_left' => ! $open || $session->admissions_close_at === null ? null
+                : (int) CarbonImmutable::parse($this->today()->toDateString())->diffInDays(CarbonImmutable::parse($session->admissions_close_at->toDateString())),
         ];
     }
 

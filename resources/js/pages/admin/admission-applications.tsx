@@ -27,6 +27,16 @@ import { create, index, show } from '@/routes/admin/admission-applications';
 import { dashboard as admissionDashboard } from '@/routes/admin/admissions';
 import { isolate } from '@/components/admissions/isolate';
 
+/** The groups the overview links to, in its words. */
+const SHOWN = {
+    received: 'applications.show.received',
+    open: 'admissions.card.open',
+    papers: 'admissions.todo.papers',
+    late_results: 'admissions.todo.late_results',
+    today: 'admissions.todo.today',
+    to_confirm: 'admissions.todo.to_confirm',
+} as const;
+
 type Filters = {
     search: string;
     status: string;
@@ -36,6 +46,8 @@ type Filters = {
     academic_session_id: string;
     from: string;
     to: string;
+    /** A group of applications counted on the overview, or none. */
+    show: '' | keyof typeof SHOWN;
 };
 type Props = {
     applications: Paginated<ApplicationRow>;
@@ -56,6 +68,7 @@ const NO_FILTERS: Filters = {
     academic_session_id: '',
     from: '',
     to: '',
+    show: '',
 };
 
 export default function AdmissionApplications({
@@ -76,6 +89,9 @@ export default function AdmissionApplications({
     const filtered = Object.values(filters).some(Boolean);
     // The dashboard links here with several statuses at once.
     const chosen: string[] = filters.status.split(',');
+    // "All" is not on while only one group of the overview is shown.
+    const on = (status: string) =>
+        chosen.includes(status) && (status !== '' || filters.show === '');
 
     function apply(next: Filters) {
         setDraft(next);
@@ -139,6 +155,23 @@ export default function AdmissionApplications({
                 }
             />
             {online && <OnlineSwitch online={online} />}
+            {filters.show !== '' && (
+                <p className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-info-border bg-info-soft px-4 py-2 text-sm text-info-ink">
+                    <span className="font-medium">
+                        {t('applications.showing', {
+                            what: t(SHOWN[filters.show]),
+                        })}
+                    </span>
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        className="text-foreground"
+                        onClick={() => apply({ ...filters, show: '' })}
+                    >
+                        {t('admissions.seeAll')}
+                    </Button>
+                </p>
+            )}
             <nav
                 aria-label={t('applications.status')}
                 className="flex flex-wrap gap-2"
@@ -158,11 +191,9 @@ export default function AdmissionApplications({
                     <Button
                         key={status}
                         size="sm"
-                        variant={
-                            chosen.includes(status) ? 'default' : 'outline'
-                        }
-                        aria-pressed={chosen.includes(status)}
-                        onClick={() => apply({ ...draft, status })}
+                        variant={on(status) ? 'default' : 'outline'}
+                        aria-pressed={on(status)}
+                        onClick={() => apply({ ...draft, status, show: '' })}
                     >
                         {status === ''
                             ? t('applications.all')

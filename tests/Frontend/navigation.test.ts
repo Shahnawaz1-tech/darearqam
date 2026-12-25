@@ -3,6 +3,7 @@ import {
     buildNavigation,
     findActiveNavItem,
     homeHref,
+    stepBack,
     type NavGroup,
 } from '@/lib/navigation';
 import { can, menuOf, ROLES } from './roles';
@@ -171,5 +172,44 @@ describe('the open page', () => {
         expect(activeFor('parent', '/parent/children/7/fees')).toBe(
             'overview/parent-dashboard',
         );
+    });
+});
+
+describe('one step back', () => {
+    const back = (role: (typeof ROLES)[number], url: string) => {
+        const groups = buildNavigation(can(role));
+
+        return (
+            stepBack(findActiveNavItem(groups, url)!, url, homeHref(can(role)))
+                ?.href ?? null
+        );
+    };
+
+    test.each([
+        ['/admin/admissions', '/admin/students'],
+        ['/admin/admissions?from=2026-12-01', '/admin/students'],
+        ['/admin/admissions/reports', '/admin/admissions'],
+        ['/admin/admission-applications/5', '/admin/admission-applications'],
+        ['/admin/students', '/admin/dashboard'],
+        ['/admin/students/7?tab=fees', '/admin/students'],
+        ['/admin/dashboard', null],
+    ])('from %s to %s', (from, to) => {
+        expect(back('owner', from)).toBe(to);
+    });
+
+    test('nobody is sent to a page they may not open', () => {
+        for (const role of ROLES) {
+            const groups = buildNavigation(can(role));
+            const open = groups.flatMap(({ items }) =>
+                items.map((i) => i.href),
+            );
+
+            for (const href of open) {
+                const to = back(role, href);
+                expect(
+                    to === null || [...open, '/dashboard'].includes(to),
+                ).toBe(true);
+            }
+        }
     });
 });
