@@ -34,6 +34,11 @@ import type {
 } from '@/components/admin/admission-form-data';
 import { formatDate, inputClass } from '@/components/exams/shared';
 import {
+    loginQuestion,
+    type LoginAccount,
+    type LoginAction,
+} from '@/components/students/login-question';
+import {
     StudentAvatar,
     StudentStatus,
 } from '@/components/students/student-identity';
@@ -203,38 +208,9 @@ export function StudentRecords({
         });
     const askLogin = (
         student: StudentRow,
-        account: 'student' | 'parent',
-        action: 'enable' | 'disable' | 'reset',
-    ) => {
-        const text = {
-            reset: {
-                student: 'students.confirmResetStudent',
-                parent: 'students.confirmResetParent',
-            },
-            disable: {
-                student: 'students.confirmDisableStudent',
-                parent: 'students.confirmDisableParent',
-            },
-            enable: {
-                student: 'students.confirmEnableStudent',
-                parent: 'students.confirmEnableParent',
-            },
-        } as const;
-        const button = {
-            reset: 'students.emailPasswordLink',
-            disable: 'students.disableLogin',
-            enable: 'students.enableLogin',
-        } as const;
-
-        ask({
-            title: student.name,
-            text: t(text[action][account]),
-            action: t(button[action]),
-            url: `/admin/students/${student.id}/account`,
-            data: { account, action },
-            destructive: action === 'disable',
-        });
-    };
+        account: LoginAccount,
+        action: LoginAction,
+    ) => ask(loginQuestion(t, student, account, action));
 
     return (
         <section
@@ -872,8 +848,8 @@ function Actions({
     onRestore: (student: StudentRow) => void;
     onLogin: (
         student: StudentRow,
-        account: 'student' | 'parent',
-        action: 'enable' | 'disable' | 'reset',
+        account: LoginAccount,
+        action: LoginAction,
     ) => void;
 }) {
     const { t } = useI18n();

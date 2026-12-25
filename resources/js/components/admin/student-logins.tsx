@@ -1,9 +1,22 @@
 import { router } from '@inertiajs/react';
-import { KeyRound, Link2, Plus, Unlink } from 'lucide-react';
+import {
+    KeyRound,
+    Link2,
+    Mail,
+    Plus,
+    Unlink,
+    UserRoundCheck,
+    UserRoundX,
+} from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
+import { useQuestion } from '@/components/academics/form';
 import { cardClass, inputClass } from '@/components/exams/shared';
 import InputError from '@/components/input-error';
+import {
+    loginQuestion,
+    type LoginAction,
+} from '@/components/students/login-question';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -43,13 +56,14 @@ type Removal = { url: string; login: Login; student: boolean };
 
 /** Shows which logins open this student's pages, and links or removes them. */
 export function StudentLogins({
-    studentId,
+    student,
     logins,
 }: {
-    studentId: number;
+    student: { id: number; name: string };
     logins: Logins;
 }) {
     const { t } = useI18n();
+    const { ask, dialog: question } = useQuestion();
     // The content stays while a dialog closes, so it does not blink empty.
     const [dialog, setDialog] = useState<'link' | 'remove' | null>(null);
     const [target, setTarget] = useState<Target | null>(null);
@@ -57,7 +71,7 @@ export function StudentLogins({
     const [formKey, setFormKey] = useState(0);
     const [error, setError] = useState<string>();
     const [processing, setProcessing] = useState(false);
-    const base = `/admin/students/${studentId}/logins`;
+    const base = `/admin/students/${student.id}/logins`;
 
     function remove() {
         if (!removal) return;
@@ -86,10 +100,10 @@ export function StudentLogins({
     }
 
     return (
-        <section className={cardClass}>
-            <h2 className="flex items-center gap-2 text-lg font-semibold">
-                <KeyRound className="size-5" aria-hidden />
-                {t('logins.title')}
+        <section className={`${cardClass} shadow-sm`}>
+            <h2 className="flex items-center gap-2 text-base font-semibold text-brand-ink">
+                <KeyRound className="size-4.5" aria-hidden />
+                {t('studentProfile.logins')}
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
                 {t('logins.hint')}
@@ -100,6 +114,9 @@ export function StudentLogins({
                     who={t('logins.student')}
                     login={logins.student}
                     onLink={() => openLink({ type: 'student' })}
+                    onAccount={(action) =>
+                        ask(loginQuestion(t, student, 'student', action))
+                    }
                     onRemove={(login) =>
                         askRemoval({
                             url: `${base}/student`,
@@ -120,6 +137,17 @@ export function StudentLogins({
                                 guardianId: parent.guardianId,
                                 name: parent.name,
                             })
+                        }
+                        onAccount={(action) =>
+                            ask(
+                                loginQuestion(
+                                    t,
+                                    student,
+                                    'parent',
+                                    action,
+                                    parent.guardianId,
+                                ),
+                            )
                         }
                         onRemove={(login) =>
                             askRemoval({
@@ -197,6 +225,7 @@ export function StudentLogins({
                     </div>
                 </DialogContent>
             </Dialog>
+            {question}
         </section>
     );
 }
@@ -206,12 +235,14 @@ function LoginRow({
     detail,
     login,
     onLink,
+    onAccount,
     onRemove,
 }: {
     who: string;
     detail?: string;
     login: Login | null;
     onLink: () => void;
+    onAccount: (action: LoginAction) => void;
     onRemove: (login: Login) => void;
 }) {
     const { t } = useI18n();
@@ -252,16 +283,62 @@ function LoginRow({
                 )}
             </div>
             {login ? (
-                <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    aria-label={`${t('logins.remove')}: ${who}`}
-                    onClick={() => onRemove(login)}
-                >
-                    <Unlink className="size-4" aria-hidden />
-                    {t('logins.remove')}
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                    {login.state !== 'no_access' && (
+                        <>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                aria-label={`${t('students.emailPasswordLink')}: ${who}`}
+                                onClick={() => onAccount('reset')}
+                            >
+                                <Mail className="size-4" aria-hidden />
+                                {t('students.emailPasswordLink')}
+                            </Button>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                aria-label={`${t(login.state === 'active' ? 'students.disableLogin' : 'students.enableLogin')}: ${who}`}
+                                onClick={() =>
+                                    onAccount(
+                                        login.state === 'active'
+                                            ? 'disable'
+                                            : 'enable',
+                                    )
+                                }
+                            >
+                                {login.state === 'active' ? (
+                                    <UserRoundX
+                                        className="size-4"
+                                        aria-hidden
+                                    />
+                                ) : (
+                                    <UserRoundCheck
+                                        className="size-4"
+                                        aria-hidden
+                                    />
+                                )}
+                                {t(
+                                    login.state === 'active'
+                                        ? 'students.disableLogin'
+                                        : 'students.enableLogin',
+                                )}
+                            </Button>
+                        </>
+                    )}
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        aria-label={`${t('logins.remove')}: ${who}`}
+                        onClick={() => onRemove(login)}
+                    >
+                        <Unlink className="size-4" aria-hidden />
+                        {t('logins.remove')}
+                    </Button>
+                </div>
             ) : (
                 <Button
                     type="button"

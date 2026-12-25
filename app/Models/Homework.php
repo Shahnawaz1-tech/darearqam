@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $class_id
  * @property int|null $section_id
  * @property int|null $subject_id
+ * @property int|null $course_id
  * @property int|null $created_by
  * @property string $title
  * @property string|null $description
@@ -23,6 +24,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read MadrasaClass|null $class
  * @property-read StudentSection|null $section
  * @property-read Subject|null $subject
+ * @property-read Course|null $course
  */
 class Homework extends TenantOwnedModel
 {
@@ -52,6 +54,12 @@ class Homework extends TenantOwnedModel
     public function subject(): BelongsTo
     {
         return $this->belongsTo(Subject::class);
+    }
+
+    /** @return BelongsTo<Course, $this> */
+    public function course(): BelongsTo
+    {
+        return $this->belongsTo(Course::class);
     }
 
     /** @return HasMany<HomeworkSubmission, $this> */

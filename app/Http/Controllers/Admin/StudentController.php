@@ -50,11 +50,15 @@ class StudentController extends Controller
         $data = $request->validate([
             'account' => ['required', Rule::in(['student', 'parent'])],
             'action' => ['required', Rule::in(['enable', 'disable', 'reset'])],
+            // Which parent, for a student with more than one parent login.
+            'guardian_id' => ['nullable', 'integer'],
         ]);
 
         $user = $data['account'] === 'student'
             ? $student->user
-            : $student->guardians()->whereNotNull('user_id')->with('user')->get()->pluck('user')->filter()->first();
+            : $student->guardians()->whereNotNull('user_id')->with('user')
+                ->when(isset($data['guardian_id']), fn ($query) => $query->whereKey($data['guardian_id']))
+                ->get()->pluck('user')->filter()->first();
         abort_unless($user instanceof User, 404, __('No linked login account was found.'));
 
         $tenant = app(TenantContext::class)->current();
@@ -246,8 +250,7 @@ class StudentController extends Controller
                 'admitted_at' => $s->admission_date?->toDateString(),
                 'deleted_at' => $s->deleted_at?->toIso8601String(),
                 'section' => $s->section?->name,
-                // The photo the student put on their own login, else the one the office took.
-                'photo_url' => $s->user->avatar ?? ($s->photo ? route('student-files.students.photo', ['student' => $s->id]) : null),
+                'photo_url' => $s->photoUrl(),
                 'student_login' => $s->user ? ['email' => $s->user->email, 'active' => $s->user->is_active && ! $stopped->has($s->user_id)] : null,
                 'parent_login' => $s->guardians->firstWhere('is_primary', true)?->user
                     ? ['email' => $s->guardians->firstWhere('is_primary', true)->user->email, 'active' => $s->guardians->firstWhere('is_primary', true)->user->is_active && ! $stopped->has($s->guardians->firstWhere('is_primary', true)->user_id)]

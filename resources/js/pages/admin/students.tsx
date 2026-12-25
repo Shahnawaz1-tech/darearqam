@@ -11,10 +11,9 @@ import React, { useEffect, useState } from 'react';
 import { formatDate } from '@/components/exams/shared';
 import { useI18n } from '@/lib/i18n';
 import { isolate } from '@/components/admissions/isolate';
-import type { LoginLinks } from '@/components/students/login-links-dialog';
-import { LoginLinksDialog } from '@/components/students/login-links-dialog';
 import { StudentRecords } from '@/components/students/student-records';
 import type { PaginatedStudents, StudentFilters } from '@/components/students/student-records';
+import { useNewLogins } from '@/components/students/use-new-logins';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -1041,18 +1040,8 @@ export default function Students(props: Props) {
     const isMobile = useIsMobile();
     const { url } = usePage();
     const admissionMode = url.split('?')[0] === '/admin/admission';
-    const [newLogins, setNewLogins] = useState<LoginLinks | null>(null);
-
     // Kept here because saving on a phone swaps the form for the phone list.
-    useEffect(
-        () =>
-            router.on('flash', (event) => {
-                const data = (event as CustomEvent).detail?.flash
-                    ?.admissionAccountSetupSent;
-                if (data) setNewLogins(data);
-            }),
-        [],
-    );
+    const newLogins = useNewLogins();
 
     return (
         <>
@@ -1067,12 +1056,7 @@ export default function Students(props: Props) {
             ) : (
                 <StudentsDesktop {...props} />
             )}
-            {newLogins && (
-                <LoginLinksDialog
-                    {...newLogins}
-                    onClose={() => setNewLogins(null)}
-                />
-            )}
+            {newLogins}
         </>
     );
 }

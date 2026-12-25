@@ -70,6 +70,13 @@ const words: Record<string, TranslationKey> = {
     student_section_changed: 'words.studentSectionChanged',
     student_completed: 'words.studentCompleted',
     student_withdrawn: 'words.studentWithdrawn',
+    student_login_linked: 'words.studentLoginLinked',
+    student_login_unlinked: 'words.studentLoginUnlinked',
+    parent_login_linked: 'words.parentLoginLinked',
+    parent_login_unlinked: 'words.parentLoginUnlinked',
+    admission_reopened: 'words.admissionReopened',
+    wifaq_result: 'words.wifaqResult',
+    wifaq_registration: 'words.wifaqRegistration',
 
     birth_certificate: 'studentProfile.birthCertificate',
     b_form: 'studentProfile.bForm',
