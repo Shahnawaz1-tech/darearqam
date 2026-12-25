@@ -6,6 +6,7 @@ import { show } from '@/actions/App/Http/Controllers/Admin/StudentProfileControl
 import { MobilePageHeader } from '@/components/mobile/MobilePageHeader';
 import { MobileSearchBar } from '@/components/mobile/MobileSearchBar';
 import { MobileStudentCard } from '@/components/mobile/MobileStudentCard';
+import { StudentAvatar } from '@/components/students/student-identity';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
@@ -14,6 +15,7 @@ export interface MobileStudentRow {
     name: string;
     roll_number: string | null;
     status: string;
+    photo_url: string | null;
     class: { id: number; name: string } | null;
 }
 
@@ -156,6 +158,7 @@ export function MobileStudents({ students, filters, overview, canManage, canArch
                             // An archived record has no profile page; it can only be restored.
                             archived ? (
                                 <div key={student.id} className="flex items-center gap-3 rounded-2xl bg-card p-3 shadow-sm">
+                                    <StudentAvatar name={student.name} photo={student.photo_url} className="size-12" />
                                     <div className="min-w-0 flex-1 text-sm">
                                         <p className="truncate font-bold">{student.name}</p>
                                         {student.class && (
@@ -179,6 +182,7 @@ export function MobileStudents({ students, filters, overview, canManage, canArch
                                     name={student.name}
                                     className={student.class?.name}
                                     roll={student.roll_number}
+                                    photo={student.photo_url}
                                     status={student.status}
                                 />
                             ),

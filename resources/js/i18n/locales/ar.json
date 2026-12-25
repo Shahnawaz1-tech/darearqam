@@ -5398,5 +5398,18 @@
     "myProfile.removePhoto": "إزالة الصورة",
     "myProfile.savePhoto": "حفظ الصورة",
     "myProfile.photoUnreadable": "تعذر فتح هذه الصورة. اختر صورة JPG أو PNG أو WebP.",
-    "myProfile.photoTooSmall": "هذه الصورة صغيرة جداً. اختر صورة لا يقل عرضها وارتفاعها عن {side} بكسل."
+    "myProfile.photoTooSmall": "هذه الصورة صغيرة جداً. اختر صورة لا يقل عرضها وارتفاعها عن {side} بكسل.",
+    "students.showingRange": "عرض {from}–{to} من أصل {total} طالبًا",
+    "students.showArchived": "عرض المؤرشفين",
+    "students.selectedCount": "تم تحديد {count}",
+    "students.clearSelection": "إلغاء التحديد",
+    "students.selectAllHere": "تحديد كل الطلاب النشطين في هذه الصفحة",
+    "students.onlyActiveSelectable": "يمكن تحديد الطلاب النشطين فقط للترفيع.",
+    "students.moreActions": "إجراءات أخرى لـ {name}",
+    "students.viewProfile": "عرض الملف",
+    "students.emailPasswordLink": "إرسال رابط كلمة المرور",
+    "students.disableLogin": "تعطيل الدخول",
+    "students.enableLogin": "تمكين الدخول",
+    "students.archiveStudent": "أرشفة الطالب",
+    "students.restoreStudent": "هل تريد استعادة «{name}» إلى قائمة الطلاب؟"
 }

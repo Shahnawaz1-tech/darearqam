@@ -5069,5 +5069,18 @@
     "myProfile.removePhoto": "Remove photo",
     "myProfile.savePhoto": "Save photo",
     "myProfile.photoUnreadable": "This photo could not be opened. Choose a JPG, PNG or WebP photo.",
-    "myProfile.photoTooSmall": "This photo is too small. Choose one that is at least {side} pixels wide and high."
+    "myProfile.photoTooSmall": "This photo is too small. Choose one that is at least {side} pixels wide and high.",
+    "students.showingRange": "Showing {from}–{to} of {total} students",
+    "students.showArchived": "Show archived",
+    "students.selectedCount": "{count} selected",
+    "students.clearSelection": "Clear selection",
+    "students.selectAllHere": "Select all active students on this page",
+    "students.onlyActiveSelectable": "Only active students can be selected for promotion.",
+    "students.moreActions": "More actions for {name}",
+    "students.viewProfile": "View profile",
+    "students.emailPasswordLink": "Email password link",
+    "students.disableLogin": "Disable login",
+    "students.enableLogin": "Enable login",
+    "students.archiveStudent": "Archive student",
+    "students.restoreStudent": "Restore \"{name}\" to the student list?"
 }

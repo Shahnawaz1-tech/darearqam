@@ -5069,5 +5069,18 @@
     "myProfile.removePhoto": "تصویر ہٹائیں",
     "myProfile.savePhoto": "تصویر محفوظ کریں",
     "myProfile.photoUnreadable": "یہ تصویر کھل نہیں سکی۔ JPG، PNG یا WebP تصویر چنیں۔",
-    "myProfile.photoTooSmall": "یہ تصویر بہت چھوٹی ہے۔ ایسی تصویر چنیں جو کم از کم {side} پکسل چوڑی اور اونچی ہو۔"
+    "myProfile.photoTooSmall": "یہ تصویر بہت چھوٹی ہے۔ ایسی تصویر چنیں جو کم از کم {side} پکسل چوڑی اور اونچی ہو۔",
+    "students.showingRange": "{total} میں سے {from} تا {to} طلبہ دکھائے جا رہے ہیں",
+    "students.showArchived": "آرکائیو شدہ دکھائیں",
+    "students.selectedCount": "{count} منتخب",
+    "students.clearSelection": "انتخاب ختم کریں",
+    "students.selectAllHere": "اس صفحے کے تمام فعال طلبہ کو چنیں",
+    "students.onlyActiveSelectable": "ترقی کے لیے صرف فعال طلبہ چنے جا سکتے ہیں۔",
+    "students.moreActions": "{name} کے لیے مزید اختیارات",
+    "students.viewProfile": "پروفائل دیکھیں",
+    "students.emailPasswordLink": "پاس ورڈ کا لنک ای میل کریں",
+    "students.disableLogin": "لاگ ان بند کریں",
+    "students.enableLogin": "لاگ ان چالو کریں",
+    "students.archiveStudent": "طالب علم کو آرکائیو کریں",
+    "students.restoreStudent": "\"{name}\" کو طلبہ کی فہرست میں بحال کریں؟"
 }

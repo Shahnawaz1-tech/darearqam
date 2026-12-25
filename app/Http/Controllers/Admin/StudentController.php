@@ -146,7 +146,7 @@ class StudentController extends Controller
             'admission_date_from' => ['nullable', 'date'],
             'admission_date_to' => ['nullable', 'date', 'after_or_equal:admission_date_from'],
             'gender' => ['nullable', Rule::in(['male', 'female', 'other'])],
-            'status' => ['nullable', Rule::in(['active', 'pending_admission', 'inactive', 'suspended', 'transferred', 'graduated', 'withdrawn'])],
+            'status' => ['nullable', Rule::in(['active', 'pending_admission', 'inactive', 'suspended', 'transferred', 'graduated', 'dropped', 'withdrawn'])],
             'hifz' => ['nullable', Rule::in(['0', '1'])],
             'sort' => ['nullable', Rule::in(['name', 'admission_number', 'admission_date', 'created_at'])],
             'direction' => ['nullable', Rule::in(['asc', 'desc'])],
@@ -165,7 +165,7 @@ class StudentController extends Controller
             $studentQuery->onlyTrashed();
         }
         $studentQuery
-            ->with(['class:id,name', 'section:id,name', 'user:id,email,is_active', 'guardians.user:id,name,email,is_active']);
+            ->with(['class:id,name', 'section:id,name', 'user:id,email,is_active,avatar_path', 'guardians.user:id,name,email,is_active']);
 
         if (($filters['search'] ?? '') !== '') {
             $search = $filters['search'];
@@ -246,7 +246,8 @@ class StudentController extends Controller
                 'admitted_at' => $s->admission_date?->toDateString(),
                 'deleted_at' => $s->deleted_at?->toIso8601String(),
                 'section' => $s->section?->name,
-                'photo_url' => $s->photo ? route('student-files.students.photo', ['student' => $s->id]) : null,
+                // The photo the student put on their own login, else the one the office took.
+                'photo_url' => $s->user->avatar ?? ($s->photo ? route('student-files.students.photo', ['student' => $s->id]) : null),
                 'student_login' => $s->user ? ['email' => $s->user->email, 'active' => $s->user->is_active && ! $stopped->has($s->user_id)] : null,
                 'parent_login' => $s->guardians->firstWhere('is_primary', true)?->user
                     ? ['email' => $s->guardians->firstWhere('is_primary', true)->user->email, 'active' => $s->guardians->firstWhere('is_primary', true)->user->is_active && ! $stopped->has($s->guardians->firstWhere('is_primary', true)->user_id)]
