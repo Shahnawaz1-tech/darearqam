@@ -89,6 +89,7 @@ use App\Http\Controllers\Platform\DemoRequestController as PlatformDemoRequestCo
 use App\Http\Controllers\Platform\MadrasaController as PlatformMadrasaController;
 use App\Http\Controllers\Platform\OverviewController;
 use App\Http\Controllers\Platform\PlanController;
+use App\Http\Controllers\Platform\PlanPaymentController;
 use App\Http\Controllers\Platform\SiteSettingsController;
 use App\Http\Controllers\Public\AdmissionApplyController;
 use App\Http\Controllers\Public\CrawlerController;
@@ -945,6 +946,9 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::get('madrasas/{tenant}', [PlatformMadrasaController::class, 'show'])->name('madrasas.show');
         Route::patch('madrasas/{tenant}/status', [PlatformMadrasaController::class, 'status'])->name('madrasas.status');
         Route::put('madrasas/{tenant}/subscription', [PlatformMadrasaController::class, 'subscription'])->name('madrasas.subscription');
+        Route::post('madrasas/{tenant}/payments', [PlanPaymentController::class, 'store'])->name('madrasas.payments.store');
+        Route::get('payments', [PlanPaymentController::class, 'index'])->name('payments.index');
+        Route::post('payments/{planPayment}/cancel', [PlanPaymentController::class, 'cancel'])->name('payments.cancel');
         Route::get('plans', [PlanController::class, 'index'])->name('plans.index');
         Route::post('plans', [PlanController::class, 'store'])->name('plans.store');
         Route::put('plans/settings', [PlanController::class, 'settings'])->name('plans.settings');

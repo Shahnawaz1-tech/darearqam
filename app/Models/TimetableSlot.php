@@ -36,6 +36,36 @@ class TimetableSlot extends TenantOwnedModel
         return ['weekday' => 'integer'];
     }
 
+    /**
+     * The week of one student: periods of the whole class and of their own
+     * section, never of another section.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function forFamily(Student $student): array
+    {
+        if ($student->class_id === null) {
+            return [];
+        }
+
+        return array_values(self::query()
+            ->with(['subject:id,name,tenant_id', 'course:id,title,tenant_id', 'teacher:id,name'])
+            ->where('class_id', $student->class_id)
+            ->where(fn ($query) => $query->whereNull('section_id')
+                ->when($student->section_id !== null, fn ($own) => $own->orWhere('section_id', $student->section_id)))
+            ->orderBy('weekday')->orderBy('starts_at')->get()
+            ->map(fn (self $slot): array => [
+                'id' => $slot->id,
+                'weekday' => $slot->weekday,
+                'startsAt' => substr($slot->starts_at, 0, 5),
+                'endsAt' => substr($slot->ends_at, 0, 5),
+                'subject' => $slot->subject->name ?? $slot->course?->title,
+                'teacher' => $slot->teacher?->name,
+                'room' => $slot->room,
+                'liveUrl' => in_array(parse_url((string) $slot->live_url, PHP_URL_SCHEME), ['http', 'https'], true) ? $slot->live_url : null,
+            ])->all());
+    }
+
     /** @return BelongsTo<MadrasaClass, $this> */
     public function class(): BelongsTo
     {

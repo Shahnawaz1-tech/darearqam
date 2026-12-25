@@ -211,6 +211,8 @@
     "The madrasa is suspended.": "أُوقفت المدرسة.",
     "The madrasa is active again.": "المدرسة نشطة مجددًا.",
     "The plan is saved.": "حُفظت الخطة.",
+    "Payment :number is saved.": "حُفظت الدفعة :number.",
+    "Payment :number is cancelled.": "أُلغيت الدفعة :number.",
     "Madrasas are using this plan. Make it inactive instead.": "تستخدم مدارس هذه الخطة. اجعلها غير نشطة بدلًا من ذلك.",
     "The plan is deleted.": "حُذفت الخطة.",
     "The trial rules are saved.": "حُفظت قواعد التجربة.",

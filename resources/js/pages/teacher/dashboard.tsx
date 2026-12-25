@@ -1,6 +1,7 @@
 import { RemarkCategory } from '@/components/classwork/remark-list';
+import { formatDate, typeKey } from '@/components/exams/shared';
 import { useI18n } from '@/lib/i18n';
-import { Head, usePage } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { Bell, BookOpen, CalendarDays, CheckSquare, ClipboardCheck, Search, Users } from 'lucide-react';
 import { index as teacherHifz } from '@/routes/teacher/hifz';
 import { useTeacherShell } from '@/layouts/teacher-layout';
@@ -16,6 +17,7 @@ type Props = {
     weeklyTimetable:{id:number;weekday:number;subject:string;className:string;startsAt:string;endsAt:string;room:string;topic:string;liveUrl:string|null;isPast:boolean;isCurrent:boolean}[];
     currentWeekday:number;
     homeworkStatus:{id:number;title:string;className:string;status:string;submitted:number;total:number}[];
+    exams:{id:number;title:string;type:string;className:string|null;date:string|null;held:boolean}[];
     attendanceWeek:{classes:{id:number;name:string;studentCount:number}[];rows:AttendanceDay[]};
     attendanceRoster:RosterStudent[];
     attendanceSessions:Session[];
@@ -32,13 +34,14 @@ type Props = {
 
 export default function TeacherDashboard(props: Props) {
     const { t, search, setSearch } = useTeacherShell();
-    const { t: i18n } = useI18n();
+    const { t: i18n, locale } = useI18n();
     const { auth, tenancy } = usePage<{ auth: { user: { name: string } | null } }>().props;
-    useRefresh(30000, ['kpis', 'performance', 'announcements', 'upcoming', 'weeklyTimetable', 'currentWeekday', 'homeworkStatus', 'attendanceWeek', 'topStudents', 'parentMessages', 'notifications', 'hifzPending', 'leavePending', 'studentRemarks', 'atRisk'], { background: 'pause' });
+    useRefresh(30000, ['kpis', 'performance', 'announcements', 'upcoming', 'weeklyTimetable', 'currentWeekday', 'homeworkStatus', 'exams', 'attendanceWeek', 'topStudents', 'parentMessages', 'notifications', 'hifzPending', 'leavePending', 'studentRemarks', 'atRisk'], { background: 'pause' });
     const query = search.trim().toLocaleLowerCase();
     const matches = (values: (string | null | undefined)[]) => !query || values.some((value) => value?.toLocaleLowerCase().includes(query));
     const announcements = props.announcements.filter((item) => matches([item.title, item.detail]));
     const homeworkStatus = props.homeworkStatus.filter((item) => matches([item.title, item.className, item.status]));
+    const exams = props.exams.filter((item) => matches([item.title, item.className]));
     const parentMessages = props.parentMessages.filter((item) => matches([item.guardian, item.subject, item.body]));
     const studentRemarks = props.studentRemarks.filter((item) => matches([item.studentName, item.category, item.body]));
     const quickActions = [[ClipboardCheck,t.markAttendance,'#attendance'],[Users,t.hifzEntry,teacherHifz.url()]] as const;
@@ -99,6 +102,16 @@ export default function TeacherDashboard(props: Props) {
                     <section id="timetable" className={panel}><SectionTitle href="/teacher/timetable">{t.weeklyTimetable}</SectionTitle><WeeklyTimetable items={props.weeklyTimetable.filter((item) => matches([item.subject, item.className, item.room, item.topic]))} currentWeekday={props.currentWeekday} t={t}/></section>
                     <section id="homework" className={panel}><SectionTitle href="/teacher/homework">{t.homeworkStatus}</SectionTitle><HomeworkStatus items={homeworkStatus} t={t}/></section>
                 </div>
+                    <section id="exams" className={`${panel} scroll-mt-20`}>
+                        <SectionTitle href="/teacher/exams">{i18n('exams.title')}</SectionTitle>
+                        {exams.length ? <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{exams.map((exam) => <li key={exam.id}>
+                            <Link href={`/teacher/exams/${exam.id}`} className="block h-full rounded-xl border border-border bg-card p-3 hover:border-[var(--brand)] focus-visible:outline-2 focus-visible:outline-[var(--brand)]">
+                                <p className="text-sm font-semibold break-words"><bdi>{exam.title}</bdi></p>
+                                <p className="mt-1 text-xs break-words text-muted-foreground"><bdi>{exam.className}</bdi> · {i18n(typeKey(exam.type))} · <bdi>{formatDate(exam.date, locale)}</bdi></p>
+                                {exam.held && <p className="mt-2 w-fit rounded-md bg-warning-soft px-2 py-0.5 text-xs font-semibold text-warning-ink">{i18n('exams.waitingResults')}</p>}
+                            </Link>
+                        </li>)}</ul> : <p className="py-6 text-center text-sm text-muted-foreground">{i18n('exams.noneAhead')}</p>}
+                    </section>
                     <section id="attendance" className={panel}><SectionTitle>{t.attendanceTracker}</SectionTitle><AttendanceTracker classes={props.attendanceWeek.classes} rows={props.attendanceWeek.rows} roster={props.attendanceRoster} sessions={props.attendanceSessions} current={props.attendanceSession} date={props.attendanceDate} t={t}/></section>
                 <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                     <section className={panel}><SectionTitle>{t.topStudents}</SectionTitle><TopStudents items={props.topStudents}/></section>

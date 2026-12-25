@@ -11,7 +11,7 @@ use RuntimeException;
 
 class DemoAccountsSeeder extends Seeder
 {
-    private const PASSWORD = 'password';
+    public const PASSWORD = 'password';
 
     private const TENANT_NAME = 'Dar-e-Arqam  Madrasa';
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             
@@ -67,6 +67,10 @@ class DemoAccountsSeeder extends Seeder
         }
 
         $tenant->users()->sync($memberships, detaching: false);
+
+        if (DemoSuperAdminSeeder::allowed()) {
+            $this->call(DemoSuperAdminSeeder::class);
+        }
 
         $this->command?->info('Demo accounts seeded. Password for each account: '.self::PASSWORD);
     }

@@ -18,6 +18,7 @@ use App\Models\StudentFeeInvoice;
 use App\Models\StudentGuardian;
 use App\Models\StudentRemark;
 use App\Models\Tenant;
+use App\Models\TimetableSlot;
 use App\Models\WifaqEntry;
 use App\Notifications\AttendanceAlertRaised;
 use App\Services\Attendance\AttendanceSettings;
@@ -146,6 +147,7 @@ class ParentPortalController extends Controller
                     'date' => $remark->date->toDateString(), 'teacher' => $remark->teacher?->name,
                 ])->values(),
             'diary' => ClassDiary::forFamily($student->class_id),
+            'timetable' => TimetableSlot::forFamily($student),
             'hifz' => HifzLog::query()->where('student_id', $student->id)->where('status', 'completed')->whereDate('date', '>=', now()->subDays(6)->toDateString())->orderByDesc('date')->get(['date', 'type', 'surah', 'sabaq_para', 'sabaq_revision', 'remarks', 'grade', 'total_lines', 'mistakes', 'prompts']),
             'notices' => Notice::query()->published()
                 // A notice for one class is not for the parents of another.

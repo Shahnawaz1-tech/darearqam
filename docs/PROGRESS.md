@@ -27,6 +27,7 @@ Start here in a new session. Last updated: 24 December 2026, branch `shan_darear
 | `2027_12_31_000001_extend_admission_applications` | Admission | Applied 24 December 2026, after a backup |
 | `2027_12_31_000002_add_admission_assessments_and_interviews` | Admission | Applied 24 December 2026, after a backup |
 | `2027_12_31_000003_add_admission_messages` | Admission | Applied 24 December 2026, after a backup |
+| `2028_01_04_000001_add_plan_payments` | Platform | **Not applied yet.** `/platform/madrasas/{id}` and `/platform/payments` fail until it has run |
 
 The two Phase 2 migrations were run up, down and up again on a throwaway SQLite database with no rows lost. On the local MySQL 8.0 database only "up" was run: no row counts changed and no broken references. Undoing them has not been tried on MySQL. The backup is in `storage/app/private/backups` (not in git); restoring it has not been tried.
 
@@ -184,7 +185,10 @@ Order follows your sidebar.
 | **Platform super admin** | | | | | | | |
 | Demo requests, sales page | Yes | Platform\* | Platform flag | Yes | Yes | Yes | Works |
 | Approve, activate, suspend madrasas | Yes | Platform\* | Platform flag | Yes | Yes | Yes | Works |
-| Plans, trial, student limits | Yes | Platform\* | Platform flag | Yes | Yes | Yes | Works (no payment recording) |
+| Plans, trial, student limits | Yes | Platform\* | Platform flag | Yes | Yes | Yes | Works |
+| Plan payments: record, cancel, list by month and madrasa | Yes | Platform\PlanPayment | Platform flag | Yes | Yes | Yes | Works (written down by hand, no receipt to print) |
+| Overview figures: registrations, size, limits, plans, branches | Yes | Platform\Overview | Platform flag | n/a | Yes | Yes | Works (counts only) |
+| A database per madrasa | No | None | None | None | None | None | Missing (decision KK) |
 | Onboarding | Yes | MadrasaApplication, dashboard list | Role | Yes | Yes | Yes | Works |
 
 Urdu: the files hold the same 1,877 keys in English and Urdu, but many admin screens do not use them (classes, sections, subjects, sessions, notices, documents, student profile and others).
@@ -312,7 +316,7 @@ Still English only, for a separate Urdu pass: students list and student profile,
 | Item | What changed |
 |---|---|
 | Joining | `/register/madrasa` is open to anyone. The madrasa and its owner stay closed until the platform owner approves; the trial starts that day |
-| Platform area | `/platform` with its own menu: overview, madrasas (approve, refuse, suspend, reactivate, plan, end date, student limit, history), plans and trial rules |
+| Platform area | `/platform` with its own menu: overview, madrasas (approve, refuse, suspend, reactivate, plan, end date, student limit, payments, history), plans and trial rules, all plan payments |
 | Platform owner | An existing account gets `/platform` with `php artisan platform:owner email`, on the server only. `--remove` takes it away |
 | Plan ends | 7 days of warnings with everything working, then people can read but not change. Nothing is deleted. Trial and grace days can be changed under Plans |
 | Student limit | Checked where a student becomes active, so every way of admitting obeys it |
@@ -352,7 +356,7 @@ Not checked: real email, a real phone or printer, Arabic screens. Only tested by
 
 Limits:
 
-- Plan payments are not recorded. The price is a note; the end date is set by hand.
+- The price is a note; no money is collected. Since 25 December 2026 payments are written down by hand (decision JJ); the end date is still set by hand.
 - Large papers also need `upload_max_filesize` and `post_max_size` in PHP to be high enough. The form warns first.
 - The sign-in, sign-up and "madrasa closed" pages are shared by all madrasas and show the name "Madrasa Dar-e-Arqam, Gurguri". See decision K.
 - Still English only: the website editor and the Users screen, besides the list at the end of Phase 2.
@@ -561,6 +565,8 @@ The database stays shared. A separate database per madrasa (CLAUDE.md section 5)
 | GG | Who may change the bank account and QR on challans? | **The owner and admins,** with their password again. Decided 24 December 2026 | Done |
 | HH | One account, or one per branch? | **A branch may have its own;** the others use the madrasa's. Decided 24 December 2026 | Done |
 | II | Do parents and students see the details on screen too? | **Yes,** while something is owed. Decided 24 December 2026 | Done |
+| JJ | How are plan payments recorded? | **By hand:** amount, date, method, reference, note. A new end date can be typed in the same form; it never moves by itself. A wrong payment is cancelled with a reason, not deleted. Decided 25 December 2026 | Done |
+| KK | One shared database, or one for each madrasa? | Stay shared until there is a public server and tested backups, then decide from a written design | Before many madrasas join |
 | N | Where is each madrasa's website? | **`/m/name` on one domain;** subdomains may come later. Decided 23 December 2026 | Done |
 
 ## 7. Shariah questions to confirm with a mufti
@@ -613,3 +619,6 @@ These are questions only. Nothing here is decided.
 | 24 December 2026 | The teacher's daily Hifz page now says why a save was refused, beside the box and in a summary, and no longer jumps to the top after saving. Same plain messages as the student profile; the server's line-limit refusal is a message there too. Checked in Arabic at phone width. Tests: 797 |
 | 24 December 2026 | Admission module completed: office applications, form builder, paper checks, tests, interviews, first challan, messages, tracking, overview and reports. Three migrations, applied to `darearqam_db` after a backup that was restored and rehearsed on a copy. See [the implementation report](../ADMISSION_MODULE_IMPLEMENTATION_REPORT.md). Tests: 838, 830 passed, 8 skipped |
 | 24 December 2026 | Miqdar-e-Khawandagi built: syllabus builder with versions, daily teaching log, planner, planned against actual, thirteen reports, alerts, in three languages. One migration, run on `darearqam_db` after a backup; old data unchanged and pages loaded with no server errors. Seen on a throwaway database. Tests: 1003, 995 passed, 8 skipped. See [the implementation report](../MIQDAR_KHAWANDAGI_IMPLEMENTATION_REPORT.md) |
+| 25 December 2026 | The four dashboards compared with the owner's list. Added: registrations by month, largest madrasas, madrasas close to their student limit, madrasas by plan and branch counts on the platform overview; the child's weekly timetable on the parent page; exams on the teacher dashboard. Fixed: a teacher with a branch did not see an assigned class without students; "64 / 200" turned around in Urdu on the student bars. No database change. Not built that day: a database per madrasa (KK). Tests: 1,099, 1,091 passed, 8 skipped, run in three groups of files, because `menuOf()` is defined in two test files and `--shard` stops on it. Seen in a browser on a throwaway SQLite database: platform overview, madrasa list, parent and teacher pages, in English and Urdu. Not checked: Arabic, light mode, MySQL, a real phone, the admin and student dashboards |
+| 25 December 2026 | Plan payments built: one new table, a form on the madrasa page, a page with all payments, cancelling with a reason, three languages. The same form sent twice is one payment. Tests: 1,126, 1,118 passed, 8 skipped, in three groups; 75 frontend tests passed. The migration ran up, down and up again on a throwaway SQLite database, not on MySQL. Seen in a browser in English at 1280px and in Urdu at 375px. Not checked: Arabic, light mode, MySQL, a real phone |
+| 25 December 2026 | Demo super admin login added (`DemoSuperAdminSeeder`, also called by `DemoAccountsSeeder`); refused unless `APP_ENV` is `local` or `testing`. Seeded on `darearqam_db`; the other four users did not change. 4 new tests passed |

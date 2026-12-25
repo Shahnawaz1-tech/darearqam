@@ -17,7 +17,9 @@ import { index, show } from '@/routes/platform/madrasas';
 type Filters = { search: string; status: string; plan: string };
 
 type Props = {
-    madrasas: Paginated<MadrasaSummary & { students: number }>;
+    madrasas: Paginated<
+        MadrasaSummary & { students: number; branches: number }
+    >;
     filters: Filters;
     plans: Option[];
 };
@@ -127,7 +129,7 @@ export default function Madrasas({ madrasas, filters, plans }: Props) {
                                             {item.city}
                                         </span>
                                     )}
-                                    <dl className="mt-3 grid grid-cols-3 gap-2 text-sm">
+                                    <dl className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
                                         <div>
                                             <dt className="text-xs text-muted-foreground">
                                                 {t('platform.plan')}
@@ -148,6 +150,12 @@ export default function Madrasas({ madrasas, filters, plans }: Props) {
                                                         ` / ${item.student_limit}`}
                                                 </bdi>
                                             </dd>
+                                        </div>
+                                        <div>
+                                            <dt className="text-xs text-muted-foreground">
+                                                {t('platform.usage.branches')}
+                                            </dt>
+                                            <dd>{item.branches}</dd>
                                         </div>
                                         <div>
                                             <dt className="text-xs text-muted-foreground">

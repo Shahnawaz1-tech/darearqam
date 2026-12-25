@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Branch;
 use App\Models\Plan;
 use App\Models\PlatformAuditLog;
 use App\Models\Student;
@@ -312,4 +313,39 @@ test('only the command line makes an account a platform owner', function () {
     $this->artisan('platform:owner', ['email' => $this->owner->email, '--remove' => true])->assertSuccessful();
     $this->actingAs($this->owner->fresh())->get('/platform')->assertForbidden();
     expect(PlatformAuditLog::query()->pluck('action')->all())->toBe(['owner_added', 'owner_removed']);
+});
+
+test('the overview shows registrations, size, limits and plans as counts', function () {
+    $plan = Plan::query()->create(['name' => 'Small', 'student_limit' => 10, 'is_active' => true]);
+    setSubscription($this->madrasa, ['plan_id' => $plan->id, 'created_at' => now()->subMonths(2)]);
+    addActiveStudents($this->madrasa, 9);
+    owned($this->madrasa, Branch::class, ['name' => 'Main', 'is_active' => true]);
+    $trial = Tenant::create(['name' => 'Trial Madrasa']);
+    setSubscription($trial, ['is_trial' => true, 'created_at' => now()->subMonths(2)]);
+    addActiveStudents($trial, 3);
+    $old = Tenant::create(['name' => 'Old Madrasa']);
+    setSubscription($old, ['created_at' => now()->subYears(2)]);
+    // Suspended: not among the active ones, but its registration counts.
+    $closed = Tenant::create(['name' => 'Closed Madrasa']);
+    setSubscription($closed, ['student_limit_override' => 1]);
+    addActiveStudents($closed, 1);
+    setSubscription($closed, ['status' => Tenant::STATUS_SUSPENDED]);
+
+    $this->actingAs($this->platform)->get(route('platform.home'))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('counts.branches', 1)
+        ->has('joined', 12)
+        ->where('joined.0', ['month' => '2026-01', 'total' => 0])
+        ->where('joined.9', ['month' => '2026-10', 'total' => 2])
+        ->where('joined.11', ['month' => '2026-12', 'total' => 1])
+        ->where('largest', [
+            ['id' => $this->madrasa->id, 'name' => 'North Madrasa', 'students' => 9, 'limit' => 10],
+            ['id' => $trial->id, 'name' => 'Trial Madrasa', 'students' => 3, 'limit' => null],
+        ])
+        ->has('nearLimit', 1)
+        ->where('nearLimit.0.id', $this->madrasa->id)
+        ->has('plans', 3)
+        ->where('plans', fn ($plans) => collect($plans)->map(fn ($row) => [$row['plan'], $row['trial'], $row['madrasas']])->sort()->values()->all()
+            === collect([['Small', false, 1], [null, true, 1], [null, false, 1]])->sort()->values()->all()));
+
+    $this->get(route('platform.madrasas.index', ['search' => 'North']))->assertInertia(fn (Assert $page) => $page->where('madrasas.data.0.branches', 1));
 });

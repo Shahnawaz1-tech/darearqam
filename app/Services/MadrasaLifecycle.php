@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Plan;
+use App\Models\PlanPayment;
 use App\Models\PlatformAuditLog;
 use App\Models\Tenant;
 use App\Models\User;
@@ -14,11 +15,15 @@ use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /**
- * A madrasa's life on the platform: application, approval, suspension, plan.
+ * A madrasa's life on the platform: application, approval, suspension, plan,
+ * and what it paid.
  * Every step locks the madrasa and is written to the platform's own log.
  */
 class MadrasaLifecycle
 {
+    /** An end date the owner types, wherever it is typed. */
+    public const END_DATE_RULES = ['date_format:Y-m-d', 'after:2020-01-01', 'before:2100-01-01'];
+
     public function __construct(
         private readonly SubscriptionSettings $settings,
         private readonly AdmissionCatalogDefaults $catalogDefaults,
@@ -144,6 +149,58 @@ class MadrasaLifecycle
                 $this->log($madrasa, $actor, 'subscription_changed', $data['note'] ?? null, $changes);
             }
         });
+    }
+
+    /**
+     * Writes down a payment. The end date moves only when the owner gives a new
+     * one with it. The same form sent twice is saved once.
+     *
+     * @param  array{amount: int, paid_on: string, method: string, reference: string|null, note: string|null, request_key: string, access_ends_on: string|null}  $data
+     */
+    public function recordPayment(Tenant $madrasa, User $actor, array $data): PlanPayment
+    {
+        return DB::transaction(function () use ($madrasa, $actor, $data): PlanPayment {
+            $madrasa = $this->lock($madrasa, [Tenant::STATUS_ACTIVE, Tenant::STATUS_SUSPENDED]);
+            ['access_ends_on' => $endsOn] = $data;
+            unset($data['access_ends_on']);
+
+            $same = PlanPayment::query()->where('tenant_id', $madrasa->id)->where('request_key', $data['request_key'])->first();
+            if ($same !== null) {
+                return $same;
+            }
+
+            $payment = PlanPayment::query()->create([
+                ...$data, 'tenant_id' => $madrasa->id, 'recorded_by' => $actor->id, 'recorded_by_name' => $actor->name,
+            ]);
+
+            $changes = [];
+            $before = $madrasa->access_ends_on?->toDateString();
+            if ($endsOn !== null && $endsOn !== $before) {
+                $madrasa->forceFill(['access_ends_on' => $endsOn])->save();
+                $changes['access_ends_on'] = [$before, $endsOn];
+            }
+            $this->log($madrasa, $actor, 'payment_recorded', $this->describe($payment), $changes);
+
+            return $payment;
+        });
+    }
+
+    /** A wrong payment stays in the list and stops counting. The end date is left alone. */
+    public function cancelPayment(PlanPayment $payment, User $actor, string $reason): void
+    {
+        DB::transaction(function () use ($payment, $actor, $reason): void {
+            $payment = PlanPayment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
+            if ($payment->cancelled_at !== null) {
+                return;
+            }
+            $payment->forceFill(['cancelled_at' => now(), 'cancelled_by_name' => $actor->name, 'cancel_reason' => $reason])->save();
+            $this->log($payment->madrasa()->firstOrFail(), $actor, 'payment_cancelled', "{$this->describe($payment)} · {$reason}");
+        });
+    }
+
+    private function describe(PlanPayment $payment): string
+    {
+        return $payment->number().' · Rs '.number_format($payment->amount);
     }
 
     /** @return array{plan: string|null, trial: bool, access_ends_on: string|null, student_limit_override: int|null} */

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Platform;
 
 use App\Http\Controllers\Controller;
 use App\Models\Plan;
+use App\Models\PlanPayment;
 use App\Models\PlatformAuditLog;
 use App\Models\Tenant;
 use App\Models\User;
@@ -42,11 +43,14 @@ class MadrasaController extends Controller
         $students = DB::table('students')->whereIn('tenant_id', $madrasas->getCollection()->modelKeys())
             ->where('status', 'active')->whereNull('deleted_at')
             ->selectRaw('tenant_id, COUNT(*) as total')->groupBy('tenant_id')->pluck('total', 'tenant_id');
+        $branches = DB::table('branches')->whereIn('tenant_id', $madrasas->getCollection()->modelKeys())
+            ->selectRaw('tenant_id, COUNT(*) as total')->groupBy('tenant_id')->pluck('total', 'tenant_id');
 
         return Inertia::render('platform/madrasas/index', [
             'madrasas' => $madrasas->through(fn (Tenant $madrasa): array => [
                 ...$this->summary($madrasa),
                 'students' => (int) ($students[$madrasa->id] ?? 0),
+                'branches' => (int) ($branches[$madrasa->id] ?? 0),
             ]),
             'filters' => ['search' => $filters['search'] ?? '', 'status' => $filters['status'] ?? '', 'plan' => (string) ($filters['plan'] ?? '')],
             'plans' => Plan::query()->orderBy('name')->get(['id', 'name']),
@@ -60,6 +64,7 @@ class MadrasaController extends Controller
             ->selectRaw('role, COUNT(*) as total')->groupBy('role')->pluck('total', 'role');
         $owners = $tenant->users()->wherePivot('role', Tenant::ROLE_OWNER)->get();
         $contacts = $owners->isEmpty() ? collect([$tenant->applicant])->filter() : $owners;
+        $payments = PlanPayment::query()->where('tenant_id', $tenant->id);
 
         return Inertia::render('platform/madrasas/show', [
             'madrasa' => [
@@ -86,6 +91,9 @@ class MadrasaController extends Controller
             'plans' => Plan::query()->where(fn ($query) => $query->where('is_active', true)->orWhere('id', $tenant->plan_id))
                 ->orderBy('name')->get(['id', 'name', 'student_limit', 'monthly_price']),
             'trialDays' => $settings->get()['trial_days'],
+            'paid' => (int) (clone $payments)->live()->sum('amount'),
+            'payments' => $payments->latest('paid_on')->latest('id')->paginate(10, pageName: 'payments')
+                ->through(fn (PlanPayment $payment): array => $payment->toRow()),
             'history' => PlatformAuditLog::query()->where('tenant_id', $tenant->id)->with('actor:id,name')
                 ->latest('id')->limit(50)->get()
                 ->map(fn (PlatformAuditLog $entry): array => [
@@ -127,7 +135,7 @@ class MadrasaController extends Controller
             'plan_id' => ['nullable', 'integer', Rule::exists('plans', 'id')->where(
                 fn ($query) => $query->where(fn ($either) => $either->where('is_active', true)->orWhere('id', $tenant->plan_id)),
             )],
-            'access_ends_on' => ['nullable', 'date_format:Y-m-d', 'after:2020-01-01', 'before:2100-01-01'],
+            'access_ends_on' => ['nullable', ...MadrasaLifecycle::END_DATE_RULES],
             'student_limit_override' => ['nullable', 'integer', 'min:1', 'max:1000000'],
             'note' => ['nullable', 'string', 'max:500'],
         ]);

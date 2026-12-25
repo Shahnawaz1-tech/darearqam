@@ -13,6 +13,10 @@ import { DiaryList, type DiaryEntry } from '@/components/classwork/diary-list';
 import { useAttendanceWords } from '@/components/attendance/shared';
 import { LeavePanel, type Leave } from '@/components/classwork/leave-panel';
 import { RemarkList, type Remark } from '@/components/classwork/remark-list';
+import {
+    WeekTimetable,
+    type Period,
+} from '@/components/classwork/week-timetable';
 import { cardClass, formatDate, typeKey } from '@/components/exams/shared';
 import { Button } from '@/components/ui/button';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
@@ -61,6 +65,7 @@ type Props = {
     leave: Leave[];
     remarks: Remark[];
     diary: DiaryEntry[];
+    timetable: Period[];
     hifz: {
         date: string;
         type: string;
@@ -201,6 +206,10 @@ export default function ParentChild(props: Props) {
                 </div>
 
                 {props.howToPay && <HowToPay account={props.howToPay} />}
+
+                <Section title={t('timetable.title')}>
+                    <WeekTimetable periods={props.timetable} />
+                </Section>
 
                 <Section title={t('leave.title')}>
                     <LeavePanel

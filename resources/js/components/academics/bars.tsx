@@ -56,14 +56,18 @@ export function StudentBars({
                                     </span>
                                 )}
                             </span>
-                            <span className="whitespace-nowrap text-muted-foreground tabular-nums">
+                            {/* Without its own direction, "64 / 200" turns around in Urdu. */}
+                            <bdi
+                                dir="ltr"
+                                className="whitespace-nowrap text-muted-foreground tabular-nums"
+                            >
                                 {row.capacity
                                     ? t('academics.ofSeats', {
                                           students: n(row.students),
                                           capacity: n(row.capacity),
                                       })
                                     : n(row.students)}
-                            </span>
+                            </bdi>
                         </div>
                         <span
                             aria-hidden="true"
