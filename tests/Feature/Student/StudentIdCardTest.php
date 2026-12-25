@@ -21,7 +21,7 @@ function studentIdCardTenant(User $user, string $name): Tenant
     return $tenant;
 }
 
-test('student profile shows current enrollment and ID card downloads as a PDF', function () {
+test('the student sees the ID card of the office, with the photo of the office', function () {
     $user = User::factory()->create();
     $tenant = studentIdCardTenant($user, 'Dar-e-Arqam Gurguri');
     Storage::fake('private');
@@ -52,24 +52,19 @@ test('student profile shows current enrollment and ID card downloads as a PDF', 
     ]);
 
     $this->actingAs($user)->withSession(['current_tenant_id' => $tenant->id])
-        ->get(route('student.profile'))
+        ->get(route('student.id-card'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('student/profile')
-            ->where('idCard.studentName', 'Shah Nawaz')
-            ->where('idCard.rollNumber', 'HIFZ-0042')
-            ->where('idCard.className', 'Hifz Quran')
-            ->where('idCard.sessionName', '1448-49')
-            ->where('idCard.photoUrl', route('student-files.students.photo', $student)));
+            ->where('view', 'card')
+            ->where('card.name', 'Shah Nawaz')
+            ->where('card.roll_number', 'HIFZ-0042')
+            ->where('card.class_name', 'Hifz Quran')
+            ->where('card.session_name', '1448-49')
+            ->where('card.photo', route('student-files.students.photo', $student))
+            ->where('school.name', 'Dar-e-Arqam Gurguri'));
 
-    $pdfResponse = $this->actingAs($user)->withSession(['current_tenant_id' => $tenant->id])
-        ->get(route('student.id-card'))
-        ->assertOk()
-        ->assertHeader('Content-Type', 'application/pdf')
-        ->assertDownload('student-id-card.pdf');
-    $pdfContent = $pdfResponse->streamedContent();
-    expect($pdfContent)->toStartWith('%PDF-1.4')
-        ->and($pdfContent)->toContain('/Subtype /Image');
+    $this->get(route('student-files.students.photo', $student))->assertOk();
 });
 
 test('student ID card cannot read a student record from another tenant', function () {
@@ -87,5 +82,6 @@ test('student ID card cannot read a student record from another tenant', functio
 
     $this->actingAs($user)->withSession(['current_tenant_id' => $tenant->id])
         ->get(route('student.id-card'))
-        ->assertForbidden();
+        ->assertForbidden()
+        ->assertDontSee('Foreign Student Record');
 });

@@ -154,7 +154,8 @@ export function CardFront({
                             )}
                         </div>
                     </div>
-                    <div className="flex gap-[2.5cqw] *:flex-1">
+                    {/* Each number takes the room it needs: a cut admission number is no use on a printed card. */}
+                    <div className="flex gap-[2.5cqw] *:flex-auto">
                         {text.front.map((fact) => (
                             <Fact
                                 key={fact.label}

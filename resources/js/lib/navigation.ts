@@ -131,8 +131,6 @@ export interface NavLink {
     requires: Permission[];
     /** Other addresses that belong to this item. */
     match?: string[];
-    /** The address sends a file, so the browser opens it instead of the app. */
-    file?: boolean;
     /** Place in the phone's bottom bar. The lowest three a person may open are shown. */
     tab?: number;
 }
@@ -957,7 +955,6 @@ const GROUPS: NavGroup[] = [
                 href: studentIdCard.url(),
                 icon: IdCard,
                 requires: ['student.portal'],
-                file: true,
             },
             {
                 key: 'offline-mode',

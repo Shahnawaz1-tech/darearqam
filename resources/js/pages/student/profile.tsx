@@ -1,179 +1,180 @@
-import { Form, Head, Link, usePage, usePoll } from '@inertiajs/react';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
-import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
-import Heading from '@/components/heading';
-import InputError from '@/components/input-error';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Head, Link, usePage } from '@inertiajs/react';
+import {
+    ArrowLeft,
+    ClipboardCheck,
+    IdCard,
+    KeyRound,
+    UserRound,
+} from 'lucide-react';
+import type { CardPerson } from '@/components/id-cards/card-text';
+import { PhotoEditor } from '@/components/profile/photo-editor';
+import {
+    AccountView,
+    CardView,
+    DetailsView,
+    type ClassSoFar,
+    type Guardian,
+    type School,
+    type StudentRecord,
+} from '@/components/student/profile-views';
+import { useRefresh } from '@/hooks/use-refresh';
 import { useStudentShell } from '@/layouts/student-layout';
-import { dashboard } from '@/routes/student';
-import type { Auth } from '@/types';
 import { useI18n } from '@/lib/i18n';
+import { useStatusWords } from '@/lib/status-words';
+import { cn } from '@/lib/utils';
+import { dashboard, idCard, profile } from '@/routes/student';
+import { destroy, store } from '@/routes/student/profile/photo';
 
-type StudentIdCard = {
-    schoolName: string;
-    studentName: string;
-    admissionNumber: string | null;
-    rollNumber: string | null;
-    className: string | null;
-    sectionName: string | null;
-    sessionName: string | null;
-    photoUrl: string | null;
-    downloadUrl: string;
-    qrSvg: string;
+type Props = {
+    view: 'details' | 'card' | 'account';
+    student: StudentRecord;
+    guardians: Guardian[];
+    classes: ClassSoFar[];
+    card: CardPerson | null;
+    school: School;
 };
 
-export default function StudentProfile() {
-    const { auth, idCard } = usePage<{ auth: Auth; idCard: StudentIdCard }>().props;
-    const { lang, t } = useStudentShell();
-    const { t: translate } = useI18n();
-    const DirectionIcon = lang !== 'en' ? ArrowRight : ArrowLeft;
-    const initials = auth.user.name.trim().split(/\s+/).slice(0, 2).map((part) => part[0] ?? '').join('').toUpperCase();
-    usePoll(15000, { only: ['idCard'] }, { background: 'pause' });
+const VIEWS = [
+    {
+        key: 'details',
+        label: 'myProfile.details',
+        icon: UserRound,
+        href: profile.url(),
+    },
+    {
+        key: 'card',
+        label: 'myProfile.card',
+        icon: IdCard,
+        href: idCard.url(),
+    },
+    {
+        key: 'account',
+        label: 'myProfile.account',
+        icon: KeyRound,
+        href: profile.url({ query: { view: 'account' } }),
+    },
+] as const;
+
+export default function StudentProfile({
+    view,
+    student,
+    guardians,
+    classes,
+    card,
+    school,
+}: Props) {
+    const { user } = usePage().props.auth;
+    const { t } = useI18n();
+    const { t: copy } = useStudentShell();
+    const say = useStatusWords();
+    useRefresh(60000, ['student', 'guardians', 'classes', 'card'], {
+        background: 'pause',
+    });
+    const place = [student.className, student.sectionName].filter(Boolean);
 
     return (
         <>
-            <Head title={t.profileSettings} />
-            <main className="min-h-[calc(100vh-4rem)] bg-[var(--page)] p-3 sm:p-5 xl:p-6">
-                <div className="mx-auto flex max-w-3xl flex-col gap-5">
-                    <Link href={dashboard()} className="inline-flex w-fit items-center gap-2 text-sm font-medium text-[var(--brand)] hover:underline">
-                        <DirectionIcon className="size-4" aria-hidden="true" />
-                        {t.backToDashboard}
-                    </Link>
-
-                    <section className="rounded-xl border border-[var(--student-border)] bg-white p-5 shadow-[var(--student-shadow)] sm:p-7">
-                        <div className="mb-4">
-                            <h2 className="text-lg font-bold text-slate-800">{t.studentIdCard}</h2>
-                            <p className="mt-1 text-sm text-slate-500">{idCard.schoolName}</p>
-                        </div>
-                        <div dir="ltr" className="mx-auto grid w-full max-w-[520px] grid-cols-[1fr_96px] overflow-hidden rounded-2xl border border-emerald-900/15 bg-white shadow-lg">
-                            <div className="col-span-2 bg-emerald-900 px-5 py-4 text-white">
-                                <p className="text-xs font-bold uppercase tracking-widest">{idCard.schoolName}</p>
-                                <p className="mt-1 text-[10px] font-medium uppercase tracking-[0.2em] text-emerald-100">{t.studentIdCard}</p>
-                            </div>
-                            <div className="space-y-3 p-5">
-                                <div><p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{t.fullName}</p><p className="truncate text-base font-bold text-slate-900">{idCard.studentName}</p></div>
-                                <div className="grid grid-cols-2 gap-3">
-                                    <CardField label={t.rollNumber} value={idCard.rollNumber || '—'} />
-                                    <CardField label={t.admissionNumber} value={idCard.admissionNumber || '—'} />
-                                    <CardField label={t.classesNav} value={idCard.className || '—'} />
-                                    <CardField label={t.sectionName} value={idCard.sectionName || '—'} />
-                                    <CardField label={t.academicSession} value={idCard.sessionName || '—'} />
+            <Head title={copy.profile} />
+            <main className="min-h-[calc(100svh-64px)] w-full bg-(--page) p-3 sm:p-5 xl:p-6">
+                <div className="mx-auto flex w-full max-w-7xl flex-col gap-5">
+                    <header className="flex flex-col gap-5 rounded-2xl bg-linear-to-br from-violet-700 via-violet-600 to-indigo-600 p-5 text-white shadow-md sm:flex-row sm:items-center sm:justify-between sm:p-7">
+                        <div className="flex min-w-0 items-center gap-4 sm:gap-6">
+                            <PhotoEditor
+                                name={user.name}
+                                src={user.avatar ?? null}
+                                uploadUrl={store.url()}
+                                removeUrl={destroy.url()}
+                            />
+                            <div className="min-w-0">
+                                <p className="text-sm font-medium text-violet-100">
+                                    {copy.profile}
+                                </p>
+                                <h1 className="text-xl font-bold break-words sm:text-2xl">
+                                    <bdi>{student.name}</bdi>
+                                </h1>
+                                {place.length > 0 && (
+                                    <p className="mt-0.5 text-sm text-violet-100">
+                                        <bdi>{place.join(' · ')}</bdi>
+                                    </p>
+                                )}
+                                <div className="mt-2 flex flex-wrap gap-2 text-xs font-semibold">
+                                    <span className="rounded-full bg-white/20 px-2.5 py-1">
+                                        {say(student.status)}
+                                    </span>
+                                    {student.rollNumber && (
+                                        <span className="rounded-full bg-white/10 px-2.5 py-1">
+                                            {t('mobile.rollNo')}{' '}
+                                            <bdi>{student.rollNumber}</bdi>
+                                        </span>
+                                    )}
                                 </div>
                             </div>
-                            <div className="flex items-center justify-center bg-emerald-50 p-3">
-                                <div className="flex aspect-[3/4] w-full items-center justify-center overflow-hidden rounded-lg border border-emerald-900/10 bg-white text-xl font-bold text-emerald-900">
-                                    {idCard.photoUrl ? <img src={idCard.photoUrl} alt={idCard.studentName} className="h-full w-full object-cover" /> : initials}
-                                </div>
-                            </div>
-                            <div className="col-span-2 flex flex-col items-center gap-2 border-t bg-white p-4">
-                                <div className="size-36 [&_svg]:size-full" aria-label={translate('profile.studentAttendanceQrCode')} dangerouslySetInnerHTML={{ __html: idCard.qrSvg }} />
-                                <p className="text-center text-xs text-slate-500">{translate('profile.scanThisQrAtSchool')}</p>
-                            </div>
                         </div>
-                        <div className="mt-5 flex justify-center">
-                            <Button asChild><a href={idCard.downloadUrl}>{t.downloadIdCard}</a></Button>
-                        </div>
-                    </section>
-
-                    <p className="rounded-xl border border-[var(--student-border)] bg-white p-4 text-sm text-slate-600">{t.selfCheckInOff}</p>
-
-                    <section className="rounded-xl border border-[var(--student-border)] bg-white p-5 shadow-[var(--student-shadow)] sm:p-7">
-                        <div className="mb-6 flex items-center gap-4">
-                            <Avatar className="size-16 border-4 border-[var(--brand-soft)]">
-                                <AvatarImage src={auth.user.avatar ?? undefined} alt={auth.user.name} className="object-cover" />
-                                <AvatarFallback className="bg-[var(--brand-soft)] text-lg font-bold text-[var(--brand)]">{initials}</AvatarFallback>
-                            </Avatar>
-                            <div>
-                                <Heading variant="small" title={t.personalInformation} description={t.profileDescription} />
-                            </div>
-                        </div>
-
-                        <Form
-                            {...ProfileController.updateFromStudent.form()}
-                            options={{ preserveScroll: true }}
-                            className="space-y-5"
+                        <Link
+                            href={dashboard()}
+                            className="hidden h-10 w-fit shrink-0 items-center gap-2 rounded-lg border border-white/25 bg-white/10 px-4 text-sm font-semibold transition hover:bg-white/20 sm:inline-flex"
                         >
-                            {({ processing, errors, recentlySuccessful }) => (
-                                <>
-                                    <div className="grid gap-2">
-                                        <Label htmlFor="student-profile-name">{t.fullName}</Label>
-                                        <Input
-                                            id="student-profile-name"
-                                            name="name"
-                                            defaultValue={auth.user.name}
-                                            autoComplete="name"
-                                            required
-                                            maxLength={255}
-                                        />
-                                        <InputError message={errors.name} />
-                                    </div>
+                            <ArrowLeft
+                                className="size-4 rtl:rotate-180"
+                                aria-hidden
+                            />
+                            {copy.backToDashboard}
+                        </Link>
+                    </header>
 
-                                    <div className="grid gap-2">
-                                        <Label htmlFor="student-profile-email">{t.emailAddress}</Label>
-                                        <Input
-                                            id="student-profile-email"
-                                            name="email"
-                                            type="email"
-                                            defaultValue={auth.user.email}
-                                            autoComplete="email"
-                                            required
-                                            maxLength={255}
-                                        />
-                                        <InputError message={errors.email} />
-                                    </div>
+                    {student.status === 'pending_admission' && (
+                        <p className="flex items-start gap-3 rounded-xl border border-warning-border bg-warning-soft p-4 text-sm text-warning-ink">
+                            <ClipboardCheck
+                                className="mt-0.5 size-5 shrink-0"
+                                aria-hidden
+                            />
+                            {t('myProfile.pendingText')}
+                        </p>
+                    )}
 
-                                    <div className="grid gap-2">
-                                        <Label htmlFor="student-profile-phone">{t.phoneNumber}</Label>
-                                        <Input
-                                            id="student-profile-phone"
-                                            name="phone"
-                                            type="tel"
-                                            defaultValue={auth.user.phone ?? ''}
-                                            autoComplete="tel"
-                                            maxLength={32}
-                                        />
-                                        <InputError message={errors.phone} />
-                                    </div>
+                    <nav
+                        aria-label={t('myProfile.views')}
+                        className="grid grid-cols-3 gap-1 rounded-xl border border-(--student-border) bg-(--student-card) p-1 sm:max-w-xl"
+                    >
+                        {VIEWS.map(({ key, label, icon: Icon, href }) => (
+                            <Link
+                                key={key}
+                                href={href}
+                                preserveScroll
+                                aria-current={view === key ? 'page' : undefined}
+                                className={cn(
+                                    'flex min-h-12 flex-col items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-center text-xs font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-10 sm:flex-row sm:gap-2 sm:text-sm',
+                                    view === key
+                                        ? 'bg-brand text-white'
+                                        : 'text-foreground-tertiary hover:bg-subtle hover:text-foreground',
+                                )}
+                            >
+                                <Icon className="size-4 shrink-0" aria-hidden />
+                                {t(label)}
+                            </Link>
+                        ))}
+                    </nav>
 
-                                    <div className="grid gap-2">
-                                        <Label htmlFor="student-profile-avatar">{t.profilePhoto}</Label>
-                                        <Input
-                                            id="student-profile-avatar"
-                                            name="avatar"
-                                            type="file"
-                                            accept="image/jpeg,image/png,image/webp"
-                                        />
-                                        {auth.user.avatar && (
-                                            <label className="flex w-fit items-center gap-2 text-xs text-slate-600">
-                                                <input type="checkbox" name="remove_avatar" value="1" className="size-4 accent-[var(--brand)]" />
-                                                {t.removePhoto}
-                                            </label>
-                                        )}
-                                    </div>
-
-                                    <div className="flex flex-wrap items-center gap-3">
-                                        <Button type="submit" disabled={processing}>
-                                            {processing ? '…' : t.saveChanges}
-                                        </Button>
-                                        {recentlySuccessful && (
-                                            <p role="status" aria-live="polite" className="text-sm text-[var(--ok)]">
-                                                {t.saved}
-                                            </p>
-                                        )}
-                                    </div>
-                                </>
-                            )}
-                        </Form>
-                    </section>
+                    {view === 'details' && (
+                        <DetailsView
+                            student={student}
+                            guardians={guardians}
+                            classes={classes}
+                            school={school}
+                        />
+                    )}
+                    {view === 'card' && (
+                        <CardView card={card} school={school} />
+                    )}
+                    {view === 'account' && (
+                        // A saved form starts again from what is now saved.
+                        <AccountView
+                            key={[user.name, user.email, user.phone].join('|')}
+                            user={user}
+                        />
+                    )}
                 </div>
             </main>
         </>
     );
-}
-
-function CardField({ label, value }: { label: string; value: string }) {
-    return <div className="min-w-0"><p className="text-[9px] font-semibold uppercase tracking-wide text-slate-500">{label}</p><p className="truncate text-xs font-semibold text-slate-800">{value}</p></div>;
 }

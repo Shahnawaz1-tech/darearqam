@@ -34,4 +34,26 @@ class ProfileUpdateRequest extends FormRequest
             'remove_avatar' => ['sometimes', 'boolean'],
         ];
     }
+
+    /**
+     * Save the name, email address and phone number. A new email address must be
+     * confirmed before the account opens again, so its link is sent at once.
+     */
+    public function saveDetails(): void
+    {
+        $user = $this->user();
+        $user->fill($this->safe()->only(['name', 'email', 'phone']));
+
+        if ($user->isDirty('email')) {
+            $user->email_verified_at = null;
+        }
+
+        $user->save();
+
+        if ($user->wasChanged('email')) {
+            // The new address is saved also when the mail server does not answer:
+            // the page that asks for confirmation can send the link again.
+            rescue(fn () => $user->sendEmailVerificationNotification());
+        }
+    }
 }

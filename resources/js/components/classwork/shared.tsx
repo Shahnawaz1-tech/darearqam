@@ -91,7 +91,9 @@ export function Field({
     return (
         <div className={className}>
             <label className="block text-sm font-medium">
-                <span className="mb-1 block">{label}</span>
+                <span data-slot="label" className="mb-1 block">
+                    {label}
+                </span>
                 {children}
             </label>
             {hint && (

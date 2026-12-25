@@ -99,10 +99,10 @@ use App\Http\Controllers\Public\LegalController;
 use App\Http\Controllers\Public\MadrasaSiteController;
 use App\Http\Controllers\RemarkController;
 use App\Http\Controllers\ResultController;
-use App\Http\Controllers\Settings\ProfileController as SettingsProfileController;
 use App\Http\Controllers\Student\DashboardController as StudentDashboardController;
 use App\Http\Controllers\Student\DiscussionController as StudentDiscussionController;
 use App\Http\Controllers\Student\PrivateStudentFileController;
+use App\Http\Controllers\Student\ProfileController as StudentPortalProfileController;
 use App\Http\Controllers\Student\StudentActionController;
 use App\Http\Controllers\Student\StudentDocumentController;
 use App\Http\Controllers\Syllabus\LessonPlanController;
@@ -849,12 +849,18 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
     Route::get('student/notices', [StudentDashboardController::class, 'notices'])
         ->middleware(RequireTenantRole::class.':student')
         ->name('student.notices');
-    Route::get('student/profile', [StudentDocumentController::class, 'profile'])
+    Route::get('student/profile', [StudentPortalProfileController::class, 'show'])
         ->middleware(RequireTenantRole::class.':student')
         ->name('student.profile');
-    Route::patch('student/profile', [SettingsProfileController::class, 'updateFromStudent'])
+    Route::patch('student/profile', [StudentPortalProfileController::class, 'update'])
         ->middleware(RequireTenantRole::class.':student')
         ->name('student.profile.update');
+    Route::post('student/profile/photo', [StudentPortalProfileController::class, 'storePhoto'])
+        ->middleware([RequireTenantRole::class.':student', 'throttle:20,1'])
+        ->name('student.profile.photo.store');
+    Route::delete('student/profile/photo', [StudentPortalProfileController::class, 'destroyPhoto'])
+        ->middleware([RequireTenantRole::class.':student', 'throttle:20,1'])
+        ->name('student.profile.photo.destroy');
     Route::post('student/homework/{homework}/submit', [StudentActionController::class, 'submitHomework'])
         ->middleware(RequireTenantRole::class.':student')
         ->name('student.homework.submit');
@@ -885,7 +891,7 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
     Route::post('student/threads/{thread}/reply', [StudentActionController::class, 'reply'])
         ->middleware([RequireTenantRole::class.':student', 'throttle:20,1'])
         ->name('student.thread.reply');
-    Route::get('student/id-card', [StudentDocumentController::class, 'idCard'])
+    Route::get('student/id-card', [StudentPortalProfileController::class, 'idCard'])
         ->middleware(RequireTenantRole::class.':student')
         ->name('student.id-card');
     Route::get('student/result/{exam}/print', [StudentDocumentController::class, 'result'])

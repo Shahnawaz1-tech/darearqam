@@ -324,7 +324,6 @@ export default function AttendanceIdCards({
             {open && (
                 <IdCardPreview
                     person={open}
-                    type={filters.type}
                     school={school}
                     text={textOf(open)}
                     onClose={() => setOpenId(null)}

@@ -1,14 +1,11 @@
 import { Download, Loader2, Printer, RefreshCw } from 'lucide-react';
-import { useState } from 'react';
-import { toast } from 'sonner';
 import { CardBack, CardFront } from '@/components/id-cards/card-faces';
-import { cardImage } from '@/components/id-cards/card-image';
 import type {
     CardPerson,
     CardSchool,
     CardText,
-    CardType,
 } from '@/components/id-cards/card-text';
+import { useCardDownload } from '@/components/id-cards/use-card-download';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -22,7 +19,6 @@ import { useI18n } from '@/lib/i18n';
 /** Both sides of one card, with everything that can be done with it. */
 export function IdCardPreview({
     person,
-    type,
     school,
     text,
     onClose,
@@ -30,36 +26,14 @@ export function IdCardPreview({
     onReissue,
 }: {
     person: CardPerson;
-    type: CardType;
     school: CardSchool;
     text: CardText;
     onClose: () => void;
     onPrint: () => void;
     onReissue: () => void;
 }) {
-    const { t, isRtl } = useI18n();
-    const [isDrawing, setIsDrawing] = useState(false);
-
-    const download = async () => {
-        setIsDrawing(true);
-        try {
-            const link = document.createElement('a');
-            const name = (person.admission_number ?? person.name)
-                .toLowerCase()
-                .replace(/[^a-z0-9]+/g, '-')
-                .replace(/^-|-$/g, '');
-            link.download = `id-card-${name || `${type}-${person.id}`}.png`;
-            link.href = await cardImage(person, school, text, isRtl);
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-            toast.success(t('idCards.idCardDownloaded'));
-        } catch {
-            toast.error(t('idCards.couldNotGenerateTheId'));
-        } finally {
-            setIsDrawing(false);
-        }
-    };
+    const { t } = useI18n();
+    const { isDrawing, download } = useCardDownload(person, school, text);
 
     return (
         <Dialog open onOpenChange={(open) => !open && onClose()}>

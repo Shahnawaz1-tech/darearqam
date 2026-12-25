@@ -1,7 +1,9 @@
 <?php
 
 use App\Models\User;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 
 test('profile page is displayed', function () {
@@ -196,6 +198,20 @@ test('email verification status is unchanged when the email address is unchanged
         ->assertRedirect(route('profile.edit'));
 
     expect($user->refresh()->email_verified_at)->not->toBeNull();
+});
+
+test('a new email address gets its confirmation link, an unchanged one does not', function () {
+    Notification::fake();
+    $user = User::factory()->create();
+    $save = fn (string $email) => $this->actingAs($user)
+        ->patch(route('profile.update'), ['name' => 'Test User', 'email' => $email])
+        ->assertSessionHasNoErrors();
+
+    $save($user->email);
+    Notification::assertNothingSent();
+
+    $save('new@example.com');
+    Notification::assertSentToTimes($user, VerifyEmail::class, 1);
 });
 
 test('user can delete their account', function () {

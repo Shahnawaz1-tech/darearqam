@@ -193,7 +193,9 @@ test('a person opens their own card, and an administrator none of these', functi
     $teacher = member($madrasa, Tenant::ROLE_STAFF);
     $owner = member($madrasa, Tenant::ROLE_OWNER);
 
-    openAs($pupil, $madrasa)->get(route('student.id-card'))->assertOk()->assertHeader('content-type', 'application/pdf');
+    // The same card as the one the office prints, down to its QR code.
+    expect(openAs($pupil, $madrasa)->get(route('student.id-card'))->assertOk()->inertiaProps('card'))
+        ->toEqual(openAs($owner, $madrasa)->get(route('admin.attendance.id-cards', ['person_id' => $ali->id]))->assertOk()->inertiaProps('people.data.0'));
     openAs($teacher, $madrasa)->get('/staff/id-card')->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('staff/id-card')

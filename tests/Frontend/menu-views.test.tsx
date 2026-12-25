@@ -152,14 +152,14 @@ describe('sidebar, drawer and bottom bar', () => {
         expect(html).not.toContain('data-nav-row');
     });
 
-    test('a file opens as a file, not as a page visit', async () => {
+    test('a student opens the own ID card as a page', async () => {
         await openAs('student', '/student/profile');
         const link = sidebar().match(
             /<a [^>]*href="\/student\/id-card"[^>]*>/,
         )?.[0];
 
         expect(link).toBeDefined();
-        expect(link).not.toContain('data-visit');
+        expect(link).toContain('data-visit');
     });
 
     test('the bottom bar marks its page, or "More" for any other', async () => {

@@ -108,6 +108,8 @@ return [
         'password' => 'پاس ورڈ',
         'password_confirmation' => 'پاس ورڈ کی تصدیق',
         'phone' => 'فون نمبر',
+        'photo' => 'تصویر',
+        'avatar' => 'تصویر',
         'father_name' => 'والد کا نام',
         'student_name' => 'بچے کا نام',
         'date_of_birth' => 'تاریخِ پیدائش',

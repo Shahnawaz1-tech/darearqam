@@ -111,14 +111,8 @@ describe('ID cards', () => {
     });
 
     test('a person finds their own card under their account', () => {
-        const student = buildNavigation(can('student'))
-            .flatMap(({ items }) => items)
-            .find(({ href }) => href === '/student/id-card');
-
         expect(menuOf('student').account).toContain('/student/id-card');
         expect(menuOf('staff').account).toContain('/staff/id-card');
-        // It is a PDF, which a page visit cannot open.
-        expect(student?.file).toBe(true);
         for (const role of ['owner', 'admin', 'branch_admin'] as const)
             expect(Object.values(menuOf(role)).flat()).not.toContain(
                 '/student/id-card',

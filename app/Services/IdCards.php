@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AttendanceQrCredential;
 use App\Models\Branch;
 use App\Models\Student;
 use App\Models\Tenant;
@@ -83,32 +84,68 @@ class IdCards
         $issued = $this->credentials->issueFor((int) $tenant->id, 'student', $page->getCollection()->modelKeys());
         $branches = $this->branchNames($tenant);
 
-        return $page->through(function (Student $student) use ($issued, $branches): array {
-            $credential = $issued[$student->id];
+        return $page->through(fn (Student $student): array => $this->studentCard(
+            $student,
+            $issued[$student->id],
+            $branches[$student->branch_id] ?? null,
+        ));
+    }
 
-            return [
-                'id' => $student->id,
-                'name' => $student->name,
-                'role' => Tenant::ROLE_STUDENT,
-                'email' => $student->email,
-                'father_name' => $student->father_name,
-                'admission_number' => $student->admission_number,
-                'roll_number' => $student->roll_number,
-                'class_name' => $student->class?->name,
-                'section_name' => $student->section?->name,
-                'session_name' => $student->academicSession?->name ?? $student->academic_year ?? $student->session,
-                'branch_name' => $branches[$student->branch_id] ?? null,
-                'date_of_birth' => $student->date_of_birth?->toDateString(),
-                'blood_group' => $student->blood_group,
-                'phone' => $student->phone,
-                'address' => $student->address,
-                'admission_date' => $student->admission_date?->toDateString(),
-                'photo' => $student->photo ? route('student-files.students.photo', $student) : null,
-                'issued_at' => $credential->issued_at->toIso8601String(),
-                // Anyone can scan a student's card to check that it is real.
-                'qrSvg' => $this->credentials->svg(route('documents.verify-id-card', ['token' => $this->credentials->token($credential)])),
-            ];
-        });
+    /**
+     * The card of one student, as the office prints it. Only an active student
+     * has one.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function forStudent(Tenant $tenant, Student $student): ?array
+    {
+        if ($student->status !== 'active' || (int) $student->tenant_id !== (int) $tenant->id) {
+            return null;
+        }
+
+        return $this->studentCard(
+            $student,
+            $this->credentials->issue((int) $tenant->id, 'student', (int) $student->id),
+            $this->branchNames($tenant)[$student->branch_id] ?? null,
+        );
+    }
+
+    /** @return array{name: string, phone: string|null, address: string|null, logo: string|null} The madrasa, as named on a card. */
+    public function school(Tenant $tenant): array
+    {
+        return [
+            'name' => $tenant->name,
+            'phone' => $tenant->contact_phone,
+            'address' => $tenant->address,
+            'logo' => $tenant->logo_path ? asset('storage/'.$tenant->logo_path) : null,
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function studentCard(Student $student, AttendanceQrCredential $credential, ?string $branch): array
+    {
+        return [
+            'id' => $student->id,
+            'name' => $student->name,
+            'role' => Tenant::ROLE_STUDENT,
+            'email' => $student->email,
+            'father_name' => $student->father_name,
+            'admission_number' => $student->admission_number,
+            'roll_number' => $student->roll_number,
+            'class_name' => $student->class?->name,
+            'section_name' => $student->section?->name,
+            'session_name' => $student->academicSession?->name ?? $student->academic_year ?? $student->session,
+            'branch_name' => $branch,
+            'date_of_birth' => $student->date_of_birth?->toDateString(),
+            'blood_group' => $student->blood_group,
+            'phone' => $student->phone,
+            'address' => $student->address,
+            'admission_date' => $student->admission_date?->toDateString(),
+            'photo' => $student->photo ? route('student-files.students.photo', $student) : null,
+            'issued_at' => $credential->issued_at->toIso8601String(),
+            // Anyone can scan a student's card to check that it is real.
+            'qrSvg' => $this->credentials->svg(route('documents.verify-id-card', ['token' => $this->credentials->token($credential)])),
+        ];
     }
 
     /**
