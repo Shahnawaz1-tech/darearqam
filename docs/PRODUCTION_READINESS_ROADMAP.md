@@ -23,7 +23,7 @@ Finding ids refer to the [master audit](MASTER_PROJECT_AUDIT.md), [security audi
 | 4 | Branches and accountant access | **High** | Not manageable | 1, decisions 3 and 4 |
 | 5 | Result protection | **High** | Lock can be bypassed | 2 |
 | 6 | Database consistency | **High** | Fresh install lacks key rules | 2 |
-| 7 | Exams and marks screens | **High** | Endpoints only | 5, 6 |
+| 7 | Exams and marks screens | **High** | Built, awaiting staff trial | 5, 6 |
 | 8 | Teacher daily work | **High** | Partial | 3 |
 | 9 | Academic and student record integrity | Medium | Partial | 6 |
 | 10 | Admission lifecycle | Medium | Built 24 December 2026; migrations applied to `darearqam_db` | 4, 9 |
@@ -165,7 +165,7 @@ the shared service, BUG-10, and tests for every role and for two users saving at
 
 ## Phase 7: Exams and marks screens (High)
 
-**Current status:** endpoints without screens.
+**Current status (2026-12-26):** screens built for the exam list, date sheet, marks, results and history, with A4 prints; steps are in `MADRASA_WORKFLOWS.md`. Checked in a browser on a sample database in English and Urdu, on phone, tablet and desktop widths. Not yet checked by madrasa staff on real data.
 
 **Required improvements:** exam list, create and edit; marks entry by class and subject; review, publish and unlock; report cards with Urdu names.
 
@@ -213,7 +213,7 @@ the shared service, BUG-10, and tests for every role and for two users saving at
 
 ## Phase 11: Fee operations (Medium)
 
-**Current status:** create, collect, discount and reverse work.
+**Current status:** create, collect, discount and reverse work. The seven finance pages were rebuilt on 26 December 2026 with editing, correcting and removing; see "Finance, step by step" in [MADRASA_WORKFLOWS.md](MADRASA_WORKFLOWS.md).
 
 **Required improvements:** protection against double submission; history of amount edits; class fee plans and monthly invoices; one fee balance source; reconciliation report; limited exports.
 

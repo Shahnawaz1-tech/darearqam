@@ -11,6 +11,8 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 /** The admission overview: its figures, and the lists they open. */
 beforeEach(function () {
+    // The overview counts days on the clock of the madrasa. At this hour it is the same day there as on the server.
+    $this->travelTo(now()->setTime(8, 0));
     config(['madrasa.public_tenant_id' => null, 'mail.default' => 'array']);
     Storage::fake('private');
     $this->madrasa = admissionMadrasa('North Madrasa');

@@ -58,6 +58,7 @@ use App\Http\Controllers\Attendance\DashboardController as AttendanceDashboardCo
 use App\Http\Controllers\Attendance\HistoryController as AttendanceHistoryController;
 use App\Http\Controllers\Attendance\MyAttendanceController;
 use App\Http\Controllers\Attendance\OfflineStatusController;
+use App\Http\Controllers\Attendance\ParentReportController;
 use App\Http\Controllers\Attendance\ReportController as AttendanceReportController;
 use App\Http\Controllers\Attendance\SettingsController as AttendanceSettingsController;
 use App\Http\Controllers\AttendanceQrController;
@@ -99,6 +100,7 @@ use App\Http\Controllers\Public\LegalController;
 use App\Http\Controllers\Public\MadrasaSiteController;
 use App\Http\Controllers\RemarkController;
 use App\Http\Controllers\ResultController;
+use App\Http\Controllers\SharedAttendanceReportController;
 use App\Http\Controllers\Student\DashboardController as StudentDashboardController;
 use App\Http\Controllers\Student\DiscussionController as StudentDiscussionController;
 use App\Http\Controllers\Student\PrivateStudentFileController;
@@ -204,6 +206,11 @@ Route::get('verify/certificate/{token}', [DocumentVerificationController::class,
 Route::get('verify/id-card/{token}', [DocumentVerificationController::class, 'idCard'])
     ->middleware('throttle:30,1')
     ->name('documents.verify-id-card');
+// The attendance report a parent got in a message. Only the signed link opens it.
+Route::get('attendance-report/{student}/{kind}/{from}', SharedAttendanceReportController::class)
+    ->whereNumber('student')->whereIn('kind', ['week', 'month'])->where('from', '\d{4}-\d{2}-\d{2}')
+    ->middleware(['throttle:30,1', 'signed:relative'])
+    ->name('attendance.shared-report');
 
 Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswordChange::class])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
@@ -306,6 +313,7 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::post('admin/exams', [ExamController::class, 'store'])->name('admin.exams.store');
         Route::get('admin/exams/{exam}', [ExamController::class, 'show'])->name('admin.exams.show');
         Route::patch('admin/exams/{exam}', [ExamController::class, 'update'])->name('admin.exams.update');
+        Route::delete('admin/exams/{exam}', [ExamController::class, 'destroy'])->name('admin.exams.destroy');
         Route::post('admin/exams/{exam}/cancel', [ExamController::class, 'cancel'])->name('admin.exams.cancel');
         Route::post('admin/exams/{exam}/reopen', [ExamController::class, 'reopen'])->name('admin.exams.reopen');
         Route::put('admin/exams/{exam}/date-sheet', [ExamController::class, 'updatePapers'])->name('admin.exams.date-sheet.update');
@@ -314,6 +322,8 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::post('admin/exams/{exam}/marks', [ExamController::class, 'saveMarks'])->name('admin.exams.marks.store');
         Route::get('admin/exams/{exam}/export', [ExamController::class, 'export'])->name('admin.exams.export');
         Route::get('admin/exams/{exam}/result-cards/print', [ExamController::class, 'printCards'])->name('admin.exams.result-cards.print');
+        Route::get('admin/exams/{exam}/result-sheet/print', [ExamController::class, 'printResultSheet'])->name('admin.exams.result-sheet.print');
+        Route::get('admin/exams/{exam}/marks-sheet/print', [ExamController::class, 'printMarksSheet'])->name('admin.exams.marks-sheet.print');
         Route::post('admin/exams/{exam}/results', [ExamController::class, 'storeResult'])->name('admin.exams.results.store');
         Route::post('admin/exams/{exam}/publish', [ExamController::class, 'publish'])->name('admin.exams.publish');
         Route::post('admin/exams/{exam}/unpublish', [ExamController::class, 'unpublish'])->name('admin.exams.unpublish');
@@ -642,6 +652,7 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::put('admin/fees/structures/{structure}', [FeeSetupController::class, 'update'])->name('admin.fees.structures.update');
         Route::delete('admin/fees/structures/{structure}', [FeeSetupController::class, 'destroy'])->name('admin.fees.structures.destroy');
         Route::post('admin/fees/concessions', [FeeSetupController::class, 'storeConcession'])->name('admin.fees.concessions.store');
+        Route::put('admin/fees/concessions/{concession}', [FeeSetupController::class, 'updateConcession'])->name('admin.fees.concessions.update');
         Route::post('admin/fees/concessions/{concession}/end', [FeeSetupController::class, 'endConcession'])->name('admin.fees.concessions.end');
         Route::put('admin/fees/settings', [FeeSetupController::class, 'settings'])->name('admin.fees.settings.update');
         // Throttled because each asks for the password.
@@ -657,6 +668,7 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::post('admin/donations', [DonationController::class, 'store'])->name('admin.donations.store');
         Route::get('admin/donations/export', [DonationController::class, 'export'])->name('admin.donations.export');
         Route::put('admin/donations/opening', [DonationController::class, 'opening'])->name('admin.donations.opening.update');
+        Route::put('admin/donations/{donation}', [DonationController::class, 'update'])->whereNumber('donation')->name('admin.donations.update');
         Route::post('admin/donations/{donation}/cancel', [DonationController::class, 'cancel'])->name('admin.donations.cancel');
         Route::get('admin/donations/{donation}/receipt', [DonationController::class, 'receipt'])->name('admin.donations.receipt');
         Route::get('admin/salaries', [SalaryController::class, 'index'])->name('admin.salaries.index');
@@ -664,6 +676,7 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::get('admin/salaries/print', [SalaryController::class, 'print'])->name('admin.salaries.print');
         Route::post('admin/salaries/people', [SalaryController::class, 'storePerson'])->name('admin.salaries.people.store');
         Route::put('admin/salaries/people/{person}', [SalaryController::class, 'updatePerson'])->name('admin.salaries.people.update');
+        Route::delete('admin/salaries/people/{person}', [SalaryController::class, 'destroyPerson'])->name('admin.salaries.people.destroy');
         Route::post('admin/salaries/slips', [SalaryController::class, 'store'])->name('admin.salaries.slips.store');
         Route::post('admin/salaries/pay', [SalaryController::class, 'payAll'])->name('admin.salaries.pay');
         Route::put('admin/salaries/slips/{slip}', [SalaryController::class, 'update'])->name('admin.salaries.slips.update');
@@ -774,8 +787,13 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
             Route::get('reports', [AttendanceReportController::class, 'index'])->name('reports');
             Route::get('reports/export', [AttendanceReportController::class, 'export'])->middleware('throttle:30,1')->name('reports.export');
             Route::get('reports/print', [AttendanceReportController::class, 'print'])->middleware('throttle:30,1')->name('reports.print');
+            Route::get('parent-reports', [ParentReportController::class, 'index'])->name('parent-reports');
+            Route::get('parent-reports/print', [ParentReportController::class, 'print'])->middleware('throttle:30,1')->name('parent-reports.print');
             Route::get('offline', [OfflineStatusController::class, 'index'])->name('offline');
             Route::delete('offline/{device}', [OfflineStatusController::class, 'destroy'])->whereNumber('device')->name('offline.revoke');
+            if ($area === 'admin') {
+                Route::post('parent-reports/send', [ParentReportController::class, 'send'])->middleware('throttle:60,1')->name('parent-reports.send');
+            }
             if ($area === 'teacher') {
                 Route::get('/', [AttendanceController::class, 'index'])->name('index');
                 Route::post('register', [AttendanceController::class, 'store'])->name('register');
@@ -803,6 +821,8 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::post('teacher/exams/{exam}/marks', [ExamController::class, 'saveMarks'])->name('teacher.exams.marks.store');
         Route::get('teacher/exams/{exam}/export', [ExamController::class, 'export'])->name('teacher.exams.export');
         Route::get('teacher/exams/{exam}/date-sheet/print', [ExamController::class, 'printDateSheet'])->name('teacher.exams.date-sheet.print');
+        Route::get('teacher/exams/{exam}/result-sheet/print', [ExamController::class, 'printResultSheet'])->name('teacher.exams.result-sheet.print');
+        Route::get('teacher/exams/{exam}/marks-sheet/print', [ExamController::class, 'printMarksSheet'])->name('teacher.exams.marks-sheet.print');
         Route::get('teacher/timetable', [TimetableController::class, 'mine'])->name('teacher.timetable.index');
         Route::get('teacher/hifz', [TeacherHifzController::class, 'index'])->name('teacher.hifz.index');
         Route::get('teacher/subjects', [TeacherSubjectController::class, 'index'])->name('teacher.subjects.index');
@@ -906,6 +926,9 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
     Route::get('parent/children/{student}', [ParentPortalController::class, 'show'])
         ->middleware(RequireTenantRole::class.':parent')
         ->name('parent.children.show');
+    Route::get('parent/children/{student}/attendance-report', [ParentPortalController::class, 'attendanceReport'])
+        ->middleware([RequireTenantRole::class.':parent', 'throttle:30,1'])
+        ->name('parent.children.attendance-report');
     Route::post('parent/children/{student}/leave-requests', [ParentPortalController::class, 'askLeave'])
         ->middleware(RequireTenantRole::class.':parent')
         ->name('parent.children.leave.store');

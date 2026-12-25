@@ -1,7 +1,8 @@
+import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { toast } from 'sonner';
 import { useSave } from '@/components/classwork/shared';
-import { cardClass, inputClass } from '@/components/exams/shared';
+import { Bar, cardClass, inputClass } from '@/components/exams/shared';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
 
 export const METHODS = ['cash', 'bank', 'mobile', 'card', 'other'] as const;
@@ -41,9 +42,11 @@ export function today(): string {
 export function useMoney() {
     const { t, n } = useI18n();
 
+    // A minus sign stays before its number in right-to-left text.
     return (amount: number) =>
         t('finance.rupees', {
-            amount: `${amount < 0 ? '−' : ''}${n(Math.abs(amount))}`,
+            amount:
+                amount < 0 ? `\u2066−${n(Math.abs(amount))}\u2069` : n(amount),
         });
 }
 
@@ -136,11 +139,16 @@ export function Stat({
     value,
     hint,
     tone = 'plain',
+    icon: Icon,
+    bar,
 }: {
     label: string;
     value: ReactNode;
     hint?: ReactNode;
     tone?: 'plain' | 'good' | 'bad';
+    icon?: LucideIcon;
+    /** From 0 to 100. The hint says the same in words. */
+    bar?: number;
 }) {
     const color = {
         plain: 'text-foreground',
@@ -150,12 +158,25 @@ export function Stat({
 
     return (
         <div className={`${cardClass} min-w-0`}>
-            <dt className="text-xs text-muted-foreground">{label}</dt>
+            <dt className="flex items-start justify-between gap-2 text-xs text-muted-foreground">
+                {label}
+                {Icon && (
+                    <Icon
+                        className="size-4 shrink-0 text-brand-ink"
+                        aria-hidden="true"
+                    />
+                )}
+            </dt>
             <dd
                 className={`mt-1 text-lg font-bold break-words sm:text-xl ${color}`}
             >
                 {value}
             </dd>
+            {bar !== undefined && (
+                <dd className="mt-2 mb-1">
+                    <Bar value={bar} tone="good" />
+                </dd>
+            )}
             {hint && (
                 <dd className="mt-0.5 text-xs text-muted-foreground">{hint}</dd>
             )}
@@ -208,6 +229,7 @@ export function Table<Row extends { id: number | string }>({
     columns,
     actions,
     faded,
+    wide = false,
 }: {
     label: string;
     rows: Row[];
@@ -215,6 +237,8 @@ export function Table<Row extends { id: number | string }>({
     actions?: (row: Row) => ReactNode;
     /** Cancelled rows stay in the list, quietly. */
     faded?: (row: Row) => boolean;
+    /** Needs more room than most: stays as cards on a tablet. */
+    wide?: boolean;
 }) {
     const { t } = useI18n();
     const main = columns.find((column) => column.main) ?? columns[0];
@@ -224,7 +248,7 @@ export function Table<Row extends { id: number | string }>({
     return (
         <div className="@container min-w-0">
             <div
-                className={`${cardClass} hidden overflow-x-auto !p-0 @2xl:block`}
+                className={`${cardClass} hidden overflow-x-auto !p-0 ${wide ? '@4xl:block' : '@2xl:block'}`}
             >
                 <table className="w-full text-sm">
                     <caption className="sr-only">{label}</caption>
@@ -271,7 +295,10 @@ export function Table<Row extends { id: number | string }>({
                     </tbody>
                 </table>
             </div>
-            <ul className="grid gap-3 @2xl:hidden" aria-label={label}>
+            <ul
+                className={`grid gap-3 ${wide ? '@4xl:hidden' : '@2xl:hidden'}`}
+                aria-label={label}
+            >
                 {rows.map((row) => (
                     <li
                         key={row.id}

@@ -35,6 +35,9 @@ class Register
             ->when($classId, fn (Builder $query) => $query->where('class_id', $classId))
             ->when($sectionId, fn (Builder $query) => $query->where('section_id', $sectionId))
             ->when($search !== '', fn (Builder $query) => self::matching($query, $search))
+            // Of a whole madrasa only a part fits, so those whose parents should hear come first.
+            ->when($classId === null, fn (Builder $query) => $query->orderByDesc(Attendance::query()->selectRaw('1')->whereColumn('attendances.student_id', 'students.id')
+                ->whereDate('date', $date)->where('session', $session)->whereIn('status', ['absent', 'late', 'leave'])->limit(1)))
             ->orderBy('class_id')->orderBy('name')
             ->when($classId === null, fn (Builder $query) => $query->limit(self::WITHOUT_CLASS))
             ->get(['id', 'name', 'father_name', 'roll_number', 'admission_number', 'class_id', 'section_id', 'photo', 'guardian_phone']);
@@ -62,7 +65,7 @@ class Register
                     'session' => $session,
                     ...self::record($record),
                     // Only for those the office may need to tell: other parents' numbers stay on the server.
-                    'whatsapp' => in_array($record?->status, ['absent', 'late'], true) ? WhatsApp::forParent($student) : null,
+                    'whatsapp' => in_array($record?->status, ['absent', 'late', 'leave'], true) ? WhatsApp::forParent($student) : null,
                 ];
             });
     }

@@ -40,6 +40,7 @@ class EvaluateAttendanceAlerts implements ShouldQueue
     private const FAMILIES = [
         ['consecutive', 'absent', 'absent_today'],
         ['late', 'late_today'],
+        ['leave_today'],
         ['left_early'],
     ];
 
@@ -105,7 +106,7 @@ class EvaluateAttendanceAlerts implements ShouldQueue
     private function findings(Attendance $record, array $settings, array $counts, ?array $streak, string $today): array
     {
         $isToday = $this->date === $today;
-        [$absent, $late, $early, $low] = [[], [], [], []];
+        [$absent, $late, $leave, $early, $low] = [[], [], [], [], []];
 
         if ($record->status === 'absent') {
             if ($streak !== null && $streak['days'] >= $settings['consecutive_threshold'] && $streak['last'] === $this->date) {
@@ -126,6 +127,10 @@ class EvaluateAttendanceAlerts implements ShouldQueue
                 $late[] = ['type' => 'late_today', 'key' => "late_today:{$this->date}:{$this->session}", 'count' => 1];
             }
         }
+        // A whole day of leave is one message, not one for each session.
+        if ($settings['tell_leave'] && $isToday && $record->status === 'leave') {
+            $leave[] = ['type' => 'leave_today', 'key' => "leave_today:{$this->date}", 'count' => 1];
+        }
         if ($settings['tell_early'] && $isToday && $record->check_out !== null && in_array($record->status, AttendanceSettings::ATTENDED, true)
             && app(SessionClock::class)->leavesEarly(app(AttendanceSettings::class)->session($this->session), $record->check_out)) {
             $early[] = ['type' => 'left_early', 'key' => "left_early:{$this->date}:{$this->session}", 'count' => 1];
@@ -136,7 +141,7 @@ class EvaluateAttendanceAlerts implements ShouldQueue
             $low[] = ['type' => 'low', 'key' => 'low:'.substr($this->date, 0, 7), 'count' => (int) floor($rate)];
         }
 
-        return array_values(array_filter([$absent, $late, $early, $low]));
+        return array_values(array_filter([$absent, $late, $leave, $early, $low]));
     }
 
     /**

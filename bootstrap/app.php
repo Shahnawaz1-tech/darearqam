@@ -11,6 +11,7 @@ use App\Http\Middleware\SetTenantContext;
 use App\Jobs\MarkOverdueFeeInvoices;
 use App\Jobs\PruneExpiredTenantData;
 use App\Jobs\RefreshHifzMonthlySummaries;
+use App\Jobs\SendAttendanceReports;
 use App\Jobs\SendSyllabusAlerts;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
@@ -19,6 +20,12 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
+use Illuminate\Support\Env;
+
+// Apache with PHP as a module (Laragon on Windows) runs requests as threads of one
+// process, and putenv() belongs to the process. One request could clear the settings
+// of another half way, which showed as "No application encryption key" now and then.
+Env::disablePutenv();
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -40,6 +47,11 @@ return Application::configure(basePath: dirname(__DIR__))
             ->onOneServer();
 
         $schedule->job(new SendSyllabusAlerts)
+            ->hourly()
+            ->withoutOverlapping()
+            ->onOneServer();
+
+        $schedule->job(new SendAttendanceReports)
             ->hourly()
             ->withoutOverlapping()
             ->onOneServer();

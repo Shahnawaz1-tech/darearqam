@@ -1,6 +1,7 @@
 import { router } from '@inertiajs/react';
 import {
     CalendarSearch,
+    CheckCheck,
     ChevronDown,
     PencilLine,
     Search,
@@ -13,6 +14,7 @@ import {
     CorrectionDialog,
     MonthDialog,
 } from '@/components/attendance/person-dialogs';
+import { Figures } from '@/components/attendance/figures';
 import {
     Face,
     StatusPill,
@@ -20,6 +22,7 @@ import {
 } from '@/components/attendance/shared';
 import {
     CHOSEN,
+    COMMON,
     STATUSES,
     type Session,
     type Status,
@@ -69,6 +72,9 @@ export type RegisterRules = {
     bulk_absent: boolean;
     corrections: boolean;
 };
+
+/** So few are seen at once; nobody has to search for them. */
+const FEW = 8;
 
 type Entry = Pick<Person, 'status' | 'note' | 'check_in' | 'check_out'>;
 
@@ -242,61 +248,58 @@ export function Register({
 
     return (
         <section aria-label={t('attendance.register')} className="grid gap-3">
-            <div className={`${cardClass} grid gap-3`}>
-                <dl className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-                    {STATUSES.map((status) => (
-                        <div key={status} className="flex items-center gap-1.5">
-                            <dt>
-                                <StatusPill status={status} />
-                            </dt>
-                            <dd className="font-bold tabular-nums">
-                                {n(count(status))}
-                            </dd>
-                        </div>
-                    ))}
-                    <div className="flex items-center gap-1.5">
-                        <dt>
-                            <StatusPill status={null} />
-                        </dt>
-                        <dd className="font-bold tabular-nums">
-                            {n(unmarked)}
-                        </dd>
-                    </div>
-                </dl>
-                <div className="flex flex-wrap items-center gap-2">
-                    <label className="relative min-w-0 flex-1 basis-56">
-                        <span className="sr-only">
-                            {t('attendance.findInList')}
-                        </span>
-                        <Search
-                            aria-hidden="true"
-                            className="absolute start-3 top-3 size-4 text-muted-foreground"
-                        />
-                        <input
-                            type="search"
-                            className={`${inputClass} ps-9`}
-                            placeholder={t('attendance.findInList')}
-                            value={search}
-                            onChange={(event) => setSearch(event.target.value)}
-                        />
-                    </label>
-                    <Button
-                        type="button"
-                        variant={openOnly ? 'default' : 'outline'}
-                        aria-pressed={openOnly}
-                        onClick={() => setOpenOnly(!openOnly)}
-                    >
-                        {t('attendance.onlyOpen')}
-                    </Button>
-                </div>
-                {!closed && (
-                    <div className="flex flex-wrap gap-2">
+            <Figures
+                label={t(
+                    kind === 'student'
+                        ? 'attendance.view.students'
+                        : 'attendance.view.team',
+                )}
+                people={entries.length}
+                counts={Object.fromEntries(
+                    STATUSES.map((status) => [status, count(status)]),
+                )}
+            />
+            <div
+                className={`${cardClass} flex flex-wrap gap-2 !p-3 ${people.length <= FEW && closed ? 'hidden' : ''}`}
+            >
+                {people.length > FEW && (
+                    <div className="flex min-w-0 flex-1 basis-80 flex-wrap items-center gap-2">
+                        <label className="relative min-w-0 flex-1 basis-48">
+                            <span className="sr-only">
+                                {t('attendance.findInList')}
+                            </span>
+                            <Search
+                                aria-hidden="true"
+                                className="absolute start-3 top-3 size-4 text-muted-foreground"
+                            />
+                            <input
+                                type="search"
+                                className={`${inputClass} ps-9`}
+                                placeholder={t('attendance.findInList')}
+                                value={search}
+                                onChange={(event) =>
+                                    setSearch(event.target.value)
+                                }
+                            />
+                        </label>
                         <Button
                             type="button"
-                            variant="outline"
+                            variant={openOnly ? 'default' : 'outline'}
+                            aria-pressed={openOnly}
+                            onClick={() => setOpenOnly(!openOnly)}
+                        >
+                            {t('attendance.onlyOpen')}
+                        </Button>
+                    </div>
+                )}
+                {!closed && (
+                    <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:*:flex-1">
+                        <Button
+                            type="button"
                             disabled={unmarked === 0}
                             onClick={() => mark('present', true)}
                         >
+                            <CheckCheck aria-hidden="true" />
                             {t('attendance.restPresent')}
                         </Button>
                         {rules.bulk_absent && (
@@ -326,19 +329,37 @@ export function Register({
             {shown.length === 0 && (
                 <EmptyCard>{t('classwork.noMatches')}</EmptyCard>
             )}
-            <ul className="grid gap-2">
+            <ul
+                className={`${cardClass} divide-y divide-border overflow-hidden !p-0 empty:hidden`}
+            >
                 {shown.map((entry) => {
                     const isOpen = opened === entry.id;
                     const isChanged = changed.some(
                         (one) => one.id === entry.id,
                     );
+                    const button = (status: Status) => (
+                        <button
+                            key={status}
+                            type="button"
+                            aria-pressed={entry.status === status}
+                            onClick={() => set(entry.id, { status })}
+                            className={`min-h-11 rounded-lg border px-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:min-h-9 sm:px-3 ${entry.status === status ? CHOSEN[status] : 'border-input bg-background text-foreground-secondary hover:border-border-strong hover:bg-subtle'}`}
+                        >
+                            {words.status(status)}
+                        </button>
+                    );
+                    // A rare status shows itself once it is chosen.
+                    const offered = STATUSES.filter(
+                        (status) =>
+                            COMMON.includes(status) || status === entry.status,
+                    );
 
                     return (
                         <li
                             key={entry.id}
-                            className={`${cardClass} grid gap-3 !p-3 ${isChanged ? 'border-brand/50' : ''}`}
+                            className={`grid gap-3 p-3 ${isChanged ? 'bg-brand/5' : ''}`}
                         >
-                            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-3 lg:grid-cols-[minmax(0,1fr)_auto_auto]">
                                 <div className="flex min-w-0 items-center gap-3">
                                     <Face
                                         name={entry.name}
@@ -368,7 +389,13 @@ export function Register({
                                         </p>
                                     </div>
                                 </div>
-                                <div className="flex items-start gap-2">
+                                <div
+                                    className={
+                                        closed
+                                            ? undefined
+                                            : 'col-span-2 row-start-2 lg:col-span-1 lg:row-start-auto'
+                                    }
+                                >
                                     {closed ? (
                                         <StatusPill status={entry.status} />
                                     ) : (
@@ -378,49 +405,50 @@ export function Register({
                                                 'attendance.statusOf',
                                                 { name: entry.name },
                                             )}
-                                            className="grid flex-1 grid-cols-3 gap-1.5 sm:grid-cols-6"
+                                            className={`grid gap-1.5 lg:flex ${offered.length > 4 ? 'grid-cols-5' : 'grid-cols-4'}`}
                                         >
-                                            {STATUSES.map((status) => (
-                                                <button
-                                                    key={status}
-                                                    type="button"
-                                                    aria-pressed={
-                                                        entry.status === status
-                                                    }
-                                                    onClick={() =>
-                                                        set(entry.id, {
-                                                            status,
-                                                        })
-                                                    }
-                                                    className={`min-h-11 rounded-lg border px-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:min-h-9 ${entry.status === status ? CHOSEN[status] : 'border-input bg-background text-foreground-secondary hover:border-border-strong hover:bg-subtle'}`}
-                                                >
-                                                    {words.status(status)}
-                                                </button>
-                                            ))}
+                                            {offered.map(button)}
                                         </div>
                                     )}
-                                    <Button
-                                        type="button"
-                                        size="icon"
-                                        variant="ghost"
-                                        className="size-11 shrink-0 sm:size-9"
-                                        aria-expanded={isOpen}
-                                        aria-label={t('attendance.moreAbout', {
-                                            name: entry.name,
-                                        })}
-                                        onClick={() =>
-                                            setOpened(isOpen ? null : entry.id)
-                                        }
-                                    >
-                                        <ChevronDown
-                                            aria-hidden="true"
-                                            className={`size-4 transition-transform ${isOpen ? 'rotate-180' : ''}`}
-                                        />
-                                    </Button>
                                 </div>
+                                <Button
+                                    type="button"
+                                    size="icon"
+                                    variant="ghost"
+                                    className={`size-11 shrink-0 sm:size-9 ${closed ? 'max-lg:col-start-2 max-lg:row-start-1' : ''}`}
+                                    aria-expanded={isOpen}
+                                    aria-label={t('attendance.moreAbout', {
+                                        name: entry.name,
+                                    })}
+                                    onClick={() =>
+                                        setOpened(isOpen ? null : entry.id)
+                                    }
+                                >
+                                    <ChevronDown
+                                        aria-hidden="true"
+                                        className={`size-4 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+                                    />
+                                </Button>
                             </div>
                             {isOpen && (
-                                <div className="grid gap-3 border-t border-border pt-3">
+                                <div className="grid gap-3 rounded-xl bg-subtle p-3">
+                                    {!closed && (
+                                        <div
+                                            role="group"
+                                            aria-label={t(
+                                                'attendance.otherMarks',
+                                            )}
+                                            className="flex flex-wrap items-center gap-2"
+                                        >
+                                            <span className="text-sm font-medium">
+                                                {t('attendance.otherMarks')}
+                                            </span>
+                                            {STATUSES.filter(
+                                                (status) =>
+                                                    !COMMON.includes(status),
+                                            ).map(button)}
+                                        </div>
+                                    )}
                                     {!closed && (
                                         <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1fr_1fr_2fr]">
                                             <Field
@@ -589,14 +617,17 @@ export function Register({
                     {!review && problem}
                     {!review && reasonField}
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p role="status" className="text-sm font-medium">
+                        <p
+                            role="status"
+                            className={`text-sm font-medium ${changed.length === 0 ? 'max-sm:sr-only' : ''}`}
+                        >
                             {changed.length === 0
                                 ? t('attendance.nothingChanged')
                                 : t('attendance.changedCount', {
                                       count: n(changed.length),
                                   })}
                         </p>
-                        <div className="flex flex-wrap gap-2">
+                        <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:*:flex-1">
                             <Button
                                 type="button"
                                 variant={place ? 'outline' : 'default'}

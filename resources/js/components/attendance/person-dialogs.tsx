@@ -1,4 +1,5 @@
 import { router } from '@inertiajs/react';
+import { FileText } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { StatusPill, useAttendanceWords } from '@/components/attendance/shared';
 import {
@@ -9,6 +10,7 @@ import {
 import { Field, FormButtons, useSave } from '@/components/classwork/shared';
 import { formatDate, inputClass } from '@/components/exams/shared';
 import { FormDialog, useErrors } from '@/components/finance/dialogs';
+import { Button } from '@/components/ui/button';
 import {
     Dialog,
     DialogContent,
@@ -118,6 +120,23 @@ export function MonthDialog({
                                     ),
                                 })}
                             </p>
+                            {loaded.data.history.length > 0 && (
+                                <Button
+                                    asChild
+                                    size="sm"
+                                    variant="outline"
+                                    className="w-fit"
+                                >
+                                    <a
+                                        href={`${base}/parent-reports/print?kind=month&from=${month}-01&student=${person.id}`}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                    >
+                                        <FileText aria-hidden="true" />
+                                        {t('parentReports.month')}
+                                    </a>
+                                </Button>
+                            )}
                             {loaded.data.history.length === 0 ? (
                                 <p className="text-sm text-muted-foreground">
                                     {t('attendance.noRecords')}

@@ -10,6 +10,19 @@ export const STATUSES = [
 ] as const;
 export type Status = (typeof STATUSES)[number];
 
+/** The statuses of a normal day; the others wait behind the arrow of a row. */
+export const COMMON: Status[] = ['present', 'absent', 'late', 'leave'];
+
+/** The same status as a part of a bar. */
+export const BARS: Record<Status, string> = {
+    present: 'bg-emerald-600',
+    late: 'bg-amber-400',
+    half_day: 'bg-sky-600',
+    absent: 'bg-rose-600',
+    leave: 'bg-violet-500',
+    excused: 'bg-slate-400',
+};
+
 /** How a saved status looks. */
 export const COLORS: Record<Status, string> = {
     present: 'bg-success-soft text-success-ink',
@@ -97,4 +110,16 @@ export type Place = {
     by: string | null;
     at: string | null;
     is_late: boolean;
+};
+
+/** One session of a day, over the classes that are shown. */
+export type DaySession = {
+    key: string;
+    /** Registers, and those that are not complete. */
+    places: number;
+    open: number;
+    students: number;
+    marked: number;
+    counts: Partial<Record<Status, number>>;
+    percentage: number | null;
 };

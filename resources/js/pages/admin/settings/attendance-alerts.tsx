@@ -1,8 +1,9 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
-import { Check, FormSection } from '@/components/academics/form';
+import { Check, FormSection, MoreFields } from '@/components/academics/form';
 import { ViewTabs } from '@/components/academics/view-tabs';
 import { AttendancePage } from '@/components/attendance/shared';
+import { why } from '@/components/attendance/why';
 import {
     EmptyCard,
     Field,
@@ -20,14 +21,19 @@ import { useI18n, type TranslationKey } from '@/lib/i18n';
 
 const CHANNELS = ['app', 'email', 'whatsapp', 'sms'] as const;
 type Channel = (typeof CHANNELS)[number];
-const TYPES = [
-    'tell_absent',
-    'tell_late',
+/** The messages of every day, and those that need a limit. */
+const DAILY = ['tell_absent', 'tell_late', 'tell_leave'] as const;
+const RARE = [
     'tell_early',
     'tell_repeated',
     'tell_consecutive',
     'tell_low',
 ] as const;
+const REPORTS = ['report_weekly', 'report_monthly'] as const;
+type Type =
+    | (typeof DAILY)[number]
+    | (typeof RARE)[number]
+    | (typeof REPORTS)[number];
 const NUMBERS = [
     'absent_threshold',
     'late_threshold',
@@ -48,9 +54,14 @@ const LIMITS: Record<NumberName, [number, number]> = {
 const STATUSES = ['pending', 'sent', 'partial', 'failed', 'skipped'] as const;
 type DeliveryStatus = (typeof STATUSES)[number];
 
-type Settings = { enabled: boolean } & Record<(typeof TYPES)[number], boolean> &
+type Settings = { enabled: boolean } & Record<Type, boolean> &
     Record<`${Channel}_enabled`, boolean> &
     Record<NumberName, number | null>;
+type Providers = Record<Channel, boolean> & {
+    whatsapp_template: string;
+    whatsapp_report_template: string;
+    whatsapp_language: string;
+};
 type Delivery = {
     id: number;
     student: string | null;
@@ -74,10 +85,7 @@ export default function AttendanceAlertsSettings({
     filters,
 }: {
     settings: Settings;
-    providers: Record<Channel, boolean> & {
-        whatsapp_template: string;
-        whatsapp_language: string;
-    };
+    providers: Providers;
     deliveries: Paginated<Delivery>;
     filters: { status: string };
 }) {
@@ -100,10 +108,7 @@ function AlertForm({
     providers,
 }: {
     settings: Settings;
-    providers: Record<Channel, boolean> & {
-        whatsapp_template: string;
-        whatsapp_language: string;
-    };
+    providers: Providers;
 }) {
     const { t } = useI18n();
     const errors = useErrors();
@@ -135,6 +140,16 @@ function AlertForm({
                 onChange={(event) => set({ [name]: event.target.value })}
             />
         </Field>
+    );
+    const toggle = (type: Type) => (
+        <Check
+            key={type}
+            label={t(`attendanceAlerts.${type}`)}
+            hint={t(`attendanceAlerts.hint.${type}`)}
+            checked={form[type]}
+            onChange={(on) => set({ [type]: on })}
+            error={errors[type]}
+        />
     );
     const channelHint = (channel: Channel) => {
         if (!providers[channel])
@@ -182,22 +197,16 @@ function AlertForm({
                     onChange={(enabled) => set({ enabled })}
                     error={errors.enabled}
                 />
-                {TYPES.map((type) => (
-                    <Check
-                        key={type}
-                        label={t(`attendanceAlerts.${type}`)}
-                        hint={t(`attendanceAlerts.hint.${type}`)}
-                        checked={form[type]}
-                        onChange={(on) => set({ [type]: on })}
-                        error={errors[type]}
-                    />
-                ))}
+                {DAILY.map(toggle)}
+                <p className="col-span-full text-sm text-muted-foreground">
+                    {t('attendanceAlerts.onlyStudents')}
+                </p>
             </FormSection>
             <FormSection
-                title={t('attendanceAlerts.limits')}
-                hint={t('attendanceAlerts.limitsHint')}
+                title={t('attendanceAlerts.reports')}
+                hint={t('attendanceAlerts.reportsHint')}
             >
-                {NUMBERS.map(number)}
+                {REPORTS.map(toggle)}
             </FormSection>
             <FormSection
                 title={t('attendanceAlerts.parentMessageChannels')}
@@ -221,14 +230,34 @@ function AlertForm({
                         {errors.channels}
                     </p>
                 )}
-                <p className="col-span-full rounded-lg bg-muted p-3 text-xs text-muted-foreground">
-                    {t('attendanceAlerts.whatsappRequiresAnApprovedUtility')}
-                </p>
+                {form.whatsapp_enabled && (
+                    <p className="col-span-full rounded-lg bg-muted p-3 text-xs text-muted-foreground">
+                        {t(
+                            'attendanceAlerts.whatsappRequiresAnApprovedUtility',
+                        )}{' '}
+                        {providers.whatsapp_report_template === '' &&
+                            t('attendanceAlerts.reportTemplateMissing')}
+                    </p>
+                )}
                 <p className="col-span-full rounded-lg border border-warning-border bg-warning-soft p-3 text-sm text-warning-ink">
                     {t('attendanceAlerts.queueNote')}{' '}
                     <code dir="ltr">php artisan queue:work</code>
+                    {(form.report_weekly || form.report_monthly) && (
+                        <>
+                            {' · '}
+                            <code dir="ltr">php artisan schedule:work</code>
+                        </>
+                    )}
                 </p>
             </FormSection>
+            <MoreFields
+                title={t('attendanceAlerts.limits')}
+                hint={t('attendanceAlerts.limitsHint')}
+                refused={[...RARE, ...NUMBERS].some((name) => errors[name])}
+            >
+                {RARE.map(toggle)}
+                {NUMBERS.map(number)}
+            </MoreFields>
             <div className="flex justify-end">
                 <Button type="submit" disabled={processing}>
                     {processing
@@ -345,10 +374,11 @@ function Deliveries({
                             cell: (row) =>
                                 row.channels.length === 0 ? (
                                     <bdi className="text-muted-foreground">
-                                        {row.reason ??
-                                            t(
-                                                'attendanceAlerts.noChannelResponse',
-                                            )}
+                                        {row.reason
+                                            ? why(t, row.reason)
+                                            : t(
+                                                  'attendanceAlerts.noChannelResponse',
+                                              )}
                                     </bdi>
                                 ) : (
                                     <ul className="grid gap-1">
@@ -371,7 +401,10 @@ function Deliveries({
                                                 {!channel.ok &&
                                                     channel.detail && (
                                                         <bdi className="block break-words text-muted-foreground">
-                                                            {channel.detail}
+                                                            {why(
+                                                                t,
+                                                                channel.detail,
+                                                            )}
                                                         </bdi>
                                                     )}
                                             </li>

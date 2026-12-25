@@ -51,6 +51,7 @@ class FeeController extends Controller
         Gate::authorize('viewAny', Student::class);
         $user = $this->user($request);
         $filters = $this->filters($request);
+        $view = $this->text($request, 'view') === 'classes' ? 'classes' : '';
         $live = $this->bills($user, [...$filters, 'status' => ''])->live();
         $totals = (clone $live)->toBase()
             ->selectRaw('coalesce(sum(total), 0) as billed, coalesce(sum(paid_amount), 0) as paid')->first();
@@ -59,9 +60,19 @@ class FeeController extends Controller
 
         return Inertia::render('admin/fees', [
             'bills' => $this->bills($user, $filters)
-                ->with(['student:id,name,father_name,roll_number,admission_number,class_id', 'student.class:id,name'])
+                ->with(['student:id,name,father_name,roll_number,admission_number,class_id', 'student.class:id,name'])->withExists('items')
                 ->latest('id')->paginate(25)->withQueryString()
-                ->through(fn (StudentFeeInvoice $bill): array => $this->row($bill)),
+                ->through(fn (StudentFeeInvoice $bill): array => [
+                    ...$this->row($bill),
+                    'subtotal' => $bill->subtotal,
+                    'fixedAmount' => (bool) $bill->getAttribute('items_exists'),
+                    'note' => $bill->note,
+                ]),
+            'counts' => $this->counts($user, $filters),
+            'today' => $this->receivedToday($user),
+            'view' => $view,
+            'byClass' => $view === 'classes' ? $this->byClass($user, $filters) : null,
+            'canApprove' => $this->finance->canApprove($user),
             'summary' => [
                 'billed' => (int) $totals->billed,
                 'paid' => (int) $totals->paid,
@@ -276,6 +287,77 @@ class FeeController extends Controller
                 'cancelled' => $query->whereNotNull('student_fee_invoices.cancelled_at'),
                 default => $query->live()->where('student_fee_invoices.status', $filters['status']),
             });
+    }
+
+    /**
+     * How many bills each choice of status would show.
+     *
+     * @param  array{search: string, status: string, month: string, class_id: string, branch_id: string, doubles: string}  $filters
+     * @return array<string, int>
+     */
+    private function counts(User $user, array $filters): array
+    {
+        $live = 'student_fee_invoices.cancelled_at is null';
+        $open = "{$live} and student_fee_invoices.status in ('pending', 'partial')";
+        $row = $this->bills($user, [...$filters, 'status' => ''])->toBase()
+            ->selectRaw('count(*) as every')
+            ->selectRaw("coalesce(sum(case when {$open} then 1 else 0 end), 0) as open")
+            ->selectRaw("coalesce(sum(case when {$open} and student_fee_invoices.due_date < ? then 1 else 0 end), 0) as overdue", [$this->today()->toDateString()])
+            ->selectRaw("coalesce(sum(case when {$live} and student_fee_invoices.status = 'partial' then 1 else 0 end), 0) as partial")
+            ->selectRaw("coalesce(sum(case when {$live} and student_fee_invoices.status = 'paid' then 1 else 0 end), 0) as paid")
+            ->selectRaw("coalesce(sum(case when {$live} and student_fee_invoices.status = 'waived' then 1 else 0 end), 0) as waived")
+            ->selectRaw('coalesce(sum(case when student_fee_invoices.cancelled_at is not null then 1 else 0 end), 0) as cancelled')
+            ->first();
+
+        return [
+            'all' => (int) ($row->every ?? 0),
+            'open' => (int) ($row->open ?? 0),
+            'overdue' => (int) ($row->overdue ?? 0),
+            'partial' => (int) ($row->partial ?? 0),
+            'paid' => (int) ($row->paid ?? 0),
+            'waived' => (int) ($row->waived ?? 0),
+            'cancelled' => (int) ($row->cancelled ?? 0),
+        ];
+    }
+
+    /** @return array{amount: int, receipts: int} What the fee desk took today, less what was put back. */
+    private function receivedToday(User $user): array
+    {
+        $payments = StudentFeePayment::query()->whereDate('paid_at', $this->today()->toDateString())
+            ->whereHas('student', fn (Builder $student) => $this->students->scope($student, $user))
+            ->withSum('reversals', 'amount')->get(['id', 'amount'])
+            ->map(fn (StudentFeePayment $payment): int => $payment->amount - (int) $payment->getAttribute('reversals_sum_amount'))
+            ->filter(fn (int $amount): bool => $amount > 0);
+
+        return ['amount' => (int) $payments->sum(), 'receipts' => $payments->count()];
+    }
+
+    /**
+     * How far each class is with paying.
+     *
+     * @param  array{search: string, status: string, month: string, class_id: string, branch_id: string, doubles: string}  $filters
+     * @return list<array{id: int, name: string|null, bills: int, paidBills: int, billed: int, paid: int, left: int, late: int}>
+     */
+    private function byClass(User $user, array $filters): array
+    {
+        $rows = $this->bills($user, [...$filters, 'status' => ''])->live()->toBase()
+            ->selectSub(Student::withTrashed()->select('students.class_id')->whereColumn('students.id', 'student_fee_invoices.student_id')->toBase(), 'of_class')
+            ->selectRaw('count(*) as bills, sum(total) as billed, sum(paid_amount) as paid')
+            ->selectRaw("sum(case when student_fee_invoices.status in ('paid', 'waived') then 1 else 0 end) as paid_bills")
+            ->selectRaw("sum(case when student_fee_invoices.status in ('pending', 'partial') and student_fee_invoices.due_date < ? then total - paid_amount else 0 end) as late", [$this->today()->toDateString()])
+            ->groupBy('of_class')->get();
+        $names = MadrasaClass::query()->whereIn('id', $rows->pluck('of_class')->filter())->pluck('name', 'id');
+
+        return array_values($rows->map(fn (object $row): array => [
+            'id' => (int) $row->of_class,
+            'name' => $names->get((int) $row->of_class),
+            'bills' => (int) $row->bills,
+            'paidBills' => (int) $row->paid_bills,
+            'billed' => (int) $row->billed,
+            'paid' => (int) $row->paid,
+            'left' => (int) $row->billed - (int) $row->paid,
+            'late' => (int) $row->late,
+        ])->sortBy([['left', 'desc'], ['name', 'asc']])->all());
     }
 
     /** Students with more than one live bill for the same month. */

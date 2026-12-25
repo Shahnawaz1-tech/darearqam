@@ -59,6 +59,7 @@
             "attendance": [
                 "/admin/attendance",
                 "/admin/attendance/dashboard",
+                "/admin/attendance/parent-reports",
                 "/attendance/scan",
                 "/admin/leave-requests"
             ],
@@ -162,6 +163,7 @@
             "attendance": [
                 "/admin/attendance",
                 "/admin/attendance/dashboard",
+                "/admin/attendance/parent-reports",
                 "/attendance/scan",
                 "/admin/leave-requests"
             ],
@@ -259,6 +261,7 @@
             "attendance": [
                 "/admin/attendance",
                 "/admin/attendance/dashboard",
+                "/admin/attendance/parent-reports",
                 "/attendance/scan",
                 "/admin/leave-requests"
             ],

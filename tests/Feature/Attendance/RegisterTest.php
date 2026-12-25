@@ -155,3 +155,24 @@ test('a madrasa names its own sessions and gives them to some classes only', fun
     // It is no session of the day any more.
     $this->post('/admin/attendance', marks([[$this->ahmad, 'present']], ['session' => 'evening']))->assertSessionHasErrors('session');
 });
+
+test('the page shows how far every session of the day is, for all classes and for one', function () {
+    $this->madrasa['tenant']->forceFill(['attendance_settings' => ['sessions' => [
+        daySession('morning', '08:00', '12:00'), daySession('session_1', '13:00', '15:00', [$this->madrasa['class']->id], 'After Zuhr'), daySession('evening', '16:00', '18:00'),
+    ]]])->save();
+    ($this->asOwner)()->post('/admin/attendance', marks([[$this->ahmad, 'present'], [$this->bilal, 'late'], [$this->umar, 'absent']]))->assertSessionHasNoErrors();
+    $this->post('/admin/attendance', marks([[$this->ahmad, 'leave']], ['session' => 'session_1']))->assertSessionHasNoErrors();
+
+    $this->get('/admin/attendance?date=2026-03-10&session=morning')->assertInertia(fn (Assert $page) => $page
+        ->where('running', 'morning')->where('canSetUp', true)->has('day', 3)
+        ->where('day.0', ['key' => 'morning', 'counts' => ['absent' => 1, 'late' => 1, 'present' => 1], 'percentage' => 66.7, 'places' => 2, 'open' => 1, 'students' => 4, 'marked' => 3])
+        // Only one class has the second session.
+        ->where('day.1.key', 'session_1')->where('day.1.places', 1)->where('day.1.students', 3)->where('day.1.marked', 1)
+        ->where('board.1.class', 'Ula')->where('board.1.state', 'marked')->where('board.1.counts.late', 1)
+        ->where('board.1.sessions', [['key' => 'morning', 'state' => 'marked'], ['key' => 'session_1', 'state' => 'partial'], ['key' => 'evening', 'state' => 'none']])
+        ->has('board.0.sessions', 2));
+    $this->get('/admin/attendance?date=2026-03-10&session=session_1&class_id='.$this->madrasa['class']->id)->assertInertia(fn (Assert $page) => $page
+        ->has('board', 0)->has('day', 3)->where('day.1.marked', 1)->where('day.1.counts', ['leave' => 1]));
+    ($this->asTeacher)()->get('/teacher/attendance?date=2026-03-10&session=morning')->assertInertia(fn (Assert $page) => $page
+        ->where('canSetUp', false)->has('board', 1)->where('day.0.students', 3));
+});

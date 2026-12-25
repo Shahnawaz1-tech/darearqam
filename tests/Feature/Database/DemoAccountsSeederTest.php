@@ -5,7 +5,6 @@ use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoAccountsSeeder;
 use Database\Seeders\DemoSuperAdminSeeder;
-use RuntimeException;
 
 test('normal database seeding does not add demo accounts or academic records', function () {
     $this->seed(DatabaseSeeder::class);

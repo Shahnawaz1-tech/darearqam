@@ -49,6 +49,7 @@ import {
     ReceiptText,
     ScanLine,
     School,
+    Send,
     ScrollText,
     Settings,
     Settings2,
@@ -493,6 +494,13 @@ const GROUPS: NavGroup[] = [
                 label: 'nav.attendanceDashboard',
                 href: '/admin/attendance/dashboard',
                 icon: ChartNoAxesColumn,
+                requires: ['attendance.view'],
+            },
+            {
+                key: 'attendance-parent-reports',
+                label: 'nav.parentReports',
+                href: '/admin/attendance/parent-reports',
+                icon: Send,
                 requires: ['attendance.view'],
             },
             {

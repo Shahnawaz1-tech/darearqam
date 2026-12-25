@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { ArrowLeft, MessageCircle } from 'lucide-react';
+import { ArrowLeft, FileText, MessageCircle } from 'lucide-react';
 import type { ReactNode } from 'react';
 import {
     WifaqResultList,
@@ -226,6 +226,25 @@ export default function ParentChild(props: Props) {
                         <RemarkList remarks={props.remarks} />
                     </Section>
                     <Section title={t('nav.attendance')}>
+                        <div className="mb-3 flex flex-wrap gap-2">
+                            {(['week', 'month'] as const).map((kind) => (
+                                <Button
+                                    key={kind}
+                                    asChild
+                                    size="sm"
+                                    variant="outline"
+                                >
+                                    <a
+                                        href={`${base}/attendance-report?kind=${kind}`}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                    >
+                                        <FileText aria-hidden="true" />
+                                        {t(`parentReports.${kind}`)}
+                                    </a>
+                                </Button>
+                            ))}
+                        </div>
                         <Rows
                             rows={props.attendance.map((row) => [
                                 day(row.date),

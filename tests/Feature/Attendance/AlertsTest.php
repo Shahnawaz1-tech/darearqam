@@ -1,11 +1,13 @@
 <?php
 
 use App\Models\AttendanceAlertLog;
+use App\Models\StaffAttendance;
 use App\Models\StudentGuardian;
 use App\Models\Tenant;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
@@ -20,10 +22,54 @@ beforeEach(function () {
     $this->logs = fn () => AttendanceAlertLog::withoutGlobalScopes()->orderBy('id')->get();
 });
 
-test('nothing is sent until the madrasa switches alerts on', function () {
+test('parents are told in the app from the start, and nothing leaves the app until the madrasa chooses that', function () {
+    Http::fake();
+    Mail::fake();
+    ($this->mark)('absent');
+    expect(($this->logs)()->sole())->alert_type->toBe('absent_today')->status->toBe('sent')
+        ->and(array_keys(($this->logs)()->sole()->delivery_results))->toBe(['app'])
+        ->and(DB::table('notifications')->where('notifiable_id', $this->parent->id)->count())->toBe(1);
+    Http::assertNothingSent();
+    Mail::assertNothingOutgoing();
+});
+
+test('a madrasa that switched messages off sends none', function () {
+    ($this->rules)(['enabled' => false]);
     ($this->mark)('absent');
     expect(($this->logs)())->toHaveCount(0)->and(DB::table('notifications')->count())->toBe(0);
 });
+
+test('leave is told once a day, however many sessions the day has, and only for today', function () {
+    ($this->mark)('leave');
+    ($this->mark)('leave', ['session' => 'evening']);
+    ($this->mark)('leave', ['date' => '2026-03-09']);
+    expect(($this->logs)()->sole())->alert_type->toBe('leave_today')->status->toBe('sent')
+        ->and(DB::table('notifications')->where('notifiable_id', $this->parent->id)->count())->toBe(1);
+    openAs($this->parent, $this->madrasa['tenant'])->get('/parent/dashboard')->assertInertia(fn (Assert $page) => $page->has('news', 1)->where('news.0.child', $this->ahmad->id));
+});
+
+test('leave follows the switch for absence until the madrasa decides about it', function () {
+    ($this->rules)(['tell_absent' => false]);
+    ($this->mark)('leave');
+    expect(($this->logs)())->toHaveCount(0);
+    ($this->rules)(['tell_absent' => false, 'tell_leave' => true]);
+    ($this->mark)('present');
+    ($this->mark)('leave');
+    expect(($this->logs)()->sole()->alert_type)->toBe('leave_today');
+});
+
+test('attendance of teachers and staff never sends a message', function (string $status) {
+    // The colleague is also a parent here, so that nothing can slip through either role.
+    ['tenant' => $tenant, 'owner' => $owner, 'teacher' => $teacher] = $this->madrasa;
+    $this->guardian->forceFill(['user_id' => $teacher->id])->save();
+    foreach ([$teacher, member($tenant, Tenant::ROLE_MEMBER)] as $person) {
+        openAs($owner, $tenant)->post('/admin/attendance/staff', ['date' => '2026-03-10', 'session' => 'morning', 'attendance' => [['user_id' => $person->id, 'status' => $status]]])
+            ->assertSessionHasNoErrors();
+    }
+    expect(StaffAttendance::withoutGlobalScopes()->where('status', $status)->count())->toBe(2)
+        ->and(($this->logs)())->toHaveCount(0)
+        ->and(DB::table('notifications')->count())->toBe(0);
+})->with(['late', 'absent', 'leave']);
 
 test('parents are told once of an absence, also after it was corrected and set again', function () {
     ($this->rules)([]);
@@ -95,10 +141,12 @@ test('a message counts as sent only when the provider took it, and a retry does 
 
 test('a channel that is not set up cannot be switched on', function () {
     $form = ['enabled' => true, 'late_threshold' => 3, 'absent_threshold' => 2, 'lookback_days' => 30, 'consecutive_threshold' => 3, 'low_percent' => null, 'low_min_sessions' => 10,
-        ...array_fill_keys(['tell_absent', 'tell_late', 'tell_early', 'tell_repeated', 'tell_consecutive', 'tell_low', 'app_enabled', 'email_enabled', 'whatsapp_enabled', 'sms_enabled'], false)];
+        ...array_fill_keys(['report_weekly', 'report_monthly', 'tell_absent', 'tell_late', 'tell_leave', 'tell_early', 'tell_repeated', 'tell_consecutive', 'tell_low', 'app_enabled', 'email_enabled', 'whatsapp_enabled', 'sms_enabled'], false)];
     openAs($this->madrasa['owner'], $this->madrasa['tenant'])->patch('/admin/settings/attendance-alerts', $form)->assertSessionHasErrors('channels');
     $this->patch('/admin/settings/attendance-alerts', [...$form, 'sms_enabled' => true])->assertSessionHasErrors('sms_enabled');
     $this->patch('/admin/settings/attendance-alerts', [...$form, 'tell_low' => true, 'app_enabled' => true])->assertSessionHasErrors('low_percent');
     $this->patch('/admin/settings/attendance-alerts', [...$form, 'app_enabled' => true])->assertSessionHasNoErrors();
     expect($this->madrasa['tenant']->fresh()->attendance_alert_settings['app_enabled'])->toBeTrue();
+    // Reports need a channel too, also while the alerts are off.
+    $this->patch('/admin/settings/attendance-alerts', [...$form, 'enabled' => false, 'report_weekly' => true])->assertSessionHasErrors('channels');
 });

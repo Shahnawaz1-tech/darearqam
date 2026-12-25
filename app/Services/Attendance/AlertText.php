@@ -13,6 +13,7 @@ class AlertText
         return (string) match ($type) {
             'absent_today' => __(':name was marked absent on :date (:session).', $words, $locale),
             'late_today' => __(':name came late on :date (:session).', $words, $locale),
+            'leave_today' => __(':name is on leave on :date (:session).', $words, $locale),
             'left_early' => __(':name left early on :date (:session).', $words, $locale),
             'late' => __(':name was late :count times in the last :days days. Latest: :date (:session).', $words, $locale),
             'consecutive' => __(':name has been absent :count days in a row, up to :date.', $words, $locale),
@@ -26,6 +27,7 @@ class AlertText
         return (string) match ($type) {
             'absent_today' => __('Absent today', [], $locale),
             'late_today' => __('Came late', [], $locale),
+            'leave_today' => __('On leave today', [], $locale),
             'left_early' => __('Left early', [], $locale),
             'consecutive' => __('Absent several days in a row', [], $locale),
             'low' => __('Low attendance', [], $locale),
@@ -38,6 +40,7 @@ class AlertText
     {
         return (string) match ($type) {
             'late', 'late_today' => __('Late', [], $locale),
+            'leave_today' => __('Leave', [], $locale),
             'left_early' => __('Left early', [], $locale),
             'low' => __('Low attendance', [], $locale)." ({$occurrences}%)",
             default => __('Absent', [], $locale),

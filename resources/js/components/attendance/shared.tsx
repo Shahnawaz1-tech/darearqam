@@ -1,4 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
+import { ChevronDown } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { AdminPageContent } from '@/components/admin/admin-page-content';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
@@ -14,6 +15,13 @@ import type {
     Session,
     Status,
 } from '@/components/attendance/types';
+import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
 
 type Area = 'admin' | 'teacher';
@@ -23,14 +31,28 @@ const PAGES: {
     label: TranslationKey;
     href: (area: Area) => string;
     needs?: 'attendance.view' | 'branding.update' | 'attendance.scan';
+    /** Not for every day: it waits behind “More”. */
+    extra?: boolean;
 }[] = [
+    {
+        label: 'attendance.tab.register',
+        href: (area) => `/${area}/attendance`,
+    },
     {
         label: 'attendance.tab.dashboard',
         href: (area) => `/${area}/attendance/dashboard`,
     },
     {
-        label: 'attendance.tab.register',
-        href: (area) => `/${area}/attendance`,
+        label: 'attendance.tab.parentReports',
+        href: (area) => `/${area}/attendance/parent-reports`,
+    },
+    {
+        label: 'attendance.tab.reports',
+        href: (area) => `/${area}/attendance/reports`,
+    },
+    {
+        label: 'attendance.tab.leave',
+        href: (area) => `/${area}/leave-requests`,
     },
     {
         label: 'attendance.tab.scanner',
@@ -38,34 +60,31 @@ const PAGES: {
         needs: 'attendance.scan',
     },
     {
-        label: 'attendance.tab.history',
-        href: (area) => `/${area}/attendance/history`,
-    },
-    {
-        label: 'attendance.tab.corrections',
-        href: (area) => `/${area}/attendance/corrections`,
-    },
-    {
-        label: 'attendance.tab.leave',
-        href: (area) => `/${area}/leave-requests`,
-    },
-    {
-        label: 'attendance.tab.reports',
-        href: (area) => `/${area}/attendance/reports`,
-    },
-    {
-        label: 'attendance.tab.offline',
-        href: (area) => `/${area}/attendance/offline`,
-    },
-    {
         label: 'attendance.tab.settings',
         href: () => '/admin/attendance/settings',
         needs: 'attendance.view',
+        extra: true,
     },
     {
         label: 'attendance.tab.alerts',
         href: () => '/admin/settings/attendance-alerts',
         needs: 'branding.update',
+        extra: true,
+    },
+    {
+        label: 'attendance.tab.corrections',
+        href: (area) => `/${area}/attendance/corrections`,
+        extra: true,
+    },
+    {
+        label: 'attendance.tab.history',
+        href: (area) => `/${area}/attendance/history`,
+        extra: true,
+    },
+    {
+        label: 'attendance.tab.offline',
+        href: (area) => `/${area}/attendance/offline`,
+        extra: true,
     },
 ];
 
@@ -85,15 +104,22 @@ export function AttendancePage({
     const can = props.auth.can as Partial<Record<string, boolean>>;
     const area: Area = can['attendance.view'] ? 'admin' : 'teacher';
     const path = url.split('?')[0];
+    const pages = PAGES.filter((page) => !page.needs || can[page.needs]);
+    const extra = pages.filter((page) => page.extra);
+    // The open page is named on the button, so nobody has to look where they are.
+    const open = extra.find((page) => path === page.href(area));
+    const look = (active: boolean) =>
+        `rounded-lg px-3.5 py-2 text-sm font-semibold whitespace-nowrap transition-colors ${active ? 'bg-brand text-white shadow-sm' : 'text-foreground-tertiary hover:bg-subtle hover:text-foreground'}`;
 
     return (
-        <AdminPageContent className="max-w-7xl">
+        <AdminPageContent className="space-y-4">
             <nav
                 aria-label={t('nav.attendance')}
-                className="mb-5 flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl border border-border bg-card p-1 shadow-xs md:flex-wrap"
+                className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl border border-border bg-card p-1 shadow-xs"
             >
-                {PAGES.filter((page) => !page.needs || can[page.needs]).map(
-                    (page) => {
+                {pages
+                    .filter((page) => !page.extra)
+                    .map((page) => {
                         const active = path === page.href(area);
 
                         return (
@@ -101,13 +127,42 @@ export function AttendancePage({
                                 key={page.label}
                                 href={page.href(area)}
                                 aria-current={active ? 'page' : undefined}
-                                className={`rounded-lg px-4 py-2 text-sm font-semibold whitespace-nowrap transition-colors ${active ? 'bg-brand text-white shadow-sm' : 'text-foreground-tertiary hover:bg-subtle hover:text-foreground'}`}
+                                className={look(active)}
                             >
                                 {t(page.label)}
                             </Link>
                         );
-                    },
-                )}
+                    })}
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            className={`h-auto gap-1 ${look(open !== undefined)}`}
+                        >
+                            {t(open?.label ?? 'attendance.tab.more')}
+                            <ChevronDown
+                                className="size-4"
+                                aria-hidden="true"
+                            />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="min-w-48">
+                        {extra.map((page) => (
+                            <DropdownMenuItem key={page.label} asChild>
+                                <Link
+                                    href={page.href(area)}
+                                    aria-current={
+                                        page === open ? 'page' : undefined
+                                    }
+                                    className="cursor-pointer py-2 aria-[current=page]:font-semibold aria-[current=page]:text-brand-ink"
+                                >
+                                    {t(page.label)}
+                                </Link>
+                            </DropdownMenuItem>
+                        ))}
+                    </DropdownMenuContent>
+                </DropdownMenu>
             </nav>
             <AdminPageHeader
                 eyebrow={t('nav.attendance')}

@@ -1,7 +1,12 @@
 import { Head, router } from '@inertiajs/react';
 import { Plus, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Check, CheckList, FormSection } from '@/components/academics/form';
+import {
+    Check,
+    CheckList,
+    FormSection,
+    MoreFields,
+} from '@/components/academics/form';
 import { AttendancePage } from '@/components/attendance/shared';
 import type { Choices } from '@/components/attendance/types';
 import {
@@ -17,6 +22,7 @@ import { Panel, Pill, newKey } from '@/components/finance/shared';
 import { Holidays, type Holiday } from '@/components/miqdar/holidays';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
+import { isolate } from '@/lib/utils';
 
 type DaySession = {
     key: string | null;
@@ -59,6 +65,49 @@ const OPTIONAL: NumberName[] = [
     'submit_by',
     'office_edit_days',
 ];
+const MOST = 8;
+/** How many a day are one press away; more come with “Add a session”. */
+const USUAL = [1, 2, 3, 4, 5];
+/** What madrasas usually call them, in the order of the day. */
+const NAMES = [
+    'fajr',
+    'morning',
+    'zuhr',
+    'asr',
+    'maghrib',
+    'isha',
+    'evening',
+    'night',
+] as const;
+
+/** The fields behind each button, so that it opens when one is refused. */
+const HOURS = [
+    'open_before',
+    'late_after',
+    'half_day_after',
+    'early_leave',
+    'half_day_before',
+];
+const REGISTERS = [
+    'submit_by',
+    'teacher_edit_days',
+    'office_edit_days',
+    'unmarked',
+    'lock_after_submit',
+    'teacher_corrections',
+    'reason_required',
+    'bulk_absent',
+    'leave_in_percentage',
+];
+const DEVICES = [
+    'scan_students',
+    'scan_staff',
+    'scan_after_close',
+    'offline_enabled',
+    'offline_days',
+    'offline_device_days',
+];
+
 type Settings = {
     sessions: DaySession[];
     working_days: number[];
@@ -141,7 +190,7 @@ function SessionList({
                         </bdi>
                         <span className="flex items-center gap-2 text-muted-foreground">
                             {session.starts && session.ends
-                                ? `${formatClock(session.starts, locale)} – ${formatClock(session.ends, locale)}`
+                                ? `${isolate(formatClock(session.starts, locale))} – ${isolate(formatClock(session.ends, locale))}`
                                 : t('attendance.anyHour')}
                             <Pill tone={session.is_active ? 'good' : 'quiet'}>
                                 {t(
@@ -169,7 +218,7 @@ function SettingsForm({
     timezone: string;
     choices: Choices;
 }) {
-    const { t, locale } = useI18n();
+    const { t, n, locale } = useI18n();
     const errors = useErrors();
     const { processing, options } = useSave();
     const [form, setForm] = useState(() => ({
@@ -192,6 +241,46 @@ function SettingsForm({
                 session.row === row ? { ...session, ...change } : session,
             ),
         }));
+
+    const refused = (fields: string[]) => fields.some((name) => errors[name]);
+    const inUse = form.sessions.filter((session) => session.is_active).length;
+    const suggested = NAMES.map((name) => t(`attendance.sessionNames.${name}`));
+
+    /** So many a day. One that is not needed any more is only turned off if it has records. */
+    function setCount(count: number) {
+        const next = form.sessions.map((session) => ({ ...session }));
+        for (
+            let at = next.length - 1;
+            at >= 0 && next.filter((one) => one.is_active).length > count;
+            at--
+        ) {
+            if (!next[at].is_active) continue;
+            if (next[at].key === null) next.splice(at, 1);
+            else next[at].is_active = false;
+        }
+        for (const session of next) {
+            if (next.filter((one) => one.is_active).length < count)
+                session.is_active = true;
+        }
+        while (
+            next.filter((one) => one.is_active).length < count &&
+            next.length < MOST
+        ) {
+            const used = next.map(
+                (one) => one.name || names[one.key ?? ''] || '',
+            );
+            next.push({
+                row: newKey(),
+                key: null,
+                name: suggested.find((name) => !used.includes(name)) ?? '',
+                starts: null,
+                ends: null,
+                is_active: true,
+                class_ids: [],
+            });
+        }
+        set({ sessions: next });
+    }
 
     const number = (name: NumberName, min: number, max: number) => (
         <Field
@@ -256,6 +345,33 @@ function SettingsForm({
                 title={t('attendance.sessions')}
                 hint={t('attendance.sessionsHint', { zone: timezone })}
             >
+                <div
+                    role="group"
+                    aria-labelledby="sessions-a-day"
+                    className="col-span-full flex flex-wrap items-center gap-2 rounded-xl bg-subtle p-3"
+                >
+                    <span id="sessions-a-day" className="text-sm font-medium">
+                        {t('attendance.howOften')}
+                    </span>
+                    {USUAL.map((count) => (
+                        <Button
+                            key={count}
+                            type="button"
+                            size="sm"
+                            className="size-10"
+                            variant={inUse === count ? 'default' : 'outline'}
+                            aria-pressed={inUse === count}
+                            onClick={() => setCount(count)}
+                        >
+                            {n(count)}
+                        </Button>
+                    ))}
+                </div>
+                <datalist id="session-names">
+                    {suggested.map((name) => (
+                        <option key={name} value={name} />
+                    ))}
+                </datalist>
                 <ul className="col-span-full grid gap-3">
                     {form.sessions.map((session, index) => {
                         const fallback = names[session.key ?? ''] ?? '';
@@ -266,7 +382,7 @@ function SettingsForm({
                         return (
                             <li
                                 key={session.row}
-                                className="grid gap-3 rounded-xl border border-border p-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr]"
+                                className={`grid gap-3 rounded-xl border p-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr] ${session.is_active ? 'border-border' : 'border-dashed border-border-strong bg-muted/40'}`}
                             >
                                 <Field
                                     label={t('attendance.sessionName')}
@@ -280,6 +396,7 @@ function SettingsForm({
                                         className={inputClass}
                                         dir="auto"
                                         maxLength={40}
+                                        list="session-names"
                                         required={!known}
                                         placeholder={fallback}
                                         value={session.name}
@@ -322,7 +439,7 @@ function SettingsForm({
                                         }
                                     />
                                 </Field>
-                                <details className="sm:col-span-2 lg:col-span-3">
+                                <details className="min-w-0 sm:col-span-2">
                                     <summary className="w-fit cursor-pointer py-1 text-sm font-medium text-brand-ink">
                                         {session.class_ids.length === 0
                                             ? t('attendance.allClasses')
@@ -359,7 +476,7 @@ function SettingsForm({
                                         }
                                     />
                                 </details>
-                                <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2 lg:col-span-3">
+                                <div className="flex flex-wrap items-center gap-2 self-start max-lg:sm:col-span-2 lg:justify-end">
                                     <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm">
                                         <input
                                             type="checkbox"
@@ -410,7 +527,7 @@ function SettingsForm({
                         {errors.sessions}
                     </p>
                 )}
-                {form.sessions.length < 8 && (
+                {form.sessions.length < MOST && (
                     <Button
                         type="button"
                         variant="outline"
@@ -436,17 +553,6 @@ function SettingsForm({
                         {t('attendance.addSession')}
                     </Button>
                 )}
-            </FormSection>
-
-            <FormSection
-                title={t('attendance.hours')}
-                hint={t('attendance.hoursHint')}
-            >
-                {number('open_before', 0, 600)}
-                {number('late_after', 0, 240)}
-                {number('half_day_after', 1, 600)}
-                {number('early_leave', 0, 240)}
-                {number('half_day_before', 1, 600)}
             </FormSection>
 
             <FormSection title={t('attendance.days')}>
@@ -493,9 +599,22 @@ function SettingsForm({
                 {toggle('block_off_days')}
             </FormSection>
 
-            <FormSection
+            <MoreFields
+                title={t('attendance.hours')}
+                hint={t('attendance.hoursHint')}
+                refused={refused(HOURS)}
+            >
+                {number('open_before', 0, 600)}
+                {number('late_after', 0, 240)}
+                {number('half_day_after', 1, 600)}
+                {number('early_leave', 0, 240)}
+                {number('half_day_before', 1, 600)}
+            </MoreFields>
+
+            <MoreFields
                 title={t('attendance.registers')}
                 hint={t('attendance.registersHint')}
+                refused={refused(REGISTERS)}
             >
                 {number('submit_by', 5, 1440)}
                 {number('teacher_edit_days', 0, 365)}
@@ -527,11 +646,12 @@ function SettingsForm({
                 {toggle('reason_required')}
                 {toggle('bulk_absent')}
                 {toggle('leave_in_percentage')}
-            </FormSection>
+            </MoreFields>
 
-            <FormSection
+            <MoreFields
                 title={t('attendance.scanAndOffline')}
                 hint={t('attendance.scanAndOfflineHint')}
+                refused={refused(DEVICES)}
             >
                 {toggle('scan_students')}
                 {toggle('scan_staff')}
@@ -539,7 +659,7 @@ function SettingsForm({
                 {toggle('offline_enabled')}
                 {number('offline_days', 1, 60)}
                 {number('offline_device_days', 1, 90)}
-            </FormSection>
+            </MoreFields>
 
             <div className="sticky bottom-20 z-10 flex justify-end rounded-2xl border border-border bg-card p-3 shadow-lg md:bottom-3">
                 <Button type="submit" disabled={processing}>

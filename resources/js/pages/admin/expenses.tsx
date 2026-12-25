@@ -1,36 +1,65 @@
 import { Head, router } from '@inertiajs/react';
-import { Download, Paperclip, Plus, Printer } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
-import { AdminPageContent } from '@/components/admin/admin-page-content';
-import { AdminPageHeader } from '@/components/admin/admin-page-header';
 import {
-    EmptyCard,
+    CalendarDays,
+    Copy,
+    Download,
+    History,
+    Paperclip,
+    PencilLine,
+    Plus,
+    Printer,
+    ReceiptText,
+    Scale,
+    XCircle,
+} from 'lucide-react';
+import { useState } from 'react';
+import { Empty } from '@/components/academics/empty';
+import { RowMenu } from '@/components/academics/row-menu';
+import {
     Field,
     FormButtons,
     Pager,
     type Option,
     type Paginated,
 } from '@/components/classwork/shared';
-import { cardClass, formatDate, inputClass } from '@/components/exams/shared';
+import { formatDate, inputClass } from '@/components/exams/shared';
 import {
     CancelDialog,
     FormDialog,
     useErrors,
 } from '@/components/finance/dialogs';
 import {
+    ClearFilters,
+    FilterCard,
+    FinancePage,
+    MonthPicker,
+    MoreMenu,
+    SearchBox,
+    SelectBox,
+    Shares,
+    asOptions,
+    openTab,
+    used,
+    useFilters,
+    useFunds,
+} from '@/components/finance/page';
+import {
     AmountInput,
     MethodSelect,
     Money,
+    Panel,
     Pill,
     Stat,
     Stats,
     Table,
     newKey,
     today,
+    useMoney,
     useMoneySave,
     type Method,
 } from '@/components/finance/shared';
 import { Button } from '@/components/ui/button';
+import { useRefresh } from '@/hooks/use-refresh';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
 import {
     bill,
@@ -54,6 +83,7 @@ type Row = {
     method: Method;
     reference: string | null;
     branch: string | null;
+    branchId: number | null;
     hasBill: boolean;
     by: string | null;
     cancelled: boolean;
@@ -71,189 +101,224 @@ type Filters = {
 type Props = {
     rows: Paginated<Row>;
     total: number;
+    count: number;
+    byCategory: { category: string; entries: number; amount: number }[];
+    months: { current: number; previous: number };
     filters: Filters;
     categories: string[];
     suggestions: string[];
     funds: string[];
     branches: Option[];
 };
+/** An earlier entry to begin from, on its own day or on today. */
+type Start = { row: Row; date?: string };
+type Asking =
+    | { what: 'add'; start?: Start }
+    | { what: 'change'; row: Row }
+    | { what: 'cancel'; row: Row; again: boolean };
 
-const used = (filters: Filters) =>
-    Object.fromEntries(
-        Object.entries(filters).filter(([, value]) => value !== ''),
-    );
+const NOTHING = {
+    search: '',
+    category: '',
+    fund: '',
+    month: '',
+    branch_id: '',
+};
 
 export default function Expenses({
     rows,
     total,
+    count,
+    byCategory,
+    months,
     filters,
     categories,
     suggestions,
     funds,
     branches,
 }: Props) {
-    const { t, locale } = useI18n();
-    const [draft, setDraft] = useState(filters);
-    const [editing, setEditing] = useState<Row | 'new' | null>(null);
-    const [cancelling, setCancelling] = useState<Row | null>(null);
+    const { t, n, locale } = useI18n();
+    const money = useMoney();
+    const fund = useFunds();
+    const { chosen, loading, apply, type } = useFilters(index.url(), filters);
+    const [asking, setAsking] = useState<Asking | null>(null);
+    const close = () => setAsking(null);
     const filtered = Object.values(filters).some(Boolean);
-    const fundName = (fund: string) =>
-        t(`finance.fund.${fund}` as TranslationKey);
     const offered = [...new Set([...categories, ...suggestions])];
-
-    function apply(next: Filters) {
-        setDraft(next);
-        router.get(index.url(), used(next), {
-            preserveState: true,
-            preserveScroll: true,
-            replace: true,
-        });
-    }
+    useRefresh(60000, ['rows', 'total', 'count', 'byCategory', 'months']);
 
     return (
-        <AdminPageContent>
-            <Head title={t('finance.expenses.title')} />
-            <AdminPageHeader
-                title={t('finance.expenses.title')}
-                description={t('finance.expenses.description')}
-                actions={
-                    <>
-                        <Button onClick={() => setEditing('new')}>
-                            <Plus className="size-4" />
-                            {t('finance.expenses.add')}
-                        </Button>
-                        <Button asChild variant="outline">
-                            <a
-                                href={print.url({ query: used(filters) })}
-                                target="_blank"
-                                rel="noreferrer"
-                            >
-                                <Printer className="size-4" />
-                                {t('finance.print')}
-                            </a>
-                        </Button>
-                        <Button asChild variant="outline">
-                            <a
-                                href={exportMethod.url({
+        <FinancePage
+            title={t('finance.expenses.title')}
+            hint={t('finance.expenses.description')}
+            actions={
+                <>
+                    <Button onClick={() => setAsking({ what: 'add' })}>
+                        <Plus aria-hidden="true" />
+                        {t('finance.expenses.add')}
+                    </Button>
+                    <MoreMenu
+                        items={[
+                            {
+                                label: t('finance.print'),
+                                icon: Printer,
+                                print: true,
+                                file: print.url({ query: used(filters) }),
+                            },
+                            {
+                                label: t('finance.download'),
+                                icon: Download,
+                                file: exportMethod.url({
                                     query: used(filters),
-                                })}
-                            >
-                                <Download className="size-4" />
-                                {t('finance.download')}
-                            </a>
-                        </Button>
-                    </>
-                }
+                                }),
+                            },
+                        ]}
+                    />
+                </>
+            }
+        >
+            <Head title={t('finance.expenses.title')} />
+
+            <MonthPicker
+                optional
+                value={chosen.month}
+                onChange={(month) => apply({ month })}
             />
 
             <Stats>
                 <Stat
+                    icon={Scale}
                     label={t(
                         filtered
                             ? 'finance.expenses.totalShown'
                             : 'finance.expenses.total',
                     )}
                     value={<Money value={total} />}
+                    hint={t('finance.entries', { count: n(count) })}
+                />
+                <Stat
+                    icon={CalendarDays}
+                    label={t('finance.thisMonth')}
+                    value={<Money value={months.current} />}
+                    hint={t('finance.lastMonth', {
+                        amount: money(months.previous),
+                    })}
+                />
+                <Stat
+                    icon={ReceiptText}
+                    label={t('finance.expenses.largest')}
+                    value={
+                        byCategory[0] ? (
+                            <bdi>{byCategory[0].category}</bdi>
+                        ) : (
+                            '—'
+                        )
+                    }
+                    hint={byCategory[0] && money(byCategory[0].amount)}
+                />
+                <Stat
+                    icon={History}
+                    label={t('finance.average')}
+                    value={
+                        <Money
+                            value={count > 0 ? Math.round(total / count) : 0}
+                        />
+                    }
                 />
             </Stats>
 
-            <form
-                onSubmit={(event: FormEvent) => {
-                    event.preventDefault();
-                    apply(draft);
-                }}
-                className={`${cardClass} grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6`}
-            >
-                <Field label={t('finance.search')}>
-                    <input
-                        type="search"
-                        maxLength={100}
-                        className={inputClass}
+            <FilterCard loading={loading}>
+                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                    <SearchBox
+                        value={chosen.search}
                         placeholder={t('finance.expenses.searchHint')}
-                        value={draft.search}
-                        onChange={(event) =>
-                            setDraft({ ...draft, search: event.target.value })
-                        }
+                        onType={type}
                     />
-                </Field>
-                <Field label={t('finance.month')}>
-                    <input
-                        type="month"
-                        className={inputClass}
-                        value={draft.month}
-                        onChange={(event) =>
-                            apply({ ...draft, month: event.target.value })
-                        }
+                    <SelectBox
+                        label={t('finance.category')}
+                        all={t('finance.allCategories')}
+                        value={chosen.category}
+                        options={categories.map((category) => ({
+                            value: category,
+                            label: category,
+                        }))}
+                        onChange={(category) => apply({ category })}
                     />
-                </Field>
-                <Field label={t('finance.category')}>
-                    <select
-                        className={inputClass}
-                        value={draft.category}
-                        onChange={(event) =>
-                            apply({ ...draft, category: event.target.value })
-                        }
-                    >
-                        <option value="">{t('finance.all')}</option>
-                        {categories.map((category) => (
-                            <option key={category} value={category}>
-                                {category}
-                            </option>
-                        ))}
-                    </select>
-                </Field>
-                <Field label={t('finance.fundLabel')}>
-                    <select
-                        className={inputClass}
-                        value={draft.fund}
-                        onChange={(event) =>
-                            apply({ ...draft, fund: event.target.value })
-                        }
-                    >
-                        <option value="">{t('finance.all')}</option>
-                        {funds.map((fund) => (
-                            <option key={fund} value={fund}>
-                                {fundName(fund)}
-                            </option>
-                        ))}
-                    </select>
-                </Field>
-                {branches.length > 0 && (
-                    <Field label={t('finance.branch')}>
-                        <select
-                            className={inputClass}
-                            value={draft.branch_id}
-                            onChange={(event) =>
-                                apply({
-                                    ...draft,
-                                    branch_id: event.target.value,
-                                })
-                            }
-                        >
-                            <option value="">{t('finance.all')}</option>
-                            {branches.map((item) => (
-                                <option key={item.id} value={item.id}>
-                                    {item.name}
-                                </option>
-                            ))}
-                        </select>
-                    </Field>
-                )}
-                <div>
-                    <Button type="submit">{t('finance.show')}</Button>
+                    <SelectBox
+                        label={t('finance.fundLabel')}
+                        all={t('finance.allFunds')}
+                        value={chosen.fund}
+                        options={fund.options(funds)}
+                        onChange={(kind) => apply({ fund: kind })}
+                    />
+                    {branches.length > 0 && (
+                        <SelectBox
+                            label={t('finance.branch')}
+                            all={t('finance.allBranches')}
+                            value={chosen.branch_id}
+                            options={asOptions(branches)}
+                            onChange={(branch_id) => apply({ branch_id })}
+                        />
+                    )}
+                    {filtered && (
+                        <ClearFilters onClear={() => apply(NOTHING)} />
+                    )}
                 </div>
-            </form>
+            </FilterCard>
+
+            {byCategory.length > 1 && (
+                <Panel
+                    title={t('finance.expenses.byCategory')}
+                    hint={t('finance.expenses.byCategoryHint')}
+                >
+                    <div className="lg:columns-2">
+                        <Shares
+                            label={t('finance.expenses.byCategory')}
+                            rows={byCategory.map((row) => ({
+                                key: row.category,
+                                name: row.category,
+                                hint: t('finance.entries', {
+                                    count: n(row.entries),
+                                }),
+                                amount: row.amount,
+                                onOpen: () => apply({ category: row.category }),
+                            }))}
+                        />
+                    </div>
+                </Panel>
+            )}
 
             {rows.data.length === 0 ? (
-                <EmptyCard>
-                    {t(
+                <Empty
+                    icon={ReceiptText}
+                    title={t(
                         filtered
                             ? 'finance.noMatches'
                             : 'finance.expenses.empty',
                     )}
-                </EmptyCard>
+                    text={t(
+                        filtered
+                            ? 'finance.noMatchesHint'
+                            : 'finance.expenses.emptyHint',
+                    )}
+                >
+                    {filtered ? (
+                        <Button
+                            variant="outline"
+                            onClick={() => apply(NOTHING)}
+                        >
+                            {t('finance.clear')}
+                        </Button>
+                    ) : (
+                        <Button onClick={() => setAsking({ what: 'add' })}>
+                            <Plus aria-hidden="true" />
+                            {t('finance.expenses.add')}
+                        </Button>
+                    )}
+                </Empty>
             ) : (
                 <Table
+                    wide
                     label={t('finance.expenses.title')}
                     rows={rows.data}
                     faded={(row) => row.cancelled}
@@ -263,7 +328,7 @@ export default function Expenses({
                             main: true,
                             cell: (row) => (
                                 <>
-                                    <bdi className="break-words">
+                                    <bdi className="font-semibold break-words">
                                         {row.description}
                                     </bdi>{' '}
                                     {row.cancelled && (
@@ -297,7 +362,11 @@ export default function Expenses({
                         },
                         {
                             label: t('finance.date'),
-                            cell: (row) => formatDate(row.date, locale),
+                            cell: (row) => (
+                                <span className="whitespace-nowrap">
+                                    {formatDate(row.date, locale)}
+                                </span>
+                            ),
                         },
                         {
                             label: t('finance.category'),
@@ -307,7 +376,7 @@ export default function Expenses({
                             label: t('finance.fundLabel'),
                             cell: (row) => (
                                 <>
-                                    {fundName(row.fund)}
+                                    {fund.name(row.fund)}
                                     <p className="text-xs text-muted-foreground">
                                         {t(`finance.method.${row.method}`)}
                                     </p>
@@ -327,70 +396,145 @@ export default function Expenses({
                     ]}
                     actions={(row) => (
                         <>
-                            {row.hasBill && (
-                                <Button asChild size="sm" variant="outline">
-                                    <a href={bill.url(row.id)}>
-                                        <Paperclip className="size-4" />
-                                        {t('finance.expenses.photo')}
-                                    </a>
-                                </Button>
-                            )}
-                            {!row.cancelled && (
+                            {row.cancelled ? (
                                 <Button
                                     size="sm"
                                     variant="outline"
-                                    onClick={() => setEditing(row)}
+                                    onClick={() =>
+                                        setAsking({
+                                            what: 'add',
+                                            start: { row, date: row.date },
+                                        })
+                                    }
                                 >
+                                    {t('finance.again')}
+                                </Button>
+                            ) : (
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() =>
+                                        setAsking({ what: 'change', row })
+                                    }
+                                >
+                                    <PencilLine aria-hidden="true" />
                                     {t('finance.setup.change')}
                                 </Button>
                             )}
-                            {row.canCancel && (
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={() => setCancelling(row)}
-                                >
-                                    {t('finance.cancelEntry')}
-                                </Button>
-                            )}
+                            <RowMenu
+                                name={row.number}
+                                items={[
+                                    row.hasBill && {
+                                        label: t('finance.expenses.photo'),
+                                        icon: Paperclip,
+                                        onSelect: openTab(bill.url(row.id)),
+                                    },
+                                    !row.cancelled && {
+                                        label: t('finance.similar'),
+                                        icon: Copy,
+                                        onSelect: () =>
+                                            setAsking({
+                                                what: 'add',
+                                                start: { row },
+                                            }),
+                                    },
+                                    row.canCancel && {
+                                        label: t('finance.fixAmount'),
+                                        icon: ReceiptText,
+                                        onSelect: () =>
+                                            setAsking({
+                                                what: 'cancel',
+                                                row,
+                                                again: true,
+                                            }),
+                                    },
+                                    row.canCancel && {
+                                        label: t('finance.cancelEntry'),
+                                        icon: XCircle,
+                                        destructive: true,
+                                        onSelect: () =>
+                                            setAsking({
+                                                what: 'cancel',
+                                                row,
+                                                again: false,
+                                            }),
+                                    },
+                                ]}
+                            />
                         </>
                     )}
                 />
             )}
             <Pager links={rows.links} />
 
-            {editing && (
+            {asking?.what === 'add' && (
                 <ExpenseForm
-                    row={editing === 'new' ? undefined : editing}
+                    start={asking.start}
                     offered={offered}
                     funds={funds}
                     branches={branches}
-                    onClose={() => setEditing(null)}
+                    onClose={close}
                 />
             )}
-            {cancelling && (
+            {asking?.what === 'change' && (
+                <ExpenseForm
+                    row={asking.row}
+                    offered={offered}
+                    funds={funds}
+                    branches={branches}
+                    onClose={close}
+                />
+            )}
+            {asking?.what === 'cancel' && (
                 <CancelDialog
-                    url={cancel.url(cancelling.id)}
-                    title={t('finance.cancelEntry')}
-                    text={t('finance.cancelEntryHint', {
-                        number: cancelling.number,
-                    })}
-                    action={t('finance.cancelEntry')}
-                    onClose={() => setCancelling(null)}
+                    url={cancel.url(asking.row.id)}
+                    title={t(
+                        asking.again
+                            ? 'finance.fixAmount'
+                            : 'finance.cancelEntry',
+                    )}
+                    text={t(
+                        asking.again
+                            ? 'finance.fixAmountHint'
+                            : 'finance.cancelEntryHint',
+                        { number: asking.row.number },
+                    )}
+                    action={t(
+                        asking.again
+                            ? 'finance.fixAmountGo'
+                            : 'finance.cancelEntry',
+                    )}
+                    onClose={close}
+                    onDone={
+                        asking.again
+                            ? () =>
+                                  setAsking({
+                                      what: 'add',
+                                      start: {
+                                          row: asking.row,
+                                          date: asking.row.date,
+                                      },
+                                  })
+                            : undefined
+                    }
                 />
             )}
-        </AdminPageContent>
+        </FinancePage>
     );
 }
 
 function ExpenseForm({
     row,
+    start,
     offered,
     funds,
     branches,
     onClose,
 }: {
+    /** The entry whose words are changed; without it a new one is made. */
     row?: Row;
+    /** What a new one begins with. */
+    start?: Start;
     offered: string[];
     funds: string[];
     branches: Option[];
@@ -399,16 +543,20 @@ function ExpenseForm({
     const { t } = useI18n();
     const errors = useErrors();
     const { processing, options } = useMoneySave();
+    const from = row ?? start?.row;
     const [form, setForm] = useState({
-        spent_on: today(),
-        category: row?.category ?? '',
-        payee: row?.payee ?? '',
-        description: row?.description ?? '',
-        amount: '',
-        fund: 'general',
-        method: 'cash',
+        spent_on: start?.date ?? today(),
+        category: from?.category ?? '',
+        payee: from?.payee ?? '',
+        description: from?.description ?? '',
+        amount: start ? String(start.row.amount) : '',
+        fund:
+            start && funds.includes(start.row.fund)
+                ? start.row.fund
+                : 'general',
+        method: start?.row.method ?? ('cash' as string),
         reference: row?.reference ?? '',
-        branch_id: '',
+        branch_id: String(start?.row.branchId ?? ''),
         bill: null as File | null,
         request_key: newKey(),
     });
@@ -418,7 +566,11 @@ function ExpenseForm({
     return (
         <FormDialog
             title={t(row ? 'finance.expenses.change' : 'finance.expenses.add')}
-            text={row ? t('finance.expenses.changeHint') : undefined}
+            text={
+                row
+                    ? t('finance.expenses.changeHint')
+                    : start && t('finance.againHint')
+            }
             onClose={onClose}
             onSubmit={() =>
                 row
@@ -439,6 +591,7 @@ function ExpenseForm({
             <Field
                 label={t('finance.expenses.what')}
                 error={errors.description}
+                needed
             >
                 <input
                     className={inputClass}

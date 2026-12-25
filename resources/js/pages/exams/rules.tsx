@@ -2,16 +2,12 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
-import { cardClass, inputClass } from '@/components/exams/shared';
+import { AdminPageContent } from '@/components/admin/admin-page-content';
+import { AdminPageHeader } from '@/components/admin/admin-page-header';
+import { cardClass, inputClass, type Rules } from '@/components/exams/shared';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
-
-type Rules = {
-    grades: { name: string; min: number }[];
-    pass_percentage: number;
-    position_basis: 'class' | 'section';
-};
 
 export default function ExamRules({ rules }: { rules: Rules }) {
     const { t } = useI18n();
@@ -47,31 +43,38 @@ export default function ExamRules({ rules }: { rules: Rules }) {
         );
     }
 
-    return (
-        <>
-            <Head title={t('exams.rules')} />
-            <main className="w-full min-w-0 p-3 sm:p-5 xl:p-6">
-                <form
-                    onSubmit={submit}
-                    className="mx-auto flex max-w-2xl flex-col gap-4"
-                >
-                    <Link
-                        href="/admin/exams"
-                        className="inline-flex w-fit items-center gap-2 text-sm font-medium text-brand"
-                    >
-                        <ArrowLeft className="size-4 rtl:rotate-180" />
-                        {t('exams.back')}
-                    </Link>
-                    <header className={cardClass}>
-                        <h1 className="text-2xl font-bold">
-                            {t('exams.rules')}
-                        </h1>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                            {t('exams.rulesHint')}
-                        </p>
-                    </header>
+    // The scale as it will read, highest first, whatever order it is typed in.
+    const scale = grades
+        .filter((grade) => grade.name.trim() !== '' && grade.min !== '')
+        .map((grade) => ({ name: grade.name, min: Number(grade.min) }))
+        .sort((one, two) => two.min - one.min);
 
+    return (
+        <AdminPageContent className="max-w-5xl space-y-4">
+            <Head title={t('exams.rules')} />
+            <Link
+                href="/admin/exams"
+                className="inline-flex w-fit items-center gap-2 text-sm font-medium text-brand-ink hover:underline"
+            >
+                <ArrowLeft
+                    aria-hidden="true"
+                    className="size-4 rtl:rotate-180"
+                />
+                {t('exams.back')}
+            </Link>
+            <AdminPageHeader
+                title={t('exams.rules')}
+                description={t('exams.rulesHint')}
+            />
+            <form onSubmit={submit} className="grid items-start gap-4">
+                <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                     <section className={`${cardClass} grid gap-2`}>
+                        <h2 className="font-semibold">
+                            {t('exams.gradeScale')}
+                        </h2>
+                        <p className="mb-2 text-sm text-muted-foreground">
+                            {t('exams.gradeScaleHint')}
+                        </p>
                         <div className="grid grid-cols-[1fr_7rem_auto] gap-2 text-sm font-semibold">
                             <span>{t('exams.gradeName')}</span>
                             <span>{t('exams.gradeMin')}</span>
@@ -162,54 +165,105 @@ export default function ExamRules({ rules }: { rules: Rules }) {
                         )}
                     </section>
 
-                    <section className={`${cardClass} grid gap-4`}>
-                        <label className="grid gap-1 text-sm font-medium">
-                            {t('exams.passPercentage')}
-                            <input
-                                type="number"
-                                min={0}
-                                max={100}
-                                step="0.01"
-                                required
-                                className={inputClass}
-                                value={pass}
-                                onChange={(event) =>
-                                    setPass(event.target.value)
-                                }
-                            />
-                            <span className="text-xs font-normal text-muted-foreground">
-                                {t('exams.passPercentageHint')}
-                            </span>
-                            <InputError message={errors.pass_percentage} />
-                        </label>
-                        <label className="grid gap-1 text-sm font-medium">
-                            {t('exams.positionBasis')}
-                            <select
-                                className={inputClass}
-                                value={basis}
-                                onChange={(event) =>
-                                    setBasis(
-                                        event.target
-                                            .value as Rules['position_basis'],
-                                    )
-                                }
-                            >
-                                <option value="class">
-                                    {t('exams.perClass')}
-                                </option>
-                                <option value="section">
-                                    {t('exams.perSection')}
-                                </option>
-                            </select>
-                            <InputError message={errors.position_basis} />
-                        </label>
-                    </section>
+                    <div className="grid gap-4">
+                        <section className={`${cardClass} grid gap-4`}>
+                            <h2 className="font-semibold">
+                                {t('exams.passAndPositions')}
+                            </h2>
+                            <label className="grid gap-1 text-sm font-medium">
+                                {t('exams.passPercentage')}
+                                <input
+                                    type="number"
+                                    min={0}
+                                    max={100}
+                                    step="0.01"
+                                    required
+                                    className={inputClass}
+                                    value={pass}
+                                    onChange={(event) =>
+                                        setPass(event.target.value)
+                                    }
+                                />
+                                <span className="text-xs font-normal text-muted-foreground">
+                                    {t('exams.passPercentageHint')}
+                                </span>
+                                <InputError message={errors.pass_percentage} />
+                            </label>
+                            <label className="grid gap-1 text-sm font-medium">
+                                {t('exams.positionBasis')}
+                                <select
+                                    className={inputClass}
+                                    value={basis}
+                                    onChange={(event) =>
+                                        setBasis(
+                                            event.target
+                                                .value as Rules['position_basis'],
+                                        )
+                                    }
+                                >
+                                    <option value="class">
+                                        {t('exams.perClass')}
+                                    </option>
+                                    <option value="section">
+                                        {t('exams.perSection')}
+                                    </option>
+                                </select>
+                                <InputError message={errors.position_basis} />
+                            </label>
+                        </section>
 
-                    <Button type="submit" disabled={processing}>
-                        {processing ? t('exams.saving') : t('exams.save')}
-                    </Button>
-                </form>
-            </main>
-        </>
+                        {scale.length > 0 && (
+                            <section className={cardClass}>
+                                <h2 className="mb-2 font-semibold">
+                                    {t('exams.gradePreview')}
+                                </h2>
+                                <ul className="divide-y divide-border text-sm">
+                                    {scale.map((grade, index) => (
+                                        <li
+                                            key={index}
+                                            className="flex justify-between gap-3 py-2"
+                                        >
+                                            <bdi className="font-medium">
+                                                {grade.name}
+                                            </bdi>
+                                            <span className="text-muted-foreground tabular-nums">
+                                                {index === scale.length - 1 &&
+                                                index > 0
+                                                    ? t('exams.gradeBelow', {
+                                                          to: String(
+                                                              scale[index - 1]
+                                                                  .min,
+                                                          ),
+                                                      })
+                                                    : t('exams.gradeRange', {
+                                                          from: String(
+                                                              grade.min,
+                                                          ),
+                                                          to: String(
+                                                              index === 0
+                                                                  ? 100
+                                                                  : scale[
+                                                                        index -
+                                                                            1
+                                                                    ].min,
+                                                          ),
+                                                      })}
+                                            </span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </section>
+                        )}
+                    </div>
+                </div>
+                <Button
+                    type="submit"
+                    className="w-full sm:w-fit"
+                    disabled={processing}
+                >
+                    {processing ? t('exams.saving') : t('exams.save')}
+                </Button>
+            </form>
+        </AdminPageContent>
     );
 }

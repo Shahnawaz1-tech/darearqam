@@ -417,6 +417,18 @@ Choices made while building, for the owner to confirm (section 6):
 - The student's old "monthly fee" value still affects no bill. Fee structure and concessions decide every bill.
 - The older "Fee vouchers" and "Fee receipts" pages are still in the menu beside the new ones.
 
+#### Finance pages rebuilt (26 December 2026)
+
+The seven finance pages share one row of tabs, refresh every minute and work from phone to desktop. How to use them, and what can be changed or removed: "Finance, step by step" in [MADRASA_WORKFLOWS.md](MADRASA_WORKFLOWS.md). No migration was needed.
+
+New on the server: a concession can be changed, a donation's giver and notes can be corrected, and a person who never had a salary slip can be removed. `bootstrap/app.php` now turns off `putenv`, because on Laragon's Apache some requests failed with "No application encryption key". Settings that exist only as system environment variables, without a `.env` file, should be checked on the server before going live.
+
+Checked: 1,270 tests on SQLite, 1,262 passed, 8 skipped; after the last changes the 85 finance and 8 translation tests passed again. In a browser on a throwaway database: the adding, changing, cancelling, reversing and removing actions were pressed on the seven pages at 1440px, mostly in English; layouts were looked at in Urdu and at phone and tablet width. The prints and downloads opened. On MySQL the pages were only opened.
+
+Not checked: real printing, a real phone, Arabic screens, an accountant or branch admin in the browser.
+
+For the owner to decide: the cash book accepts a transfer larger than what is held. The form now warns, but does not refuse.
+
 ### Phase 5: Darul Iqama, library (done, 23 December 2026)
 
 Nothing existed for either before: the website's "library" only lists publications.

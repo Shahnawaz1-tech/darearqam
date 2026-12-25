@@ -200,6 +200,10 @@ html[lang='ur'] :is(h1, h2) {
 html[lang='ur'] :is(.truncate, [class*='line-clamp-'], [data-slot='label']) {
     line-height: 2.1;
 }
+/* On the money pages small lines sit on top of each other. */
+html[lang='ur'] .finance-page :is(.text-xs, .text-sm) {
+    line-height: 1.9;
+}
 html[lang='ur'] .public-site header .leading-tight > span {
     line-height: 1.9;
 }

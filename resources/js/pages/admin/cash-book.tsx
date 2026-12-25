@@ -1,10 +1,17 @@
-import { Head, router } from '@inertiajs/react';
-import { ArrowLeftRight, Download, Printer } from 'lucide-react';
-import { useState } from 'react';
-import { AdminPageContent } from '@/components/admin/admin-page-content';
-import { AdminPageHeader } from '@/components/admin/admin-page-header';
+import { Head, Link, router } from '@inertiajs/react';
 import {
-    EmptyCard,
+    ArrowDownLeft,
+    ArrowLeftRight,
+    ArrowUpRight,
+    BookOpen,
+    Download,
+    Flag,
+    Landmark,
+    Printer,
+} from 'lucide-react';
+import { useState } from 'react';
+import { Empty } from '@/components/academics/empty';
+import {
     Field,
     FormButtons,
     Pager,
@@ -17,6 +24,14 @@ import {
     useErrors,
 } from '@/components/finance/dialogs';
 import {
+    FinancePage,
+    MonthPicker,
+    MoreMenu,
+    SelectBox,
+    Shares,
+    useFunds,
+} from '@/components/finance/page';
+import {
     AmountInput,
     Money,
     Panel,
@@ -27,12 +42,16 @@ import {
     monthName,
     newKey,
     today,
+    useMoney,
     useMoneySave,
 } from '@/components/finance/shared';
 import { Button } from '@/components/ui/button';
+import { useRefresh } from '@/hooks/use-refresh';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
 import { exportMethod, index, print } from '@/routes/admin/cash-book';
 import { cancel, store } from '@/routes/admin/cash-book/transfers';
+import { index as donations } from '@/routes/admin/donations';
+import { index as expenses } from '@/routes/admin/expenses';
 
 type Channel = 'cash' | 'bank';
 type Entry = {
@@ -55,6 +74,7 @@ type Transfer = {
     date: string;
     source: Channel;
     amount: number;
+    reference: string | null;
     fund: string;
     by: string | null;
     cancelled: boolean;
@@ -65,6 +85,8 @@ type Props = {
     month: string;
     fund: string;
     kinds: string[];
+    /** Today, for each fund. A branch does not see it. */
+    held: Record<string, Balances> | null;
     entries: Paginated<Entry>;
     opening: Balances | null;
     closing: Balances | null;
@@ -87,13 +109,24 @@ type Props = {
 export default function CashBook(props: Props) {
     const { month, fund, kinds, entries, opening, closing, transfers } = props;
     const { t, locale } = useI18n();
+    const funds = useFunds();
     const [moving, setMoving] = useState(false);
     const [cancelling, setCancelling] = useState<Transfer | null>(null);
-    const fundName = (kind: string) =>
-        t(`finance.fund.${kind}` as TranslationKey);
     const typeName = (type: string) =>
         t(`finance.book.type.${type}` as TranslationKey);
     const query = { month, ...(fund ? { fund } : {}) };
+    useRefresh(60000, [
+        'entries',
+        'opening',
+        'closing',
+        'received',
+        'paid',
+        'funds',
+        'income',
+        'spending',
+        'transfers',
+        'held',
+    ]);
 
     function show(next: { month?: string; fund?: string }) {
         const chosen = { month, fund, ...next };
@@ -104,106 +137,92 @@ export default function CashBook(props: Props) {
         );
     }
 
-    return (
-        <AdminPageContent>
-            <Head title={t('finance.book.title')} />
-            <AdminPageHeader
-                title={t('finance.book.title')}
-                description={t('finance.book.description')}
-                actions={
-                    <>
-                        <Button onClick={() => setMoving(true)}>
-                            <ArrowLeftRight className="size-4" />
-                            {t('finance.book.transfer')}
-                        </Button>
-                        <Button asChild variant="outline">
-                            <a
-                                href={print.url({ query })}
-                                target="_blank"
-                                rel="noreferrer"
-                            >
-                                <Printer className="size-4" />
-                                {t('finance.print')}
-                            </a>
-                        </Button>
-                        <Button asChild variant="outline">
-                            <a href={exportMethod.url({ query })}>
-                                <Download className="size-4" />
-                                {t('finance.download')}
-                            </a>
-                        </Button>
-                    </>
-                }
-            />
+    const split = (balances: Balances) => (
+        <>
+            {t('finance.method.cash')}: <Money value={balances.cash} />
+            <br />
+            {t('finance.method.bank')}: <Money value={balances.bank} />
+        </>
+    );
 
-            <div className="flex flex-wrap items-end gap-3">
-                <Field label={t('finance.month')}>
-                    <input
-                        type="month"
-                        className={inputClass}
-                        value={month}
-                        onChange={(event) =>
-                            event.target.value &&
-                            show({ month: event.target.value })
-                        }
+    return (
+        <FinancePage
+            title={t('finance.book.title')}
+            hint={t('finance.book.description')}
+            actions={
+                <>
+                    <Button onClick={() => setMoving(true)}>
+                        <ArrowLeftRight aria-hidden="true" />
+                        {t('finance.book.transfer')}
+                    </Button>
+                    <MoreMenu
+                        items={[
+                            {
+                                label: t('finance.print'),
+                                icon: Printer,
+                                print: true,
+                                file: print.url({ query }),
+                            },
+                            {
+                                label: t('finance.download'),
+                                icon: Download,
+                                file: exportMethod.url({ query }),
+                            },
+                        ]}
                     />
-                </Field>
-                <Field label={t('finance.fundLabel')}>
-                    <select
-                        className={inputClass}
-                        value={fund}
-                        onChange={(event) => show({ fund: event.target.value })}
-                    >
-                        <option value="">{t('finance.all')}</option>
-                        {kinds.map((kind) => (
-                            <option key={kind} value={kind}>
-                                {fundName(kind)}
-                            </option>
-                        ))}
-                    </select>
-                </Field>
+                </>
+            }
+        >
+            <Head title={t('finance.book.title')} />
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                <MonthPicker
+                    value={month}
+                    onChange={(next) => show({ month: next })}
+                />
+                <SelectBox
+                    label={t('finance.fundLabel')}
+                    all={t('finance.allFunds')}
+                    value={fund}
+                    options={funds.options(kinds)}
+                    onChange={(kind) => show({ fund: kind })}
+                />
             </div>
 
             <Stats>
+                {opening && (
+                    <Stat
+                        icon={Flag}
+                        label={t('finance.book.atStart')}
+                        value={<Money value={opening.cash + opening.bank} />}
+                        hint={split(opening)}
+                    />
+                )}
                 <Stat
+                    icon={ArrowDownLeft}
                     label={t('finance.book.moneyIn')}
                     value={<Money value={props.received} />}
                     tone="good"
+                    hint={monthName(month, locale)}
                 />
                 <Stat
+                    icon={ArrowUpRight}
                     label={t('finance.book.moneyOut')}
                     value={<Money value={props.paid} />}
+                    hint={monthName(month, locale)}
                 />
-                {closing && opening && (
-                    <>
-                        <Stat
-                            label={t('finance.book.cashInHand')}
-                            value={<Money value={closing.cash} />}
-                            hint={
-                                <>
-                                    {t('finance.book.atStart')}:{' '}
-                                    <Money value={opening.cash} />
-                                </>
-                            }
-                        />
-                        <Stat
-                            label={t('finance.book.inBank')}
-                            value={<Money value={closing.bank} />}
-                            hint={
-                                <>
-                                    {t('finance.book.atStart')}:{' '}
-                                    <Money value={opening.bank} />
-                                </>
-                            }
-                        />
-                    </>
+                {closing && (
+                    <Stat
+                        icon={Landmark}
+                        label={t('finance.book.atEnd')}
+                        value={<Money value={closing.cash + closing.bank} />}
+                        hint={split(closing)}
+                    />
                 )}
             </Stats>
-            {!closing && (
-                <p className="text-sm text-muted-foreground">
-                    {t('finance.book.branchOnly')}
-                </p>
-            )}
+            <p className="text-sm text-muted-foreground">
+                {t(closing ? 'finance.book.auto' : 'finance.book.branchOnly')}
+            </p>
 
             {props.funds && (
                 <Panel
@@ -221,7 +240,7 @@ export default function CashBook(props: Props) {
                             {
                                 label: t('finance.fundLabel'),
                                 main: true,
-                                cell: (row) => fundName(row.kind),
+                                cell: (row) => funds.name(row.kind),
                             },
                             {
                                 label: t('finance.book.atStart'),
@@ -256,27 +275,46 @@ export default function CashBook(props: Props) {
             <div className="grid gap-4 lg:grid-cols-2">
                 <Summary
                     title={t('finance.book.moneyIn')}
+                    tone="good"
                     rows={props.income.map((row) => ({
                         key: `${row.type}-${row.fund}`,
-                        label: `${typeName(row.type)} · ${fundName(row.fund)}`,
+                        name: typeName(row.type),
+                        hint: funds.name(row.fund),
                         amount: row.amount,
                     }))}
                 />
                 <Summary
                     title={t('finance.book.moneyOut')}
+                    tone="bad"
                     rows={props.spending.map((row) => ({
                         key: `${row.type}-${row.category}`,
-                        label: row.category ? row.category : typeName(row.type),
+                        name: row.category ? row.category : typeName(row.type),
                         amount: row.amount,
                     }))}
                 />
             </div>
 
-            <Panel title={t('finance.book.daily')}>
-                {entries.data.length === 0 ? (
-                    <EmptyCard>{t('finance.book.empty')}</EmptyCard>
-                ) : (
+            {entries.data.length === 0 ? (
+                <Empty
+                    icon={BookOpen}
+                    title={t('finance.book.empty')}
+                    text={t('finance.book.auto')}
+                >
+                    <Button asChild variant="outline">
+                        <Link href={donations.url()}>
+                            {t('finance.donations.title')}
+                        </Link>
+                    </Button>
+                    <Button asChild variant="outline">
+                        <Link href={expenses.url()}>
+                            {t('finance.expenses.title')}
+                        </Link>
+                    </Button>
+                </Empty>
+            ) : (
+                <Panel title={t('finance.book.daily')}>
                     <Table
+                        wide
                         label={t('finance.book.daily')}
                         rows={entries.data.map((entry) => ({
                             ...entry,
@@ -303,7 +341,11 @@ export default function CashBook(props: Props) {
                             },
                             {
                                 label: t('finance.date'),
-                                cell: (entry) => formatDate(entry.date, locale),
+                                cell: (entry) => (
+                                    <span className="whitespace-nowrap">
+                                        {formatDate(entry.date, locale)}
+                                    </span>
+                                ),
                             },
                             {
                                 label: t('finance.method'),
@@ -311,7 +353,7 @@ export default function CashBook(props: Props) {
                                     <>
                                         {t(`finance.method.${entry.channel}`)}
                                         <p className="text-xs text-muted-foreground">
-                                            {fundName(entry.fund)}
+                                            {funds.name(entry.fund)}
                                         </p>
                                     </>
                                 ),
@@ -362,9 +404,9 @@ export default function CashBook(props: Props) {
                                 : []),
                         ]}
                     />
-                )}
-                <Pager links={entries.links} />
-            </Panel>
+                    <Pager links={entries.links} />
+                </Panel>
+            )}
 
             {transfers.length > 0 && (
                 <Panel title={t('finance.book.transfers')}>
@@ -388,18 +430,21 @@ export default function CashBook(props: Props) {
                                             </Pill>
                                         )}
                                     </p>
-                                    <p className="text-xs text-muted-foreground">
-                                        {formatDate(transfer.date, locale)} ·{' '}
-                                        {fundName(transfer.fund)} ·{' '}
-                                        <bdi>{transfer.by}</bdi>
-                                        {transfer.cancelReason && (
-                                            <>
-                                                {' · '}
-                                                <bdi>
-                                                    {transfer.cancelReason}
-                                                </bdi>
-                                            </>
-                                        )}
+                                    <p className="text-xs break-words text-muted-foreground">
+                                        <bdi>
+                                            {[
+                                                formatDate(
+                                                    transfer.date,
+                                                    locale,
+                                                ),
+                                                funds.name(transfer.fund),
+                                                transfer.reference,
+                                                transfer.by,
+                                                transfer.cancelReason,
+                                            ]
+                                                .filter(Boolean)
+                                                .join(' · ')}
+                                        </bdi>
                                     </p>
                                 </div>
                                 {transfer.canCancel && (
@@ -418,7 +463,11 @@ export default function CashBook(props: Props) {
             )}
 
             {moving && (
-                <TransferForm kinds={kinds} onClose={() => setMoving(false)} />
+                <TransferForm
+                    kinds={kinds}
+                    held={props.held}
+                    onClose={() => setMoving(false)}
+                />
             )}
             {cancelling && (
                 <CancelDialog
@@ -429,16 +478,18 @@ export default function CashBook(props: Props) {
                     onClose={() => setCancelling(null)}
                 />
             )}
-        </AdminPageContent>
+        </FinancePage>
     );
 }
 
 function Summary({
     title,
+    tone,
     rows,
 }: {
     title: string;
-    rows: { key: string; label: string; amount: number }[];
+    tone: 'good' | 'bad';
+    rows: { key: string; name: string; hint?: string; amount: number }[];
 }) {
     const { t } = useI18n();
 
@@ -449,19 +500,11 @@ function Summary({
                     {t('finance.book.nothing')}
                 </p>
             ) : (
-                <ul className="divide-y divide-border text-sm">
-                    {rows.map((row) => (
-                        <li
-                            key={row.key}
-                            className="flex justify-between gap-3 py-1.5"
-                        >
-                            <span className="min-w-0 break-words">
-                                <bdi>{row.label}</bdi>
-                            </span>
-                            <Money value={row.amount} />
-                        </li>
-                    ))}
-                </ul>
+                <Shares
+                    label={title}
+                    rows={rows.toSorted((a, b) => b.amount - a.amount)}
+                    tone={tone}
+                />
             )}
         </Panel>
     );
@@ -469,12 +512,15 @@ function Summary({
 
 function TransferForm({
     kinds,
+    held,
     onClose,
 }: {
     kinds: string[];
+    held: Record<string, Balances> | null;
     onClose: () => void;
 }) {
     const { t } = useI18n();
+    const money = useMoney();
     const errors = useErrors();
     const { processing, options } = useMoneySave();
     const [form, setForm] = useState({
@@ -487,6 +533,7 @@ function TransferForm({
     });
     const set = (change: Partial<typeof form>) =>
         setForm((current) => ({ ...current, ...change }));
+    const inHand = held?.[form.fund]?.[form.source];
 
     return (
         <FormDialog
@@ -524,7 +571,15 @@ function TransferForm({
                         ))}
                     </select>
                 </Field>
-                <Field label={t('finance.amount')} error={errors.amount}>
+                <Field
+                    label={t('finance.amount')}
+                    error={errors.amount}
+                    hint={
+                        inHand === undefined
+                            ? undefined
+                            : t('finance.book.held', { amount: money(inHand) })
+                    }
+                >
                     <AmountInput
                         value={form.amount}
                         invalid={Boolean(errors.amount)}
@@ -552,6 +607,11 @@ function TransferForm({
                     onChange={(event) => set({ reference: event.target.value })}
                 />
             </Field>
+            <p role="status" className="text-sm text-danger-ink empty:hidden">
+                {inHand !== undefined && Number(form.amount) > inHand
+                    ? t('finance.book.tooMuch')
+                    : ''}
+            </p>
             <FormButtons
                 label={t('finance.saveChanges')}
                 processing={processing}

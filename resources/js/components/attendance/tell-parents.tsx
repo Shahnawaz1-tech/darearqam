@@ -24,7 +24,15 @@ type Row = {
     whatsapp: string | null;
 };
 
-/** The absent and late students of the saved roll call, each with a message to the parent. */
+/** What the parent reads for each of them. */
+const TEXTS = {
+    absent: { label: 'whatsapp.isAbsent', text: 'whatsapp.absent' },
+    late: { label: 'whatsapp.isLate', text: 'whatsapp.late' },
+    leave: { label: 'whatsapp.isLeave', text: 'whatsapp.leave' },
+} as const;
+const textsOf = (status: string | null) => TEXTS[status as keyof typeof TEXTS];
+
+/** Who is absent, late or on leave in the saved roll call, each with a message to the parent. */
 export function TellParents({
     students,
     date,
@@ -40,9 +48,7 @@ export function TellParents({
     const { t, n, locale } = useI18n();
     const madrasa = usePage().props.tenancy?.current?.name ?? '';
     const [open, setOpen] = useState(false);
-    const rows = students.filter(
-        (student) => student.status === 'absent' || student.status === 'late',
-    );
+    const rows = students.filter((student) => textsOf(student.status));
 
     if (rows.length === 0) {
         return null;
@@ -91,11 +97,7 @@ export function TellParents({
                                                     : 'quiet'
                                             }
                                         >
-                                            {t(
-                                                student.status === 'absent'
-                                                    ? 'whatsapp.isAbsent'
-                                                    : 'whatsapp.isLate',
-                                            )}
+                                            {t(textsOf(student.status).label)}
                                         </Pill>
                                     </p>
                                     <p className="text-xs text-muted-foreground">
@@ -115,9 +117,7 @@ export function TellParents({
                                         number={student.whatsapp}
                                         name={student.name}
                                         message={t(
-                                            student.status === 'absent'
-                                                ? 'whatsapp.absent'
-                                                : 'whatsapp.late',
+                                            textsOf(student.status).text,
                                             {
                                                 ...when,
                                                 madrasa,

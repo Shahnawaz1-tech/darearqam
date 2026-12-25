@@ -28,6 +28,7 @@ type News = {
     title: string;
     message: string;
     child: number | null;
+    report: string | null;
     at: string | null;
     isNew: boolean;
 };
@@ -135,6 +136,15 @@ export default function ParentDashboard({
     );
 }
 
+/** The direction most of a text is written in; an Urdu name may begin an English one. */
+function directionOf(text: string): 'rtl' | 'ltr' {
+    const count = (letters: RegExp) => text.match(letters)?.length ?? 0;
+
+    return count(/\p{Script=Arabic}/gu) > count(/\p{Script=Latin}/gu)
+        ? 'rtl'
+        : 'ltr';
+}
+
 /** What the madrasa told this parent about attendance. */
 function AttendanceNews({ news }: { news: News[] }) {
     const { t, locale } = useI18n();
@@ -167,10 +177,22 @@ function AttendanceNews({ news }: { news: News[] }) {
                             {item.isNew && <Badge>{t('parent.new')}</Badge>}
                         </div>
                         <p className="break-words">
-                            <bdi>{item.message}</bdi>
+                            <bdi dir={directionOf(item.message)}>
+                                {item.message}
+                            </bdi>
                         </p>
                         <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
                             {item.at && formatDateTime(item.at, locale)}
+                            {item.report && (
+                                <a
+                                    href={item.report}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="font-medium text-brand-ink underline-offset-4 hover:underline"
+                                >
+                                    {t('parent.openReport')}
+                                </a>
+                            )}
                             {item.child !== null && (
                                 <Link
                                     href={`/parent/children/${item.child}`}

@@ -132,6 +132,10 @@ describe('the open page', () => {
         ['/admin/attendance', 'attendance/admin-attendance'],
         ['/admin/attendance/history', 'attendance/admin-attendance'],
         ['/admin/attendance/dashboard', 'attendance/attendance-dashboard'],
+        [
+            '/admin/attendance/parent-reports',
+            'attendance/attendance-parent-reports',
+        ],
         ['/admin/attendance/id-cards', 'documents/id-cards'],
         ['/admin/attendance/id-cards?type=staff', 'documents/id-cards'],
         ['/admin/documents/id-cards', 'documents/id-cards'],
