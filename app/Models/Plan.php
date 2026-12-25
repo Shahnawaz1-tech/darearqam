@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * What the platform offers madrasas. Prices are for information; no money is
- * collected by the system.
+ * collected by the system. What was paid is written down in PlanPayment.
  *
  * @property int $id
  * @property string $name

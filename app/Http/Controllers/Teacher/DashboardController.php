@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Teacher;
 
 use App\Http\Controllers\Controller;
+use App\Models\Exam;
 use App\Models\Tenant;
 use App\Services\Attendance\AlertSettings;
 use App\Services\Attendance\AttendanceSettings;
@@ -11,6 +12,7 @@ use App\Services\Attendance\SessionClock;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
@@ -43,7 +45,8 @@ class DashboardController extends Controller
         return Inertia::render('teacher/dashboard', $props);
     }
 
-    /** @param array<int, int> $classIds
+    /**
+     * @param  Collection<int, mixed>  $classIds
      * @return array<string, mixed>
      */
     private function payload(int $tenantId, Tenant $tenant, int $teacherId, $classIds, CarbonImmutable $today, ?int $branchId): array
@@ -209,15 +212,18 @@ class DashboardController extends Controller
             ->select('leave_requests.id', 'students.name as student_name', 'leave_requests.reason', 'leave_requests.from_date', 'leave_requests.to_date')
             ->limit(10)->get()->map(fn ($row): array => ['id' => (int) $row->id, 'studentName' => $row->student_name, 'reason' => $row->reason, 'fromDate' => $row->from_date, 'toDate' => $row->to_date])->values();
 
+        // The branch belongs in the join: a class without students is still the teacher's.
         $classes = $classIds->isEmpty() ? collect() : DB::table('classes as cl')
-            ->leftJoin('students as st', function ($join) use ($tenantId): void {
+            ->leftJoin('students as st', function ($join) use ($tenantId, $branchId): void {
                 $join->on('st.class_id', '=', 'cl.id')
                     ->where('st.tenant_id', $tenantId)
                     ->where('st.status', 'active')
                     ->whereNull('st.deleted_at');
+                if ($branchId !== null) {
+                    $join->where('st.branch_id', $branchId);
+                }
             })
             ->where('cl.tenant_id', $tenantId)
-            ->when($branchId !== null, fn ($query) => $query->where('st.branch_id', $branchId))
             ->whereIn('cl.id', $classIds->all())
             ->select('cl.id', 'cl.name')
             ->selectRaw('COUNT(st.id) as student_count')
@@ -230,6 +236,18 @@ class DashboardController extends Controller
                 'studentCount' => (int) $class->student_count,
             ])
             ->values();
+
+        // Coming exams first, the nearest on top; then those held whose results are not out.
+        $exams = $classIds->isEmpty() ? collect() : Exam::query()->notCancelled()
+            ->where('is_published', false)->whereIn('class_id', $classIds->all())
+            ->with('class:id,name,tenant_id')->get(['id', 'title', 'type', 'exam_date', 'class_id'])
+            ->map(fn (Exam $exam): array => [
+                'id' => (int) $exam->id, 'title' => $exam->title, 'type' => $exam->type,
+                'className' => $exam->class?->name, 'date' => $exam->exam_date?->toDateString(),
+                'held' => $exam->exam_date !== null && $exam->exam_date->toDateString() < $today->toDateString(),
+            ])->toBase();
+        $exams = $exams->where('held', false)->sortBy(fn (array $exam): string => $exam['date'] ?? '9999-12-31')
+            ->concat($exams->where('held', true)->sortByDesc('date'))->take(6)->values();
 
         $attendanceSessions = app(AttendanceSettings::class)->options();
         $attendanceStudents = $classIds->isEmpty() ? collect() : DB::table('students')
@@ -288,6 +306,7 @@ class DashboardController extends Controller
             'weeklyTimetable' => $schedule,
             'currentWeekday' => $today->dayOfWeek,
             'homeworkStatus' => $homework,
+            'exams' => $exams,
             'attendanceWeek' => ['classes' => $classes, 'rows' => $attendanceWeekRows],
             'attendanceRoster' => $attendanceRoster,
             'attendanceSessions' => $attendanceSessions,

@@ -4,6 +4,7 @@ use App\Models\Attendance;
 use App\Models\Branch;
 use App\Models\MadrasaClass;
 use App\Models\Student;
+use App\Models\StudentGuardian;
 use App\Models\StudentSection;
 use App\Models\Subject;
 use App\Models\Tenant;
@@ -167,4 +168,39 @@ test('a student sees the periods of their class and section, and the hours they 
         ->has('timetable', 2)
         ->where('timetable.0.subject', 'Nahw'));
     $this->get('/student/dashboard')->assertInertia(fn (Assert $page) => $page->where('studyHours.thisWeek', 2.5));
+});
+
+test('a parent reads the timetable of their own child, without the other section or another class', function () {
+    [$a, $b] = [
+        owned($this->madrasa, StudentSection::class, ['name' => 'A', 'class_id' => $this->class->id, 'is_active' => true]),
+        owned($this->madrasa, StudentSection::class, ['name' => 'B', 'class_id' => $this->class->id, 'is_active' => true]),
+    ];
+    $otherClass = owned($this->madrasa, MadrasaClass::class, ['name' => 'Saniya', 'type' => 'dars_e_nizami', 'session' => '1448', 'is_active' => true]);
+    $slot = ['class_id' => $this->class->id, 'subject_id' => $this->subject->id, 'teacher_id' => $this->teacher->id, 'weekday' => 1, 'room' => 'Room 1'];
+    owned($this->madrasa, TimetableSlot::class, [...$slot, 'starts_at' => '08:00:00', 'ends_at' => '09:00:00', 'live_url' => 'https://example.com/class']);
+    owned($this->madrasa, TimetableSlot::class, [...$slot, 'section_id' => $a->id, 'starts_at' => '10:00:00', 'ends_at' => '11:00:00', 'live_url' => 'javascript:alert(1)']);
+    owned($this->madrasa, TimetableSlot::class, [...$slot, 'section_id' => $b->id, 'starts_at' => '12:00:00', 'ends_at' => '13:00:00']);
+    owned($this->madrasa, TimetableSlot::class, [...$slot, 'class_id' => $otherClass->id, 'starts_at' => '14:00:00', 'ends_at' => '15:00:00']);
+
+    $parent = member($this->madrasa, Tenant::ROLE_PARENT);
+    $child = owned($this->madrasa, Student::class, ['name' => 'Bilal', 'status' => 'active', 'class_id' => $this->class->id, 'section_id' => $a->id]);
+    $noClass = owned($this->madrasa, Student::class, ['name' => 'Umar', 'status' => 'active']);
+    $stranger = owned($this->madrasa, Student::class, ['name' => 'Zaid', 'status' => 'active', 'class_id' => $this->class->id]);
+    foreach ([$child, $noClass] as $own) {
+        owned($this->madrasa, StudentGuardian::class, ['student_id' => $own->id, 'user_id' => $parent->id, 'name' => 'Father', 'relationship' => 'Father']);
+    }
+
+    openAs($parent, $this->madrasa)->get("/parent/children/{$child->id}")->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->has('timetable', 2)
+        ->where('timetable.0.startsAt', '08:00')
+        ->where('timetable.0.subject', 'Nahw')
+        ->where('timetable.0.teacher', $this->teacher->name)
+        ->where('timetable.0.liveUrl', 'https://example.com/class')
+        ->where('timetable.1.startsAt', '10:00')
+        ->where('timetable.1.liveUrl', null));
+    $this->get("/parent/children/{$noClass->id}")->assertOk()->assertInertia(fn (Assert $page) => $page->has('timetable', 0));
+    $this->get("/parent/children/{$stranger->id}")->assertNotFound();
+
+    $elsewhere = Tenant::create(['name' => 'Another Madrasa']);
+    openAs(member($elsewhere, Tenant::ROLE_PARENT), $elsewhere)->get("/parent/children/{$child->id}")->assertNotFound();
 });

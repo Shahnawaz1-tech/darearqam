@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\Branch;
+use App\Models\Exam;
 use App\Models\HifzLog;
 use App\Models\MadrasaClass;
 use App\Models\Student;
@@ -304,4 +306,49 @@ test('a refused Hifz entry tells the teacher why', function () {
         ->assertSessionDoesntHaveErrors('line_from');
 
     expect(HifzLog::count())->toBe(0);
+});
+
+test('the teacher dashboard lists exams of assigned classes only, coming ones before those waiting for results', function () {
+    $this->travelTo(now()->setDate(2026, 12, 23)->setTime(8, 0));
+    $tenant = Tenant::create(['name' => 'Exam Dashboard Madrasa']);
+    $teacher = member($tenant, Tenant::ROLE_STAFF);
+    $mine = owned($tenant, MadrasaClass::class, ['name' => 'Mine', 'type' => 'general', 'session' => '2026', 'is_active' => true]);
+    $notMine = owned($tenant, MadrasaClass::class, ['name' => 'Not mine', 'type' => 'general', 'session' => '2026', 'is_active' => true]);
+    DB::table('teacher_class')->insert(['tenant_id' => $tenant->id, 'user_id' => $teacher->id, 'class_id' => $mine->id]);
+    $exam = fn (string $title, ?string $date, array $changes = []) => owned($tenant, Exam::class, ['class_id' => $mine->id, 'title' => $title, 'type' => 'test', 'exam_date' => $date, 'is_published' => false, ...$changes]);
+    $exam('No date yet', null);
+    $exam('Held', '2026-12-20');
+    $exam('Later', '2027-01-10');
+    $next = $exam('Today', '2026-12-23');
+    $exam('Published', '2026-12-19', ['is_published' => true]);
+    $exam('Cancelled', '2026-12-28', ['cancelled_at' => now()]);
+    $exam('Another class', '2026-12-24', ['class_id' => $notMine->id]);
+
+    $elsewhere = Tenant::create(['name' => 'Foreign Exam Madrasa']);
+    $foreign = owned($elsewhere, MadrasaClass::class, ['name' => 'Foreign', 'type' => 'general', 'session' => '2026', 'is_active' => true]);
+    owned($elsewhere, Exam::class, ['class_id' => $foreign->id, 'title' => 'Foreign', 'type' => 'test', 'exam_date' => '2026-12-24', 'is_published' => false]);
+
+    openAs($teacher, $tenant)->get(route('staff.dashboard'))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('exams', fn ($exams) => collect($exams)->pluck('title')->all() === ['Today', 'Later', 'No date yet', 'Held']
+            && collect($exams)->pluck('held')->all() === [false, false, false, true]));
+    // What the dashboard links to must open.
+    $this->get("/teacher/exams/{$next->id}")->assertOk();
+});
+
+test('a teacher with a branch still sees an assigned class that has no students yet', function () {
+    $tenant = Tenant::create(['name' => 'Empty Class Madrasa']);
+    [$own, $other] = [
+        owned($tenant, Branch::class, ['name' => 'Own', 'is_active' => true]),
+        owned($tenant, Branch::class, ['name' => 'Other', 'is_active' => true]),
+    ];
+    $teacher = member($tenant, Tenant::ROLE_STAFF, $own);
+    foreach ([[$own, 'Empty class'], [$other, 'Class of the other branch']] as [$branch, $name]) {
+        $class = owned($tenant, MadrasaClass::class, ['name' => $name, 'type' => 'general', 'session' => '2026', 'is_active' => true, 'branch_id' => $branch->id]);
+        DB::table('teacher_class')->insert(['tenant_id' => $tenant->id, 'user_id' => $teacher->id, 'class_id' => $class->id]);
+    }
+
+    openAs($teacher, $tenant)->get(route('staff.dashboard'))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->has('attendanceWeek.classes', 1)
+        ->where('attendanceWeek.classes.0.name', 'Empty class')
+        ->where('attendanceWeek.classes.0.studentCount', 0));
 });

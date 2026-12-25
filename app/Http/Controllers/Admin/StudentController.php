@@ -387,6 +387,14 @@ class StudentController extends Controller
             'currentAcademicSessionId' => $currentAcademicSession?->id,
             'admissionReady' => $currentAcademicSession !== null && $admissionWindowOpen && $classes->contains(fn (array $class): bool => $class['is_active'] && collect($class['academic_session_ids'])->contains($currentAcademicSession->id)),
             'admissionWindowOpen' => $admissionWindowOpen,
+            // Why the form is not open, and where the dates can be changed.
+            'admissionWindow' => $currentAcademicSession === null ? null : [
+                'session_name' => $currentAcademicSession->name,
+                'opens_at' => $currentAcademicSession->admissions_open_at?->toDateString(),
+                'closes_at' => $currentAcademicSession->admissions_close_at?->toDateString(),
+                'upcoming' => ! $admissionWindowOpen && $currentAcademicSession->admissions_open_at?->toDateString() > app(TenantContext::class)->today()->toDateString(),
+                'edit_url' => $request->user()->isMadrasaAdmin() ? route('admin.academic-sessions.edit', $currentAcademicSession, false) : null,
+            ],
             'branches' => $branches,
             'sections' => $sections,
             'teachers' => $teachers,

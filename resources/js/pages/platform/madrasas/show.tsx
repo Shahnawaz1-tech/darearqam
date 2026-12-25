@@ -1,15 +1,23 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import {
     ConfirmDialog,
     Field,
     formatDateTime,
+    Pager,
     useSave,
+    type Paginated,
 } from '@/components/classwork/shared';
 import { ReasonDialog } from '@/components/exams/reason-dialog';
 import { cardClass, formatDate, inputClass } from '@/components/exams/shared';
+import { Money, Panel } from '@/components/finance/shared';
 import InputError from '@/components/input-error';
+import {
+    PaymentForm,
+    PaymentTable,
+    type PlanPayment,
+} from '@/components/platform/payments';
 import type { MadrasaSummary } from '@/components/platform/shared';
 import {
     PlatformPage,
@@ -48,6 +56,8 @@ type Props = {
         monthly_price: string | null;
     }[];
     trialDays: number;
+    paid: number;
+    payments: Paginated<PlanPayment>;
     history: {
         id: number;
         action: string;
@@ -71,12 +81,15 @@ export default function MadrasaDetail({
     owners,
     plans,
     trialDays,
+    paid,
+    payments,
     history,
 }: Props) {
     const { t, locale } = useI18n();
     const planName = usePlanName();
     const { processing, options } = useSave();
     const [asking, setAsking] = useState<Action | null>(null);
+    const [paying, setPaying] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const needsReason = asking === 'reject' || asking === 'suspend';
     const decided =
@@ -243,6 +256,36 @@ export default function MadrasaDetail({
                     )}
                 </div>
 
+                {decided && (
+                    <Panel
+                        title={t('platform.payments.title')}
+                        actions={
+                            <Button onClick={() => setPaying(true)}>
+                                <Plus className="size-4" aria-hidden="true" />
+                                {t('platform.payments.add')}
+                            </Button>
+                        }
+                    >
+                        {payments.data.length === 0 ? (
+                            <p className="text-sm text-muted-foreground">
+                                {t('platform.payments.empty')}
+                            </p>
+                        ) : (
+                            <>
+                                <p className="text-sm">
+                                    {t('platform.payments.received')}:{' '}
+                                    <Money
+                                        value={paid}
+                                        className="font-semibold"
+                                    />
+                                </p>
+                                <PaymentTable rows={payments.data} />
+                                <Pager links={payments.links} />
+                            </>
+                        )}
+                    </Panel>
+                )}
+
                 <section className={cardClass}>
                     <h2 className="font-semibold">{t('platform.history')}</h2>
                     {history.length === 0 && (
@@ -285,6 +328,16 @@ export default function MadrasaDetail({
                 </section>
             </PlatformPage>
 
+            {paying && (
+                <PaymentForm
+                    madrasa={madrasa}
+                    price={
+                        plans.find((plan) => plan.id === madrasa.plan_id)
+                            ?.monthly_price ?? null
+                    }
+                    onClose={() => setPaying(false)}
+                />
+            )}
             {asking && needsReason && (
                 <ReasonDialog
                     open

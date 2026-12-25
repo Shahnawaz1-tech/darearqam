@@ -102,6 +102,7 @@ import { dashboard as parentDashboard } from '@/routes/parent';
 import { home as platformHome } from '@/routes/platform';
 import { index as platformDemoRequests } from '@/routes/platform/demo-requests';
 import { index as platformMadrasas } from '@/routes/platform/madrasas';
+import { index as platformPayments } from '@/routes/platform/payments';
 import { index as platformPlans } from '@/routes/platform/plans';
 import { edit as platformSite } from '@/routes/platform/site';
 import { edit as profileEdit } from '@/routes/profile';
@@ -1002,6 +1003,13 @@ const PLATFORM_GROUPS: NavGroup[] = [
                 label: 'nav.plans',
                 href: platformPlans.url(),
                 icon: Wallet,
+                requires: ['platform.manage'],
+            },
+            {
+                key: 'plan-payments',
+                label: 'nav.planPayments',
+                href: platformPayments.url(),
+                icon: Receipt,
                 requires: ['platform.manage'],
             },
             {

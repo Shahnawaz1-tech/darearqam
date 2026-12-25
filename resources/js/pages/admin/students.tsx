@@ -17,6 +17,7 @@ import React, { useEffect, useState } from 'react';
 import { formatDate } from '@/components/exams/shared';
 import { useStatusWords } from '@/lib/status-words';
 import { useI18n } from '@/lib/i18n';
+import { isolate } from '@/components/admissions/isolate';
 import type { LoginLinks } from '@/components/students/login-links-dialog';
 import { LoginLinksDialog } from '@/components/students/login-links-dialog';
 import InputError from '@/components/input-error';
@@ -149,6 +150,13 @@ interface Props extends Record<string, unknown> {
     currentAcademicSessionId: number | null;
     admissionReady: boolean;
     admissionWindowOpen: boolean;
+    admissionWindow: {
+        session_name: string;
+        opens_at: string | null;
+        closes_at: string | null;
+        upcoming: boolean;
+        edit_url: string | null;
+    } | null;
     branches: BranchOption[];
     sections: SectionOption[];
     teachers: TeacherOption[];
@@ -432,6 +440,7 @@ function StudentsDesktop({
     currentAcademicSessionId,
     admissionReady,
     admissionWindowOpen,
+    admissionWindow,
     branches,
     sections,
     teachers,
@@ -1272,13 +1281,22 @@ function StudentsDesktop({
                                         {addProcessing ? admissionText(admissionLang, 'saving') : admissionStudent ? t('common.save') : admissionCopy[admissionLang].save}
                                     </Button>
                                 </DialogFooter>
-                            </form> : <section className="w-full space-y-4 rounded-xl border border-border bg-card p-6" lang={admissionLang} dir={admissionLang === 'en' ? 'ltr' : 'rtl'}>
+                            </form> : admissionWindow && !admissionWindowOpen ? <section className="w-full space-y-4 rounded-xl border border-border bg-card p-6" lang={admissionLang} dir={admissionLang === 'en' ? 'ltr' : 'rtl'}>
+                                <h2 className="text-lg font-semibold">{t(admissionWindow.upcoming ? 'admission.notOpenYet' : 'admission.closedTitle')}</h2>
+                                <p className="text-sm text-muted-foreground">{t(
+                                    admissionWindow.upcoming ? 'admission.opensOn' : 'admission.closedOn',
+                                    {
+                                        session: isolate(admissionWindow.session_name),
+                                        date: isolate(formatDate(admissionWindow.upcoming ? admissionWindow.opens_at : admissionWindow.closes_at, locale)),
+                                    },
+                                )}</p>
+                                <p className="text-sm text-muted-foreground">{t(admissionWindow.edit_url ? 'admission.changeDatesHint' : 'admission.askForDates')}</p>
+                                {admissionWindow.edit_url && <Button asChild><Link href={admissionWindow.edit_url}>{t('admission.changeDates')}</Link></Button>}
+                            </section> : <section className="w-full space-y-4 rounded-xl border border-border bg-card p-6" lang={admissionLang} dir={admissionLang === 'en' ? 'ltr' : 'rtl'}>
                                 <h2 className="text-lg font-semibold">{t('admission.setupRequired')}</h2>
                                 <p className="text-sm text-muted-foreground">{t(
                                     currentAcademicSessionId
-                                        ? admissionWindowOpen
-                                            ? 'admission.classSetupRequired'
-                                            : 'admission.closed'
+                                        ? 'admission.classSetupRequired'
                                         : 'admission.sessionSetupRequired',
                                 )}</p>
                                 <div className="flex flex-wrap gap-3">

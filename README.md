@@ -35,6 +35,11 @@ bootstrap the first administrator, set `BOOTSTRAP_ADMIN_EMAIL` and a unique
 To manage all madrasas at `/platform` (approve, suspend, plans), give an existing account that
 right with `php artisan platform:owner owner@example.com`. Add `--remove` to take it away.
 
+On your own computer, `php artisan db:seed --class=DemoAccountsSeeder` adds a demo login for
+each role: super admin, admin, teacher, student and parent. Running it again resets their
+passwords. `php artisan db:seed --class=DemoSuperAdminSeeder` adds only the super admin, and
+refuses to run unless `APP_ENV` is `local`. The logins are listed in those two files.
+
 Set `MADRASA_PUBLIC_TENANT_ID` to the tenant whose content appears on the public
 website. Contact form submissions are stored in that tenant's **Contact inquiries**
 admin inbox, available to tenant owners, admins, and branch admins.

@@ -60,6 +60,7 @@ describe('the menu of each role', () => {
                 '/platform',
                 '/platform/madrasas',
                 '/platform/plans',
+                '/platform/payments',
                 '/platform/demo-requests',
                 '/platform/site',
             ],
