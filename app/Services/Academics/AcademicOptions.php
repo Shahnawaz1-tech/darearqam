@@ -16,6 +16,9 @@ use Illuminate\Support\Collection;
 /** What the filters and forms of the academic pages offer, always from the database. */
 class AcademicOptions
 {
+    /** The kind of study of the departments every madrasa starts with, by code. */
+    private const STUDY = ['HIFZ' => 'hifz', 'NAZRA' => 'nazra', 'TAJWEED' => 'tajweed', 'DARS_NIZAMI' => 'dars_e_nizami', 'SCHOOL' => 'modern'];
+
     /** @var Records<int, AcademicSession>|null */
     private ?Records $sessions = null;
 
@@ -74,6 +77,24 @@ class AcademicOptions
             ->map(fn (AdmissionDepartment $department): array => [
                 'id' => $department->id, 'name' => $department->localName(), 'is_active' => (bool) $department->getAttribute('is_active'),
             ])->toBase();
+    }
+
+    /**
+     * The departments, each with the kind of study a new class in it most likely
+     * has: by its code, or else like most of its classes.
+     *
+     * @return Collection<int, array{id: int, name: string, is_active: bool, study: string|null}>
+     */
+    public function departmentsWithStudy(): Collection
+    {
+        $codes = AdmissionDepartment::query()->pluck('code', 'id');
+        $usual = MadrasaClass::query()->whereNotNull('department_id')->selectRaw('department_id, type, count(*) as total')
+            ->groupBy('department_id', 'type')->orderByDesc('total')->orderBy('type')->get()->groupBy('department_id');
+
+        return $this->departments()->map(fn (array $department): array => [
+            ...$department,
+            'study' => self::STUDY[$codes[$department['id']] ?? ''] ?? $usual->get($department['id'])?->first()?->type,
+        ]);
     }
 
     /** @return Collection<int, array{id: int, name: string}> A branch admin has nothing to choose. */

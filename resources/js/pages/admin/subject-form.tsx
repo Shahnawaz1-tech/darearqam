@@ -1,37 +1,30 @@
 import { Head } from '@inertiajs/react';
 import type { InputHTMLAttributes } from 'react';
-import { ClassPicker } from '@/components/academics/class-picker';
+import { plain, textDir } from '@/components/academics/class-parts';
+import { ClassChecks } from '@/components/academics/class-picker';
 import {
-    CheckList,
     Choices,
     FormBody,
     FormSection,
+    MoreFields,
     PageForm,
     TeacherSelect,
 } from '@/components/academics/form';
 import { Fact, Outlook, Small } from '@/components/academics/outlook';
-import { AcademicPage, RecordPill } from '@/components/academics/shared';
+import { AcademicPage, RecordPill, UNITS } from '@/components/academics/shared';
 import type {
     ClassOption,
     SessionOption,
     TeacherOption,
 } from '@/components/academics/types';
+import { isolate } from '@/components/admissions/isolate';
 import { Field, type Option } from '@/components/classwork/shared';
 import { inputClass } from '@/components/exams/shared';
 import { Pill } from '@/components/finance/shared';
 import { useDraft } from '@/hooks/use-draft';
-import { useI18n, type TranslationKey } from '@/lib/i18n';
+import { useI18n } from '@/lib/i18n';
 import type { SubjectRow } from '@/pages/admin/subjects';
 import { index, store, update } from '@/routes/admin/subjects';
-
-const UNITS: [string, TranslationKey][] = [
-    ['para', 'subjects.paraJuz'],
-    ['page', 'subjects.page'],
-    ['chapter', 'subjects.chapterBab'],
-    ['lesson', 'subjects.lessonSabaq'],
-    ['hadith', 'subjects.hadithNumber'],
-    ['custom', 'subjects.customText'],
-];
 
 const text = (value: string | number | null | undefined) =>
     value == null ? '' : String(value);
@@ -43,6 +36,7 @@ export default function SubjectForm({
     academicSessions,
     departments,
     staffUsers,
+    taught,
     categories,
 }: {
     subject:
@@ -53,6 +47,8 @@ export default function SubjectForm({
     academicSessions: SessionOption[];
     departments: Option[];
     staffUsers: TeacherOption[];
+    /** The other subjects, with every class they are taught in. */
+    taught: { id: number; name: string; class_ids: number[] }[];
     categories: string[];
 }) {
     const { t, n } = useI18n();
@@ -62,7 +58,10 @@ export default function SubjectForm({
         category: subject?.category ?? '',
         description: subject?.description ?? '',
         class_id: subject ? text(subject.class_id) : defaults.class_id,
-        class_ids: subject?.class_ids ?? [],
+        // The classes that share it with the first one.
+        class_ids: (subject?.class_ids ?? []).filter(
+            (id) => id !== subject?.class_id,
+        ),
         teacher_id: text(subject?.teacher_id),
         is_compulsory: subject?.is_compulsory ?? true,
         weekly_periods: text(subject?.weekly_periods),
@@ -78,16 +77,12 @@ export default function SubjectForm({
     const sharedIds = form.class_ids.filter(
         (id) => String(id) !== form.class_id,
     );
-    const others = classes.filter(
-        (item) =>
-            String(item.id) !== form.class_id &&
-            (form.class_ids.includes(item.id) ||
-                (item.is_active &&
-                    // Classes of two branches cannot share a subject.
-                    (!first?.branch_id ||
-                        !item.branch_id ||
-                        item.branch_id === first.branch_id))),
+    const chosenIds = [Number(form.class_id), ...sharedIds];
+    const beside = taught.filter((item) =>
+        item.class_ids.some((id) => chosenIds.includes(id)),
     );
+    const there = [...new Set(beside.map((item) => item.name))];
+    const names = [...new Set(taught.map((item) => item.name))];
     const sessionName = (item: ClassOption) =>
         academicSessions
             .filter((session) => item.session_ids.includes(session.id))
@@ -114,10 +109,12 @@ export default function SubjectForm({
         props: InputHTMLAttributes<HTMLInputElement>,
         hint?: string,
         error = refused(key),
+        needed = key === 'name',
     ) => (
-        <Field label={label} hint={hint} error={error}>
+        <Field label={label} hint={hint} error={error} needed={needed}>
             <input
                 className={inputClass}
+                data-start={key === 'name' ? '' : undefined}
                 aria-invalid={Boolean(error)}
                 value={form[key]}
                 onChange={(event) => set({ [key]: event.target.value })}
@@ -126,6 +123,41 @@ export default function SubjectForm({
         </Field>
     );
     const unitError = refused('unit_type');
+    const codeError = refused('code', ['code', 'class_id']);
+    const descriptionError = refused('description');
+    const statusError = refused('is_active');
+    // An older record may keep a name that is there twice, as long as nobody touches it.
+    const asSaved =
+        subject !== null &&
+        plain(subject.name) === plain(form.name) &&
+        chosenIds.length === new Set(subject.class_ids).size &&
+        chosenIds.every((id) => subject.class_ids.includes(id));
+    const nameError =
+        !asSaved && beside.some((item) => plain(item.name) === plain(form.name))
+            ? t('academics.form.subjectThere')
+            : refused('name', ['name', 'class_id', 'class_ids']);
+    const save = (another: boolean) => {
+        const data = { ...form, class_ids: sharedIds };
+        if (subject) draft.save('patch', update.url(subject.id), data);
+        else if (!another) draft.save('post', store.url(), data);
+        else
+            draft.save(
+                'post',
+                store.url(),
+                { ...data, another: true },
+                // The next one is for the same classes, usually with the same marks.
+                {
+                    ...form,
+                    name: '',
+                    code: '',
+                    description: '',
+                    teacher_id: '',
+                    weekly_periods: '',
+                    unit_type: 'custom',
+                    total_units: '',
+                },
+            );
+    };
 
     return (
         <AcademicPage title={title} hint={t('academics.subjectFormHint')}>
@@ -135,12 +167,15 @@ export default function SubjectForm({
                 processing={draft.processing}
                 changed={draft.changed}
                 cancel={index.url()}
-                onSubmit={() => {
-                    const data = { ...form, class_ids: sharedIds };
-                    if (subject)
-                        draft.save('patch', update.url(subject.id), data);
-                    else draft.save('post', store.url(), data);
-                }}
+                onSubmit={() => save(false)}
+                also={
+                    subject === null
+                        ? {
+                              label: t('academics.form.saveAnother'),
+                              onSubmit: () => save(true),
+                          }
+                        : undefined
+                }
             >
                 <FormBody
                     fields={draft.fields}
@@ -169,31 +204,23 @@ export default function SubjectForm({
                                 </>
                             }
                         >
-                            <Fact label={t('academics.firstClass')}>
+                            <Fact label={t('nav.classes')}>
                                 {first && (
                                     <>
-                                        <bdi>{first.name}</bdi>
+                                        <span className="block">
+                                            {classes
+                                                .filter((item) =>
+                                                    chosenIds.includes(item.id),
+                                                )
+                                                .map((item) =>
+                                                    isolate(item.name),
+                                                )
+                                                .join(', ')}
+                                        </span>
                                         <Small>
                                             <bdi>{sessionName(first)}</bdi>
                                         </Small>
                                     </>
-                                )}
-                            </Fact>
-                            <Fact label={t('academics.sharedClasses')}>
-                                {sharedIds.length === 0 ? (
-                                    t('academics.form.onlyHere')
-                                ) : (
-                                    <ul>
-                                        {classes
-                                            .filter((item) =>
-                                                sharedIds.includes(item.id),
-                                            )
-                                            .map((item) => (
-                                                <li key={item.id}>
-                                                    <bdi>{item.name}</bdi>
-                                                </li>
-                                            ))}
-                                    </ul>
                                 )}
                             </Fact>
                             <Fact label={t('academics.role.subject_teacher')}>
@@ -233,127 +260,34 @@ export default function SubjectForm({
                         </Outlook>
                     }
                 >
-                    <FormSection title={t('academics.basics')}>
-                        {input(
-                            'name',
-                            t('subjects.subjectName'),
-                            { required: true, maxLength: 100, dir: 'auto' },
-                            undefined,
-                            refused('name', ['name', 'class_id', 'class_ids']),
-                        )}
-                        {input(
-                            'code',
-                            t('academics.code'),
-                            {
-                                maxLength: 30,
-                                dir: 'ltr',
-                                className: `${inputClass} text-start`,
-                            },
-                            t('academics.optional'),
-                            refused('code', ['code', 'class_id']),
-                        )}
-                        {input(
-                            'category',
-                            t('subjects.category'),
-                            {
-                                list: 'subject-categories',
-                                maxLength: 80,
-                                dir: 'auto',
-                            },
-                            t('academics.categoryHint'),
-                        )}
-                        <datalist id="subject-categories">
-                            {categories.map((category) => (
-                                <option key={category} value={category} />
-                            ))}
-                        </datalist>
-                        {input(
-                            'sort_order',
-                            t('academics.order'),
-                            { type: 'number', min: 0, max: 65000 },
-                            t('academics.orderHint'),
-                        )}
-                        <Field
-                            label={t('academics.description')}
-                            hint={t('academics.optional')}
-                            error={refused('description')}
-                            className="sm:col-span-2"
-                        >
-                            <textarea
-                                maxLength={1000}
-                                dir="auto"
-                                className={`${inputClass} h-20 py-2`}
-                                value={form.description}
-                                onChange={(event) =>
-                                    set({ description: event.target.value })
-                                }
-                            />
-                        </Field>
-                    </FormSection>
-
                     <FormSection
-                        title={t('nav.classes')}
-                        hint={
-                            subject?.has_results
-                                ? undefined
-                                : t('academics.subjectClassesHint')
-                        }
+                        step={1}
+                        title={t('academics.form.whichSubject')}
+                        hint={t('academics.form.needed')}
                     >
-                        <ClassPicker
-                            label={t('academics.firstClass')}
-                            value={form.class_id}
-                            onChange={(class_id) => set({ class_id })}
-                            before={text(subject?.class_id)}
-                            fixed={
-                                subject?.has_results
-                                    ? t('academics.marksInUse')
-                                    : undefined
-                            }
-                            error={refused('class_id')}
-                            classes={classes}
-                            academicSessions={academicSessions}
-                            departments={departments}
-                        />
-                        <CheckList
-                            label={t('academics.sharedClasses')}
-                            items={others.map((item) => ({
-                                id: item.id,
-                                name: item.name,
-                                note: sessionName(item) || undefined,
-                            }))}
-                            chosen={sharedIds}
-                            onChange={(class_ids) => set({ class_ids })}
-                            empty={t('academics.noOtherClass')}
-                            error={refused('class_ids', [
-                                'class_ids',
-                                'class_id',
-                            ])}
-                        />
-                    </FormSection>
-
-                    <FormSection title={t('academics.teaching')}>
-                        <TeacherSelect
-                            label={t('academics.role.subject_teacher')}
-                            error={refused('teacher_id', [
-                                'teacher_id',
-                                'class_id',
-                                'class_ids',
-                            ])}
-                            value={form.teacher_id}
-                            onChange={(teacher_id) => set({ teacher_id })}
-                            teachers={staffUsers}
-                            branchId={first?.branch_id ?? null}
-                            current={{
-                                id: subject?.teacher_id ?? null,
-                                name: subject?.teacher_name ?? null,
-                            }}
-                        />
-                        {input(
-                            'weekly_periods',
-                            t('subjects.weeklyPeriods'),
-                            { type: 'number', min: 1, max: 60 },
-                            t('academics.optional'),
-                        )}
+                        <div className="sm:col-span-2">
+                            {input(
+                                'name',
+                                t('subjects.subjectName'),
+                                {
+                                    required: true,
+                                    maxLength: 100,
+                                    dir: 'auto',
+                                    list: 'subject-names',
+                                    autoComplete: 'off',
+                                    placeholder: t(
+                                        'academics.form.subjectNameExample',
+                                    ),
+                                },
+                                undefined,
+                                nameError,
+                            )}
+                            <datalist id="subject-names">
+                                {names.map((name) => (
+                                    <option key={name} value={name} />
+                                ))}
+                            </datalist>
+                        </div>
                         <Choices
                             name="kind"
                             options={[
@@ -379,38 +313,166 @@ export default function SubjectForm({
                     </FormSection>
 
                     <FormSection
-                        title={t('academics.marksAndSyllabus')}
+                        step={2}
+                        title={t('academics.form.whereTaught')}
+                        hint={t('academics.form.whereTaughtHint')}
+                    >
+                        <ClassChecks
+                            first={form.class_id}
+                            others={sharedIds}
+                            onChange={(class_id, class_ids) =>
+                                set({ class_id, class_ids })
+                            }
+                            before={
+                                subject
+                                    ? [subject.class_id, ...subject.class_ids]
+                                    : []
+                            }
+                            fixed={
+                                subject?.has_results
+                                    ? t('academics.form.usedByResults')
+                                    : undefined
+                            }
+                            error={
+                                refused('class_id') ??
+                                refused('class_ids', ['class_ids', 'class_id'])
+                            }
+                            classes={classes}
+                            academicSessions={academicSessions}
+                            departments={departments}
+                        />
+                        {there.length > 0 && (
+                            <p className="rounded-lg bg-subtle px-3 py-2 text-sm sm:col-span-2">
+                                {t('academics.form.taughtThere', {
+                                    names: there.map(isolate).join(', '),
+                                })}
+                            </p>
+                        )}
+                    </FormSection>
+
+                    <FormSection
+                        step={3}
+                        optional
+                        title={t('academics.form.teacherAndLessons')}
+                    >
+                        <TeacherSelect
+                            label={t('academics.role.subject_teacher')}
+                            error={refused('teacher_id', [
+                                'teacher_id',
+                                'class_id',
+                                'class_ids',
+                            ])}
+                            value={form.teacher_id}
+                            onChange={(teacher_id) => set({ teacher_id })}
+                            teachers={staffUsers}
+                            branchId={first?.branch_id ?? null}
+                            current={{
+                                id: subject?.teacher_id ?? null,
+                                name: subject?.teacher_name ?? null,
+                            }}
+                        />
+                        {input('weekly_periods', t('subjects.weeklyPeriods'), {
+                            type: 'number',
+                            inputMode: 'numeric',
+                            min: 1,
+                            max: 60,
+                            placeholder: '6',
+                        })}
+                    </FormSection>
+
+                    <FormSection
+                        step={4}
+                        title={t('academics.form.marks')}
                         hint={
                             subject?.has_results
                                 ? t('academics.marksInUse')
                                 : undefined
                         }
                     >
-                        {input('total_marks', t('academics.totalMarks'), {
-                            type: 'number',
-                            required: true,
-                            disabled: subject?.has_results,
-                            min: 1,
-                            max: 9999,
-                        })}
+                        {input(
+                            'total_marks',
+                            t('academics.totalMarks'),
+                            {
+                                type: 'number',
+                                inputMode: 'numeric',
+                                required: true,
+                                disabled: subject?.has_results,
+                                min: 1,
+                                max: 9999,
+                            },
+                            undefined,
+                            refused('total_marks'),
+                            !subject?.has_results,
+                        )}
                         {input(
                             'passing_marks',
                             t('subjects.passingMarks'),
                             {
                                 type: 'number',
+                                inputMode: 'numeric',
                                 required: true,
                                 disabled: subject?.has_results,
                                 min: 0,
                                 max: total || 9999,
                             },
-                            undefined,
+                            total > 0 &&
+                                form.passing_marks !== '' &&
+                                !passingWrong
+                                ? t('academics.form.passShare', {
+                                      share: n(
+                                          Math.round((passing / total) * 100),
+                                      ),
+                                  })
+                                : undefined,
                             passingWrong
                                 ? t('academics.form.passingTooHigh')
                                 : refused('passing_marks', [
                                       'passing_marks',
                                       'total_marks',
                                   ]),
+                            !subject?.has_results,
                         )}
+                    </FormSection>
+
+                    <MoreFields
+                        title={t('academics.form.more')}
+                        hint={t('academics.form.moreSubject')}
+                        refused={[
+                            codeError,
+                            refused('category'),
+                            unitError,
+                            refused('total_units'),
+                            refused('sort_order'),
+                            descriptionError,
+                            statusError,
+                        ].some(Boolean)}
+                    >
+                        {input(
+                            'code',
+                            t('academics.code'),
+                            {
+                                maxLength: 30,
+                                dir: 'ltr',
+                                className: `${inputClass} text-start`,
+                            },
+                            t('academics.form.codeHint'),
+                            codeError,
+                        )}
+                        {input(
+                            'category',
+                            t('subjects.category'),
+                            {
+                                list: 'subject-categories',
+                                maxLength: 80,
+                                dir: 'auto',
+                            },
+                            t('academics.categoryHint'),
+                        )}
+                        <datalist id="subject-categories">
+                            {categories.map((category) => (
+                                <option key={category} value={category} />
+                            ))}
+                        </datalist>
                         <Field
                             label={t('subjects.syllabusUnitType')}
                             error={unitError}
@@ -439,12 +501,41 @@ export default function SubjectForm({
                         {input(
                             'total_units',
                             t('subjects.totalUnits'),
-                            { type: 'number', min: 1, max: 1000000 },
+                            {
+                                type: 'number',
+                                inputMode: 'numeric',
+                                min: 1,
+                                max: 1000000,
+                            },
                             t('subjects.eG30ParasOr'),
                         )}
-                    </FormSection>
-
-                    <FormSection title={t('academics.statusLabel')}>
+                        {input(
+                            'sort_order',
+                            t('academics.order'),
+                            {
+                                type: 'number',
+                                inputMode: 'numeric',
+                                min: 0,
+                                max: 65000,
+                            },
+                            t('academics.orderHint'),
+                        )}
+                        <Field
+                            label={t('academics.description')}
+                            error={descriptionError}
+                            className="sm:col-span-2"
+                        >
+                            <textarea
+                                maxLength={1000}
+                                dir={textDir(form.description)}
+                                className={`${inputClass} h-20 py-2`}
+                                aria-invalid={Boolean(descriptionError)}
+                                value={form.description}
+                                onChange={(event) =>
+                                    set({ description: event.target.value })
+                                }
+                            />
+                        </Field>
                         <Choices
                             name="status"
                             options={[
@@ -463,9 +554,9 @@ export default function SubjectForm({
                             onChange={(value) =>
                                 set({ is_active: value === 'active' })
                             }
-                            error={refused('is_active')}
+                            error={statusError}
                         />
-                    </FormSection>
+                    </MoreFields>
                 </FormBody>
             </PageForm>
         </AcademicPage>

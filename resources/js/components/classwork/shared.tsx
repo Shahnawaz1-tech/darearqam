@@ -79,12 +79,15 @@ export function Field({
     label,
     error,
     hint,
+    needed = false,
     children,
     className = '',
 }: {
     label: string;
     error?: string;
     hint?: string;
+    /** Marks it with a star. The control itself carries `required`. */
+    needed?: boolean;
     children: ReactNode;
     className?: string;
 }) {
@@ -93,6 +96,11 @@ export function Field({
             <label className="block text-sm font-medium">
                 <span data-slot="label" className="mb-1 block">
                     {label}
+                    {needed && (
+                        <span aria-hidden="true" className="text-destructive">
+                            {' *'}
+                        </span>
+                    )}
                 </span>
                 {children}
             </label>

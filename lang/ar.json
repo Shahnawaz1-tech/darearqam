@@ -1362,5 +1362,9 @@
     "This photo is too small. Choose one that is at least 200 pixels wide and high.": "هذه الصورة صغيرة جداً. اختر صورة لا يقل عرضها وارتفاعها عن 200 بكسل.",
     "Your photo was saved.": "تم حفظ صورتك.",
     "Your photo was removed.": "تمت إزالة صورتك.",
-    "Your student record is not open in this madrasa. Please ask the madrasa office.": "سجلك الطلابي غير مفتوح في هذه المدرسة. يرجى مراجعة مكتب المدرسة."
+    "Your student record is not open in this madrasa. Please ask the madrasa office.": "سجلك الطلابي غير مفتوح في هذه المدرسة. يرجى مراجعة مكتب المدرسة.",
+    "Write a name, or remove this line.": "اكتب اسمًا أو احذف هذا السطر.",
+    "This name is on the list twice.": "هذا الاسم مكرر في القائمة.",
+    "This class already has a section with this name.": "في هذا الصف شعبة بهذا الاسم.",
+    "This class already has a subject with this name.": "في هذا الصف مادة بهذا الاسم."
 }

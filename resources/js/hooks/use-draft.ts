@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { useRef, useState } from 'react';
 import { useSave } from '@/components/classwork/shared';
 import { useErrors } from '@/components/finance/dialogs';
@@ -20,9 +20,10 @@ const written = (values: object) =>
 export function useDraft<Values extends object>(start: Values) {
     const { t } = useI18n();
     const errors = useErrors();
+    const { component } = usePage();
     const { processing, options } = useSave();
     const fields = useRef<HTMLDivElement>(null);
-    const [before] = useState(start);
+    const [before, setBefore] = useState(start);
     const [form, setForm] = useState(before);
     const [sent, setSent] = useState<Values | null>(null);
     const changed = written(form) !== written(before);
@@ -51,11 +52,28 @@ export function useDraft<Values extends object>(start: Values) {
             method: 'post' | 'patch',
             url: string,
             data: Parameters<typeof router.post>[1],
+            /** What the same form begins with again, to add another one. */
+            next?: Values,
         ) => {
             const answers = options();
             setSent(form);
             router[method](url, data, {
                 ...answers,
+                // Saving often leads to another page, and that one begins at its top.
+                preserveScroll: (page) =>
+                    next === undefined && page.component === component,
+                onSuccess: (page) => {
+                    answers.onSuccess(page);
+                    if (next === undefined) return;
+                    setBefore(next);
+                    setForm(next);
+                    setSent(null);
+                    requestAnimationFrame(() =>
+                        fields.current
+                            ?.querySelector<HTMLElement>('[data-start]')
+                            ?.focus(),
+                    );
+                },
                 onError: (failed: Record<string, string>) => {
                     answers.onError(failed);
                     // The buttons are always in view, so the refused field may not be.

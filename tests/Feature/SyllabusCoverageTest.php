@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use Inertia\Testing\AssertableInertia as Assert;
 
 function syllabusContext(Tenant $tenant): void
 {
@@ -164,4 +165,28 @@ test('syllabus targets are isolated between tenants', function () {
     $this->actingAs($foreignAdmin)->withSession(['current_tenant_id' => $foreignTenant->id])
         ->patch(route('admin.syllabus.targets.lock', $target->id))
         ->assertNotFound();
+});
+
+test('a target whose book has no teacher is shown, and nobody is waited for', function () {
+    $admin = User::factory()->create();
+    $teacher = User::factory()->create();
+    [$tenant, $year, $class, , $target] = syllabusFixture($admin, $teacher);
+    $book = Subject::create(['class_id' => $class->id, 'name' => 'نحو', 'code' => 'NAHW-SYL', 'is_active' => true, 'total_marks' => 100, 'passing_marks' => 40, 'unit_type' => 'chapter', 'total_units' => 10]);
+    $alone = SyllabusTarget::create(['academic_year_id' => $year->id, 'term' => 'quarterly', 'class_id' => $class->id, 'subject_id' => $book->id, 'from_unit' => '1', 'to_unit' => '3', 'created_by' => $admin->id]);
+    $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id]);
+
+    $rows = collect($this->get('/admin/syllabus')->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('admin/syllabus')
+        ->has('targets.data', 2)
+        ->where('summary.teachers', 1)
+        ->where('summary.pending', 1))
+        ->inertiaProps('targets.data'))->keyBy('id');
+    expect($rows[$alone->id])->toMatchArray(['teacher_id' => null, 'teacher' => null, 'coverage' => null, 'to_unit' => '3'])
+        ->and($rows[$target->id]['teacher_id'])->toBe($teacher->id);
+
+    // Asking for a teacher or a status is asking for what a teacher did.
+    $this->get('/admin/syllabus?teacher_id='.$teacher->id)->assertInertia(fn (Assert $page) => $page->has('targets.data', 1)->where('targets.data.0.id', $target->id));
+    $this->get('/admin/syllabus?status=pending')->assertInertia(fn (Assert $page) => $page->has('targets.data', 1)->where('targets.data.0.id', $target->id));
+
+    expect($this->get('/admin/syllabus/export')->assertOk()->streamedContent())->toContain('نحو', 'no teacher');
 });

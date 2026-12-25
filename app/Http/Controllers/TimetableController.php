@@ -14,6 +14,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -45,6 +46,8 @@ class TimetableController extends Controller
             'subjects' => $class === null ? [] : $this->access->subjects($class->id)->get(['id', 'name', 'teacher_id']),
             'teachers' => $class === null ? [] : $this->teachers($class)->values(),
             'canManage' => true,
+            // A branch admin plans the week, but the office adds classes and subjects.
+            'canSetUp' => Gate::allows('create', MadrasaClass::class),
         ]);
     }
 
@@ -61,6 +64,7 @@ class TimetableController extends Controller
             'subjects' => [],
             'teachers' => [],
             'canManage' => false,
+            'canSetUp' => false,
         ]);
     }
 

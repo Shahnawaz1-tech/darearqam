@@ -1362,5 +1362,9 @@
     "This photo is too small. Choose one that is at least 200 pixels wide and high.": "یہ تصویر بہت چھوٹی ہے۔ ایسی تصویر چنیں جو کم از کم 200 پکسل چوڑی اور اونچی ہو۔",
     "Your photo was saved.": "آپ کی تصویر محفوظ ہو گئی۔",
     "Your photo was removed.": "آپ کی تصویر ہٹا دی گئی۔",
-    "Your student record is not open in this madrasa. Please ask the madrasa office.": "اس مدرسے میں آپ کا طالب علم ریکارڈ کھلا نہیں ہے۔ براہ کرم مدرسے کے دفتر سے رابطہ کریں۔"
+    "Your student record is not open in this madrasa. Please ask the madrasa office.": "اس مدرسے میں آپ کا طالب علم ریکارڈ کھلا نہیں ہے۔ براہ کرم مدرسے کے دفتر سے رابطہ کریں۔",
+    "Write a name, or remove this line.": "نام لکھیں، یا یہ سطر ہٹا دیں۔",
+    "This name is on the list twice.": "یہ نام فہرست میں دو بار ہے۔",
+    "This class already has a section with this name.": "اس درجے میں اس نام کا سیکشن پہلے سے ہے۔",
+    "This class already has a subject with this name.": "اس درجے میں اس نام کا مضمون پہلے سے ہے۔"
 }

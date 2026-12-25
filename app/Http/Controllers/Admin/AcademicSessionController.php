@@ -10,12 +10,12 @@ use App\Models\MadrasaClass;
 use App\Models\Student;
 use App\Models\StudentEnrollment;
 use App\Models\StudentPlacement;
-use App\Models\StudentSection;
-use App\Models\Subject;
 use App\Services\Academics\AcademicLog;
 use App\Services\Academics\AcademicPresenter;
 use App\Services\Academics\SessionCopier;
 use App\Services\Academics\SessionLifecycle;
+use App\Services\Academics\SessionSetup;
+use App\Services\HomepageSettings;
 use App\Support\ClassAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -33,6 +33,8 @@ class AcademicSessionController extends Controller
     public function __construct(
         private readonly SessionLifecycle $lifecycle,
         private readonly SessionCopier $copier,
+        private readonly SessionSetup $setup,
+        private readonly HomepageSettings $settings,
         private readonly AcademicLog $log,
     ) {}
 
@@ -45,18 +47,12 @@ class AcademicSessionController extends Controller
             ->orderByDesc('is_current')->orderByDesc('starts_at')->orderByDesc('id')
             ->get();
         $current = $sessions->firstWhere('is_current', true);
-        $classes = $current === null ? collect() : $current->classes()->active()->get(['id']);
 
         return Inertia::render('admin/academic-sessions', [
             'sessions' => $sessions->map(fn (AcademicSession $session): array => $this->row($session)),
-            'overview' => [
-                'current_session' => $current?->name,
-                'active_sessions' => $sessions->where('is_active', true)->count(),
-                'classes' => $classes->count(),
-                'sections' => StudentSection::query()->where('is_active', true)->whereIn('class_id', $classes->pluck('id'))->count(),
-                'subjects' => Subject::idsByClass($classes->pluck('id')->all())->flatten()->unique()->count(),
-                'active_students' => $current === null ? 0 : $this->lifecycle->openPlaces($current)->whereHas('student', fn ($query) => $query->active())->count(),
-            ],
+            // How far the current session is prepared.
+            'setup' => $current === null ? null : $this->setup->of($current),
+            ...$this->calendar(),
         ]);
     }
 
@@ -67,7 +63,8 @@ class AcademicSessionController extends Controller
         return Inertia::render('admin/academic-session-form', [
             'session' => null,
             'otherCurrent' => AcademicSession::query()->current()->value('name'),
-            'today' => $this->today()->toDateString(),
+            'others' => $this->periods(),
+            ...$this->calendar(),
         ]);
     }
 
@@ -82,7 +79,8 @@ class AcademicSessionController extends Controller
         return Inertia::render('admin/academic-session-form', [
             'session' => $this->row($session->loadCount(['classes', 'enrollments'])),
             'otherCurrent' => AcademicSession::query()->current()->whereKeyNot($session->id)->value('name'),
-            'today' => $this->today()->toDateString(),
+            'others' => $this->periods($session),
+            ...$this->calendar(),
         ]);
     }
 
@@ -99,6 +97,9 @@ class AcademicSessionController extends Controller
 
         return Inertia::render('admin/academic-session', [
             'session' => [...$this->row($session), 'open_places_count' => $open],
+            // Nothing is prepared any more in a session that is closed.
+            'setup' => $session->closed_at === null && $session->archived_at === null ? $this->setup->of($session) : null,
+            ...$this->calendar(),
             'classes' => $classes->map(fn (MadrasaClass $class): array => [
                 'id' => $class->id,
                 'name' => $class->name,
@@ -321,6 +322,36 @@ class AcademicSessionController extends Controller
         }
 
         return false;
+    }
+
+    /**
+     * The day in the madrasa, and how many days its moon is away from the calculated one.
+     *
+     * @return array{today: string, hijriOffset: int}
+     */
+    private function calendar(): array
+    {
+        return [
+            'today' => $this->today()->toDateString(),
+            'hijriOffset' => (int) $this->settings->get()['prayer']['hijri_offset'],
+        ];
+    }
+
+    /**
+     * The other sessions and their dates, so the form can tell which years are there already.
+     *
+     * @return list<array{name: string, starts_at: string|null, ends_at: string|null}>
+     */
+    private function periods(?AcademicSession $but = null): array
+    {
+        return array_values(AcademicSession::query()
+            ->when($but !== null, fn ($query) => $query->whereKeyNot($but?->id))
+            ->orderByDesc('starts_at')->orderByDesc('id')->get(['id', 'name', 'starts_at', 'ends_at'])
+            ->map(fn (AcademicSession $session): array => [
+                'name' => $session->name,
+                'starts_at' => $session->starts_at?->toDateString(),
+                'ends_at' => $session->ends_at?->toDateString(),
+            ])->all());
     }
 
     /** @return array<string, mixed> */

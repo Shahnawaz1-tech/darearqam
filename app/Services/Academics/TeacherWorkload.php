@@ -5,10 +5,16 @@ namespace App\Services\Academics;
 use App\Models\MadrasaClass;
 use App\Models\StudentSection;
 use App\Models\Subject;
+use App\Models\User;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 
-/** How much each teacher has to do in the current session, counted from the roles that are open now. */
+/**
+ * How much each teacher has to do in the current session, counted from the
+ * roles that are open now, and who has which role in a class.
+ *
+ * @phpstan-type Holder array{id: int, name: string}|null
+ */
 class TeacherWorkload
 {
     public function __construct(private readonly TeacherAssignments $teachers, private readonly TenantContext $context, private readonly AcademicOptions $options) {}
@@ -58,24 +64,42 @@ class TeacherWorkload
     }
 
     /**
-     * Roles nobody has yet.
+     * Every role of these classes, and who has it. A subject that several
+     * classes share stands in each of them, with the names of the others.
      *
-     * @param  array<int, int>  $classIds
-     * @return array{classes: list<array{id: int, name: string}>, sections: list<array{id: int, class_id: int, name: string}>, subjects: list<array{id: int, class_id: int, name: string}>}
+     * @param  array<int, int>  $classIds  Only classes the reader may see: no other class is named.
+     * @return list<array{id: int, name: string, session_ids: list<int>, other_session: string|null, department: string|null, department_id: int|null, branch: string|null, branch_id: int|null, teacher: Holder, sections: list<array{id: int, name: string, teacher: Holder, assistant: Holder}>, subjects: list<array{id: int, name: string, teacher: Holder, periods: int|null, also_in: list<string>}>}>
      */
-    public function vacancies(array $classIds): array
+    public function board(array $classIds): array
     {
-        $classes = MadrasaClass::query()->whereKey($classIds)->with('academicSessions:id')->orderBy('sort_order')->orderBy('name')
-            ->get(['id', 'name', 'session', 'academic_session_id', 'class_teacher_id'])->keyBy('id');
-        $names = $classes->map(fn (MadrasaClass $class): string => ($session = $this->options->otherSession($class)) === null ? $class->name : "{$class->name} ({$session})");
+        $holder = fn (?User $teacher): ?array => $teacher === null ? null : ['id' => (int) $teacher->id, 'name' => (string) $teacher->name];
+        $classes = MadrasaClass::query()->whereKey($classIds)->with(['academicSessions:id', 'department', 'branch:id,name', 'classTeacher:id,name'])
+            ->orderBy('sort_order')->orderBy('name')->orderBy('id')->get()->keyBy('id');
+        $sections = StudentSection::query()->where('is_active', true)->whereIn('class_id', $classIds)->with(['teacher:id,name', 'assistantTeacher:id,name'])
+            ->orderBy('sort_order')->orderBy('name')->get()->groupBy('class_id');
+        $taught = Subject::idsByClass($classIds);
+        $subjects = Subject::query()->whereKey($taught->flatten()->unique()->all())->with('teacher:id,name')
+            ->orderBy('sort_order')->orderBy('name')->orderBy('id')->get();
 
-        return [
-            'classes' => array_values($classes->whereNull('class_teacher_id')->map(fn (MadrasaClass $class): array => ['id' => $class->id, 'name' => $names[$class->id]])->all()),
-            'sections' => array_values(StudentSection::query()->where('is_active', true)->whereNull('teacher_id')->whereIn('class_id', $classIds)->orderBy('name')->get()
-                ->map(fn (StudentSection $section): array => ['id' => $section->id, 'class_id' => $section->class_id, 'name' => "{$names[$section->class_id]} · {$section->name}"])->all()),
-            'subjects' => array_values(Subject::query()->active()->whereNull('teacher_id')->whereIn('class_id', $classIds)->orderBy('name')->get()
-                ->map(fn (Subject $subject): array => ['id' => $subject->id, 'class_id' => $subject->class_id, 'name' => "{$names[$subject->class_id]} · {$subject->name}"])->all()),
-        ];
+        return array_values($classes->map(fn (MadrasaClass $class): array => [
+            'id' => $class->id,
+            'name' => $class->name,
+            'session_ids' => $this->options->sessionIds($class),
+            'other_session' => $this->options->otherSession($class),
+            'department' => $class->department?->localName(),
+            'department_id' => $class->department_id,
+            'branch' => $class->branch?->name,
+            'branch_id' => $class->branch_id,
+            'teacher' => $holder($class->classTeacher),
+            'sections' => array_values($sections->get($class->id, collect())->map(fn (StudentSection $section): array => [
+                'id' => $section->id, 'name' => $section->name, 'teacher' => $holder($section->teacher), 'assistant' => $holder($section->assistantTeacher),
+            ])->all()),
+            'subjects' => array_values($subjects->whereIn('id', $taught->get($class->id, []))->map(fn (Subject $subject): array => [
+                'id' => $subject->id, 'name' => $subject->name, 'teacher' => $holder($subject->teacher), 'periods' => $subject->weekly_periods,
+                'also_in' => array_values($classes->filter(fn (MadrasaClass $other): bool => $other->id !== $class->id && in_array($subject->id, $taught->get($other->id, []), true))
+                    ->map(fn (MadrasaClass $other): string => $other->name)->all()),
+            ])->all()),
+        ])->all());
     }
 
     /**

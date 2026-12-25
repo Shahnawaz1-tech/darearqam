@@ -1,7 +1,9 @@
 import { isolate } from '@/components/admissions/isolate';
 import { Head, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
+import { SessionSetup, type Setup } from '@/components/academics/session-setup';
 import { Check, CheckList, useQuestion } from '@/components/academics/form';
+import { Small } from '@/components/academics/outlook';
 import {
     AcademicPage,
     ActivityList,
@@ -10,6 +12,7 @@ import {
     Seats,
     SessionPill,
     linkClass,
+    useHijriPeriod,
     usePeriod,
 } from '@/components/academics/shared';
 import type { Activity, RecordStatus } from '@/components/academics/types';
@@ -65,6 +68,8 @@ export default function AcademicSessionPage({
     nextSessions,
     sources,
     activities,
+    setup,
+    hijriOffset,
 }: {
     session: AcademicSession;
     classes: ClassRow[];
@@ -73,9 +78,20 @@ export default function AcademicSessionPage({
     nextSessions: Option[];
     sources: Source[];
     activities: Activity[];
+    /** What it has so far; nothing once it is closed. */
+    setup: Setup | null;
+    hijriOffset: number;
 }) {
     const { t, n } = useI18n();
     const period = usePeriod();
+    const hijri = useHijriPeriod(hijriOffset);
+    /** The Islamic dates first, the others below them. */
+    const both = (from: string | null, until: string | null) => (
+        <>
+            {hijri(from, until) ?? period(from, until)}
+            {from && until && <Small>{period(from, until)}</Small>}
+        </>
+    );
     const { ask, dialog } = useQuestion();
     const [open, setOpen] = useState<'close' | 'prepare' | null>(null);
     const closed = session.closed_at !== null;
@@ -161,17 +177,21 @@ export default function AcademicSessionPage({
                     ],
                     [
                         t('academics.period'),
-                        period(session.starts_at, session.ends_at),
+                        both(session.starts_at, session.ends_at),
                     ],
                     [
                         t('academicSessions.admissionDates'),
-                        period(
-                            session.admissions_open_at,
-                            session.admissions_close_at,
-                        ),
+                        session.admissions_open_at ||
+                        session.admissions_close_at
+                            ? both(
+                                  session.admissions_open_at,
+                                  session.admissions_close_at,
+                              )
+                            : t('academics.sessionForm.admission.always'),
                     ],
                 ]}
             />
+            {setup && <SessionSetup sessionId={session.id} setup={setup} />}
             <Panel
                 title={t('academics.places')}
                 hint={

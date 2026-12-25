@@ -13,7 +13,18 @@ import { AdminPageHeader } from '@/components/admin/admin-page-header';
 import { formatDateTime } from '@/components/classwork/shared';
 import { cardClass, formatDate } from '@/components/exams/shared';
 import { Pill } from '@/components/finance/shared';
+import { formatHijri } from '@/lib/hijri';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
+
+/** What a book is counted in. */
+export const UNITS: [string, TranslationKey][] = [
+    ['para', 'subjects.paraJuz'],
+    ['page', 'subjects.page'],
+    ['chapter', 'subjects.chapterBab'],
+    ['lesson', 'subjects.lessonSabaq'],
+    ['hadith', 'subjects.hadithNumber'],
+    ['custom', 'subjects.customText'],
+];
 
 export const linkClass =
     'font-medium text-brand-ink underline-offset-4 hover:underline focus-visible:underline';
@@ -204,6 +215,19 @@ export function usePeriod() {
         if (from) return t('academics.since', { date: words.from });
         return until ? t('academics.until', { date: words.until }) : '—';
     };
+}
+
+/** Both dates of a session in the Islamic calendar, or nothing when they are not set. */
+export function useHijriPeriod(offset: number) {
+    const { t, locale } = useI18n();
+
+    return (from: string | null, until: string | null): string | null =>
+        from && until
+            ? t('academics.fromUntil', {
+                  from: isolate(formatHijri(from, locale, offset)),
+                  until: isolate(formatHijri(until, locale, offset)),
+              })
+            : null;
 }
 
 export function AssignmentList({ items }: { items: Assignment[] }) {

@@ -1,8 +1,19 @@
 import { isolate } from '@/components/admissions/isolate';
 import { Head, Link } from '@inertiajs/react';
-import { Plus } from 'lucide-react';
+import {
+    Archive,
+    ArchiveRestore,
+    Eye,
+    Layers,
+    Pencil,
+    Plus,
+    School,
+    Trash2,
+} from 'lucide-react';
+import { Empty } from '@/components/academics/empty';
 import { Filters } from '@/components/academics/filters';
 import { useQuestion } from '@/components/academics/form';
+import { RowMenu } from '@/components/academics/row-menu';
 import {
     AcademicPage,
     RecordPill,
@@ -19,6 +30,7 @@ import { EmptyCard, type Option } from '@/components/classwork/shared';
 import { Table } from '@/components/finance/shared';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
+import { create as addClass } from '@/routes/admin/classes';
 import {
     archive,
     create,
@@ -113,6 +125,42 @@ export default function SectionsPage({
     const { ask, toggle, dialog } = useSectionQuestion();
     const options = (items: Option[]) =>
         items.map((item) => ({ value: item.id, label: item.name }));
+    const actions = (row: SectionRow) => [
+        { label: t('classwork.show'), icon: Eye, href: show.url(row.id) },
+        {
+            label: t('admission.form.edit'),
+            icon: Pencil,
+            href: edit.url(row.id),
+        },
+        row.status === 'archived'
+            ? {
+                  label: t('academics.restore'),
+                  icon: ArchiveRestore,
+                  onSelect: () => toggle(row),
+              }
+            : {
+                  label: t('academics.archive'),
+                  icon: Archive,
+                  destructive: true,
+                  onSelect: () => toggle(row),
+              },
+        row.students_count === 0 && {
+            label: t('classwork.delete'),
+            icon: Trash2,
+            destructive: true,
+            onSelect: () =>
+                ask({
+                    title: t('classwork.delete'),
+                    text: t('academics.deleteText', {
+                        name: isolate(row.name),
+                    }),
+                    action: t('classwork.delete'),
+                    url: destroy.url(row.id),
+                    method: 'delete' as const,
+                    destructive: true,
+                }),
+        },
+    ];
     // Only classes that fit the session and department already chosen.
     const offered = classes.filter(
         (item) =>
@@ -159,6 +207,7 @@ export default function SectionsPage({
                     },
                     {
                         name: 'department_id',
+                        extra: true,
                         label: t('academics.department'),
                         options: options(departments),
                         clears: ['class_id'],
@@ -170,16 +219,19 @@ export default function SectionsPage({
                     },
                     {
                         name: 'teacher_id',
+                        extra: true,
                         label: t('academics.teacher'),
                         options: options(staffUsers),
                     },
                     {
                         name: 'branch_id',
+                        extra: true,
                         label: t('academics.branch'),
                         options: options(branches),
                     },
                     {
                         name: 'status',
+                        extra: true,
                         label: t('academics.statusLabel'),
                         options: (
                             ['active', 'inactive', 'archived'] as const
@@ -191,13 +243,35 @@ export default function SectionsPage({
                 ]}
             />
             {sections.length === 0 ? (
-                <EmptyCard>
-                    {t(
-                        Object.values(filters).some(Boolean)
-                            ? 'classwork.noMatches'
-                            : 'sections.noSectionsYetCreateA',
-                    )}
-                </EmptyCard>
+                Object.values(filters).some(Boolean) ? (
+                    <EmptyCard>{t('classwork.noMatches')}</EmptyCard>
+                ) : (
+                    <Empty
+                        icon={Layers}
+                        title={t('academics.empty.sections')}
+                        text={t(
+                            classes.length === 0
+                                ? 'academics.empty.classFirst'
+                                : 'academics.empty.sectionsText',
+                        )}
+                    >
+                        {canManage && (
+                            <Button asChild>
+                                {classes.length === 0 ? (
+                                    <Link href={addClass.url()}>
+                                        <School aria-hidden="true" />
+                                        {t('classes.addClass')}
+                                    </Link>
+                                ) : (
+                                    <Link href={create.url()}>
+                                        <Plus aria-hidden="true" />
+                                        {t('sections.addSection')}
+                                    </Link>
+                                )}
+                            </Button>
+                        )}
+                    </Empty>
+                )
             ) : (
                 <Table
                     label={t('nav.sections')}
@@ -264,57 +338,10 @@ export default function SectionsPage({
                     actions={
                         canManage
                             ? (row) => (
-                                  <>
-                                      <Button
-                                          asChild
-                                          size="sm"
-                                          variant="outline"
-                                      >
-                                          <Link href={edit.url(row.id)}>
-                                              {t('classwork.edit')}
-                                          </Link>
-                                      </Button>
-                                      <Button
-                                          size="sm"
-                                          variant="outline"
-                                          onClick={() => toggle(row)}
-                                      >
-                                          {t(
-                                              row.status === 'archived'
-                                                  ? 'academics.restore'
-                                                  : 'academics.archive',
-                                          )}
-                                      </Button>
-                                      {row.students_count === 0 && (
-                                          <Button
-                                              size="sm"
-                                              variant="outline"
-                                              onClick={() =>
-                                                  ask({
-                                                      title: t(
-                                                          'classwork.delete',
-                                                      ),
-                                                      text: t(
-                                                          'academics.deleteText',
-                                                          {
-                                                              name: isolate(
-                                                                  row.name,
-                                                              ),
-                                                          },
-                                                      ),
-                                                      action: t(
-                                                          'classwork.delete',
-                                                      ),
-                                                      url: destroy.url(row.id),
-                                                      method: 'delete',
-                                                      destructive: true,
-                                                  })
-                                              }
-                                          >
-                                              {t('classwork.delete')}
-                                          </Button>
-                                      )}
-                                  </>
+                                  <RowMenu
+                                      name={row.name}
+                                      items={actions(row)}
+                                  />
                               )
                             : undefined
                     }

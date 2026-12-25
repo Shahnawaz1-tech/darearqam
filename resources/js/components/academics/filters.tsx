@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { Loader2 } from 'lucide-react';
+import { Loader2, SlidersHorizontal } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { cardClass, inputClass } from '@/components/exams/shared';
 import { Button } from '@/components/ui/button';
@@ -15,6 +15,8 @@ export type FilterField = {
     required?: boolean;
     /** A day instead of a list. */
     date?: boolean;
+    /** Seldom needed: it waits behind “More filters” until it is used. */
+    extra?: boolean;
 };
 
 /** The filters of a list as an address. The session is always named, because leaving it out means "the current one". */
@@ -49,9 +51,15 @@ export function Filters({
     /** Two in a row on a phone, for a page with many filters. */
     pairs?: boolean;
 }) {
-    const { t } = useI18n();
+    const { t, n } = useI18n();
     const [words, setWords] = useState(values.search ?? '');
     const [loading, setLoading] = useState(false);
+    const offered = fields.filter(
+        (field) => field.date || field.options.length > 0,
+    );
+    const extra = offered.filter((field) => field.extra);
+    const extraUsed = extra.filter((field) => values[field.name]).length;
+    const [more, setMore] = useState(extraUsed > 0);
     const apply = (change: Record<string, string>) =>
         router.get(
             url,
@@ -98,8 +106,8 @@ export function Filters({
                     />
                 </label>
             )}
-            {fields
-                .filter((field) => field.date || field.options.length > 0)
+            {offered
+                .filter((field) => more || !field.extra)
                 .map((field) => (
                     <label
                         key={field.name}
@@ -160,7 +168,7 @@ export function Filters({
             <div
                 // Nothing to show is no reason for an empty row.
                 className={
-                    search || used || loading
+                    search || used || loading || extra.length > 0
                         ? `flex min-h-10 flex-wrap items-center gap-2 ${pairs ? 'col-span-2 sm:col-span-1' : ''}`
                         : 'sr-only'
                 }
@@ -168,6 +176,22 @@ export function Filters({
                 {search && (
                     <Button type="submit" variant="outline">
                         {t('admissions.find')}
+                    </Button>
+                )}
+                {extra.length > 0 && (
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        aria-expanded={more}
+                        onClick={() => setMore(!more)}
+                    >
+                        <SlidersHorizontal aria-hidden="true" />
+                        {t(
+                            more
+                                ? 'academics.fewerFilters'
+                                : 'academics.moreFilters',
+                        )}
+                        {!more && extraUsed > 0 && ` (${n(extraUsed)})`}
                     </Button>
                 )}
                 {used && (

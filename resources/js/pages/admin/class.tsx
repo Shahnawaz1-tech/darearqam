@@ -41,6 +41,7 @@ import {
     create as addSubject,
     edit as editSubject,
 } from '@/routes/admin/subjects';
+import { index as teachersIndex } from '@/routes/admin/teacher-assignments';
 
 type Section = {
     id: number;
@@ -276,15 +277,26 @@ export default function ClassPage({
                         {t('nav.subjects')}
                     </h2>
                     {can.subjects && record.is_active && (
-                        <Button asChild size="sm" variant="outline">
-                            <Link
-                                href={addSubject.url({
-                                    query: { class_id: record.id },
-                                })}
-                            >
-                                {t('subjects.addSubject')}
-                            </Link>
-                        </Button>
+                        <div className="flex flex-wrap gap-2">
+                            <Button asChild size="sm" variant="outline">
+                                <Link
+                                    href={teachersIndex.url({
+                                        query: { class_id: record.id },
+                                    })}
+                                >
+                                    {t('academics.board.assign')}
+                                </Link>
+                            </Button>
+                            <Button asChild size="sm" variant="outline">
+                                <Link
+                                    href={addSubject.url({
+                                        query: { class_id: record.id },
+                                    })}
+                                >
+                                    {t('subjects.addSubject')}
+                                </Link>
+                            </Button>
+                        </div>
                     )}
                 </div>
                 {subjects.length === 0 ? (

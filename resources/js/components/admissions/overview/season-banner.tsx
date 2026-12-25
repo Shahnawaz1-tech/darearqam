@@ -1,4 +1,5 @@
 import { CalendarClock, CalendarDays, RefreshCw } from 'lucide-react';
+import { Arches } from '@/components/admin/arches';
 import type { Season } from '@/components/admissions/overview/types';
 import { formatDate } from '@/components/exams/shared';
 import { useI18n } from '@/lib/i18n';
@@ -35,29 +36,7 @@ export function SeasonBanner({
 
     return (
         <section className="relative isolate overflow-hidden rounded-2xl bg-plum-800 p-4 text-white sm:p-5">
-            {/* A row of the mihrab arches of the sign-in page and the website. */}
-            <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 end-0 -z-10 flex max-w-full justify-end overflow-hidden opacity-15"
-            >
-                {[0, 1, 2, 3, 4, 5].map((arch) => (
-                    <svg
-                        key={arch}
-                        viewBox="50 0 300 300"
-                        className="aspect-square h-full shrink-0"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="5"
-                    >
-                        {[0, 36, 72].map((inset) => (
-                            <path
-                                key={inset}
-                                d={`M${60 + inset} 300V${190 + inset / 2}C${60 + inset} ${110 + inset} ${150 + inset / 2} ${90 + inset} 200 ${30 + inset}C${250 - inset / 2} ${90 + inset} ${340 - inset} ${110 + inset} ${340 - inset} ${190 + inset / 2}V300`}
-                            />
-                        ))}
-                    </svg>
-                ))}
-            </div>
+            <Arches />
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
                 <div className="flex min-w-0 items-center gap-3">
                     <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white/10">
