@@ -2,355 +2,238 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Support\BranchMembership;
+use App\Http\Controllers\Attendance\AttendancePages;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Attendance\RegisterRequest;
 use App\Models\Attendance;
-use App\Models\MadrasaClass;
+use App\Models\AttendanceSubmission;
+use App\Models\StaffAttendance;
 use App\Models\Student;
-use App\Models\Tenant;
+use App\Services\Attendance\ApprovedLeave;
+use App\Services\Attendance\AttendanceReports;
+use App\Services\Attendance\AttendanceSettings;
+use App\Services\Attendance\Days;
+use App\Services\Attendance\MarkingRules;
+use App\Services\Attendance\Register;
+use App\Services\Attendance\SessionClock;
+use App\Services\Attendance\Submissions;
 use App\Services\AttendanceService;
-use App\Support\SafeCsv;
+use App\Support\ClassAccess;
+use App\Support\MoneyList;
 use App\Support\StudentAccess;
-use App\Tenancy\TenantContext;
-use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
+/** The registers. The office opens them for students, teachers and staff; a teacher for the own classes. */
 class AttendanceController extends Controller
 {
+    use AttendancePages;
+
     public function __construct(
         private readonly AttendanceService $service,
-        private readonly TenantContext     $tenantContext,
-        private readonly StudentAccess     $studentAccess,
+        private readonly AttendanceSettings $settings,
+        private readonly Register $register,
+        private readonly Submissions $submissions,
+        private readonly SessionClock $clock,
+        private readonly MarkingRules $rules,
+        private readonly ClassAccess $classes,
+        private readonly StudentAccess $access,
     ) {}
 
     public function index(Request $request): InertiaResponse
     {
-        $tenant = $this->tenantContext->current();
-        abort_unless($tenant instanceof Tenant, 403);
+        $tenant = $this->tenant();
+        $user = $this->user($request);
+        $isOffice = $this->rules->isOffice($user);
+        // A branch admin without a branch has nobody to mark.
+        abort_if($user->isBranchAdmin() && $this->access->authorizedBranchId($user) === null, 403);
 
-        $filters = $request->validate([
-            'date'       => ['nullable', 'date_format:Y-m-d'],
-            'date_from'  => ['nullable', 'date_format:Y-m-d'],
-            'date_to'    => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],
-            'session'    => ['nullable', Rule::in(['daily', 'morning', 'evening'])],
-            'class_id'   => [
-                'nullable', 'integer',
-                Rule::exists('classes', 'id')->where(
-                    fn (QueryBuilder $q) => $q->where('tenant_id', $tenant->id),
-                ),
-            ],
-            'section_id' => ['nullable', 'integer'],
-            'view'       => ['nullable', Rule::in(['students', 'staff', 'teachers'])],
-            'role'       => ['nullable', Rule::in(['all', 'staff', 'member'])],
-            'search'     => ['nullable', 'string', 'max:100'],
-        ]);
+        $view = $this->text($request, 'view', 10);
+        $view = $isOffice && in_array($view, ['teachers', 'staff'], true) ? $view : 'students';
+        $date = $this->day($request, 'date') ?? $this->clock->today();
+        $session = $this->attendanceSession($request);
+        $search = $this->text($request, 'search');
+        $role = $this->text($request, 'role', 10);
+        $role = in_array($role, ['all', 'staff', 'member'], true) ? $role : match ($view) {
+            'teachers' => 'staff', 'staff' => 'member', default => 'all'
+        };
 
-        $date      = Carbon::parse($filters['date'] ?? Carbon::today()->toDateString());
-        $classId   = isset($filters['class_id']) ? (int) $filters['class_id'] : null;
-        $sectionId = isset($filters['section_id']) ? (int) $filters['section_id'] : null;
-        $session   = $filters['session'] ?? 'morning';
-        $view      = $filters['view'] ?? 'students';
-        $role      = $filters['role'] ?? 'all';
-        $search    = $filters['search'] ?? '';
+        $class = $this->number($request, 'class_id') === '' ? null
+            : $this->classes->query($user)->whereKey((int) $this->number($request, 'class_id'))->first();
+        $sectionId = $class === null || $this->number($request, 'section_id') === '' ? null
+            : $this->classes->sections($class->id)->whereKey((int) $this->number($request, 'section_id'))->value('id');
 
-        // ── Classes & sections ────────────────────────────────────────────
-        $classes = MadrasaClass::active()
-            ->whereHas('students', fn ($q) => $this->studentAccess->scope($q, $request->user()))
-            ->orderBy('name')
-            ->get(['id', 'name']);
-
-        $sections = $this->service->sectionsForClass($classId);
-
-        // ── Students ──────────────────────────────────────────────────────
-        $students = $this->service->studentsForAttendance(
-            $request->user(), $date, $session, $classId, $sectionId, $search,
-        );
-
-        // ── Staff / Teachers ──────────────────────────────────────────────
-        $branchId = $request->user()->isBranchAdmin()
-            ? $this->studentAccess->authorizedBranchId($request->user())
-            : null;
-        abort_if($request->user()->isBranchAdmin() && $branchId === null, 403);
-        $staff = $this->service->staffForAttendance($tenant, $date, $session, $role, $search, $branchId);
-
-        // ── Summaries ─────────────────────────────────────────────────────
-        $studentSummary = $this->service->summarize($students->pluck('status'));
-        $staffSummary   = $this->service->summarize($staff->pluck('status'));
-
-        // ── Monthly heatmap ───────────────────────────────────────────────
-        $monthlySummary = $this->service->monthlySummary($request->user(), $date, $session, $classId);
-        $reportStudents = $this->studentAccess->scope(Student::query(), $request->user())
-            ->whereNotNull('class_id')
-            ->when($classId !== null, fn ($query) => $query->where('class_id', $classId))
-            ->when($sectionId !== null, fn ($query) => $query->where('section_id', $sectionId))
-            ->orderBy('name')->get(['id', 'name', 'roll_number', 'admission_number', 'class_id']);
+        $students = $view === 'students' ? $this->register->students($user, $date, $session, $class?->id, $sectionId, $search) : collect();
+        $branchId = $this->access->branchLimit($user);
+        // The whole page of the office also names its staff; the lists of the two never mix.
+        $staff = $isOffice && ($view !== 'students' || $class === null) ? $this->register->staff($tenant, $date, $session, $role, $view === 'students' ? '' : $search, $branchId) : collect();
+        $dayOff = $this->clock->dayOff($date, $class->branch_id ?? $branchId);
+        $rules = $this->settings->all();
 
         return Inertia::render('admin/attendance', [
-            'students'       => $students->values(),
-            'staff'          => $staff->values(),
-            'classes'        => $classes,
-            'sections'       => $sections,
-            'date'           => $date->toDateString(),
-            'studentSummary' => $studentSummary,
-            'staffSummary'   => $staffSummary,
-            'monthlySummary' => $monthlySummary,
-            'reportStudents' => $reportStudents,
-            'filters'        => [
-                'date'       => $date->toDateString(),
-                'class_id'   => $classId === null ? '' : (string) $classId,
-                'section_id' => $sectionId === null ? '' : (string) $sectionId,
-                'view'       => $view,
-                'session'    => $session,
-                'role'       => $role,
-                'search'     => $search,
-                'date_from'  => $filters['date_from'] ?? '',
-                'date_to'    => $filters['date_to'] ?? '',
+            'view' => $view,
+            'students' => $students->values(),
+            'limited' => $class === null && $students->count() >= Register::WITHOUT_CLASS,
+            'staff' => $staff->values(),
+            'studentSummary' => $this->service->summarize($students->pluck('status')),
+            'staffSummary' => $this->service->summarize($staff->pluck('status')),
+            // Without a class: which registers of this session are still missing.
+            'board' => $view === 'students' && $class === null
+                ? $this->submissions->board($this->classes->query($user)->active()->orderBy('sort_order')->orderBy('name')->get(), $date, $session, branchId: $branchId) : [],
+            'submission' => $class === null ? null : $this->submission($class->id, $sectionId, $date, $session),
+            'date' => $date,
+            'today' => $this->clock->today(),
+            'sessions' => $this->settings->options(),
+            'choices' => $this->choices($user),
+            'rules' => [
+                'closed' => $this->rules->refusal($user, $date, $class->branch_id ?? $branchId),
+                'locked' => $class !== null && $this->rules->isLocked($user, $class->id, $sectionId, $date, $session),
+                'day_off' => $dayOff,
+                'unmarked' => $rules['unmarked'],
+                'reason_required' => $rules['reason_required'],
+                'bulk_absent' => $isOffice || $rules['bulk_absent'],
+                'corrections' => $isOffice || $rules['teacher_corrections'],
+                'overdue' => $this->clock->isOverdue($date, $session),
             ],
+            'filters' => [
+                'date' => $date, 'session' => $session, 'view' => $view, 'role' => $role, 'search' => $search,
+                'class_id' => (string) $class?->id, 'section_id' => (string) $sectionId,
+                // These two only shorten the list of classes.
+                'year' => $this->number($request, 'year'), 'department' => $this->number($request, 'department'),
+            ],
+            'base' => $this->base($request),
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(RegisterRequest $request): RedirectResponse
     {
-        $tenant = $this->tenantContext->current();
-        abort_unless($tenant instanceof Tenant, 403);
-
-        $validated = $request->validate([
-            'date'       => ['required', 'date_format:Y-m-d'],
-            'session'    => ['nullable', Rule::in(['daily', 'morning', 'evening'])],
-            'attendance' => ['required', 'array', 'min:1'],
-            'attendance.*.student_id' => [
-                'required', 'integer', 'distinct',
-                Rule::exists('students', 'id')->where(
-                    fn (QueryBuilder $q) => $q
-                        ->where('tenant_id', $tenant->id)
-                        ->whereNull('deleted_at'),
-                ),
-            ],
-            'attendance.*.class_id' => [
-                'required', 'integer',
-                Rule::exists('classes', 'id')->where(
-                    fn (QueryBuilder $q) => $q->where('tenant_id', $tenant->id),
-                ),
-            ],
-            'attendance.*.section_id' => ['nullable', 'integer'],
-            'attendance.*.status' => [
-                'nullable',
-                Rule::in(['present', 'absent', 'late', 'half_day', 'leave', 'excused']),
-            ],
-            'attendance.*.note' => ['nullable', 'string', 'max:200'],
-        ]);
-
-        $students = $this->studentAccess->scope(Student::query(), $request->user())
-            ->whereKey(array_column($validated['attendance'], 'student_id'))
-            ->get(['id', 'class_id', 'section_id'])
-            ->keyBy('id');
+        $tenant = $this->tenant();
+        $user = $this->user($request);
+        $data = $request->validated();
+        $date = $data['date'];
+        $session = $request->attendanceSession();
+        $visible = $this->access->scopeStudents($user)->whereKey($request->students()->modelKeys())->get()->keyBy('id');
 
         $entries = [];
-        foreach ($validated['attendance'] as $index => $entry) {
-            $student = $students[$entry['student_id']] ?? null;
-            if ($student === null) {
-                abort(404);
-            }
-
+        foreach ($data['attendance'] ?? [] as $entry) {
+            $student = $visible->get($entry['student_id']);
+            abort_if($student === null, 404);
             Gate::authorize('manageAttendance', $student);
-
-            if ((int) $student->class_id !== (int) $entry['class_id']) {
-                throw ValidationException::withMessages([
-                    "attendance.{$index}.class_id" => __('The selected class does not match this student.'),
-                ]);
-            }
-
-            if (isset($entry['section_id']) && (int) $entry['section_id'] !== (int) $student->section_id) {
-                throw ValidationException::withMessages([
-                    "attendance.{$index}.section_id" => __('The selected section does not match this student.'),
-                ]);
-            }
-
-            $entries[] = [
-                'student_id' => $entry['student_id'],
-                'class_id'   => $entry['class_id'],
-                'section_id' => $student->section_id,
-                'status'     => $entry['status'],
-                'note'       => $entry['note'] ?? null,
-            ];
+            $this->refuseIf($this->rules->isLocked($user, (int) $student->class_id, $student->section_id, $date, $session),
+                __('This register has been handed in. Ask for a correction to change it.'));
+            $entries[] = [...$entry, 'section_id' => $student->section_id, 'status' => $entry['status'] ?? null];
         }
+        $class = $request->boolean('submit') ? $this->classes->query($user)->findOrFail((int) $data['class_id']) : null;
+        // The office of a branch, and a teacher, act inside one branch; the holidays of that branch count.
+        $this->rules->check($user, $date, $class->branch_id ?? $visible->first()?->branch_id);
+        $this->rules->checkReason(Attendance::class, 'student_id', $entries, $date, $session, $data['reason'] ?? null);
 
-        $this->service->saveStudentAttendance(
-            $tenant,
-            $validated['date'],
-            $validated['session'] ?? 'morning',
-            $entries,
-            $request->user()->id,
-        );
+        $submission = DB::transaction(function () use ($tenant, $user, $date, $session, $entries, $data, $class, $request): ?AttendanceSubmission {
+            $this->service->saveStudentAttendance($tenant, $date, $session, $entries, $user->id, ['reason' => $data['reason'] ?? null]);
 
-        return back()->with('success', __('Attendance saved.'));
+            return $class === null ? null : $this->submissions->submit($tenant, $user, $class, isset($data['section_id']) ? (int) $data['section_id'] : null,
+                $date, $session, $request->boolean('confirm_unmarked'));
+        });
+
+        return back()->with('success', $this->saved($entries, $date, $submission !== null));
     }
 
-    public function destroy(Attendance $attendance): RedirectResponse
+    public function destroy(Request $request, Attendance $attendance): RedirectResponse
     {
-        Gate::authorize('manageAttendance', $attendance->student);
-        $attendance->delete();
+        $student = $attendance->student;
+        abort_if($student === null, 404);
+        Gate::authorize('manageAttendance', $student);
+        $this->rules->check($this->user($request), $attendance->date->toDateString(), $student->branch_id);
+        $this->service->removeStudentAttendance($attendance, $this->user($request)->id, $request->string('reason')->limit(500, '')->toString() ?: null);
 
         return back()->with('success', __('Student attendance record deleted.'));
     }
 
-    public function exportReport(Request $request): HttpResponse
+    /** The plain list of records as a file or for printing. The full reports are on their own page. */
+    public function exportReport(Request $request, AttendanceReports $reports): HttpResponse
     {
-        $tenant = $this->tenantContext->current();
-        abort_unless($tenant instanceof Tenant, 403);
-
-        $validated = $request->validate([
+        $tenant = $this->tenant();
+        $user = $this->user($request);
+        $data = $request->validate([
             'date_from' => ['required', 'date_format:Y-m-d'],
-            'date_to'   => ['required', 'date_format:Y-m-d', 'after_or_equal:date_from'],
-            'class_id'  => [
-                'nullable', 'integer',
-                Rule::exists('classes', 'id')->where('tenant_id', $tenant->id),
-            ],
-            'section_id' => ['nullable', 'integer'],
+            'date_to' => ['required', 'date_format:Y-m-d', 'after_or_equal:date_from'],
+            'class_id' => ['nullable', 'integer', Rule::exists('classes', 'id')->where('tenant_id', $tenant->id)],
+            'section_id' => ['nullable', 'integer', Rule::exists('student_sections', 'id')->where('tenant_id', $tenant->id)],
             'student_id' => ['nullable', 'integer', Rule::exists('students', 'id')->where('tenant_id', $tenant->id)],
-            'session'    => ['nullable', Rule::in(['daily', 'morning', 'evening', 'all'])],
-            'view'       => ['nullable', Rule::in(['students', 'staff'])],
-            'format'     => ['nullable', Rule::in(['csv', 'pdf'])],
+            'session' => ['nullable', Rule::in([...array_keys($this->settings->names()), 'all'])],
+            'view' => ['nullable', Rule::in(['students', 'staff'])],
+            'format' => ['nullable', Rule::in(['csv', 'pdf'])],
         ]);
+        abort_if(($data['view'] ?? 'students') === 'staff' && Gate::denies('viewAny', StaffAttendance::class), 403);
 
-        $session  = $validated['session'] ?? 'daily';
-        $view     = $validated['view'] ?? 'students';
-        $format   = $validated['format'] ?? 'csv';
-        $filename = "attendance-{$validated['date_from']}-to-{$validated['date_to']}";
-
-        if ($view === 'staff') {
-            $branchId = $request->user()->isBranchAdmin()
-                ? $this->studentAccess->authorizedBranchId($request->user())
-                : null;
-            abort_if($request->user()->isBranchAdmin() && $branchId === null, 403);
-            $records = \App\Models\StaffAttendance::with(['user:id,name,email'])
-                ->where('tenant_id', $tenant->id)
-                ->whereBetween('date', [$validated['date_from'], $validated['date_to']])
-                ->when($session !== 'all', fn ($query) => $query->where('session', $session))
-                ->whereHas('user', fn ($query) => $query->when($branchId !== null, fn ($users) => app(BranchMembership::class)->limit($users, $branchId, 'users.id', (int) $tenant->id)))
-                ->orderBy('date')
-                ->get();
-
-            if ($format === 'pdf') {
-                return response()->view('attendance-reports.print', [
-                    'records' => $records,
-                    'view' => $view,
-                    'dateFrom' => $validated['date_from'],
-                    'dateTo' => $validated['date_to'],
-                    'session' => $session,
-                ]);
-            }
-
-            return response()->streamDownload(function () use ($records): void {
-                $output = fopen('php://output', 'w');
-                fwrite($output, "\xEF\xBB\xBF");
-                fputcsv($output, ['Date', 'Session', 'Name', 'Email', 'Role', 'Status', 'Check In', 'Check Out', 'Note', 'Marked At']);
-                foreach ($records as $r) {
-                    fputcsv($output, SafeCsv::row([
-                        $r->date->toDateString(),
-                        $r->session,
-                        $r->user?->name,
-                        $r->user?->email,
-                        $r->role_snapshot,
-                        $r->status,
-                        $r->check_in,
-                        $r->check_out,
-                        $r->note,
-                        $r->updated_at?->toIso8601String(),
-                    ]));
-                }
-                fclose($output);
-            }, $filename.'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        $report = $reports->make(($data['view'] ?? 'students') === 'staff' ? 'staff_history' : 'history', $user, [
+            ...AttendanceReports::NO_FILTERS,
+            'from' => $data['date_from'], 'to' => $data['date_to'], 'session' => $data['session'] ?? 'all',
+            'class' => (string) ($data['class_id'] ?? ''), 'section' => (string) ($data['section_id'] ?? ''), 'student' => (string) ($data['student_id'] ?? ''),
+        ]);
+        if (($data['format'] ?? 'csv') === 'pdf') {
+            return $reports->print(($data['view'] ?? 'students') === 'staff' ? 'staff_history' : 'history', $report, "{$data['date_from']} – {$data['date_to']}");
         }
 
-        $records = Attendance::query()
-            ->whereHas('student', fn ($q) => $this->studentAccess->scope($q, $request->user()))
-            ->with(['student:id,name,roll_number,admission_number', 'class:id,name', 'section:id,name'])
-            ->whereBetween('date', [$validated['date_from'], $validated['date_to']])
-            ->when($session !== 'all', fn ($q) => $q->where('session', $session))
-            ->when(isset($validated['class_id']), fn ($q) => $q->where('class_id', $validated['class_id']))
-            ->when(isset($validated['section_id']), fn ($q) => $q->where('section_id', $validated['section_id']))
-            ->when(isset($validated['student_id']), fn ($q) => $q->where('student_id', $validated['student_id']))
-            ->orderBy('date')
-            ->orderBy('class_id')
-            ->orderBy('student_id')
-            ->get();
-
-        if ($format === 'pdf') {
-            return response()->view('attendance-reports.print', [
-                'records' => $records,
-                'view' => $view,
-                'dateFrom' => $validated['date_from'],
-                'dateTo' => $validated['date_to'],
-                'session' => $session,
-            ]);
-        }
-
-        return response()->streamDownload(function () use ($records): void {
-            $output = fopen('php://output', 'w');
-            fwrite($output, "\xEF\xBB\xBF");
-            fputcsv($output, ['Date', 'Session', 'Class', 'Section', 'Roll/Admission No', 'Student', 'Status', 'Note', 'Marked At']);
-            foreach ($records as $record) {
-                fputcsv($output, SafeCsv::row([
-                    $record->date->toDateString(),
-                    $record->session,
-                    $record->class?->name,
-                    $record->section?->name,
-                    $record->student?->roll_number ?? $record->student?->admission_number,
-                    $record->student?->name,
-                    $record->status,
-                    $record->note,
-                    $record->updated_at?->toIso8601String(),
-                ]));
-            }
-            fclose($output);
-        }, $filename.'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        return MoneyList::csv("attendance-{$data['date_from']}-to-{$data['date_to']}.csv", array_column($report['columns'], 'label'), $report['rows']);
     }
 
-    /**
-     * API endpoint: returns sections for a given class (used by frontend filter).
-     */
-    public function sections(Request $request): \Illuminate\Http\JsonResponse
+    /** The sections of a class, for older pages. */
+    public function sections(Request $request): JsonResponse
     {
-        $tenant = $this->tenantContext->current();
-        abort_unless($tenant instanceof Tenant, 403);
+        $classId = (int) $this->number($request, 'class_id');
+        abort_if($classId > 0 && ! $this->classes->allows($this->user($request), $classId), 404);
 
-        $classId = (int) $request->query('class_id', 0);
-        if ($classId > 0) {
-            abort_unless(MadrasaClass::query()->whereKey($classId)
-                ->whereHas('students', fn ($query) => $this->studentAccess->scope($query, $request->user()))
-                ->exists(), 404);
-        }
-        $sections = $this->service->sectionsForClass($classId ?: null);
-
-        return response()->json($sections);
+        return response()->json($this->classes->sections($classId)->get(['id', 'name', 'class_id']));
     }
 
-    /**
-     * Student individual history (last 90 days).
-     */
-    public function studentHistory(Request $request, Student $student): \Illuminate\Http\JsonResponse
+    /** One month of a student. */
+    public function studentHistory(Request $request, Student $student): JsonResponse
     {
-        $tenant = $this->tenantContext->current();
-        abort_unless($tenant instanceof Tenant, 403);
-        abort_unless((int) $student->tenant_id === (int) $tenant->id, 404);
         Gate::authorize('manageAttendance', $student);
-
-        $yearMonth = $request->query('month', Carbon::today()->format('Y-m'));
-        $history   = $this->service->studentMonthlyHistory($student, $yearMonth);
+        $month = $this->day(new Request(['day' => $this->text($request, 'month', 7).'-01']), 'day') ?? $this->today()->startOfMonth()->toDateString();
+        $names = $this->settings->names();
+        $records = Days::between(Attendance::query(), 'date', $month, $this->today()->parse($month)->endOfMonth()->toDateString())
+            ->where('student_id', $student->id)->with('markedBy:id,name')->orderBy('date')->orderBy('id')->get();
 
         return response()->json([
             'student' => ['id' => $student->id, 'name' => $student->name],
-            'month'   => $yearMonth,
-            'history' => $history,
+            'month' => substr($month, 0, 7),
+            'summary' => $this->service->summarize($records->pluck('status')),
+            'history' => $records->map(fn (Attendance $record): array => [
+                'date' => $record->date->toDateString(), 'session' => $record->session, 'session_name' => $names[$record->session] ?? $record->session,
+                'status' => $record->status, 'note' => $record->note, 'marked_by' => $record->markedBy?->name,
+                'check_in' => $record->check_in === null ? null : substr($record->check_in, 0, 5), 'check_out' => $record->check_out === null ? null : substr($record->check_out, 0, 5),
+            ])->all(),
         ]);
+    }
+
+    /** @return array{by: string|null, at: string, is_late: bool, students: int, marked: int}|null */
+    private function submission(int $classId, ?int $sectionId, string $date, string $session): ?array
+    {
+        $submission = Days::between(AttendanceSubmission::query(), 'date', $date, $date)->where('class_id', $classId)->where('session', $session)
+            ->whereIn('section_key', array_unique([0, $sectionId ?? 0]))->with('submitter:id,name')->orderBy('section_key')->first();
+
+        return $submission === null ? null : [
+            'by' => $submission->submitter?->name, 'at' => $submission->submitted_at->toIso8601String(),
+            'is_late' => $submission->is_late, 'students' => $submission->students, 'marked' => $submission->marked,
+        ];
+    }
+
+    /** @param list<array<string, mixed>> $entries */
+    private function saved(array $entries, string $date, bool $submitted): string
+    {
+        $absent = array_column(array_filter($entries, fn (array $entry): bool => $entry['status'] === 'absent'), 'student_id');
+        $excused = count(app(ApprovedLeave::class)->ofStudents($absent, $date));
+
+        return ($submitted ? __('The register is handed in.') : __('Attendance saved.'))
+            .($excused === 0 ? '' : ' '.trans_choice(':count student has approved leave and was saved as on leave.|:count students have approved leave and were saved as on leave.', $excused, ['count' => $excused]));
     }
 }

@@ -1,0 +1,127 @@
+import type { TranslationKey, useI18n } from '@/lib/i18n';
+
+export type CardType = 'student' | 'staff';
+
+export type CardPerson = {
+    id: number;
+    name: string;
+    role: string;
+    email: string | null;
+    father_name: string | null;
+    admission_number: string | null;
+    roll_number: string | null;
+    class_name: string | null;
+    section_name: string | null;
+    session_name: string | null;
+    branch_name: string | null;
+    date_of_birth: string | null;
+    blood_group: string | null;
+    phone: string | null;
+    address: string | null;
+    admission_date: string | null;
+    photo: string | null;
+    issued_at: string;
+    qrSvg: string;
+};
+
+export type CardSchool = {
+    name: string;
+    phone: string | null;
+    address: string | null;
+    logo: string | null;
+};
+
+export type CardField = { label: string; value: string };
+
+/** The words of one card, the same on the screen, on paper and in the picture. */
+export type CardText = {
+    kind: string;
+    under: string;
+    place: string | null;
+    front: CardField[];
+    back: CardField[];
+    address: CardField | null;
+    scan: string;
+    holder: string;
+    signature: string;
+};
+
+export const placeOf = (person: CardPerson) =>
+    person.class_name
+        ? person.class_name +
+          (person.section_name ? ` (${person.section_name})` : '')
+        : null;
+
+/** How to reach the madrasa, in one line. */
+export const contactOf = (school: CardSchool) =>
+    [school.phone, school.address].filter(Boolean).join(' · ');
+
+export const initials = (name: string) =>
+    name
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        // Whole letters: half of a pair would print as a box.
+        .map((word) => Array.from(word)[0])
+        .join('')
+        .toUpperCase();
+
+export function cardText(
+    person: CardPerson,
+    type: CardType,
+    t: ReturnType<typeof useI18n>['t'],
+    date: (day: string) => string,
+): CardText {
+    const field = (label: TranslationKey, value: string | null) =>
+        value ? [{ label: t(label), value }] : [];
+    const always = (label: TranslationKey, value: string | null) => ({
+        label: t(label),
+        value: value ?? '—',
+    });
+    const day = (value: string | null) => (value ? date(value) : null);
+    const words = {
+        scan: t('idCards.scanForAttendance'),
+        holder: t('idCards.cardholder'),
+        signature: t('idCards.signature'),
+        address: person.address
+            ? { label: t('mobile.address'), value: person.address }
+            : null,
+    };
+
+    if (type === 'staff') {
+        return {
+            ...words,
+            kind: t('idCards.staffIdCard'),
+            under: t(`role.${person.role}` as TranslationKey),
+            place: person.branch_name,
+            front: [always('common.email', person.email)],
+            back: [
+                ...field('mobile.phone', person.phone),
+                ...field('finance.branch', person.branch_name),
+                ...field('idCards.issuedOn', day(person.issued_at)),
+            ],
+        };
+    }
+
+    return {
+        ...words,
+        kind: t('idCards.studentIdCard'),
+        under: person.father_name
+            ? t('idCards.fatherName', { name: person.father_name })
+            : t('role.student'),
+        place: placeOf(person),
+        front: [
+            always('dash.admissionNumber', person.admission_number),
+            always('mobile.rollNo', person.roll_number),
+            always('academics.session', person.session_name),
+        ],
+        back: [
+            ...field('mobile.dob', day(person.date_of_birth)),
+            ...field('studentProfile.bloodGroup', person.blood_group),
+            ...field('mobile.admissionDate', day(person.admission_date)),
+            ...field('mobile.phone', person.phone),
+            ...field('finance.branch', person.branch_name),
+            ...field('idCards.issuedOn', day(person.issued_at)),
+        ],
+    };
+}

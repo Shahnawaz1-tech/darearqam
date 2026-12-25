@@ -17,6 +17,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Support\NavigationPermissions;
 use App\Tenancy\TenantContext;
+use Illuminate\Support\Str;
 
 /*
  * The menu in resources/js/lib/navigation.ts shows a link when the user has
@@ -27,7 +28,7 @@ use App\Tenancy\TenantContext;
 /** Permission => the pages the menu links to with it. */
 const MENU = [
     'admin.dashboard' => ['/admin/dashboard', '/admin/reports', '/admin/documents/result-cards', '/admin/documents/fee-vouchers', '/admin/documents/fee-receipts', '/admin/documents/student-reports', '/admin/documents/certificates'],
-    'staff.dashboard' => ['/staff/dashboard', '/teacher/timetable', '/teacher/homework', '/teacher/leave-requests', '/teacher/messages', '/teacher/discussions', '/teacher/class-diary', '/teacher/remarks', '/teacher/subjects', '/teacher/hifz', '/staff/id-card'],
+    'staff.dashboard' => ['/staff/dashboard', '/teacher/attendance', '/staff/attendance', '/teacher/timetable', '/teacher/homework', '/teacher/leave-requests', '/teacher/messages', '/teacher/discussions', '/teacher/class-diary', '/teacher/remarks', '/teacher/subjects', '/teacher/miqdar/teach', '/teacher/hifz', '/staff/id-card'],
     'student.portal' => ['/student/dashboard', '/student/courses', '/student/timetable', '/student/homework', '/student/attendance', '/student/leave-requests', '/student/discussions', '/student/class-diary', '/student/id-card', '/student/results', '/student/fees', '/student/notices', '/student/profile'],
     'parent.dashboard' => ['/parent/dashboard'],
     'admission.manage' => ['/admin/admission', '/admin/hifz', '/admin/admissions', '/admin/admissions/reports', '/admin/admission-applications'],
@@ -35,10 +36,11 @@ const MENU = [
     'students.view' => ['/admin/students'],
     'sessions.view' => ['/admin/academic-sessions'],
     'classes.view' => ['/admin/academics', '/admin/academics/reports', '/admin/departments', '/admin/classes', '/admin/sections', '/admin/subjects', '/admin/teacher-assignments', '/admin/enrollments', '/admin/promotions', '/admin/timetable', '/admin/homework', '/admin/leave-requests', '/admin/messages', '/admin/discussions', '/admin/class-diary', '/admin/remarks'],
-    'syllabus.admin' => ['/admin/syllabus'],
+    'syllabus.admin' => ['/admin/syllabus', '/admin/miqdar/dashboard'],
     'syllabus.teacher' => ['/teacher/syllabus'],
     'syllabus.operator' => ['/operator/syllabus'],
-    'attendance.view' => ['/admin/attendance', '/admin/attendance/id-cards'],
+    'miqdar.read' => ['/operator/miqdar/dashboard'],
+    'attendance.view' => ['/admin/attendance', '/admin/attendance/dashboard', '/admin/attendance/id-cards'],
     'attendance.scan' => ['/attendance/scan'],
     'exams.manage' => ['/admin/exams'],
     'exams.teach' => ['/teacher/exams'],
@@ -58,6 +60,17 @@ const MENU = [
     'library.work' => ['/library', '/library/loans'],
     'library.own' => ['/my/library'],
 ];
+
+/**
+ * What each role may do and the menu it sees. The frontend tests build the
+ * menu from the same file, so the two sides cannot drift apart.
+ *
+ * @return array{can: list<string>, menu: array<string, list<string>>}
+ */
+function menuOf(string $role): array
+{
+    return json_decode((string) file_get_contents(base_path('tests/Fixtures/navigation.json')), true, flags: JSON_THROW_ON_ERROR)[$role];
+}
 
 /** @return array{0: User, 1: Tenant} */
 function menuUser(string $role): array
@@ -121,16 +134,16 @@ test('every menu link opens for the roles that see it', function (string $role) 
     app(TenantContext::class)->initialize($memberships, $memberships->first());
     $can = app(NavigationPermissions::class)->for($user);
 
+    expect(array_keys(array_filter($can)))->toEqualCanonicalizing(menuOf($role)['can']);
+
+    $pages = collect(MENU)->filter(fn (array $pages, string $permission) => $can[$permission] ?? false)->flatten()
+        ->merge(collect(menuOf($role)['menu'])->flatten()->map(fn (string $link) => Str::before($link, '#')))
+        ->unique();
     $refused = [];
-    foreach (MENU as $permission => $pages) {
-        if (! ($can[$permission] ?? false)) {
-            continue;
-        }
-        foreach ($pages as $page) {
-            $status = $this->actingAs($user)->withSession(['current_tenant_id' => $madrasa->id])->get($page)->baseResponse->getStatusCode();
-            if ($status !== 200) {
-                $refused[] = "{$page} ({$status})";
-            }
+    foreach ($pages as $page) {
+        $status = $this->actingAs($user)->withSession(['current_tenant_id' => $madrasa->id])->get($page)->baseResponse->getStatusCode();
+        if ($status !== 200) {
+            $refused[] = "{$page} ({$status})";
         }
     }
 

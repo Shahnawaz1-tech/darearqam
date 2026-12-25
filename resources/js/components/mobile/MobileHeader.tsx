@@ -18,12 +18,12 @@ export function MobileHeader({ onMenu }: { onMenu: () => void }) {
         tenant?.role === 'student' ? '/student/profile' : profileEdit.url();
 
     return (
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 bg-plum px-3 pt-[env(safe-area-inset-top)] text-white shadow-md">
+        <header className="sticky top-0 z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-3 bg-plum px-3 pt-[env(safe-area-inset-top)] text-white shadow-md print:hidden">
             <button
                 type="button"
                 onClick={onMenu}
                 aria-label={t('mobile.openMenu')}
-                className="flex size-10 items-center justify-center rounded-xl hover:bg-white/10"
+                className="flex size-11 items-center justify-center rounded-xl hover:bg-white/10"
             >
                 <Menu className="size-6" aria-hidden />
             </button>

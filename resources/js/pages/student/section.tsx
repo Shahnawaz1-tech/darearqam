@@ -143,6 +143,7 @@ export default function StudentSectionPage(
                         value={props.attendance.percent}
                         present={props.attendance.present}
                         absent={props.attendance.absent}
+                        other={props.attendance.other}
                         total={props.attendance.total}
                         trend={props.attendance.trend}
                         t={t}

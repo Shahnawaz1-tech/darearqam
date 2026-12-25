@@ -1,109 +1,408 @@
-import { Head, useForm, usePage } from '@inertiajs/react';
-import { BellRing, CheckCircle2, MessageCircle, Save, ShieldAlert } from 'lucide-react';
+import { Head, Link, router } from '@inertiajs/react';
+import { useState, type FormEvent } from 'react';
+import { Check, FormSection } from '@/components/academics/form';
+import { ViewTabs } from '@/components/academics/view-tabs';
+import { AttendancePage } from '@/components/attendance/shared';
+import {
+    EmptyCard,
+    Field,
+    formatDateTime,
+    Pager,
+    useSave,
+    type Paginated,
+} from '@/components/classwork/shared';
+import { formatDate, inputClass } from '@/components/exams/shared';
+import { useErrors } from '@/components/finance/dialogs';
+import { Pill, Table } from '@/components/finance/shared';
+import { address } from '@/components/miqdar/words';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { useI18n } from '@/lib/i18n';
-import { useStatusWords } from '@/lib/status-words';
+import { useI18n, type TranslationKey } from '@/lib/i18n';
 
-type Settings = {
-    enabled: boolean;
-    late_threshold: number;
-    absent_threshold: number;
-    lookback_days: number;
-    whatsapp_enabled: boolean;
-    sms_enabled: boolean;
+const CHANNELS = ['app', 'email', 'whatsapp', 'sms'] as const;
+type Channel = (typeof CHANNELS)[number];
+const TYPES = [
+    'tell_absent',
+    'tell_late',
+    'tell_early',
+    'tell_repeated',
+    'tell_consecutive',
+    'tell_low',
+] as const;
+const NUMBERS = [
+    'absent_threshold',
+    'late_threshold',
+    'lookback_days',
+    'consecutive_threshold',
+    'low_percent',
+    'low_min_sessions',
+] as const;
+type NumberName = (typeof NUMBERS)[number];
+const LIMITS: Record<NumberName, [number, number]> = {
+    absent_threshold: [2, 20],
+    late_threshold: [2, 20],
+    lookback_days: [1, 90],
+    consecutive_threshold: [2, 30],
+    low_percent: [1, 99],
+    low_min_sessions: [1, 100],
+};
+const STATUSES = ['pending', 'sent', 'partial', 'failed', 'skipped'] as const;
+type DeliveryStatus = (typeof STATUSES)[number];
+
+type Settings = { enabled: boolean } & Record<(typeof TYPES)[number], boolean> &
+    Record<`${Channel}_enabled`, boolean> &
+    Record<NumberName, number | null>;
+type Delivery = {
+    id: number;
+    student: string | null;
+    type: string;
+    date: string;
+    session: string;
+    occurrences: number;
+    status: DeliveryStatus;
+    attempts: number;
+    reason: string | null;
+    channels: { channel: Channel; ok: boolean; detail: string }[];
+    created_at: string | null;
+    can_retry: boolean;
 };
 
-type Props = Record<string, unknown> & {
+/** Which attendance the parents hear about, over which channels, and what became of the messages. */
+export default function AttendanceAlertsSettings({
+    settings,
+    providers,
+    deliveries,
+    filters,
+}: {
     settings: Settings;
-    providers: { whatsapp: boolean; sms: boolean; whatsapp_template: string; whatsapp_language: string };
-    recentDeliveries: { id: number; student: string; type: string; date: string; session: string; occurrences: number; status: string; channels: string[]; created_at: string }[];
-};
-
-export default function AttendanceAlertsSettings() {
+    providers: Record<Channel, boolean> & {
+        whatsapp_template: string;
+        whatsapp_language: string;
+    };
+    deliveries: Paginated<Delivery>;
+    filters: { status: string };
+}) {
     const { t } = useI18n();
-    const word = useStatusWords();
-    const { settings, providers, recentDeliveries } = usePage<Props>().props;
-    const { data, setData, patch, processing, recentlySuccessful, errors } = useForm(settings);
-    const channelError = (errors as Record<string, string | undefined>).channels;
-
-    function save(event: React.FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-        patch('/admin/settings/attendance-alerts', { preserveScroll: true });
-    }
-
-    const toggle = (key: 'enabled' | 'whatsapp_enabled' | 'sms_enabled', title: string, detail: string) => (
-        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-4">
-            <input type="checkbox" checked={data[key]} onChange={(event) => setData(key, event.target.checked)} className="mt-1 size-4 accent-brand" />
-            <span><span className="block text-sm font-semibold">{title}</span><span className="mt-1 block text-xs text-muted-foreground">{detail}</span></span>
-        </label>
-    );
 
     return (
-        <>
+        <AttendancePage
+            title={t('nav.attendanceAlerts')}
+            hint={t('attendanceAlerts.intro')}
+        >
             <Head title={t('nav.attendanceAlerts')} />
-            <main className="min-h-screen bg-page p-4 sm:p-7">
-                <div className="mx-auto max-w-4xl space-y-6">
-                    <header>
-                        <div className="flex items-center gap-2 text-brand"><BellRing className="size-5" /><p className="text-sm font-medium">{t('userApprovals.administration')}</p></div>
-                        <h1 className="mt-1 text-2xl font-semibold text-brand-ink">{t('nav.attendanceAlerts')}</h1>
-                        <p className="mt-1 text-sm text-foreground-tertiary">{t('attendanceAlerts.chooseWhenRepeatedLateOr')}</p>
-                    </header>
+            <AlertForm settings={settings} providers={providers} />
+            <Deliveries deliveries={deliveries} status={filters.status} />
+        </AttendancePage>
+    );
+}
 
-                    <form onSubmit={save} className="space-y-5">
-                        <section className="space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-6">
-                            <h2 className="font-semibold">{t('attendanceAlerts.alertRules')}</h2>
-                            {toggle('enabled', t('attendanceAlerts.enable'), t('attendanceAlerts.evaluatedAfter'))}
-                            <div className="grid gap-4 sm:grid-cols-3">
-                                <label className="grid gap-1.5 text-sm font-medium">{t('attendanceAlerts.lateThreshold')}
-                                    <Input type="number" min={2} max={20} value={data.late_threshold} onChange={(event) => setData('late_threshold', Number(event.target.value))} />
-                                    <span className="text-xs font-normal text-muted-foreground">{t('attendanceAlerts.lateSessionsWithinTheSelected')}</span>
-                                </label>
-                                <label className="grid gap-1.5 text-sm font-medium">{t('attendanceAlerts.absentThreshold')}
-                                    <Input type="number" min={2} max={20} value={data.absent_threshold} onChange={(event) => setData('absent_threshold', Number(event.target.value))} />
-                                    <span className="text-xs font-normal text-muted-foreground">{t('attendanceAlerts.absentSessionsWithinTheSelected')}</span>
-                                </label>
-                                <label className="grid gap-1.5 text-sm font-medium">{t('attendanceAlerts.lookBackWindowDays')}
-                                    <Input type="number" min={1} max={90} value={data.lookback_days} onChange={(event) => setData('lookback_days', Number(event.target.value))} />
-                                    <span className="text-xs font-normal text-muted-foreground">{t('attendanceAlerts.countsMorningAndEveningRecords')}</span>
-                                </label>
-                            </div>
-                        </section>
+function AlertForm({
+    settings,
+    providers,
+}: {
+    settings: Settings;
+    providers: Record<Channel, boolean> & {
+        whatsapp_template: string;
+        whatsapp_language: string;
+    };
+}) {
+    const { t } = useI18n();
+    const errors = useErrors();
+    const { processing, options } = useSave();
+    const [form, setForm] = useState(() => ({
+        ...settings,
+        ...(Object.fromEntries(
+            NUMBERS.map((name) => [name, String(settings[name] ?? '')]),
+        ) as Record<NumberName, string>),
+    }));
+    const set = (change: Partial<typeof form>) =>
+        setForm((current) => ({ ...current, ...change }));
+    const number = (name: NumberName) => (
+        <Field
+            key={name}
+            label={t(`attendanceAlerts.${name}`)}
+            hint={t(`attendanceAlerts.hint.${name}`)}
+            error={errors[name]}
+        >
+            <input
+                type="number"
+                inputMode="numeric"
+                dir="ltr"
+                required={name !== 'low_percent' || form.tell_low}
+                min={LIMITS[name][0]}
+                max={LIMITS[name][1]}
+                className={`${inputClass} text-start`}
+                value={form[name]}
+                onChange={(event) => set({ [name]: event.target.value })}
+            />
+        </Field>
+    );
+    const channelHint = (channel: Channel) => {
+        if (!providers[channel])
+            return t(`attendanceAlerts.missing.${channel}`);
 
-                        <section className="space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-6">
-                            <div><h2 className="font-semibold">{t('attendanceAlerts.parentMessageChannels')}</h2><p className="mt-1 text-sm text-muted-foreground">{t('attendanceAlerts.aGuardianMustHaveOpted')}</p></div>
-                            {toggle('whatsapp_enabled', 'WhatsApp Cloud API', providers.whatsapp ? t('attendanceAlerts.configuredTemplate', { template: providers.whatsapp_template, language: providers.whatsapp_language }) : t('attendanceAlerts.whatsappMissing'))}
-                            {toggle('sms_enabled', 'Twilio SMS', providers.sms ? t('attendanceAlerts.smsReady') : t('attendanceAlerts.smsMissing'))}
-                            <p className="flex gap-2 rounded-lg bg-muted p-3 text-xs text-muted-foreground"><MessageCircle className="size-4 shrink-0" />{t('attendanceAlerts.whatsappRequiresAnApprovedUtility')}</p>
-                            {(channelError || errors.whatsapp_enabled || errors.sms_enabled) && <p role="alert" className="text-sm text-danger-ink">{channelError || errors.whatsapp_enabled || errors.sms_enabled}</p>}
-                        </section>
+        return channel === 'whatsapp'
+            ? t('attendanceAlerts.configuredTemplate', {
+                  template: providers.whatsapp_template,
+                  language: providers.whatsapp_language,
+              })
+            : t(`attendanceAlerts.ready.${channel}`);
+    };
 
-                        <aside className="flex gap-3 rounded-xl border border-warning-border bg-warning-soft p-4 text-sm text-warning-ink">
-                            <ShieldAlert className="size-5 shrink-0" />
-                            <p>
-                                {t('attendanceAlerts.queueNote')}{' '}
-                                <code dir="ltr">QUEUE_CONNECTION=database</code>{' · '}
-                                <code dir="ltr">php artisan queue:work</code>
-                            </p>
-                        </aside>
+    return (
+        <form
+            className="grid gap-4"
+            onSubmit={(event: FormEvent) => {
+                event.preventDefault();
+                if (!processing)
+                    router.patch(
+                        '/admin/settings/attendance-alerts',
+                        {
+                            ...form,
+                            ...Object.fromEntries(
+                                NUMBERS.map((name) => [
+                                    name,
+                                    form[name] === ''
+                                        ? null
+                                        : Number(form[name]),
+                                ]),
+                            ),
+                        },
+                        options(),
+                    );
+            }}
+        >
+            <FormSection
+                title={t('attendanceAlerts.whatToTell')}
+                hint={t('attendanceAlerts.whatToTellHint')}
+            >
+                <Check
+                    label={t('attendanceAlerts.enable')}
+                    hint={t('attendanceAlerts.enableHint')}
+                    checked={form.enabled}
+                    onChange={(enabled) => set({ enabled })}
+                    error={errors.enabled}
+                />
+                {TYPES.map((type) => (
+                    <Check
+                        key={type}
+                        label={t(`attendanceAlerts.${type}`)}
+                        hint={t(`attendanceAlerts.hint.${type}`)}
+                        checked={form[type]}
+                        onChange={(on) => set({ [type]: on })}
+                        error={errors[type]}
+                    />
+                ))}
+            </FormSection>
+            <FormSection
+                title={t('attendanceAlerts.limits')}
+                hint={t('attendanceAlerts.limitsHint')}
+            >
+                {NUMBERS.map(number)}
+            </FormSection>
+            <FormSection
+                title={t('attendanceAlerts.parentMessageChannels')}
+                hint={t('attendanceAlerts.channelsHint')}
+            >
+                {CHANNELS.map((channel) => (
+                    <Check
+                        key={channel}
+                        label={t(`attendanceAlerts.channel.${channel}`)}
+                        hint={channelHint(channel)}
+                        checked={form[`${channel}_enabled`]}
+                        onChange={(on) => set({ [`${channel}_enabled`]: on })}
+                        error={errors[`${channel}_enabled`]}
+                    />
+                ))}
+                {errors.channels && (
+                    <p
+                        role="alert"
+                        className="col-span-full text-sm text-destructive"
+                    >
+                        {errors.channels}
+                    </p>
+                )}
+                <p className="col-span-full rounded-lg bg-muted p-3 text-xs text-muted-foreground">
+                    {t('attendanceAlerts.whatsappRequiresAnApprovedUtility')}
+                </p>
+                <p className="col-span-full rounded-lg border border-warning-border bg-warning-soft p-3 text-sm text-warning-ink">
+                    {t('attendanceAlerts.queueNote')}{' '}
+                    <code dir="ltr">php artisan queue:work</code>
+                </p>
+            </FormSection>
+            <div className="flex justify-end">
+                <Button type="submit" disabled={processing}>
+                    {processing
+                        ? t('classwork.saving')
+                        : t('attendanceAlerts.saveAlertSettings')}
+                </Button>
+            </div>
+        </form>
+    );
+}
 
-                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
-                            {recentlySuccessful && <span className="inline-flex items-center gap-2 text-sm text-success-ink"><CheckCircle2 className="size-4" />{t('attendanceAlerts.settingsSaved')}</span>}
-                            <Button type="submit" disabled={processing} className="w-full sm:w-auto"><Save className="size-4" />{processing ? t('admission.form.saving') : t('attendanceAlerts.saveAlertSettings')}</Button>
-                        </div>
-                    </form>
+function Deliveries({
+    deliveries,
+    status,
+}: {
+    deliveries: Paginated<Delivery>;
+    status: string;
+}) {
+    const { t, n, locale } = useI18n();
+    const url = '/admin/settings/attendance-alerts';
+    const tones = {
+        pending: 'info',
+        sent: 'good',
+        partial: 'wait',
+        failed: 'bad',
+        skipped: 'quiet',
+    } as const;
 
-                    <section className="overflow-hidden rounded-2xl border border-border bg-card">
-                        <div className="border-b border-border p-4 sm:px-6"><h2 className="font-semibold">{t('attendanceAlerts.recentAlertDeliveries')}</h2><p className="mt-1 text-sm text-muted-foreground">{t('attendanceAlerts.latestQueuedMessagesAndProvider')}</p></div>
-                        {recentDeliveries.length === 0 ? <p className="p-5 text-sm text-muted-foreground">{t('attendanceAlerts.noRepeatedAttendanceAlertsHave')}</p> : <div className="divide-y divide-border">
-                            {recentDeliveries.map((delivery) => <div key={delivery.id} className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between">
-                                <div><p className="text-sm font-semibold">{delivery.student} · <span>{word(delivery.type)}</span></p><p className="text-xs text-muted-foreground">{t('attendanceAlerts.occurrencesDateSessionOccurrences', { date: delivery.date, session: delivery.session, occurrences: delivery.occurrences })}{' '} {delivery.channels.join(', ') || t('attendanceAlerts.noChannelResponse')}</p></div>
-                                <span className="w-fit rounded-full bg-muted px-2.5 py-1 text-xs font-semibold">{word(delivery.status)}</span>
-                            </div>)}
-                        </div>}
-                    </section>
+    return (
+        <section className="grid gap-3" aria-labelledby="alert-log">
+            <div className="flex flex-wrap items-end justify-between gap-2">
+                <div>
+                    <h2 id="alert-log" className="text-lg font-semibold">
+                        {t('attendanceAlerts.recentAlertDeliveries')}
+                    </h2>
+                    <p className="text-sm text-muted-foreground">
+                        {t('attendanceAlerts.sentMeans')}
+                    </p>
                 </div>
-            </main>
-        </>
+                <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => router.reload({ only: ['deliveries'] })}
+                >
+                    {t('attendanceAlerts.refresh')}
+                </Button>
+            </div>
+            <ViewTabs
+                label={t('attendance.stateOf')}
+                items={(['', ...STATUSES] as const).map((item) => ({
+                    key: item || 'all',
+                    label:
+                        item === ''
+                            ? t('leave.status.all')
+                            : t(`attendanceAlerts.status.${item}`),
+                    href: address(url, { status: item }),
+                    active: status === item,
+                }))}
+            />
+            {deliveries.data.length === 0 ? (
+                <EmptyCard>{t('attendanceAlerts.none')}</EmptyCard>
+            ) : (
+                <Table
+                    label={t('attendanceAlerts.recentAlertDeliveries')}
+                    rows={deliveries.data}
+                    columns={[
+                        {
+                            label: t('attendance.student'),
+                            main: true,
+                            cell: (row) => (
+                                <>
+                                    <bdi>{row.student ?? '—'}</bdi>
+                                    <span className="block text-xs font-normal text-muted-foreground">
+                                        {t(
+                                            `attendanceAlerts.type.${row.type}` as TranslationKey,
+                                            { count: n(row.occurrences) },
+                                        )}
+                                    </span>
+                                </>
+                            ),
+                        },
+                        {
+                            label: t('attendance.date'),
+                            cell: (row) => (
+                                <>
+                                    {formatDate(row.date, locale)}
+                                    <bdi className="block text-xs text-muted-foreground">
+                                        {row.session}
+                                    </bdi>
+                                </>
+                            ),
+                        },
+                        {
+                            label: t('attendance.stateOf'),
+                            cell: (row) => (
+                                <>
+                                    <Pill tone={tones[row.status] ?? 'quiet'}>
+                                        {t(
+                                            `attendanceAlerts.status.${row.status}`,
+                                        )}
+                                    </Pill>
+                                    {row.attempts > 1 && (
+                                        <span className="block text-xs text-muted-foreground">
+                                            {t('attendanceAlerts.attempts', {
+                                                count: n(row.attempts),
+                                            })}
+                                        </span>
+                                    )}
+                                </>
+                            ),
+                        },
+                        {
+                            label: t('attendanceAlerts.channels'),
+                            cell: (row) =>
+                                row.channels.length === 0 ? (
+                                    <bdi className="text-muted-foreground">
+                                        {row.reason ??
+                                            t(
+                                                'attendanceAlerts.noChannelResponse',
+                                            )}
+                                    </bdi>
+                                ) : (
+                                    <ul className="grid gap-1">
+                                        {row.channels.map((channel) => (
+                                            <li
+                                                key={channel.channel}
+                                                className="text-xs"
+                                            >
+                                                <span className="font-medium">
+                                                    {t(
+                                                        `attendanceAlerts.channel.${channel.channel}`,
+                                                    )}
+                                                    :{' '}
+                                                    {t(
+                                                        channel.ok
+                                                            ? 'attendanceAlerts.accepted'
+                                                            : 'attendanceAlerts.notAccepted',
+                                                    )}
+                                                </span>
+                                                {!channel.ok &&
+                                                    channel.detail && (
+                                                        <bdi className="block break-words text-muted-foreground">
+                                                            {channel.detail}
+                                                        </bdi>
+                                                    )}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                ),
+                        },
+                        {
+                            label: t('attendanceAlerts.createdAt'),
+                            cell: (row) =>
+                                row.created_at &&
+                                formatDateTime(row.created_at, locale),
+                        },
+                    ]}
+                    actions={(row) =>
+                        row.can_retry && (
+                            <Button asChild size="sm" variant="outline">
+                                <Link
+                                    href={`${url}/${row.id}/retry`}
+                                    method="post"
+                                    as="button"
+                                    preserveScroll
+                                >
+                                    {t('attendanceAlerts.tryAgain')}
+                                </Link>
+                            </Button>
+                        )
+                    }
+                />
+            )}
+            <Pager links={deliveries.links} />
+        </section>
     );
 }

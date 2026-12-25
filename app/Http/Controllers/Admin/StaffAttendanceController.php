@@ -2,86 +2,42 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Concerns\ActsInMadrasa;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Attendance\StaffRegisterRequest;
 use App\Models\StaffAttendance;
-use App\Models\Tenant;
+use App\Services\Attendance\MarkingRules;
 use App\Services\AttendanceService;
 use App\Support\StudentAccess;
-use App\Tenancy\TenantContext;
-use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\Rule;
 
 class StaffAttendanceController extends Controller
 {
-    public function __construct(
-        private readonly AttendanceService $service,
-        private readonly TenantContext     $tenantContext,
-        private readonly StudentAccess     $studentAccess,
-    ) {}
+    use ActsInMadrasa;
 
-    public function store(Request $request): RedirectResponse
+    public function __construct(private readonly AttendanceService $service, private readonly MarkingRules $rules, private readonly StudentAccess $access) {}
+
+    public function store(StaffRegisterRequest $request): RedirectResponse
     {
-        Gate::authorize('create', StaffAttendance::class);
-
-        $tenant = $this->tenantContext->current();
-        abort_unless($tenant instanceof Tenant, 403);
-
-        $roles = [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER];
-        $branchId = $request->user()->isBranchAdmin()
-            ? $this->studentAccess->authorizedBranchId($request->user())
-            : null;
-        abort_if($request->user()->isBranchAdmin() && $branchId === null, 403);
-
-        $validated = $request->validate([
-            'date'       => ['required', 'date_format:Y-m-d'],
-            'session'    => ['nullable', Rule::in(['daily', 'morning', 'evening'])],
-            'attendance' => ['required', 'array', 'min:1'],
-            'attendance.*.user_id' => [
-                'required', 'integer', 'distinct',
-                Rule::exists('tenant_user', 'user_id')->where(
-                    fn (QueryBuilder $q) => $q
-                        ->where('tenant_id', $tenant->id)
-                        ->whereIn('role', $roles)
-                        ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId)),
-                ),
-            ],
-            'attendance.*.status' => [
-                'nullable',
-                Rule::in(['present', 'absent', 'late', 'half_day', 'leave', 'excused']),
-            ],
-            'attendance.*.note'      => ['nullable', 'string', 'max:200'],
-            'attendance.*.check_in'  => ['nullable', 'date_format:H:i'],
-            'attendance.*.check_out' => ['nullable', 'date_format:H:i'],
-            'attendance.*.role_snapshot' => ['nullable', 'string', 'max:30'],
-        ]);
-
-        $entries = array_map(fn ($e) => [
-            'user_id'       => $e['user_id'],
-            'status'        => $e['status'] ?? null,
-            'note'          => $e['note'] ?? null,
-            'check_in'      => $e['check_in'] ?? null,
-            'check_out'     => $e['check_out'] ?? null,
-            'role_snapshot' => $e['role_snapshot'] ?? null,
-        ], $validated['attendance']);
-
-        $this->service->saveStaffAttendance(
-            $tenant,
-            $validated['date'],
-            $validated['session'] ?? 'morning',
-            $entries,
-            $request->user()->id,
-        );
+        $user = $this->user($request);
+        $data = $request->validated();
+        $session = $request->attendanceSession();
+        $entries = array_map(fn (array $entry): array => [...$entry, 'status' => $entry['status'] ?? null], $data['attendance']);
+        $this->rules->check($user, $data['date'], $this->access->branchLimit($user));
+        $this->rules->checkReason(StaffAttendance::class, 'user_id', $entries, $data['date'], $session, $data['reason'] ?? null);
+        $this->service->saveStaffAttendance($this->tenant(), $data['date'], $session, $entries, $user->id, ['reason' => $data['reason'] ?? null]);
 
         return back()->with('success', __('Staff attendance saved.'));
     }
 
-    public function destroy(StaffAttendance $staffAttendance): RedirectResponse
+    public function destroy(Request $request, StaffAttendance $staffAttendance): RedirectResponse
     {
         Gate::authorize('delete', $staffAttendance);
-        $staffAttendance->delete();
+        $user = $this->user($request);
+        $this->rules->check($user, $staffAttendance->date->toDateString(), $this->access->branchLimit($user));
+        $this->service->removeStaffAttendance($staffAttendance, $user->id, $request->string('reason')->limit(500, '')->toString() ?: null);
 
         return back()->with('success', __('Staff attendance record deleted.'));
     }

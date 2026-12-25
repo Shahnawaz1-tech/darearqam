@@ -4,37 +4,9 @@ namespace App\Services;
 
 use Illuminate\Support\Facades\Http;
 
+/** Hands one message to WhatsApp or the SMS provider and says what they answered. */
 class AttendanceAlertMessenger
 {
-    /** @return array<string, array{ok:bool, detail:string}> */
-    public function send(
-        string $studentName,
-        string $guardianName,
-        string $alertType,
-        string $date,
-        string $session,
-        int $occurrences,
-        int $lookbackDays,
-        ?string $whatsapp,
-        ?string $sms,
-    ): array {
-        $results = [];
-        $message = "Attendance alert: {$studentName} has been marked {$alertType} {$occurrences} times in the last {$lookbackDays} days. Latest: {$date} ({$session}). Please follow up with the madrasa.";
-
-        if ($whatsapp !== null && trim($whatsapp) !== '') {
-            $results['whatsapp'] = $this->sendWhatsApp($whatsapp, [
-                $guardianName, $studentName, $alertType, $session, $date,
-                (string) $occurrences, (string) $lookbackDays,
-            ]);
-        }
-
-        if ($sms !== null && trim($sms) !== '') {
-            $results['sms'] = $this->sendSms($sms, $message);
-        }
-
-        return $results;
-    }
-
     /** @param array<int, string> $parameters
      * @return array{ok:bool, detail:string}
      */

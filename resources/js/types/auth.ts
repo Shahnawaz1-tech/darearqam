@@ -44,6 +44,7 @@ export type Permission =
     | 'syllabus.admin'
     | 'syllabus.teacher'
     | 'syllabus.operator'
+    | 'miqdar.read'
     | 'exams.manage'
     | 'exams.teach'
     | 'offline.prepare';

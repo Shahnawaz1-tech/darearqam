@@ -2,32 +2,42 @@
 
 namespace App\Services;
 
+use App\Models\Attendance;
 use App\Models\LeaveRequest;
+use App\Models\StaffAttendance;
+use App\Models\StaffAttendanceHistory;
 use App\Models\Student;
+use App\Models\StudentAttendanceHistory;
+use App\Models\Tenant;
 use App\Models\User;
+use App\Services\Attendance\Days;
+use App\Support\SafeOriginalFilename;
+use App\Tenancy\TenantContext;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
+/** Leave of students and of staff: asking, taking back, and what an answer means for attendance. */
 class LeaveRequestService
 {
-    /** @param array<string, mixed> $data from_date, to_date and reason, already validated */
+    public function __construct(private readonly AttendanceService $attendance, private readonly TenantContext $context) {}
+
+    /** @param array<string, mixed> $data from_date, to_date, reason and perhaps a document, already validated */
     public function ask(Student $student, User $user, array $data): LeaveRequest
     {
-        return DB::transaction(function () use ($student, $user, $data): LeaveRequest {
-            // A double click, or both parents at once, must not ask twice.
-            Student::query()->whereKey($student->id)->lockForUpdate()->first();
+        return $this->create($student, ['student_id' => $student->id], $user, $data);
+    }
 
-            $overlaps = LeaveRequest::query()->where('student_id', $student->id)
-                ->whereIn('status', ['pending', 'approved'])
-                ->whereDate('from_date', '<=', $data['to_date'])
-                ->whereDate('to_date', '>=', $data['from_date'])
-                ->exists();
-            if ($overlaps) {
-                throw ValidationException::withMessages(['from_date' => __('Leave has already been asked for on these days.')]);
-            }
-
-            return LeaveRequest::query()->create([...$data, 'student_id' => $student->id, 'requested_by' => $user->id]);
-        });
+    /**
+     * A teacher or staff member asks for leave.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function askForStaff(User $person, User $by, array $data): LeaveRequest
+    {
+        return $this->create($person, ['user_id' => $person->id], $by, $data);
     }
 
     /** Only a request nobody has answered can be taken back. */
@@ -38,5 +48,108 @@ class LeaveRequestService
         if ($removed === 0) {
             throw ValidationException::withMessages(['message' => __('This leave has already been answered.')]);
         }
+        if ($leave->document_path !== null) {
+            Storage::disk('private')->delete($leave->document_path);
+        }
+    }
+
+    /**
+     * An answer writes no attendance of its own. Approving turns absences that
+     * are already saved on those days into leave; refusing it afterwards turns
+     * exactly those back.
+     *
+     * @return array{changed: int, left: int} Records changed, and records that still say leave.
+     */
+    public function answer(Tenant $tenant, LeaveRequest $leave, User $by, string $status, ?string $note): array
+    {
+        return DB::transaction(function () use ($tenant, $leave, $by, $status, $note): array {
+            $current = LeaveRequest::query()->whereKey($leave->id)->lockForUpdate()->firstOrFail();
+            $was = $current->status;
+            $current->update(['status' => $status, 'decision_note' => $note, 'decided_by' => $by->id, 'decided_at' => now()]);
+
+            return match (true) {
+                $status === 'approved' && $was !== 'approved' => ['changed' => $this->excuse($tenant, $current, $by), 'left' => 0],
+                $status !== 'approved' && $was === 'approved' => $this->takeBack($tenant, $current, $by),
+                default => ['changed' => 0, 'left' => 0],
+            };
+        });
+    }
+
+    private function excuse(Tenant $tenant, LeaveRequest $leave, User $by): int
+    {
+        $absences = $this->records($leave)->where('status', 'absent')->get();
+
+        return $this->change($tenant, $leave, $by, $absences, 'leave', __('Leave was approved'));
+    }
+
+    /** @return array{changed: int, left: int} */
+    private function takeBack(Tenant $tenant, LeaveRequest $leave, User $by): array
+    {
+        $linked = $this->records($leave)->where('leave_request_id', $leave->id)->get();
+        // Only what the approval itself had changed from absent.
+        $history = ($leave->user_id === null ? StudentAttendanceHistory::query() : StaffAttendanceHistory::query())
+            ->where('leave_request_id', $leave->id)->where('source', 'leave')->where('previous_status', 'absent')->get()
+            ->map(fn (StudentAttendanceHistory|StaffAttendanceHistory $row): string => $row->date->toDateString().$row->session);
+        $back = $linked->filter(fn (Attendance|StaffAttendance $record): bool => $history->contains($record->date->toDateString().$record->session));
+
+        return [
+            'changed' => $this->change($tenant, $leave, $by, $back, 'absent', __('Leave was refused')),
+            'left' => $linked->count() - $back->count(),
+        ];
+    }
+
+    /** @param iterable<int, Attendance|StaffAttendance> $records */
+    private function change(Tenant $tenant, LeaveRequest $leave, User $by, iterable $records, string $status, string $reason): int
+    {
+        $changed = 0;
+        $origin = ['source' => 'leave', 'reason' => $reason, 'leave_request_id' => $leave->id, 'allow_absent' => true];
+        foreach ($records as $record) {
+            $date = $record->date->toDateString();
+            $changed += $record instanceof Attendance
+                ? $this->attendance->saveStudentAttendance($tenant, $date, $record->session, [['student_id' => $record->student_id, 'class_id' => $record->class_id, 'section_id' => $record->section_id, 'status' => $status]], $by->id, $origin)
+                : $this->attendance->saveStaffAttendance($tenant, $date, $record->session, [['user_id' => $record->user_id, 'status' => $status]], $by->id, $origin);
+        }
+
+        return $changed;
+    }
+
+    /** @return Builder<covariant Attendance|StaffAttendance> */
+    private function records(LeaveRequest $leave): Builder
+    {
+        $query = $leave->user_id === null
+            ? Attendance::query()->where('student_id', $leave->student_id)
+            : StaffAttendance::query()->where('user_id', $leave->user_id);
+
+        return Days::between($query, 'date', $leave->from_date->toDateString(), $leave->to_date->toDateString());
+    }
+
+    /**
+     * @param  array<string, int>  $for
+     * @param  array<string, mixed>  $data
+     */
+    private function create(Student|User $person, array $for, User $by, array $data): LeaveRequest
+    {
+        $document = $data['document'] ?? null;
+        unset($data['document']);
+
+        return DB::transaction(function () use ($person, $for, $by, $data, $document): LeaveRequest {
+            // A double click, or both parents at once, must not ask twice.
+            $person->newQuery()->whereKey($person->getKey())->lockForUpdate()->first();
+
+            $overlaps = LeaveRequest::query()->where($for)
+                ->whereIn('status', ['pending', 'approved'])
+                ->whereDate('from_date', '<=', $data['to_date'])
+                ->whereDate('to_date', '>=', $data['from_date'])
+                ->exists();
+            if ($overlaps) {
+                throw ValidationException::withMessages(['from_date' => __('Leave has already been asked for on these days.')]);
+            }
+            $file = $document instanceof UploadedFile ? [
+                'document_path' => $document->store("tenants/{$this->context->current()?->getKey()}/leave", 'private'),
+                'document_name' => mb_substr(SafeOriginalFilename::fromUpload($document), -150),
+            ] : [];
+
+            return LeaveRequest::query()->create([...$data, ...$for, ...$file, 'requested_by' => $by->id]);
+        });
     }
 }

@@ -3,7 +3,15 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property list<int>|null $class_ids
+ * @property Carbon|null $expires_at
+ * @property Carbon|null $last_sync_at
+ * @property Carbon|null $revoked_at
+ */
 class OfflineAccessDevice extends Model
 {
     protected $fillable = [
@@ -19,5 +27,11 @@ class OfflineAccessDevice extends Model
             'last_sync_at' => 'datetime',
             'revoked_at' => 'datetime',
         ];
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 }

@@ -9,6 +9,10 @@ use App\Models\StaffAttendance;
 use App\Models\Student;
 use App\Models\StudentFeeInvoice;
 use App\Models\StudentFeePayment;
+use App\Services\Attendance\AttendanceSettings;
+use App\Services\Attendance\Days;
+use App\Services\Attendance\Rate;
+use App\Services\Attendance\SessionClock;
 use App\Support\NavigationPermissions;
 use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
@@ -25,14 +29,14 @@ class ReportsController extends Controller
         abort_unless($tenant !== null, 403);
 
         $canViewFees = (bool) (app(NavigationPermissions::class)->for($request->user())['fees.view'] ?? false);
-        $today = Carbon::today();
+        // The day of the madrasa, not of the server.
+        $today = Carbon::parse(app(SessionClock::class)->today());
         $scopeStudents = fn ($q) => app(StudentAccess::class)->scope($q, $request->user());
 
         // Attendance today
         $todayAtt = Attendance::whereDate('date', $today)
             ->whereHas('student', fn ($q) => $scopeStudents($q))
-            ->selectRaw("sum(case when status='present' then 1 else 0 end) as present, sum(case when status='absent' then 1 else 0 end) as absent, sum(case when status='late' then 1 else 0 end) as late")
-            ->first();
+            ->selectRaw('status, count(*) as total, count(distinct student_id) as people')->groupBy('status')->get()->keyBy('status');
 
         // Staff attendance today
         $branchId = app(StudentAccess::class)->branchLimit($request->user());
@@ -40,8 +44,7 @@ class ReportsController extends Controller
             ->when($branchId !== null, fn ($query) => $query->where('tenant_user.branch_id', $branchId))
             ->pluck('users.id');
         $staffAtt = StaffAttendance::whereDate('date', $today)->whereIn('user_id', $teacherIds)
-            ->selectRaw("sum(case when status='present' then 1 else 0 end) as present, count(*) as total")
-            ->first();
+            ->get(['user_id', 'status']);
 
         // Fee summary this month
         $thisMonth = $today->format('Y-m');
@@ -77,18 +80,18 @@ class ReportsController extends Controller
 
         // Attendance trend last 7 days
         $weekStart = $today->copy()->subDays(6);
-        $trendRows = Attendance::whereBetween('date', [$weekStart->toDateString(), $today->toDateString()])
+        $trendRows = Days::between(Attendance::query(), 'date', $weekStart->toDateString(), $today->toDateString())
             ->whereHas('student', fn ($q) => $scopeStudents($q))
-            ->selectRaw("date(date) as day, count(*) as total, sum(case when status in ('present','late') then 1 else 0 end) as present")
-            ->groupBy('day')->get()->keyBy('day');
+            ->toBase()->selectRaw('date(date) as day, status, count(*) as total')
+            ->groupBy('day', 'status')->get()->groupBy('day')->map(fn ($rows) => $rows->pluck('total', 'status')->map(fn (mixed $value): int => (int) $value)->all());
         $trend = [];
         for ($d = $weekStart->copy(); $d->lte($today); $d->addDay()) {
-            $row = $trendRows->get($d->toDateString());
-            $total = (int) ($row->total ?? 0);
+            $counts = $trendRows->get($d->toDateString(), []);
+            $total = array_sum($counts);
             $trend[] = [
                 'day' => $d->translatedFormat('D'),
                 'date' => $d->toDateString(),
-                'rate' => $total > 0 ? round(((int) $row->present / $total) * 100, 1) : 0,
+                'rate' => Rate::here($counts) ?? 0,
                 'total' => $total,
             ];
         }
@@ -97,11 +100,12 @@ class ReportsController extends Controller
             'stats' => [
                 'totalStudents' => $totalStudents,
                 'activeStudents' => $activeStudents,
-                'presentToday' => (int) ($todayAtt->present ?? 0),
-                'absentToday' => (int) ($todayAtt->absent ?? 0),
-                'lateToday' => (int) ($todayAtt->late ?? 0),
-                'staffPresent' => (int) ($staffAtt->present ?? 0),
-                'staffTotal' => (int) ($staffAtt->total ?? 0),
+                'presentToday' => (int) ($todayAtt->get('present')->people ?? 0),
+                'absentToday' => (int) ($todayAtt->get('absent')->people ?? 0),
+                'lateToday' => (int) ($todayAtt->get('late')->people ?? 0),
+                'attendanceRate' => Rate::here($todayAtt->pluck('total', 'status')->all()),
+                'staffPresent' => $staffAtt->whereIn('status', AttendanceSettings::ATTENDED)->unique('user_id')->count(),
+                'staffTotal' => $staffAtt->unique('user_id')->count(),
                 'feeCollected' => (int) ($feeSummary->collected ?? 0),
                 'feeTotal' => (int) ($feeSummary->total ?? 0),
                 'overdueCount' => $overdueCount,

@@ -15,7 +15,9 @@ use App\Models\StaffAttendance;
 use App\Models\Student;
 use App\Models\StudentFeeInvoice;
 use App\Models\Subject;
+use App\Models\Syllabus;
 use App\Models\SyllabusTarget;
+use App\Models\TeachingHoliday;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Policies\AcademicSessionPolicy;
@@ -32,7 +34,9 @@ use App\Policies\StaffAttendancePolicy;
 use App\Policies\StaffPolicy;
 use App\Policies\StudentPolicy;
 use App\Policies\SubjectPolicy;
+use App\Policies\SyllabusPlanPolicy;
 use App\Policies\SyllabusPolicy;
+use App\Policies\TeachingHolidayPolicy;
 use App\Policies\TenantPolicy;
 use App\Services\SubscriptionSettings;
 use App\Support\Admissions\ApplicationRules;
@@ -113,6 +117,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(AcademicSession::class, AcademicSessionPolicy::class);
         Gate::policy(AdmissionDepartment::class, DepartmentPolicy::class);
         Gate::policy(SyllabusTarget::class, SyllabusPolicy::class);
+        Gate::policy(Syllabus::class, SyllabusPlanPolicy::class);
+        Gate::policy(TeachingHoliday::class, TeachingHolidayPolicy::class);
     }
 
     /**

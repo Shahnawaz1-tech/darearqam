@@ -19,14 +19,22 @@ use App\Models\StudentGuardian;
 use App\Models\StudentRemark;
 use App\Models\Tenant;
 use App\Models\WifaqEntry;
+use App\Notifications\AttendanceAlertRaised;
+use App\Services\Attendance\AttendanceSettings;
+use App\Services\Attendance\Days;
+use App\Services\Attendance\Rate;
+use App\Services\Attendance\SessionClock;
 use App\Services\ExamResultService;
 use App\Services\LeaveRequestService;
 use App\Services\ParentMessageService;
 use App\Services\ResultCardPrinter;
 use App\Tenancy\TenantContext;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -49,7 +57,34 @@ class ParentPortalController extends Controller
                 ...$this->childSummary($student),
                 'unreadMessages' => $messages->unreadForParent($student, $request->user()),
             ])->values(),
+            'news' => $this->attendanceNews($request, $tenant)->latest()->limit(10)->get()->map(fn (DatabaseNotification $news): array => [
+                'id' => $news->id,
+                'title' => $news->data['title'] ?? '',
+                'message' => $news->data['message'] ?? '',
+                // Only the child of this parent is opened; its page checks that again.
+                'child' => $students->contains('id', $news->data['student_id'] ?? null) ? (int) $news->data['student_id'] : null,
+                'at' => $news->created_at?->toIso8601String(),
+                'isNew' => $news->read_at === null,
+            ])->values(),
         ]);
+    }
+
+    /** The parent has seen the news about attendance. */
+    public function readNews(Request $request, TenantContext $context): RedirectResponse
+    {
+        $tenant = $context->current();
+        abort_unless($tenant instanceof Tenant, 403);
+        $this->attendanceNews($request, $tenant)->whereNull('read_at')->update(['read_at' => now()]);
+
+        return back();
+    }
+
+    /** @return Builder<DatabaseNotification> What this madrasa told this parent about attendance. */
+    private function attendanceNews(Request $request, Tenant $tenant): Builder
+    {
+        return DatabaseNotification::query()
+            ->where('notifiable_type', $request->user()->getMorphClass())->where('notifiable_id', $request->user()->id)
+            ->where('type', AttendanceAlertRaised::class)->where('data->tenant_id', $tenant->id);
     }
 
     public function show(Request $request, Student $student, TenantContext $context, ExamResultService $examResults, ParentMessageService $messages): Response
@@ -71,10 +106,12 @@ class ParentPortalController extends Controller
                 'phone' => $student->phone,
             ],
             'attendance' => Attendance::query()->where('student_id', $student->id)
-                ->orderByDesc('date')
-                ->orderByRaw("CASE session WHEN 'morning' THEN 0 WHEN 'evening' THEN 1 ELSE 2 END")
-                ->limit(30)
-                ->get(['date', 'session', 'status']),
+                ->orderByDesc('date')->orderBy('id')->limit(30)
+                ->get(['date', 'session', 'status', 'check_in', 'check_out'])
+                ->map(fn (Attendance $day): array => [
+                    'date' => $day->date->toDateString(), 'session' => app(AttendanceSettings::class)->name($day->session), 'status' => $day->status,
+                    'check_in' => $day->check_in === null ? null : substr($day->check_in, 0, 5), 'check_out' => $day->check_out === null ? null : substr($day->check_out, 0, 5),
+                ]),
             'results' => $this->publishedResults($student, $examResults),
             'howToPay' => PaymentAccount::forOwing((int) $student->id),
             'wifaqResults' => WifaqEntry::publishedFor($student->id),
@@ -246,10 +283,9 @@ class ParentPortalController extends Controller
     /** @return array<string, mixed> */
     private function childSummary(Student $student): array
     {
-        $attendances = Attendance::query()->where('student_id', $student->id)->where('date', '>=', now()->subDays(30)->toDateString());
-        $sessions = (clone $attendances)->count();
-        $present = (clone $attendances)->whereIn('status', ['present', 'late'])->count();
-        $halfDays = (clone $attendances)->where('status', 'half_day')->count();
+        $today = CarbonImmutable::parse(app(SessionClock::class)->today());
+        $counts = Days::between(Attendance::query(), 'date', $today->subDays(30)->toDateString(), $today->toDateString())->where('student_id', $student->id)
+            ->toBase()->groupBy('status')->selectRaw('status, COUNT(*) as total')->pluck('total', 'status')->map(fn (mixed $value): int => (int) $value);
         $fees = StudentFeeInvoice::live()->where('student_id', $student->id);
 
         return [
@@ -261,9 +297,9 @@ class ParentPortalController extends Controller
             'section' => $student->section?->name,
             'session' => $student->academicSession?->name,
             'attendance' => [
-                'present' => $present,
-                'sessions' => $sessions,
-                'percent' => $sessions ? round(($present + $halfDays * 0.5) / $sessions * 100, 1) : null,
+                'present' => $counts->get('present', 0) + $counts->get('late', 0),
+                'sessions' => $counts->sum(),
+                'percent' => Rate::here($counts->all()),
             ],
             'fees' => ['total' => (int) (clone $fees)->sum('total'), 'paid' => (int) (clone $fees)->sum('paid_amount')],
         ];

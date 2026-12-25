@@ -11,6 +11,8 @@ use App\Models\Notice;
 use App\Models\Student;
 use App\Models\StudentFeeInvoice;
 use App\Models\User;
+use App\Services\Attendance\AttendanceSettings;
+use App\Services\Attendance\SessionClock;
 use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonInterface;
@@ -190,11 +192,17 @@ class NotificationController extends Controller
         }
 
         if ($canManage) {
-            $today = Carbon::today();
-            $classesWithStudents = MadrasaClass::active()
+            // The day and the session of the madrasa. On a day off nothing is missing.
+            $clock = app(SessionClock::class);
+            $today = $clock->today();
+            $session = $clock->current();
+            $begun = $session !== null && $clock->state($session) !== 'early' && $clock->dayOff($today, $access->branchLimit($user)) === null;
+            $classesWithStudents = ! $begun ? collect() : MadrasaClass::active()
+                ->when($session['class_ids'] !== [], fn ($query) => $query->whereKey($session['class_ids']))
                 ->whereHas('students', fn ($q) => $access->scope($q, $user)->where('status', 'active'))
                 ->pluck('id');
             $markedClasses = Attendance::whereDate('date', $today)
+                ->whereIn('session', [$session['key'] ?? AttendanceSettings::LEGACY, AttendanceSettings::LEGACY])
                 ->whereIn('class_id', $classesWithStudents)
                 ->distinct()
                 ->pluck('class_id');
@@ -202,11 +210,11 @@ class NotificationController extends Controller
 
             if ($unmarked > 0) {
                 $alerts->push($this->alert(
-                    'attendance-'.$today->toDateString()."-{$unmarked}",
+                    "attendance-{$today}-{$session['key']}-{$unmarked}",
                     'attendance',
                     trans_choice(':count class has no attendance today|:count classes have no attendance today', $unmarked, ['count' => $unmarked]),
                     __('Mark today\'s attendance so reports stay accurate.'),
-                    '/admin/attendance',
+                    '/admin/attendance/dashboard',
                     __('Open attendance'),
                     $now,
                 ));

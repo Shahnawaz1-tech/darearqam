@@ -53,6 +53,13 @@ use App\Http\Controllers\Admin\TeacherAssignmentController;
 use App\Http\Controllers\Admin\UserApprovalController;
 use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\Admin\WifaqController;
+use App\Http\Controllers\Attendance\CorrectionController;
+use App\Http\Controllers\Attendance\DashboardController as AttendanceDashboardController;
+use App\Http\Controllers\Attendance\HistoryController as AttendanceHistoryController;
+use App\Http\Controllers\Attendance\MyAttendanceController;
+use App\Http\Controllers\Attendance\OfflineStatusController;
+use App\Http\Controllers\Attendance\ReportController as AttendanceReportController;
+use App\Http\Controllers\Attendance\SettingsController as AttendanceSettingsController;
 use App\Http\Controllers\AttendanceQrController;
 use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\MadrasaApplicationController;
@@ -97,6 +104,14 @@ use App\Http\Controllers\Student\DiscussionController as StudentDiscussionContro
 use App\Http\Controllers\Student\PrivateStudentFileController;
 use App\Http\Controllers\Student\StudentActionController;
 use App\Http\Controllers\Student\StudentDocumentController;
+use App\Http\Controllers\Syllabus\LessonPlanController;
+use App\Http\Controllers\Syllabus\MiqdarController;
+use App\Http\Controllers\Syllabus\SyllabusAssignmentController;
+use App\Http\Controllers\Syllabus\SyllabusItemController;
+use App\Http\Controllers\Syllabus\SyllabusLibraryController;
+use App\Http\Controllers\Syllabus\SyllabusReportController;
+use App\Http\Controllers\Syllabus\SyllabusSettingsController;
+use App\Http\Controllers\Syllabus\TeachingEntryController;
 use App\Http\Controllers\SyllabusCoverageController;
 use App\Http\Controllers\Teacher\ActionController as TeacherActionController;
 use App\Http\Controllers\Teacher\DashboardController as TeacherDashboardController;
@@ -242,6 +257,8 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
             ->name('admin.settings.attendance-alerts.edit');
         Route::patch('admin/settings/attendance-alerts', [AttendanceAlertSettingsController::class, 'update'])
             ->name('admin.settings.attendance-alerts.update');
+        Route::post('admin/settings/attendance-alerts/{alert}/retry', [AttendanceAlertSettingsController::class, 'retry'])
+            ->middleware('throttle:30,1')->name('admin.settings.attendance-alerts.retry');
 
         // Demo data management (owner-only enforced inside controller)
         Route::get('admin/settings/demo-data', [DemoDataController::class, 'index'])
@@ -398,6 +415,43 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::get('admin/teacher-assignments', [TeacherAssignmentController::class, 'index'])->name('admin.teacher-assignments.index');
         Route::post('admin/teacher-assignments', [TeacherAssignmentController::class, 'store'])->name('admin.teacher-assignments.store');
 
+        // Miqdar-e-Khawandagi: what is taught from which syllabus. The policies
+        // decide which syllabi a branch admin may change.
+        Route::prefix('admin/miqdar')->name('admin.miqdar.')->group(function (): void {
+            Route::get('syllabi', [SyllabusLibraryController::class, 'index'])->name('syllabi.index');
+            Route::get('syllabi/create', [SyllabusLibraryController::class, 'create'])->name('syllabi.create');
+            Route::post('syllabi', [SyllabusLibraryController::class, 'store'])->name('syllabi.store');
+            Route::get('syllabi/{syllabus}', [SyllabusLibraryController::class, 'show'])->whereNumber('syllabus')->name('syllabi.show');
+            Route::get('syllabi/{syllabus}/edit', [SyllabusLibraryController::class, 'edit'])->name('syllabi.edit');
+            Route::patch('syllabi/{syllabus}', [SyllabusLibraryController::class, 'update'])->name('syllabi.update');
+            Route::delete('syllabi/{syllabus}', [SyllabusLibraryController::class, 'destroy'])->name('syllabi.destroy');
+            Route::post('syllabi/{syllabus}/revise', [SyllabusLibraryController::class, 'revise'])->name('syllabi.revise');
+            Route::post('syllabi/{syllabus}/archive', [SyllabusLibraryController::class, 'archive'])->name('syllabi.archive');
+            Route::post('syllabi/{syllabus}/restore', [SyllabusLibraryController::class, 'restore'])->name('syllabi.restore');
+            Route::post('syllabi/{syllabus}/classes', [SyllabusAssignmentController::class, 'store'])->name('assignments.store');
+
+            Route::post('versions/{version}/publish', [SyllabusLibraryController::class, 'publish'])->name('versions.publish');
+            Route::post('versions/{version}/spread', [SyllabusLibraryController::class, 'spread'])->name('versions.spread');
+            Route::delete('versions/{version}', [SyllabusLibraryController::class, 'discard'])->name('versions.discard');
+            Route::post('versions/{version}/items', [SyllabusItemController::class, 'store'])->name('items.store');
+            Route::post('versions/{version}/items/many', [SyllabusItemController::class, 'storeMany'])->name('items.many');
+            Route::patch('items/{item}', [SyllabusItemController::class, 'update'])->name('items.update');
+            Route::post('items/{item}/move', [SyllabusItemController::class, 'move'])->name('items.move');
+            Route::post('items/{item}/toggle', [SyllabusItemController::class, 'toggle'])->name('items.toggle');
+            Route::delete('items/{item}', [SyllabusItemController::class, 'destroy'])->name('items.destroy');
+
+            Route::patch('assignments/{assignment}', [SyllabusAssignmentController::class, 'update'])->name('assignments.update');
+            Route::post('assignments/{assignment}/end', [SyllabusAssignmentController::class, 'end'])->name('assignments.end');
+            Route::post('assignments/{assignment}/reopen', [SyllabusAssignmentController::class, 'reopen'])->name('assignments.reopen');
+
+            Route::get('settings', [SyllabusSettingsController::class, 'edit'])->name('settings.edit');
+            Route::patch('settings', [SyllabusSettingsController::class, 'update'])->name('settings.update');
+            Route::post('holidays', [SyllabusSettingsController::class, 'storeHoliday'])->name('holidays.store');
+            Route::delete('holidays/{holiday}', [SyllabusSettingsController::class, 'destroyHoliday'])->name('holidays.destroy');
+            Route::post('programs', [SyllabusSettingsController::class, 'storeProgram'])->name('programs.store');
+            Route::post('programs/{program}/toggle', [SyllabusSettingsController::class, 'toggleProgram'])->name('programs.toggle');
+        });
+
         Route::get('admin/syllabus', [SyllabusController::class, 'index'])->name('admin.syllabus.index');
         Route::patch('admin/syllabus/terms/{year}/{term}/lock', [SyllabusController::class, 'lockTerm'])->name('admin.syllabus.terms.lock');
         Route::patch('admin/syllabus/terms/{year}/{term}/unlock', [SyllabusController::class, 'unlockTerm'])->name('admin.syllabus.terms.unlock');
@@ -422,6 +476,9 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
             ->name('admin.attendance.staff.store');
         Route::delete('admin/attendance/staff/{staffAttendance}', [StaffAttendanceController::class, 'destroy'])
             ->name('admin.attendance.staff.destroy');
+        Route::get('admin/attendance/settings', [AttendanceSettingsController::class, 'edit'])->name('admin.attendance.settings');
+        Route::put('admin/attendance/settings', [AttendanceSettingsController::class, 'update'])->name('admin.attendance.settings.update');
+        Route::patch('admin/attendance/corrections/{correction}', [CorrectionController::class, 'update'])->name('admin.attendance.corrections.update');
 
         // Branches and who works in them: owners and admins only.
         Route::middleware(RequireTenantRole::class.':owner,admin')->prefix('admin/branches')->name('admin.branches.')->group(function (): void {
@@ -534,6 +591,10 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         ->middleware(RequireTenantRole::class.':student,parent')->name('my.hostel');
     Route::get('my/library', [MyLibraryController::class, 'index'])
         ->middleware(RequireTenantRole::class.':owner,admin,branch_admin,accountant,staff,member,computer_operator,student')->name('my.library');
+
+    // The paper sent with a leave request. The controller asks whose it is.
+    Route::get('leave-requests/{leave}/document', [LeaveRequestController::class, 'document'])
+        ->middleware(RequireTenantRole::class.':owner,admin,branch_admin,staff,member,student,parent')->name('leave.document');
 
     // Whoever is paid here reads their own slips.
     Route::middleware(RequireTenantRole::class.':owner,admin,branch_admin,accountant,staff,member,computer_operator')->group(function (): void {
@@ -668,6 +729,60 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         });
     }
 
+    // Miqdar-e-Khawandagi: the office, teachers and (if the madrasa allows it)
+    // computer operators read the same pages. App\Services\Syllabus\Tracks
+    // decides which classes each of them reaches.
+    foreach (['admin' => 'owner,admin,branch_admin', 'teacher' => 'staff,member', 'operator' => 'computer_operator'] as $area => $roles) {
+        Route::middleware(RequireTenantRole::class.':'.$roles)->prefix($area.'/miqdar')->name($area.'.miqdar.')->group(function () use ($area): void {
+            Route::get('dashboard', [MiqdarController::class, 'dashboard'])->name('dashboard');
+            Route::get('classes', [MiqdarController::class, 'classes'])->name('classes');
+            Route::get('subjects', [MiqdarController::class, 'subjects'])->name('subjects');
+            Route::get('progress/{assignment}/{section?}', [MiqdarController::class, 'progress'])->whereNumber(['assignment', 'section'])->name('progress');
+            Route::get('analytics', [MiqdarController::class, 'analytics'])->name('analytics');
+            Route::get('planner', [LessonPlanController::class, 'index'])->name('planner');
+            Route::get('history', [TeachingEntryController::class, 'index'])->name('history');
+            Route::get('reports', [SyllabusReportController::class, 'index'])->name('reports');
+            Route::get('reports/export', [SyllabusReportController::class, 'export'])->name('reports.export');
+            Route::get('reports/print', [SyllabusReportController::class, 'print'])->name('reports.print');
+            if ($area === 'operator') {
+                return;
+            }
+
+            Route::get('teach', [TeachingEntryController::class, 'create'])->name('teach');
+            Route::post('entries', [TeachingEntryController::class, 'store'])->name('entries.store');
+            Route::patch('entries/{entry}', [TeachingEntryController::class, 'update'])->name('entries.update');
+            Route::post('entries/{entry}/cancel', [TeachingEntryController::class, 'void'])->name('entries.cancel');
+            Route::post('plans', [LessonPlanController::class, 'store'])->name('plans.store');
+            Route::post('plans/fill', [LessonPlanController::class, 'fill'])->name('plans.fill');
+            Route::patch('plans/{plan}', [LessonPlanController::class, 'update'])->name('plans.update');
+            Route::post('plans/{plan}/missed', [LessonPlanController::class, 'missed'])->name('plans.missed');
+            Route::delete('plans/{plan}', [LessonPlanController::class, 'destroy'])->name('plans.destroy');
+            Route::post('alerts/{alert}/read', [TeachingEntryController::class, 'readAlert'])->name('alerts.read');
+        });
+    }
+
+    // Attendance: the office and the teachers open the same pages. A teacher
+    // reaches only the own classes (App\Support\StudentAccess).
+    foreach (['admin' => 'owner,admin,branch_admin', 'teacher' => 'staff,member'] as $area => $roles) {
+        Route::middleware(RequireTenantRole::class.':'.$roles)->prefix($area.'/attendance')->name($area.'.attendance.')->group(function () use ($area): void {
+            Route::get('dashboard', AttendanceDashboardController::class)->name('dashboard');
+            Route::get('history', AttendanceHistoryController::class)->name('history');
+            Route::get('corrections', [CorrectionController::class, 'index'])->name('corrections');
+            Route::post('corrections', [CorrectionController::class, 'store'])->middleware('throttle:60,1')->name('corrections.store');
+            Route::delete('corrections/{correction}', [CorrectionController::class, 'destroy'])->name('corrections.destroy');
+            Route::get('reports', [AttendanceReportController::class, 'index'])->name('reports');
+            Route::get('reports/export', [AttendanceReportController::class, 'export'])->middleware('throttle:30,1')->name('reports.export');
+            Route::get('reports/print', [AttendanceReportController::class, 'print'])->middleware('throttle:30,1')->name('reports.print');
+            Route::get('offline', [OfflineStatusController::class, 'index'])->name('offline');
+            Route::delete('offline/{device}', [OfflineStatusController::class, 'destroy'])->whereNumber('device')->name('offline.revoke');
+            if ($area === 'teacher') {
+                Route::get('/', [AttendanceController::class, 'index'])->name('index');
+                Route::post('register', [AttendanceController::class, 'store'])->name('register');
+                Route::get('students/{student}/history', [AttendanceController::class, 'studentHistory'])->name('student.history');
+            }
+        });
+    }
+
     // Admission tests and interviews: the person named for one enters its result.
     Route::middleware(RequireTenantRole::class.':owner,admin,branch_admin,staff,member')->group(function (): void {
         Route::get('admission-meetings', [AdmissionMeetingController::class, 'index'])->name('admission-meetings.index');
@@ -679,6 +794,9 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         ->middleware(RequireTenantRole::class.':staff,member')
         ->name('staff.dashboard');
     Route::middleware(RequireTenantRole::class.':staff,member')->group(function (): void {
+        Route::get('staff/attendance', [MyAttendanceController::class, 'index'])->name('staff.attendance');
+        Route::post('staff/attendance/leave', [MyAttendanceController::class, 'askLeave'])->middleware('throttle:10,1')->name('staff.attendance.leave.store');
+        Route::delete('staff/attendance/leave/{leave}', [MyAttendanceController::class, 'withdrawLeave'])->name('staff.attendance.leave.destroy');
         Route::get('teacher/exams', [ExamController::class, 'index'])->name('teacher.exams.index');
         Route::get('teacher/exams/{exam}', [ExamController::class, 'show'])->name('teacher.exams.show');
         Route::post('teacher/exams/{exam}/marks', [ExamController::class, 'saveMarks'])->name('teacher.exams.marks.store');
@@ -775,6 +893,9 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
     Route::get('parent/dashboard', [ParentPortalController::class, 'index'])
         ->middleware(RequireTenantRole::class.':parent')
         ->name('parent.dashboard');
+    Route::post('parent/attendance-news/read', [ParentPortalController::class, 'readNews'])
+        ->middleware(RequireTenantRole::class.':parent')
+        ->name('parent.attendance-news.read');
     Route::get('parent/children/{student}', [ParentPortalController::class, 'show'])
         ->middleware(RequireTenantRole::class.':parent')
         ->name('parent.children.show');

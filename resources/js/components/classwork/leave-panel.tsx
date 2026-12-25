@@ -1,5 +1,6 @@
 import { router, usePage } from '@inertiajs/react';
-import { useState, type FormEvent } from 'react';
+import { Paperclip } from 'lucide-react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Field, useSave } from '@/components/classwork/shared';
 import { formatDate, inputClass } from '@/components/exams/shared';
 import { Button } from '@/components/ui/button';
@@ -12,6 +13,7 @@ export type Leave = {
     reason: string;
     status: 'pending' | 'approved' | 'rejected';
     note: string | null;
+    document: { name: string; url: string } | null;
 };
 
 const tone = {
@@ -47,7 +49,22 @@ export function LeaveDates({ from, to }: { from: string; to: string }) {
     );
 }
 
-/** A student or parent asks for leave and follows the answer. */
+/** The paper sent with a request, for those who may see it. */
+export function LeaveDocument({ document }: { document: Leave['document'] }) {
+    return (
+        document && (
+            <a
+                href={document.url}
+                className="inline-flex w-fit items-center gap-1.5 text-sm font-medium break-all text-brand-ink underline-offset-4 hover:underline"
+            >
+                <Paperclip className="size-4 shrink-0" aria-hidden="true" />
+                <bdi>{document.name}</bdi>
+            </a>
+        )
+    );
+}
+
+/** A student, parent or staff member asks for leave and follows the answer. */
 export function LeavePanel({
     leave,
     url,
@@ -60,7 +77,13 @@ export function LeavePanel({
     const { t } = useI18n();
     const errors = usePage().props.errors as Record<string, string>;
     const { processing, options } = useSave();
-    const empty = { from_date: '', to_date: '', reason: '' };
+    const empty = {
+        from_date: '',
+        to_date: '',
+        reason: '',
+        document: null as File | null,
+    };
+    const file = useRef<HTMLInputElement>(null);
     const [form, setForm] = useState(empty);
     const now = new Date();
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -70,7 +93,10 @@ export function LeavePanel({
         router.post(
             url,
             { ...form, to_date: form.to_date || form.from_date },
-            options(() => setForm(empty)),
+            options(() => {
+                setForm(empty);
+                if (file.current) file.current.value = '';
+            }),
         );
     }
 
@@ -121,6 +147,24 @@ export function LeavePanel({
                         }
                     />
                 </Field>
+                <Field
+                    label={t('leave.document')}
+                    hint={t('leave.documentHint')}
+                    error={errors.document}
+                >
+                    <input
+                        ref={file}
+                        type="file"
+                        accept=".pdf,.jpg,.jpeg,.png"
+                        className={`${inputClass} h-auto py-2`}
+                        onChange={(event) =>
+                            setForm({
+                                ...form,
+                                document: event.target.files?.[0] ?? null,
+                            })
+                        }
+                    />
+                </Field>
                 <Button type="submit" disabled={processing} className="w-fit">
                     {t(processing ? 'classwork.saving' : 'leave.ask')}
                 </Button>
@@ -145,6 +189,7 @@ export function LeavePanel({
                             <p className="mt-1 text-sm break-words text-muted-foreground">
                                 <bdi>{item.reason}</bdi>
                             </p>
+                            <LeaveDocument document={item.document} />
                             {item.note && (
                                 <p className="mt-1 text-sm break-words">
                                     {t('leave.answer')}: <bdi>{item.note}</bdi>

@@ -17,7 +17,9 @@ type MobileLayoutContextValue = {
     registerPageHeader: () => () => void;
 };
 
-const MobileLayoutContext = createContext<MobileLayoutContextValue | null>(null);
+const MobileLayoutContext = createContext<MobileLayoutContextValue | null>(
+    null,
+);
 
 export function useMobileLayout(): MobileLayoutContextValue {
     const value = useContext(MobileLayoutContext);
@@ -63,7 +65,10 @@ export default function MobileAppLayout({ children }: { children: ReactNode }) {
                 <main className="min-w-0 overflow-x-clip pb-[calc(4.75rem+env(safe-area-inset-bottom))]">
                     {children}
                 </main>
-                <MobileBottomNavigation onMore={() => setDrawerOpen(true)} />
+                <MobileBottomNavigation
+                    menuOpen={drawerOpen}
+                    onMore={() => setDrawerOpen(true)}
+                />
                 <MobileNavigationDrawer
                     open={drawerOpen}
                     onClose={() => setDrawerOpen(false)}

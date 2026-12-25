@@ -1,106 +1,91 @@
-import { Link, usePage } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { Home, MoreHorizontal } from 'lucide-react';
-import { useMemo } from 'react';
-import { buildNavigation, homeHref, isNavItemActive } from '@/lib/navigation';
-import type { NavLink } from '@/lib/navigation';
+import { useNavigation } from '@/hooks/use-navigation';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import type { Permission } from '@/types';
 
-/** Candidate keys per slot; the first one the user may open wins. */
-const SLOTS: string[][] = [
-    ['students'],
-    ['admin-attendance', 'teacher-attendance', 'student-attendance'],
-    [
-        'admin-reports',
-        'fees',
-        'student-fees',
-        'teacher-classes',
-        'student-courses',
-    ],
-];
-const FALLBACK = [
-    'teacher-homework',
-    'student-homework',
-    'teacher-messages',
-    'fees',
-    'classes',
-];
+const TABS = 3;
 
-export function MobileBottomNavigation({ onMore }: { onMore: () => void }) {
-    const page = usePage();
+/** Home, the three most used pages of this person, and the whole menu. */
+export function MobileBottomNavigation({
+    menuOpen,
+    onMore,
+}: {
+    menuOpen: boolean;
+    onMore: () => void;
+}) {
     const { t } = useI18n();
-    const can = page.props.auth.can as Partial<Record<Permission, boolean>>;
-    const onPlatform = page.url.startsWith('/platform');
-
-    const tabs = useMemo(() => {
-        const all = buildNavigation(can, onPlatform ? '/platform' : '').flatMap(
-            (group) => group.items,
-        );
-        const find = (keys: string[]) =>
-            keys
-                .map((key) => all.find((item) => item.key === key))
-                .find(Boolean);
-        const home: NavLink = {
-            key: 'mobile-home',
-            label: 'nav.dashboard',
-            href: homeHref(can),
+    const { groups, active, home } = useNavigation();
+    const pages = groups
+        .flatMap((group) => group.items)
+        .filter((item) => item.tab !== undefined && item.href !== home)
+        .sort((a, b) => (a.tab ?? 0) - (b.tab ?? 0))
+        .slice(0, TABS);
+    const tabs = [
+        {
+            key: 'home',
+            label: t('mobile.home'),
+            href: home,
             icon: Home,
-            requires: [],
-        };
-        const picked = SLOTS.map(find).filter((item): item is NavLink =>
-            Boolean(item),
-        );
-        FALLBACK.forEach((key) => {
-            const item = all.find((candidate) => candidate.key === key);
-            if (item && picked.length < 3 && !picked.includes(item))
-                picked.push(item);
-        });
+            isActive: active?.item.href === home,
+        },
+        ...pages.map((item) => ({
+            key: item.key,
+            label: t(item.label),
+            href: item.href,
+            icon: item.icon,
+            isActive: active?.item.key === item.key,
+        })),
+    ];
+    const isElsewhere = !tabs.some((tab) => tab.isActive);
 
-        return [home, ...picked];
-    }, [can, onPlatform]);
-
-    const itemClass = (active: boolean) =>
+    const itemClass = (isActive: boolean) =>
         cn(
-            'flex min-h-14 w-full flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[10px] leading-tight font-semibold',
-            active ? 'text-brand-ink' : 'text-foreground-tertiary',
+            'flex min-h-14 w-full flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] leading-tight font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            isActive ? 'text-brand-ink' : 'text-foreground-tertiary',
+        );
+    const iconClass = (isActive: boolean) =>
+        cn(
+            'flex h-7 w-12 items-center justify-center rounded-full',
+            isActive && 'bg-(--brand-soft)',
         );
 
     return (
         <nav
             aria-label={t('mobile.primaryNavigation')}
-            className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card px-1 pt-1 pb-[max(env(safe-area-inset-bottom),0.35rem)] shadow-[0_-8px_24px_rgba(57,33,57,0.08)]"
+            className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card px-1 pt-1 pb-[max(env(safe-area-inset-bottom),0.35rem)] shadow-[0_-8px_24px_rgba(57,33,57,0.08)] print:hidden"
         >
             <ul className="mx-auto flex max-w-xl items-stretch">
-                {tabs.map((item) => {
-                    const active = isNavItemActive(item, page.url);
-                    const Icon = item.icon;
-
-                    return (
-                        <li key={item.key} className="min-w-0 flex-1">
-                            <Link
-                                href={item.href}
-                                aria-current={active ? 'page' : undefined}
-                                className={itemClass(active)}
-                            >
-                                <Icon className="size-5" aria-hidden />
-                                <span className="max-w-full truncate">
-                                    {item.key === 'mobile-home'
-                                        ? t('mobile.home')
-                                        : t(item.label)}
-                                </span>
-                            </Link>
-                        </li>
-                    );
-                })}
+                {tabs.map((tab) => (
+                    <li key={tab.key} className="min-w-0 flex-1">
+                        <Link
+                            href={tab.href}
+                            aria-current={tab.isActive ? 'page' : undefined}
+                            className={itemClass(tab.isActive)}
+                        >
+                            <span className={iconClass(tab.isActive)}>
+                                <tab.icon className="size-5" aria-hidden />
+                            </span>
+                            <span className="max-w-full truncate">
+                                {tab.label}
+                            </span>
+                        </Link>
+                    </li>
+                ))}
                 <li className="min-w-0 flex-1">
                     <button
                         type="button"
                         onClick={onMore}
-                        className={itemClass(false)}
+                        aria-haspopup="dialog"
+                        aria-expanded={menuOpen}
+                        className={itemClass(isElsewhere)}
                     >
-                        <MoreHorizontal className="size-5" aria-hidden />
-                        <span>{t('mobile.more')}</span>
+                        <span className={iconClass(isElsewhere)}>
+                            <MoreHorizontal className="size-5" aria-hidden />
+                        </span>
+                        <span className="max-w-full truncate">
+                            {t('mobile.more')}
+                        </span>
                     </button>
                 </li>
             </ul>

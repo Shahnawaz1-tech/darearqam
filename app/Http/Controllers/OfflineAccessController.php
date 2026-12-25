@@ -2,14 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\LeaveRequest;
 use App\Models\OfflineAccessDevice;
 use App\Models\Student;
 use App\Models\Tenant;
-use App\Services\AttendanceService;
+use App\Services\Attendance\AttendanceSettings;
+use App\Services\Attendance\SessionClock;
 use App\Tenancy\TenantContext;
-use Carbon\CarbonImmutable;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -17,6 +20,8 @@ use Inertia\Response;
 
 class OfflineAccessController extends Controller
 {
+    public function __construct(private readonly AttendanceSettings $settings, private readonly SessionClock $clock) {}
+
     public function edit(Request $request, TenantContext $context): Response
     {
         $tenant = $context->current();
@@ -32,7 +37,12 @@ class OfflineAccessController extends Controller
                 'userId' => (int) $request->user()->id,
                 'role' => $role,
                 'locale' => app()->getLocale(),
-                'canRecordAttendance' => in_array($role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN, Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER], true),
+                'canRecordAttendance' => $this->settings->all()['offline_enabled'] && in_array($role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN, Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER], true),
+            ],
+            'rules' => [
+                'enabled' => $this->settings->all()['offline_enabled'],
+                'deviceDays' => $this->settings->all()['offline_device_days'],
+                'days' => $this->settings->all()['offline_days'],
             ],
             'existingDevices' => OfflineAccessDevice::query()->where('tenant_id', $tenant->id)
                 ->where('user_id', $request->user()->id)->whereNull('revoked_at')->orderByDesc('updated_at')
@@ -45,7 +55,7 @@ class OfflineAccessController extends Controller
         ]);
     }
 
-    public function enroll(Request $request, TenantContext $context, AttendanceService $attendance): \Illuminate\Http\JsonResponse
+    public function enroll(Request $request, TenantContext $context): JsonResponse
     {
         $validated = $request->validate([
             'device_id' => ['required', 'uuid'],
@@ -54,6 +64,7 @@ class OfflineAccessController extends Controller
         ]);
         $tenant = $context->current();
         abort_unless($tenant instanceof Tenant, 403);
+        abort_unless($this->settings->all()['offline_enabled'], 422, __('Offline attendance is switched off in the attendance settings.'));
         $role = (string) $tenant->pivot->role;
         $classIds = array_values(array_unique(array_map('intval', $validated['class_ids'])));
         $allowedClasses = $this->availableClasses($request, $tenant)->pluck('id')->map(fn ($id): int => (int) $id)->all();
@@ -79,12 +90,12 @@ class OfflineAccessController extends Controller
         $device->fill([
             'secret_hash' => hash('sha256', $deviceToken),
             'class_ids' => $classIds,
-            'expires_at' => now()->addDays(14),
+            'expires_at' => now()->addDays($this->settings->all()['offline_device_days']),
             'last_sync_at' => null,
             'revoked_at' => null,
         ])->save();
 
-        $snapshot = $this->snapshot($request, $tenant, $role, $classIds, $student, $attendance);
+        $snapshot = $this->snapshot($request, $tenant, $role, $classIds, $student);
 
         return response()->json([
             'deviceToken' => $deviceToken,
@@ -103,7 +114,7 @@ class OfflineAccessController extends Controller
         return back()->with('success', __('Offline access on this device has been revoked.'));
     }
 
-    /** @return \Illuminate\Support\Collection<int, \stdClass> */
+    /** @return Collection<int, \stdClass> */
     private function availableClasses(Request $request, Tenant $tenant)
     {
         $role = (string) $tenant->pivot->role;
@@ -124,9 +135,8 @@ class OfflineAccessController extends Controller
     }
 
     /** @param list<int> $classIds @return array<string, mixed> */
-    private function snapshot(Request $request, Tenant $tenant, string $role, array $classIds, ?Student $student, AttendanceService $attendance): array
+    private function snapshot(Request $request, Tenant $tenant, string $role, array $classIds, ?Student $student): array
     {
-        $today = CarbonImmutable::now($tenant->timezone ?: 'Asia/Karachi')->toDateString();
         $snapshot = [
             'tenantId' => (int) $tenant->id,
             'tenantName' => $tenant->name,
@@ -134,6 +144,9 @@ class OfflineAccessController extends Controller
             'role' => $role,
             'timezone' => $tenant->timezone ?: 'Asia/Karachi',
             'syncedAt' => now()->toIso8601String(),
+            'sessions' => $this->settings->options(),
+            'sessionNames' => $this->settings->names(),
+            'leave' => [],
             'classes' => [],
             'students' => [],
             'attendance' => [],
@@ -148,8 +161,9 @@ class OfflineAccessController extends Controller
                 ->whereDate('date', '>=', now($tenant->timezone ?: 'Asia/Karachi')->subDays(30)->toDateString())->orderByDesc('date')->limit(60)
                 ->get(['student_id', 'class_id', 'date', 'session', 'status'])->map(fn ($row): array => [
                     'studentId' => (int) $row->student_id, 'classId' => (int) $row->class_id,
-                    'date' => (string) $row->date, 'session' => $row->session, 'status' => $row->status,
+                    'date' => substr((string) $row->date, 0, 10), 'session' => $row->session, 'status' => $row->status,
                 ])->all();
+
             return $snapshot;
         }
 
@@ -161,15 +175,18 @@ class OfflineAccessController extends Controller
                 ...$this->studentPayload($child),
                 'attendance' => DB::table('attendances')->where('tenant_id', $tenant->id)->where('student_id', $child->id)
                     ->orderByDesc('date')->limit(30)->get(['date', 'session', 'status'])->map(fn ($row): array => [
-                        'date' => (string) $row->date, 'session' => $row->session, 'status' => $row->status,
+                        'date' => substr((string) $row->date, 0, 10), 'session' => $row->session, 'status' => $row->status,
                     ])->all(),
             ])->all();
+
             return $snapshot;
         }
 
         $snapshot['classes'] = DB::table('classes')->where('tenant_id', $tenant->id)->whereIn('id', $classIds)->orderBy('name')
             ->get(['id', 'name'])->map(fn ($class): array => ['id' => (int) $class->id, 'name' => $class->name])->all();
-        if ($classIds === []) return $snapshot;
+        if ($classIds === []) {
+            return $snapshot;
+        }
 
         $students = DB::table('students')->where('tenant_id', $tenant->id)->where('status', 'active')->whereNull('deleted_at')
             ->whereIn('class_id', $classIds)->orderBy('name')->limit(5000)
@@ -184,7 +201,13 @@ class OfflineAccessController extends Controller
             ->whereIn('student_id', $students->pluck('id'))->whereDate('date', '>=', now($tenant->timezone ?: 'Asia/Karachi')->subDays(30)->toDateString())
             ->orderByDesc('date')->limit(12000)->get(['student_id', 'class_id', 'date', 'session', 'status'])->map(fn ($row): array => [
                 'studentId' => (int) $row->student_id, 'classId' => (int) $row->class_id,
-                'date' => (string) $row->date, 'session' => $row->session, 'status' => $row->status,
+                'date' => substr((string) $row->date, 0, 10), 'session' => $row->session, 'status' => $row->status,
+            ])->all();
+        // Approved leave from today on, so an absence is not marked by mistake.
+        $snapshot['leave'] = LeaveRequest::query()->where('status', 'approved')->whereIn('student_id', $students->pluck('id'))
+            ->whereDate('to_date', '>=', $this->clock->today())->get(['student_id', 'from_date', 'to_date'])
+            ->map(fn (LeaveRequest $leave): array => [
+                'studentId' => $leave->student_id, 'from' => $leave->from_date->toDateString(), 'to' => $leave->to_date->toDateString(),
             ])->all();
 
         return $snapshot;

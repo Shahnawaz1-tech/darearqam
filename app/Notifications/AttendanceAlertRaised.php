@@ -6,19 +6,21 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Messages\BroadcastMessage;
 use Illuminate\Notifications\Notification;
 
+/** News about attendance in the app, for the office or for a parent. */
 class AttendanceAlertRaised extends Notification
 {
     use Queueable;
 
     public function __construct(
         private readonly int $tenantId,
-        private readonly int $studentId,
-        private readonly string $studentName,
-        private readonly string $alertType,
-        private readonly int $occurrences,
-        private readonly int $days,
+        private readonly string $title,
+        private readonly string $message,
+        private readonly string $url,
+        private readonly string $action,
+        private readonly ?int $studentId = null,
     ) {}
 
+    /** @return list<string> */
     public function via(object $notifiable): array
     {
         return ['database', 'broadcast'];
@@ -31,10 +33,11 @@ class AttendanceAlertRaised extends Notification
             'tenant_id' => $this->tenantId,
             'type' => 'attendance',
             'category' => 'attendance',
-            'title' => 'Repeated attendance issue',
-            'message' => "{$this->studentName} has been {$this->alertType} {$this->occurrences} times in the last {$this->days} days.",
-            'action_url' => "/admin/students/{$this->studentId}",
-            'action_label' => 'View student',
+            'title' => $this->title,
+            'message' => $this->message,
+            'action_url' => $this->url,
+            'action_label' => $this->action,
+            ...($this->studentId === null ? [] : ['student_id' => $this->studentId]),
         ];
     }
 

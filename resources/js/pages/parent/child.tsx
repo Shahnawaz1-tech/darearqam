@@ -10,6 +10,7 @@ import { AdminPageContent } from '@/components/admin/admin-page-content';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
 import { Badge } from '@/components/classwork/conversation';
 import { DiaryList, type DiaryEntry } from '@/components/classwork/diary-list';
+import { useAttendanceWords } from '@/components/attendance/shared';
 import { LeavePanel, type Leave } from '@/components/classwork/leave-panel';
 import { RemarkList, type Remark } from '@/components/classwork/remark-list';
 import { cardClass, formatDate, typeKey } from '@/components/exams/shared';
@@ -27,7 +28,13 @@ type Props = {
         address: string | null;
         phone: string | null;
     };
-    attendance: { date: string; session: string | null; status: string }[];
+    attendance: {
+        date: string;
+        session: string;
+        status: string;
+        check_in: string | null;
+        check_out: string | null;
+    }[];
     results: {
         exam: { title: string };
         subject: { name: string };
@@ -86,12 +93,7 @@ const STATUS: Record<string, TranslationKey> = {
     late: 'offline.late',
     half_day: 'offline.halfDay',
     leave: 'offline.leave',
-    excused: 'offline.leave',
-};
-const SESSION: Record<string, TranslationKey> = {
-    morning: 'dash.morning',
-    evening: 'dash.evening',
-    daily: 'dash.daily',
+    excused: 'offline.excused',
 };
 const GENDER: Record<string, TranslationKey> = {
     male: 'admission.form.copy.male',
@@ -106,6 +108,7 @@ const HIFZ: Record<string, TranslationKey> = {
 export default function ParentChild(props: Props) {
     const { child, profile } = props;
     const { t, locale } = useI18n();
+    const words = useAttendanceWords();
     /** A known value in the user's language, anything else as it is stored. */
     const say = (keys: Record<string, TranslationKey>, value: string | null) =>
         value ? (keys[value] ? t(keys[value]) : value) : '';
@@ -217,8 +220,13 @@ export default function ParentChild(props: Props) {
                         <Rows
                             rows={props.attendance.map((row) => [
                                 day(row.date),
-                                say(SESSION, row.session),
-                                say(STATUS, row.status),
+                                row.session,
+                                [
+                                    say(STATUS, row.status),
+                                    words.times(row.check_in, row.check_out),
+                                ]
+                                    .filter(Boolean)
+                                    .join(' · '),
                             ])}
                         />
                     </Section>

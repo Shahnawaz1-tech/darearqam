@@ -255,7 +255,9 @@ class StudentSectionController extends Controller
         $this->refuseIf(
             Student::withTrashed()->where('section_id', $section->id)->exists() || $section->enrollments()->exists() || $section->attendances()->exists()
                 || StudentPlacement::query()->where(fn (Builder $query) => $query->where('from_section_id', $section->id)->orWhere('to_section_id', $section->id))->exists()
-                || DB::table('timetable_slots')->where('section_id', $section->id)->exists(),
+                || DB::table('timetable_slots')->where('section_id', $section->id)->exists()
+                || DB::table('syllabus_assignments')->where('section_id', $section->id)->exists()
+                || DB::table('teaching_entries')->where('section_id', $section->id)->exists(),
             __('This section cannot be deleted while students, enrollment history, timetable or attendance records are assigned. Archive it instead.'),
         );
 

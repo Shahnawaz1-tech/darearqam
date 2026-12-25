@@ -22,7 +22,8 @@ type Props = {
 export function UserMenuContent({ user }: Props) {
     const { t } = useI18n();
     const cleanup = useMobileNavigation();
-    const { tenancy } = usePage<{ tenancy: { current?: { role: string } } }>().props;
+    const { tenancy } = usePage<{ tenancy: { current?: { role: string } } }>()
+        .props;
     const isStudent = tenancy.current?.role === 'student';
     const profileUrl = isStudent ? '/student/profile' : edit();
 
@@ -34,7 +35,7 @@ export function UserMenuContent({ user }: Props) {
     return (
         <>
             <DropdownMenuLabel className="p-0 font-normal">
-                <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
+                <div className="flex items-center gap-2 px-1 py-1.5 text-start text-sm">
                     <UserInfo user={user} showEmail showPhone />
                 </div>
             </DropdownMenuLabel>
@@ -47,7 +48,7 @@ export function UserMenuContent({ user }: Props) {
                         prefetch
                         onClick={cleanup}
                     >
-                        <UserRound className="mr-2" />
+                        <UserRound className="me-2" />
                         {t('userMenuContent.myProfile')}
                     </Link>
                 </DropdownMenuItem>
@@ -58,7 +59,7 @@ export function UserMenuContent({ user }: Props) {
                         prefetch
                         onClick={cleanup}
                     >
-                        <ShieldCheck className="mr-2" />
+                        <ShieldCheck className="me-2" />
                         {t('userMenuContent.security')}
                     </Link>
                 </DropdownMenuItem>
@@ -69,7 +70,7 @@ export function UserMenuContent({ user }: Props) {
                         prefetch
                         onClick={cleanup}
                     >
-                        <Palette className="mr-2" />
+                        <Palette className="me-2" />
                         {t('userMenuContent.appearance')}
                     </Link>
                 </DropdownMenuItem>
@@ -83,7 +84,7 @@ export function UserMenuContent({ user }: Props) {
                     onClick={handleLogout}
                     data-test="logout-button"
                 >
-                    <LogOut className="mr-2" />
+                    <LogOut className="me-2" />
                     {t('userMenuContent.logOut')}
                 </Link>
             </DropdownMenuItem>

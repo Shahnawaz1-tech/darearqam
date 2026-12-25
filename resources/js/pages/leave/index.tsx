@@ -1,10 +1,11 @@
 import { Head, router, usePage } from '@inertiajs/react';
 import { Check, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { AdminPageContent } from '@/components/admin/admin-page-content';
-import { AdminPageHeader } from '@/components/admin/admin-page-header';
+import { ViewTabs } from '@/components/academics/view-tabs';
+import { AttendancePage } from '@/components/attendance/shared';
 import {
     LeaveDates,
+    LeaveDocument,
     LeaveStatus,
     type Leave,
 } from '@/components/classwork/leave-panel';
@@ -27,6 +28,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { useRefresh } from '@/hooks/use-refresh';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
 
 type Request = Leave & {
@@ -37,12 +39,20 @@ type Request = Leave & {
     askedAt: string | null;
     decidedBy: string | null;
     days: number;
+    canAnswer: boolean;
 };
-type Filters = { status: string; class_id: string; search: string };
+type Filters = {
+    status: string;
+    class_id: string;
+    search: string;
+    people: string;
+};
 type Props = {
     leaves: Paginated<Request>;
     classes: Option[];
     filters: Filters;
+    /** Only the office also answers the leave of staff. */
+    waiting: { students: number; staff: number } | null;
     base: string;
 };
 type Answer = {
@@ -51,8 +61,16 @@ type Answer = {
     note: string;
 };
 
-export default function LeaveIndex({ leaves, classes, filters, base }: Props) {
-    const { t, locale } = useI18n();
+export default function LeaveIndex({
+    leaves,
+    classes,
+    filters,
+    waiting,
+    base,
+}: Props) {
+    const { t, n, locale } = useI18n();
+    const ofStaff = filters.people === 'staff';
+    useRefresh(60000, ['leaves', 'waiting']);
     const errors = usePage().props.errors as Record<string, string>;
     const { processing, options } = useSave();
     const [search, setSearch] = useState(filters.search);
@@ -83,11 +101,25 @@ export default function LeaveIndex({ leaves, classes, filters, base }: Props) {
     return (
         <>
             <Head title={t('leave.title')} />
-            <AdminPageContent>
-                <AdminPageHeader
-                    title={t('leave.title')}
-                    description={t('leave.description')}
-                />
+            <AttendancePage
+                title={t('leave.title')}
+                hint={t(
+                    waiting ? 'leave.officeDescription' : 'leave.description',
+                )}
+            >
+                {waiting && (
+                    <ViewTabs
+                        label={t('attendance.whose')}
+                        items={(['students', 'staff'] as const).map(
+                            (people) => ({
+                                key: people,
+                                label: `${t(people === 'staff' ? 'attendance.view.team' : 'attendance.view.students')} (${n(waiting[people])})`,
+                                href: `${base}?people=${people}&status=${filters.status}`,
+                                active: filters.people === people,
+                            }),
+                        )}
+                    />
+                )}
                 <section className={`${cardClass} grid gap-3`}>
                     <div className="flex flex-wrap gap-2">
                         {['pending', 'approved', 'rejected', 'all'].map(
@@ -120,28 +152,38 @@ export default function LeaveIndex({ leaves, classes, filters, base }: Props) {
                         <input
                             type="search"
                             className={inputClass}
-                            aria-label={t('classwork.searchStudents')}
-                            placeholder={t('classwork.searchStudents')}
+                            aria-label={t(
+                                ofStaff
+                                    ? 'leave.searchStaff'
+                                    : 'classwork.searchStudents',
+                            )}
+                            placeholder={t(
+                                ofStaff
+                                    ? 'leave.searchStaff'
+                                    : 'classwork.searchStudents',
+                            )}
                             value={search}
                             onChange={(event) => setSearch(event.target.value)}
                         />
-                        <select
-                            className={inputClass}
-                            aria-label={t('classwork.class')}
-                            value={filters.class_id}
-                            onChange={(event) =>
-                                show({ class_id: event.target.value })
-                            }
-                        >
-                            <option value="">
-                                {t('classwork.allClasses')}
-                            </option>
-                            {classes.map((item) => (
-                                <option key={item.id} value={item.id}>
-                                    {item.name}
+                        {!ofStaff && (
+                            <select
+                                className={inputClass}
+                                aria-label={t('classwork.class')}
+                                value={filters.class_id}
+                                onChange={(event) =>
+                                    show({ class_id: event.target.value })
+                                }
+                            >
+                                <option value="">
+                                    {t('classwork.allClasses')}
                                 </option>
-                            ))}
-                        </select>
+                                {classes.map((item) => (
+                                    <option key={item.id} value={item.id}>
+                                        {item.name}
+                                    </option>
+                                ))}
+                            </select>
+                        )}
                         <Button type="submit" variant="outline">
                             {t('classwork.show')}
                         </Button>
@@ -190,6 +232,7 @@ export default function LeaveIndex({ leaves, classes, filters, base }: Props) {
                                 <p className="text-sm break-words whitespace-pre-line">
                                     <bdi>{item.reason}</bdi>
                                 </p>
+                                <LeaveDocument document={item.document} />
                                 {(item.requestedBy || item.askedAt) && (
                                     <p className="text-xs text-muted-foreground">
                                         {t('leave.askedBy')}:{' '}
@@ -218,44 +261,46 @@ export default function LeaveIndex({ leaves, classes, filters, base }: Props) {
                                     </p>
                                 )}
                                 <div className="mt-auto flex flex-wrap gap-2 pt-1">
-                                    {item.status !== 'approved' && (
-                                        <Button
-                                            size="sm"
-                                            onClick={() =>
-                                                setAnswer({
-                                                    leave: item,
-                                                    status: 'approved',
-                                                    note: '',
-                                                })
-                                            }
-                                        >
-                                            <Check className="size-4" />
-                                            {t('leave.approve')}
-                                        </Button>
-                                    )}
-                                    {item.status !== 'rejected' && (
-                                        <Button
-                                            size="sm"
-                                            variant="outline"
-                                            onClick={() =>
-                                                setAnswer({
-                                                    leave: item,
-                                                    status: 'rejected',
-                                                    note: '',
-                                                })
-                                            }
-                                        >
-                                            <X className="size-4" />
-                                            {t('leave.refuse')}
-                                        </Button>
-                                    )}
+                                    {item.canAnswer &&
+                                        item.status !== 'approved' && (
+                                            <Button
+                                                size="sm"
+                                                onClick={() =>
+                                                    setAnswer({
+                                                        leave: item,
+                                                        status: 'approved',
+                                                        note: '',
+                                                    })
+                                                }
+                                            >
+                                                <Check className="size-4" />
+                                                {t('leave.approve')}
+                                            </Button>
+                                        )}
+                                    {item.canAnswer &&
+                                        item.status !== 'rejected' && (
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                onClick={() =>
+                                                    setAnswer({
+                                                        leave: item,
+                                                        status: 'rejected',
+                                                        note: '',
+                                                    })
+                                                }
+                                            >
+                                                <X className="size-4" />
+                                                {t('leave.refuse')}
+                                            </Button>
+                                        )}
                                 </div>
                             </li>
                         ))}
                     </ul>
                 )}
                 <Pager links={leaves.links} />
-            </AdminPageContent>
+            </AttendancePage>
 
             {answer && (
                 <Dialog open onOpenChange={(open) => !open && setAnswer(null)}>
@@ -269,7 +314,7 @@ export default function LeaveIndex({ leaves, classes, filters, base }: Props) {
                                 )}
                             </DialogTitle>
                             <DialogDescription>
-                                {answer.leave.student} ·{' '}
+                                <bdi>{answer.leave.student}</bdi> ·{' '}
                                 <LeaveDates
                                     from={answer.leave.fromDate}
                                     to={answer.leave.toDate}
@@ -279,7 +324,11 @@ export default function LeaveIndex({ leaves, classes, filters, base }: Props) {
                         <form onSubmit={save} className="grid gap-4">
                             <Field
                                 label={t('leave.note')}
-                                hint={t('leave.noteHint')}
+                                hint={t(
+                                    ofStaff
+                                        ? 'leave.staffNoteHint'
+                                        : 'leave.noteHint',
+                                )}
                                 error={errors.note}
                             >
                                 <textarea

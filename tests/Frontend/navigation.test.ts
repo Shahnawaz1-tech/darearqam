@@ -1,0 +1,180 @@
+import { describe, expect, test } from 'vite-plus/test';
+import {
+    buildNavigation,
+    findActiveNavItem,
+    homeHref,
+    type NavGroup,
+} from '@/lib/navigation';
+import { can, menuOf, ROLES } from './roles';
+
+const links = (groups: NavGroup[]) =>
+    Object.fromEntries(
+        groups.map((group) => [group.key, group.items.map(({ href }) => href)]),
+    );
+const activeFor = (role: (typeof ROLES)[number], url: string) => {
+    const active = findActiveNavItem(buildNavigation(can(role)), url);
+
+    return active && `${active.group.key}/${active.item.key}`;
+};
+
+describe('the menu of each role', () => {
+    test.each(ROLES)('%s sees exactly the pages of the role', (role) => {
+        expect(links(buildNavigation(can(role)))).toEqual(menuOf(role));
+    });
+
+    test.each(ROLES)('%s has no empty group and no page twice', (role) => {
+        const groups = buildNavigation(can(role));
+        const hrefs = groups.flatMap(({ items }) => items.map((i) => i.href));
+
+        expect(groups.filter(({ items }) => items.length === 0)).toEqual([]);
+        expect(new Set(hrefs).size).toBe(hrefs.length);
+    });
+
+    test('students and parents get no page of the administration', () => {
+        for (const role of ['student', 'parent'] as const) {
+            const hrefs = Object.values(links(buildNavigation(can(role))));
+
+            expect(hrefs.flat().filter((h) => h.startsWith('/admin'))).toEqual(
+                [],
+            );
+        }
+    });
+
+    test('without permissions there is no menu', () => {
+        expect(buildNavigation({})).toEqual([]);
+        expect(
+            buildNavigation({
+                'admin.dashboard': false,
+                'attendance.view': false,
+            }),
+        ).toEqual([]);
+    });
+
+    test('the platform owner gets a menu of their own', () => {
+        const owner = { ...can('owner'), 'platform.manage': true };
+
+        expect(
+            links(buildNavigation({ 'platform.manage': true }, '/platform')),
+        ).toEqual({
+            platform: [
+                '/platform',
+                '/platform/madrasas',
+                '/platform/plans',
+                '/platform/demo-requests',
+                '/platform/site',
+            ],
+            account: ['/settings/profile'],
+        });
+        // On the platform pages the menu of the madrasa steps aside.
+        expect(links(buildNavigation(owner, '/platform'))).not.toHaveProperty(
+            'students',
+        );
+        for (const role of ROLES)
+            expect(menuOf(role)).not.toHaveProperty('platform');
+    });
+
+    test('home is the dashboard of the role', () => {
+        expect(homeHref(can('owner'))).toBe('/admin/dashboard');
+        expect(homeHref(can('staff'))).toBe('/staff/dashboard');
+        expect(homeHref(can('student'))).toBe('/student/dashboard');
+        expect(homeHref(can('parent'))).toBe('/parent/dashboard');
+        expect(homeHref(can('accountant'))).toBe('/admin/fees');
+        // From here the server sends the operator on to the syllabus.
+        expect(homeHref(can('computer_operator'))).toBe('/dashboard');
+    });
+});
+
+describe('ID cards', () => {
+    const page = '/admin/attendance/id-cards';
+
+    test.each(['owner', 'admin', 'branch_admin'] as const)(
+        '%s finds them first under documents, and nowhere else',
+        (role) => {
+            const menu = links(buildNavigation(can(role)));
+
+            expect(menu.documents[0]).toBe(page);
+            expect(
+                Object.keys(menu).filter((key) => menu[key].includes(page)),
+            ).toEqual(['documents']);
+            expect(menu.attendance).toContain('/attendance/scan');
+        },
+    );
+
+    test('nobody else is offered the page of the administration', () => {
+        const others = ROLES.filter(
+            (role) => !['owner', 'admin', 'branch_admin'].includes(role),
+        );
+
+        for (const role of others)
+            expect(Object.values(menuOf(role)).flat()).not.toContain(page);
+    });
+
+    test('a person finds their own card under their account', () => {
+        const student = buildNavigation(can('student'))
+            .flatMap(({ items }) => items)
+            .find(({ href }) => href === '/student/id-card');
+
+        expect(menuOf('student').account).toContain('/student/id-card');
+        expect(menuOf('staff').account).toContain('/staff/id-card');
+        // It is a PDF, which a page visit cannot open.
+        expect(student?.file).toBe(true);
+        for (const role of ['owner', 'admin', 'branch_admin'] as const)
+            expect(Object.values(menuOf(role)).flat()).not.toContain(
+                '/student/id-card',
+            );
+    });
+});
+
+describe('the open page', () => {
+    test.each([
+        ['/admin/dashboard', 'overview/admin-dashboard'],
+        ['/admin/students', 'students/students'],
+        ['/admin/students/12/edit', 'students/students'],
+        ['/admin/students?class_id=3&page=2', 'students/students'],
+        ['/admin/students/', 'students/students'],
+        // The closer of two that fit, never both.
+        ['/admin/attendance', 'attendance/admin-attendance'],
+        ['/admin/attendance/history', 'attendance/admin-attendance'],
+        ['/admin/attendance/dashboard', 'attendance/attendance-dashboard'],
+        ['/admin/attendance/id-cards', 'documents/id-cards'],
+        ['/admin/attendance/id-cards?type=staff', 'documents/id-cards'],
+        ['/admin/documents/id-cards', 'documents/id-cards'],
+        ['/admin/documents/result-cards', 'documents/result-cards'],
+        ['/admin/settings/attendance-alerts', 'settings/attendance-alerts'],
+        ['/admin/settings/demo-data', 'settings/demo-data'],
+        ['/settings/appearance', 'account/profile'],
+    ])('%s belongs to %s', (url, item) => {
+        expect(activeFor('owner', url)).toBe(item);
+    });
+
+    test('every link of the menu marks itself', () => {
+        for (const role of ROLES) {
+            const groups = buildNavigation(can(role));
+
+            for (const item of groups.flatMap(({ items }) => items))
+                expect(findActiveNavItem(groups, item.href)?.item.key).toBe(
+                    item.key,
+                );
+        }
+    });
+
+    test('a part of a page is marked by its hash, another hash by its page', () => {
+        const at = (hash: string) =>
+            activeFor('staff', `/staff/dashboard${hash}`);
+
+        expect(at('')).toBe('overview/staff-dashboard');
+        expect(at('#classes')).toMatch(/^academics\//);
+        expect(at('#unknown')).toBe('overview/staff-dashboard');
+    });
+
+    test('a name that only begins the same is another page', () => {
+        expect(activeFor('owner', '/admin/studentship')).toBeNull();
+        expect(activeFor('owner', '/somewhere-else')).toBeNull();
+    });
+
+    test('a parent reading about a child stays on the dashboard', () => {
+        expect(activeFor('parent', '/parent/children/7/fees')).toBe(
+            'overview/parent-dashboard',
+        );
+    });
+});

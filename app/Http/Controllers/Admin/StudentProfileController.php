@@ -15,6 +15,8 @@ use App\Models\StudentGuardian;
 use App\Models\StudentHifzMonthlySummary;
 use App\Models\StudentSection;
 use App\Models\Tenant;
+use App\Services\Attendance\AttendanceSettings;
+use App\Services\Attendance\Rate;
 use App\Services\StudentLoginLinks;
 use App\Support\SafeOriginalFilename;
 use App\Support\StudentAccess;
@@ -201,10 +203,7 @@ class StudentProfileController extends Controller
                 'active_students_count' => $section->active_students_count,
             ]);
         $presentCount = $attendance->whereIn('status', ['present', 'late'])->count();
-        $halfDayCount = $attendance->where('status', 'half_day')->count();
-        $attendancePercent = $attendance->count() > 0
-            ? round((($presentCount + $halfDayCount * 0.5) / $attendance->count()) * 100, 1)
-            : 0;
+        $attendancePercent = Rate::here($attendance->countBy('status')->all());
 
         return Inertia::render('admin/student-profile', [
             'student' => [
@@ -268,6 +267,7 @@ class StudentProfileController extends Controller
                 'absent' => $attendance->where('status', 'absent')->count(),
                 'leave' => $attendance->whereIn('status', ['excused', 'leave'])->count(),
                 'percentage' => $attendancePercent,
+                'sessionNames' => app(AttendanceSettings::class)->names(),
             ],
             'feeInvoices' => $feeInvoices->map(fn (StudentFeeInvoice $invoice): array => [
                 'id' => $invoice->id,

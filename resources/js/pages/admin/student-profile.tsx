@@ -236,7 +236,7 @@ function StudentProfileDesktop({
                         {info(t('dash.class'), student.class?.name)}
                         {info(t('dash.section'), student.section?.name)}
                         {info(t('studentProfile.academicYear'), student.academic_year)}
-                        {info(t('studentProfile.attendance'), `${attendance.percentage}%`)}
+                        {info(t('studentProfile.attendance'), attendance.percentage === null ? '—' : `${attendance.percentage}%`)}
                         {info(t('studentProfile.feeBalance'), feeInvoices.reduce((total, bill) => total + Number(bill.balance), 0))}
                         {info(t('studentProfile.hifzEnrollment'), hifz.enrollment?.hifz_program
                             ? t('studentProfile.enrolled')
@@ -383,21 +383,21 @@ function StudentProfileDesktop({
                 {tab === 'Attendance' && (
                     <div className="space-y-3">
                         <div className="grid gap-3 sm:grid-cols-4">
-                            {info(t('studentProfile.percentage'), `${attendance.percentage}%`)}
+                            {info(t('studentProfile.percentage'), attendance.percentage === null ? '—' : `${attendance.percentage}%`)}
                             {info(t('offline.present'), attendance.present)}
                             {info(t('offline.absent'), attendance.absent)}
                             {info(t('offline.leave'), attendance.leave)}
                         </div>
                         {attendance.records.map((record: Record<string, any>) => (
                             <div key={record.id} className="grid grid-cols-1 gap-3 rounded-lg border p-3 text-sm sm:grid-cols-4">
-                                <span>{record.date}</span><span>{word(record.session)}</span><span>{word(record.status)}</span><span>{record.note || '—'}</span>
+                                <span>{record.date}</span><span>{attendance.sessionNames[record.session] ?? record.session}</span><span>{word(record.status)}</span><span>{record.note || '—'}</span>
                             </div>
                         ))}
                         {attendance.history?.map((history: Record<string, any>) => (
                             <div key={history.id} className="grid grid-cols-1 gap-3 rounded-lg border p-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
                                 <span>{history.date}</span>
-                                <span>{history.previous_status || t('mobile.unmarked')} → {history.new_status}</span>
-                                <span>{history.session}</span>
+                                <span>{history.previous_status ? word(history.previous_status) : t('mobile.unmarked')} <span aria-hidden="true" className="inline-block rtl:rotate-180">→</span> {word(history.new_status)}</span>
+                                <span>{attendance.sessionNames[history.session] ?? history.session}</span>
                                 <span>{history.reason || t('studentProfile.attendanceUpdated')}</span>
                             </div>
                         ))}

@@ -12,7 +12,7 @@
         <button type="button" onclick="window.print()">{{ __('Print or save as PDF') }}</button>
     </div>
     <section class="sheet">
-        @include('documents.partials.money-header', ['number' => $day(now())])
+        @include('documents.partials.money-header', ['number' => $day(now($tenant->timezone ?: 'Asia/Karachi')), 'numberDir' => 'auto'])
         <h2>{{ $title }}</h2>
         @if ($subtitle)<p>{{ $subtitle }}</p>@endif
         @foreach ($tables as $table)

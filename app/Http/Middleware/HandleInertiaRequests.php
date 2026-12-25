@@ -7,8 +7,10 @@ use App\Models\TenantInvitation;
 use App\Support\LocaleManager;
 use App\Support\NavigationPermissions;
 use App\Tenancy\TenantContext;
+use Closure;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
+use Symfony\Component\HttpFoundation\Response;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -29,6 +31,23 @@ class HandleInertiaRequests extends Middleware
     public function version(Request $request): ?string
     {
         return parent::version($request);
+    }
+
+    /**
+     * A page that refreshes itself every minute only reads. If it saved the
+     * session too, it could use up or overwrite the answer to something the
+     * person saves at the same moment, and an error would never be seen.
+     */
+    public function handle(Request $request, Closure $next): Response
+    {
+        $response = parent::handle($request, $next);
+
+        if ($request->isMethod('GET') && $request->headers->has('X-Refresh')) {
+            // StartSession does not save the session of such a request.
+            $request->attributes->set('precognitive', true);
+        }
+
+        return $response;
     }
 
     /**

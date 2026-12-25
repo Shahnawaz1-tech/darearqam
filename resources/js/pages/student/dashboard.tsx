@@ -124,11 +124,12 @@ export type Props = Record<string, unknown> & {
         }[];
     };
     attendance: {
-        percent: number;
+        percent: number | null;
         present: number;
         absent: number;
+        other: number;
         total: number;
-        trend: string;
+        trend: 'steady' | 'dropping' | null;
     };
     threads: {
         id: number;
@@ -449,7 +450,7 @@ export default function StudentDashboard(props: Props) {
                             <KpiCard
                                 label={t.attendance}
                                 value={
-                                    props.attendance.total > 0
+                                    props.attendance.percent !== null
                                         ? `${props.attendance.percent}%`
                                         : '—'
                                 }
@@ -502,6 +503,7 @@ export default function StudentDashboard(props: Props) {
                                 value={props.attendance.percent}
                                 present={props.attendance.present}
                                 absent={props.attendance.absent}
+                                other={props.attendance.other}
                                 total={props.attendance.total}
                                 trend={props.attendance.trend}
                                 t={t}

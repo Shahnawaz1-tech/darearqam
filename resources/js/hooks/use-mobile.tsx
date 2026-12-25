@@ -1,36 +1,31 @@
-import { useSyncExternalStore } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 
-const MOBILE_BREAKPOINT = 768;
+/** Phones use the bottom bar and drawer; tablets a narrow sidebar. */
+const MOBILE = '(max-width: 767px)';
+const TABLET = '(min-width: 768px) and (max-width: 1023px)';
 
-const mql =
-    typeof window === 'undefined'
-        ? undefined
-        : window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`);
+function useMediaQuery(query: string): boolean {
+    const subscribe = useCallback(
+        (onChange: () => void) => {
+            const list = window.matchMedia(query);
+            list.addEventListener('change', onChange);
 
-function mediaQueryListener(callback: (event: MediaQueryListEvent) => void) {
-    if (!mql) {
-        return () => {};
-    }
+            return () => list.removeEventListener('change', onChange);
+        },
+        [query],
+    );
 
-    mql.addEventListener('change', callback);
-
-    return () => {
-        mql.removeEventListener('change', callback);
-    };
-}
-
-function isSmallerThanBreakpoint(): boolean {
-    return mql?.matches ?? false;
-}
-
-function getServerSnapshot(): boolean {
-    return false;
+    return useSyncExternalStore(
+        subscribe,
+        () => window.matchMedia(query).matches,
+        () => false,
+    );
 }
 
 export function useIsMobile(): boolean {
-    return useSyncExternalStore(
-        mediaQueryListener,
-        isSmallerThanBreakpoint,
-        getServerSnapshot,
-    );
+    return useMediaQuery(MOBILE);
+}
+
+export function useIsTablet(): boolean {
+    return useMediaQuery(TABLET);
 }

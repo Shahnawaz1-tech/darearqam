@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'dar-e-arqam-static-';
-const CACHE_NAME = `${CACHE_PREFIX}v2`;
+const CACHE_NAME = `${CACHE_PREFIX}v3`;
 const OFFLINE_SHELL = '/offline-shell';
 
 self.addEventListener('install', (event) => {
@@ -91,6 +91,7 @@ async function syncOfflineAttendance() {
             request.onerror = () => reject(request.error);
         });
         let didWork = false;
+        let isLeft = false;
         for (const credential of credentials) {
             const rows = await new Promise((resolve, reject) => {
                 const transaction = db.transaction('outbox', 'readonly');
@@ -122,7 +123,12 @@ async function syncOfflineAttendance() {
                 },
                 body: JSON.stringify({ device_token: deviceToken, operations }),
             });
-            if (!response.ok) continue;
+            if (!response.ok) {
+                // An expired or revoked device stays refused; anything else may pass.
+                if (response.status !== 401 && response.status !== 403)
+                    isLeft = true;
+                continue;
+            }
             const payload = await response.json();
             const byId = new Map(
                 payload.results.map((result) => [result.operationId, result]),
@@ -131,9 +137,16 @@ async function syncOfflineAttendance() {
                 const transaction = db.transaction('outbox', 'readwrite');
                 for (const row of pending) {
                     const result = byId.get(row.id);
-                    if (result)
+                    // Another answer means the server is still busy with it.
+                    if (
+                        result &&
+                        ['accepted', 'conflict', 'rejected'].includes(
+                            result.status,
+                        )
+                    )
                         transaction.objectStore('outbox').put({
                             ...row,
+                            lastError: undefined,
                             result: {
                                 status: result.status,
                                 detail: result.detail,
@@ -144,6 +157,8 @@ async function syncOfflineAttendance() {
                 transaction.onerror = () => reject(transaction.error);
             });
             didWork = true;
+            if (rows.filter((row) => !row.result).length > pending.length)
+                isLeft = true;
         }
         if (didWork) {
             const clients = await self.clients.matchAll({
@@ -154,6 +169,8 @@ async function syncOfflineAttendance() {
                 client.postMessage({ type: 'OFFLINE_ATTENDANCE_SYNCED' }),
             );
         }
+        // The browser calls again later when this fails.
+        if (isLeft) throw new Error('Some attendance is still waiting.');
     } finally {
         db.close();
     }

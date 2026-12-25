@@ -10,6 +10,7 @@ use App\Models\Student;
 use App\Models\StudentCertificate;
 use App\Models\StudentFeeInvoice;
 use App\Models\StudentFeePayment;
+use App\Services\AttendanceQrCredentialService;
 use App\Services\Finance\FeePrinter;
 use App\Services\ResultCardPrinter;
 use App\Support\StudentAccess;
@@ -57,21 +58,27 @@ class DocumentController extends Controller
                     ->orWhere('roll_number', 'like', "%{$search}%"));
             })
             ->when($request->filled('class_id'), fn ($q) => $q->where('class_id', (int) $request->integer('class_id')))
+            // Only an active student can have an ID card.
+            ->when($section === 'id-cards', fn ($q) => $q->where('status', 'active'))
             ->orderBy('name')
             ->paginate(25)
-            ->withQueryString()
-            ->through(fn (Student $student): array => [
-                'id' => $student->id,
-                'name' => $student->name,
-                'father_name' => $student->father_name,
-                'admission_number' => $student->admission_number,
-                'roll_number' => $student->roll_number,
-                'class_name' => $student->class?->name,
-                'section_name' => $student->section?->name,
-                'session_name' => $student->academicSession?->name,
-                'status' => $student->status,
-                'photo' => $student->photo ? route('student-files.students.photo', $student) : null,
-            ]);
+            ->withQueryString();
+        $cards = $section === 'id-cards'
+            ? app(AttendanceQrCredentialService::class)->working((int) $tenant->id, 'student', $students->getCollection()->modelKeys())
+            : collect();
+        $students = $students->through(fn (Student $student): array => [
+            'id' => $student->id,
+            'name' => $student->name,
+            'father_name' => $student->father_name,
+            'admission_number' => $student->admission_number,
+            'roll_number' => $student->roll_number,
+            'class_name' => $student->class?->name,
+            'section_name' => $student->section?->name,
+            'session_name' => $student->academicSession?->name,
+            'status' => $student->status,
+            'photo' => $student->photo ? route('student-files.students.photo', $student) : null,
+            'card_issued_at' => $cards->get($student->id)?->issued_at->toIso8601String(),
+        ]);
 
         $branchId = app(StudentAccess::class)->branchLimit($request->user());
         $classes = MadrasaClass::active()->where('tenant_id', $tenant->id)

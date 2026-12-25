@@ -38,6 +38,9 @@ use Illuminate\Support\Str;
  * @property array<string, mixed>|null $result_settings
  * @property array{due_day?: int, challan_note?: string|null}|null $finance_settings
  * @property array<string, mixed>|null $admission_settings Read through AdmissionOptions.
+ * @property array<string, mixed>|null $syllabus_settings Read through SyllabusSettings.
+ * @property array<string, mixed>|null $attendance_settings Read through AttendanceSettings.
+ * @property array<string, mixed>|null $attendance_alert_settings Read through AlertSettings.
  * @property-read TenantMembership $pivot
  */
 #[Fillable([
@@ -63,6 +66,8 @@ class Tenant extends Model
             'result_settings' => 'array',
             'finance_settings' => 'array',
             'admission_settings' => 'array',
+            'syllabus_settings' => 'array',
+            'attendance_settings' => 'array',
             'approved_at' => 'datetime',
             'is_trial' => 'boolean',
             'access_ends_on' => 'date',

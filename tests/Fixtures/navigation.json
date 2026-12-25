@@ -1,0 +1,479 @@
+{
+    "owner": {
+        "can": [
+            "madrasa.member",
+            "admin.dashboard",
+            "admission.manage",
+            "students.view",
+            "classes.view",
+            "sessions.view",
+            "staff.view",
+            "users.manage",
+            "registrations.review",
+            "attendance.view",
+            "attendance.scan",
+            "fees.view",
+            "money.record",
+            "salary.own",
+            "hostel.work",
+            "library.work",
+            "library.own",
+            "notices.manage",
+            "homepage.manage",
+            "branches.manage",
+            "branding.update",
+            "search.use",
+            "notifications.view",
+            "exams.manage",
+            "syllabus.admin",
+            "offline.prepare"
+        ],
+        "menu": {
+            "overview": ["/admin/dashboard"],
+            "students": [
+                "/admin/students",
+                "/admin/admissions",
+                "/admin/admission-applications",
+                "/admin/admission",
+                "/admin/enrollments",
+                "/admin/promotions",
+                "/admin/admission-settings"
+            ],
+            "academics": [
+                "/admin/academics",
+                "/admin/academic-sessions",
+                "/admin/departments",
+                "/admin/classes",
+                "/admin/sections",
+                "/admin/subjects",
+                "/admin/timetable",
+                "/admin/miqdar/dashboard",
+                "/admin/syllabus"
+            ],
+            "classwork": [
+                "/admin/homework",
+                "/admin/class-diary",
+                "/admin/remarks"
+            ],
+            "staff": ["/admin/staff", "/admin/teacher-assignments"],
+            "attendance": [
+                "/admin/attendance",
+                "/admin/attendance/dashboard",
+                "/attendance/scan",
+                "/admin/leave-requests"
+            ],
+            "quran": ["/admin/hifz"],
+            "exams": ["/admin/exams", "/admin/wifaq"],
+            "finance": [
+                "/admin/fees/setup",
+                "/admin/fees",
+                "/admin/fees/defaulters",
+                "/admin/expenses",
+                "/admin/salaries",
+                "/admin/donations",
+                "/admin/cash-book",
+                "/my/salary"
+            ],
+            "documents": [
+                "/admin/attendance/id-cards",
+                "/admin/documents/result-cards",
+                "/admin/documents/certificates",
+                "/admin/documents/fee-vouchers",
+                "/admin/documents/fee-receipts",
+                "/admin/documents/student-reports",
+                "/admin/reports"
+            ],
+            "hostel": ["/hostel"],
+            "library": ["/library", "/library/loans", "/my/library"],
+            "communication": [
+                "/admin/notices",
+                "/admin/messages",
+                "/admin/contact-inquiries"
+            ],
+            "website": ["/admin/homepage"],
+            "settings": [
+                "/admin/settings",
+                "/admin/branches",
+                "/admin/users",
+                "/admin/user-approvals",
+                "/admin/settings/attendance-alerts",
+                "/admin/settings/demo-data"
+            ],
+            "account": ["/settings/profile", "/offline/setup"]
+        }
+    },
+    "admin": {
+        "can": [
+            "madrasa.member",
+            "admin.dashboard",
+            "admission.manage",
+            "students.view",
+            "classes.view",
+            "sessions.view",
+            "staff.view",
+            "users.manage",
+            "registrations.review",
+            "attendance.view",
+            "attendance.scan",
+            "fees.view",
+            "money.record",
+            "salary.own",
+            "hostel.work",
+            "library.work",
+            "library.own",
+            "notices.manage",
+            "homepage.manage",
+            "branches.manage",
+            "branding.update",
+            "search.use",
+            "notifications.view",
+            "exams.manage",
+            "syllabus.admin",
+            "offline.prepare"
+        ],
+        "menu": {
+            "overview": ["/admin/dashboard"],
+            "students": [
+                "/admin/students",
+                "/admin/admissions",
+                "/admin/admission-applications",
+                "/admin/admission",
+                "/admin/enrollments",
+                "/admin/promotions",
+                "/admin/admission-settings"
+            ],
+            "academics": [
+                "/admin/academics",
+                "/admin/academic-sessions",
+                "/admin/departments",
+                "/admin/classes",
+                "/admin/sections",
+                "/admin/subjects",
+                "/admin/timetable",
+                "/admin/miqdar/dashboard",
+                "/admin/syllabus"
+            ],
+            "classwork": [
+                "/admin/homework",
+                "/admin/class-diary",
+                "/admin/remarks"
+            ],
+            "staff": ["/admin/staff", "/admin/teacher-assignments"],
+            "attendance": [
+                "/admin/attendance",
+                "/admin/attendance/dashboard",
+                "/attendance/scan",
+                "/admin/leave-requests"
+            ],
+            "quran": ["/admin/hifz"],
+            "exams": ["/admin/exams", "/admin/wifaq"],
+            "finance": [
+                "/admin/fees/setup",
+                "/admin/fees",
+                "/admin/fees/defaulters",
+                "/admin/expenses",
+                "/admin/salaries",
+                "/admin/donations",
+                "/admin/cash-book",
+                "/my/salary"
+            ],
+            "documents": [
+                "/admin/attendance/id-cards",
+                "/admin/documents/result-cards",
+                "/admin/documents/certificates",
+                "/admin/documents/fee-vouchers",
+                "/admin/documents/fee-receipts",
+                "/admin/documents/student-reports",
+                "/admin/reports"
+            ],
+            "hostel": ["/hostel"],
+            "library": ["/library", "/library/loans", "/my/library"],
+            "communication": [
+                "/admin/notices",
+                "/admin/messages",
+                "/admin/contact-inquiries"
+            ],
+            "website": ["/admin/homepage"],
+            "settings": [
+                "/admin/settings",
+                "/admin/branches",
+                "/admin/users",
+                "/admin/user-approvals",
+                "/admin/settings/attendance-alerts",
+                "/admin/settings/demo-data"
+            ],
+            "account": ["/settings/profile", "/offline/setup"]
+        }
+    },
+    "branch_admin": {
+        "can": [
+            "madrasa.member",
+            "admin.dashboard",
+            "admission.manage",
+            "students.view",
+            "classes.view",
+            "staff.view",
+            "users.manage",
+            "attendance.view",
+            "attendance.scan",
+            "fees.view",
+            "money.record",
+            "salary.own",
+            "hostel.work",
+            "library.work",
+            "library.own",
+            "notices.manage",
+            "search.use",
+            "notifications.view",
+            "exams.manage",
+            "syllabus.admin",
+            "offline.prepare"
+        ],
+        "menu": {
+            "overview": ["/admin/dashboard"],
+            "students": [
+                "/admin/students",
+                "/admin/admissions",
+                "/admin/admission-applications",
+                "/admin/admission",
+                "/admin/enrollments",
+                "/admin/promotions",
+                "/admin/admission-settings"
+            ],
+            "academics": [
+                "/admin/academics",
+                "/admin/departments",
+                "/admin/classes",
+                "/admin/sections",
+                "/admin/subjects",
+                "/admin/timetable",
+                "/admin/miqdar/dashboard",
+                "/admin/syllabus"
+            ],
+            "classwork": [
+                "/admin/homework",
+                "/admin/class-diary",
+                "/admin/remarks"
+            ],
+            "staff": ["/admin/staff", "/admin/teacher-assignments"],
+            "attendance": [
+                "/admin/attendance",
+                "/admin/attendance/dashboard",
+                "/attendance/scan",
+                "/admin/leave-requests"
+            ],
+            "quran": ["/admin/hifz"],
+            "exams": ["/admin/exams", "/admin/wifaq"],
+            "finance": [
+                "/admin/fees/setup",
+                "/admin/fees",
+                "/admin/fees/defaulters",
+                "/admin/expenses",
+                "/admin/salaries",
+                "/admin/donations",
+                "/admin/cash-book",
+                "/my/salary"
+            ],
+            "documents": [
+                "/admin/attendance/id-cards",
+                "/admin/documents/result-cards",
+                "/admin/documents/certificates",
+                "/admin/documents/fee-vouchers",
+                "/admin/documents/fee-receipts",
+                "/admin/documents/student-reports",
+                "/admin/reports"
+            ],
+            "hostel": ["/hostel"],
+            "library": ["/library", "/library/loans", "/my/library"],
+            "communication": [
+                "/admin/notices",
+                "/admin/messages",
+                "/admin/contact-inquiries"
+            ],
+            "settings": ["/admin/users"],
+            "account": ["/settings/profile", "/offline/setup"]
+        }
+    },
+    "accountant": {
+        "can": [
+            "madrasa.member",
+            "students.view",
+            "fees.view",
+            "money.record",
+            "salary.own",
+            "hostel.work",
+            "library.work",
+            "library.own",
+            "offline.prepare"
+        ],
+        "menu": {
+            "students": ["/admin/students"],
+            "finance": [
+                "/admin/fees/setup",
+                "/admin/fees",
+                "/admin/fees/defaulters",
+                "/admin/expenses",
+                "/admin/salaries",
+                "/admin/donations",
+                "/admin/cash-book",
+                "/my/salary"
+            ],
+            "hostel": ["/hostel"],
+            "library": ["/library", "/library/loans", "/my/library"],
+            "account": ["/settings/profile", "/offline/setup"]
+        }
+    },
+    "computer_operator": {
+        "can": [
+            "madrasa.member",
+            "salary.own",
+            "hostel.work",
+            "library.work",
+            "library.own",
+            "syllabus.operator"
+        ],
+        "menu": {
+            "academics": ["/operator/syllabus"],
+            "finance": ["/my/salary"],
+            "hostel": ["/hostel"],
+            "library": ["/library", "/library/loans", "/my/library"],
+            "account": ["/settings/profile"]
+        }
+    },
+    "staff": {
+        "can": [
+            "madrasa.member",
+            "admission.examine",
+            "users.manage",
+            "registrations.review",
+            "attendance.scan",
+            "salary.own",
+            "hostel.work",
+            "library.work",
+            "library.own",
+            "staff.dashboard",
+            "exams.teach",
+            "syllabus.teacher",
+            "offline.prepare"
+        ],
+        "menu": {
+            "overview": ["/staff/dashboard"],
+            "students": ["/admission-meetings"],
+            "academics": [
+                "/staff/dashboard#classes",
+                "/teacher/subjects",
+                "/teacher/timetable",
+                "/teacher/miqdar/teach",
+                "/teacher/syllabus"
+            ],
+            "classwork": [
+                "/teacher/homework",
+                "/teacher/class-diary",
+                "/teacher/remarks"
+            ],
+            "attendance": [
+                "/teacher/attendance",
+                "/staff/attendance",
+                "/attendance/scan",
+                "/teacher/leave-requests"
+            ],
+            "quran": ["/teacher/hifz"],
+            "exams": ["/teacher/exams", "/staff/dashboard#performance"],
+            "finance": ["/my/salary"],
+            "hostel": ["/hostel"],
+            "library": ["/library", "/library/loans", "/my/library"],
+            "communication": [
+                "/staff/dashboard#announcements",
+                "/teacher/messages"
+            ],
+            "settings": ["/admin/users", "/admin/user-approvals"],
+            "account": ["/settings/profile", "/staff/id-card", "/offline/setup"]
+        }
+    },
+    "member": {
+        "can": [
+            "madrasa.member",
+            "admission.examine",
+            "users.manage",
+            "registrations.review",
+            "attendance.scan",
+            "salary.own",
+            "hostel.work",
+            "library.work",
+            "library.own",
+            "staff.dashboard",
+            "exams.teach",
+            "offline.prepare"
+        ],
+        "menu": {
+            "overview": ["/staff/dashboard"],
+            "students": ["/admission-meetings"],
+            "academics": [
+                "/staff/dashboard#classes",
+                "/teacher/subjects",
+                "/teacher/timetable",
+                "/teacher/miqdar/teach"
+            ],
+            "classwork": [
+                "/teacher/homework",
+                "/teacher/class-diary",
+                "/teacher/remarks"
+            ],
+            "attendance": [
+                "/teacher/attendance",
+                "/staff/attendance",
+                "/attendance/scan",
+                "/teacher/leave-requests"
+            ],
+            "quran": ["/teacher/hifz"],
+            "exams": ["/teacher/exams", "/staff/dashboard#performance"],
+            "finance": ["/my/salary"],
+            "hostel": ["/hostel"],
+            "library": ["/library", "/library/loans", "/my/library"],
+            "communication": [
+                "/staff/dashboard#announcements",
+                "/teacher/messages"
+            ],
+            "settings": ["/admin/users", "/admin/user-approvals"],
+            "account": ["/settings/profile", "/staff/id-card", "/offline/setup"]
+        }
+    },
+    "student": {
+        "can": [
+            "madrasa.member",
+            "hostel.own",
+            "library.own",
+            "student.portal",
+            "offline.prepare"
+        ],
+        "menu": {
+            "overview": ["/student/dashboard"],
+            "academics": ["/student/courses", "/student/timetable"],
+            "classwork": ["/student/homework", "/student/class-diary"],
+            "attendance": ["/student/attendance", "/student/leave-requests"],
+            "exams": ["/student/results"],
+            "finance": ["/student/fees"],
+            "hostel": ["/my/hostel"],
+            "library": ["/my/library"],
+            "communication": ["/student/notices", "/student/discussions"],
+            "account": [
+                "/student/profile",
+                "/student/id-card",
+                "/offline/setup"
+            ]
+        }
+    },
+    "parent": {
+        "can": [
+            "madrasa.member",
+            "hostel.own",
+            "parent.dashboard",
+            "offline.prepare"
+        ],
+        "menu": {
+            "overview": ["/parent/dashboard"],
+            "hostel": ["/my/hostel"],
+            "account": ["/settings/profile", "/offline/setup"]
+        }
+    }
+}

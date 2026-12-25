@@ -36,7 +36,7 @@ export function NavUser() {
                         <SidebarMenuButton
                             size="lg"
                             aria-label={t('navUser.openAccountMenu')}
-                            className="group h-12 border border-transparent text-sidebar-accent-foreground transition-colors hover:border-sidebar-border/70 hover:bg-sidebar-accent data-[state=open]:border-sidebar-border/70 data-[state=open]:bg-sidebar-accent"
+                            className="group h-12 border border-transparent text-sidebar-accent-foreground transition-colors group-data-[collapsible=icon]:size-11! group-data-[collapsible=icon]:justify-center hover:border-sidebar-border/70 hover:bg-sidebar-accent data-[state=open]:border-sidebar-border/70 data-[state=open]:bg-sidebar-accent"
                             data-test="sidebar-menu-button"
                         >
                             <UserInfo

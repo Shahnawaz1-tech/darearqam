@@ -13,3 +13,6 @@ export function toUrl(url: NonNullable<InertiaLinkProps['href']>): string {
 
 /** Used as a ref: brings an element into view when it first appears. */
 export const reveal = (node: HTMLElement | null) => node?.scrollIntoView({ block: 'nearest' });
+
+/** A name inside a sentence of another writing direction keeps the date or number beside it in place. */
+export const isolate = (text: string) => `\u2068${text}\u2069`;
