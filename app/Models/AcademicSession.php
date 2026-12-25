@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -63,9 +64,10 @@ class AcademicSession extends TenantOwnedModel
         return $this->hasMany(Student::class, 'academic_session_id');
     }
 
+    /** Without a date it is today in the madrasa, not on the server, that counts. */
     public function admissionsAreOpen(?Carbon $date = null): bool
     {
-        $date ??= today();
+        $date ??= Carbon::parse(app(TenantContext::class)->today()->toDateString());
 
         return $this->is_active
             && ($this->admissions_open_at === null || $date->greaterThanOrEqualTo($this->admissions_open_at))

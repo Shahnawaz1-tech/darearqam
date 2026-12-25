@@ -268,6 +268,65 @@ test('admission form is ready when the current active session window and class a
             ->where('admissionReady', true));
 });
 
+test('the admission page says when admissions open or closed and who can change the dates', function (string $now, bool $upcoming) {
+    $admin = User::factory()->create();
+    $tenant = createStudentCrudTenant($admin);
+    $accountant = User::factory()->create();
+    $tenant->users()->attach($accountant->id, ['role' => Tenant::ROLE_ACCOUNTANT]);
+    $this->travelTo($now);
+    $session = AcademicSession::create([
+        'name' => '1448-1449 AH', 'code' => '1448', 'is_active' => true, 'is_current' => true,
+        'admissions_open_at' => '2027-01-02', 'admissions_close_at' => '2027-03-01',
+    ]);
+    MadrasaClass::create(['name' => 'Qaida', 'type' => 'general', 'session' => $session->name, 'academic_session_id' => $session->id, 'is_active' => true]);
+
+    $page = fn (User $user) => $this->actingAs($user)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.admission.create'))->assertOk();
+
+    $page($admin)->assertInertia(fn ($inertia) => $inertia
+        ->where('admissionReady', false)
+        ->where('admissionWindowOpen', false)
+        ->where('admissionWindow', [
+            'session_name' => '1448-1449 AH',
+            'opens_at' => '2027-01-02',
+            'closes_at' => '2027-03-01',
+            'upcoming' => $upcoming,
+            'edit_url' => "/admin/academic-sessions/{$session->id}/edit",
+        ]));
+    $page($accountant)->assertInertia(fn ($inertia) => $inertia->where('admissionWindow.edit_url', null));
+})->with([
+    'before they open' => ['2026-12-25 12:00:00', true],
+    'after they closed' => ['2027-03-02 12:00:00', false],
+]);
+
+test('admissions open and close with the day of the madrasa, not of the server', function (string $utc, bool $open) {
+    $admin = User::factory()->create();
+    $tenant = createStudentCrudTenant($admin);
+    $this->travelTo($utc);
+    $session = AcademicSession::create([
+        'name' => '2027', 'code' => '2027', 'is_active' => true, 'is_current' => true,
+        'admissions_open_at' => '2027-01-02', 'admissions_close_at' => '2027-03-01',
+    ]);
+    $class = MadrasaClass::create(['name' => 'Qaida', 'type' => 'general', 'session' => '2027', 'academic_session_id' => $session->id, 'is_active' => true]);
+
+    $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.admission.create'))->assertOk()
+        ->assertInertia(fn ($page) => $page->where('admissionReady', $open)->where('admissionWindowOpen', $open));
+
+    $answer = $this->post(route('admin.students.store'), [
+        'name' => 'Boundary Student', 'father_name' => 'Guardian', 'class_id' => $class->id, 'academic_session_id' => $session->id,
+        'gender' => 'male', 'status' => 'active', 'admission_mode' => '1', 'admission_date' => '2027-01-02',
+        'date_of_birth' => '2015-03-15', 'address' => 'School Road',
+    ]);
+    $open ? $answer->assertSessionHasNoErrors() : $answer->assertSessionHasErrors('academic_session_id');
+    expect(Student::where('name', 'Boundary Student')->exists())->toBe($open);
+})->with([
+    'the evening before, in Pakistan' => ['2027-01-01 18:59:00', false],
+    'just after midnight in Pakistan' => ['2027-01-01 19:01:00', true],
+    'the last evening in Pakistan' => ['2027-03-01 18:59:00', true],
+    'the day after, in Pakistan' => ['2027-03-01 19:01:00', false],
+]);
+
 test('admission requires a section when the selected class has sections', function () {
     $admin = User::factory()->create();
     $tenant = createStudentCrudTenant($admin);
