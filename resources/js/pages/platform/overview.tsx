@@ -8,6 +8,7 @@ import {
     Inbox,
     Plus,
     Receipt,
+    ServerCrash,
     type LucideIcon,
 } from 'lucide-react';
 import { StudentBars } from '@/components/academics/bars';
@@ -27,7 +28,7 @@ import { Button } from '@/components/ui/button';
 import { useRefresh } from '@/hooks/use-refresh';
 import { useI18n } from '@/lib/i18n';
 import type { TranslationKey } from '@/lib/i18n';
-import { activity } from '@/routes/platform';
+import { activity, server } from '@/routes/platform';
 import { index as demoRequests } from '@/routes/platform/demo-requests';
 import { create, index, show } from '@/routes/platform/madrasas';
 import { index as planPayments } from '@/routes/platform/payments';
@@ -66,6 +67,8 @@ type Props = {
     } | null;
     /** The last steps of everyone, only for the owner. */
     recent: LogEntry[] | null;
+    /** What must be put right on the server. Zero for everyone but the owner. */
+    serverProblems: number;
     needsTwoFactor: boolean;
     waiting: {
         id: number;
@@ -147,6 +150,7 @@ export default function Overview({
     payments,
     money,
     recent,
+    serverProblems,
     needsTwoFactor,
     waiting,
     ending,
@@ -163,6 +167,7 @@ export default function Overview({
         'payments',
         'money',
         'recent',
+        'serverProblems',
         'waiting',
         'ending',
         'joined',
@@ -190,6 +195,20 @@ export default function Overview({
             >
                 {needsTwoFactor && (
                     <TwoFactorNotice text={t('platform.home.twoFactor')} />
+                )}
+                {serverProblems > 0 && (
+                    <Link
+                        href={server()}
+                        className="flex items-center gap-3 rounded-2xl border border-danger-border bg-danger-soft p-4 text-sm font-medium text-danger-ink underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                        <ServerCrash
+                            className="size-5 shrink-0"
+                            aria-hidden="true"
+                        />
+                        {t('platform.home.server', {
+                            count: n(serverProblems),
+                        })}
+                    </Link>
                 )}
                 {payments > 0 && (
                     <Link

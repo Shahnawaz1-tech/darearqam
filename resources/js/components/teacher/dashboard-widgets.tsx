@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import { useI18n } from '@/lib/i18n';
-import { Bell, BookOpen, CalendarDays, CheckSquare, ClipboardCheck, FileText, GraduationCap, Library, Mail, MessageCircle, Users } from 'lucide-react';
+import { Bell, BookOpen, CheckSquare, Mail, MessageCircle, Users } from 'lucide-react';
 import type { Session } from '@/components/attendance/types';
 import type { TeacherCopy } from './copy';
 

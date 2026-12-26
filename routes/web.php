@@ -103,6 +103,7 @@ use App\Http\Controllers\Platform\PlanPaymentController;
 use App\Http\Controllers\Platform\PlatformAccountController;
 use App\Http\Controllers\Platform\PlatformStaffController;
 use App\Http\Controllers\Platform\ReportController as PlatformReportController;
+use App\Http\Controllers\Platform\ServerController;
 use App\Http\Controllers\Platform\SiteSettingsController;
 use App\Http\Controllers\Platform\SubscriptionController;
 use App\Http\Controllers\Public\AdmissionApplyController;
@@ -1055,6 +1056,9 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::patch('domains/{tenantDomain}', [DomainController::class, 'update'])->name('domains.update');
         Route::delete('domains/{tenantDomain}', [DomainController::class, 'destroy'])->name('domains.destroy');
         Route::get('activity', ActivityController::class)->name('activity');
+        Route::get('server', [ServerController::class, 'index'])->name('server');
+        Route::post('server/backup', [ServerController::class, 'backup'])->middleware('throttle:10,1')->name('server.backup');
+        Route::post('server/email', [ServerController::class, 'email'])->middleware('throttle:5,1')->name('server.email');
         Route::get('staff', [PlatformStaffController::class, 'index'])->name('staff.index');
         Route::post('staff', [PlatformStaffController::class, 'store'])->middleware('throttle:10,1')->name('staff.store');
         Route::patch('staff/{user}', [PlatformStaffController::class, 'update'])->middleware('throttle:10,1')->name('staff.update');

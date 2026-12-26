@@ -466,6 +466,9 @@ test('JazzCash gets a signed form and is asked before anything counts', function
     expect($checkoutUrl)->toBe(route('admin.plan.online.open', $checkout->reference));
 
     $page = $this->get($checkoutUrl)->assertOk()->assertHeader('Cache-Control', 'no-store, private');
+    // The browser may send this form to JazzCash, and only this page has that right.
+    expect($page->headers->get('Content-Security-Policy'))->toContain("form-action 'self' https: https://payments.jazzcash.com.pk;")
+        ->and($this->get('/admin/plan')->headers->get('Content-Security-Policy'))->toContain("form-action 'self';");
     preg_match_all('/name="([^"]+)" value="([^"]*)"/', $page->getContent(), $found);
     $fields = array_map(html_entity_decode(...), array_combine($found[1], $found[2]));
     $hash = $fields['pp_SecureHash'];

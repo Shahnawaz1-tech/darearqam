@@ -43,6 +43,10 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
+    // On MySQL every madrasa would get a real database on the server the tests run on.
+    if (DB::getDriverName() !== 'sqlite') {
+        $this->markTestSkipped('Separate databases are tested with SQLite files.');
+    }
     config(['tenancy.own_databases' => true]);
     (new MadrasaDatabaseServiceProvider(app()))->boot();
     $this->north = Tenant::create(['name' => 'North']);

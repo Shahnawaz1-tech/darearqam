@@ -4,7 +4,7 @@ Date: 26 December 2026. Branch `shan_darearqam`, commit `5945183`. Phase 1 of th
 
 Section 5 (separate databases) needs your review before any of it is built.
 
-**Update, 26 December 2026: steps 1 to 7 of section 7 are built. Step 6 and the separate databases of step 7 are switched off.** Sections 1 to 4 describe the state before that. What changed is in sections 9 to 16.
+**Update, 26 December 2026: all eight steps of section 7 are built. Step 6, the separate databases of step 7 and the payment gateways of step 8 are switched off.** Sections 1 to 4 describe the state before that. What changed is in sections 9 to 18.
 
 ## 1. Summary
 
@@ -553,3 +553,82 @@ Found this way and repaired: a wrong key told the owner to "pay into an account"
 - **JazzCash and Easypaisa** show their guides to merchants only. Their part follows public programs that use them, and the page says so. Their test payment shows whether it is right.
 - The webhook of Safepay needs the website on a public HTTPS address. Without it the regular check finds a payment within minutes.
 - Refunds are made in the gateway's account and then written down, as before.
+
+## 18. Built: ready for a public server, part 1
+
+26 December 2026. No migration. How to set up a server is in [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md). Part 2, daily backups, is section 19.
+
+### Found and repaired
+
+- **GitHub had never run a test.** Every run stopped after two seconds at the format check, because of 85 older files. The workflow now checks format, types and pages, and runs every test on SQLite and on MySQL 8.0. The older files stand in two lists (`format-later.ts`, `pint.json`) and the older static analysis messages in `phpstan-baseline.neon`; new ones fail.
+- **A password-reset email could carry a foreign address.** The site answered to any host name and wrote it into the link. Now only `APP_URL` and the madrasas' own addresses are answered on a public server.
+- **Reasons were hidden on a public server.** With `APP_DEBUG=false` people read "Unprocessable Content" instead of our own sentence, in a window over the page. Now the reason appears as a message in their language, and the form keeps what was typed.
+- **The example settings could not send any email:** `MAIL_SCHEME=tls` is refused by the mail library. It is `smtp` now, with a note.
+- Four test files worked only on SQLite, and three others left the wrong connection behind on MySQL.
+
+### New
+
+- **Security headers** with every answer, and a content security policy: a script that gets into a page as text does not run. Only the page that opens a payment gateway may send its form there.
+- **The page Server** (`/platform/server`, owner only) and `php artisan server:check`: 17 points in plain words, from https to the last sign of life of the daily work. The overview says how many must be put right. They only look; no key or password is ever shown.
+- **Pages for errors** in English, Urdu and Arabic.
+
+### Not tried, and open
+
+- **No real server, https, proxy or email provider.** The guide has not been rehearsed.
+- The new workflow has not run on GitHub yet; that needs a push.
+- ~~Nobody is told when something breaks.~~ Built, see section 20.
+- The camera for QR attendance was not tried with the new headers on a real phone.
+
+## 19. Built: ready for a public server, part 2 (backups)
+
+26 December 2026. No migration. Setting up, and bringing the site back, is in [BACKUPS.md](BACKUPS.md).
+
+### New
+
+- **Every night** `backup:run` saves each database and each uploaded file, checks what it wrote, copies it to a second place if one is named, and removes old ones: 14 days, then one of each week for 8 weeks. The newest is never removed.
+- **Every week** `backup:try` brings the newest one back into an empty database, compares it with the original and removes it again. It refuses a database that is in use or not empty.
+- **`backup:bring-back`** puts the whole site back. Only on the server, only while the site is closed, only after the name of the database was typed, and only after what is there now was saved as a backup of its own.
+- **The page Server** lists the last backups, says for each whether it is at the second place and whether it was tried, and has a button for one more. Nothing can be downloaded or brought back from the page.
+- **If a night fails**, every owner of the platform gets an email in their language, without the cause, because that can hold people's data. The cause is in the log. Since part 3 this email comes from `server:watch` (section 20), so it also arrives without a worker.
+
+### How it is built
+
+- `DatabaseCopy` uses MySQL's own programs. The account is given in a file only the server's user can read, never on the command line. `BackupPlace` keeps the folder, `SiteBackup` does the work, `MakeSiteBackup` is the button's job.
+- A backup counts only once its `backup.json` is written, and that is written last.
+- An uploaded file is kept once, under its checksum. A list that is damaged stops the clean-up, so good files are never taken for old ones.
+
+### Not tried, and open
+
+- The second place was only a folder on the same computer, and the work was never tried with many gigabytes.
+- `BACKUP_SECOND_PLACE` and `BACKUP_TEST_DATABASE` have to be set on the real server. Until then the page Server says so.
+- Backups are not encrypted, and there is no direct connection to a cloud storage.
+
+## 20. Built: ready for a public server, part 3 (alerts)
+
+26 December 2026. No migration. Setting up is in [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md), section 6.
+
+### New
+
+- **`server:watch`**, every five minutes, looks at six points that can break by themselves: database, daily work, work in the background, folders, free space and backups. What stays broken is told to every active owner of the platform by email, in their language, once, again after a day, and once more when it is in order.
+- **Errors of the software** are collected by kind and place, without their message, and sent at most once an hour. The page Server lists those of the last 7 days.
+- **A button for a test email** on the page Server. It goes only to the owner who presses it, and is switched off with the reason where no email leaves the server.
+- **`/up`** also says no when the database does not answer or `server:watch` has stopped, for a service outside.
+- **Every email in Urdu and Arabic** now runs from right to left, and its fixed parts (greeting, closing words, the line under the button) are translated. They were English before.
+
+### How it is built
+
+- `ServerWatch` relies on nothing it watches: it has a crontab line of its own, sends without the queue, and keeps its notes in files under `storage/framework/watch`. The owners' addresses are kept there too, encrypted, for the time when the database does not answer.
+- Something must stay broken for two looks in a row, so a restart is told to nobody. If an email cannot be sent, the same news is tried again five minutes later, and the page Server says so.
+- `ServerErrors` keeps at most 100 kinds for 7 days. The address of a page is kept as its pattern, `students/{student}`, never with a number.
+- On a developer's computer (`APP_ENV=local`) nobody is told anything.
+
+### Found and repaired while trying it
+
+- The confirmation of the test email never appeared: the page's list of errors was called `errors`, the name under which every page gets what was wrong with a form. It is called `failures` now.
+- The reason why a backup by button was refused was not shown either; it is now.
+
+### Not tried, and open
+
+- No real email provider and no real crontab. In the throwaway copy the emails went to a small mail server on the same computer.
+- If the whole server is gone, only a service outside can tell. Which one is the owner's choice.
+- Emails are the only way. There is no SMS or WhatsApp for alerts.

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\OnlineGateway;
 use App\Enums\PlatformRole;
+use App\Http\Middleware\SecurityHeaders;
 use App\Models\PaymentGateway;
 use App\Models\PlanCheckout;
 use App\Models\PlanInvoice;
@@ -97,9 +98,10 @@ class OnlinePayments
         $gateway = $this->gatewayOf($checkout);
         abort_unless($driver instanceof OpensWithForm && $gateway !== null && $checkout->state === PlanCheckout::OPEN, 404);
 
-        return response()->view('gateway-form', [
-            'name' => $checkout->gateway->label(), ...$driver->form($gateway, $checkout, $this->backUrl($checkout)),
-        ])->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'origin');
+        $form = $driver->form($gateway, $checkout, $this->backUrl($checkout));
+        SecurityHeaders::allowFormTo($form['url']);
+
+        return response()->view('gateway-form', ['name' => $checkout->gateway->label(), ...$form])->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'origin');
     }
 
     /** Asks the gateway how it stands. Without an answer nothing changes and it is asked again later. */

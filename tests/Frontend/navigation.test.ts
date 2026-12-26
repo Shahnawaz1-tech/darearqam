@@ -73,6 +73,7 @@ describe('the menu of each role', () => {
                 '/platform/domains',
                 '/platform/staff',
                 '/platform/activity',
+                '/platform/server',
             ],
             account: ['/settings/profile'],
         });

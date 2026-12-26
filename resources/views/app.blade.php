@@ -20,7 +20,7 @@
         @endif
 
         {{-- Apply the saved theme before first paint so pages never flash the wrong mode. --}}
-        <script>
+        <script nonce="{{ Vite::cspNonce() }}">
             (function () {
                 try {
                     var mode = localStorage.getItem('appearance') || 'system';

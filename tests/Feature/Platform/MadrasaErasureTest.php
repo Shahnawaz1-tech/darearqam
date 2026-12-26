@@ -110,6 +110,10 @@ function rowsOf(Tenant $madrasa, ?Connection $own = null): array
 
 function useOwnDatabases(): void
 {
+    // On MySQL every madrasa would get a real database on the server the tests run on.
+    if (DB::getDriverName() !== 'sqlite') {
+        test()->markTestSkipped('Separate databases are tested with SQLite files.');
+    }
     config(['tenancy.own_databases' => true]);
     (new MadrasaDatabaseServiceProvider(app()))->boot();
 }

@@ -51,6 +51,7 @@ import {
     School,
     Send,
     ScrollText,
+    Server,
     Settings,
     Settings2,
     ShieldCheck,
@@ -104,6 +105,7 @@ import { dashboard as parentDashboard } from '@/routes/parent';
 import {
     activity as platformActivity,
     home as platformHome,
+    server as platformServer,
 } from '@/routes/platform';
 import { index as platformDemoRequests } from '@/routes/platform/demo-requests';
 import { index as platformDomains } from '@/routes/platform/domains';
@@ -1080,6 +1082,13 @@ const PLATFORM_GROUPS: NavGroup[] = [
                 label: 'nav.platformActivity',
                 href: platformActivity.url(),
                 icon: ScrollText,
+                requires: ['platform.manage'],
+            },
+            {
+                key: 'platform-server',
+                label: 'nav.platformServer',
+                href: platformServer.url(),
+                icon: Server,
                 requires: ['platform.manage'],
             },
         ],

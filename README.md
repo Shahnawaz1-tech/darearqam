@@ -160,6 +160,9 @@ php artisan serve --host=127.0.0.1 --port=8000
 
 ## Production deployment
 
+The whole way, with the web server, the daily work, updates and the way back, is in
+[docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md). `php artisan server:check` says what a server still needs. In short:
+
 Set `.env` to production values and keep secrets outside Git:
 
 ```env
@@ -190,11 +193,16 @@ Because `QUEUE_CONNECTION=database` is used, keep `php artisan queue:work
 --tries=3` running under a process manager in production as well.
 
 Configure the web server document root to `public/`, enable HTTPS, and schedule
-`php artisan schedule:run` at one-minute intervals if scheduled tasks are used.
+`php artisan schedule:run` at one-minute intervals if scheduled tasks are used, and
+`php artisan server:watch` every five minutes: it emails the platform's owners when
+something on the server breaks.
 
 Madrasas can pay their plan invoices online once you have entered your own
 gateway keys. This needs HTTPS, the scheduler and the queue worker. See
 [docs/ONLINE_PAYMENTS.md](docs/ONLINE_PAYMENTS.md).
+
+The whole site is backed up every night, and `php artisan backup:bring-back` puts it back. See
+[docs/BACKUPS.md](docs/BACKUPS.md).
 
 A madrasa that was erased for good can be brought back from its last backup with
 `php artisan madrasa:bring-back backups/madrasa-…`. See

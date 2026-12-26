@@ -124,15 +124,11 @@ platform's pages and the codes up to date. It ends with an error when it finds a
 
 ## Backups
 
-Back up **every** database whose name begins with the platform's name, at the same moment:
+The nightly [backup of the whole site](BACKUPS.md) holds every madrasa's own database and, last,
+the platform's. `backup:bring-back` puts all of them back.
 
-```bash
-mysql -N -e "SHOW DATABASES LIKE 'darearqam\_db%'" | while read -r name; do
-  mysqldump --single-transaction --routines "$name" | gzip > "$name-$(date +%F).sql.gz"
-done
-```
-
-Restoring one madrasa alone is now possible. Run `madrasa:check` afterwards, because
+One madrasa's file in it can also be loaded alone, with MySQL's own program, into that
+madrasa's empty database. Run `madrasa:check` afterwards, because
 people may have joined or left since the backup.
 
 ## What this does not do

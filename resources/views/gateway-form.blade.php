@@ -21,6 +21,6 @@
             @endforeach
             <button type="submit">{{ __('Continue') }}</button>
         </form>
-        <script>document.getElementById('gateway').submit();</script>
+        <script nonce="{{ Vite::cspNonce() }}">document.getElementById('gateway').submit();</script>
     </body>
 </html>

@@ -50,6 +50,7 @@ class PlatformAuditLog extends Model
             'domain_added', 'domain_verified', 'domain_main', 'domain_not_main', 'domain_removed',
             'demo_request_changed', 'site_changed',
         ],
+        'server' => ['backup_asked', 'site_brought_back'],
     ];
 
     protected $fillable = ['tenant_id', 'actor_id', 'action', 'note', 'changes'];

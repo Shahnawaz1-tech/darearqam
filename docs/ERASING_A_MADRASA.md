@@ -97,6 +97,8 @@ minutes; what takes longer is stopped and can be continued.
 
 ## What this does not do
 
-- Backups of the whole database that were made earlier still contain the madrasa. They
-  must be deleted in their own time.
+- The nightly [backups of the whole site](BACKUPS.md) from before still contain the madrasa.
+  They go by themselves within 8 weeks, also at the second place. The madrasa's last backup
+  is one of the files in them, so it is really gone 8 weeks after you delete its folder.
+  Backups you made by hand must be deleted by hand.
 - The madrasa's people get no message when it is erased. They got one when it was deleted.

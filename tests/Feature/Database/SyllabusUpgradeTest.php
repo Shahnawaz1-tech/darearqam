@@ -13,6 +13,7 @@ test('the syllabus tables are added beside the old records, and can be taken awa
     // A database of its own: the tests' one is inside a transaction, where
     // SQLite cannot rebuild a table without touching the rows that point to it.
     config(['database.connections.upgrade' => [...config('database.connections.sqlite'), 'database' => ':memory:', 'foreign_key_constraints' => true]]);
+    $this->usual = DB::getDefaultConnection();
     DB::setDefaultConnection('upgrade');
     Artisan::call('migrate', ['--force' => true]);
     // Later migrations build on this one, so they go first.
@@ -59,6 +60,6 @@ test('the syllabus tables are added beside the old records, and can be taken awa
     Artisan::call('migrate:rollback', $rollback);
     expect(Schema::hasTable('syllabi'))->toBeFalse()->and((array) DB::table('syllabus_targets')->find($target))->toBe($before[1]);
 })->after(function () {
-    DB::setDefaultConnection('sqlite');
+    DB::setDefaultConnection($this->usual);
     DB::purge('upgrade');
 });

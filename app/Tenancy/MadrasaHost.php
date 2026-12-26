@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
  *
  * The host name of a request is written by the visitor, so it only ever finds a
  * madrasa here. What someone may do there is still decided by their membership.
+ * A name nobody registered is refused, or it would end up in the links of emails.
  */
 final class MadrasaHost
 {
@@ -29,8 +30,21 @@ final class MadrasaHost
     public static function isMain(string $host): bool
     {
         $domain = self::domain();
+        $main = self::part(PHP_URL_HOST) ?? '';
 
-        return $domain === null || in_array($host, [$domain, "www.{$domain}", self::part(PHP_URL_HOST)], true);
+        if ($domain !== null) {
+            return in_array($host, [$domain, "www.{$domain}", $main], true);
+        }
+
+        // One address for everything. That one is known too, once APP_URL was filled in.
+        return ! config('security.known_hosts_only') || ! self::hasMainAddress()
+            || preg_replace('/^www\./', '', $host) === preg_replace('/^www\./', '', $main);
+    }
+
+    /** Whether APP_URL names a real address, not the one it has before anybody sets it. */
+    public static function hasMainAddress(): bool
+    {
+        return ! in_array(self::part(PHP_URL_HOST), [null, 'localhost', '127.0.0.1'], true);
     }
 
     /** The madrasa at this host name, unless it is not approved yet, turned down or deleted. */

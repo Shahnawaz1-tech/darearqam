@@ -13,6 +13,7 @@ test('a madrasa that already works keeps its records and its teachers after the 
     // A database of its own: the tests' one is inside a transaction, where
     // SQLite cannot rebuild a table without touching the rows that point to it.
     config(['database.connections.upgrade' => [...config('database.connections.sqlite'), 'database' => ':memory:', 'foreign_key_constraints' => true]]);
+    $this->usual = DB::getDefaultConnection();
     DB::setDefaultConnection('upgrade');
     Artisan::call('migrate', ['--force' => true]);
     $name = '2028_01_01_000001_extend_academic_management';
@@ -60,6 +61,6 @@ test('a madrasa that already works keeps its records and its teachers after the 
     expect(app(ClassAccess::class)->allows($head->fresh(), $class))->toBeTrue()
         ->and(app(ClassAccess::class)->allows($head->fresh(), $second))->toBeFalse();
 })->after(function () {
-    DB::setDefaultConnection('sqlite');
+    DB::setDefaultConnection($this->usual);
     DB::purge('upgrade');
 });

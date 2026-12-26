@@ -7,6 +7,7 @@ use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RequireTenantRole;
 use App\Http\Middleware\ResolveMadrasaHost;
+use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\SetTenantContext;
 use App\Jobs\CheckOnlinePayments;
@@ -15,6 +16,10 @@ use App\Jobs\PruneExpiredTenantData;
 use App\Jobs\RefreshHifzMonthlySummaries;
 use App\Jobs\SendAttendanceReports;
 use App\Jobs\SendSyllabusAlerts;
+use App\Jobs\ServerBeat;
+use App\Services\ServerCheck;
+use App\Services\ServerErrors;
+use App\Support\RefusedRequest;
 use App\Tenancy\MadrasaDatabases;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
@@ -39,6 +44,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withSchedule(function (Schedule $schedule): void {
+        // Signs of life, for the page "Server" and `php artisan server:check`.
+        $schedule->call(fn () => ServerCheck::beat(ServerCheck::SCHEDULER))->name('server-beat')->everyMinute();
+        $schedule->job(new ServerBeat)->everyFiveMinutes();
+
         $schedule->job(new MarkOverdueFeeInvoices)
             ->dailyAt('01:00')
             ->withoutOverlapping()
@@ -69,6 +78,22 @@ return Application::configure(basePath: dirname(__DIR__))
             ->withoutOverlapping()
             ->onOneServer();
 
+        // At night in Pakistan, in a process of its own: with many files it can take a while.
+        $schedule->command('backup:run')
+            ->dailyAt('02:30')
+            ->timezone('Asia/Karachi')
+            ->runInBackground()
+            ->withoutOverlapping()
+            ->onOneServer();
+
+        $schedule->command('backup:try')
+            ->weeklyOn(5, '04:00')
+            ->timezone('Asia/Karachi')
+            ->when(fn (): bool => config('backup.test_database') !== null)
+            ->runInBackground()
+            ->withoutOverlapping()
+            ->onOneServer();
+
         $schedule->command('madrasa:check')
             ->dailyAt('03:30')
             ->when(fn (): bool => MadrasaDatabases::enabled())
@@ -76,6 +101,10 @@ return Application::configure(basePath: dirname(__DIR__))
             ->onOneServer();
     })
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->prepend(SecurityHeaders::class);
+        // Whom to believe is in config/trustedproxy.php. The host name is never taken from a
+        // proxy's header, because many proxies pass on what the visitor wrote in it.
+        $middleware->trustProxies(headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PORT | Request::HEADER_X_FORWARDED_PROTO);
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
         $middleware->api(prepend: [ResolveMadrasaHost::class]);
@@ -85,7 +114,9 @@ return Application::configure(basePath: dirname(__DIR__))
             SetLocale::class,
             EnforceMadrasaAccess::class,
             HandleInertiaRequests::class,
-            AddLinkHeadersForPreloadedAssets::class,
+            // Only the first ten: with all of them the header was 19 KB, and nginx answers 502
+            // to more than 4 to 8 KB. The page itself names every file it needs.
+            AddLinkHeadersForPreloadedAssets::using(10),
         ]);
         $middleware->appendToPriorityList(AuthenticatesRequests::class, SetTenantContext::class);
 
@@ -102,4 +133,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+        // What went wrong and where, for the page "Server" and the emails of server:watch.
+        $exceptions->report(fn (Throwable $error) => app(ServerErrors::class)->note($error));
+        $exceptions->respond(RefusedRequest::answer(...));
     })->create();

@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Schema;
 test('madrasas that already work get one line of history each, and nothing about them changes', function () {
     // A database of its own, see SyllabusUpgradeTest.
     config(['database.connections.upgrade' => [...config('database.connections.sqlite'), 'database' => ':memory:', 'foreign_key_constraints' => true]]);
+    $this->usual = DB::getDefaultConnection();
     DB::setDefaultConnection('upgrade');
     Artisan::call('migrate', ['--force' => true]);
     $steps = count(array_filter(glob(database_path('migrations/*.php')), fn (string $file): bool => basename($file, '.php') >= '2028_01_06_000001_add_subscriptions'));
@@ -42,6 +43,6 @@ test('madrasas that already work get one line of history each, and nothing about
     expect(Schema::hasTable('subscriptions'))->toBeFalse()
         ->and([DB::table('tenants')->orderBy('id')->get()->map(fn ($row): array => (array) $row)->all(), (array) DB::table('plans')->first()])->toBe($before);
 })->after(function () {
-    DB::setDefaultConnection('sqlite');
+    DB::setDefaultConnection($this->usual);
     DB::purge('upgrade');
 });

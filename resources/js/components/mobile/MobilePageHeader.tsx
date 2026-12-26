@@ -10,7 +10,7 @@ import { useI18n } from '@/lib/i18n';
 type Props = {
     title: string;
     /** `menu` opens the drawer; a string is a back link; `history` goes back. */
-    leading?: 'menu' | 'history' | string;
+    leading?: string;
     action?: ReactNode;
 };
 

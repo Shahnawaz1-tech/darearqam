@@ -18,7 +18,7 @@ Finding ids refer to the [master audit](MASTER_PROJECT_AUDIT.md), [security audi
 | Phase | Name | Priority | Current status | Depends on |
 |---|---|---|---|---|
 | 1 | Account and role safety | **Critical** | Vulnerable, reproduced | None |
-| 2 | Reliable test baseline | **Critical** | 9 tests fail; checks fail | None; can follow phase 1 |
+| 2 | Reliable test baseline | **Critical** | Built 26 December 2026; first run on GitHub open | None; can follow phase 1 |
 | 3 | Repair broken daily features | **High** | Broken, mostly reproduced | 2 |
 | 4 | Branches and accountant access | **High** | Not manageable | 1, decisions 3 and 4 |
 | 5 | Result protection | **High** | Lock can be bypassed | 2 |
@@ -32,7 +32,7 @@ Finding ids refer to the [master audit](MASTER_PROJECT_AUDIT.md), [security audi
 | 13 | Full Urdu and interface quality | Medium | Partial | 3; continues alongside later phases |
 | 14 | Notifications and offline delivery | Medium | Unverified | 3 |
 | 15 | Performance | Medium | Known hot spots | 6 |
-| 16 | Production operations | **High**, before release | Not rehearsed | 1 to 6 |
+| 16 | Production operations | **High**, before release | Parts 1 and 2 (backups) built 26 December 2026; alerts and rehearsal open | 1 to 6 |
 | 17 | SaaS platform | Medium | Partly in use; own addresses and own databases built, switched off | 16, decisions 2 and 7 |
 | 18 | Dars-e-Nizami and accounting | Low | Not built | Approved rules |
 
@@ -77,7 +77,7 @@ Phases 1 to 6 and 16 are the minimum before real madrasa data is used on a publi
 
 ## Phase 2: Reliable test baseline (Critical)
 
-**Current status:** 368 of 379 pass, 9 fail, 2 are skipped. Static analysis has 762 errors.
+**Current status, 26 December 2026:** all five points are done on this computer. GitHub had never run a single test: every run stopped after two seconds at the format check, because 85 older files were not formatted. Those files are now listed in `format-later.ts` and `pint.json`, so only new and changed files must be formatted; the older static analysis messages are in `phpstan-baseline.neon`, so a new one fails. The workflow runs every test on SQLite and on MySQL 8.0. **Open:** its first run on GitHub, which needs a push. The text below is the plan as it was written.
 
 **Required improvements**
 1. Fix the nine failing tests, deciding for each whether the test or the code is wrong.
@@ -273,7 +273,7 @@ the shared service, BUG-10, and tests for every role and for two users saving at
 
 ## Phase 16: Production operations (High, before release)
 
-**Current status:** a guide exists; nothing rehearsed.
+**Current status, 26 December 2026:** part 1 is built. The site trusts only its own address and named proxies, sends security headers with every page (SEC-12), says in the reader's language why something was refused, and checks its own server (`/platform/server`, `php artisan server:check`). [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) is a full guide now. Part 2: the whole site is backed up every night, copied to a second place, and brought back as a test every week; see [BACKUPS.md](BACKUPS.md). Part 3: the owners get an email when something on the server breaks and when the software has errors, from `server:watch`. **Open:** a second place and an empty database on the real server, a service outside that opens `/up`, and a rehearsal of the guide with an update and a way back.
 
 **Required improvements:** production settings and secrets; HTTPS, trusted proxy and security headers (SEC-12); two-factor for privileged roles (SEC-15; built 26 December 2026, required only of the platform's billing and support staff); queue, scheduler and realtime processes; fresh frontend build; backups and restore; monitoring; rollback guide; dependency audit.
 

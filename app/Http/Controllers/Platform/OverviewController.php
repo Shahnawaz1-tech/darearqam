@@ -11,6 +11,7 @@ use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Services\MadrasaCounts;
 use App\Services\PlatformFigures;
+use App\Services\ServerCheck;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -26,7 +27,7 @@ class OverviewController extends Controller
     /** From this share of its student limit a madrasa is shown as close to it. */
     private const NEAR_LIMIT = 0.9;
 
-    public function __invoke(Request $request, PlatformFigures $figures, MadrasaCounts $totals): Response
+    public function __invoke(Request $request, PlatformFigures $figures, MadrasaCounts $totals, ServerCheck $server): Response
     {
         $user = $request->user();
         $role = $user?->platformRole();
@@ -51,6 +52,7 @@ class OverviewController extends Controller
                 ? PlatformAuditLog::query()->with(['actor:id,name', 'madrasa:id,name'])->latest('id')->limit(6)->get()
                     ->map(fn (PlatformAuditLog $entry): array => ActivityController::row($entry))
                 : null,
+            'serverProblems' => fn (): int => $role === PlatformRole::Owner ? $server->problems($request) : 0,
             'needsTwoFactor' => $user?->hasEnabledTwoFactorAuthentication() === false,
             'waiting' => Tenant::query()->where('status', Tenant::STATUS_PENDING)->oldest()->limit(5)->get()
                 ->map(fn (Tenant $madrasa): array => [

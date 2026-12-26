@@ -9,9 +9,16 @@ on:
 permissions:
   contents: read
 
+# A newer push of the same branch makes the older run useless.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  ci:
+  # The pages: how the code is written, its types, its tests, and whether it can be built.
+  pages:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout code
@@ -22,17 +29,153 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
-          php-version: '8.5'
+          php-version: '8.4'
           tools: composer:v2
           coverage: none
 
       - name: Setup Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '22'
+          node-version: '24'
 
       - name: Setup Application
         run: composer setup
 
-      - name: Run CI Checks
-        run: composer ci:check
+      - name: Format and lint
+        run: npm run check
+
+      - name: Types
+        run: npm run types:check
+
+      - name: Tests of the pages
+        run: npm test
+
+      # The tests below open pages, so they need the built files.
+      - name: Keep the built pages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pages
+          path: public/build
+          retention-days: 1
+
+  # The server code: how it is written, and its types.
+  code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+
+      - name: Install
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Settings for production
+        run: php scripts/check-production-config.php
+
+      - name: Format
+        run: composer lint:check
+
+      - name: Types
+        run: composer types:check
+
+  # Every test, on the database for trying things out and on the one real servers use.
+  tests:
+    name: tests (${{ matrix.database }}, ${{ matrix.shard }} of 4)
+    needs: pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [sqlite, mysql]
+        shard: [1, 2, 3, 4]
+
+    services:
+      mysql:
+        image: ${{ matrix.database == 'mysql' && 'mysql:8.0' || '' }}
+        env:
+          # A database that lives as long as this run and holds nothing.
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: darearqam_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+
+      - name: Install
+        run: |
+          composer install --no-interaction --prefer-dist
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Get the built pages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pages
+          path: public/build
+
+      - name: Use MySQL
+        if: matrix.database == 'mysql'
+        run: |
+          {
+            echo "DB_CONNECTION=mysql"
+            echo "DB_HOST=127.0.0.1"
+            echo "DB_PORT=3306"
+            echo "DB_DATABASE=darearqam_test"
+            echo "DB_USERNAME=root"
+            echo "DB_PASSWORD="
+          } >> "$GITHUB_ENV"
+
+      - name: Tests
+        run: vendor/bin/pest --shard=${{ matrix.shard }}/4
+
+      # With an account that may use nothing but its own two databases, as on a real server.
+      - name: A backup of MySQL, brought back
+        if: matrix.database == 'mysql' && matrix.shard == 1
+        env:
+          DB_DATABASE: backup_site
+          DB_USERNAME: site
+          DB_PASSWORD: site
+          BACKUP_TEST_DATABASE: backup_try
+          MAIL_MAILER: array
+        run: |
+          mysql --host=127.0.0.1 --user=root --execute="
+            CREATE DATABASE backup_site CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+            CREATE DATABASE backup_try CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+            CREATE USER 'site'@'%' IDENTIFIED BY 'site';
+            GRANT ALL ON backup_site.* TO 'site'@'%';
+            GRANT ALL ON backup_try.* TO 'site'@'%';"
+          php artisan migrate --force
+          php artisan db:seed --class=DemoAccountsSeeder --force
+          php artisan backup:run
+          php artisan backup:try
+          php artisan down
+          php artisan backup:bring-back "$(ls storage/app/private/backups/site | grep '^2')" --replace=backup_site
+          php artisan up

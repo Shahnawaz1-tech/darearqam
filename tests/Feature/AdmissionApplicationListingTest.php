@@ -21,6 +21,11 @@ class AdmissionApplicationListingTest extends TestCase
     {
         parent::setUp();
 
+        // They make a table of their own, so they never touch a database that stays.
+        if (config('database.default') === 'mysql') {
+            $this->markTestSkipped('Listing tests run on in-memory SQLite only.');
+        }
+
         if (config('database.default') !== 'sqlite'
             || config('database.connections.sqlite.database') !== ':memory:'
             || config('database.connections.sqlite.url')) {

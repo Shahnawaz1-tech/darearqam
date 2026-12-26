@@ -1,0 +1,1879 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Property App\\Models\\User\:\:\$registration_tenant_id \(int\<0, max\>\|null\) does not accept int\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: app/Actions/Fortify/CreateNewUser.php
+
+		-
+			message: '#^Call to an undefined method App\\Models\\AdmissionCatalog\:\:documents\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/AdmissionSettingsController.php
+
+		-
+			message: '#^Match arm comparison between ''document\-types'' and ''document\-types'' is always true\.$#'
+			identifier: match.alwaysTrue
+			count: 1
+			path: app/Http/Controllers/Admin/AdmissionSettingsController.php
+
+		-
+			message: '#^Parameter \#4 \$entries of method App\\Services\\AttendanceService\:\:saveStudentAttendance\(\) expects array\<int, array\{student_id\: int, class_id\: int, section_id\?\: int\|null, status\: string\|null, note\?\: string\|null, check_in\?\: string\|null, check_out\?\: string\|null\}\>, list\<non\-empty\-array\<mixed\>\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Admin/AttendanceController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$admission_date\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/DashboardStatsController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$admission_number\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Admin/DashboardStatsController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$class_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/DashboardStatsController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$created_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/DashboardStatsController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Admin/DashboardStatsController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Admin/DashboardStatsController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$roll_number\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/DashboardStatsController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$section\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/DashboardStatsController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Controllers/Admin/DashboardStatsController.php
+
+		-
+			message: '#^Return type of call to method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: method.unresolvableReturnType
+			count: 1
+			path: app/Http/Controllers/Admin/DashboardStatsController.php
+
+		-
+			message: '#^Return type of call to method Illuminate\\Support\\Collection\<int,array\<string, mixed\>\>\:\:all\(\) contains unresolvable type\.$#'
+			identifier: method.unresolvableReturnType
+			count: 1
+			path: app/Http/Controllers/Admin/DashboardStatsController.php
+
+		-
+			message: '#^Return type of call to method Illuminate\\Support\\Collection\<int,array\<string, mixed\>\>\:\:values\(\) contains unresolvable type\.$#'
+			identifier: method.unresolvableReturnType
+			count: 1
+			path: app/Http/Controllers/Admin/DashboardStatsController.php
+
+		-
+			message: '#^Unable to resolve the template type TModel in call to method App\\Support\\StudentAccess\:\:scope\(\)$#'
+			identifier: argument.templateType
+			count: 1
+			path: app/Http/Controllers/Admin/DashboardStatsController.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type Illuminate\\Support\\Carbon\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Admin/DashboardStatsController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 4
+			path: app/Http/Controllers/Admin/DashboardStatsController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Student\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Student\>\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/DocumentController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Admin/DocumentController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Pagination\\AbstractPaginator\<int,App\\Models\\Student\>\:\:through\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Controllers/Admin/DocumentController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Pagination\\AbstractPaginator\<int,App\\Models\\StudentCertificate\>\:\:through\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Controllers/Admin/DocumentController.php
+
+		-
+			message: '#^Parameter \#2 \$student of method App\\Support\\StudentAccess\:\:canView\(\) expects App\\Models\\Student, App\\Models\\Student\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Student\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Admin/DocumentController.php
+
+		-
+			message: '#^Parameter \#2 \$student of method App\\Support\\StudentAccess\:\:canView\(\) expects App\\Models\\Student, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Admin/DocumentController.php
+
+		-
+			message: '#^Return type of call to method Illuminate\\Pagination\\AbstractPaginator\<int,App\\Models\\Student\>\:\:through\(\) contains unresolvable type\.$#'
+			identifier: method.unresolvableReturnType
+			count: 1
+			path: app/Http/Controllers/Admin/DocumentController.php
+
+		-
+			message: '#^Return type of call to method Illuminate\\Pagination\\AbstractPaginator\<int,App\\Models\\StudentCertificate\>\:\:through\(\) contains unresolvable type\.$#'
+			identifier: method.unresolvableReturnType
+			count: 1
+			path: app/Http/Controllers/Admin/DocumentController.php
+
+		-
+			message: '#^Unable to resolve the template type TModel in call to method App\\Support\\StudentAccess\:\:scope\(\)$#'
+			identifier: argument.templateType
+			count: 1
+			path: app/Http/Controllers/Admin/DocumentController.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type Illuminate\\Support\\Carbon\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Admin/DocumentController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: app/Http/Controllers/Admin/GlobalSearchController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:markAsRead\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/NotificationController.php
+
+		-
+			message: '#^Call to function is_array\(\) with array will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: app/Http/Controllers/Admin/NotificationController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\NotificationController\:\:storedQuery\(\) return type with generic class Illuminate\\Database\\Eloquent\\Builder does not specify its types\: TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Http/Controllers/Admin/NotificationController.php
+
+		-
+			message: '#^PHPDoc tag @var for variable \$query contains generic class Illuminate\\Database\\Eloquent\\Builder but does not specify its types\: TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Http/Controllers/Admin/NotificationController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\<string, mixed\>, Closure\(Illuminate\\Notifications\\DatabaseNotification\)\: array\<string, mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Admin/NotificationController.php
+
+		-
+			message: '#^Unable to resolve the template type TModel in call to method App\\Support\\StudentAccess\:\:scope\(\)$#'
+			identifier: argument.templateType
+			count: 1
+			path: app/Http/Controllers/Admin/NotificationController.php
+
+		-
+			message: '#^Unable to resolve the template type TModel in call to method App\\Support\\StudentAccess\:\:scope\(\)$#'
+			identifier: argument.templateType
+			count: 1
+			path: app/Http/Controllers/Admin/ReportsController.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type Illuminate\\Support\\Carbon\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Admin/ReportsController.php
+
+		-
+			message: '#^Parameter \#4 \$entries of method App\\Services\\AttendanceService\:\:saveStaffAttendance\(\) expects array\<int, array\{user_id\: int, status\: string\|null, note\?\: string\|null, check_in\?\: string\|null, check_out\?\: string\|null, role_snapshot\?\: string\|null\}\>, array\<non\-empty\-array\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Admin/StaffAttendanceController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\StaffController\:\:syncSubjectAssignments\(\) has parameter \$classIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/Controllers/Admin/StaffController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\AcademicSession\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\AcademicSession\>\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 4
+			path: app/Http/Controllers/Admin/StudentController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\MadrasaClass\:\:\$active_students_count\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Admin/StudentController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\MadrasaClass\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\MadrasaClass\>\:\:\$academic_session_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/StudentController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\StudentSection\:\:\$active_students_count\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/StudentController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/StudentController.php
+
+		-
+			message: '#^Array has 2 duplicate keys with value ''section_id'' \(''section_id'', ''section_id''\)\.$#'
+			identifier: array.duplicateKey
+			count: 1
+			path: app/Http/Controllers/Admin/StudentController.php
+
+		-
+			message: '#^Array has 2 duplicate keys with value ''student_id'' \(''student_id'', ''student_id''\)\.$#'
+			identifier: array.duplicateKey
+			count: 1
+			path: app/Http/Controllers/Admin/StudentController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:users\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/StudentController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\MadrasaClass\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Controllers/Admin/StudentController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\StudentSection\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Controllers/Admin/StudentController.php
+
+		-
+			message: '#^Parameter \#1 \$key of method Illuminate\\Support\\Collection\<int,array\<string, mixed\>\>\:\:contains\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Controllers/Admin/StudentController.php
+
+		-
+			message: '#^Parameter \#1 \$paths of method Illuminate\\Filesystem\\FilesystemAdapter\:\:delete\(\) expects array\|string, string\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Http/Controllers/Admin/StudentController.php
+
+		-
+			message: '#^Return type of call to method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\MadrasaClass\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: method.unresolvableReturnType
+			count: 1
+			path: app/Http/Controllers/Admin/StudentController.php
+
+		-
+			message: '#^Return type of call to method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\StudentSection\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: method.unresolvableReturnType
+			count: 1
+			path: app/Http/Controllers/Admin/StudentController.php
+
+		-
+			message: '#^Return type of call to method Illuminate\\Support\\Collection\<int,array\<string, mixed\>\>\:\:values\(\) contains unresolvable type\.$#'
+			identifier: method.unresolvableReturnType
+			count: 2
+			path: app/Http/Controllers/Admin/StudentController.php
+
+		-
+			message: '#^Unable to resolve the template type TKey in call to function collect$#'
+			identifier: argument.templateType
+			count: 2
+			path: app/Http/Controllers/Admin/StudentController.php
+
+		-
+			message: '#^Unable to resolve the template type TModel in call to method App\\Support\\StudentAccess\:\:scope\(\)$#'
+			identifier: argument.templateType
+			count: 2
+			path: app/Http/Controllers/Admin/StudentController.php
+
+		-
+			message: '#^Unable to resolve the template type TValue in call to function collect$#'
+			identifier: argument.templateType
+			count: 2
+			path: app/Http/Controllers/Admin/StudentController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>address" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Admin/StudentController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>cnic" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Admin/StudentController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>email" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: app/Http/Controllers/Admin/StudentController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>emergency_contact" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Admin/StudentController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 3
+			path: app/Http/Controllers/Admin/StudentController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>occupation" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Admin/StudentController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>phone" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Admin/StudentController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>relationship" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Admin/StudentController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>whatsapp_number" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Admin/StudentController.php
+
+		-
+			message: '#^Parameter \#1 \$paths of method Illuminate\\Filesystem\\FilesystemAdapter\:\:delete\(\) expects array\|string, string\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Admin/StudentProfileController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 9
+			path: app/Http/Controllers/Admin/SyllabusController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$total_units\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/SyllabusController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$unit_type\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/SyllabusController.php
+
+		-
+			message: '#^Anonymous function has an unused use \$service\.$#'
+			identifier: closure.unusedUse
+			count: 1
+			path: app/Http/Controllers/Admin/SyllabusController.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Controllers/Admin/SyllabusController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\SyllabusController\:\:scopeToBranchAdmin\(\) has parameter \$query with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: app/Http/Controllers/Admin/SyllabusController.php
+
+		-
+			message: '#^Parameter \#1 \$stream of function fclose expects resource, resource\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Admin/SyllabusController.php
+
+		-
+			message: '#^Parameter \#1 \$stream of function fputcsv expects resource, resource\|false given\.$#'
+			identifier: argument.type
+			count: 3
+			path: app/Http/Controllers/Admin/SyllabusController.php
+
+		-
+			message: '#^Parameter \#1 \$stream of function fwrite expects resource, resource\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Admin/SyllabusController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>status" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Admin/SyllabusController.php
+
+		-
+			message: '#^Match expression does not handle remaining value\: mixed$#'
+			identifier: match.unhandled
+			count: 1
+			path: app/Http/Controllers/Admin/UserApprovalController.php
+
+		-
+			message: '#^Property App\\Models\\User\:\:\$approved_by \(int\<0, max\>\|null\) does not accept int\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: app/Http/Controllers/Admin/UserApprovalController.php
+
+		-
+			message: '#^Property App\\Models\\User\:\:\$rejected_by \(int\<0, max\>\|null\) does not accept int\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: app/Http/Controllers/Admin/UserApprovalController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>role" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Admin/UserApprovalController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Builder\<App\\Models\\User\>\|Illuminate\\Database\\Query\\Builder\:\:whereDoesntHave\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/UserManagementController.php
+
+		-
+			message: '#^Property App\\Models\\User\:\:\$approved_by \(int\<0, max\>\|null\) does not accept int\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: app/Http/Controllers/Admin/UserManagementController.php
+
+		-
+			message: '#^Property App\\Models\\User\:\:\$registration_tenant_id \(int\<0, max\>\|null\) does not accept int\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: app/Http/Controllers/Admin/UserManagementController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>role" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Admin/UserManagementController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\AttendanceQrController\:\:studentProfile\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/Controllers/AttendanceQrController.php
+
+		-
+			message: '#^Parameter \#2 \$data of method App\\Services\\Attendance\\AttendanceReports\:\:print\(\) expects array\{columns\: list\<array\{label\: string, type\: ''date''\|''number''\|''percent''\|''text''\}\>, rows\: list\<list\<float\|int\|string\|null\>\>, left\: int\}, array\{columns\: list\<array\{label\: string, type\: string\}\>, rows\: list\<list\<float\|int\|string\|null\>\>, left\: int\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Attendance/ReportController.php
+
+		-
+			message: '#^Instanceof between Illuminate\\Http\\Request and Illuminate\\Http\\Request will always evaluate to true\.$#'
+			identifier: instanceof.alwaysTrue
+			count: 1
+			path: app/Http/Controllers/Auth/RoleBasedLoginResponse.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\OfflineAccessController\:\:snapshot\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/Controllers/OfflineAccessController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/ParentPortalController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\ResultController\:\:findInternal\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/Controllers/ResultController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\ResultController\:\:findWifaq\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/Controllers/ResultController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\ResultController\:\:publishedResultData\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/Controllers/ResultController.php
+
+		-
+			message: '#^Expression on left side of \?\? is not nullable\.$#'
+			identifier: nullCoalesce.expr
+			count: 1
+			path: app/Http/Controllers/Settings/ProfileController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Student\\DashboardController\:\:prayerTimes\(\) should return array\{city\: string\|null, hijri\: string\|null, times\: array\<int, array\{name\: string, time\: string\}\>\} but returns array\{city\: string\|null, hijri\: string\|false\|null, times\: array\{array\{name\: ''Fajr'', time\: non\-falsy\-string\}, array\{name\: ''Dhuhr'', time\: non\-falsy\-string\}, array\{name\: ''Asr'', time\: non\-falsy\-string\}, array\{name\: ''Maghrib'', time\: non\-falsy\-string\}, array\{name\: ''Isha'', time\: non\-falsy\-string\}\}\}\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Http/Controllers/Student/DashboardController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Student\\DashboardController\:\:prayerTimes\(\) should return array\{city\: string\|null, hijri\: string\|null, times\: array\<int, array\{name\: string, time\: string\}\>\} but returns array\{city\: string\|null, hijri\: string\|false\|null, times\: array\{\}\}\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Http/Controllers/Student/DashboardController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Student\\DashboardController\:\:renderPage\(\) invoked with 4 parameters, 2\-3 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: app/Http/Controllers/Student/DashboardController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Student/DashboardController.php
+
+		-
+			message: '#^Parameter \#1 \$paths of method Illuminate\\Filesystem\\FilesystemAdapter\:\:delete\(\) expects array\|string, string\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Student/HomeworkSubmissionController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$class_id\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Student/PrivateStudentFileController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Student/PrivateStudentFileController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Student/ProfileController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Student/ProfileController.php
+
+		-
+			message: '#^Parameter \#1 \$paths of method Illuminate\\Filesystem\\FilesystemAdapter\:\:delete\(\) expects array\|string, string\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Student/StudentActionController.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between string\|false and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: app/Http/Controllers/Student/StudentActionController.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between int and null will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Http/Controllers/Student/ThreadReplyController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/SyllabusCoverageController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\SyllabusCoverageController\:\:serialize\(\) has parameter \$targets with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: app/Http/Controllers/SyllabusCoverageController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\SyllabusCoverageController\:\:serialize\(\) has parameter \$teachersByTarget with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: app/Http/Controllers/SyllabusCoverageController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\SyllabusCoverageController\:\:serialize\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/Controllers/SyllabusCoverageController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\SyllabusCoverageController\:\:targets\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/SyllabusCoverageController.php
+
+		-
+			message: '#^Parameter \#4 \$data of method App\\Services\\SyllabusCoverageService\:\:save\(\) expects array\{completed_from\?\: string\|null, completed_to\?\: string\|null, status\: string, remarks\?\: string\|null\}, array\<string, mixed\> given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Http/Controllers/SyllabusCoverageController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Teacher\\ActionController\:\:assignedClassIds\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/Controllers/Teacher/ActionController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Teacher\\ActionController\:\:attendance\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Teacher/ActionController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Teacher\\ActionController\:\:exportAttendance\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Teacher/ActionController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Teacher\\ActionController\:\:hifz\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Teacher/ActionController.php
+
+		-
+			message: '#^Parameter \#4 \$entries of method App\\Services\\AttendanceService\:\:saveStudentAttendance\(\) expects array\<int, array\{student_id\: int, class_id\: int, section_id\?\: int\|null, status\: string\|null, note\?\: string\|null, check_in\?\: string\|null, check_out\?\: string\|null\}\>, array\<non\-empty\-array\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Teacher/ActionController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\MadrasaClass\:\:\$class_count\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/WelcomeController.php
+
+		-
+			message: '#^Using nullsafe property access on non\-nullable type App\\Models\\User\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Middleware/EnsureActiveAccount.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$is_active\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Middleware/EnsureTenantMembership.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$madrasa_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Middleware/EnsureTenantMembership.php
+
+		-
+			message: '#^Method App\\Http\\Requests\\Admin\\SaveSyllabusTargetRequest\:\:after\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/Requests/Admin/SaveSyllabusTargetRequest.php
+
+		-
+			message: '#^Method App\\Http\\Requests\\Admin\\SaveSyllabusTargetRequest\:\:rules\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/Requests/Admin/SaveSyllabusTargetRequest.php
+
+		-
+			message: '#^Access to an undefined property \(object\|string\)\:\:\$user_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Requests/Admin/StoreStudentRequest.php
+
+		-
+			message: '#^Array has 2 duplicate keys with value ''mother_name'' \(''mother_name'', ''mother_name''\)\.$#'
+			identifier: array.duplicateKey
+			count: 1
+			path: app/Http/Requests/Admin/StoreStudentRequest.php
+
+		-
+			message: '#^Cannot access property \$id on object\|string\.$#'
+			identifier: property.nonObject
+			count: 2
+			path: app/Http/Requests/Admin/StoreStudentRequest.php
+
+		-
+			message: '#^Method App\\Http\\Requests\\Admin\\StoreStudentRequest\:\:after\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/Requests/Admin/StoreStudentRequest.php
+
+		-
+			message: '#^Method App\\Http\\Requests\\Admin\\StoreStudentRequest\:\:rules\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/Requests/Admin/StoreStudentRequest.php
+
+		-
+			message: '#^Method App\\Http\\Requests\\Admin\\StoreStudentRequest\:\:studentRules\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/Requests/Admin/StoreStudentRequest.php
+
+		-
+			message: '#^Unable to resolve the template type TKey in call to function collect$#'
+			identifier: argument.templateType
+			count: 1
+			path: app/Http/Requests/Admin/StoreStudentRequest.php
+
+		-
+			message: '#^Unable to resolve the template type TValue in call to function collect$#'
+			identifier: argument.templateType
+			count: 1
+			path: app/Http/Requests/Admin/StoreStudentRequest.php
+
+		-
+			message: '#^Method App\\Http\\Requests\\Admin\\UpdateStudentRequest\:\:rules\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/Requests/Admin/UpdateStudentRequest.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Student\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Student\>\:\:\$class_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Requests/Attendance/RegisterRequest.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Student\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Student\>\:\:\$section_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Requests/Attendance/RegisterRequest.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$total_units\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Requests/SaveSyllabusCoverageRequest.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$unit_type\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Http/Requests/SaveSyllabusCoverageRequest.php
+
+		-
+			message: '#^Method App\\Http\\Requests\\SaveSyllabusCoverageRequest\:\:after\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/Requests/SaveSyllabusCoverageRequest.php
+
+		-
+			message: '#^Method App\\Http\\Requests\\SaveSyllabusCoverageRequest\:\:rules\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/Requests/SaveSyllabusCoverageRequest.php
+
+		-
+			message: '#^Method App\\Http\\Requests\\Student\\HomeworkSubmissionRequest\:\:rules\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/Requests/Student/HomeworkSubmissionRequest.php
+
+		-
+			message: '#^Method App\\Http\\Requests\\Student\\LeaveRequestForm\:\:rules\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/Requests/Student/LeaveRequestForm.php
+
+		-
+			message: '#^Method App\\Http\\Requests\\Student\\ReplyThreadRequest\:\:rules\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/Requests/Student/ReplyThreadRequest.php
+
+		-
+			message: '#^Method App\\Http\\Requests\\Student\\StoreLeaveRequest\:\:rules\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/Requests/Student/StoreLeaveRequest.php
+
+		-
+			message: '#^Method App\\Http\\Requests\\Student\\SubmitHomeworkRequest\:\:rules\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/Requests/Student/SubmitHomeworkRequest.php
+
+		-
+			message: '#^Method App\\Http\\Requests\\Student\\ThreadReplyRequest\:\:rules\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/Requests/Student/ThreadReplyRequest.php
+
+		-
+			message: '#^Method App\\Http\\Requests\\Teacher\\BulkAttendanceRequest\:\:rules\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/Requests/Teacher/BulkAttendanceRequest.php
+
+		-
+			message: '#^Parameter \#1 \$results of static method App\\Jobs\\DeliverAttendanceAlert\:\:outcome\(\) expects array\<string, array\{ok\: bool, detail\: string\}\>, array\<string, array\<mixed\>\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Jobs/DeliverAttendanceAlert.php
+
+		-
+			message: '#^Parameter \#1 \$results of static method App\\Jobs\\DeliverAttendanceAlert\:\:outcome\(\) expects array\<string, array\{ok\: bool, detail\: string\}\>, non\-empty\-array\<string, array\<mixed, mixed\>\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Jobs/DeliverAttendanceAlert.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between App\\Models\\Student and null will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Jobs/DeliverAttendanceAlert.php
+
+		-
+			message: '#^Method App\\Models\\AcademicSession\:\:scopeActive\(\) has parameter \$query with generic class Illuminate\\Database\\Eloquent\\Builder but does not specify its types\: TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/AcademicSession.php
+
+		-
+			message: '#^Method App\\Models\\AcademicSession\:\:scopeActive\(\) return type with generic class Illuminate\\Database\\Eloquent\\Builder does not specify its types\: TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/AcademicSession.php
+
+		-
+			message: '#^Method App\\Models\\AcademicSession\:\:scopeCurrent\(\) has parameter \$query with generic class Illuminate\\Database\\Eloquent\\Builder but does not specify its types\: TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/AcademicSession.php
+
+		-
+			message: '#^Method App\\Models\\AcademicSession\:\:scopeCurrent\(\) return type with generic class Illuminate\\Database\\Eloquent\\Builder does not specify its types\: TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/AcademicSession.php
+
+		-
+			message: '#^Method App\\Models\\AdmissionApplication\:\:approvedBy\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/AdmissionApplication.php
+
+		-
+			message: '#^Method App\\Models\\AdmissionApplication\:\:city\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/AdmissionApplication.php
+
+		-
+			message: '#^Method App\\Models\\AdmissionApplication\:\:district\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/AdmissionApplication.php
+
+		-
+			message: '#^Method App\\Models\\AdmissionApplicationAuditLog\:\:application\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/AdmissionApplicationAuditLog.php
+
+		-
+			message: '#^Method App\\Models\\AdmissionBloodGroup\:\:applications\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/AdmissionBloodGroup.php
+
+		-
+			message: '#^Method App\\Models\\AdmissionCity\:\:applications\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/AdmissionCity.php
+
+		-
+			message: '#^Method App\\Models\\AdmissionCity\:\:district\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/AdmissionCity.php
+
+		-
+			message: '#^Method App\\Models\\AdmissionDistrict\:\:applications\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/AdmissionDistrict.php
+
+		-
+			message: '#^Method App\\Models\\AdmissionDistrict\:\:cities\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/AdmissionDistrict.php
+
+		-
+			message: '#^Method App\\Models\\AdmissionDistrict\:\:province\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/AdmissionDistrict.php
+
+		-
+			message: '#^Method App\\Models\\AdmissionDocumentType\:\:documents\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/AdmissionDocumentType.php
+
+		-
+			message: '#^Method App\\Models\\AdmissionProvince\:\:applications\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/AdmissionProvince.php
+
+		-
+			message: '#^Method App\\Models\\AdmissionProvince\:\:districts\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/AdmissionProvince.php
+
+		-
+			message: '#^Method App\\Models\\AdmissionTajweedLevel\:\:applications\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/AdmissionTajweedLevel.php
+
+		-
+			message: '#^Method App\\Models\\Attendance\:\:class\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Attendance.php
+
+		-
+			message: '#^Method App\\Models\\Attendance\:\:date\(\) should return Illuminate\\Database\\Eloquent\\Casts\\Attribute\<Illuminate\\Support\\Carbon, string\> but returns Illuminate\\Database\\Eloquent\\Casts\\Attribute\<never, DateTimeInterface\|string\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Models/Attendance.php
+
+		-
+			message: '#^Method App\\Models\\Attendance\:\:markedBy\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Attendance.php
+
+		-
+			message: '#^Method App\\Models\\Attendance\:\:section\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Attendance.php
+
+		-
+			message: '#^Method App\\Models\\Attendance\:\:student\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Attendance.php
+
+		-
+			message: '#^Method App\\Models\\Branch\:\:madrasa\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Branch.php
+
+		-
+			message: '#^Method App\\Models\\CertificateVerificationLog\:\:certificate\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/CertificateVerificationLog.php
+
+		-
+			message: '#^Trait App\\Models\\Concerns\\BelongsToMadrasa is used zero times and is not analysed\.$#'
+			identifier: trait.unused
+			count: 1
+			path: app/Models/Concerns/BelongsToMadrasa.php
+
+		-
+			message: '#^Method App\\Models\\Exam\:\:results\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Exam.php
+
+		-
+			message: '#^Method App\\Models\\Exam\:\:scopePublished\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Models/Exam.php
+
+		-
+			message: '#^Method App\\Models\\Exam\:\:scopePublished\(\) has parameter \$query with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: app/Models/Exam.php
+
+		-
+			message: '#^Method App\\Models\\Fee\:\:invoice\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasOne does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Fee.php
+
+		-
+			message: '#^Method App\\Models\\Fee\:\:student\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Fee.php
+
+		-
+			message: '#^Method App\\Models\\HomeworkSubmission\:\:homework\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/HomeworkSubmission.php
+
+		-
+			message: '#^Method App\\Models\\HomeworkSubmission\:\:student\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/HomeworkSubmission.php
+
+		-
+			message: '#^Method App\\Models\\Madrasa\:\:branches\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Madrasa.php
+
+		-
+			message: '#^Method App\\Models\\Madrasa\:\:users\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Madrasa.php
+
+		-
+			message: '#^Method App\\Models\\MadrasaRuleItem\:\:version\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/MadrasaRuleItem.php
+
+		-
+			message: '#^Method App\\Models\\MadrasaRuleVersion\:\:publisher\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/MadrasaRuleVersion.php
+
+		-
+			message: '#^Method App\\Models\\MadrasaRuleVersion\:\:rules\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/MadrasaRuleVersion.php
+
+		-
+			message: '#^Method App\\Models\\MadrasaRuleVersion\:\:tenant\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/MadrasaRuleVersion.php
+
+		-
+			message: '#^Method App\\Models\\Notice\:\:creator\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Notice.php
+
+		-
+			message: '#^Method App\\Models\\Notice\:\:scopePublished\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Models/Notice.php
+
+		-
+			message: '#^Method App\\Models\\Notice\:\:scopePublished\(\) has parameter \$query with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: app/Models/Notice.php
+
+		-
+			message: '#^Method App\\Models\\Result\:\:exam\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Result.php
+
+		-
+			message: '#^Method App\\Models\\Result\:\:student\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Result.php
+
+		-
+			message: '#^Method App\\Models\\Result\:\:subject\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Result.php
+
+		-
+			message: '#^Class App\\Models\\Scopes\\BranchScope implements generic interface Illuminate\\Database\\Eloquent\\Scope but does not specify its types\: TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Scopes/BranchScope.php
+
+		-
+			message: '#^Class App\\Models\\Scopes\\MadrasaScope implements generic interface Illuminate\\Database\\Eloquent\\Scope but does not specify its types\: TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Scopes/MadrasaScope.php
+
+		-
+			message: '#^Class App\\Models\\Scopes\\TenantScope implements generic interface Illuminate\\Database\\Eloquent\\Scope but does not specify its types\: TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Scopes/TenantScope.php
+
+		-
+			message: '#^Method App\\Models\\StaffAttendance\:\:date\(\) should return Illuminate\\Database\\Eloquent\\Casts\\Attribute\<Illuminate\\Support\\Carbon, string\> but returns Illuminate\\Database\\Eloquent\\Casts\\Attribute\<never, DateTimeInterface\|string\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Models/StaffAttendance.php
+
+		-
+			message: '#^Method App\\Models\\Student\:\:academicSession\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Student.php
+
+		-
+			message: '#^Method App\\Models\\Student\:\:leaveRequests\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Student.php
+
+		-
+			message: '#^Method App\\Models\\Student\:\:results\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Student.php
+
+		-
+			message: '#^Method App\\Models\\Student\:\:scopeActive\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Models/Student.php
+
+		-
+			message: '#^Method App\\Models\\Student\:\:scopeActive\(\) has parameter \$query with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: app/Models/Student.php
+
+		-
+			message: '#^Method App\\Models\\Student\:\:tenant\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Student.php
+
+		-
+			message: '#^Method App\\Models\\StudentActivityLog\:\:student\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/StudentActivityLog.php
+
+		-
+			message: '#^Method App\\Models\\StudentAttendanceHistory\:\:changedBy\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/StudentAttendanceHistory.php
+
+		-
+			message: '#^Method App\\Models\\StudentAttendanceHistory\:\:class\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/StudentAttendanceHistory.php
+
+		-
+			message: '#^Method App\\Models\\StudentAttendanceHistory\:\:student\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/StudentAttendanceHistory.php
+
+		-
+			message: '#^Method App\\Models\\StudentCertificate\:\:issuer\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/StudentCertificate.php
+
+		-
+			message: '#^Method App\\Models\\StudentCertificate\:\:student\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/StudentCertificate.php
+
+		-
+			message: '#^Method App\\Models\\StudentCertificate\:\:template\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/StudentCertificate.php
+
+		-
+			message: '#^Method App\\Models\\StudentCertificate\:\:verificationLogs\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/StudentCertificate.php
+
+		-
+			message: '#^Method App\\Models\\StudentDocument\:\:student\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/StudentDocument.php
+
+		-
+			message: '#^Method App\\Models\\StudentExamSummary\:\:student\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/StudentExamSummary.php
+
+		-
+			message: '#^Method App\\Models\\StudentHifzEnrollment\:\:assignedHifzTeacher\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/StudentHifzEnrollment.php
+
+		-
+			message: '#^Method App\\Models\\StudentHifzEnrollment\:\:student\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/StudentHifzEnrollment.php
+
+		-
+			message: '#^Method App\\Models\\StudentHifzMonthlySummary\:\:student\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/StudentHifzMonthlySummary.php
+
+		-
+			message: '#^Method App\\Models\\StudentIdCard\:\:issuer\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/StudentIdCard.php
+
+		-
+			message: '#^Method App\\Models\\StudentIdCard\:\:student\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/StudentIdCard.php
+
+		-
+			message: '#^Method App\\Models\\StudentStatusHistory\:\:student\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/StudentStatusHistory.php
+
+		-
+			message: '#^Method App\\Models\\Subject\:\:students\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsToMany does not specify its types\: TRelatedModel, TDeclaringModel, TPivotModel, TAccessor \(2\-4 required\)$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Subject.php
+
+		-
+			message: '#^Method App\\Models\\Subject\:\:teachers\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsToMany does not specify its types\: TRelatedModel, TDeclaringModel, TPivotModel, TAccessor \(2\-4 required\)$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Subject.php
+
+		-
+			message: '#^Class App\\Models\\SyllabusCoverage uses generic trait Illuminate\\Database\\Eloquent\\Factories\\HasFactory but does not specify its types\: TFactory$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/SyllabusCoverage.php
+
+		-
+			message: '#^Method App\\Models\\SyllabusCoverage\:\:enteredBy\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/SyllabusCoverage.php
+
+		-
+			message: '#^Method App\\Models\\SyllabusCoverage\:\:target\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/SyllabusCoverage.php
+
+		-
+			message: '#^Method App\\Models\\SyllabusCoverage\:\:teacher\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/SyllabusCoverage.php
+
+		-
+			message: '#^Method App\\Models\\SyllabusCoverageLog\:\:actor\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/SyllabusCoverageLog.php
+
+		-
+			message: '#^Method App\\Models\\SyllabusCoverageLog\:\:coverage\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/SyllabusCoverageLog.php
+
+		-
+			message: '#^Class App\\Models\\SyllabusTarget uses generic trait Illuminate\\Database\\Eloquent\\Factories\\HasFactory but does not specify its types\: TFactory$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/SyllabusTarget.php
+
+		-
+			message: '#^Method App\\Models\\SyllabusTarget\:\:academicYear\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/SyllabusTarget.php
+
+		-
+			message: '#^Method App\\Models\\SyllabusTarget\:\:creator\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/SyllabusTarget.php
+
+		-
+			message: '#^Method App\\Models\\SyllabusTarget\:\:locker\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/SyllabusTarget.php
+
+		-
+			message: '#^Method App\\Models\\SyllabusTarget\:\:madrasaClass\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/SyllabusTarget.php
+
+		-
+			message: '#^Method App\\Models\\SyllabusTarget\:\:subject\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/SyllabusTarget.php
+
+		-
+			message: '#^Method App\\Models\\TenantInvitation\:\:scopeForUser\(\) has parameter \$query with generic class Illuminate\\Database\\Eloquent\\Builder but does not specify its types\: TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/TenantInvitation.php
+
+		-
+			message: '#^Method App\\Models\\TenantInvitation\:\:scopePending\(\) has parameter \$query with generic class Illuminate\\Database\\Eloquent\\Builder but does not specify its types\: TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/TenantInvitation.php
+
+		-
+			message: '#^Method App\\Models\\User\:\:branch\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/User.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Notifications/RegistrationStatusNotification.php
+
+		-
+			message: '#^Method App\\Notifications\\RegistrationStatusNotification\:\:via\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/RegistrationStatusNotification.php
+
+		-
+			message: '#^Method App\\Notifications\\SyllabusCoverageReminder\:\:via\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/SyllabusCoverageReminder.php
+
+		-
+			message: '#^Property App\\Notifications\\SyllabusCoverageReminder\:\:\$targetId is never read, only written\.$#'
+			identifier: property.onlyWritten
+			count: 1
+			path: app/Notifications/SyllabusCoverageReminder.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$teacher_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Policies/SyllabusPolicy.php
+
+		-
+			message: '#^Parameter \#1 \$target of method App\\Policies\\SyllabusPolicy\:\:belongsToCurrentTenant\(\) expects App\\Models\\SyllabusTarget, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Policies/SyllabusPolicy.php
+
+		-
+			message: '#^Parameter \#2 \$target of method App\\Policies\\SyllabusPolicy\:\:assignedId\(\) expects App\\Models\\SyllabusTarget, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Policies/SyllabusPolicy.php
+
+		-
+			message: '#^Method App\\Services\\AdmissionApplicationListing\:\:forDisplay\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/AdmissionApplicationListing.php
+
+		-
+			message: '#^Method App\\Services\\AdmissionApplicationListing\:\:paginate\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/AdmissionApplicationListing.php
+
+		-
+			message: '#^Method App\\Services\\AdmissionApplicationListing\:\:paginate\(\) has parameter \$query with generic class Illuminate\\Database\\Eloquent\\Builder but does not specify its types\: TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Services/AdmissionApplicationListing.php
+
+		-
+			message: '#^Method App\\Services\\AdmissionApplicationListing\:\:paginate\(\) return type with generic class Illuminate\\Pagination\\LengthAwarePaginator does not specify its types\: TKey, TValue$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Services/AdmissionApplicationListing.php
+
+		-
+			message: '#^Offset ''DARS_NIZAMI''\|''HIFZ''\|''NAZRA''\|''OTHER''\|''SCHOOL''\|''TAJWEED'' might not exist on non\-empty\-array\{HIFZ\?\: App\\Models\\AdmissionDepartment, NAZRA\?\: App\\Models\\AdmissionDepartment, TAJWEED\?\: App\\Models\\AdmissionDepartment, DARS_NIZAMI\?\: App\\Models\\AdmissionDepartment, SCHOOL\?\: App\\Models\\AdmissionDepartment, OTHER\?\: App\\Models\\AdmissionDepartment\}\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: app/Services/AdmissionCatalogDefaults.php
+
+		-
+			message: '#^Parameter \#7 \$entries of method App\\Services\\AttendanceService\:\:write\(\) expects Illuminate\\Support\\Collection\<int, array\<string, mixed\>\>, Illuminate\\Support\\Collection\<\(int\|string\), array\{student_id\: int, class_id\: int, section_id\?\: int\|null, status\: string, note\?\: string\|null, check_in\?\: string\|null, check_out\?\: string\|null\}\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/AttendanceService.php
+
+		-
+			message: '#^Parameter \#7 \$entries of method App\\Services\\AttendanceService\:\:write\(\) expects Illuminate\\Support\\Collection\<int, array\<string, mixed\>\>, Illuminate\\Support\\Collection\<\(int\|string\), array\{user_id\: int, status\: string, note\?\: string\|null, check_in\?\: string\|null, check_out\?\: string\|null, role_snapshot\?\: string\|null\}\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/AttendanceService.php
+
+		-
+			message: '#^Parameter \#1 \$studentIds of static method App\\Services\\Attendance\\Streaks\:\:open\(\) expects list\<int\>, array\<int, int\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/Attendance/AttendanceFigures.php
+
+		-
+			message: '#^Method App\\Services\\Attendance\\AttendanceQuery\:\:assignments\(\) should return Illuminate\\Support\\Collection\<int, stdClass\> but returns Illuminate\\Support\\Collection\<int, array\{class_id\: int, teacher_id\: int\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/Attendance/AttendanceQuery.php
+
+		-
+			message: '#^Method App\\Services\\Attendance\\AttendanceReports\:\:branches\(\) should return array\{list\<array\<int, string\>\>, list\<list\<float\|int\|string\|null\>\>\} but returns array\{non\-empty\-list\<array\<int, \(array\|string\)\>\>, array\<int, non\-empty\-list\<array\|float\|int\|string\|null\>\>\}\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/Attendance/AttendanceReports.php
+
+		-
+			message: '#^Method App\\Services\\Attendance\\AttendanceReports\:\:make\(\) should return array\{columns\: list\<array\{label\: string, type\: ''date''\|''number''\|''percent''\|''text''\}\>, rows\: list\<list\<float\|int\|string\|null\>\>, left\: int\} but returns array\{columns\: list\<array\{label\: string, type\: string\}\>, rows\: list\<list\<float\|int\|string\|null\>\>, left\: int\<0, max\>\}\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/Attendance/AttendanceReports.php
+
+		-
+			message: '#^Method App\\Services\\Attendance\\AttendanceReports\:\:overall\(\) should return array\{list\<array\<int, string\>\>, list\<list\<float\|int\|string\|null\>\>\} but returns array\{non\-empty\-list\<array\<int, \(array\|string\)\>\>, array\{non\-empty\-list\<array\|float\|int\|string\|null\>, non\-empty\-list\<array\|float\|int\|string\|null\>, non\-empty\-list\<array\|float\|int\|string\|null\>\}\|array\{non\-empty\-list\<array\|float\|int\|string\|null\>\}\}\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/Attendance/AttendanceReports.php
+
+		-
+			message: '#^Method App\\Services\\Attendance\\AttendanceReports\:\:perStudent\(\) should return array\{list\<array\<int, string\>\>, list\<list\<float\|int\|string\|null\>\>\} but returns array\{list\<array\<int, \(array\|string\)\>\>, list\<non\-empty\-list\<array\|float\|int\|string\|null\>\>\}\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/Attendance/AttendanceReports.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<list\<float\|int\|string\|null\>\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: app/Services/Attendance/AttendanceReports.php
+
+		-
+			message: '#^Parameter \#1 \$expression of method Illuminate\\Database\\Query\\Builder\:\:selectRaw\(\) expects literal\-string, non\-falsy\-string given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Services/Attendance/AttendanceReports.php
+
+		-
+			message: '#^Parameter \#1 \$studentIds of static method App\\Services\\Attendance\\Streaks\:\:open\(\) expects list\<int\>, array\<int, int\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/Attendance/AttendanceReports.php
+
+		-
+			message: '#^PHPDoc tag @var with type array\{sessions\: list\<array\{key\: string, name\: string, starts\: string\|null, ends\: string\|null, is_active\: bool, class_ids\: list\<int\>\}\>, working_days\: list\<int\>, block_off_days\: bool, open_before\: int, late_after\: int, half_day_after\: int\|null, early_leave\: int, half_day_before\: int\|null, \.\.\.\} is not subtype of native type array\{sessions\: array, working_days\: array, block_off_days\?\: ''absent''\|''block''\|''keep''\|bool\|int\|null, open_before\?\: ''absent''\|''block''\|''keep''\|bool\|int\|null, late_after\?\: ''absent''\|''block''\|''keep''\|bool\|int\|null, half_day_after\?\: ''absent''\|''block''\|''keep''\|bool\|int\|null, early_leave\?\: ''absent''\|''block''\|''keep''\|bool\|int\|null, half_day_before\?\: ''absent''\|''block''\|''keep''\|bool\|int\|null, \.\.\.\}\.$#'
+			identifier: varTag.nativeType
+			count: 1
+			path: app/Services/Attendance/AttendanceSettings.php
+
+		-
+			message: '#^Method App\\Services\\Attendance\\Register\:\:people\(\) should return Illuminate\\Database\\Eloquent\\Relations\\BelongsToMany\<App\\Models\\User, App\\Models\\Tenant, Illuminate\\Database\\Eloquent\\Relations\\Pivot, ''pivot''\> but returns Illuminate\\Database\\Eloquent\\Relations\\BelongsToMany\<App\\Models\\User, App\\Models\\Tenant, App\\Models\\TenantMembership, ''pivot''\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/Attendance/Register.php
+
+		-
+			message: '#^Method App\\Services\\Attendance\\Register\:\:staff\(\) should return Illuminate\\Support\\Collection\<int, array\<string, mixed\>\> but returns Illuminate\\Support\\Collection\<int, non\-empty\-array\<string, mixed\>\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/Attendance/Register.php
+
+		-
+			message: '#^Method App\\Services\\Attendance\\Register\:\:students\(\) should return Illuminate\\Support\\Collection\<int, array\<string, mixed\>\> but returns Illuminate\\Support\\Collection\<int, non\-empty\-array\<string, mixed\>\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/Attendance/Register.php
+
+		-
+			message: '#^Constant App\\Services\\DemoDataService\:\:DEMO_TAG is unused\.$#'
+			identifier: classConstant.unused
+			count: 1
+			path: app/Services/DemoDataService.php
+
+		-
+			message: '#^Property App\\Services\\DemoDataService\:\:\$fatherNames type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/DemoDataService.php
+
+		-
+			message: '#^Property App\\Services\\DemoDataService\:\:\$maleNames type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/DemoDataService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/IdCards.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/IdCards.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$content_ur\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/MadrasaRulesService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/MadrasaRulesService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$is_active\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/MadrasaRulesService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$rule_number\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/MadrasaRulesService.php
+
+		-
+			message: '#^Cannot call method format\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/MadrasaRulesService.php
+
+		-
+			message: '#^Method App\\Services\\MadrasaRulesService\:\:createDraft\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/MadrasaRulesService.php
+
+		-
+			message: '#^Method App\\Services\\MadrasaRulesService\:\:forDisplay\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/MadrasaRulesService.php
+
+		-
+			message: '#^Method App\\Services\\MadrasaRulesService\:\:printDocument\(\) has parameter \$labels with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/MadrasaRulesService.php
+
+		-
+			message: '#^Method App\\Services\\MadrasaRulesService\:\:ruleRows\(\) has parameter \$rules with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/MadrasaRulesService.php
+
+		-
+			message: '#^Method App\\Services\\MadrasaRulesService\:\:ruleRows\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/MadrasaRulesService.php
+
+		-
+			message: '#^Method App\\Services\\MadrasaRulesService\:\:updateDraft\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/MadrasaRulesService.php
+
+		-
+			message: '#^Method App\\Services\\MadrasaRulesService\:\:validateDraft\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/MadrasaRulesService.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Services/MadrasaRulesService.php
+
+		-
+			message: '#^Return type of call to method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: method.unresolvableReturnType
+			count: 1
+			path: app/Services/MadrasaRulesService.php
+
+		-
+			message: '#^Return type of call to method Illuminate\\Support\\Collection\<int,array\<string, mixed\>\>\:\:all\(\) contains unresolvable type\.$#'
+			identifier: method.unresolvableReturnType
+			count: 1
+			path: app/Services/MadrasaRulesService.php
+
+		-
+			message: '#^Return type of call to method Illuminate\\Support\\Collection\<int,array\<string, mixed\>\>\:\:values\(\) contains unresolvable type\.$#'
+			identifier: method.unresolvableReturnType
+			count: 1
+			path: app/Services/MadrasaRulesService.php
+
+		-
+			message: '#^Method App\\Services\\QrCheckInService\:\:recent\(\) should return Illuminate\\Support\\Collection\<int, array\<string, mixed\>\> but returns Illuminate\\Support\\Collection\<int, array\{id\: int, name\: string\|null, kind\: string, outcome\: string, reason\: string\|null, direction\: string, method\: string, session\: string\|null, \.\.\.\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/QrCheckInService.php
+
+		-
+			message: '#^Parameter \#4 \$entries of method App\\Services\\AttendanceService\:\:saveStaffAttendance\(\) expects array\<int, array\{user_id\: int, status\: string\|null, note\?\: string\|null, check_in\?\: string\|null, check_out\?\: string\|null, role_snapshot\?\: string\|null\}\>, array\{non\-empty\-array\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/QrCheckInService.php
+
+		-
+			message: '#^Parameter \#4 \$entries of method App\\Services\\AttendanceService\:\:saveStudentAttendance\(\) expects array\<int, array\{student_id\: int, class_id\: int, section_id\?\: int\|null, status\: string\|null, note\?\: string\|null, check_in\?\: string\|null, check_out\?\: string\|null\}\>, array\{non\-empty\-array\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/QrCheckInService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: app/Services/QrCheckInService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$teacher_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/SyllabusCoverageService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$unit_type\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/SyllabusCoverageService.php
+
+		-
+			message: '#^Anonymous function has an unused use \$tenantId\.$#'
+			identifier: closure.unusedUse
+			count: 1
+			path: app/Services/SyllabusCoverageService.php
+
+		-
+			message: '#^Unable to resolve the template type TValue in call to function collect$#'
+			identifier: argument.templateType
+			count: 1
+			path: app/Services/SyllabusCoverageService.php
+
+		-
+			message: '#^Using nullsafe property access on non\-nullable type App\\Models\\SyllabusCoverage\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/SyllabusCoverageService.php
+
+		-
+			message: '#^Instanceof between App\\Models\\User and App\\Models\\User will always evaluate to true\.$#'
+			identifier: instanceof.alwaysTrue
+			count: 1
+			path: app/Support/LocaleManager.php
+
+		-
+			message: '#^Parameter \#2 \$string of function explode expects string, bool\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: config/tenancy.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\User\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\User\>\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 2
+			path: database/factories/SyllabusCoverageFactory.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$teacher_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: database/factories/SyllabusCoverageFactory.php
+
+		-
+			message: '#^Right side of && is always true\.$#'
+			identifier: booleanAnd.rightAlwaysTrue
+			count: 1
+			path: database/migrations/2026_12_01_000011_extend_student_profile_after_student_table.php
+
+		-
+			message: '#^Property Illuminate\\Database\\Migrations\\Migration@anonymous/database/migrations/2027_12_10_000001_add_is_demo_to_core_tables\.php\:7\:\:\$tables type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: database/migrations/2027_12_10_000001_add_is_demo_to_core_tables.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$class_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: database/migrations/2028_01_01_000001_extend_academic_management.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$tenant_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: database/migrations/2028_01_01_000001_extend_academic_management.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$user_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: database/migrations/2028_01_01_000001_extend_academic_management.php
+
+		-
+			message: '#^Called ''env'' outside of the config directory which returns null when the config is cached, use ''config''\.$#'
+			identifier: larastan.noEnvCallsOutsideOfConfig
+			count: 4
+			path: database/seeders/AdminBootstrapSeeder.php
+
+		-
+			message: '#^Property Database\\Seeders\\MadrasaDemoSeeder\:\:\$fatherNames type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: database/seeders/MadrasaDemoSeeder.php
+
+		-
+			message: '#^Property Database\\Seeders\\MadrasaDemoSeeder\:\:\$maleStudentNames type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: database/seeders/MadrasaDemoSeeder.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between App\\Models\\MadrasaClass and null will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: database/seeders/SyllabusDemoSeeder.php
+
+		-
+			message: '#^Argument of an invalid type array\|object supplied for foreach, only iterables are supported\.$#'
+			identifier: foreach.nonIterable
+			count: 1
+			path: routes/console.php
+
+		-
+			message: '#^Cannot cast array\|bool\|float\|int\|string\|null to string\.$#'
+			identifier: cast.string
+			count: 3
+			path: routes/console.php
+
+		-
+			message: '#^Offset ''size'' on non\-empty\-array\<mixed\> on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 2
+			path: routes/console.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between int and false will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 2
+			path: routes/console.php
+
+		-
+			message: '#^Undefined variable\: \$externalReferencesExist$#'
+			identifier: variable.undefined
+			count: 1
+			path: routes/console.php
+
+		-
+			message: '#^Variable \$targets might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: routes/console.php
