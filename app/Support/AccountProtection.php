@@ -12,10 +12,10 @@ use App\Models\User;
  */
 final class AccountProtection
 {
-    /** Owners and platform admins may not be edited, suspended or removed by anyone else. */
+    /** Owners and the platform's people may not be edited, suspended or removed by anyone else. */
     public static function isProtected(User $target, ?string $roleInTenant): bool
     {
-        return $target->isPlatformAdmin() || $roleInTenant === Tenant::ROLE_OWNER;
+        return $target->platformRole() !== null || $roleInTenant === Tenant::ROLE_OWNER;
     }
 
     /** A shared account's global details do not belong to any single madrasa. */

@@ -1,17 +1,22 @@
-import { Form, Head } from '@inertiajs/react';
-import { KeyRound } from 'lucide-react';
+import { Form, Head, Link } from '@inertiajs/react';
+import { KeyRound, ShieldCheck } from 'lucide-react';
 import { useRef } from 'react';
 import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
+import { Pill } from '@/components/finance/shared';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { useI18n } from '@/lib/i18n';
 import { edit } from '@/routes/security';
+import { show as twoFactor } from '@/routes/two-factor';
 
 // oxfmt-ignore
 type Props = {
     passwordRules: string;
+    canManageTwoFactor: boolean;
+    /** Left out when this server does not offer it. */
+    twoFactorEnabled?: boolean;
 };
 
 export default function Security(props: Props) {
@@ -110,7 +115,9 @@ export default function Security(props: Props) {
                                         name="password_confirmation"
                                         className="block w-full"
                                         autoComplete="new-password"
-                                        placeholder={t('settings.security.confirm')}
+                                        placeholder={t(
+                                            'settings.security.confirm',
+                                        )}
                                         passwordrules={props.passwordRules}
                                     />
 
@@ -140,6 +147,50 @@ export default function Security(props: Props) {
                     )}
                 </Form>
             </div>
+
+            {props.canManageTwoFactor && (
+                <section className="mt-5 max-w-2xl rounded-2xl border border-border bg-card p-5 shadow-xs sm:p-6">
+                    <div className="flex items-start gap-3">
+                        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                            <ShieldCheck className="size-5" />
+                        </span>
+                        <div className="min-w-0 space-y-1">
+                            <h2 className="text-base font-semibold">
+                                {t('twoFactor.title')}{' '}
+                                <Pill
+                                    tone={
+                                        props.twoFactorEnabled
+                                            ? 'good'
+                                            : 'quiet'
+                                    }
+                                >
+                                    {t(
+                                        props.twoFactorEnabled
+                                            ? 'twoFactor.on'
+                                            : 'twoFactor.off',
+                                    )}
+                                </Pill>
+                            </h2>
+                            <p className="text-sm text-muted-foreground">
+                                {t('twoFactor.about')}
+                            </p>
+                        </div>
+                    </div>
+                    <Button
+                        asChild
+                        variant={props.twoFactorEnabled ? 'outline' : 'default'}
+                        className="mt-4 w-full sm:w-auto"
+                    >
+                        <Link href={twoFactor()}>
+                            {t(
+                                props.twoFactorEnabled
+                                    ? 'twoFactor.manage'
+                                    : 'twoFactor.setUp',
+                            )}
+                        </Link>
+                    </Button>
+                </section>
+            )}
         </>
     );
 }

@@ -2,12 +2,17 @@
 
 namespace App\Http\Controllers\Platform;
 
+use App\Enums\PlatformRole;
 use App\Http\Controllers\Controller;
 use App\Models\DemoRequest;
+use App\Models\PlanPayment;
+use App\Models\PlatformAuditLog;
 use App\Models\Student;
 use App\Models\Subscription;
 use App\Models\Tenant;
+use App\Services\PlatformFigures;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -22,8 +27,10 @@ class OverviewController extends Controller
     /** From this share of its student limit a madrasa is shown as close to it. */
     private const NEAR_LIMIT = 0.9;
 
-    public function __invoke(): Response
+    public function __invoke(Request $request, PlatformFigures $figures): Response
     {
+        $user = $request->user();
+        $role = $user?->platformRole();
         $counts = Tenant::query()->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
         $soon = CarbonImmutable::now(self::TIMEZONE)->addDays(14)->toDateString();
         $active = $this->activeMadrasas();
@@ -35,8 +42,16 @@ class OverviewController extends Controller
                 'suspended' => (int) ($counts[Tenant::STATUS_SUSPENDED] ?? 0),
                 'branches' => DB::table('branches')->whereNotNull('tenant_id')->where('is_active', true)->count(),
                 'students' => Student::query()->withoutGlobalScopes()->whereNull('deleted_at')->where('status', 'active')->count(),
-                'requests' => DemoRequest::query()->where('status', 'new')->count(),
+                ...($role?->helpsMadrasas() ? ['requests' => DemoRequest::query()->where('status', 'new')->count()] : []),
             ],
+            // Support does not see money, and only the owner sees what everyone did.
+            'payments' => $role?->seesMoney() ? PlanPayment::query()->where('state', PlanPayment::WAITING)->count() : 0,
+            'money' => $role?->seesMoney() ? $figures->now() : null,
+            'recent' => $role === PlatformRole::Owner
+                ? PlatformAuditLog::query()->with(['actor:id,name', 'madrasa:id,name'])->latest('id')->limit(6)->get()
+                    ->map(fn (PlatformAuditLog $entry): array => ActivityController::row($entry))
+                : null,
+            'needsTwoFactor' => $user?->hasEnabledTwoFactorAuthentication() === false,
             'waiting' => Tenant::query()->where('status', Tenant::STATUS_PENDING)->oldest()->limit(5)->get()
                 ->map(fn (Tenant $madrasa): array => [
                     'id' => $madrasa->id, 'name' => $madrasa->name, 'city' => $madrasa->city,

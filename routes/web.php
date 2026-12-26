@@ -34,6 +34,7 @@ use App\Http\Controllers\Admin\FeeSetupController;
 use App\Http\Controllers\Admin\GlobalSearchController;
 use App\Http\Controllers\Admin\HifzController;
 use App\Http\Controllers\Admin\HomepageController;
+use App\Http\Controllers\Admin\MadrasaPlanController;
 use App\Http\Controllers\Admin\NoticeController;
 use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\Admin\PaymentAccountController;
@@ -86,12 +87,17 @@ use App\Http\Controllers\MySalaryController;
 use App\Http\Controllers\OfflineAccessController;
 use App\Http\Controllers\ParentMessageController;
 use App\Http\Controllers\ParentPortalController;
+use App\Http\Controllers\Platform\ActivityController;
 use App\Http\Controllers\Platform\DemoRequestController as PlatformDemoRequestController;
 use App\Http\Controllers\Platform\MadrasaAdministratorController;
 use App\Http\Controllers\Platform\MadrasaController as PlatformMadrasaController;
 use App\Http\Controllers\Platform\OverviewController;
 use App\Http\Controllers\Platform\PlanController;
+use App\Http\Controllers\Platform\PlanInvoiceController;
 use App\Http\Controllers\Platform\PlanPaymentController;
+use App\Http\Controllers\Platform\PlatformAccountController;
+use App\Http\Controllers\Platform\PlatformStaffController;
+use App\Http\Controllers\Platform\ReportController as PlatformReportController;
 use App\Http\Controllers\Platform\SiteSettingsController;
 use App\Http\Controllers\Platform\SubscriptionController;
 use App\Http\Controllers\Public\AdmissionApplyController;
@@ -501,6 +507,14 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
             Route::patch('people/{user}', [BranchController::class, 'assignPerson'])->name('people.update');
             Route::patch('{branch}', [BranchController::class, 'update'])->name('update');
             Route::delete('{branch}', [BranchController::class, 'destroy'])->name('destroy');
+        });
+
+        // The madrasa's plan with the software office: owners and admins only.
+        Route::middleware(RequireTenantRole::class.':owner,admin')->prefix('admin/plan')->name('admin.plan.')->group(function (): void {
+            Route::get('/', [MadrasaPlanController::class, 'index'])->name('index');
+            Route::post('payments', [MadrasaPlanController::class, 'pay'])->middleware('throttle:10,1')->name('pay');
+            Route::get('payments/{payment}/proof', [MadrasaPlanController::class, 'proof'])->whereNumber('payment')->name('proof');
+            Route::get('invoices/{invoice}/print', [MadrasaPlanController::class, 'invoice'])->whereNumber('invoice')->name('invoice');
         });
 
         // Weekly timetable
@@ -967,7 +981,8 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         ->name('tenants.members.destroy');
 });
 
-// Platform administration: not tied to any madrasa membership.
+// Platform administration: not tied to any madrasa membership. A new route is
+// open to the owner only, until PlatformRole names it for someone else.
 Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswordChange::class, EnsurePlatformAdmin::class])
     ->prefix('platform')
     ->name('platform.')
@@ -990,7 +1005,20 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::post('madrasas/{tenant}/subscription/resume', [SubscriptionController::class, 'resume'])->name('madrasas.subscription.resume');
         Route::post('madrasas/{tenant}/payments', [PlanPaymentController::class, 'store'])->name('madrasas.payments.store');
         Route::get('payments', [PlanPaymentController::class, 'index'])->name('payments.index');
+        Route::post('payments/{planPayment}/verify', [PlanPaymentController::class, 'verify'])->name('payments.verify');
+        Route::post('payments/{planPayment}/refuse', [PlanPaymentController::class, 'refuse'])->name('payments.refuse');
         Route::post('payments/{planPayment}/cancel', [PlanPaymentController::class, 'cancel'])->name('payments.cancel');
+        Route::post('payments/{planPayment}/refund', [PlanPaymentController::class, 'refund'])->name('payments.refund');
+        Route::get('payments/{planPayment}/proof', [PlanPaymentController::class, 'proof'])->name('payments.proof');
+        Route::post('refunds/{planRefund}/cancel', [PlanPaymentController::class, 'cancelRefund'])->name('refunds.cancel');
+        Route::post('madrasas/{tenant}/invoices', [PlanInvoiceController::class, 'store'])->name('madrasas.invoices.store');
+        Route::get('invoices', [PlanInvoiceController::class, 'index'])->name('invoices.index');
+        Route::get('invoices/{planInvoice}/print', [PlanInvoiceController::class, 'print'])->name('invoices.print');
+        Route::post('invoices/{planInvoice}/cancel', [PlanInvoiceController::class, 'cancel'])->name('invoices.cancel');
+        Route::get('payment-accounts', [PlatformAccountController::class, 'index'])->name('accounts.index');
+        Route::post('payment-accounts', [PlatformAccountController::class, 'store'])->middleware('throttle:10,1')->name('accounts.store');
+        Route::patch('payment-accounts/{platformAccount}', [PlatformAccountController::class, 'update'])->middleware('throttle:10,1')->name('accounts.update');
+        Route::delete('payment-accounts/{platformAccount}', [PlatformAccountController::class, 'destroy'])->middleware('throttle:10,1')->name('accounts.destroy');
         Route::get('plans', [PlanController::class, 'index'])->name('plans.index');
         Route::post('plans', [PlanController::class, 'store'])->name('plans.store');
         Route::put('plans/settings', [PlanController::class, 'settings'])->name('plans.settings');
@@ -1000,6 +1028,15 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::patch('demo-requests/{demoRequest}', [PlatformDemoRequestController::class, 'update'])->name('demo-requests.update');
         Route::get('site', [SiteSettingsController::class, 'edit'])->name('site.edit');
         Route::put('site', [SiteSettingsController::class, 'update'])->name('site.update');
+        Route::get('reports', [PlatformReportController::class, 'index'])->name('reports.index');
+        Route::get('reports/export', [PlatformReportController::class, 'export'])->middleware('throttle:20,1')->name('reports.export');
+        Route::get('activity', ActivityController::class)->name('activity');
+        Route::get('staff', [PlatformStaffController::class, 'index'])->name('staff.index');
+        Route::post('staff', [PlatformStaffController::class, 'store'])->middleware('throttle:10,1')->name('staff.store');
+        Route::patch('staff/{user}', [PlatformStaffController::class, 'update'])->middleware('throttle:10,1')->name('staff.update');
+        Route::delete('staff/{user}', [PlatformStaffController::class, 'destroy'])->middleware('throttle:10,1')->name('staff.destroy');
+        Route::post('staff/{user}/link', [PlatformStaffController::class, 'link'])->middleware('throttle:10,1')->name('staff.link');
+        Route::delete('staff/{user}/two-factor', [PlatformStaffController::class, 'twoFactor'])->middleware('throttle:10,1')->name('staff.two-factor');
     });
 
 require __DIR__.'/settings.php';

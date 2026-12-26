@@ -34,6 +34,9 @@ bootstrap the first administrator, set `BOOTSTRAP_ADMIN_EMAIL` and a unique
 
 To manage all madrasas at `/platform` (approve, suspend, plans), give an existing account that
 right with `php artisan platform:owner owner@example.com`. Add `--remove` to take it away.
+That owner can add billing and support staff at `/platform/staff`, after switching on two-factor
+sign-in at `/settings/two-factor`. If someone loses both the phone and the recovery codes, run
+`php artisan two-factor:off person@example.com` on the server.
 
 On your own computer, `php artisan db:seed --class=DemoAccountsSeeder` adds a demo login for
 each role: super admin, admin, teacher, student and parent. Running it again resets their

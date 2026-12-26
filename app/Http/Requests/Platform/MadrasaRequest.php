@@ -22,7 +22,7 @@ class MadrasaRequest extends FormRequest
     /** The platform routes check this too. */
     public function authorize(): bool
     {
-        return (bool) $this->user()?->isPlatformAdmin();
+        return $this->user()?->platformRole()?->mayOpen($this->route()->getName()) === true;
     }
 
     protected function prepareForValidation(): void

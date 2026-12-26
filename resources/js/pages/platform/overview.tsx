@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import {
     Building2,
     CirclePause,
@@ -7,24 +7,30 @@ import {
     Hourglass,
     Inbox,
     Plus,
+    Receipt,
     type LucideIcon,
 } from 'lucide-react';
 import { StudentBars } from '@/components/academics/bars';
 import { StatCard, type StatTone } from '@/components/admin/stat-card';
 import { Columns, formatMonth } from '@/components/admissions/charts';
 import { cardClass, formatDate } from '@/components/exams/shared';
-import { Pill } from '@/components/finance/shared';
+import { Money, Pill, Stat, Stats } from '@/components/finance/shared';
+import { LogList, type LogEntry } from '@/components/platform/history';
 import type { MadrasaState } from '@/components/platform/shared';
 import {
     PlatformPage,
     StateBadge,
     usePlanName,
 } from '@/components/platform/shared';
+import { TwoFactorNotice } from '@/components/platform/two-factor-notice';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
 import type { TranslationKey } from '@/lib/i18n';
+import { activity } from '@/routes/platform';
 import { index as demoRequests } from '@/routes/platform/demo-requests';
 import { create, index, show } from '@/routes/platform/madrasas';
+import { index as planPayments } from '@/routes/platform/payments';
+import { index as reports } from '@/routes/platform/reports';
 
 type Count =
     | 'pending'
@@ -42,7 +48,24 @@ type Usage = {
 };
 
 type Props = {
-    counts: Record<Count, number>;
+    /** Demo requests are left out for someone who does not answer them. */
+    counts: Partial<Record<Count, number>>;
+    /** Payments sent by madrasas that nobody has checked yet. */
+    payments: number;
+    /** Null for someone who does not deal with money. */
+    money: {
+        /** What the running plans bring in a month. */
+        monthly: number;
+        /** Plans that run without a price written down. */
+        unpriced: number;
+        /** This month, without what was paid back. */
+        received: number;
+        owed: number;
+        late: number;
+    } | null;
+    /** The last steps of everyone, only for the owner. */
+    recent: LogEntry[] | null;
+    needsTwoFactor: boolean;
     waiting: {
         id: number;
         name: string;
@@ -120,6 +143,10 @@ function UsageBars({ rows, empty }: { rows: Usage[]; empty: string }) {
 
 export default function Overview({
     counts,
+    payments,
+    money,
+    recent,
+    needsTwoFactor,
     waiting,
     ending,
     joined,
@@ -128,6 +155,7 @@ export default function Overview({
     plans,
 }: Props) {
     const { t, n, locale } = useI18n();
+    const { can } = usePage().props.auth;
     const planName = usePlanName();
 
     return (
@@ -137,27 +165,89 @@ export default function Overview({
                 title={t('nav.platformHome')}
                 description={t('platform.home.description')}
                 action={
-                    <Button asChild>
-                        <Link href={create()}>
-                            <Plus aria-hidden="true" />
-                            {t('platform.register.title')}
-                        </Link>
-                    </Button>
+                    can['platform.manage'] && (
+                        <Button asChild>
+                            <Link href={create()}>
+                                <Plus aria-hidden="true" />
+                                {t('platform.register.title')}
+                            </Link>
+                        </Button>
+                    )
                 }
             >
+                {needsTwoFactor && (
+                    <TwoFactorNotice text={t('platform.home.twoFactor')} />
+                )}
+                {payments > 0 && (
+                    <Link
+                        href={planPayments({ query: { state: 'waiting' } })}
+                        className="flex items-center gap-3 rounded-2xl border border-info-border bg-info-soft p-4 text-sm font-medium text-info-ink underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                        <Receipt
+                            className="size-5 shrink-0"
+                            aria-hidden="true"
+                        />
+                        {t('platform.home.payments', { count: n(payments) })}
+                    </Link>
+                )}
                 <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-6">
-                    {CARDS.map(({ key, ...card }) => (
-                        <li key={key} className="*:h-full">
-                            <StatCard
-                                {...card}
-                                label={t(
-                                    `platform.count.${key}` as TranslationKey,
-                                )}
-                                value={n(counts[key])}
-                            />
-                        </li>
-                    ))}
+                    {CARDS.filter(({ key }) => key in counts).map(
+                        ({ key, ...card }) => (
+                            <li key={key} className="*:h-full">
+                                <StatCard
+                                    {...card}
+                                    label={t(
+                                        `platform.count.${key}` as TranslationKey,
+                                    )}
+                                    value={n(counts[key] ?? 0)}
+                                />
+                            </li>
+                        ),
+                    )}
                 </ul>
+
+                {money && (
+                    <section aria-labelledby="money" className="grid gap-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h2 id="money" className="font-semibold">
+                                {t('platform.money.title')}
+                            </h2>
+                            <Link
+                                href={reports()}
+                                className="text-sm font-medium text-brand-ink underline-offset-4 hover:underline"
+                            >
+                                {t('platform.reports.title')}
+                            </Link>
+                        </div>
+                        <Stats>
+                            <Stat
+                                label={t('platform.money.monthly')}
+                                value={<Money value={money.monthly} />}
+                                hint={
+                                    money.unpriced > 0
+                                        ? t('platform.money.unpriced', {
+                                              count: n(money.unpriced),
+                                          })
+                                        : t('platform.money.monthlyHint')
+                                }
+                            />
+                            <Stat
+                                label={t('platform.money.received')}
+                                value={<Money value={money.received} />}
+                                hint={t('platform.money.receivedHint')}
+                            />
+                            <Stat
+                                label={t('platform.invoices.owed')}
+                                value={<Money value={money.owed} />}
+                            />
+                            <Stat
+                                label={t('platform.invoices.late')}
+                                value={<Money value={money.late} />}
+                                tone={money.late > 0 ? 'bad' : 'plain'}
+                            />
+                        </Stats>
+                    </section>
+                )}
 
                 <div className="grid gap-4 lg:grid-cols-2">
                     <section className={cardClass}>
@@ -307,6 +397,23 @@ export default function Overview({
                         </dl>
                     </section>
                 </div>
+
+                {recent && recent.length > 0 && (
+                    <section className={cardClass}>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h2 className="font-semibold">
+                                {t('platform.home.recent')}
+                            </h2>
+                            <Link
+                                href={activity()}
+                                className="text-sm font-medium text-brand-ink underline-offset-4 hover:underline"
+                            >
+                                {t('platform.home.allActivity')}
+                            </Link>
+                        </div>
+                        <LogList entries={recent} />
+                    </section>
+                )}
             </PlatformPage>
         </>
     );

@@ -48,6 +48,7 @@ class ProfileController extends Controller
                 'email_verified_at' => $user->email_verified_at?->format('d M Y'),
                 'created_at' => $user->created_at?->translatedFormat('F Y') ?? __('Recent'),
                 'is_platform_admin' => $user->isPlatformAdmin(),
+                'platform_role' => $user->platformRole()?->value,
                 'is_madrasa_admin' => $user->isMadrasaAdmin(),
             ],
         ]);
@@ -98,6 +99,8 @@ class ProfileController extends Controller
                 }
 
                 PlatformAuditLog::record(null, 'owner_removed', "Account {$user->id}, deleted by its holder");
+            } elseif ($user->platformRole() !== null) {
+                PlatformAuditLog::record(null, 'staff_removed', "Account {$user->id}, deleted by its holder");
             }
 
             $user->delete();

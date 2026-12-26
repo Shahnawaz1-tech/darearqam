@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { Building2, Eye, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useQuestion } from '@/components/academics/form';
@@ -62,6 +62,8 @@ export default function Madrasas({
     plans: { id: number; name: string }[];
 }) {
     const { t, n, locale } = useI18n();
+    const { can } = usePage().props.auth;
+    const isOwner = can['platform.manage'] === true;
     const planName = usePlanName();
     const list = useFilters(index.url(), filters);
     const { ask, dialog } = useQuestion();
@@ -87,12 +89,14 @@ export default function Madrasas({
                 title={t('nav.madrasas')}
                 description={t('platform.madrasas.description')}
                 action={
-                    <Button asChild>
-                        <Link href={create()}>
-                            <Plus aria-hidden="true" />
-                            {t('platform.register.title')}
-                        </Link>
-                    </Button>
+                    isOwner && (
+                        <Button asChild>
+                            <Link href={create()}>
+                                <Plus aria-hidden="true" />
+                                {t('platform.register.title')}
+                            </Link>
+                        </Button>
+                    )
                 }
             >
                 <FilterCard loading={list.loading}>
@@ -151,7 +155,7 @@ export default function Madrasas({
                                     : 'platform.madrasas.empty',
                             )}
                         </p>
-                        {!filtered && !filters.status && (
+                        {isOwner && !filtered && !filters.status && (
                             <Button asChild>
                                 <Link href={create()}>
                                     <Plus aria-hidden="true" />
@@ -270,39 +274,49 @@ export default function Madrasas({
                                             icon: Eye,
                                             href: show.url(row.id),
                                         },
-                                        row.status !== 'deleted' && {
-                                            label: t('platform.edit.title'),
-                                            icon: Pencil,
-                                            href: edit.url(row.id),
-                                        },
-                                        row.status === 'deleted' && {
-                                            label: t('platform.restore.title'),
-                                            icon: RotateCcw,
-                                            onSelect: () =>
-                                                ask({
-                                                    title: t(
-                                                        'platform.restore.title',
-                                                    ),
-                                                    text: t(
-                                                        'platform.restore.text',
-                                                        {
-                                                            name: isolate(
-                                                                row.name,
-                                                            ),
-                                                        },
-                                                    ),
-                                                    action: t(
-                                                        'platform.restore.title',
-                                                    ),
-                                                    url: restore.url(row.id),
-                                                }),
-                                        },
-                                        row.can_delete && {
-                                            label: t('platform.delete.title'),
-                                            icon: Trash2,
-                                            destructive: true,
-                                            onSelect: () => setDeleting(row),
-                                        },
+                                        can['platform.help'] === true &&
+                                            row.status !== 'deleted' && {
+                                                label: t('platform.edit.title'),
+                                                icon: Pencil,
+                                                href: edit.url(row.id),
+                                            },
+                                        isOwner &&
+                                            row.status === 'deleted' && {
+                                                label: t(
+                                                    'platform.restore.title',
+                                                ),
+                                                icon: RotateCcw,
+                                                onSelect: () =>
+                                                    ask({
+                                                        title: t(
+                                                            'platform.restore.title',
+                                                        ),
+                                                        text: t(
+                                                            'platform.restore.text',
+                                                            {
+                                                                name: isolate(
+                                                                    row.name,
+                                                                ),
+                                                            },
+                                                        ),
+                                                        action: t(
+                                                            'platform.restore.title',
+                                                        ),
+                                                        url: restore.url(
+                                                            row.id,
+                                                        ),
+                                                    }),
+                                            },
+                                        isOwner &&
+                                            row.can_delete && {
+                                                label: t(
+                                                    'platform.delete.title',
+                                                ),
+                                                icon: Trash2,
+                                                destructive: true,
+                                                onSelect: () =>
+                                                    setDeleting(row),
+                                            },
                                     ]}
                                 />
                             )}

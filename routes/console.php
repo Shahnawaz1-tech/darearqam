@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -29,13 +30,33 @@ Artisan::command('platform:owner {email : The email of an existing account} {--r
     }
 
     DB::transaction(function () use ($user, $owner): void {
-        $user->forceFill(['is_platform_admin' => $owner])->save();
+        // An owner has no other role, so taking this one away closes the platform.
+        $user->forceFill(['is_platform_admin' => $owner, 'platform_role' => null])->save();
         PlatformAuditLog::query()->create(['action' => $owner ? 'owner_added' : 'owner_removed', 'note' => "Account {$user->id}, from the command line"]);
     });
     $this->info($owner ? 'This account can now open /platform.' : 'This account can no longer open /platform.');
 
     return 0;
 })->purpose('Let an existing account manage all madrasas at /platform, or stop it');
+
+// The way back for someone who lost both the phone and the recovery codes.
+Artisan::command('two-factor:off {email : The email of the account}', function (DisableTwoFactorAuthentication $disable) {
+    $email = $this->argument('email');
+    $user = is_string($email) ? User::query()->where('email', mb_strtolower(trim($email)))->first() : null;
+    if ($user === null || ! $user->hasEnabledTwoFactorAuthentication()) {
+        $this->error($user === null ? 'No account has this email.' : 'Two-factor sign-in is not on for this account.');
+
+        return 1;
+    }
+    if (! $this->confirm("Are you sure this person is really the holder of {$user->email}?")) {
+        return 1;
+    }
+
+    $disable($user);
+    $this->info('This account can sign in with its password alone again. Ask the person to set up two-factor sign-in anew.');
+
+    return 0;
+})->purpose('Switch off two-factor sign-in for an account whose holder lost the phone and the codes');
 
 Artisan::command('student-files:secure-uploads {--apply : Back up, copy, verify, and remove eligible public student files} {--backup-dir= : Relative directory on private storage for the backup and manifest}', function () {
     $apply = (bool) $this->option('apply');

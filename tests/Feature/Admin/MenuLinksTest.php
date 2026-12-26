@@ -52,6 +52,7 @@ const MENU = [
     'homepage.manage' => ['/admin/homepage'],
     'branding.update' => ['/admin/settings', '/admin/settings/attendance-alerts', '/admin/settings/demo-data'],
     'branches.manage' => ['/admin/branches'],
+    'plan.view' => ['/admin/plan'],
     'users.manage' => ['/admin/users'],
     'registrations.review' => ['/admin/user-approvals'],
     'offline.prepare' => ['/offline/setup'],
@@ -158,10 +159,10 @@ test('the menu file only uses links that are checked here', function () {
     preg_match_all("/requires: \[([^\]]*)\]/", $menu, $matches);
     preg_match_all("/'([^']+)'/", implode(',', $matches[1]), $permissions);
 
-    expect(array_values(array_diff(array_unique($permissions[1]), array_keys(MENU), ['platform.manage', 'madrasa.member'])))->toBe([]);
+    expect(array_values(array_diff(array_unique($permissions[1]), array_keys(MENU), ['platform.view', 'platform.manage', 'platform.money', 'platform.help', 'madrasa.member'])))->toBe([]);
 });
 
-test('a branch admin is not offered registrations, and only a platform owner gets the platform menu', function () {
+test('a branch admin is not offered registrations, and nobody of a madrasa gets the platform menu', function () {
     [$branchAdmin] = menuUser(Tenant::ROLE_BRANCH_ADMIN);
     $memberships = $branchAdmin->tenants()->get();
     app(TenantContext::class)->initialize($memberships, $memberships->first());
@@ -170,5 +171,5 @@ test('a branch admin is not offered registrations, and only a platform owner get
     expect($can['registrations.review'])->toBeFalse()
         ->and($can['branches.manage'])->toBeFalse()
         ->and($can['madrasa.member'])->toBeTrue()
-        ->and($can)->not->toHaveKey('platform.manage');
+        ->and($can)->not->toHaveKeys(['platform.view', 'platform.manage']);
 });

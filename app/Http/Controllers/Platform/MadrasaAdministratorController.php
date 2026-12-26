@@ -46,7 +46,7 @@ class MadrasaAdministratorController extends Controller
     public static function canGetLink(User $user, Tenant $madrasa): bool
     {
         return $user->must_change_password && $user->is_active
-            && ! $user->isPlatformAdmin() && ! AccountProtection::isShared($user, $madrasa);
+            && $user->platformRole() === null && ! AccountProtection::isShared($user, $madrasa);
     }
 
     /**

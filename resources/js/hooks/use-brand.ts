@@ -12,13 +12,17 @@ export function useBrand() {
     const { current } = props.tenancy;
 
     if (
-        props.auth.can?.['platform.manage'] === true &&
+        props.auth.can?.['platform.view'] === true &&
         (url.startsWith('/platform') || current === null)
     ) {
         return {
             platform: true,
             name: t('platform.brand'),
-            role: t('profile.role.platform'),
+            role: t(
+                props.auth.can['platform.manage']
+                    ? 'profile.role.platform'
+                    : 'profile.role.platformStaff',
+            ),
         };
     }
 

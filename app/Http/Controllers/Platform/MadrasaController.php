@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers\Platform;
 
+use App\Enums\PlatformRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Platform\AdministratorRequest;
 use App\Http\Requests\Platform\MadrasaRequest;
 use App\Http\Requests\Platform\RegisterMadrasaRequest;
 use App\Models\Plan;
+use App\Models\PlanInvoice;
 use App\Models\PlanPayment;
 use App\Models\PlatformAuditLog;
 use App\Models\Subscription;
@@ -17,6 +19,7 @@ use App\Services\MadrasaLifecycle;
 use App\Services\MadrasaRegistration;
 use App\Services\MadrasaSubscriptions;
 use App\Services\PasswordSetupLink;
+use App\Services\PlanBilling;
 use App\Services\PlanLimits;
 use App\Services\SubscriptionSettings;
 use App\Support\Countries;
@@ -208,12 +211,14 @@ class MadrasaController extends Controller
         }
     }
 
-    public function show(Tenant $tenant, PlanLimits $limits, MadrasaSubscriptions $subscriptions, SubscriptionSettings $settings): Response
+    public function show(Request $request, Tenant $tenant, PlanLimits $limits, MadrasaSubscriptions $subscriptions, PlanBilling $billing, SubscriptionSettings $settings): Response
     {
-        $tenant->load(['plan', 'applicant']);
+        $role = $request->user()?->platformRole();
+        $money = $role?->seesMoney() === true;
+        $subscription = $subscriptions->overview($tenant);
+        $tenant->load(['plan', 'applicant', 'lastSubscription']);
         $owners = $tenant->owners();
         $contacts = $owners->isEmpty() ? collect([$tenant->applicant])->filter() : $owners;
-        $payments = PlanPayment::query()->where('tenant_id', $tenant->id);
         $deleted = $tenant->status === Tenant::STATUS_DELETED;
 
         return Inertia::render('platform/madrasas/show', [
@@ -246,7 +251,7 @@ class MadrasaController extends Controller
                 'branches' => $limits->used($tenant->id, PlanLimits::BRANCH),
             ],
             'today' => $tenant->today(),
-            'subscription' => $subscriptions->overview($tenant),
+            'subscription' => $money ? $subscription : self::withoutPrices($subscription),
             'owners' => $contacts->map(fn (User $user): array => [
                 'id' => $user->id,
                 // Has not chosen a password yet, so a new link can be made here.
@@ -254,20 +259,53 @@ class MadrasaController extends Controller
                 'name' => $user->name, 'email' => $user->email, 'phone' => $user->phone,
                 'verified' => $user->email_verified_at !== null,
             ])->values(),
-            'plans' => Plan::query()->where(fn ($query) => $query->where('is_active', true)->orWhere('id', $tenant->plan_id))
+            'plans' => ! $money ? [] : Plan::query()->where(fn ($query) => $query->where('is_active', true)->orWhere('id', $tenant->plan_id))
                 ->orderBy('name')->get(['id', 'name', ...Plan::TERMS]),
             'trialDays' => $settings->get()['trial_days'],
-            'paid' => (int) (clone $payments)->live()->sum('amount'),
-            'payments' => $payments->latest('paid_on')->latest('id')->paginate(10, pageName: 'payments')
-                ->through(fn (PlanPayment $payment): array => $payment->toRow()),
-            'history' => PlatformAuditLog::query()->where('tenant_id', $tenant->id)->with('actor:id,name')
-                ->latest('id')->limit(50)->get()
-                ->map(fn (PlatformAuditLog $entry): array => [
-                    'id' => $entry->id, 'action' => $entry->action, 'note' => $entry->note,
-                    'changes' => (object) ($entry->changes ?? []), 'by' => $entry->actor?->name,
-                    'at' => $entry->created_at?->toIso8601String(),
-                ]),
+            // Left out for someone who does not deal with money.
+            ...($money ? $this->money($tenant, $billing) : []),
+            // It names prices and people, so only the owner reads it.
+            'history' => $role !== PlatformRole::Owner ? null : PlatformAuditLog::query()->where('tenant_id', $tenant->id)->with('actor:id,name')
+                ->latest('id')->limit(50)->get()->map(fn (PlatformAuditLog $entry): array => $entry->toRow()),
+            'deletedBecause' => $deleted ? PlatformAuditLog::query()->where('tenant_id', $tenant->id)->where('action', 'deleted')->latest('id')->value('note') : null,
         ]);
+    }
+
+    /** @return array<string, mixed> what a madrasa owes and paid */
+    private function money(Tenant $tenant, PlanBilling $billing): array
+    {
+        $payments = PlanPayment::query()->where('tenant_id', $tenant->id);
+        $shown = (clone $payments)->with(['invoice', 'refunds'])->latest('paid_on')->latest('id')
+            ->paginate(10, pageName: 'payments')->withQueryString();
+        $shown->getCollection()->each->setRelation('madrasa', $tenant);
+        $checks = PlanPaymentController::checks($shown->getCollection(), $billing);
+        $invoices = PlanInvoice::query()->where('tenant_id', $tenant->id);
+
+        return [
+            'paid' => PlanPayment::received($payments),
+            'payments' => $shown->through(fn (PlanPayment $payment): array => [...$payment->toRow(), 'check' => $checks[$payment->id] ?? null]),
+            'owed' => PlanInvoice::owed($invoices),
+            'invoices' => (clone $invoices)->withPaid()->latest('issued_on')->latest('id')->paginate(10, pageName: 'invoices')
+                ->withQueryString()->through(fn (PlanInvoice $invoice): array => $invoice->toRow($tenant->today())),
+            'openInvoices' => $billing->openInvoices($tenant),
+            'suggestedEnd' => $billing->suggestedEnd($tenant, null),
+        ];
+    }
+
+    /**
+     * Which plan runs and until when, without what it costs.
+     *
+     * @param  array<string, mixed>  $subscription
+     * @return array<string, mixed>
+     */
+    private static function withoutPrices(array $subscription): array
+    {
+        return [
+            ...$subscription,
+            'price' => null,
+            'now' => $subscription['now'] === null ? null : [...$subscription['now'], 'price' => null],
+            'periods' => array_map(fn (array $period): array => [...$period, 'price' => null], $subscription['periods']),
+        ];
     }
 
     public function status(Request $request, Tenant $tenant, MadrasaLifecycle $lifecycle): RedirectResponse

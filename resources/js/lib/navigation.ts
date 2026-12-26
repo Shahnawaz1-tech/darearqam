@@ -95,17 +95,24 @@ import { index as adminHifz } from '@/routes/admin/hifz';
 import { index as adminNotices } from '@/routes/admin/notices';
 import { edit as adminSettings } from '@/routes/admin/settings';
 import demoData from '@/routes/admin/settings/demo-data';
+import { index as madrasaPlan } from '@/routes/admin/plan';
 import { index as adminStaff } from '@/routes/admin/staff';
 import { index as adminStudents } from '@/routes/admin/students';
 import { index as adminUsers } from '@/routes/admin/users';
 import { index as userApprovals } from '@/routes/admin/user-approvals';
 import { dashboard as parentDashboard } from '@/routes/parent';
-import { home as platformHome } from '@/routes/platform';
+import {
+    activity as platformActivity,
+    home as platformHome,
+} from '@/routes/platform';
 import { index as platformDemoRequests } from '@/routes/platform/demo-requests';
+import { index as platformInvoices } from '@/routes/platform/invoices';
 import { index as platformMadrasas } from '@/routes/platform/madrasas';
 import { index as platformPayments } from '@/routes/platform/payments';
 import { index as platformPlans } from '@/routes/platform/plans';
+import { index as platformReports } from '@/routes/platform/reports';
 import { edit as platformSite } from '@/routes/platform/site';
+import { index as platformStaff } from '@/routes/platform/staff';
 import { edit as profileEdit } from '@/routes/profile';
 import {
     attendance as studentAttendance,
@@ -893,6 +900,13 @@ const GROUPS: NavGroup[] = [
                 requires: ['branches.manage'],
             },
             {
+                key: 'madrasa-plan',
+                label: 'nav.madrasaPlan',
+                href: madrasaPlan.url(),
+                icon: Wallet,
+                requires: ['plan.view'],
+            },
+            {
                 key: 'users',
                 label: 'nav.users',
                 href: adminUsers.url(),
@@ -945,7 +959,7 @@ const GROUPS: NavGroup[] = [
                     'parent.dashboard',
                     'fees.view',
                     'syllabus.operator',
-                    'platform.manage',
+                    'platform.view',
                 ],
                 match: ['/settings'],
                 tab: 9,
@@ -976,13 +990,13 @@ const GROUPS: NavGroup[] = [
                 label: 'nav.group.platform',
                 href: platformHome.url(),
                 icon: ShieldCheck,
-                requires: ['platform.manage'],
+                requires: ['platform.view'],
             },
         ],
     },
 ];
 
-/** The platform owner's own menu, shown on /platform pages. */
+/** The menu of the platform's own people, shown on /platform pages. */
 const PLATFORM_GROUPS: NavGroup[] = [
     {
         key: 'platform',
@@ -994,14 +1008,14 @@ const PLATFORM_GROUPS: NavGroup[] = [
                 label: 'nav.platformHome',
                 href: platformHome.url(),
                 icon: LayoutDashboard,
-                requires: ['platform.manage'],
+                requires: ['platform.view'],
             },
             {
                 key: 'madrasas',
                 label: 'nav.madrasas',
                 href: platformMadrasas.url(),
                 icon: Building2,
-                requires: ['platform.manage'],
+                requires: ['platform.view'],
             },
             {
                 key: 'plans',
@@ -1011,24 +1025,53 @@ const PLATFORM_GROUPS: NavGroup[] = [
                 requires: ['platform.manage'],
             },
             {
+                key: 'plan-invoices',
+                label: 'nav.planInvoices',
+                href: platformInvoices.url(),
+                icon: FileText,
+                requires: ['platform.money'],
+            },
+            {
                 key: 'plan-payments',
                 label: 'nav.planPayments',
                 href: platformPayments.url(),
+                match: ['/platform/payment-accounts'],
                 icon: Receipt,
-                requires: ['platform.manage'],
+                requires: ['platform.money'],
+            },
+            {
+                key: 'plan-reports',
+                label: 'nav.planReports',
+                href: platformReports.url(),
+                icon: ChartNoAxesColumn,
+                requires: ['platform.money'],
             },
             {
                 key: 'demo-requests',
                 label: 'nav.demoRequests',
                 href: platformDemoRequests.url(),
                 icon: MessageCircle,
-                requires: ['platform.manage'],
+                requires: ['platform.help'],
             },
             {
                 key: 'website-content',
                 label: 'nav.websiteContent',
                 href: platformSite.url(),
                 icon: Palette,
+                requires: ['platform.manage'],
+            },
+            {
+                key: 'platform-staff',
+                label: 'nav.platformStaff',
+                href: platformStaff.url(),
+                icon: UserRoundCog,
+                requires: ['platform.manage'],
+            },
+            {
+                key: 'platform-activity',
+                label: 'nav.platformActivity',
+                href: platformActivity.url(),
+                icon: ScrollText,
                 requires: ['platform.manage'],
             },
         ],
@@ -1049,7 +1092,7 @@ const PLATFORM_GROUPS: NavGroup[] = [
                     'parent.dashboard',
                     'fees.view',
                     'syllabus.operator',
-                    'platform.manage',
+                    'platform.view',
                 ],
                 match: ['/settings'],
             },
@@ -1070,7 +1113,7 @@ export function buildNavigation(
     url = '',
 ): NavGroup[] {
     const platform =
-        can['platform.manage'] &&
+        can['platform.view'] &&
         (url.startsWith('/platform') || !can['madrasa.member']);
 
     return (platform ? PLATFORM_GROUPS : GROUPS)
@@ -1089,7 +1132,7 @@ export function homeHref(can: Partial<Record<Permission, boolean>>): string {
     if (can['student.portal']) return studentDashboard.url();
     if (can['parent.dashboard']) return parentDashboard.url();
     if (can['fees.view']) return adminFees.url();
-    if (can['platform.manage']) return platformHome.url();
+    if (can['platform.view']) return platformHome.url();
 
     return '/dashboard';
 }

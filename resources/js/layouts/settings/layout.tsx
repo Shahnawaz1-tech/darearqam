@@ -9,6 +9,7 @@ import { cn, toUrl } from '@/lib/utils';
 import { edit as editAppearance } from '@/routes/appearance';
 import { edit } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
+import { show as twoFactor } from '@/routes/two-factor';
 import type { NavItem } from '@/types';
 
 const tabs: { key: TranslationKey; href: NavItem['href']; icon: LucideIcon }[] =
@@ -48,7 +49,10 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
             >
                 <ul className="flex min-w-max gap-1">
                     {tabs.map(({ key, href, icon: Icon }) => {
-                        const active = isCurrentOrParentUrl(href);
+                        const active =
+                            isCurrentOrParentUrl(href) ||
+                            (key === 'settings.tab.security' &&
+                                isCurrentOrParentUrl(twoFactor()));
                         return (
                             <li key={toUrl(href)}>
                                 <Link

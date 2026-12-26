@@ -43,13 +43,17 @@ export function Columns({
     title,
     actions,
     points,
+    format,
 }: {
     title: string;
     /** Beside the title: another view of the same figures. */
     actions?: ReactNode;
     points: { key: string; label: string; short: string; total: number }[];
+    /** How a figure is written, when it is not a plain count. */
+    format?: (total: number) => string;
 }) {
     const { t, n } = useI18n();
+    const written = format ?? String;
     const [at, setAt] = useState<number | null>(null);
     const total = points.reduce((sum, point) => sum + point.total, 0);
     const top = roof(Math.max(...points.map((point) => point.total), 0));
@@ -81,10 +85,10 @@ export function Columns({
                     >
                         {shown
                             ? t('admissions.onDay', {
-                                  total: shown.total,
+                                  total: written(shown.total),
                                   day: shown.label,
                               })
-                            : t('admissions.inAll', { total })}
+                            : t('admissions.inAll', { total: written(total) })}
                     </p>
                 </div>
                 {actions}
@@ -101,7 +105,7 @@ export function Columns({
                 <div className="min-w-0 flex-1">
                     <div
                         role="img"
-                        aria-label={`${title}. ${t('admissions.inAll', { total })}`}
+                        aria-label={`${title}. ${t('admissions.inAll', { total: written(total) })}`}
                         tabIndex={0}
                         onKeyDown={onKeyDown}
                         onFocus={() => setAt(at ?? points.length - 1)}
@@ -172,7 +176,7 @@ export function Columns({
                                         {point.label}
                                     </th>
                                     <td className="py-1.5 text-end tabular-nums">
-                                        {n(point.total)}
+                                        {(format ?? n)(point.total)}
                                     </td>
                                 </tr>
                             ))}

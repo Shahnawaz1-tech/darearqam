@@ -218,7 +218,7 @@ class MadrasaSubscriptions
             'cancelled' => $cancelled ? ['by' => $last->cancelled_by_name, 'reason' => $last->cancel_reason] : null,
             'can_cancel' => $running && ! $cancelled,
             'can_resume' => $running && $cancelled,
-            'periods' => $periods->map(fn (Subscription $period): array => $period->toRow($today))->values(),
+            'periods' => $periods->map(fn (Subscription $period): array => $period->toRow($today))->values()->all(),
         ];
     }
 

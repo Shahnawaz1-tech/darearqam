@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     ArrowLeft,
     Building2,
@@ -18,29 +18,29 @@ import { useQuestion } from '@/components/academics/form';
 import { isolate } from '@/components/admissions/isolate';
 import {
     ConfirmDialog,
-    formatDateTime,
     Pager,
     useSave,
     type Paginated,
 } from '@/components/classwork/shared';
 import { ReasonDialog } from '@/components/exams/reason-dialog';
 import { cardClass, formatDate } from '@/components/exams/shared';
-import {
-    Money,
-    Panel,
-    Stat,
-    Stats,
-    useMoney,
-} from '@/components/finance/shared';
+import { Money, Panel, Stat, Stats } from '@/components/finance/shared';
 import InputError from '@/components/input-error';
 import { AddAdministrator } from '@/components/platform/administrator-fields';
 import { DeleteMadrasa } from '@/components/platform/delete-madrasa';
+import { LogList, type LogEntry } from '@/components/platform/history';
+import {
+    InvoiceForm,
+    InvoiceTable,
+    type PlanInvoice,
+} from '@/components/platform/invoices';
 import {
     PaymentForm,
     PaymentTable,
+    type OpenInvoice,
     type PlanPayment,
 } from '@/components/platform/payments';
-import type { Billing, MadrasaSummary } from '@/components/platform/shared';
+import type { MadrasaSummary } from '@/components/platform/shared';
 import {
     Detail,
     MadrasaLogo,
@@ -64,7 +64,6 @@ import { edit, index, restore, status } from '@/routes/platform/madrasas';
 import { link as newLink } from '@/routes/platform/madrasas/administrator';
 
 type Action = 'approve' | 'reject' | 'suspend' | 'reactivate';
-type LogValue = string | number | boolean | null;
 type Usage = 'students' | 'staff' | 'parents' | 'branches';
 
 type Props = {
@@ -107,16 +106,20 @@ type Props = {
     today: string;
     subscription: Subscription;
     trialDays: number;
+    /** Only for the owner. */
+    history: LogEntry[] | null;
+    deletedBecause: string | null;
+} & Partial<MoneyProps>;
+
+/** Left out for someone who does not deal with money. */
+type MoneyProps = {
     paid: number;
     payments: Paginated<PlanPayment>;
-    history: {
-        id: number;
-        action: string;
-        note: string | null;
-        changes: Record<string, [LogValue, LogValue]>;
-        by: string | null;
-        at: string | null;
-    }[];
+    owed: number;
+    invoices: Paginated<PlanInvoice>;
+    openInvoices: OpenInvoice[];
+    /** The end date one more period would give. */
+    suggestedEnd: string | null;
 };
 
 const ACTIONS: Record<MadrasaSummary['status'], Action[]> = {
@@ -147,13 +150,19 @@ export default function MadrasaDetail({
     today,
     subscription,
     trialDays,
-    paid,
+    paid = 0,
     payments,
+    owed = 0,
+    invoices,
+    openInvoices = [],
+    suggestedEnd = null,
     history,
+    deletedBecause,
 }: Props) {
     const { t, n, locale } = useI18n();
+    const { can } = usePage().props.auth;
+    const isOwner = can['platform.manage'] === true;
     const price = usePrice();
-    const money = useMoney();
     const countryName = useCountryName();
     const joined = useJoined();
     const { processing, options } = useSave();
@@ -162,13 +171,14 @@ export default function MadrasaDetail({
     const [deleting, setDeleting] = useState(false);
     const [adding, setAdding] = useState(false);
     const [asking, setAsking] = useState<Action | null>(null);
-    const [paying, setPaying] = useState(false);
+    /** The invoice whose button was pressed, or "any" for the general one. */
+    const [paying, setPaying] = useState<number | 'any' | null>(null);
+    const [invoicing, setInvoicing] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const needsReason = asking === 'reject' || asking === 'suspend';
     const decided =
         madrasa.status === 'active' || madrasa.status === 'suspended';
     const deleted = madrasa.status === 'deleted';
-    const deletion = history.find((entry) => entry.action === 'deleted');
     const place = joined(madrasa.city, countryName(madrasa.country));
 
     function run(action: Action, reason = '') {
@@ -185,21 +195,6 @@ export default function MadrasaDetail({
                 },
             },
         );
-    }
-
-    function shown(key: string, value: LogValue): string {
-        if (key === 'trial' || key === 'logo')
-            return t(value ? 'platform.yes' : 'platform.no');
-        if (value === null || value === '') return t('platform.none');
-        if (key === 'access_ends_on') return formatDate(String(value), locale);
-        if (key === 'billing')
-            return t(`platform.billing.${String(value) as Billing}`);
-        if (key === 'price') return money(Number(value));
-        if (key === 'country') return countryName(String(value)) ?? '';
-        if (key === 'status')
-            return t(`platform.state.${String(value)}` as TranslationKey);
-
-        return String(value);
     }
 
     return (
@@ -234,7 +229,7 @@ export default function MadrasaDetail({
                                     {t('nav.madrasas')}
                                 </Link>
                             </Button>
-                            {!deleted && (
+                            {!deleted && can['platform.help'] && (
                                 <Button asChild variant="outline">
                                     <Link href={edit(madrasa.id)}>
                                         <Pencil aria-hidden="true" />
@@ -242,27 +237,29 @@ export default function MadrasaDetail({
                                     </Link>
                                 </Button>
                             )}
-                            {ACTIONS[madrasa.status].map((action) => (
-                                <Button
-                                    key={action}
-                                    variant={
-                                        action === 'reject' ||
-                                        action === 'suspend'
-                                            ? 'outline'
-                                            : 'default'
-                                    }
-                                    disabled={processing}
-                                    onClick={() => {
-                                        setErrors({});
-                                        setAsking(action);
-                                    }}
-                                >
-                                    {t(
-                                        `platform.action.${action}` as TranslationKey,
-                                    )}
-                                </Button>
-                            ))}
-                            {madrasa.can_delete && (
+                            {(isOwner ? ACTIONS[madrasa.status] : []).map(
+                                (action) => (
+                                    <Button
+                                        key={action}
+                                        variant={
+                                            action === 'reject' ||
+                                            action === 'suspend'
+                                                ? 'outline'
+                                                : 'default'
+                                        }
+                                        disabled={processing}
+                                        onClick={() => {
+                                            setErrors({});
+                                            setAsking(action);
+                                        }}
+                                    >
+                                        {t(
+                                            `platform.action.${action}` as TranslationKey,
+                                        )}
+                                    </Button>
+                                ),
+                            )}
+                            {isOwner && madrasa.can_delete && (
                                 <Button
                                     variant="outline"
                                     className="text-danger-ink hover:text-danger-ink"
@@ -296,29 +293,31 @@ export default function MadrasaDetail({
                                     ),
                                 })}
                             </p>
-                            {deletion?.note && (
+                            {deletedBecause && (
                                 <p className="mt-1 break-words">
                                     {t('auth.closed.reason', {
-                                        reason: deletion.note,
+                                        reason: deletedBecause,
                                     })}
                                 </p>
                             )}
                         </div>
-                        <Button
-                            onClick={() =>
-                                ask({
-                                    title: t('platform.restore.title'),
-                                    text: t('platform.restore.text', {
-                                        name: isolate(madrasa.name),
-                                    }),
-                                    action: t('platform.restore.title'),
-                                    url: restore.url(madrasa.id),
-                                })
-                            }
-                        >
-                            <RotateCcw aria-hidden="true" />
-                            {t('platform.restore.title')}
-                        </Button>
+                        {isOwner && (
+                            <Button
+                                onClick={() =>
+                                    ask({
+                                        title: t('platform.restore.title'),
+                                        text: t('platform.restore.text', {
+                                            name: isolate(madrasa.name),
+                                        }),
+                                        action: t('platform.restore.title'),
+                                        url: restore.url(madrasa.id),
+                                    })
+                                }
+                            >
+                                <RotateCcw aria-hidden="true" />
+                                {t('platform.restore.title')}
+                            </Button>
+                        )}
                     </section>
                 )}
                 {!deleted && madrasa.reason && (
@@ -478,6 +477,7 @@ export default function MadrasaDetail({
                     <Panel
                         title={t('platform.administrator')}
                         actions={
+                            isOwner &&
                             needsAdministrator && (
                                 <Button
                                     size="sm"
@@ -535,7 +535,7 @@ export default function MadrasaDetail({
                                             </p>
                                         )}
                                     </div>
-                                    {owner.can_get_link && (
+                                    {isOwner && owner.can_get_link && (
                                         <Button
                                             size="sm"
                                             variant="outline"
@@ -608,14 +608,72 @@ export default function MadrasaDetail({
                     </Panel>
                 )}
 
-                {decided && (
+                {invoices && (decided || invoices.data.length > 0) && (
+                    <Panel
+                        title={t('platform.invoices.title')}
+                        actions={
+                            decided && (
+                                <Button onClick={() => setInvoicing(true)}>
+                                    <Plus
+                                        className="size-4"
+                                        aria-hidden="true"
+                                    />
+                                    {t('platform.invoices.add')}
+                                </Button>
+                            )
+                        }
+                    >
+                        {invoices.data.length === 0 ? (
+                            <p className="text-sm text-muted-foreground">
+                                {t('platform.invoices.empty')}
+                            </p>
+                        ) : (
+                            <>
+                                <p className="text-sm">
+                                    {t('platform.invoices.left')}:{' '}
+                                    <Money
+                                        value={owed}
+                                        className="font-semibold"
+                                    />
+                                </p>
+                                <InvoiceTable
+                                    rows={invoices.data}
+                                    pay={
+                                        decided
+                                            ? (row) => (
+                                                  <Button
+                                                      size="sm"
+                                                      onClick={() =>
+                                                          setPaying(row.id)
+                                                      }
+                                                  >
+                                                      {t(
+                                                          'platform.payments.add',
+                                                      )}
+                                                  </Button>
+                                              )
+                                            : undefined
+                                    }
+                                />
+                                <Pager links={invoices.links} />
+                            </>
+                        )}
+                    </Panel>
+                )}
+
+                {payments && (decided || payments.data.length > 0) && (
                     <Panel
                         title={t('platform.payments.title')}
                         actions={
-                            <Button onClick={() => setPaying(true)}>
-                                <Plus className="size-4" aria-hidden="true" />
-                                {t('platform.payments.add')}
-                            </Button>
+                            decided && (
+                                <Button onClick={() => setPaying('any')}>
+                                    <Plus
+                                        className="size-4"
+                                        aria-hidden="true"
+                                    />
+                                    {t('platform.payments.add')}
+                                </Button>
+                            )
                         }
                     >
                         {payments.data.length === 0 ? (
@@ -638,46 +696,20 @@ export default function MadrasaDetail({
                     </Panel>
                 )}
 
-                <section className={cardClass}>
-                    <h2 className="font-semibold">{t('platform.history')}</h2>
-                    {history.length === 0 && (
-                        <p className="mt-2 text-sm text-muted-foreground">
-                            {t('platform.noHistory')}
-                        </p>
-                    )}
-                    <ol className="mt-2 divide-y divide-border">
-                        {history.map((entry) => (
-                            <li key={entry.id} className="py-3 text-sm">
-                                <p className="font-medium">
-                                    {t(
-                                        `platform.log.${entry.action}` as TranslationKey,
-                                    )}
-                                </p>
-                                {Object.entries(entry.changes).map(
-                                    ([key, [before, after]]) => (
-                                        <p key={key}>
-                                            {t('platform.changed', {
-                                                field: t(
-                                                    `platform.field.${key}` as TranslationKey,
-                                                ),
-                                                before: shown(key, before),
-                                                after: shown(key, after),
-                                            })}
-                                        </p>
-                                    ),
-                                )}
-                                {entry.note && (
-                                    <p className="break-words">{entry.note}</p>
-                                )}
-                                <p className="text-xs text-muted-foreground">
-                                    {entry.by ?? t('platform.removedUser')}
-                                    {entry.at &&
-                                        ` · ${formatDateTime(entry.at, locale)}`}
-                                </p>
-                            </li>
-                        ))}
-                    </ol>
-                </section>
+                {history && (
+                    <section className={cardClass}>
+                        <h2 className="mb-2 font-semibold">
+                            {t('platform.history')}
+                        </h2>
+                        {history.length === 0 ? (
+                            <p className="text-sm text-muted-foreground">
+                                {t('platform.noHistory')}
+                            </p>
+                        ) : (
+                            <LogList entries={history} />
+                        )}
+                    </section>
+                )}
             </PlatformPage>
 
             {dialog}
@@ -694,12 +726,23 @@ export default function MadrasaDetail({
                     onClose={() => setAdding(false)}
                 />
             )}
-            {paying && (
+            {paying !== null && (
                 <PaymentForm
                     madrasa={madrasa}
                     price={price(subscription.price, subscription.billing)}
-                    renews={subscription.renews_from !== null}
-                    onClose={() => setPaying(false)}
+                    invoices={openInvoices}
+                    invoice={paying === 'any' ? null : paying}
+                    suggested={suggestedEnd}
+                    onClose={() => setPaying(null)}
+                />
+            )}
+            {invoicing && (
+                <InvoiceForm
+                    madrasa={madrasa}
+                    price={subscription.price}
+                    from={subscription.renews_from}
+                    to={suggestedEnd}
+                    onClose={() => setInvoicing(false)}
                 />
             )}
             {asking && needsReason && (

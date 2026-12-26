@@ -10,12 +10,14 @@ use App\Http\Controllers\Auth\RegisteredPendingResponse;
 use App\Http\Controllers\Auth\RoleBasedLoginResponse;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\TwoFactorNotices;
 use App\Support\FormThrottle;
 use App\Support\Homepage\PublicTenant;
 use App\Tenancy\TenantContext;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
@@ -29,6 +31,9 @@ use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Contracts\LoginResponse;
 use Laravel\Fortify\Contracts\RegisterResponse;
 use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
+use Laravel\Fortify\Contracts\TwoFactorLoginResponse;
+use Laravel\Fortify\Events\TwoFactorAuthenticationConfirmed;
+use Laravel\Fortify\Events\TwoFactorAuthenticationDisabled;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
 
@@ -76,6 +81,9 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
         $this->app->singleton(RegisterResponse::class, RegisteredPendingResponse::class);
         $this->app->singleton(LoginResponse::class, RoleBasedLoginResponse::class);
+        $this->app->singleton(TwoFactorLoginResponse::class, RoleBasedLoginResponse::class);
+        Event::listen(TwoFactorAuthenticationConfirmed::class, [TwoFactorNotices::class, 'switchedOn']);
+        Event::listen(TwoFactorAuthenticationDisabled::class, [TwoFactorNotices::class, 'switchedOff']);
 
         Fortify::authenticateUsing(function (Request $request): ?User {
             $email = $request->input('email');
@@ -167,6 +175,8 @@ class FortifyServiceProvider extends ServiceProvider
             'status' => $request->session()->get('status'),
         ]));
 
+        Fortify::twoFactorChallengeView(fn () => Inertia::render('auth/two-factor-challenge'));
+
         Fortify::confirmPasswordView(fn () => Inertia::render('auth/confirm-password'));
 
         Fortify::verifyEmailView(fn (Request $request) => Inertia::render('auth/verify-email', [
@@ -185,6 +195,16 @@ class FortifyServiceProvider extends ServiceProvider
             $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());
 
             return Limit::perMinute(5)->by($throttleKey)->response(FormThrottle::response('email'));
+        });
+
+        // Counted for the account whose password was right, so changing networks does not help.
+        RateLimiter::for('two-factor', function (Request $request): array {
+            $account = $request->session()->get('login.id') ?? $request->ip();
+
+            return [
+                Limit::perMinute(5)->by('minute|'.$account)->response(FormThrottle::response('code')),
+                Limit::perHour(30)->by('hour|'.$account)->response(FormThrottle::response('code')),
+            ];
         });
 
         RateLimiter::for('password-email', fn (Request $request) => Limit::perMinute(6)

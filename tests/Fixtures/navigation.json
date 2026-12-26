@@ -21,6 +21,7 @@
             "notices.manage",
             "homepage.manage",
             "branches.manage",
+            "plan.view",
             "branding.update",
             "search.use",
             "notifications.view",
@@ -95,6 +96,7 @@
             "settings": [
                 "/admin/settings",
                 "/admin/branches",
+                "/admin/plan",
                 "/admin/users",
                 "/admin/user-approvals",
                 "/admin/settings/attendance-alerts",
@@ -125,6 +127,7 @@
             "notices.manage",
             "homepage.manage",
             "branches.manage",
+            "plan.view",
             "branding.update",
             "search.use",
             "notifications.view",
@@ -199,6 +202,7 @@
             "settings": [
                 "/admin/settings",
                 "/admin/branches",
+                "/admin/plan",
                 "/admin/users",
                 "/admin/user-approvals",
                 "/admin/settings/attendance-alerts",

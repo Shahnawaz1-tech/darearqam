@@ -26,7 +26,7 @@ class DashboardController extends Controller
                 return Inertia::render('auth/parent-pending');
             }
 
-            if ($user instanceof User && $user->isPlatformAdmin()) {
+            if ($user instanceof User && $user->platformRole() !== null) {
                 return to_route('platform.home');
             }
 

@@ -275,7 +275,7 @@ the shared service, BUG-10, and tests for every role and for two users saving at
 
 **Current status:** a guide exists; nothing rehearsed.
 
-**Required improvements:** production settings and secrets; HTTPS, trusted proxy and security headers (SEC-12); two-factor for privileged roles (SEC-15); queue, scheduler and realtime processes; fresh frontend build; backups and restore; monitoring; rollback guide; dependency audit.
+**Required improvements:** production settings and secrets; HTTPS, trusted proxy and security headers (SEC-12); two-factor for privileged roles (SEC-15; built 26 December 2026, required only of the platform's billing and support staff); queue, scheduler and realtime processes; fresh frontend build; backups and restore; monitoring; rollback guide; dependency audit.
 
 **Dependencies:** phases 1 to 6, and a chosen host.
 

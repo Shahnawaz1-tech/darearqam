@@ -32,7 +32,11 @@ interface PageProps extends Record<string, unknown> {
     status?: string;
     isLastPlatformAdmin: boolean;
     tenant: { id: number; name: string; role: string } | null;
-    userData: { created_at: string; is_platform_admin: boolean };
+    userData: {
+        created_at: string;
+        is_platform_admin: boolean;
+        platform_role: string | null;
+    };
 }
 
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -121,9 +125,11 @@ export default function Profile({
 
     const role = userData.is_platform_admin
         ? t('profile.role.platform')
-        : tenant
-          ? t(`role.${tenant.role}` as TranslationKey)
-          : t('profile.role.member');
+        : userData.platform_role && !tenant
+          ? t('profile.role.platformStaff')
+          : tenant
+            ? t(`role.${tenant.role}` as TranslationKey)
+            : t('profile.role.member');
     const place = tenant
         ? {
               name: tenant.name,
@@ -131,8 +137,15 @@ export default function Profile({
                   role: t(`role.${tenant.role}` as TranslationKey),
               }),
           }
-        : userData.is_platform_admin
-          ? { name: t('nav.group.platform'), text: t('profile.platformPlace') }
+        : userData.platform_role
+          ? {
+                name: t('nav.group.platform'),
+                text: t(
+                    userData.is_platform_admin
+                        ? 'profile.platformPlace'
+                        : 'profile.platformStaffPlace',
+                ),
+            }
           : { name: t('profile.noMadrasa'), text: t('profile.noMadrasaBody') };
 
     return (
@@ -357,7 +370,7 @@ export default function Profile({
                 <div className="grid gap-5 sm:grid-cols-2">
                     <section className={`${cardClass} flex flex-col`}>
                         <h3 className="flex items-center gap-2 font-semibold break-words">
-                            {userData.is_platform_admin && !tenant ? (
+                            {userData.platform_role && !tenant ? (
                                 <ShieldCheck
                                     className="size-4 shrink-0 text-brand-ink"
                                     aria-hidden="true"

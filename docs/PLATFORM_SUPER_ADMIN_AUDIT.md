@@ -4,7 +4,7 @@ Date: 26 December 2026. Branch `shan_darearqam`, commit `5945183`. Phase 1 of th
 
 Section 5 (separate databases) needs your review before any of it is built.
 
-**Update, 26 December 2026: steps 1 and 2 of section 7 are built.** Sections 1 to 4 describe the state before that. What changed is in section 9.
+**Update, 26 December 2026: steps 1 to 5 of section 7 are built.** Sections 1 to 4 describe the state before that. What changed is in sections 9 to 12.
 
 ## 1. Summary
 
@@ -258,10 +258,10 @@ Tests and responsive checks [10] belong to every step.
 | #      | Now                                                                                                              |
 | ------ | ---------------------------------------------------------------------------------------------------------------- |
 | 1      | The last active super admin cannot delete their own account; the button says why. Deleting another one is logged |
-| 2      | The false two-factor wording is gone. Two-factor itself is still missing (step 5)                                |
+| 2      | The false two-factor wording is gone. Two-factor itself came with step 5                                         |
 | 3 to 6 | Profile rebuilt on the design system: right link, real email state, no invented number                           |
-| 7      | Changes to demo requests and website content are logged with both values. No screen lists them yet (step 5)      |
-| 8      | Open, step 5                                                                                                     |
+| 7      | Changes to demo requests and website content are logged with both values, and listed since step 5                |
+| 8      | Repaired in step 5: the activity page                                                                            |
 | 9      | Deleting never touches the row: see below                                                                        |
 
 ### Madrasas
@@ -313,3 +313,95 @@ One migration, `2028_01_06_000001_add_subscriptions`: the table, three columns o
 - A payment with a later end date renews a plan. That was already a choice in the payment form; the date still never moves by itself (decision NN).
 - Storage is not limited yet (decision PP).
 - Nothing changes by itself on a date: a renewal is always the same plan, so no scheduled job is needed.
+
+## 11. Built: step 4
+
+All of this is by hand: no money moves through the software, and no gateway is shown (step 8). It is a register of what madrasas owe and paid, not accounting.
+
+### Invoices (`/platform/invoices`)
+
+- Written on the madrasa's page: what it is for, an optional period, amount, date and "pay by". The owner gets an email. The plan does not change.
+- **State** comes from the payments: not paid, partly paid, paid, late, cancelled. Nothing is stored twice.
+- A wrong invoice is cancelled with a reason, never deleted. That is refused while money or an unchecked payment is on it.
+- Can be printed in English, Urdu and Arabic, with the accounts to pay into while something is still owed.
+
+### Payments
+
+- **The madrasa** has a new page, "Plan and payments" (`/admin/plan`, owner and admin only): plan, usage, invoices, payments, where to pay, and "I have paid" with a transaction number or a photo of the receipt. It works in a read-only madrasa too, so an ended plan can be paid.
+- Such a payment **waits** and counts for nothing. The super admin gets an email and a notice on the dashboard, then confirms or refuses it. A refusal needs a reason, which the madrasa sees.
+- While checking, the same transaction number on another payment is pointed out, also across madrasas.
+- **End date:** the screen suggests the new last day. The field starts empty; the date moves only when the super admin picks one and confirms (decision NN).
+- A payment you write down yourself counts at once, as before. All payments from before this step stay confirmed.
+
+### Refunds
+
+- Written down on a payment, all or part of it, with a reason; the money itself is sent by hand. Together they can never be more than the payment.
+- A refunded amount is owed again on its invoice. A refund written by mistake is cancelled with a reason.
+
+### Your accounts (`/platform/payment-accounts`)
+
+Bank or wallet details that madrasas see. Every change asks for the password again and is logged with both values. No card number or gateway key is stored anywhere.
+
+`PlanBilling` is the only class that writes any of this. Every step locks the madrasa's row and is written to `platform_audit_logs`.
+
+### Database
+
+One migration, `2028_01_07_000001_add_plan_invoices_and_refunds`: three tables (`plan_invoices`, `plan_refunds`, `platform_accounts`) and nine columns on `plan_payments`. Undoing it stops once any of them is in use, because waiting or refunded money would then count as received. See `PROGRESS.md` for where it has run.
+
+### Different from the plan
+
+- Payment reports belong to step 5, with the other money figures.
+- Invoices are written by hand. Nothing writes them on a date by itself.
+- The amount of an invoice cannot be changed. For a lower price, cancel its payment and the invoice, and write a new one. A refund alone leaves that amount open.
+- A suspended madrasa is closed completely, so it cannot open "Plan and payments". Write its payment down yourself.
+
+## 12. Built: step 5
+
+### Platform staff (`/platform/staff`, defect 2 and decision QQ)
+
+| Role    | May                                                                                                                                                        |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Owner   | Everything. Made only on the server, with `platform:owner`                                                                                                 |
+| Billing | See madrasas; renew, change and cancel plans; write, confirm, refuse, cancel and refund payments; invoices; reports                                        |
+| Support | See and correct a madrasa's details; demo requests. No price, invoice, payment or report reaches the browser, and the history of a madrasa is left out too |
+
+- The rights are a list of route names in `App\Enums\PlatformRole`. A new route is closed to billing and support until someone adds it there.
+- Only the owner adds a person, changes a role or takes it away. Each change asks for the owner's password, and the owner's own two-factor sign-in must be on.
+- A new email gets the existing one-time link to choose a password. Someone who already has an account keeps the password. Logins of parents and students, and accounts that cannot sign in, are refused.
+- **Billing and support cannot open the platform until their two-factor sign-in is on.** The owner is only reminded, on the overview, so that this update locks nobody out.
+- The admins of a madrasa cannot edit or remove the login of someone who also works on the platform.
+- Emails: a payment a madrasa sent goes to the owner and billing; a new registration goes to the owner.
+
+### Two-factor sign-in (`/settings/two-factor`)
+
+- For every account, not only the platform: a QR code for an authenticator app, a first code to prove it works, then eight recovery codes. Built on Laravel Fortify, which was already installed. The secret and the codes are stored encrypted.
+- Opening the page asks for the password again. The secret and the codes are never part of a page; they are fetched when shown.
+- Five wrong codes a minute and thirty an hour are allowed **per account**, so changing networks does not help.
+- Switching it on or off sends the holder an email. For people of the platform it is logged too.
+- Lost phone: a recovery code; for billing and support the owner can reset it; for anyone on the server `php artisan two-factor:off email`.
+
+### Money figures
+
+On the overview, for the owner and billing. They are counted from the records each time and stored nowhere.
+
+- **Monthly income:** plans that run today in active madrasas, a yearly price as one twelfth, a trial as nothing. Madrasas without a price are counted beside it.
+- **Received this month:** confirmed payments less refunds. A payment counts on the day it was paid, a refund on the day it was paid back.
+- **Still owed**, and how much of it is late.
+
+### Reports (`/platform/reports`)
+
+For the last twelve months, or up to 36 of your choice: invoiced, received and refunded by month, income by plan, ways of payment, and each madrasa with what it paid and still owes. The payments and refunds can be downloaded as a CSV file. It is a register of payments, not accounting.
+
+### Activity (`/platform/activity`, defect 8)
+
+Everything written to `platform_audit_logs`, with a search, a filter by kind and by day (Pakistan time). Only the owner opens it, and nothing in it can be changed. It also shows what no page showed before: plans, trial rules, website content, accounts, staff, and owners made on the server.
+
+### Database
+
+One migration, `2028_01_08_000001_add_platform_roles_and_two_factor`: four empty columns on `users`. Undoing it stops once someone has two-factor sign-in on, because that account would then open with the password alone. See `PROGRESS.md` for where it has run.
+
+### Different from the plan
+
+- No table with stored totals (5.8). It is only needed once databases are separate, and that is not approved. The figures are counted in one class, `PlatformFigures`, so the source can be changed in one place.
+- Madrasas are not forced to use two-factor sign-in. Their people may switch it on.
+- The names of madrasa owners and admins are visible to support, because helping them needs that.

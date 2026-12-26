@@ -1,4 +1,4 @@
-import { useForm } from '@inertiajs/react';
+import { useForm, usePage } from '@inertiajs/react';
 import { CalendarPlus } from 'lucide-react';
 import { useState } from 'react';
 import { Suggestions, useQuestion } from '@/components/academics/form';
@@ -86,6 +86,7 @@ type Props = {
 export function SubscriptionPanel(props: Props) {
     const { madrasa, subscription } = props;
     const { t, locale } = useI18n();
+    const seesMoney = usePage().props.auth.can['platform.money'] === true;
     const planName = usePlanName();
     const price = usePrice();
     const { ask, dialog } = useQuestion();
@@ -107,14 +108,16 @@ export function SubscriptionPanel(props: Props) {
                             </Pill>
                         )}
                     </Detail>
-                    <Detail label={t('platform.field.price')}>
-                        {madrasa.plan_id !== null &&
-                            subscription.now &&
-                            price(
-                                subscription.now.price,
-                                subscription.now.billing,
-                            )}
-                    </Detail>
+                    {seesMoney && (
+                        <Detail label={t('platform.field.price')}>
+                            {madrasa.plan_id !== null &&
+                                subscription.now &&
+                                price(
+                                    subscription.now.price,
+                                    subscription.now.billing,
+                                )}
+                        </Detail>
+                    )}
                     <Detail label={t('platform.sub.began')}>
                         {subscription.now &&
                             formatDate(subscription.now.starts_on, locale)}
@@ -142,50 +145,52 @@ export function SubscriptionPanel(props: Props) {
                         })}
                     </p>
                 )}
-                <div className="flex flex-wrap gap-2">
-                    {subscription.renews_from && (
-                        <Button onClick={() => setOpen('renew')}>
-                            <CalendarPlus aria-hidden="true" />
-                            {t('platform.sub.renew')}
-                        </Button>
-                    )}
-                    <Button
-                        variant={
-                            subscription.renews_from ? 'outline' : 'default'
-                        }
-                        onClick={() => setOpen('change')}
-                    >
-                        {t(
-                            madrasa.plan_id === null
-                                ? 'platform.sub.choose'
-                                : 'platform.sub.change',
+                {seesMoney && (
+                    <div className="flex flex-wrap gap-2">
+                        {subscription.renews_from && (
+                            <Button onClick={() => setOpen('renew')}>
+                                <CalendarPlus aria-hidden="true" />
+                                {t('platform.sub.renew')}
+                            </Button>
                         )}
-                    </Button>
-                    {subscription.can_resume && (
                         <Button
-                            variant="outline"
-                            onClick={() =>
-                                ask({
-                                    title: t('platform.sub.resume'),
-                                    text: t('platform.sub.resumeText'),
-                                    action: t('platform.sub.resume'),
-                                    url: resume.url(madrasa.id),
-                                })
+                            variant={
+                                subscription.renews_from ? 'outline' : 'default'
                             }
+                            onClick={() => setOpen('change')}
                         >
-                            {t('platform.sub.resume')}
+                            {t(
+                                madrasa.plan_id === null
+                                    ? 'platform.sub.choose'
+                                    : 'platform.sub.change',
+                            )}
                         </Button>
-                    )}
-                    {subscription.can_cancel && (
-                        <Button
-                            variant="outline"
-                            className="text-danger-ink hover:text-danger-ink"
-                            onClick={() => setOpen('cancel')}
-                        >
-                            {t('platform.sub.cancel')}
-                        </Button>
-                    )}
-                </div>
+                        {subscription.can_resume && (
+                            <Button
+                                variant="outline"
+                                onClick={() =>
+                                    ask({
+                                        title: t('platform.sub.resume'),
+                                        text: t('platform.sub.resumeText'),
+                                        action: t('platform.sub.resume'),
+                                        url: resume.url(madrasa.id),
+                                    })
+                                }
+                            >
+                                {t('platform.sub.resume')}
+                            </Button>
+                        )}
+                        {subscription.can_cancel && (
+                            <Button
+                                variant="outline"
+                                className="text-danger-ink hover:text-danger-ink"
+                                onClick={() => setOpen('cancel')}
+                            >
+                                {t('platform.sub.cancel')}
+                            </Button>
+                        )}
+                    </div>
+                )}
             </Panel>
 
             {dialog}
@@ -214,6 +219,7 @@ const STATUS_TONE = {
 /** Every period the madrasa had, the newest first. */
 export function PeriodTable({ periods }: { periods: Period[] }) {
     const { t, locale } = useI18n();
+    const seesMoney = usePage().props.auth.can['platform.money'] === true;
     const planName = usePlanName();
     const price = usePrice();
 
@@ -255,10 +261,15 @@ export function PeriodTable({ periods }: { periods: Period[] }) {
                                   from: formatDate(row.starts_on, locale),
                               }),
                 },
-                {
-                    label: t('platform.field.price'),
-                    cell: (row) => price(row.price, row.billing) ?? '—',
-                },
+                ...(seesMoney
+                    ? [
+                          {
+                              label: t('platform.field.price'),
+                              cell: (row: Period) =>
+                                  price(row.price, row.billing) ?? '—',
+                          },
+                      ]
+                    : []),
                 {
                     label: t('platform.sub.by'),
                     cell: (row) =>

@@ -51,22 +51,57 @@ describe('the menu of each role', () => {
         ).toEqual([]);
     });
 
-    test('the platform owner gets a menu of their own', () => {
-        const owner = { ...can('owner'), 'platform.manage': true };
+    test('the people of the platform get a menu of their own, each with their own part', () => {
+        const all = {
+            'platform.view': true,
+            'platform.manage': true,
+            'platform.money': true,
+            'platform.help': true,
+        };
+        const owner = { ...can('owner'), ...all };
 
-        expect(
-            links(buildNavigation({ 'platform.manage': true }, '/platform')),
-        ).toEqual({
+        expect(links(buildNavigation(all, '/platform'))).toEqual({
             platform: [
                 '/platform',
                 '/platform/madrasas',
                 '/platform/plans',
+                '/platform/invoices',
                 '/platform/payments',
+                '/platform/reports',
                 '/platform/demo-requests',
                 '/platform/site',
+                '/platform/staff',
+                '/platform/activity',
             ],
             account: ['/settings/profile'],
         });
+        expect(
+            links(
+                buildNavigation(
+                    { 'platform.view': true, 'platform.money': true },
+                    '/platform',
+                ),
+            ).platform,
+        ).toEqual([
+            '/platform',
+            '/platform/madrasas',
+            '/platform/invoices',
+            '/platform/payments',
+            '/platform/reports',
+        ]);
+        expect(
+            links(
+                buildNavigation(
+                    { 'platform.view': true, 'platform.help': true },
+                    '/platform',
+                ),
+            ).platform,
+        ).toEqual([
+            '/platform',
+            '/platform/madrasas',
+            '/platform/demo-requests',
+        ]);
+        expect(homeHref({ 'platform.view': true })).toBe('/platform');
         // On the platform pages the menu of the madrasa steps aside.
         expect(links(buildNavigation(owner, '/platform'))).not.toHaveProperty(
             'students',

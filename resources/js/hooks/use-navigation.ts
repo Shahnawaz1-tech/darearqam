@@ -25,7 +25,7 @@ export function useNavigation() {
         home:
             groups.length === 0
                 ? '/'
-                : area && can['platform.manage']
+                : area && can['platform.view']
                   ? platformHome.url()
                   : homeHref(can),
     };
