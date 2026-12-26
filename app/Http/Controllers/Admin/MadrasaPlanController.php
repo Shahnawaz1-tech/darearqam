@@ -10,6 +10,7 @@ use App\Models\PlanCheckout;
 use App\Models\PlanInvoice;
 use App\Models\PlanPayment;
 use App\Models\PlatformAccount;
+use App\Services\MadrasaStorage;
 use App\Services\MadrasaSubscriptions;
 use App\Services\OnlinePayments;
 use App\Services\PlanBilling;
@@ -31,7 +32,7 @@ class MadrasaPlanController extends Controller
 {
     use SendsPaymentProof, WorksWithMoney;
 
-    public function index(Request $request, MadrasaSubscriptions $subscriptions, PlanLimits $limits, PlanBilling $billing, OnlinePayments $online): Response
+    public function index(Request $request, MadrasaSubscriptions $subscriptions, PlanLimits $limits, MadrasaStorage $storage, PlanBilling $billing, OnlinePayments $online): Response
     {
         $madrasa = $this->tenant()->loadMissing(['plan', 'lastSubscription']);
         $overview = $subscriptions->overview($madrasa);
@@ -48,9 +49,12 @@ class MadrasaPlanController extends Controller
                 'billing' => $overview['now']['billing'] ?? null,
                 'price' => $overview['now']['price'] ?? null,
             ],
-            'usage' => array_map(fn (string $kind): array => [
-                'kind' => $kind, 'used' => $limits->used($madrasa->id, $kind), 'limit' => $madrasa->planLimit($kind),
-            ], [PlanLimits::STUDENT, PlanLimits::STAFF, PlanLimits::BRANCH]),
+            'usage' => [
+                ...array_map(fn (string $kind): array => [
+                    'kind' => $kind, 'used' => $limits->used($madrasa->id, $kind), 'limit' => $madrasa->planLimit($kind),
+                ], PlanLimits::KINDS),
+                ['kind' => PlanLimits::STORAGE, 'used' => $storage->used($madrasa), 'limit' => $storage->limit($madrasa)],
+            ],
             'owed' => PlanInvoice::owed($invoices),
             'invoices' => (clone $invoices)->withPaid()->latest('issued_on')->latest('id')->paginate(10, pageName: 'invoices')
                 ->withQueryString()->through(fn (PlanInvoice $invoice): array => $invoice->toMadrasaRow($today)),

@@ -20,6 +20,12 @@ class PlanLimits
 
     public const BRANCH = 'branch';
 
+    /** Room for files, in MB. Not something to be counted here: see MadrasaStorage. */
+    public const STORAGE = 'storage';
+
+    /** From this share of a limit on, the platform sees that it is nearly full. */
+    public const NEARLY_FULL = 0.9;
+
     public const KINDS = [self::STUDENT, self::STAFF, self::BRANCH];
 
     /** Everyone who works in the madrasa. Its owner needs no place. */

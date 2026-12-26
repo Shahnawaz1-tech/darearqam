@@ -3,6 +3,7 @@ import { DatabaseBackup, LoaderCircle } from 'lucide-react';
 import { isolate } from '@/components/admissions/isolate';
 import { formatDateTime, useSave } from '@/components/classwork/shared';
 import { cardClass } from '@/components/exams/shared';
+import { fileSize } from '@/components/platform/shared';
 import { Button } from '@/components/ui/button';
 import { useRefresh } from '@/hooks/use-refresh';
 import { useI18n } from '@/lib/i18n';
@@ -29,24 +30,6 @@ export type Backups = {
         tried: boolean | null;
     }[];
 };
-
-const UNITS = ['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte'];
-
-function size(bytes: number, locale: string): string {
-    const step = Math.min(
-        bytes < 1 ? 0 : Math.floor(Math.log(bytes) / Math.log(1024)),
-        UNITS.length - 1,
-    );
-
-    return isolate(
-        new Intl.NumberFormat(locale, {
-            style: 'unit',
-            unit: UNITS[step],
-            maximumFractionDigits: 1,
-            numberingSystem: 'latn',
-        }).format(bytes / 1024 ** step),
-    );
-}
 
 /** The backups on this server. They are brought back on the server only, never from a page. */
 export function BackupList({ backups }: { backups: Backups }) {
@@ -117,9 +100,12 @@ export function BackupList({ backups }: { backups: Backups }) {
                                 </p>
                                 <p className="mt-0.5 text-muted-foreground">
                                     {t('platform.backups.sizes', {
-                                        database: size(item.database, locale),
+                                        database: fileSize(
+                                            item.database,
+                                            locale,
+                                        ),
                                         count: n(item.files),
-                                        files: size(item.bytes, locale),
+                                        files: fileSize(item.bytes, locale),
                                     })}
                                 </p>
                             </div>

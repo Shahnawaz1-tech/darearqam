@@ -20,6 +20,7 @@ use App\Services\MadrasaEraser;
 use App\Services\MadrasaLifecycle;
 use App\Services\MadrasaMove;
 use App\Services\MadrasaRegistration;
+use App\Services\MadrasaStorage;
 use App\Services\MadrasaSubscriptions;
 use App\Services\PasswordSetupLink;
 use App\Services\PlanBilling;
@@ -211,7 +212,7 @@ class MadrasaController extends Controller
         }
     }
 
-    public function show(Request $request, Tenant $tenant, PlanLimits $limits, MadrasaSubscriptions $subscriptions, PlanBilling $billing, SubscriptionSettings $settings): Response
+    public function show(Request $request, Tenant $tenant, PlanLimits $limits, MadrasaStorage $storage, MadrasaSubscriptions $subscriptions, PlanBilling $billing, SubscriptionSettings $settings): Response
     {
         $role = $request->user()?->platformRole();
         $money = $role?->seesMoney() === true;
@@ -228,9 +229,10 @@ class MadrasaController extends Controller
                 'email' => $tenant->contact_email,
                 'phone' => $tenant->contact_phone,
                 'plan_id' => $tenant->plan_id,
-                ...$tenant->only(['student_limit_override', 'staff_limit_override', 'branch_limit_override']),
+                ...$tenant->only(['student_limit_override', 'staff_limit_override', 'branch_limit_override', 'storage_limit_override']),
                 'staff_limit' => $tenant->planLimit(PlanLimits::STAFF),
                 'branch_limit' => $tenant->planLimit(PlanLimits::BRANCH),
+                'storage_limit' => $tenant->planLimit(PlanLimits::STORAGE),
                 'applied_on' => $this->day($tenant->created_at),
                 'approved_on' => $this->day($tenant->approved_at),
                 ...$tenant->only(['whatsapp', 'country', 'address', 'slug']),
@@ -249,11 +251,12 @@ class MadrasaController extends Controller
                     'email' => $invitation->email, 'expires_on' => $this->day($invitation->expires_at),
                 ]),
             // While it is erased there is nothing to count, and perhaps no database to ask.
-            'usage' => $tenant->isErased() ? ['students' => 0, 'staff' => 0, 'parents' => 0, 'branches' => 0] : [
+            'usage' => $tenant->isErased() ? ['students' => 0, 'staff' => 0, 'parents' => 0, 'branches' => 0, 'storage' => 0] : [
                 'students' => $limits->used($tenant->id, PlanLimits::STUDENT),
                 'staff' => $limits->used($tenant->id, PlanLimits::STAFF),
                 'parents' => PlatformDatabase::table('tenant_user')->where('tenant_id', $tenant->id)->where('role', Tenant::ROLE_PARENT)->count(),
                 'branches' => $limits->used($tenant->id, PlanLimits::BRANCH),
+                'storage' => $storage->used($tenant),
             ],
             'today' => $tenant->today(),
             'subscription' => $money ? $subscription : self::withoutPrices($subscription),

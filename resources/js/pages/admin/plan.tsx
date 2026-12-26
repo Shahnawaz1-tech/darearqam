@@ -3,6 +3,7 @@ import {
     Building2,
     CreditCard,
     GraduationCap,
+    HardDrive,
     Send,
     Users,
     type LucideIcon,
@@ -54,6 +55,7 @@ import {
 } from '@/components/platform/payments';
 import {
     Detail,
+    fileSize,
     StateBadge,
     usePlanName,
     usePrice,
@@ -67,7 +69,7 @@ import type { TranslationKey } from '@/lib/i18n';
 import { pay } from '@/routes/admin/plan';
 import { check } from '@/routes/admin/plan/online';
 
-type Kind = 'student' | 'staff' | 'branch';
+type Kind = 'student' | 'staff' | 'branch' | 'storage';
 
 type Props = {
     plan: {
@@ -79,6 +81,7 @@ type Props = {
         billing: Billing | null;
         price: string | null;
     };
+    /** Files in bytes. */
     usage: { kind: Kind; used: number; limit: number | null }[];
     owed: number;
     invoices: Paginated<PlanInvoice>;
@@ -94,6 +97,7 @@ const KINDS: Record<Kind, { icon: LucideIcon; label: TranslationKey }> = {
     student: { icon: GraduationCap, label: 'platform.usage.students' },
     staff: { icon: Users, label: 'platform.usage.staff' },
     branch: { icon: Building2, label: 'platform.usage.branches' },
+    storage: { icon: HardDrive, label: 'platform.usage.storage' },
 };
 
 /** What this madrasa has with the software office. */
@@ -218,8 +222,11 @@ export default function MadrasaPlan({
                             }
                             value={
                                 <bdi dir="ltr" className="tabular-nums">
-                                    {n(used)}
-                                    {limit !== null && ` / ${n(limit)}`}
+                                    {kind === 'storage'
+                                        ? fileSize(used, locale)
+                                        : n(used)}
+                                    {limit !== null &&
+                                        ` / ${kind === 'storage' ? fileSize(limit, locale) : n(limit)}`}
                                 </bdi>
                             }
                             bar={

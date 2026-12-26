@@ -10,6 +10,8 @@ use App\Models\PlatformAuditLog;
 use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Services\MadrasaCounts;
+use App\Services\MadrasaStorage;
+use App\Services\PlanLimits;
 use App\Services\PlatformFigures;
 use App\Services\ServerCheck;
 use Carbon\CarbonImmutable;
@@ -23,9 +25,6 @@ class OverviewController extends Controller
 {
     /** Where the platform's own days begin and end. */
     public const TIMEZONE = 'Asia/Karachi';
-
-    /** From this share of its student limit a madrasa is shown as close to it. */
-    private const NEAR_LIMIT = 0.9;
 
     public function __invoke(Request $request, PlatformFigures $figures, MadrasaCounts $totals, ServerCheck $server): Response
     {
@@ -70,9 +69,11 @@ class OverviewController extends Controller
             'joined' => $this->registrationsByMonth(),
             'largest' => $active->where('students', '>', 0)->sortByDesc('students')->take(8)
                 ->map(fn (array $madrasa): array => collect($madrasa)->only(['id', 'name', 'students', 'limit'])->all())->values(),
-            'nearLimit' => $active->filter(fn (array $madrasa): bool => $madrasa['limit'] !== null && $madrasa['students'] >= $madrasa['limit'] * self::NEAR_LIMIT)
-                ->sortByDesc(fn (array $madrasa): float => $madrasa['students'] / max(1, (int) $madrasa['limit']))->take(10)
-                ->map(fn (array $madrasa): array => collect($madrasa)->only(['id', 'name', 'students', 'limit'])->all())->values(),
+            'nearLimit' => $active->flatMap(fn (array $madrasa): array => [
+                ['id' => $madrasa['id'], 'name' => $madrasa['name'], 'kind' => PlanLimits::STUDENT, 'used' => $madrasa['students'], 'limit' => $madrasa['limit']],
+                ['id' => $madrasa['id'], 'name' => $madrasa['name'], 'kind' => PlanLimits::STORAGE, 'used' => $madrasa['storage'], 'limit' => $madrasa['storage_limit']],
+            ])->filter(fn (array $row): bool => $row['limit'] !== null && $row['used'] >= $row['limit'] * PlanLimits::NEARLY_FULL)
+                ->sortByDesc(fn (array $row): float => $row['used'] / max(1, (int) $row['limit']))->take(10)->values(),
             'plans' => $active->groupBy(fn (array $madrasa): string => $madrasa['plan_id'] === null ? ($madrasa['trial'] ? 'trial' : 'none') : (string) $madrasa['plan_id'])
                 ->map(fn (Collection $group): array => [
                     'id' => $group->first()['plan_id'] ?? null,
@@ -85,12 +86,14 @@ class OverviewController extends Controller
 
     /**
      * @param  Collection<int, int>  $students  Active students by the madrasa's id.
-     * @return Collection<int, array{id: int, name: string, plan_id: int|null, plan: string|null, trial: bool, students: int, limit: int|null}>
+     * @return Collection<int, array{id: int, name: string, plan_id: int|null, plan: string|null, trial: bool, students: int, limit: int|null, storage: int, storage_limit: int|null}>
      */
     private function activeMadrasas(Collection $students): Collection
     {
+        $storage = app(MadrasaStorage::class);
+
         return Tenant::query()->where('status', Tenant::STATUS_ACTIVE)->with('plan')->orderBy('name')
-            ->get(['id', 'name', 'plan_id', 'is_trial', 'student_limit_override'])->toBase()
+            ->get(['id', 'name', 'plan_id', 'is_trial', 'student_limit_override', 'storage_limit_override', 'storage_bytes'])->toBase()
             ->map(fn (Tenant $madrasa): array => [
                 'id' => $madrasa->id,
                 'name' => $madrasa->name,
@@ -99,6 +102,9 @@ class OverviewController extends Controller
                 'trial' => $madrasa->is_trial,
                 'students' => (int) ($students[$madrasa->id] ?? 0),
                 'limit' => $madrasa->studentLimit(),
+                // As written down: counting the files of every madrasa here would take too long.
+                'storage' => (int) $madrasa->storage_bytes,
+                'storage_limit' => $storage->limit($madrasa),
             ]);
     }
 

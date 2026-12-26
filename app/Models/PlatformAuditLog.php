@@ -35,9 +35,10 @@ class PlatformAuditLog extends Model
         'plans' => [
             'subscription_changed', 'subscription_renewed', 'subscription_cancelled', 'subscription_resumed',
             'plan_created', 'plan_changed', 'plan_deleted', 'trial_rules_changed',
+            'reminded_month', 'reminded_week', 'reminded_day', 'reminded_ended', 'reminded_read_only', 'reminded_storage',
         ],
         'money' => [
-            'invoice_created', 'invoice_cancelled', 'payment_recorded', 'payment_sent', 'payment_verified', 'payment_refused',
+            'invoice_created', 'invoice_cancelled', 'reminded_invoice', 'payment_recorded', 'payment_sent', 'payment_verified', 'payment_refused',
             'payment_cancelled', 'payment_refunded', 'refund_cancelled', 'account_saved', 'account_removed',
             'payment_online', 'payment_online_extra', 'payment_online_odd',
             'gateway_saved', 'gateway_tested', 'gateway_on', 'gateway_off',

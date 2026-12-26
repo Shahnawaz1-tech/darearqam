@@ -197,6 +197,18 @@ open `https://your-domain.example/up` every few minutes and write to you when th
 when the database does not answer, or when `server:watch` has not run for 15 minutes; it never says why. There are many
 such services, and some are free. Choosing one is up to you: this software calls none.
 
+Madrasas get emails as well: every morning at 9 (Pakistan) their owners are told when a trial or plan ends or has ended, and
+when an invoice is late. This goes through the scheduler and the worker of section 5. The first morning after an update it
+tells everyone for whom something is due that day, so look at **Madrasas** and **Invoices** first and correct old dates.
+Owners are also told when 90% of the room for files in their plan is used, once a month at most.
+
+What the files of each madrasa take is counted every night at 01:30 (Pakistan). After the update that brought this in, run it
+once by hand, so that the pages show it on the first day:
+
+```bash
+php artisan madrasa:count-files
+```
+
 ## 7. Backups
 
 The server makes one every night by itself, but only on its own disk. Set `BACKUP_SECOND_PLACE` and

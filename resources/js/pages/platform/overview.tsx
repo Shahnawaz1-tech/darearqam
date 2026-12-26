@@ -19,6 +19,7 @@ import { Money, Pill, Stat, Stats } from '@/components/finance/shared';
 import { LogList, type LogEntry } from '@/components/platform/history';
 import type { MadrasaState } from '@/components/platform/shared';
 import {
+    fileSize,
     PlatformPage,
     StateBadge,
     usePlanName,
@@ -86,7 +87,14 @@ type Props = {
     }[];
     joined: { month: string; total: number }[];
     largest: Usage[];
-    nearLimit: Usage[];
+    /** Files in bytes. */
+    nearLimit: {
+        id: number;
+        name: string;
+        kind: 'student' | 'storage';
+        used: number;
+        limit: number;
+    }[];
     plans: {
         id: number | null;
         plan: string | null;
@@ -378,20 +386,30 @@ export default function Overview({
                         ) : (
                             <ul className="divide-y divide-border">
                                 {nearLimit.map((item) => (
-                                    <li key={item.id}>
+                                    <li key={`${item.id} ${item.kind}`}>
                                         <Link
                                             href={show(item.id)}
                                             className="flex items-center justify-between gap-2 py-3 text-sm hover:underline"
                                         >
-                                            <span className="min-w-0 font-medium break-words">
-                                                {item.name}
+                                            <span className="min-w-0 break-words">
+                                                <span className="font-medium">
+                                                    {item.name}
+                                                </span>
+                                                <span className="block text-xs text-muted-foreground">
+                                                    {t(
+                                                        item.kind === 'storage'
+                                                            ? 'platform.usage.storage'
+                                                            : 'platform.usage.students',
+                                                    )}
+                                                </span>
                                             </span>
                                             <bdi
                                                 dir="ltr"
                                                 className="whitespace-nowrap text-muted-foreground tabular-nums"
                                             >
-                                                {n(item.students)} /{' '}
-                                                {n(item.limit ?? 0)}
+                                                {item.kind === 'storage'
+                                                    ? `${fileSize(item.used, locale)} / ${fileSize(item.limit, locale)}`
+                                                    : `${n(item.used)} / ${n(item.limit)}`}
                                             </bdi>
                                         </Link>
                                     </li>

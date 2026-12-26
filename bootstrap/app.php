@@ -3,6 +3,7 @@
 use App\Http\Middleware\EnforceMadrasaAccess;
 use App\Http\Middleware\EnsureMadrasaAdmin;
 use App\Http\Middleware\EnsurePlatformAdmin;
+use App\Http\Middleware\EnsureStorageRoom;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RequireTenantRole;
@@ -15,6 +16,7 @@ use App\Jobs\MarkOverdueFeeInvoices;
 use App\Jobs\PruneExpiredTenantData;
 use App\Jobs\RefreshHifzMonthlySummaries;
 use App\Jobs\SendAttendanceReports;
+use App\Jobs\SendPlanReminders;
 use App\Jobs\SendSyllabusAlerts;
 use App\Jobs\ServerBeat;
 use App\Services\ServerCheck;
@@ -78,6 +80,21 @@ return Application::configure(basePath: dirname(__DIR__))
             ->withoutOverlapping()
             ->onOneServer();
 
+        // Before the morning, so that the emails about a nearly full plan are right.
+        $schedule->command('madrasa:count-files')
+            ->dailyAt('01:30')
+            ->timezone('Asia/Karachi')
+            ->runInBackground()
+            ->withoutOverlapping()
+            ->onOneServer();
+
+        // In the morning, when somebody is there to answer the emails.
+        $schedule->job(new SendPlanReminders)
+            ->dailyAt('09:00')
+            ->timezone('Asia/Karachi')
+            ->withoutOverlapping()
+            ->onOneServer();
+
         // At night in Pakistan, in a process of its own: with many files it can take a while.
         $schedule->command('backup:run')
             ->dailyAt('02:30')
@@ -114,6 +131,7 @@ return Application::configure(basePath: dirname(__DIR__))
             SetLocale::class,
             EnforceMadrasaAccess::class,
             HandleInertiaRequests::class,
+            EnsureStorageRoom::class,
             // Only the first ten: with all of them the header was 19 KB, and nginx answers 502
             // to more than 4 to 8 KB. The page itself names every file it needs.
             AddLinkHeadersForPreloadedAssets::using(10),

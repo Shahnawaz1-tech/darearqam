@@ -313,7 +313,7 @@ One migration, `2028_01_06_000001_add_subscriptions`: the table, three columns o
 ### Different from the plan
 
 - A payment with a later end date renews a plan. That was already a choice in the payment form; the date still never moves by itself (decision NN).
-- Storage is not limited yet (decision PP).
+- Storage was not limited then (decision PP). Built on 27 December 2026, see section 22.
 - Nothing changes by itself on a date: a renewal is always the same plan, so no scheduled job is needed.
 
 ## 11. Built: step 4
@@ -632,3 +632,77 @@ Found this way and repaired: a wrong key told the owner to "pay into an account"
 - No real email provider and no real crontab. In the throwaway copy the emails went to a small mail server on the same computer.
 - If the whole server is gone, only a service outside can tell. Which one is the owner's choice.
 - Emails are the only way. There is no SMS or WhatsApp for alerts.
+
+## 21. Built: reminders about plans and invoices, and safer packages
+
+27 December 2026. No migration.
+
+### New
+
+- **Madrasas are told in time.** Until now only a line on their own pages said that a plan ends, and only in its last 7 days; whoever did not sign in learned it when the records could no longer be changed. Every morning at 9 (Pakistan) `SendPlanReminders` now emails the active owners of a madrasa:
+
+| When                                                           | What                                                      |
+| -------------------------------------------------------------- | --------------------------------------------------------- |
+| 30 days before the last day, only where a year is paid at once | The plan ends soon                                        |
+| 7 days and 1 day before the last day of a trial or plan        | It ends soon                                              |
+| The day after, while the grace days run                        | It has ended, and from which day records can only be read |
+| When the grace days are over                                   | Records can only be read now                              |
+| The day after an invoice had to be paid                        | What is still to be paid                                  |
+
+- Each of them is told **once** for each last day or invoice, and stands in the history of the madrasa and on the page Activity as done by the software. A renewed plan begins anew.
+- Nothing is sent to a madrasa that is not active or was cancelled, that ended more than 14 days before (counted from the end of the grace days), or for an invoice that was due more than 14 days ago or has a payment waiting for our check.
+- **A weekly look for known security problems** in the installed packages, on GitHub (`packages.yml`). It begins when the file is on `main`.
+
+### How it is built
+
+- `PlanReminders` only reads the plan and the invoice. The entry in the log is the memory: it is written under the madrasa's lock together with handing over the emails, so two runs at once tell it once, and what could not be handed over is tried again the next morning.
+- A morning that was missed is made up for. Each madrasa's own time zone decides which day it is there.
+
+### Found and repaired
+
+- **Emails about a madrasa, a plan, a payment or two-factor sign-in were not in the reader's language.** Their Urdu and Arabic texts existed, but nothing said which language to use when an email is sent from the queue, so they came in the language of the server. Now it is the reader's own language, else that of their madrasa. Password and confirmation emails follow the same rule.
+- **67 known security problems in 15 PHP packages**, some of them serious, among them Laravel 13.44.1 and Fortify 1.44.0 (sign-in). Only these packages and what they need were updated: Laravel 13.49.0, Fortify 1.45.0. `composer audit` finds nothing now.
+
+### Not tried, and open
+
+- No real email provider and no real crontab; in the throwaway copy the emails went to a file.
+- `vite-plus`, the tool that builds the pages, has a known security problem of its own. The live site does not use it; do not open `npm run dev` to a network. The repaired version is outside the range allowed here and needs an update of its own.
+- An invoice is still written by hand. The limit on storage (decision PP) is built, see section 22.
+
+## 22. Built: room for files
+
+27 December 2026. Migration `2028_01_12_000001_add_storage_limits`: four empty columns (`plans.storage_limit`, `tenants.storage_limit_override`, `tenants.storage_bytes`, `tenants.storage_counted_at`). It changes no row.
+
+### New
+
+- **A limit for files, in GB**, on each plan, for free trials, and for a single madrasa. It works like the limits for students, staff and branches: the madrasa's own number first, then the plan, then the trial. **Empty means no limit, and everything is empty until the platform's owner enters a number.**
+- **When it is full, only new files are refused**, with the reason at the field of the file. Everything else keeps working. No file is ever deleted because of a limit, also when a smaller plan is chosen.
+- The madrasa sees what is used on **Plan and payments**, the platform on the page of the madrasa. Whoever has used 90% stands on the platform's overview, in the list that showed only students until now.
+- **The owners get an email at 90%**, once a month at most, with the reminders of 9 in the morning. It stands in the history as done by the software.
+
+### What counts
+
+| Counts                                                                                                                                                             | Does not count                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| Photos and papers of students, papers of applications, homework and answers, leave papers, bills of expenses, pictures and books of the website, logo and QR codes | Proofs of payment sent to the platform, people's own profile photos, backups, the database itself |
+
+- **Families never meet the limit.** Their online application always arrives, and its files count.
+- A madrasa can always send a proof of payment, also when it is full.
+
+### How it is built
+
+- `EnsureStorageRoom` looks at every request with a file, on every page, before the form does. A new form with a file is limited without doing anything. The few that are not (platform, profile photo, proof of payment, families, the CSV of Wifaq results) are listed there with the reason.
+- `MadrasaStorage` keeps a running total. Room is asked for and taken in one step in the database, so two uploads at once cannot both take the last of it. What the form then refuses is given back.
+- Looking through all files is too slow for every upload (about half a second for 3,000 files on the development computer). It is done at 01:30 (Pakistan) by `madrasa:count-files`, and before an upload is refused, so deleted files make room at once.
+- Between two counts the total can be a little off: a replaced picture still counts until the night, pictures are made smaller when they are saved, and papers copied when an applicant becomes a student are counted at night.
+- A test fails when somebody adds another place that saves files in a madrasa's folder, or a form outside the check, until it is looked at.
+
+### Found and repaired
+
+- **A student lost the answer to homework when it was refused.** The window closed and the text was gone, without a word, also for a file that was too large or of a wrong kind. It stays open now and says why.
+
+### Open
+
+- Not tried on MySQL; the server was not running on this computer.
+- Papers of rejected applications can never be removed, so they keep their room. A button for that was offered and not chosen.
+- Many false applications could fill the room of a madrasa. The limits on sending applications slow that down, and the platform can give more room at once.

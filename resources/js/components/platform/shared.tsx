@@ -59,6 +59,8 @@ export type PlanTerms = {
     student_limit: number | null;
     staff_limit: number | null;
     branch_limit: number | null;
+    /** In MB. */
+    storage_limit: number | null;
     monthly_price: string | null;
     yearly_price: string | null;
 };
@@ -111,9 +113,54 @@ export function usePrice() {
               );
 }
 
+/** One MB in bytes. Limits for files are kept in MB. */
+export const MB = 1024 * 1024;
+
+const UNITS = ['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte'];
+
+/** "4.6 GB", from a number of bytes. */
+export function fileSize(bytes: number, locale: string): string {
+    const step = Math.min(
+        bytes < 1 ? 0 : Math.floor(Math.log(bytes) / Math.log(1024)),
+        UNITS.length - 1,
+    );
+
+    return isolate(
+        new Intl.NumberFormat(locale, {
+            style: 'unit',
+            unit: UNITS[step],
+            maximumFractionDigits: 1,
+            numberingSystem: 'latn',
+        })
+            .format(bytes / 1024 ** step)
+            // The number and its unit stay on one line.
+            .replace(/\s/g, '\u00a0'),
+    );
+}
+
+/** A limit for files is typed in GB. */
+export function inGigabytes(megabytes: number | null): string {
+    return megabytes === null
+        ? ''
+        : String(Math.round((megabytes / 1024) * 10) / 10);
+}
+
+/** What was typed in GB, for the server. Empty stays empty: no limit. */
+export function inMegabytes(gigabytes: string): string {
+    return gigabytes === '' ? '' : String(Math.round(Number(gigabytes) * 1024));
+}
+
+/** A field for GB: tenths too, up to the most the server takes. */
+export const GIGABYTES = {
+    min: 0.1,
+    max: 900,
+    step: 0.1,
+    inputMode: 'decimal',
+} as const;
+
 /** What a plan allows, one line for each. */
 export function useAllowed() {
-    const { t, n } = useI18n();
+    const { t, n, locale } = useI18n();
 
     return (plan: PlanTerms) => [
         plan.student_limit === null
@@ -125,6 +172,11 @@ export function useAllowed() {
         plan.branch_limit === null
             ? t('platform.plans.noBranchLimit')
             : t('platform.plans.branchLimit', { count: n(plan.branch_limit) }),
+        plan.storage_limit === null
+            ? t('platform.plans.noStorageLimit')
+            : t('platform.plans.storageLimit', {
+                  size: fileSize(plan.storage_limit * MB, locale),
+              }),
     ];
 }
 

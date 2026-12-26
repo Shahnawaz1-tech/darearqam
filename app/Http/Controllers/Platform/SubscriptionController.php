@@ -30,6 +30,7 @@ class SubscriptionController extends Controller
             'student_limit_override' => PlanController::LIMIT_RULES,
             'staff_limit_override' => PlanController::LIMIT_RULES,
             'branch_limit_override' => PlanController::LIMIT_RULES,
+            'storage_limit_override' => PlanController::LIMIT_RULES,
             'note' => ['nullable', 'string', 'max:500'],
         ]);
 
@@ -38,6 +39,7 @@ class SubscriptionController extends Controller
             'student_limit_override' => PlanController::number($data, 'student_limit_override'),
             'staff_limit_override' => PlanController::number($data, 'staff_limit_override'),
             'branch_limit_override' => PlanController::number($data, 'branch_limit_override'),
+            'storage_limit_override' => PlanController::number($data, 'storage_limit_override'),
             'billing' => $data['billing'] ?? null,
             'price' => $this->price($data),
             'access_ends_on' => $data['access_ends_on'] ?? null,

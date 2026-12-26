@@ -15,6 +15,7 @@ import {
     User,
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import InputError from '@/components/input-error';
 import type { StudentCopy } from '@/components/student/copy';
 import { timetable } from '@/routes/student';
 import { useI18n } from '@/lib/i18n';
@@ -594,6 +595,7 @@ export function HomeworkList({
     const [text, setText] = useState('');
     const [file, setFile] = useState<File | null>(null);
     const [busy, setBusy] = useState(false);
+    const [refused, setRefused] = useState<string>();
     const statusLabel = (status: string) =>
         ({
             pending: t.pending,
@@ -611,12 +613,14 @@ export function HomeworkList({
             {
                 forceFormData: true,
                 preserveScroll: true,
-                onFinish: () => {
-                    setBusy(false);
+                // Refused: the window stays open, so that nothing written is lost.
+                onError: (errors) => setRefused(Object.values(errors)[0]),
+                onSuccess: () => {
                     setSelected(null);
                     setText('');
                     setFile(null);
                 },
+                onFinish: () => setBusy(false),
             },
         );
     }
@@ -703,6 +707,8 @@ export function HomeworkList({
                                     onClick={() => {
                                         setSelected(item);
                                         setText(item.submissionText ?? '');
+                                        setFile(null);
+                                        setRefused(undefined);
                                     }}
                                     className="rounded-md p-1 text-[var(--brand)] hover:bg-[var(--brand-soft)]"
                                 >
@@ -781,6 +787,7 @@ export function HomeworkList({
                                 className="mt-1 block w-full rounded-lg border border-border p-2 text-xs"
                             />
                         </label>
+                        <InputError message={refused} className="mt-2" />
                         <div className="mt-5 flex justify-end gap-2">
                             <button
                                 type="button"

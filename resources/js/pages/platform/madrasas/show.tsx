@@ -4,6 +4,7 @@ import {
     Building2,
     ExternalLink,
     GraduationCap,
+    HardDrive,
     Pencil,
     Plus,
     Trash2,
@@ -46,7 +47,9 @@ import type { MadrasaSummary } from '@/components/platform/shared';
 import {
     DatabaseBadge,
     Detail,
+    fileSize,
     MadrasaLogo,
+    MB,
     PlatformPage,
     StateBadge,
     useCountryName,
@@ -67,7 +70,7 @@ import { edit, index, restore, status } from '@/routes/platform/madrasas';
 import { link as newLink } from '@/routes/platform/madrasas/administrator';
 
 type Action = 'approve' | 'reject' | 'suspend' | 'reactivate';
-type Usage = 'students' | 'staff' | 'parents' | 'branches';
+type Usage = 'students' | 'staff' | 'parents' | 'branches' | 'storage';
 
 type Props = {
     madrasa: MadrasaSummary & {
@@ -80,6 +83,9 @@ type Props = {
         staff_limit_override: number | null;
         branch_limit: number | null;
         branch_limit_override: number | null;
+        /** In MB. */
+        storage_limit: number | null;
+        storage_limit_override: number | null;
         applied_on: string | null;
         approved_on: string | null;
         whatsapp: string | null;
@@ -99,6 +105,7 @@ type Props = {
     records: Records | null;
     needsAdministrator: boolean;
     invited: { email: string; expires_on: string }[];
+    /** Files in bytes. */
     usage: Record<Usage, number>;
     owners: {
         id: number;
@@ -159,6 +166,7 @@ const USAGE_ICONS: Record<Usage, LucideIcon> = {
     staff: Users,
     parents: UsersRound,
     branches: Building2,
+    storage: HardDrive,
 };
 
 const linkClass =
@@ -337,7 +345,15 @@ export default function MadrasaDetail({
                                 staff: madrasa.staff_limit,
                                 branches: madrasa.branch_limit,
                                 parents: null,
+                                storage:
+                                    madrasa.storage_limit === null
+                                        ? null
+                                        : madrasa.storage_limit * MB,
                             }[key];
+                            const said = (amount: number) =>
+                                key === 'storage'
+                                    ? fileSize(amount, locale)
+                                    : n(amount);
 
                             return (
                                 <Stat
@@ -353,8 +369,9 @@ export default function MadrasaDetail({
                                     }
                                     value={
                                         <bdi dir="ltr" className="tabular-nums">
-                                            {n(usage[key])}
-                                            {limit !== null && ` / ${n(limit)}`}
+                                            {said(usage[key])}
+                                            {limit !== null &&
+                                                ` / ${said(limit)}`}
                                         </bdi>
                                     }
                                     bar={
@@ -607,6 +624,7 @@ export default function MadrasaDetail({
                                 student: usage.students,
                                 staff: usage.staff,
                                 branch: usage.branches,
+                                storage: usage.storage / MB,
                             }}
                             today={today}
                         />

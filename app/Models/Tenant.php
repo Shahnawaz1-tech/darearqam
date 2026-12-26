@@ -37,6 +37,8 @@ use Illuminate\Support\Str;
  * @property int|null $student_limit_override
  * @property int|null $staff_limit_override
  * @property int|null $branch_limit_override
+ * @property int|null $storage_limit_override In MB.
+ * @property int|null $storage_bytes What its files take. Null: not counted yet. See MadrasaStorage.
  * @property Carbon|null $setup_dismissed_at
  * @property string|null $registration_number
  * @property string|null $whatsapp
@@ -93,6 +95,8 @@ class Tenant extends Model
             'student_limit_override' => 'integer',
             'staff_limit_override' => 'integer',
             'branch_limit_override' => 'integer',
+            'storage_limit_override' => 'integer',
+            'storage_bytes' => 'integer',
             'setup_dismissed_at' => 'datetime',
             'deleted_at' => 'datetime',
             'database_since' => 'datetime',
@@ -244,7 +248,7 @@ class Tenant extends Model
      * How many of one kind it may have, or null for no limit: its own number,
      * else that of its plan, else that of the free trial.
      *
-     * @param  value-of<PlanLimits::KINDS>  $kind
+     * @param  value-of<PlanLimits::KINDS>|PlanLimits::STORAGE  $kind
      */
     public function planLimit(string $kind): ?int
     {

@@ -21,7 +21,7 @@ class MadrasaSubscriptions
 {
     private const OPENED = [Tenant::STATUS_ACTIVE, Tenant::STATUS_SUSPENDED];
 
-    private const LIMITS = ['student_limit_override', 'staff_limit_override', 'branch_limit_override'];
+    private const LIMITS = ['student_limit_override', 'staff_limit_override', 'branch_limit_override', 'storage_limit_override'];
 
     /** The first period of a madrasa that opens, from the plan and last day it was just given. */
     public function begin(Tenant $madrasa, User $actor, ?string $billing = null): Subscription
@@ -37,7 +37,7 @@ class MadrasaSubscriptions
      * another way of paying begins a new period today. A new last day only
      * corrects the period there is; renew() adds one.
      *
-     * @param  array{plan_id: int|null, billing?: string|null, price?: string|null, access_ends_on: string|null, student_limit_override: int|null, staff_limit_override?: int|null, branch_limit_override?: int|null, note?: string|null}  $data
+     * @param  array{plan_id: int|null, billing?: string|null, price?: string|null, access_ends_on: string|null, student_limit_override: int|null, staff_limit_override?: int|null, branch_limit_override?: int|null, storage_limit_override?: int|null, note?: string|null}  $data
      */
     public function change(Tenant $madrasa, User $actor, array $data): void
     {

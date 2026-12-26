@@ -273,7 +273,7 @@ the shared service, BUG-10, and tests for every role and for two users saving at
 
 ## Phase 16: Production operations (High, before release)
 
-**Current status, 26 December 2026:** part 1 is built. The site trusts only its own address and named proxies, sends security headers with every page (SEC-12), says in the reader's language why something was refused, and checks its own server (`/platform/server`, `php artisan server:check`). [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) is a full guide now. Part 2: the whole site is backed up every night, copied to a second place, and brought back as a test every week; see [BACKUPS.md](BACKUPS.md). Part 3: the owners get an email when something on the server breaks and when the software has errors, from `server:watch`. **Open:** a second place and an empty database on the real server, a service outside that opens `/up`, and a rehearsal of the guide with an update and a way back.
+**Current status, 26 December 2026:** part 1 is built. The site trusts only its own address and named proxies, sends security headers with every page (SEC-12), says in the reader's language why something was refused, and checks its own server (`/platform/server`, `php artisan server:check`). [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) is a full guide now. Part 2: the whole site is backed up every night, copied to a second place, and brought back as a test every week; see [BACKUPS.md](BACKUPS.md). 27 December 2026: PHP packages with known security problems are updated, and GitHub looks for new ones every week once the change is on `main`. Part 3: the owners get an email when something on the server breaks and when the software has errors, from `server:watch`. **Open:** a second place and an empty database on the real server, a service outside that opens `/up`, and a rehearsal of the guide with an update and a way back.
 
 **Required improvements:** production settings and secrets; HTTPS, trusted proxy and security headers (SEC-12); two-factor for privileged roles (SEC-15; built 26 December 2026, required only of the platform's billing and support staff); queue, scheduler and realtime processes; fresh frontend build; backups and restore; monitoring; rollback guide; dependency audit.
 
@@ -285,7 +285,7 @@ the shared service, BUG-10, and tests for every role and for two users saving at
 
 ## Phase 17: SaaS platform (Medium)
 
-**Current status (26 December 2026):** the platform area, plans, subscriptions, invoices and payments written down by hand work. Online payments (Safepay, JazzCash, Easypaisa) are built and switched off; no real gateway has been called yet, see [ONLINE_PAYMENTS.md](ONLINE_PAYMENTS.md). All madrasas are in one shared database. Own addresses and own databases are built and switched off.
+**Current status (26 December 2026):** the platform area, plans, subscriptions, invoices and payments written down by hand work. Since 27 December 2026 madrasas are told by email before a trial or plan ends, when it has ended, and when an invoice is late; and a plan, a trial or one madrasa can have a limit for files, empty until a number is entered. Online payments (Safepay, JazzCash, Easypaisa) are built and switched off; no real gateway has been called yet, see [ONLINE_PAYMENTS.md](ONLINE_PAYMENTS.md). All madrasas are in one shared database. Own addresses and own databases are built and switched off.
 
 **Required improvements**
 - 17a: written design for data ownership, domains, isolation, migration and recovery. Approval is required before any code.

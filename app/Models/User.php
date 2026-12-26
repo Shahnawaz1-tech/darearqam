@@ -5,9 +5,11 @@ namespace App\Models;
 use App\Enums\PlatformRole;
 use App\Models\Concerns\OnPlatform;
 use App\Support\BranchMembership;
+use App\Support\LocaleManager;
 use App\Tenancy\TenantContext;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
@@ -53,12 +55,22 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
     'two_factor_confirmed_at',
     'remember_token',
 ])]
-class User extends Authenticatable implements MustVerifyEmail
+class User extends Authenticatable implements HasLocalePreference, MustVerifyEmail
 {
     protected $appends = ['avatar'];
 
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, OnPlatform, TwoFactorAuthenticatable;
+
+    /** The language of their emails: their own, else that of their madrasa. Null means that of the server. */
+    public function preferredLocale(): ?string
+    {
+        $language = LocaleManager::isSupported($this->locale)
+            ? $this->locale
+            : $this->tenants()->whereNotNull('tenants.default_locale')->value('tenants.default_locale');
+
+        return LocaleManager::isSupported($language) ? $language : null;
+    }
 
     /**
      * The tenants this user can access.

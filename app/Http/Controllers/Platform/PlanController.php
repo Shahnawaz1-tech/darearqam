@@ -18,7 +18,7 @@ use Inertia\Response;
 /** Plans, and the trial and grace rules that apply to every madrasa. */
 class PlanController extends Controller
 {
-    /** How many of something. Empty means no limit, or the limit of the plan. */
+    /** How many of something, or how many MB. Empty means no limit, or the limit of the plan. */
     public const LIMIT_RULES = ['nullable', 'integer', 'min:1', 'max:1000000'];
 
     public const PRICE_RULES = ['nullable', 'numeric', 'min:0', 'max:9999999', 'decimal:0,2'];
@@ -92,6 +92,7 @@ class PlanController extends Controller
             'trial_student_limit' => self::number($data, 'trial_student_limit'),
             'trial_staff_limit' => self::number($data, 'trial_staff_limit'),
             'trial_branch_limit' => self::number($data, 'trial_branch_limit'),
+            'trial_storage_limit' => self::number($data, 'trial_storage_limit'),
         ];
 
         DB::transaction(function () use ($request, $settings, $actor, $before, $after): void {
@@ -123,6 +124,7 @@ class PlanController extends Controller
             'student_limit' => self::LIMIT_RULES,
             'staff_limit' => self::LIMIT_RULES,
             'branch_limit' => self::LIMIT_RULES,
+            'storage_limit' => self::LIMIT_RULES,
             'monthly_price' => self::PRICE_RULES,
             'yearly_price' => self::PRICE_RULES,
             'is_active' => ['required', 'boolean'],
