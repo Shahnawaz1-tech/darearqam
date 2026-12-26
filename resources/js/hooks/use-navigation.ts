@@ -8,6 +8,7 @@ import {
     type NavGroup,
 } from '@/lib/navigation';
 import { searchNavigation } from '@/lib/navigation-search';
+import { home as platformHome } from '@/routes/platform';
 
 /** The signed-in person's menu and the one item the open page belongs to. */
 export function useNavigation() {
@@ -21,7 +22,12 @@ export function useNavigation() {
         url,
         groups,
         active,
-        home: groups.length > 0 ? homeHref(can) : '/',
+        home:
+            groups.length === 0
+                ? '/'
+                : area && can['platform.manage']
+                  ? platformHome.url()
+                  : homeHref(can),
     };
 }
 

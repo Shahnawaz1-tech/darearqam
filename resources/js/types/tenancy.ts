@@ -18,6 +18,7 @@ export type TenantSummary = {
     access?: {
         state: 'active' | 'grace' | 'read_only';
         trial: boolean;
+        cancelled: boolean;
         ends_on: string;
         days_left: number;
         read_only_from: string;

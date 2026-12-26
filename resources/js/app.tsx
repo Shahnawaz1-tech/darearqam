@@ -15,6 +15,10 @@ const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
 void createInertiaApp({
     title: (title, page) => {
+        // The platform is not one of the madrasas, also for someone who is in one.
+        if (page.component.startsWith('platform/')) {
+            return `${title} - ${i18n.t('platform.brand')}`;
+        }
         // A madrasa's website and office carry its name, not the software's.
         const site = page.props.site as { name?: string } | undefined;
         const tenancy = page.props.tenancy as

@@ -6,7 +6,6 @@ use App\Actions\Students\GenerateAdmissionNumber;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreStudentRequest;
 use App\Http\Requests\Admin\UpdateStudentRequest;
-use App\Mail\PortalLoginReady;
 use App\Models\AcademicSession;
 use App\Models\AdmissionApplication;
 use App\Models\Branch;
@@ -33,7 +32,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -67,7 +65,7 @@ class StudentController extends Controller
 
         if ($data['action'] === 'reset') {
             if ($user->must_change_password && ! AccountProtection::isShared($user, $tenant)) {
-                $sent = $this->sendSetupLink($user, $tenant);
+                $sent = app(PasswordSetupLink::class)->send($user, $tenant->name);
             } else {
                 // The holder already has a password of their own, so only their mailbox gets a link.
                 try {
@@ -110,29 +108,6 @@ class StudentController extends Controller
         }
 
         return back()->with('success', __('Login account updated.'));
-    }
-
-    /**
-     * Emails a new account holder a link to choose a password. The link is also
-     * returned, because many families have no working email address.
-     *
-     * @return array{email: string, sent: bool, link: string}
-     */
-    private function sendSetupLink(User $user, Tenant $tenant): array
-    {
-        $link = app(PasswordSetupLink::class)->for($user);
-        $sent = false;
-
-        if (config('mail.default') !== 'log') {
-            try {
-                Mail::to($user->email)->send(new PortalLoginReady($user->name, $user->email, $tenant->name, $link));
-                $sent = true;
-            } catch (Throwable $exception) {
-                report($exception);
-            }
-        }
-
-        return ['email' => $user->email, 'sent' => $sent, 'link' => $link];
     }
 
     public function index(Request $request): Response
@@ -634,7 +609,7 @@ class StudentController extends Controller
         if ($newLogins !== []) {
             Inertia::flash('admissionAccountSetupSent', [
                 'student' => $validated['name'],
-                'accounts' => array_map(fn (User $login): array => $this->sendSetupLink($login, $tenant), $newLogins),
+                'accounts' => array_map(fn (User $login): array => app(PasswordSetupLink::class)->send($login, $tenant->name), $newLogins),
             ]);
         }
 
@@ -918,7 +893,7 @@ class StudentController extends Controller
         if ($newLogins !== []) {
             Inertia::flash('admissionAccountSetupSent', [
                 'student' => $student->name,
-                'accounts' => array_map(fn (User $login): array => $this->sendSetupLink($login, $student->tenant), $newLogins),
+                'accounts' => array_map(fn (User $login): array => app(PasswordSetupLink::class)->send($login, (string) $student->tenant?->name), $newLogins),
             ]);
         }
 

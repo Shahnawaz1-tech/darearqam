@@ -16,7 +16,7 @@ export function AdminBreadcrumb({ phone = false }: { phone?: boolean }) {
     const { url, active, home } = useNavigation();
     const path = url.split(/[?#]/)[0];
 
-    if (!path.startsWith('/admin') || !active) return null;
+    if (!/^\/(admin|platform)(\/|$)/.test(path) || !active) return null;
 
     const { group, item } = active;
     const back = stepBack(active, url, home);

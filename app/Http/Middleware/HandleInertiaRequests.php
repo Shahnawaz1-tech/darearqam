@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\TenantInvitation;
 use App\Support\LocaleManager;
@@ -54,7 +55,7 @@ class HandleInertiaRequests extends Middleware
      * Whether the trial or plan is ending. Only the people who can act on it are
      * told in advance; everyone is told once changes stop.
      *
-     * @return array{state: string, trial: bool, ends_on: string|null, days_left: int|null, read_only_from: string|null}|null
+     * @return array{state: string, trial: bool, cancelled: bool, ends_on: string|null, days_left: int|null, read_only_from: string|null}|null
      */
     private function access(Tenant $tenant): ?array
     {
@@ -69,6 +70,7 @@ class HandleInertiaRequests extends Middleware
         return [
             'state' => $state,
             'trial' => (bool) $tenant->is_trial,
+            'cancelled' => $tenant->lastSubscription?->state === Subscription::CANCELLED,
             'ends_on' => $tenant->access_ends_on?->toDateString(),
             'days_left' => $days,
             'read_only_from' => $tenant->graceEndsOn()?->addDay()->toDateString(),

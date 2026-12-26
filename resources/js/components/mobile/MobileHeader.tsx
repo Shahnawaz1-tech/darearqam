@@ -2,6 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 import { Menu } from 'lucide-react';
 import { AdminHeaderNotifications } from '@/components/admin/admin-header-notifications';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { useBrand } from '@/hooks/use-brand';
 import { useInitials } from '@/hooks/use-initials';
 import { useI18n } from '@/lib/i18n';
 import { edit as profileEdit } from '@/routes/profile';
@@ -10,6 +11,7 @@ import { edit as profileEdit } from '@/routes/profile';
 export function MobileHeader({ onMenu }: { onMenu: () => void }) {
     const page = usePage();
     const { t } = useI18n();
+    const { name } = useBrand();
     const getInitials = useInitials();
     const user = page.props.auth.user;
     const can = page.props.auth.can ?? {};
@@ -28,9 +30,7 @@ export function MobileHeader({ onMenu }: { onMenu: () => void }) {
                 <Menu className="size-6" aria-hidden />
             </button>
             <div className="min-w-0 flex-1 text-sm leading-tight font-bold">
-                <span className="line-clamp-2">
-                    {tenant?.name ?? t('brand.name')}
-                </span>
+                <span className="line-clamp-2">{name}</span>
             </div>
             {can['notifications.view'] && <AdminHeaderNotifications />}
             {user && (

@@ -1,90 +1,57 @@
-import { useState, useRef, useEffect } from 'react';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import {
     ArrowRight,
     Building2,
-    Camera,
-    Check,
+    CalendarDays,
     CheckCircle2,
-    Globe,
-    HelpCircle,
-    Info,
-    Laptop,
-    Lock,
-    Mail,
-    Phone,
-    Shield,
-    ShieldAlert,
+    KeyRound,
+    MailWarning,
     ShieldCheck,
-    Sparkles,
     Trash2,
     Upload,
-    User,
-    UserCheck,
-    X,
-    Zap,
 } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
+import { Field } from '@/components/classwork/shared';
 import DeleteUser from '@/components/delete-user';
+import { cardClass, inputClass } from '@/components/exams/shared';
 import InputError from '@/components/input-error';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { useInitials } from '@/hooks/use-initials';
-import { edit } from '@/routes/profile';
+import { useI18n, type TranslationKey } from '@/lib/i18n';
+import { dashboard } from '@/routes';
+import { edit, update } from '@/routes/profile';
+import { edit as security } from '@/routes/security';
 import { send } from '@/routes/verification';
 import type { Auth } from '@/types';
-import { useI18n } from '@/lib/i18n';
-
-interface TenantInfo {
-    id: number;
-    name: string;
-    role: string;
-}
-
-interface UserProfileData {
-    id: number;
-    name: string;
-    email: string;
-    phone: string | null;
-    avatar: string | null;
-    is_parent_account: boolean;
-    is_verified: boolean;
-    email_verified_at: string | null;
-    created_at: string;
-    two_factor_enabled: boolean;
-    is_platform_admin: boolean;
-    is_madrasa_admin: boolean;
-}
 
 interface PageProps extends Record<string, unknown> {
     auth: Auth;
     mustVerifyEmail: boolean;
     status?: string;
-    tenant?: TenantInfo | null;
-    userData?: UserProfileData | null;
+    isLastPlatformAdmin: boolean;
+    tenant: { id: number; name: string; role: string } | null;
+    userData: { created_at: string; is_platform_admin: boolean };
 }
+
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 export default function Profile({
     mustVerifyEmail,
     status,
+    isLastPlatformAdmin,
     tenant,
     userData,
 }: PageProps) {
     const { t } = useI18n();
-    const { auth } = usePage<PageProps>().props;
-    const user = auth.user;
-    const getInitials = useInitials();
-    const avatarInputRef = useRef<HTMLInputElement>(null);
+    const { user } = usePage<PageProps>().props.auth;
+    const initials = useInitials()(user.name);
+    const photoInput = useRef<HTMLInputElement>(null);
+    const [preview, setPreview] = useState<string | null>(user.avatar ?? null);
+    const verified = Boolean(user.email_verified_at);
 
-    // Initial avatar preview
-    const [avatarPreview, setAvatarPreview] = useState<string | null>(user.avatar ?? null);
-    const [isDragging, setIsDragging] = useState(false);
-
-    // Form management with Inertia useForm
-    const { data, setData, post, processing, errors, recentlySuccessful, reset } = useForm<{
+    const { data, setData, post, processing, errors } = useForm<{
         _method: string;
         name: string;
         email: string;
@@ -101,441 +68,353 @@ export default function Profile({
     });
 
     useEffect(() => {
-        if (!data.avatar) {
-            setAvatarPreview(user.avatar ?? null);
-        }
+        if (!data.avatar) setPreview(user.avatar ?? null);
     }, [user.avatar, data.avatar]);
 
-    // Update avatar preview when file chosen
-    const handleFileChange = (file: File | undefined) => {
-        if (!file) return;
+    useEffect(
+        () => () => {
+            if (preview?.startsWith('blob:')) URL.revokeObjectURL(preview);
+        },
+        [preview],
+    );
 
+    function choosePhoto(file: File | undefined) {
+        if (!file) return;
         if (file.size > 2 * 1024 * 1024) {
             toast.error(t('profile.imageSizeMustBeLess'));
             return;
         }
-
-        const validTypes = ['image/jpeg', 'image/png', 'image/webp'];
-        if (!validTypes.includes(file.type)) {
+        if (!PHOTO_TYPES.includes(file.type)) {
             toast.error(t('profile.onlyJpgPngAndWebp'));
             return;
         }
+        setData((now) => ({ ...now, avatar: file, remove_avatar: false }));
+        setPreview(URL.createObjectURL(file));
+    }
 
-        setData((prev) => ({
-            ...prev,
-            avatar: file,
-            remove_avatar: false,
-        }));
+    function removePhoto() {
+        setPreview(null);
+        setData((now) => ({ ...now, avatar: null, remove_avatar: true }));
+        if (photoInput.current) photoInput.current.value = '';
+    }
 
-        const objectUrl = URL.createObjectURL(file);
-        setAvatarPreview(objectUrl);
-    };
-
-    // Remove avatar
-    const handleRemoveAvatar = () => {
-        setAvatarPreview(null);
-        setData((prev) => ({
-            ...prev,
-            avatar: null,
-            remove_avatar: true,
-        }));
-        if (avatarInputRef.current) {
-            avatarInputRef.current.value = '';
-        }
-    };
-
-    // Submit form
-    const handleSubmit = (e: React.FormEvent) => {
-        e.preventDefault();
-
-        post('/settings/profile', {
+    function save(event: FormEvent) {
+        event.preventDefault();
+        post(update.url(), {
             forceFormData: true,
             preserveScroll: true,
             onSuccess: () => {
+                setData((now) => ({
+                    ...now,
+                    avatar: null,
+                    remove_avatar: false,
+                }));
                 toast.success(t('profile.profileUpdatedSuccessfully'));
             },
-            onError: (err) => {
-                const firstError = Object.values(err)[0];
-                toast.error(firstError || t('profile.failedToUpdateProfile'));
-            },
+            onError: (failed) =>
+                toast.error(
+                    Object.values(failed)[0] ||
+                        t('profile.failedToUpdateProfile'),
+                ),
         });
-    };
+    }
 
-    useEffect(() => {
-        return () => {
-            if (avatarPreview && avatarPreview.startsWith('blob:')) {
-                URL.revokeObjectURL(avatarPreview);
-            }
-        };
-    }, [avatarPreview]);
-
-    const roleName = userData?.is_platform_admin
+    const role = userData.is_platform_admin
         ? t('profile.role.platform')
-        : tenant?.role === 'owner'
-          ? t('profile.role.owner')
-          : tenant?.role === 'admin'
-            ? t('profile.role.admin')
-            : tenant?.role === 'staff'
-              ? t('invitations.roles.staff')
-              : t('profile.role.member');
+        : tenant
+          ? t(`role.${tenant.role}` as TranslationKey)
+          : t('profile.role.member');
+    const place = tenant
+        ? {
+              name: tenant.name,
+              text: t('profile.roleIn', {
+                  role: t(`role.${tenant.role}` as TranslationKey),
+              }),
+          }
+        : userData.is_platform_admin
+          ? { name: t('nav.group.platform'), text: t('profile.platformPlace') }
+          : { name: t('profile.noMadrasa'), text: t('profile.noMadrasaBody') };
 
     return (
         <>
             <Head title={t('profile.profileSettings')} />
 
-            <div className="space-y-8">
-                {/* ── Top Header Card ─────────────────────────────────────────── */}
-                <div className="relative overflow-hidden rounded-2xl border border-border/90 bg-gradient-to-r from-violet-700 via-purple-700 to-indigo-800 p-6 text-white shadow-lg">
-                    <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                        <div className="flex items-center gap-4">
-                            <div className="relative">
-                                <Avatar className="size-20 rounded-full border-3 border-white/80 shadow-md">
-                                    <AvatarImage
-                                        src={avatarPreview ?? undefined}
-                                        alt={user.name}
-                                        className="size-full object-cover"
-                                    />
-                                    <AvatarFallback className="bg-white/20 text-2xl font-black text-white">
-                                        {getInitials(user.name)}
-                                    </AvatarFallback>
-                                </Avatar>
-                                <span className="absolute bottom-0 end-0 size-4.5 rounded-full bg-emerald-400 ring-2 ring-violet-700" title={t('common.online')} />
-                            </div>
-
-                            <div>
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <h2 className="text-xl font-extrabold tracking-tight text-white">
-                                        {user.name}
-                                    </h2>
-                                    <Badge className="bg-white/20 text-white hover:bg-white/30 border-0 text-[11px] font-semibold">
-                                        {roleName}
-                                    </Badge>
-                                </div>
-                                <p className="text-xs text-violet-200 mt-0.5">
-                                    {user.email}
-                                </p>
-                                <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-violet-200">
-                                    <span className="flex items-center gap-1">
-                                        <Building2 className="size-3.5 text-violet-300" />
-                                        <span>{tenant?.name ?? t('profile.madrasaWorkspace')}</span>
-                                    </span>
-                                    <span>•</span>
-                                    <span className="flex items-center gap-1">
-                                        <ShieldCheck className="size-3.5 text-emerald-300" />
-                                        <span>ID: #ADM-00{user.id}</span>
-                                    </span>
-                                    <span>•</span>
-                                    <span>{t('profile.joined')}{' '} {userData?.created_at ?? t('profile.recent')}</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="flex sm:flex-col items-end justify-between sm:justify-center">
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 px-3 py-1 text-xs font-semibold text-emerald-200">
-                                <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                                {t('profile.verifiedAccount')}
+            <div className="grid gap-5">
+                <section
+                    aria-label={user.name}
+                    className={`${cardClass} flex flex-col gap-4 sm:flex-row sm:items-center`}
+                >
+                    <Avatar className="size-20 rounded-full border border-border">
+                        <AvatarImage
+                            src={preview ?? undefined}
+                            alt=""
+                            className="size-full object-cover"
+                        />
+                        <AvatarFallback className="bg-brand text-2xl font-bold text-brand-foreground">
+                            {initials}
+                        </AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="text-xl font-bold break-words">
+                                {user.name}
+                            </h3>
+                            <span className="rounded-md bg-subtle px-2 py-0.5 text-xs font-semibold">
+                                {role}
                             </span>
                         </div>
+                        <p className="mt-0.5 text-sm break-all text-muted-foreground">
+                            <bdi>{user.email}</bdi>
+                        </p>
+                        <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                            {tenant && (
+                                <li className="flex items-center gap-1.5">
+                                    <Building2
+                                        className="size-3.5"
+                                        aria-hidden="true"
+                                    />
+                                    {tenant.name}
+                                </li>
+                            )}
+                            <li className="flex items-center gap-1.5">
+                                <CalendarDays
+                                    className="size-3.5"
+                                    aria-hidden="true"
+                                />
+                                {t('profile.joined')} {userData.created_at}
+                            </li>
+                        </ul>
                     </div>
-                </div>
+                    <span
+                        className={`inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${verified ? 'bg-success-soft text-success-ink' : 'bg-warning-soft text-warning-ink'}`}
+                    >
+                        {verified ? (
+                            <CheckCircle2
+                                className="size-3.5"
+                                aria-hidden="true"
+                            />
+                        ) : (
+                            <MailWarning
+                                className="size-3.5"
+                                aria-hidden="true"
+                            />
+                        )}
+                        {t(
+                            verified
+                                ? 'profile.emailConfirmed'
+                                : 'profile.emailNotConfirmed',
+                        )}
+                    </span>
+                </section>
 
-                {/* ── Main Edit Form Section ───────────────────────────────────── */}
-                <form onSubmit={handleSubmit} className="space-y-6">
-                    {/* Avatar Upload Box */}
-                    <div className="rounded-2xl border border-border/90 bg-card p-5 sm:p-6 shadow-xs">
-                        <h3 className="text-sm font-bold text-foreground mb-1">
+                <form onSubmit={save} className="grid gap-5">
+                    <section className={cardClass}>
+                        <h3 className="font-semibold">
                             {t('profile.profilePhoto')}
                         </h3>
-                        <p className="text-xs text-muted-foreground mb-5">
-                            {t('profile.uploadAHighQualityPicture')}
+                        <p className="mt-1 text-sm text-muted-foreground">
+                            {t('profile.supportsJpgPngOrWebp')}
                         </p>
-
-                        <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-                            <div className="relative group">
-                                <Avatar className="size-24 rounded-2xl border-2 border-border shadow-sm overflow-hidden">
-                                    <AvatarImage
-                                        src={avatarPreview ?? undefined}
-                                        alt={user.name}
-                                        className="size-full object-cover"
-                                    />
-                                    <AvatarFallback className="bg-gradient-to-tr from-violet-600 to-indigo-600 text-2xl font-bold text-white">
-                                        {getInitials(user.name)}
-                                    </AvatarFallback>
-                                </Avatar>
-
-                                <button
-                                    type="button"
-                                    onClick={() => avatarInputRef.current?.click()}
-                                    className="absolute inset-0 flex items-center justify-center rounded-2xl bg-black/40 text-white opacity-0 group-hover:opacity-100 transition-opacity"
-                                    title={t('profile.changePhoto')}
-                                >
-                                    <Camera className="size-6" />
-                                </button>
-                            </div>
-
-                            <div className="flex-1 space-y-3">
-                                <input
-                                    ref={avatarInputRef}
-                                    type="file"
-                                    accept="image/jpeg,image/png,image/webp"
-                                    className="hidden"
-                                    onChange={(e) => handleFileChange(e.target.files?.[0])}
+                        <div className="mt-4 flex flex-wrap items-center gap-3">
+                            <Avatar className="size-16 rounded-2xl border border-border">
+                                <AvatarImage
+                                    src={preview ?? undefined}
+                                    alt=""
+                                    className="size-full object-cover"
                                 />
-
-                                <div className="flex flex-wrap items-center gap-2.5">
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() => avatarInputRef.current?.click()}
-                                        className="rounded-xl border-border text-foreground-secondary hover:bg-muted gap-1.5 text-xs font-semibold"
-                                    >
-                                        <Upload className="size-3.5 text-iris-ink" />
-                                        <span>{t('profile.uploadNewPhoto')}</span>
-                                    </Button>
-
-                                    {avatarPreview && (
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="sm"
-                                            onClick={handleRemoveAvatar}
-                                            className="rounded-xl text-danger-ink hover:bg-danger-soft hover:text-danger-ink gap-1.5 text-xs font-semibold"
-                                        >
-                                            <Trash2 className="size-3.5" />
-                                            <span>{t('admission.form.remove')}</span>
-                                        </Button>
-                                    )}
-                                </div>
-
-                                <div className="flex items-center gap-2 text-[11px] text-foreground-faint">
-                                    <Info className="size-3.5" />
-                                    <span>{t('profile.supportsJpgPngOrWebp')}</span>
-                                </div>
-                                <InputError message={errors.avatar} />
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Account Details Form Fields */}
-                    <div className="rounded-2xl border border-border/90 bg-card p-5 sm:p-6 shadow-xs space-y-5">
-                        <div className="border-b border-border-subtle pb-3">
-                            <h3 className="text-sm font-bold text-foreground">
-                                {t('profile.personalInformation')}
-                            </h3>
-                            <p className="text-xs text-muted-foreground mt-0.5">
-                                {t('profile.updateYourPersonalDetailsAnd')}
-                            </p>
-                        </div>
-
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            {/* Full Name */}
-                            <div className="space-y-1.5">
-                                <Label htmlFor="name" className="text-xs font-bold text-foreground-secondary flex items-center gap-1.5">
-                                    <User className="size-3.5 text-iris-ink" />
-                                    <span>{t('profile.fullName')}</span>
-                                </Label>
-                                <Input
-                                    id="name"
-                                    value={data.name}
-                                    onChange={(e) => setData('name', e.target.value)}
-                                    required
-                                    placeholder={t('profile.eGQariMuhammadArif')}
-                                    className="h-10 rounded-xl border-border bg-muted/50 focus:bg-card text-xs"
-                                />
-                                <InputError message={errors.name} />
-                            </div>
-
-                            {/* Phone Number */}
-                            <div className="space-y-1.5">
-                                <Label htmlFor="phone" className="text-xs font-bold text-foreground-secondary flex items-center gap-1.5">
-                                    <Phone className="size-3.5 text-iris-ink" />
-                                    <span>{t('profile.phoneNumber')}</span>
-                                </Label>
-                                <Input
-                                    id="phone"
-                                    type="tel"
-                                    value={data.phone}
-                                    onChange={(e) => setData('phone', e.target.value)}
-                                    placeholder="e.g. +92 300 1234567"
-                                    className="h-10 rounded-xl border-border bg-muted/50 focus:bg-card text-xs"
-                                />
-                                <InputError message={errors.phone} />
-                            </div>
-                        </div>
-
-                        {/* Email Address */}
-                        <div className="space-y-1.5">
-                            <div className="flex items-center justify-between">
-                                <Label htmlFor="email" className="text-xs font-bold text-foreground-secondary flex items-center gap-1.5">
-                                    <Mail className="size-3.5 text-iris-ink" />
-                                    <span>{t('profile.emailAddress')}</span>
-                                </Label>
-                                {user.email_verified_at ? (
-                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-success-ink">
-                                        <CheckCircle2 className="size-3.5" />
-                                        {t('applications.document.verified')}
-                                    </span>
-                                ) : (
-                                    <span className="text-[11px] font-semibold text-warning-ink">
-                                        {t('profile.unverified')}
-                                    </span>
-                                )}
-                            </div>
-                            <Input
-                                id="email"
-                                type="email"
-                                value={data.email}
-                                onChange={(e) => setData('email', e.target.value)}
-                                required
-                                placeholder="name@darearqam.test"
-                                className="h-10 rounded-xl border-border bg-muted/50 focus:bg-card text-xs"
+                                <AvatarFallback className="rounded-2xl bg-brand text-lg font-bold text-brand-foreground">
+                                    {initials}
+                                </AvatarFallback>
+                            </Avatar>
+                            <input
+                                ref={photoInput}
+                                type="file"
+                                accept={PHOTO_TYPES.join(',')}
+                                className="sr-only"
+                                tabIndex={-1}
+                                aria-label={t('profile.uploadNewPhoto')}
+                                onChange={(event) =>
+                                    choosePhoto(event.target.files?.[0])
+                                }
                             />
-                            <InputError message={errors.email} />
-
-                            {mustVerifyEmail && user.email_verified_at === null && (
-                                <div className="mt-2 rounded-xl bg-warning-soft p-3 border border-warning-border text-xs text-warning-ink">
-                                    <p>
-                                        {t('profile.yourEmailAddressIsUnverified')}
-                                        <Link
-                                            href={send()}
-                                            as="button"
-                                            className="font-bold underline hover:text-warning-ink"
-                                        >
-                                            {t('profile.clickHereToReSend')}
-                                        </Link>
-                                    </p>
-                                    {status === 'verification-link-sent' && (
-                                        <p className="mt-1 font-semibold text-success-ink">
-                                            {t('profile.aNewVerificationLinkHas')}
-                                        </p>
-                                    )}
-                                </div>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => photoInput.current?.click()}
+                            >
+                                <Upload aria-hidden="true" />
+                                {t('profile.uploadNewPhoto')}
+                            </Button>
+                            {preview && (
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    className="text-danger-ink hover:bg-danger-soft hover:text-danger-ink"
+                                    onClick={removePhoto}
+                                >
+                                    <Trash2 aria-hidden="true" />
+                                    {t('admission.form.remove')}
+                                </Button>
                             )}
                         </div>
+                        <InputError message={errors.avatar} className="mt-2" />
+                    </section>
 
-                        {/* Save Button */}
-                        <div className="flex flex-col-reverse gap-3 border-t border-border-subtle pt-4 sm:flex-row sm:items-center sm:justify-between">
-                            <p className="text-[11px] text-foreground-faint">
-                                {t('profile.changesWillBeImmediatelyReflected')}
-                            </p>
-
+                    <section className={cardClass}>
+                        <h3 className="font-semibold">
+                            {t('profile.personalInformation')}
+                        </h3>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                            {t('profile.updateYourPersonalDetailsAnd')}
+                        </p>
+                        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                            <Field
+                                label={t('profile.fullName')}
+                                needed
+                                error={errors.name}
+                            >
+                                <input
+                                    required
+                                    maxLength={255}
+                                    autoComplete="name"
+                                    className={inputClass}
+                                    aria-invalid={Boolean(errors.name)}
+                                    value={data.name}
+                                    onChange={(event) =>
+                                        setData('name', event.target.value)
+                                    }
+                                />
+                            </Field>
+                            <Field
+                                label={t('profile.phoneNumber')}
+                                error={errors.phone}
+                            >
+                                <input
+                                    type="tel"
+                                    dir="ltr"
+                                    autoComplete="tel"
+                                    className={inputClass}
+                                    aria-invalid={Boolean(errors.phone)}
+                                    value={data.phone}
+                                    onChange={(event) =>
+                                        setData('phone', event.target.value)
+                                    }
+                                />
+                            </Field>
+                            <Field
+                                label={t('profile.emailAddress')}
+                                needed
+                                error={errors.email}
+                                className="sm:col-span-2"
+                            >
+                                <input
+                                    required
+                                    type="email"
+                                    dir="ltr"
+                                    autoComplete="email"
+                                    className={inputClass}
+                                    aria-invalid={Boolean(errors.email)}
+                                    value={data.email}
+                                    onChange={(event) =>
+                                        setData('email', event.target.value)
+                                    }
+                                />
+                            </Field>
+                        </div>
+                        {mustVerifyEmail && !verified && (
+                            <div className="mt-3 rounded-xl border border-warning-border bg-warning-soft p-3 text-sm text-warning-ink">
+                                <p>
+                                    {t('profile.yourEmailAddressIsUnverified')}{' '}
+                                    <Link
+                                        href={send()}
+                                        as="button"
+                                        className="font-semibold underline"
+                                    >
+                                        {t('profile.clickHereToReSend')}
+                                    </Link>
+                                </p>
+                                {status === 'verification-link-sent' && (
+                                    <p role="status" className="mt-1">
+                                        {t('profile.aNewVerificationLinkHas')}
+                                    </p>
+                                )}
+                            </div>
+                        )}
+                        <div className="mt-5 flex justify-end border-t border-border pt-4">
                             <Button
                                 type="submit"
                                 disabled={processing}
-                                className="w-full sm:w-auto rounded-xl bg-iris hover:bg-iris-hover text-white px-5 py-2 text-xs font-bold shadow-md shadow-[#5b4bf7]/30 transition-all"
+                                className="max-sm:w-full"
                             >
-                                {processing ? t('mobile.saving') : t('profile.saveChanges')}
+                                {processing
+                                    ? t('mobile.saving')
+                                    : t('profile.saveChanges')}
                             </Button>
                         </div>
-                    </div>
+                    </section>
                 </form>
 
-                {/* ── Advanced Feature 1: Workspace & Security Quick Status ─────── */}
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    {/* Madrasa Workspace Details */}
-                    <div className="rounded-2xl border border-border/90 bg-card p-5 shadow-xs flex flex-col justify-between">
-                        <div>
-                            <div className="flex items-center justify-between mb-3">
-                                <div className="flex size-9 items-center justify-center rounded-xl bg-iris-soft text-iris-ink">
-                                    <Building2 className="size-5" />
-                                </div>
-                                <Badge className="bg-iris-soft text-iris-ink border-0 text-[10px] font-bold uppercase">
-                                    {t('profile.workspace')}
-                                </Badge>
-                            </div>
-                            <h4 className="text-sm font-bold text-foreground">
-                                {tenant?.name ?? t('profile.madrasaWorkspace')}
-                            </h4>
-                            <p className="text-xs text-muted-foreground mt-1">
-                                {t('profile.yourAccountIsRegisteredAs')}{' '} <strong>{roleName}</strong> {' '}{t('profile.inThisMadrasaBranch')}
-                            </p>
-                        </div>
-
-                        <div className="mt-4 pt-3 border-t border-border-subtle flex items-center justify-between">
-                            <span className="text-[11px] text-foreground-faint">{t('profile.statusActiveOperational')}</span>
-                            <Link
-                                href="/admin/dashboard"
-                                className="inline-flex items-center gap-1 text-xs font-bold text-iris-ink hover:underline"
-                            >
-                                <span>{t('profile.openDashboard')}</span>
-                                <ArrowRight className="size-3 rtl:rotate-180" />
-                            </Link>
-                        </div>
-                    </div>
-
-                    {/* Security & 2FA Status Card */}
-                    <div className="rounded-2xl border border-border/90 bg-card p-5 shadow-xs flex flex-col justify-between">
-                        <div>
-                            <div className="flex items-center justify-between mb-3">
-                                <div className={`flex size-9 items-center justify-center rounded-xl ${
-                                    userData?.two_factor_enabled
-                                        ? 'bg-success-soft text-success-ink'
-                                        : 'bg-warning-soft text-warning-ink'
-                                }`}>
-                                    <Shield className="size-5" />
-                                </div>
-                                <Badge
-                                    variant="outline"
-                                    className={`text-[10px] font-bold uppercase ${
-                                        userData?.two_factor_enabled
-                                            ? 'text-success-ink bg-success-soft border-success-border'
-                                            : 'text-warning-ink bg-warning-soft border-warning-border'
-                                    }`}
-                                >
-                                    {userData?.two_factor_enabled ? t('profile.2faActive') : t('profile.2faRecommended')}
-                                </Badge>
-                            </div>
-                            <h4 className="text-sm font-bold text-foreground">
-                                {t('profile.securityAuthentication')}
-                            </h4>
-                            <p className="text-xs text-muted-foreground mt-1">
-                                {userData?.two_factor_enabled
-                                    ? t('profile.yourAccountIsSecuredWith')
-                                    : t('profile.protectYourAdministratorAccountBy')}
-                            </p>
-                        </div>
-
-                        <div className="mt-4 pt-3 border-t border-border-subtle flex items-center justify-between">
-                            <span className="text-[11px] text-foreground-faint">{t('profile.passwordProtected')}</span>
-                            <Link
-                                href="/settings/security"
-                                className="inline-flex items-center gap-1 text-xs font-bold text-iris-ink hover:underline"
-                            >
-                                <span>{t('profile.securitySettings')}</span>
-                                <ArrowRight className="size-3 rtl:rotate-180" />
-                            </Link>
-                        </div>
-                    </div>
+                <div className="grid gap-5 sm:grid-cols-2">
+                    <section className={`${cardClass} flex flex-col`}>
+                        <h3 className="flex items-center gap-2 font-semibold break-words">
+                            {userData.is_platform_admin && !tenant ? (
+                                <ShieldCheck
+                                    className="size-4 shrink-0 text-brand-ink"
+                                    aria-hidden="true"
+                                />
+                            ) : (
+                                <Building2
+                                    className="size-4 shrink-0 text-brand-ink"
+                                    aria-hidden="true"
+                                />
+                            )}
+                            {place.name}
+                        </h3>
+                        <p className="mt-1 mb-4 text-sm text-muted-foreground">
+                            {place.text}
+                        </p>
+                        <Link
+                            href={dashboard()}
+                            className="mt-auto inline-flex items-center gap-1 text-sm font-semibold text-brand-ink hover:underline"
+                        >
+                            {t('profile.openDashboard')}
+                            <ArrowRight
+                                className="size-4 rtl:rotate-180"
+                                aria-hidden="true"
+                            />
+                        </Link>
+                    </section>
+                    <section className={`${cardClass} flex flex-col`}>
+                        <h3 className="flex items-center gap-2 font-semibold">
+                            <KeyRound
+                                className="size-4 shrink-0 text-brand-ink"
+                                aria-hidden="true"
+                            />
+                            {t('profile.password')}
+                        </h3>
+                        <p className="mt-1 mb-4 text-sm text-muted-foreground">
+                            {t('profile.passwordBody')}
+                        </p>
+                        <Link
+                            href={security()}
+                            className="mt-auto inline-flex items-center gap-1 text-sm font-semibold text-brand-ink hover:underline"
+                        >
+                            {t('profile.changePassword')}
+                            <ArrowRight
+                                className="size-4 rtl:rotate-180"
+                                aria-hidden="true"
+                            />
+                        </Link>
+                    </section>
                 </div>
 
-                {/* ── Advanced Feature 3: Current Device & Active Session ───────── */}
-                <div className="rounded-2xl border border-border/90 bg-card p-5 shadow-xs">
-                    <div className="flex items-center gap-3">
-                        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-subtle text-foreground-tertiary">
-                            <Laptop className="size-5" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-2">
-                                <h4 className="text-xs font-bold text-foreground">
-                                    {t('profile.currentDeviceSession')}
-                                </h4>
-                                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-success-ink bg-success-soft px-2 py-0.5 rounded-full border border-success-border">
-                                    <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                    {t('profile.activeNow')}
-                                </span>
-                            </div>
-                            <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
-                                {t('profile.signedInHere')}
-                            </p>
-                        </div>
-                    </div>
-                </div>
-
-                {/* ── Danger Zone: Delete Account ──────────────────────────────── */}
-                <div className="pt-2">
-                    <DeleteUser />
-                </div>
+                <DeleteUser
+                    blocked={
+                        isLastPlatformAdmin
+                            ? t('deleteUser.lastPlatformAdmin')
+                            : undefined
+                    }
+                />
             </div>
         </>
     );

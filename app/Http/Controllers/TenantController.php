@@ -135,10 +135,11 @@ class TenantController extends Controller
                 'role' => __('Transfer ownership before changing the only owner.'),
             ]);
         } else {
-            $tenant->users()->updateExistingPivot(
+            // In one step with the count of the plan's staff logins.
+            DB::transaction(fn (): int => $tenant->users()->updateExistingPivot(
                 $member->getKey(),
                 ['role' => $validated['role']],
-            );
+            ));
         }
 
         return to_route('dashboard');

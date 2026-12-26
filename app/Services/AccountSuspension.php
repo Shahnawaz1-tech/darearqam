@@ -13,6 +13,8 @@ use Illuminate\Validation\ValidationException;
  */
 class AccountSuspension
 {
+    public function __construct(private readonly PlanLimits $limits) {}
+
     public function suspend(User $user, Tenant $madrasa, User $actor, ?string $reason): void
     {
         $this->change($user, $madrasa, $actor, 'access_suspended', $reason);
@@ -43,6 +45,10 @@ class AccountSuspension
             }
             if (($membership->suspended_at !== null) === $suspend) {
                 return;
+            }
+            // Somebody else may have taken the place in the meantime.
+            if (! $suspend && in_array($membership->role, PlanLimits::STAFF_ROLES, true)) {
+                $this->limits->ensureRoom($madrasa->id, PlanLimits::STAFF);
             }
 
             DB::table('tenant_user')

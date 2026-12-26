@@ -4,7 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToTenant;
 use App\Services\Admissions\AdmissionWorkflow;
-use App\Services\StudentLimit;
+use App\Services\PlanLimits;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -35,7 +35,7 @@ class Student extends Model
     protected static function booted(): void
     {
         $check = function (Student $student): void {
-            app(StudentLimit::class)->ensureRoom((int) $student->tenant_id);
+            app(PlanLimits::class)->ensureRoom((int) $student->tenant_id, PlanLimits::STUDENT);
         };
 
         static::creating(function (Student $student) use ($check): void {

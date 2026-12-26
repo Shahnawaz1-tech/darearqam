@@ -4,16 +4,15 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
+use App\Services\MadrasaLogo;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
-use RuntimeException;
 
 class BrandingController extends Controller
 {
@@ -61,7 +60,7 @@ class BrandingController extends Controller
         return back();
     }
 
-    public function updateLogo(Request $request, TenantContext $tenantContext): RedirectResponse
+    public function updateLogo(Request $request, TenantContext $tenantContext, MadrasaLogo $logos): RedirectResponse
     {
         Gate::authorize('update', Tenant::class);
 
@@ -69,32 +68,20 @@ class BrandingController extends Controller
         abort_unless($tenant !== null, 403);
 
         $request->validate([
-            'logo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'logo' => ['required', ...MadrasaLogo::rules()],
         ]);
 
         $logo = $request->file('logo');
         abort_unless($logo instanceof UploadedFile, 422);
 
         $oldPath = $tenant->logo_path;
-        $path = $logo->store("tenants/{$tenant->id}/branding", 'public');
-
-        if (! is_string($path)) {
-            throw new RuntimeException('The tenant logo could not be stored.');
-        }
-
-        $tenant->update(['logo_path' => $path]);
-
-        if ($oldPath !== null && ! Storage::disk('public')->delete($oldPath)) {
-            logger()->warning('Unable to remove the previous tenant logo.', [
-                'tenant_id' => $tenant->id,
-                'path' => $oldPath,
-            ]);
-        }
+        $tenant->update(['logo_path' => $logos->store($tenant, $logo)]);
+        $logos->delete($tenant, $oldPath);
 
         return back();
     }
 
-    public function removeLogo(TenantContext $tenantContext): RedirectResponse
+    public function removeLogo(TenantContext $tenantContext, MadrasaLogo $logos): RedirectResponse
     {
         Gate::authorize('update', Tenant::class);
 
@@ -108,13 +95,7 @@ class BrandingController extends Controller
         }
 
         $tenant->update(['logo_path' => null]);
-
-        if (! Storage::disk('public')->delete($oldPath)) {
-            logger()->warning('Unable to remove the tenant logo.', [
-                'tenant_id' => $tenant->id,
-                'path' => $oldPath,
-            ]);
-        }
+        $logos->delete($tenant, $oldPath);
 
         return to_route('admin.settings.edit');
     }

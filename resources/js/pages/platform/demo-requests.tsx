@@ -1,5 +1,7 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { Inbox, Mail, Phone } from 'lucide-react';
+import { Pager } from '@/components/classwork/shared';
+import { PlatformPage } from '@/components/platform/shared';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
 import type { TranslationKey } from '@/lib/i18n';
@@ -44,21 +46,15 @@ export default function DemoRequests({ requests }: Props) {
     return (
         <>
             <Head title={t('nav.demoRequests')} />
-            <main className="bg-page p-3 sm:p-5 lg:p-7">
-                <header className="mb-6 flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                        <h1 className="text-2xl font-bold text-brand-ink">
-                            {t('nav.demoRequests')}
-                        </h1>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                            {t('platform.demo.description')}
-                        </p>
-                    </div>
-                    <span className="rounded-full bg-card px-3 py-1 text-sm text-muted-foreground">
+            <PlatformPage
+                title={t('nav.demoRequests')}
+                description={t('platform.demo.description')}
+                action={
+                    <span className="rounded-full border border-border bg-card px-3 py-1 text-sm text-muted-foreground">
                         {t('platform.demo.total', { count: requests.total })}
                     </span>
-                </header>
-
+                }
+            >
                 {requests.data.length === 0 ? (
                     <section className="rounded-2xl border border-dashed border-border-strong bg-card px-6 py-16 text-center">
                         <Inbox
@@ -153,40 +149,8 @@ export default function DemoRequests({ requests }: Props) {
                     </ul>
                 )}
 
-                {requests.links.length > 3 && (
-                    <nav
-                        aria-label={t('platform.demo.pages')}
-                        className="mt-6 flex flex-wrap gap-2"
-                    >
-                        {requests.links.map((link, index) => {
-                            const label = link.label
-                                .replace(/<[^>]*>/g, '')
-                                .replace('&laquo;', '«')
-                                .replace('&raquo;', '»');
-
-                            return link.url ? (
-                                <Link
-                                    key={index}
-                                    href={link.url}
-                                    aria-current={
-                                        link.active ? 'page' : undefined
-                                    }
-                                    className={`rounded-lg border border-border px-3 py-1.5 text-sm ${link.active ? 'bg-brand text-brand-foreground' : 'bg-card'}`}
-                                >
-                                    {label}
-                                </Link>
-                            ) : (
-                                <span
-                                    key={index}
-                                    className="rounded-lg px-3 py-1.5 text-sm text-foreground-faint"
-                                >
-                                    {label}
-                                </span>
-                            );
-                        })}
-                    </nav>
-                )}
-            </main>
+                <Pager links={requests.links} />
+            </PlatformPage>
         </>
     );
 }

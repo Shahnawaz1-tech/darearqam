@@ -78,7 +78,9 @@ class BranchController extends Controller
     {
         Gate::authorize('create', Branch::class);
 
-        Branch::create([...$this->validated($request), 'tenant_id' => $this->tenant()->id]);
+        $data = $this->validated($request);
+        // In one step with the count of the plan's branches.
+        DB::transaction(fn (): Branch => Branch::create([...$data, 'tenant_id' => $this->tenant()->id]));
 
         return back()->with('success', __('Branch created.'));
     }
@@ -87,7 +89,8 @@ class BranchController extends Controller
     {
         Gate::authorize('update', $branch);
 
-        $branch->update($this->validated($request, $branch));
+        $data = $this->validated($request, $branch);
+        DB::transaction(fn (): bool => $branch->update($data));
 
         return back()->with('success', __('Branch updated.'));
     }

@@ -31,6 +31,7 @@ class DashboardController extends Controller
             }
 
             return Inertia::render('dashboard', [
+                'removed' => $user?->tenants()->where('tenants.status', Tenant::STATUS_DELETED)->pluck('tenants.name') ?? [],
                 'applications' => Tenant::query()->where('applied_by_id', $user?->id)
                     ->whereIn('status', [Tenant::STATUS_PENDING, Tenant::STATUS_REJECTED])
                     ->latest('id')->limit(5)->get()

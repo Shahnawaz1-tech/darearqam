@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Platform;
 use App\Http\Controllers\Controller;
 use App\Models\DemoRequest;
 use App\Models\Student;
+use App\Models\Subscription;
 use App\Models\Tenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -32,21 +33,22 @@ class OverviewController extends Controller
                 'pending' => (int) ($counts[Tenant::STATUS_PENDING] ?? 0),
                 'active' => (int) ($counts[Tenant::STATUS_ACTIVE] ?? 0),
                 'suspended' => (int) ($counts[Tenant::STATUS_SUSPENDED] ?? 0),
-                'branches' => DB::table('branches')->whereNotNull('tenant_id')->count(),
+                'branches' => DB::table('branches')->whereNotNull('tenant_id')->where('is_active', true)->count(),
                 'students' => Student::query()->withoutGlobalScopes()->whereNull('deleted_at')->where('status', 'active')->count(),
                 'requests' => DemoRequest::query()->where('status', 'new')->count(),
             ],
             'waiting' => Tenant::query()->where('status', Tenant::STATUS_PENDING)->oldest()->limit(5)->get()
                 ->map(fn (Tenant $madrasa): array => [
                     'id' => $madrasa->id, 'name' => $madrasa->name, 'city' => $madrasa->city,
-                    'date' => $madrasa->created_at?->toDateString(),
+                    'date' => $madrasa->created_at?->toImmutable()->setTimezone(self::TIMEZONE)->toDateString(),
                 ]),
             'ending' => Tenant::query()->where('status', Tenant::STATUS_ACTIVE)
                 ->whereNotNull('access_ends_on')->whereDate('access_ends_on', '<=', $soon)
-                ->orderBy('access_ends_on')->limit(10)->get()
+                ->with('lastSubscription')->orderBy('access_ends_on')->limit(10)->get()
                 ->map(fn (Tenant $madrasa): array => [
                     'id' => $madrasa->id, 'name' => $madrasa->name, 'state' => $madrasa->accessState(),
                     'trial' => $madrasa->is_trial, 'date' => $madrasa->access_ends_on?->toDateString(),
+                    'cancelled' => $madrasa->lastSubscription?->state === Subscription::CANCELLED,
                 ]),
             'joined' => $this->registrationsByMonth(),
             'largest' => $active->where('students', '>', 0)->sortByDesc('students')->take(8)

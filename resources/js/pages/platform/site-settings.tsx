@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useState } from 'react';
 import { AuthStatus } from '@/components/auth/auth-status';
 import InputError from '@/components/input-error';
+import { PlatformPage } from '@/components/platform/shared';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -55,22 +56,16 @@ export default function SiteSettings({ site }: { site: SiteContent }) {
     return (
         <>
             <Head title={t('nav.websiteContent')} />
-            <main className="bg-page p-3 sm:p-5 lg:p-7">
+            <PlatformPage
+                title={t('nav.websiteContent')}
+                description={t('platform.site.description')}
+            >
                 <form
                     onSubmit={submit}
                     noValidate
-                    className="mx-auto grid max-w-3xl gap-5"
+                    className="grid max-w-3xl grid-cols-1 gap-5"
                 >
-                    <header>
-                        <h1 className="text-2xl font-bold text-brand-ink">
-                            {t('nav.websiteContent')}
-                        </h1>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                            {t('platform.site.description')}
-                        </p>
-                    </header>
-
-                    <section className="grid gap-4 rounded-2xl border border-border bg-card p-5">
+                    <section className="grid grid-cols-1 gap-4 rounded-2xl border border-border bg-card p-5">
                         <div className="grid gap-1.5">
                             <Label htmlFor="language">
                                 {t('platform.site.language')}
@@ -152,7 +147,7 @@ export default function SiteSettings({ site }: { site: SiteContent }) {
                         </label>
                     </section>
 
-                    <section className="grid gap-4 rounded-2xl border border-border bg-card p-5 sm:grid-cols-2">
+                    <section className="grid grid-cols-1 gap-4 rounded-2xl border border-border bg-card p-5 sm:grid-cols-2">
                         {(['contact_email', 'contact_phone'] as const).map(
                             (field) => (
                                 <div key={field} className="grid gap-1.5">
@@ -186,11 +181,11 @@ export default function SiteSettings({ site }: { site: SiteContent }) {
                         )}
                     </section>
 
-                    <fieldset className="rounded-2xl border border-border bg-card p-5">
+                    <fieldset className="min-w-0 rounded-2xl border border-border bg-card p-5">
                         <legend className="px-1 text-sm font-semibold">
                             {t('platform.site.features')}
                         </legend>
-                        <ol className="grid gap-2">
+                        <ol className="grid grid-cols-1 gap-2">
                             {form.data.features.map((feature, index) => {
                                 const name = t(
                                     `site.feature.${feature.key}.title` as TranslationKey,
@@ -282,7 +277,7 @@ export default function SiteSettings({ site }: { site: SiteContent }) {
                         </Button>
                     </div>
                 </form>
-            </main>
+            </PlatformPage>
         </>
     );
 }

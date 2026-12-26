@@ -33,6 +33,9 @@ return [
         'dirasat_1' => ['register' => 'all', 'photo' => true],
         'dirasat_2' => [],
     ],
+    // A deleted madrasa keeps its records for at least this many days. Nothing is
+    // erased by itself when they are over.
+    'deleted_keep_days' => 90,
     'finance' => [
         // The largest single amount accepted, in whole rupees: ten crore.
         'max_amount' => 100_000_000,

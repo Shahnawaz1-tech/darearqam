@@ -27,6 +27,22 @@ class PlatformAuditLog extends Model
         return ['changes' => 'array'];
     }
 
+    /**
+     * Writes one entry. A change is written as "field: [before, after]".
+     *
+     * @param  array<string, array{0: mixed, 1: mixed}>  $changes
+     */
+    public static function record(?User $actor, string $action, ?string $note = null, array $changes = [], ?Tenant $madrasa = null): self
+    {
+        return self::query()->create([
+            'tenant_id' => $madrasa?->id,
+            'actor_id' => $actor?->id,
+            'action' => $action,
+            'note' => $note === null ? null : mb_substr($note, 0, 500),
+            'changes' => $changes ?: null,
+        ]);
+    }
+
     /** @return BelongsTo<User, $this> */
     public function actor(): BelongsTo
     {

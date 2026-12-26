@@ -23,7 +23,14 @@ export function AccessBanner() {
                 date,
                 stop: formatDate(access.read_only_from, locale),
             })
-          : t(access.trial ? 'access.trialEnds' : 'access.planEnds', { date });
+          : t(
+                access.trial
+                    ? 'access.trialEnds'
+                    : access.cancelled
+                      ? 'access.planCancelled'
+                      : 'access.planEnds',
+                { date },
+            );
 
     return (
         <div

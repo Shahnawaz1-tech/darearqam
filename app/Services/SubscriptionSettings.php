@@ -10,10 +10,13 @@ class SubscriptionSettings
 {
     private const KEY = 'subscription';
 
-    /** @var array{trial_days: int, grace_days: int, trial_student_limit: int|null}|null */
+    /** Limits during a trial, by the names they have in the settings. Null means no limit. */
+    public const TRIAL_LIMITS = ['trial_student_limit', 'trial_staff_limit', 'trial_branch_limit'];
+
+    /** @var array{trial_days: int, grace_days: int, trial_student_limit: int|null, trial_staff_limit: int|null, trial_branch_limit: int|null}|null */
     private ?array $loaded = null;
 
-    /** @return array{trial_days: int, grace_days: int, trial_student_limit: int|null} */
+    /** @return array{trial_days: int, grace_days: int, trial_student_limit: int|null, trial_staff_limit: int|null, trial_branch_limit: int|null} */
     public function get(): array
     {
         if ($this->loaded !== null) {
@@ -21,16 +24,18 @@ class SubscriptionSettings
         }
 
         $stored = SiteSetting::query()->find(self::KEY)?->getAttribute('value') ?? [];
-        $limit = $stored['trial_student_limit'] ?? null;
+        $limit = fn (string $name): ?int => isset($stored[$name]) ? (int) $stored[$name] : null;
 
         return $this->loaded = [
             'trial_days' => (int) ($stored['trial_days'] ?? 30),
             'grace_days' => (int) ($stored['grace_days'] ?? 7),
-            'trial_student_limit' => $limit === null ? null : (int) $limit,
+            'trial_student_limit' => $limit('trial_student_limit'),
+            'trial_staff_limit' => $limit('trial_staff_limit'),
+            'trial_branch_limit' => $limit('trial_branch_limit'),
         ];
     }
 
-    /** @param array{trial_days: int, grace_days: int, trial_student_limit: int|null} $settings */
+    /** @param array{trial_days: int, grace_days: int, trial_student_limit: int|null, trial_staff_limit?: int|null, trial_branch_limit?: int|null} $settings */
     public function save(array $settings, User $user): void
     {
         SiteSetting::query()->updateOrCreate(

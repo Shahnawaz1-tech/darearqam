@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Notifications\RegistrationStatusNotification;
+use App\Services\PlanLimits;
 use App\Services\StudentAccountProvisioner;
 use App\Support\AccountProtection;
 use App\Tenancy\TenantContext;
@@ -141,6 +142,7 @@ class UserApprovalController
                 }
             }
             if ($action === 'reactivate') {
+                app(PlanLimits::class)->ensureRoomToReturn((int) $user->registration_tenant_id, $user);
                 $user->is_active = true;
                 $user->suspension_reason = null;
             }

@@ -163,6 +163,7 @@ export function PaymentTable({ rows }: { rows: PlanPayment[] }) {
 export function PaymentForm({
     madrasa,
     price,
+    renews,
     onClose,
 }: {
     madrasa: {
@@ -171,8 +172,10 @@ export function PaymentForm({
         trial: boolean;
         ends_on: string | null;
     };
-    /** What its plan costs per month, shown as a reminder. */
+    /** What was agreed for its plan, shown as a reminder. */
     price: string | null;
+    /** Whether a later end date adds a period to its plan. */
+    renews: boolean;
     onClose: () => void;
 }) {
     const { t, locale } = useI18n();
@@ -203,13 +206,7 @@ export function PaymentForm({
                 <Field
                     label={t('finance.amount')}
                     error={errors.amount}
-                    hint={
-                        price === null
-                            ? undefined
-                            : t('platform.plans.price', {
-                                  amount: Number(price).toLocaleString('en-PK'),
-                              })
-                    }
+                    hint={price ?? undefined}
                 >
                     <AmountInput
                         value={form.amount}
@@ -262,9 +259,12 @@ export function PaymentForm({
                 label={t('platform.payments.newEnd')}
                 hint={
                     madrasa.ends_on
-                        ? t('platform.payments.newEndHint', {
-                              date: formatDate(madrasa.ends_on, locale),
-                          })
+                        ? t(
+                              renews
+                                  ? 'platform.payments.newEndRenews'
+                                  : 'platform.payments.newEndHint',
+                              { date: formatDate(madrasa.ends_on, locale) },
+                          )
                         : t('platform.payments.newEndNone')
                 }
                 error={errors.access_ends_on}

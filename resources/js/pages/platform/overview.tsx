@@ -1,17 +1,30 @@
 import { Head, Link } from '@inertiajs/react';
+import {
+    Building2,
+    CirclePause,
+    GitBranch,
+    GraduationCap,
+    Hourglass,
+    Inbox,
+    Plus,
+    type LucideIcon,
+} from 'lucide-react';
 import { StudentBars } from '@/components/academics/bars';
+import { StatCard, type StatTone } from '@/components/admin/stat-card';
 import { Columns, formatMonth } from '@/components/admissions/charts';
 import { cardClass, formatDate } from '@/components/exams/shared';
+import { Pill } from '@/components/finance/shared';
 import type { MadrasaState } from '@/components/platform/shared';
 import {
     PlatformPage,
     StateBadge,
     usePlanName,
 } from '@/components/platform/shared';
+import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
 import type { TranslationKey } from '@/lib/i18n';
 import { index as demoRequests } from '@/routes/platform/demo-requests';
-import { index, show } from '@/routes/platform/madrasas';
+import { create, index, show } from '@/routes/platform/madrasas';
 
 type Count =
     | 'pending'
@@ -42,6 +55,7 @@ type Props = {
         state: MadrasaState;
         trial: boolean;
         date: string | null;
+        cancelled: boolean;
     }[];
     joined: { month: string; total: number }[];
     largest: Usage[];
@@ -54,13 +68,38 @@ type Props = {
     }[];
 };
 
-const CARDS: { key: Count; href?: string }[] = [
-    { key: 'pending', href: index.url({ query: { status: 'pending' } }) },
-    { key: 'active', href: index.url({ query: { status: 'active' } }) },
-    { key: 'suspended', href: index.url({ query: { status: 'suspended' } }) },
-    { key: 'branches' },
-    { key: 'students' },
-    { key: 'requests', href: demoRequests.url() },
+const CARDS: {
+    key: Count;
+    icon: LucideIcon;
+    tone: StatTone;
+    href?: string;
+}[] = [
+    {
+        key: 'pending',
+        icon: Hourglass,
+        tone: 'warning',
+        href: index.url({ query: { status: 'pending' } }),
+    },
+    {
+        key: 'active',
+        icon: Building2,
+        tone: 'success',
+        href: index.url({ query: { status: 'active' } }),
+    },
+    {
+        key: 'suspended',
+        icon: CirclePause,
+        tone: 'danger',
+        href: index.url({ query: { status: 'suspended' } }),
+    },
+    { key: 'branches', icon: GitBranch, tone: 'iris' },
+    { key: 'students', icon: GraduationCap, tone: 'brand' },
+    {
+        key: 'requests',
+        icon: Inbox,
+        tone: 'info',
+        href: demoRequests.url(),
+    },
 ];
 
 /** Madrasas with their students, and their limit where they have one. */
@@ -97,39 +136,27 @@ export default function Overview({
             <PlatformPage
                 title={t('nav.platformHome')}
                 description={t('platform.home.description')}
+                action={
+                    <Button asChild>
+                        <Link href={create()}>
+                            <Plus aria-hidden="true" />
+                            {t('platform.register.title')}
+                        </Link>
+                    </Button>
+                }
             >
-                <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-                    {CARDS.map(({ key, href }) => {
-                        const body = (
-                            <>
-                                <span className="block text-2xl font-bold">
-                                    {n(counts[key])}
-                                </span>
-                                <span className="text-sm text-muted-foreground">
-                                    {t(
-                                        `platform.count.${key}` as TranslationKey,
-                                    )}
-                                </span>
-                            </>
-                        );
-
-                        return (
-                            <li key={key}>
-                                {href ? (
-                                    <Link
-                                        href={href}
-                                        className={`${cardClass} block h-full hover:border-border-strong focus-visible:outline-2 focus-visible:outline-ring`}
-                                    >
-                                        {body}
-                                    </Link>
-                                ) : (
-                                    <div className={`${cardClass} h-full`}>
-                                        {body}
-                                    </div>
+                <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-6">
+                    {CARDS.map(({ key, ...card }) => (
+                        <li key={key} className="*:h-full">
+                            <StatCard
+                                {...card}
+                                label={t(
+                                    `platform.count.${key}` as TranslationKey,
                                 )}
-                            </li>
-                        );
-                    })}
+                                value={n(counts[key])}
+                            />
+                        </li>
+                    ))}
                 </ul>
 
                 <div className="grid gap-4 lg:grid-cols-2">
@@ -181,8 +208,15 @@ export default function Overview({
                                         <span className="min-w-0 font-medium break-words">
                                             {item.name}
                                         </span>
-                                        <span className="flex items-center gap-2 text-muted-foreground">
+                                        <span className="flex flex-wrap items-center gap-2 text-muted-foreground">
                                             {formatDate(item.date, locale)}
+                                            {item.cancelled && (
+                                                <Pill tone="bad">
+                                                    {t(
+                                                        'platform.period.cancelled',
+                                                    )}
+                                                </Pill>
+                                            )}
                                             <StateBadge state={item.state} />
                                         </span>
                                     </Link>

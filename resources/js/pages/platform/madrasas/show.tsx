@@ -1,35 +1,70 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
-import { ArrowLeft, Plus } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { Head, Link, router } from '@inertiajs/react';
+import {
+    ArrowLeft,
+    Building2,
+    ExternalLink,
+    GraduationCap,
+    Pencil,
+    Plus,
+    RotateCcw,
+    Trash2,
+    UserPlus,
+    Users,
+    UsersRound,
+    type LucideIcon,
+} from 'lucide-react';
+import { useState } from 'react';
+import { useQuestion } from '@/components/academics/form';
+import { isolate } from '@/components/admissions/isolate';
 import {
     ConfirmDialog,
-    Field,
     formatDateTime,
     Pager,
     useSave,
     type Paginated,
 } from '@/components/classwork/shared';
 import { ReasonDialog } from '@/components/exams/reason-dialog';
-import { cardClass, formatDate, inputClass } from '@/components/exams/shared';
-import { Money, Panel } from '@/components/finance/shared';
+import { cardClass, formatDate } from '@/components/exams/shared';
+import {
+    Money,
+    Panel,
+    Stat,
+    Stats,
+    useMoney,
+} from '@/components/finance/shared';
 import InputError from '@/components/input-error';
+import { AddAdministrator } from '@/components/platform/administrator-fields';
+import { DeleteMadrasa } from '@/components/platform/delete-madrasa';
 import {
     PaymentForm,
     PaymentTable,
     type PlanPayment,
 } from '@/components/platform/payments';
-import type { MadrasaSummary } from '@/components/platform/shared';
+import type { Billing, MadrasaSummary } from '@/components/platform/shared';
 import {
+    Detail,
+    MadrasaLogo,
     PlatformPage,
     StateBadge,
-    usePlanName,
+    useCountryName,
+    useJoined,
+    usePrice,
 } from '@/components/platform/shared';
+import {
+    PeriodTable,
+    SubscriptionPanel,
+    type PlanOption,
+    type Subscription,
+} from '@/components/platform/subscription';
+import { useNewLogins } from '@/components/students/use-new-logins';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
 import type { TranslationKey } from '@/lib/i18n';
-import { index, status, subscription } from '@/routes/platform/madrasas';
+import { edit, index, restore, status } from '@/routes/platform/madrasas';
+import { link as newLink } from '@/routes/platform/madrasas/administrator';
 
 type Action = 'approve' | 'reject' | 'suspend' | 'reactivate';
+type LogValue = string | number | boolean | null;
 type Usage = 'students' | 'staff' | 'parents' | 'branches';
 
 type Props = {
@@ -39,22 +74,38 @@ type Props = {
         phone: string | null;
         plan_id: number | null;
         student_limit_override: number | null;
+        staff_limit: number | null;
+        staff_limit_override: number | null;
+        branch_limit: number | null;
+        branch_limit_override: number | null;
         applied_on: string | null;
         approved_on: string | null;
+        whatsapp: string | null;
+        /** Digits only, as WhatsApp wants them. */
+        whatsapp_link: string | null;
+        country: string | null;
+        address: string | null;
+        slug: string | null;
+        /** Its website, while that is switched on. */
+        site: string | null;
+        deleted_on: string | null;
+        kept_until: string | null;
     };
+    needsAdministrator: boolean;
+    invited: { email: string; expires_on: string }[];
     usage: Record<Usage, number>;
     owners: {
+        id: number;
+        /** Has not chosen a password yet. */
+        can_get_link: boolean;
         name: string;
         email: string;
         phone: string | null;
         verified: boolean;
     }[];
-    plans: {
-        id: number;
-        name: string;
-        student_limit: number | null;
-        monthly_price: string | null;
-    }[];
+    plans: PlanOption[];
+    today: string;
+    subscription: Subscription;
     trialDays: number;
     paid: number;
     payments: Paginated<PlanPayment>;
@@ -62,7 +113,7 @@ type Props = {
         id: number;
         action: string;
         note: string | null;
-        changes: Record<string, [unknown, unknown]>;
+        changes: Record<string, [LogValue, LogValue]>;
         by: string | null;
         at: string | null;
     }[];
@@ -73,27 +124,52 @@ const ACTIONS: Record<MadrasaSummary['status'], Action[]> = {
     active: ['suspend'],
     suspended: ['reactivate'],
     rejected: ['approve'],
+    deleted: [],
 };
+
+const USAGE_ICONS: Record<Usage, LucideIcon> = {
+    students: GraduationCap,
+    staff: Users,
+    parents: UsersRound,
+    branches: Building2,
+};
+
+const linkClass =
+    'break-words text-brand-ink underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 export default function MadrasaDetail({
     madrasa,
+    needsAdministrator,
+    invited,
     usage,
     owners,
     plans,
+    today,
+    subscription,
     trialDays,
     paid,
     payments,
     history,
 }: Props) {
-    const { t, locale } = useI18n();
-    const planName = usePlanName();
+    const { t, n, locale } = useI18n();
+    const price = usePrice();
+    const money = useMoney();
+    const countryName = useCountryName();
+    const joined = useJoined();
     const { processing, options } = useSave();
+    const { ask, dialog } = useQuestion();
+    const newLogins = useNewLogins();
+    const [deleting, setDeleting] = useState(false);
+    const [adding, setAdding] = useState(false);
     const [asking, setAsking] = useState<Action | null>(null);
     const [paying, setPaying] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const needsReason = asking === 'reject' || asking === 'suspend';
     const decided =
         madrasa.status === 'active' || madrasa.status === 'suspended';
+    const deleted = madrasa.status === 'deleted';
+    const deletion = history.find((entry) => entry.action === 'deleted');
+    const place = joined(madrasa.city, countryName(madrasa.country));
 
     function run(action: Action, reason = '') {
         const base = options(() => setAsking(null));
@@ -111,10 +187,17 @@ export default function MadrasaDetail({
         );
     }
 
-    function shown(key: string, value: unknown): string {
-        if (key === 'trial') return t(value ? 'platform.yes' : 'platform.no');
+    function shown(key: string, value: LogValue): string {
+        if (key === 'trial' || key === 'logo')
+            return t(value ? 'platform.yes' : 'platform.no');
         if (value === null || value === '') return t('platform.none');
         if (key === 'access_ends_on') return formatDate(String(value), locale);
+        if (key === 'billing')
+            return t(`platform.billing.${String(value) as Billing}`);
+        if (key === 'price') return money(Number(value));
+        if (key === 'country') return countryName(String(value)) ?? '';
+        if (key === 'status')
+            return t(`platform.state.${String(value)}` as TranslationKey);
 
         return String(value);
     }
@@ -124,137 +207,406 @@ export default function MadrasaDetail({
             <Head title={madrasa.name} />
             <PlatformPage
                 title={madrasa.name}
-                description={
-                    <span className="flex flex-wrap items-center gap-2">
-                        <StateBadge state={madrasa.state} />
-                        {madrasa.city}
-                    </span>
-                }
-                action={
-                    <div className="flex flex-wrap gap-2">
-                        <Button asChild variant="outline">
-                            <Link href={index()}>
-                                <ArrowLeft
-                                    className="size-4 rtl:rotate-180"
-                                    aria-hidden="true"
-                                />
-                                {t('nav.madrasas')}
-                            </Link>
-                        </Button>
-                        {ACTIONS[madrasa.status].map((action) => (
-                            <Button
-                                key={action}
-                                variant={
-                                    action === 'reject' || action === 'suspend'
-                                        ? 'destructive'
-                                        : 'default'
-                                }
-                                disabled={processing}
-                                onClick={() => {
-                                    setErrors({});
-                                    setAsking(action);
-                                }}
-                            >
-                                {t(
-                                    `platform.action.${action}` as TranslationKey,
-                                )}
+                header={
+                    <header className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                        <div className="flex min-w-0 items-center gap-4">
+                            <MadrasaLogo
+                                src={madrasa.logo}
+                                className="size-14 sm:size-16"
+                            />
+                            <div className="min-w-0">
+                                <h1 className="text-xl font-bold tracking-tight break-words text-foreground sm:text-2xl">
+                                    <bdi>{madrasa.name}</bdi>
+                                </h1>
+                                <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                                    <StateBadge state={madrasa.state} />
+                                    {place}
+                                </p>
+                            </div>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                            <Button asChild variant="outline">
+                                <Link href={index()}>
+                                    <ArrowLeft
+                                        className="rtl:rotate-180"
+                                        aria-hidden="true"
+                                    />
+                                    {t('nav.madrasas')}
+                                </Link>
                             </Button>
-                        ))}
-                    </div>
+                            {!deleted && (
+                                <Button asChild variant="outline">
+                                    <Link href={edit(madrasa.id)}>
+                                        <Pencil aria-hidden="true" />
+                                        {t('platform.edit.title')}
+                                    </Link>
+                                </Button>
+                            )}
+                            {ACTIONS[madrasa.status].map((action) => (
+                                <Button
+                                    key={action}
+                                    variant={
+                                        action === 'reject' ||
+                                        action === 'suspend'
+                                            ? 'outline'
+                                            : 'default'
+                                    }
+                                    disabled={processing}
+                                    onClick={() => {
+                                        setErrors({});
+                                        setAsking(action);
+                                    }}
+                                >
+                                    {t(
+                                        `platform.action.${action}` as TranslationKey,
+                                    )}
+                                </Button>
+                            ))}
+                            {madrasa.can_delete && (
+                                <Button
+                                    variant="outline"
+                                    className="text-danger-ink hover:text-danger-ink"
+                                    onClick={() => setDeleting(true)}
+                                >
+                                    <Trash2 aria-hidden="true" />
+                                    {t('platform.delete.title')}
+                                </Button>
+                            )}
+                        </div>
+                    </header>
                 }
             >
                 <InputError message={errors.action} />
-                {madrasa.reason && (
+                {deleted && (
+                    <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-danger-border bg-danger-soft p-4 text-sm text-danger-ink">
+                        <div className="min-w-0">
+                            <p className="font-semibold">
+                                {t('platform.deleted.title', {
+                                    date: formatDate(
+                                        madrasa.deleted_on,
+                                        locale,
+                                    ),
+                                })}
+                            </p>
+                            <p>
+                                {t('platform.deleted.text', {
+                                    date: formatDate(
+                                        madrasa.kept_until,
+                                        locale,
+                                    ),
+                                })}
+                            </p>
+                            {deletion?.note && (
+                                <p className="mt-1 break-words">
+                                    {t('auth.closed.reason', {
+                                        reason: deletion.note,
+                                    })}
+                                </p>
+                            )}
+                        </div>
+                        <Button
+                            onClick={() =>
+                                ask({
+                                    title: t('platform.restore.title'),
+                                    text: t('platform.restore.text', {
+                                        name: isolate(madrasa.name),
+                                    }),
+                                    action: t('platform.restore.title'),
+                                    url: restore.url(madrasa.id),
+                                })
+                            }
+                        >
+                            <RotateCcw aria-hidden="true" />
+                            {t('platform.restore.title')}
+                        </Button>
+                    </section>
+                )}
+                {!deleted && madrasa.reason && (
                     <p className="rounded-xl border border-danger-border bg-danger-soft p-3 text-sm break-words text-danger-ink">
                         {t('auth.closed.reason', { reason: madrasa.reason })}
                     </p>
                 )}
 
-                <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                    {(Object.keys(usage) as Usage[]).map((key) => (
-                        <li key={key} className={cardClass}>
-                            <bdi dir="ltr" className="text-2xl font-bold">
-                                {usage[key]}
-                                {key === 'students' &&
-                                    madrasa.student_limit !== null &&
-                                    ` / ${madrasa.student_limit}`}
-                            </bdi>
-                            <p className="text-sm text-muted-foreground">
-                                {t(`platform.usage.${key}` as TranslationKey)}
-                            </p>
-                        </li>
-                    ))}
-                </ul>
+                <Stats>
+                    {(Object.keys(usage) as Usage[]).map((key) => {
+                        const limit = {
+                            students: madrasa.student_limit,
+                            staff: madrasa.staff_limit,
+                            branches: madrasa.branch_limit,
+                            parents: null,
+                        }[key];
 
-                <div className="grid items-start gap-4 lg:grid-cols-2">
-                    <section className={cardClass}>
-                        <h2 className="font-semibold">
-                            {t('platform.contact')}
-                        </h2>
+                        return (
+                            <Stat
+                                key={key}
+                                label={t(
+                                    `platform.usage.${key}` as TranslationKey,
+                                )}
+                                icon={USAGE_ICONS[key]}
+                                tone={
+                                    limit !== null && usage[key] > limit
+                                        ? 'bad'
+                                        : 'plain'
+                                }
+                                value={
+                                    <bdi dir="ltr" className="tabular-nums">
+                                        {n(usage[key])}
+                                        {limit !== null && ` / ${n(limit)}`}
+                                    </bdi>
+                                }
+                                bar={
+                                    limit
+                                        ? Math.min(
+                                              100,
+                                              (usage[key] / limit) * 100,
+                                          )
+                                        : undefined
+                                }
+                            />
+                        );
+                    })}
+                </Stats>
+
+                <div className="grid items-start gap-5 lg:grid-cols-2">
+                    <div className="min-w-0 lg:row-span-2">
+                        <Panel title={t('platform.details')}>
+                            <dl className="grid gap-x-4 gap-y-3 text-sm sm:grid-cols-2">
+                                <Detail
+                                    label={t(
+                                        'platform.field.registration_number',
+                                    )}
+                                >
+                                    {madrasa.registration_number && (
+                                        <bdi>{madrasa.registration_number}</bdi>
+                                    )}
+                                </Detail>
+                                <Detail
+                                    label={t('platform.field.contact_email')}
+                                >
+                                    {madrasa.email && (
+                                        <a
+                                            href={`mailto:${madrasa.email}`}
+                                            className={linkClass}
+                                        >
+                                            <bdi>{madrasa.email}</bdi>
+                                        </a>
+                                    )}
+                                </Detail>
+                                <Detail
+                                    label={t('platform.field.contact_phone')}
+                                >
+                                    {madrasa.phone && (
+                                        <a
+                                            href={`tel:${madrasa.phone.replace(/[^+\d]/g, '')}`}
+                                            className={linkClass}
+                                        >
+                                            <bdi dir="ltr">{madrasa.phone}</bdi>
+                                        </a>
+                                    )}
+                                </Detail>
+                                <Detail label={t('platform.field.whatsapp')}>
+                                    {madrasa.whatsapp &&
+                                        (madrasa.whatsapp_link ? (
+                                            <a
+                                                href={`https://wa.me/${madrasa.whatsapp_link}`}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className={linkClass}
+                                            >
+                                                <bdi dir="ltr">
+                                                    {madrasa.whatsapp}
+                                                </bdi>
+                                            </a>
+                                        ) : (
+                                            <bdi dir="ltr">
+                                                {madrasa.whatsapp}
+                                            </bdi>
+                                        ))}
+                                </Detail>
+                                <Detail
+                                    label={t('platform.field.address')}
+                                    wide
+                                >
+                                    {joined(
+                                        madrasa.address,
+                                        madrasa.city,
+                                        countryName(madrasa.country),
+                                    )}
+                                </Detail>
+                                <Detail label={t('platform.field.slug')} wide>
+                                    {madrasa.slug && (
+                                        <>
+                                            {madrasa.site ? (
+                                                <a
+                                                    href={madrasa.site}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className={`inline-flex items-center gap-1.5 break-all ${linkClass}`}
+                                                >
+                                                    <bdi dir="ltr">
+                                                        {madrasa.site}
+                                                    </bdi>
+                                                    <ExternalLink
+                                                        className="size-3.5 shrink-0"
+                                                        aria-hidden="true"
+                                                    />
+                                                </a>
+                                            ) : (
+                                                <bdi dir="ltr">
+                                                    /m/{madrasa.slug}
+                                                </bdi>
+                                            )}
+                                            {!madrasa.site && (
+                                                <span className="block text-xs text-muted-foreground">
+                                                    {t('platform.siteClosed')}
+                                                </span>
+                                            )}
+                                        </>
+                                    )}
+                                </Detail>
+                                <Detail label={t('platform.registeredOn')}>
+                                    {formatDate(madrasa.applied_on, locale)}
+                                </Detail>
+                                <Detail label={t('platform.approvedOn')}>
+                                    {madrasa.approved_on &&
+                                        formatDate(madrasa.approved_on, locale)}
+                                </Detail>
+                            </dl>
+                        </Panel>
+                    </div>
+
+                    <Panel
+                        title={t('platform.administrator')}
+                        actions={
+                            needsAdministrator && (
+                                <Button
+                                    size="sm"
+                                    onClick={() => setAdding(true)}
+                                >
+                                    <UserPlus aria-hidden="true" />
+                                    {t('platform.admin.add')}
+                                </Button>
+                            )
+                        }
+                    >
                         {owners.length === 0 && (
-                            <p className="mt-2 text-sm text-muted-foreground">
+                            <p className="text-sm text-muted-foreground">
                                 {t('platform.noOwner')}
                             </p>
                         )}
-                        <ul className="mt-2 grid gap-3 text-sm">
+                        <ul className="grid gap-3 text-sm empty:hidden">
                             {owners.map((owner) => (
-                                <li key={owner.email} className="break-words">
-                                    <p className="font-medium">{owner.name}</p>
-                                    <p>
-                                        <a
-                                            href={`mailto:${owner.email}`}
-                                            className="text-brand-ink underline"
+                                <li
+                                    key={owner.id}
+                                    className="flex flex-wrap items-start justify-between gap-3"
+                                >
+                                    <div className="min-w-0 break-words">
+                                        <p className="font-medium">
+                                            <bdi>{owner.name}</bdi>
+                                        </p>
+                                        <p>
+                                            <a
+                                                href={`mailto:${owner.email}`}
+                                                className={linkClass}
+                                            >
+                                                <bdi>{owner.email}</bdi>
+                                            </a>{' '}
+                                            <span className="text-xs text-muted-foreground">
+                                                {t(
+                                                    owner.verified
+                                                        ? 'platform.emailConfirmed'
+                                                        : 'platform.emailNotConfirmed',
+                                                )}
+                                            </span>
+                                        </p>
+                                        {owner.phone && (
+                                            <a
+                                                href={`tel:${owner.phone.replace(/[^+\d]/g, '')}`}
+                                                className={linkClass}
+                                            >
+                                                <bdi dir="ltr">
+                                                    {owner.phone}
+                                                </bdi>
+                                            </a>
+                                        )}
+                                        {owner.can_get_link && (
+                                            <p className="mt-1 text-xs text-muted-foreground">
+                                                {t('platform.admin.waiting')}
+                                            </p>
+                                        )}
+                                    </div>
+                                    {owner.can_get_link && (
+                                        <Button
+                                            size="sm"
+                                            variant="outline"
+                                            onClick={() =>
+                                                ask({
+                                                    title: t(
+                                                        'platform.admin.newLink',
+                                                    ),
+                                                    text: t(
+                                                        'platform.admin.newLinkText',
+                                                        {
+                                                            email: isolate(
+                                                                owner.email,
+                                                            ),
+                                                        },
+                                                    ),
+                                                    action: t(
+                                                        'platform.admin.newLink',
+                                                    ),
+                                                    url: newLink.url([
+                                                        madrasa.id,
+                                                        owner.id,
+                                                    ]),
+                                                })
+                                            }
                                         >
-                                            <bdi>{owner.email}</bdi>
-                                        </a>{' '}
-                                        <span className="text-xs text-muted-foreground">
-                                            {t(
-                                                owner.verified
-                                                    ? 'platform.emailConfirmed'
-                                                    : 'platform.emailNotConfirmed',
-                                            )}
-                                        </span>
-                                    </p>
-                                    {owner.phone && (
-                                        <a
-                                            href={`tel:${owner.phone}`}
-                                            className="text-brand-ink underline"
-                                        >
-                                            <bdi dir="ltr">{owner.phone}</bdi>
-                                        </a>
+                                            {t('platform.admin.newLink')}
+                                        </Button>
                                     )}
                                 </li>
                             ))}
                         </ul>
-                        <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-border pt-3 text-sm">
-                            <div>
-                                <dt className="text-xs text-muted-foreground">
-                                    {t('platform.appliedOn')}
-                                </dt>
-                                <dd>
-                                    {formatDate(madrasa.applied_on, locale)}
-                                </dd>
-                            </div>
-                            <div>
-                                <dt className="text-xs text-muted-foreground">
-                                    {t('platform.approvedOn')}
-                                </dt>
-                                <dd>
-                                    {formatDate(madrasa.approved_on, locale)}
-                                </dd>
-                            </div>
-                        </dl>
-                    </section>
+                        {invited.map((invitation) => (
+                            <p
+                                key={invitation.email}
+                                className="rounded-xl bg-info-soft p-3 text-sm break-words text-info-ink"
+                            >
+                                {t('platform.admin.invited', {
+                                    email: isolate(invitation.email),
+                                    date: formatDate(
+                                        invitation.expires_on,
+                                        locale,
+                                    ),
+                                })}
+                            </p>
+                        ))}
+                    </Panel>
 
                     {decided && (
-                        <SubscriptionForm
-                            key={`${madrasa.plan_id}-${madrasa.ends_on}-${madrasa.student_limit_override}`}
+                        <SubscriptionPanel
                             madrasa={madrasa}
+                            subscription={subscription}
                             plans={plans}
-                            current={planName(madrasa)}
+                            used={{
+                                student: usage.students,
+                                staff: usage.staff,
+                                branch: usage.branches,
+                            }}
+                            today={today}
                         />
                     )}
                 </div>
+
+                {subscription.periods.length > 0 && (
+                    <Panel
+                        title={t('platform.sub.history')}
+                        hint={t('platform.sub.historyHint')}
+                    >
+                        <PeriodTable periods={subscription.periods} />
+                    </Panel>
+                )}
 
                 {decided && (
                     <Panel
@@ -328,13 +680,25 @@ export default function MadrasaDetail({
                 </section>
             </PlatformPage>
 
+            {dialog}
+            {newLogins}
+            {deleting && (
+                <DeleteMadrasa
+                    madrasa={madrasa}
+                    onClose={() => setDeleting(false)}
+                />
+            )}
+            {adding && (
+                <AddAdministrator
+                    madrasa={madrasa.id}
+                    onClose={() => setAdding(false)}
+                />
+            )}
             {paying && (
                 <PaymentForm
                     madrasa={madrasa}
-                    price={
-                        plans.find((plan) => plan.id === madrasa.plan_id)
-                            ?.monthly_price ?? null
-                    }
+                    price={price(subscription.price, subscription.billing)}
+                    renews={subscription.renews_from !== null}
                     onClose={() => setPaying(false)}
                 />
             )}
@@ -368,116 +732,5 @@ export default function MadrasaDetail({
                 />
             )}
         </>
-    );
-}
-
-function SubscriptionForm({
-    madrasa,
-    plans,
-    current,
-}: Pick<Props, 'madrasa' | 'plans'> & { current: string }) {
-    const { t } = useI18n();
-    const { options } = useSave();
-    const form = useForm({
-        plan_id: madrasa.plan_id?.toString() ?? '',
-        access_ends_on: madrasa.ends_on ?? '',
-        student_limit_override:
-            madrasa.student_limit_override?.toString() ?? '',
-        note: '',
-    });
-
-    function save(event: FormEvent) {
-        event.preventDefault();
-        form.put(
-            subscription.url(madrasa.id),
-            options(() => form.setData('note', '')),
-        );
-    }
-
-    return (
-        <section className={cardClass}>
-            <h2 className="font-semibold">{t('platform.plan')}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-                {t('platform.currentPlan', { plan: current })}
-            </p>
-            <form onSubmit={save} className="mt-3 grid gap-3 sm:grid-cols-2">
-                <Field label={t('platform.plan')} error={form.errors.plan_id}>
-                    <select
-                        className={inputClass}
-                        value={form.data.plan_id}
-                        onChange={(event) =>
-                            form.setData('plan_id', event.target.value)
-                        }
-                    >
-                        <option value="">
-                            {t(
-                                madrasa.trial
-                                    ? 'platform.trial'
-                                    : 'platform.noPlan',
-                            )}
-                        </option>
-                        {plans.map((plan) => (
-                            <option key={plan.id} value={plan.id}>
-                                {plan.name}
-                            </option>
-                        ))}
-                    </select>
-                </Field>
-                <Field
-                    label={t('platform.endsOn')}
-                    hint={t('platform.endsOnHint')}
-                    error={form.errors.access_ends_on}
-                >
-                    <input
-                        type="date"
-                        className={inputClass}
-                        value={form.data.access_ends_on}
-                        onChange={(event) =>
-                            form.setData('access_ends_on', event.target.value)
-                        }
-                    />
-                </Field>
-                <Field
-                    label={t('platform.ownLimit')}
-                    hint={t('platform.ownLimitHint')}
-                    error={form.errors.student_limit_override}
-                >
-                    <input
-                        type="number"
-                        min={1}
-                        inputMode="numeric"
-                        className={inputClass}
-                        value={form.data.student_limit_override}
-                        onChange={(event) =>
-                            form.setData(
-                                'student_limit_override',
-                                event.target.value,
-                            )
-                        }
-                    />
-                </Field>
-                <Field
-                    label={t('platform.note')}
-                    hint={t('platform.noteHint')}
-                    error={form.errors.note}
-                >
-                    <input
-                        maxLength={500}
-                        className={inputClass}
-                        value={form.data.note}
-                        onChange={(event) =>
-                            form.setData('note', event.target.value)
-                        }
-                    />
-                </Field>
-                <div className="sm:col-span-2">
-                    <Button disabled={form.processing || !form.isDirty}>
-                        {form.processing
-                            ? t('classwork.saving')
-                            : t('common.save')}
-                    </Button>
-                </div>
-            </form>
-        </section>
     );
 }
