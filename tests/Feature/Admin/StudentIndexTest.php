@@ -114,8 +114,8 @@ test('student search remains constrained to the selected class', function () {
 });
 
 /*
- * The photo beside a student's name: their own from the portal first, else the
- * one the office took.
+ * The photo beside a student's name: the newest one, from the portal or from
+ * the office.
  */
 test('a photo uploaded in the student portal is shown in the office list', function () {
     Storage::fake('public');
@@ -141,7 +141,7 @@ test('a photo uploaded in the student portal is shown in the office list', funct
     expect($photoInList())->toBe("/storage/{$path}");
 
     openAs($pupil, $madrasa)->delete(route('student.profile.photo.destroy'))->assertSessionHasNoErrors();
-    expect($photoInList())->toBe(route('student-files.students.photo', $student));
+    expect($photoInList())->toBe($student->fresh()->photoUrl())->toStartWith(route('student-files.students.photo', $student));
 });
 
 test('a student without a login shows the office photo, and never a photo of another student', function () {
@@ -157,7 +157,7 @@ test('a student without a login shows the office photo, and never a photo of ano
         ->assertInertia(fn (Assert $page) => $page
             ->has('students.data', 3)
             ->where('students.data.0.photo_url', '/storage/avatars/own.jpg')
-            ->where('students.data.1.photo_url', route('student-files.students.photo', $office))
+            ->where('students.data.1.photo_url', $office->photoUrl())
             ->where('students.data.2.photo_url', null)
             // The path on the disk stays on the server.
             ->missing('students.data.0.user')

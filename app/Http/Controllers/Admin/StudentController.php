@@ -26,6 +26,7 @@ use App\Services\PasswordSetupLink;
 use App\Services\StudentPlacementCapacity;
 use App\Services\StudentRollNumberGenerator;
 use App\Support\AccountProtection;
+use App\Support\PhotoName;
 use App\Support\StudentAccess;
 use App\Tenancy\PlatformDatabase;
 use App\Tenancy\TenantContext;
@@ -440,7 +441,7 @@ class StudentController extends Controller
         }
         $photo = $request->file('photo');
 
-        $photoPath = $photo?->store("tenants/{$tenant->id}/students/photos", 'private');
+        $photoPath = $photo?->storeAs("tenants/{$tenant->id}/students/photos", PhotoName::make($photo->extension()), 'private');
 
         /** @var list<User> $newLogins */
         $newLogins = [];
@@ -662,7 +663,7 @@ class StudentController extends Controller
         $oldAcademicSessionId = $student->academic_session_id;
         $photo = $request->file('photo');
 
-        $photoPath = $photo?->store("tenants/{$student->tenant_id}/students/photos", 'private');
+        $photoPath = $photo?->storeAs("tenants/{$student->tenant_id}/students/photos", PhotoName::make($photo->extension()), 'private');
         /** @var list<User> $newLogins */
         $newLogins = [];
         $parentInvited = false;

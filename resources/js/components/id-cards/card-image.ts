@@ -1,3 +1,11 @@
+import {
+    CARD_COLORS,
+    GOLD,
+    INK,
+    nameSize,
+    STAR_TILE,
+    valueSize,
+} from '@/components/id-cards/card-style';
 import { contactOf, initials } from '@/components/id-cards/card-text';
 import type {
     CardField,
@@ -10,8 +18,15 @@ import type {
 const WIDTH = 1011;
 const UNIT = WIDTH / 100;
 const HEIGHT = Math.round(WIDTH / 1.586);
+const TALL = HEIGHT / UNIT;
 const GAP = 40;
 const PAD = 4;
+/** Between the photo and the QR code. */
+const NAME_ROOM = 40.5;
+const SOFT_WHITE = 'rgba(255,255,255,0.9)';
+
+/** From the reading edge, from the top, width, height and round corners. */
+type Box = [x: number, y: number, w: number, h: number, r: number];
 
 function loadImage(src: string): Promise<HTMLImageElement> {
     return new Promise((resolve, reject) => {
@@ -48,35 +63,81 @@ export function columnWidths(needed: number[], room: number): number[] {
 
 /** Draws with the units of the preview and turns the card around for right to left. */
 function pen(ctx: CanvasRenderingContext2D, rtl: boolean, top: number) {
-    const family = getComputedStyle(document.body).fontFamily;
+    // Numbers and English names in narrow letters, as on the screen.
+    const family = `'Instrument Sans', ${getComputedStyle(document.body).fontFamily}`;
     const left = (x: number, w = 0) => (rtl ? 100 - x - w : x) * UNIT;
     const down = (y: number) => top + y * UNIT;
     ctx.direction = rtl ? 'rtl' : 'ltr';
 
-    const box = (x: number, y: number, w: number, h: number, r: number) => {
+    const box = ([x, y, w, h, r]: Box) => {
         ctx.beginPath();
         ctx.roundRect(left(x, w), down(y), w * UNIT, h * UNIT, r * UNIT);
     };
 
-    return {
-        fill(
-            [x, y, w, h, r]: [number, number, number, number, number],
-            color: string | CanvasGradient,
-        ) {
-            box(x, y, w, h, r);
+    const tools = {
+        /** The white card. What is drawn on it stays inside its round corners. */
+        card(border: string, draw: () => void) {
+            const edge: Box = [0.1, 0.1, 99.8, TALL - 0.2, 3.5];
+            ctx.save();
+            box(edge);
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+            ctx.clip();
+            draw();
+            ctx.restore();
+            box(edge);
+            ctx.strokeStyle = border;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+        },
+        fill(place: Box, color: string, border?: string, weight = 0) {
+            box(place);
             ctx.fillStyle = color;
             ctx.fill();
+            if (!border) return;
+            ctx.strokeStyle = border;
+            ctx.lineWidth = weight * UNIT;
+            ctx.stroke();
         },
-        line(x: number, y: number, w: number, color: string) {
-            ctx.fillStyle = color;
-            ctx.fillRect(left(x, w), down(y), w * UNIT, 2);
+        /** A coloured band from side to side, darker where reading begins. */
+        band(y: number, h: number, from: string, to: string, stars: boolean) {
+            const shade = ctx.createLinearGradient(left(0), 0, left(100), 0);
+            shade.addColorStop(0, from);
+            shade.addColorStop(1, to);
+            ctx.save();
+            box([0, y, 100, h, 0]);
+            ctx.fillStyle = shade;
+            ctx.fill();
+            ctx.clip();
+            if (stars) {
+                const tile = new Path2D(STAR_TILE);
+                const size = 8;
+                ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+                ctx.lineWidth = 1;
+                for (let row = 0; row * size < h; row++)
+                    for (let column = 0; column * size < 100; column++) {
+                        ctx.save();
+                        ctx.translate(
+                            column * size * UNIT,
+                            down(y + row * size),
+                        );
+                        ctx.scale((size * UNIT) / 64, (size * UNIT) / 64);
+                        ctx.stroke(tile);
+                        ctx.restore();
+                    }
+            }
+            ctx.restore();
         },
         /** The whole picture, or cut to fill the box when it is a photo. */
         picture(
             image: HTMLImageElement,
-            [x, y, w, h, r]: [number, number, number, number, number],
-            cover: boolean,
+            place: Box,
+            {
+                cover = false,
+                faint = 1,
+            }: { cover?: boolean; faint?: number } = {},
         ) {
+            const [x, y, w, h] = place;
             const scale = (cover ? Math.max : Math.min)(
                 (w * UNIT) / image.width,
                 (h * UNIT) / image.height,
@@ -84,8 +145,9 @@ function pen(ctx: CanvasRenderingContext2D, rtl: boolean, top: number) {
             const width = image.width * scale;
             const height = image.height * scale;
             ctx.save();
-            box(x, y, w, h, r);
+            box(place);
             ctx.clip();
+            ctx.globalAlpha = faint;
             ctx.drawImage(
                 image,
                 left(x, w) + (w * UNIT - width) / 2,
@@ -101,8 +163,8 @@ function pen(ctx: CanvasRenderingContext2D, rtl: boolean, top: number) {
             return ctx.measureText(words).width / UNIT;
         },
         /** The words in one or two lines; what is left over stays on the second. */
-        wrap(words: string, size: number, max: number): string[] {
-            ctx.font = `700 ${size * UNIT}px ${family}`;
+        wrap(words: string, size: number, max: number, bold = true): string[] {
+            ctx.font = `${bold ? '700' : '400'} ${size * UNIT}px ${family}`;
             const parts = words.split(/\s+/);
             let first = parts.shift() ?? '';
             while (
@@ -124,7 +186,8 @@ function pen(ctx: CanvasRenderingContext2D, rtl: boolean, top: number) {
             {
                 bold = false,
                 center = false,
-            }: { bold?: boolean; center?: boolean } = {},
+                end = false,
+            }: { bold?: boolean; center?: boolean; end?: boolean } = {},
         ) {
             const font = (value: number) =>
                 `${bold ? '700' : '400'} ${value * UNIT}px ${family}`;
@@ -132,7 +195,7 @@ function pen(ctx: CanvasRenderingContext2D, rtl: boolean, top: number) {
                 ctx.measureText(value).width <= max * UNIT;
             let now = size;
             ctx.font = font(now);
-            while (now > size * 0.8 && !fits(words)) {
+            while (now > size * 0.7 && !fits(words)) {
                 now -= size * 0.05;
                 ctx.font = font(now);
             }
@@ -144,16 +207,56 @@ function pen(ctx: CanvasRenderingContext2D, rtl: boolean, top: number) {
                 shown = `${letters.join('').trimEnd()}…`;
             }
             ctx.fillStyle = color;
-            ctx.textAlign = center ? 'center' : 'start';
+            ctx.textAlign = center ? 'center' : end ? 'end' : 'start';
             // With text from the right, "start" is the right edge of its box.
             // Isolated, or "B+" would read "+B" on a card from right to left.
             ctx.fillText(
                 `\u2068${shown}\u2069`,
-                center ? left(x, max) + (max * UNIT) / 2 : left(x),
+                center
+                    ? left(x, max) + (max * UNIT) / 2
+                    : left(end ? x + max : x),
                 down(y),
             );
         },
+        /** Labels with their values below, in columns as wide as what stands in them. */
+        facts(
+            list: CardField[],
+            [x, y, width]: [x: number, y: number, width: number],
+            count: number,
+            [small, large]: [small: number, large: number],
+            [soft, strong]: [soft: string, strong: string],
+        ) {
+            const gap = 3;
+            const columns = columnWidths(
+                Array.from({ length: count }, (_, column) =>
+                    Math.max(
+                        0,
+                        ...list
+                            .filter((_, index) => index % count === column)
+                            .flatMap((fact) => [
+                                tools.measure(fact.label, small),
+                                tools.measure(fact.value, large, true),
+                            ]),
+                    ),
+                ),
+                width - gap * (count - 1),
+            );
+            list.forEach((fact, index) => {
+                const column = index % count;
+                const at = columns
+                    .slice(0, column)
+                    .reduce((sum, wide) => sum + wide + gap, x);
+                const row = y + Math.floor(index / count) * 8;
+                const room = columns[column];
+                tools.write(fact.label, at, row, small, soft, room);
+                tools.write(fact.value, at, row + 3.8, large, strong, room, {
+                    bold: true,
+                });
+            });
+        },
     };
+
+    return tools;
 }
 
 /** Both sides of a card as one PNG picture, front above back. */
@@ -175,107 +278,158 @@ export async function cardImage(
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('This browser cannot draw the card.');
 
-    const tall = HEIGHT / UNIT;
-    const facts = (
-        draw: ReturnType<typeof pen>,
-        list: CardField[],
-        [x, y, gap]: [number, number, number],
-        widths: number[],
-        [soft, strong]: [string, string],
-    ) =>
-        list.forEach((fact, index) => {
-            const column = index % widths.length;
-            const at = widths
-                .slice(0, column)
-                .reduce((sum, width) => sum + width + gap, x);
-            const row = y + Math.floor(index / widths.length) * 8.5;
-            const max = widths[column];
-            draw.write(fact.label, at, row, 2.2, soft, max);
-            draw.write(fact.value, at, row + 4, 2.9, strong, max, {
-                bold: true,
-            });
-        });
+    const { deep, light, soft, line, tint } = CARD_COLORS[text.type];
+    const white = '#ffffff';
+    const strong = { bold: true };
+    const middle = { bold: true, center: true };
 
-    // Front
     const front = pen(ctx, rtl, 0);
-    const shade = ctx.createLinearGradient(0, 0, WIDTH, HEIGHT);
-    shade.addColorStop(0, '#35103f');
-    shade.addColorStop(0.55, '#642075');
-    shade.addColorStop(1, '#8b3a9c');
-    front.fill([0, 0, 100, tall, 3.5], shade);
-    if (logo) {
-        front.fill([PAD, PAD, 8.5, 8.5, 4.25], '#ffffff');
-        front.picture(logo, [PAD, PAD, 8.5, 8.5, 4.25], false);
-    } else {
-        front.fill([PAD, PAD, 8.5, 8.5, 4.25], 'rgba(255,255,255,0.15)');
-        front.write(initials(school.name), PAD, 9.4, 3, '#ffffff', 8.5, {
-            bold: true,
-            center: true,
-        });
-    }
-    front.write(school.name, 14.5, 7.6, 3.5, '#ffffff', 81, { bold: true });
-    front.write(text.kind, 14.5, 11.6, 2.5, 'rgba(255,255,255,0.8)', 81);
-    front.line(PAD, 14.5, 92, 'rgba(255,255,255,0.25)');
+    front.card(line, () => {
+        front.band(0, 14.7, deep, light, true);
+        front.fill([0, 14.7, 100, 0.8, 0], GOLD);
+        front.fill([PAD, 1.9, 11, 11, 5.5], white);
+        if (logo) front.picture(logo, [PAD + 0.7, 2.6, 9.6, 9.6, 4.8]);
+        else front.write(initials(school.name), PAD, 8.8, 4, deep, 11, middle);
+        const pill = Math.min(front.measure(text.role, 2.6, true), 24) + 5.2;
+        const title = 76 - pill;
+        front.write(school.name, 17.5, 7, 4.3, white, title, strong);
+        front.write(text.kind, 17.5, 11.4, 2.6, SOFT_WHITE, title);
+        front.fill([96 - pill, 5, pill, 4.8, 2.4], GOLD);
+        front.write(text.role, 98.6 - pill, 8.3, 2.6, deep, pill - 5.2, middle);
 
-    front.fill([PAD, 17.5, 18.5, 23, 1.5], 'rgba(255,255,255,0.15)');
-    if (photo) front.picture(photo, [PAD, 17.5, 18.5, 23, 1.5], true);
-    else
-        front.write(initials(person.name), PAD, 31, 6, '#ffffff', 18.5, {
-            bold: true,
-            center: true,
-        });
-    const name = front.wrap(person.name, 4.1, 40);
-    name.forEach((line, index) =>
-        front.write(line, 25.5, 22 + index * 6, 4.1, '#ffffff', 40, {
-            bold: true,
-        }),
-    );
-    const below = 27 + (name.length - 1) * 6;
-    front.write(text.under, 25.5, below, 2.8, 'rgba(255,255,255,0.85)', 40);
-    if (text.place)
-        front.write(text.place, 25.5, below + 5, 3, '#ffffff', 40, {
-            bold: true,
-        });
-    const numbers = columnWidths(
-        text.front.map((fact) =>
-            Math.max(
-                front.measure(fact.label, 2.2),
-                front.measure(fact.value, 2.9, true),
+        const frame: Box = [PAD, 18.1, 21.5, 27, 1.6];
+        front.fill(frame, tint);
+        if (photo) front.picture(photo, frame, { cover: true });
+        else front.write(initials(person.name), PAD, 34, 7, deep, 21.5, middle);
+        front.fill(frame, 'transparent', deep, 0.5);
+
+        const size = nameSize(person.name);
+        // Nastaliq letters stand higher and hang lower than Latin ones.
+        const [first, next, after] = rtl
+            ? [1.3, 1.6, 0.5 * size + 3.6]
+            : [0.9, 1.25, 0.2 * size + 4.4];
+        const name = front.wrap(person.name, size, NAME_ROOM);
+        const line1 = 18 + first * size;
+        name.forEach((words, index) =>
+            front.write(
+                words,
+                28.5,
+                line1 + index * next * size,
+                size,
+                deep,
+                NAME_ROOM,
+                strong,
             ),
-        ),
-        62 - 2.5 * (text.front.length - 1),
-    );
-    facts(front, text.front, [PAD, 48, 2.5], numbers, [
-        'rgba(255,255,255,0.75)',
-        '#ffffff',
-    ]);
-    front.fill([69, 20, 27, 27, 1.5], '#ffffff');
-    front.picture(qr, [70, 21, 25, 25, 0], false);
-    front.write(text.scan, 69, 51, 2.2, 'rgba(255,255,255,0.85)', 27, {
-        center: true,
+        );
+        const label = Math.min(
+            Math.max(
+                0,
+                ...text.front.map((fact) => front.measure(fact.label, 2.7)),
+            ),
+            NAME_ROOM / 2,
+        );
+        const room = NAME_ROOM - 2 - label;
+        let y = line1 + (name.length - 1) * next * size + after;
+        text.front.forEach((fact) => {
+            const letters = valueSize(fact.value);
+            const lines = front.wrap(fact.value, letters, room);
+            front.write(fact.label, 28.5, y, 2.7, soft, label);
+            lines.forEach((words, index) =>
+                front.write(
+                    words,
+                    30.5 + label,
+                    y + index * 3.1,
+                    letters,
+                    INK,
+                    room,
+                    strong,
+                ),
+            );
+            y += 4.6 + (lines.length - 1) * 3.1;
+        });
+
+        front.fill([72, 18.1, 24, 24, 1.4], white, line, 0.2);
+        front.picture(qr, [72, 18.1, 24, 24, 1.4]);
+        front.write(text.scan, 72, 44.8, 2.1, soft, 24, { center: true });
+
+        front.fill([PAD, 47.1, 92, 9.2, 1.4], tint);
+        front.facts(
+            text.numbers,
+            [6.5, 50.4, 87],
+            text.numbers.length,
+            [2.1, 2.8],
+            [soft, deep],
+        );
+
+        front.fill([0, TALL - 2.6, 100, 0.5, 0], GOLD);
+        front.fill([0, TALL - 2.1, 100, 2.1, 0], deep);
     });
 
-    // Back
     const back = pen(ctx, rtl, HEIGHT + GAP);
-    const soft = '#6b4a75';
-    const strong = '#2b2130';
-    back.fill([0, 0, 100, tall, 3.5], '#fbf8fc');
-    back.fill([0, 0, 100, 1.5, 0.75], '#642075');
-    back.write(person.name, PAD, 8, 3.2, strong, 92, { bold: true });
-    back.write(text.holder, PAD, 11.6, 2.4, soft, 92);
-    back.line(PAD, 13.5, 92, '#e2d3e8');
-    const third = 92 / 3 - 2;
-    facts(back, text.back, [PAD, 18, 2], [third, third, third], [soft, strong]);
-    if (text.address) {
-        const row = 18 + Math.ceil(text.back.length / 3) * 8.5;
-        back.write(text.address.label, PAD, row, 2.2, soft, 92);
-        back.write(text.address.value, PAD, row + 4, 2.6, strong, 92);
-    }
-    back.line(PAD, tall - 15, 92, '#e2d3e8');
-    back.write(school.name, PAD, tall - 10, 2.3, soft, 58, { bold: true });
-    back.write(contactOf(school), PAD, tall - 6, 2.3, soft, 58);
-    back.line(68, tall - 7.5, 28, '#8a7a90');
-    back.write(text.signature, 68, tall - 4, 2.2, soft, 28, { center: true });
+    back.card(line, () => {
+        back.band(0, 8, deep, light, true);
+        back.fill([0, 8, 100, 0.5, 0], GOLD);
+        back.write(text.holder, PAD, 5, 2.9, white, 62, strong);
+        back.write(text.role, 70, 5, 2.3, SOFT_WHITE, 26, {
+            end: true,
+        });
+        if (logo) back.picture(logo, [32, 13.5, 36, 36, 0], { faint: 0.07 });
+
+        back.write(person.name, PAD, 14, 3.4, deep, 92, strong);
+        back.facts(text.back, [PAD, 19, 92], 3, [2.2, 2.7], [soft, INK]);
+        if (text.address) {
+            const y = 19 + Math.ceil(text.back.length / 3) * 8;
+            const label = back.measure(text.address.label, 2.5);
+            const room = 90.5 - label;
+            back.write(text.address.label, PAD, y, 2.5, soft, label);
+            back.wrap(text.address.value, 2.5, room)
+                .slice(0, 2)
+                .forEach((words, index) =>
+                    back.write(
+                        words,
+                        PAD + 1.5 + label,
+                        y + index * 3.6,
+                        2.5,
+                        INK,
+                        room,
+                        strong,
+                    ),
+                );
+        }
+
+        const found = back.wrap(text.found, 2.2, 58, false);
+        found.forEach((words, index) =>
+            back.write(
+                words,
+                PAD,
+                TALL - 10.4 - (found.length - 1 - index) * 3.4,
+                2.2,
+                soft,
+                58,
+            ),
+        );
+        back.fill([68, TALL - 13.4, 28, 0.2, 0], soft);
+        back.write(text.signature, 68, TALL - 10.4, 2.2, soft, 28, {
+            center: true,
+        });
+
+        const contact = contactOf(school);
+        back.fill([0, TALL - 8, 100, 0.5, 0], GOLD);
+        back.band(TALL - 7.5, 7.5, deep, light, false);
+        back.write(
+            school.name,
+            PAD,
+            TALL - (contact ? 4.4 : 3),
+            2.4,
+            white,
+            92,
+            middle,
+        );
+        if (contact)
+            back.write(contact, PAD, TALL - 1.5, 2.2, white, 92, {
+                center: true,
+            });
+    });
 
     return canvas.toDataURL('image/png');
 }

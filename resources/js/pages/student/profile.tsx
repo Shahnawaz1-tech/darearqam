@@ -81,7 +81,8 @@ export default function StudentProfile({
                         <div className="flex min-w-0 items-center gap-4 sm:gap-6">
                             <PhotoEditor
                                 name={user.name}
-                                src={user.avatar ?? null}
+                                src={student.photo}
+                                canRemove={Boolean(user.avatar)}
                                 uploadUrl={store.url()}
                                 removeUrl={destroy.url()}
                             />

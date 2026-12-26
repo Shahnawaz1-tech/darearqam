@@ -48,11 +48,14 @@ const ARROWS: Record<string, [number, number]> = {
 export function PhotoEditor({
     name,
     src,
+    canRemove,
     uploadUrl,
     removeUrl,
 }: {
     name: string;
     src: string | null;
+    /** Not when the photo shown is one that the office took. */
+    canRemove: boolean;
     uploadUrl: string;
     removeUrl: string;
 }) {
@@ -238,7 +241,7 @@ export function PhotoEditor({
                                     <ImageUp aria-hidden />
                                     {t('myProfile.choosePhoto')}
                                 </Button>
-                                {src && (
+                                {canRemove && (
                                     <Button
                                         type="button"
                                         variant="outline"

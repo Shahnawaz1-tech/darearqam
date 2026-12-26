@@ -231,6 +231,14 @@ html[lang='ar'] body {
     line-height: 1.8;
 }
 
+/* ID cards: numbers and English names in narrow letters, so that none is cut. */
+html[lang='ur'] .id-card {
+    font-family: 'Instrument Sans', 'Noto Nastaliq Urdu', serif;
+}
+html[lang='ar'] .id-card {
+    font-family: 'Instrument Sans', 'Noto Naskh Arabic', serif;
+}
+
 /* ── Light theme (default) ─────────────────────────────────────── */
 :root {
     /* Legacy student / teacher portal aliases */

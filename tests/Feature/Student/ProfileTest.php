@@ -177,7 +177,7 @@ test('an email address of someone else is refused', function () {
     expect($pupil->refresh()->email)->not->toBe($other->email);
 });
 
-test('a student puts up, replaces and removes a photo, and the ID card keeps the one of the office', function () {
+test('a student puts up, replaces and removes a photo, and the office keeps its own', function () {
     Storage::fake('public');
     Storage::fake('private');
     ['madrasa' => $madrasa, 'pupil' => $pupil, 'student' => $student] = profileOf('Mine', 'Ali');

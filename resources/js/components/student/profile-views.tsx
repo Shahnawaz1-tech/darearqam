@@ -1,26 +1,10 @@
 import { Link } from '@inertiajs/react';
-import {
-    Download,
-    IdCard,
-    KeyRound,
-    Loader2,
-    Mail,
-    MapPin,
-    Phone,
-    Printer,
-    Users,
-} from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { IdCard, KeyRound, Mail, MapPin, Phone, Users } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Field } from '@/components/classwork/shared';
 import { formatDate, inputClass } from '@/components/exams/shared';
-import { CardBack, CardFront } from '@/components/id-cards/card-faces';
-import {
-    cardText,
-    type CardPerson,
-    type CardSchool,
-} from '@/components/id-cards/card-text';
-import { IdCardPrintSheet } from '@/components/id-cards/print-sheet';
-import { useCardDownload } from '@/components/id-cards/use-card-download';
+import type { CardPerson, CardSchool } from '@/components/id-cards/card-text';
+import { OwnCard } from '@/components/id-cards/own-card';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { useDraft } from '@/hooks/use-draft';
@@ -35,6 +19,7 @@ import type { User } from '@/types';
 export type StudentRecord = {
     name: string;
     status: string;
+    photo: string | null;
     admissionNumber: string | null;
     rollNumber: string | null;
     admissionDate: string | null;
@@ -346,6 +331,7 @@ export function CardView({
     school: School;
 }) {
     const { t } = useI18n();
+    const { t: copy } = useStudentShell();
 
     if (!card)
         return (
@@ -356,64 +342,19 @@ export function CardView({
             />
         );
 
-    return <OwnCard card={card} school={school} />;
-}
-
-function OwnCard({ card, school }: { card: CardPerson; school: School }) {
-    const { t, locale } = useI18n();
-    const { t: copy } = useStudentShell();
-    const [isPrinting, setIsPrinting] = useState(false);
-    const text = cardText(card, 'student', t, (day) => formatDate(day, locale));
-    const { isDrawing, download } = useCardDownload(card, school, text);
-
     return (
         <Panel title={copy.studentIdCard}>
-            <div className="mx-auto grid max-w-md gap-4 lg:max-w-none lg:grid-cols-2">
-                <CardFront person={card} school={school} text={text} />
-                <CardBack person={card} school={school} text={text} />
-            </div>
-            <div className="mt-5 grid gap-1 text-sm text-muted-foreground">
-                <p>{copy.selfCheckInOff}</p>
-                <p>
-                    {card.photo
-                        ? t('myProfile.cardPhotoFromOffice')
-                        : t('myProfile.cardWithoutPhoto')}
-                </p>
-            </div>
-            <div className="mt-5 flex flex-col gap-2 sm:flex-row">
-                <Button
-                    type="button"
-                    className="min-h-11 sm:min-h-10"
-                    disabled={isDrawing}
-                    onClick={() => void download()}
-                >
-                    {isDrawing ? (
-                        <Loader2 className="animate-spin" aria-hidden />
-                    ) : (
-                        <Download aria-hidden />
-                    )}
-                    {isDrawing
-                        ? t('common.generating')
-                        : t('myProfile.downloadCard')}
-                </Button>
-                <Button
-                    type="button"
-                    variant="outline"
-                    className="min-h-11 sm:min-h-10"
-                    disabled={isPrinting}
-                    onClick={() => setIsPrinting(true)}
-                >
-                    <Printer aria-hidden />
-                    {t('myProfile.printCard')}
-                </Button>
-            </div>
-            {isPrinting && (
-                <IdCardPrintSheet
-                    cards={[{ person: card, text }]}
-                    school={school}
-                    onDone={() => setIsPrinting(false)}
-                />
-            )}
+            <OwnCard
+                card={card}
+                school={school}
+                type="student"
+                notes={[
+                    copy.selfCheckInOff,
+                    card.photo
+                        ? t('myProfile.cardPhoto')
+                        : t('myProfile.cardWithoutPhoto'),
+                ]}
+            />
         </Panel>
     );
 }

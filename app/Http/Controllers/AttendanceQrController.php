@@ -69,18 +69,15 @@ class AttendanceQrController extends Controller
         return ['qrSvg' => $credentials->svg($credentials->token($credential)), 'checkInUrl' => route('student.attendance.check-in')];
     }
 
-    public function staffCard(Request $request, TenantContext $context, AttendanceQrCredentialService $credentials): Response
+    /** The card of the teacher or staff member who is signed in, the same as the office prints. */
+    public function staffCard(Request $request, TenantContext $context, IdCards $cards): Response
     {
         $tenant = $context->current();
         abort_unless($tenant instanceof Tenant, 403);
-        $member = $tenant->users()->whereKey($request->user()->id)->wherePivotIn('role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])->first();
-        abort_unless($member !== null, 403);
-        $credential = $credentials->issue((int) $tenant->id, 'user', (int) $request->user()->id);
+        $card = $cards->forStaff($tenant, $request->user());
+        abort_unless($card !== null, 403);
 
-        return Inertia::render('staff/id-card', [
-            'idCard' => ['schoolName' => $tenant->name, 'name' => $request->user()->name, 'role' => $member->pivot->role,
-                'qrSvg' => $credentials->svg($credentials->token($credential))],
-        ]);
+        return Inertia::render('staff/id-card', ['card' => $card, 'school' => $cards->school($tenant)]);
     }
 
     public function scanPage(Request $request, TenantContext $context, QrCheckInService $checkIn, AttendanceSettings $settings, SessionClock $clock): Response

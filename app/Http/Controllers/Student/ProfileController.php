@@ -85,6 +85,7 @@ class ProfileController extends Controller
         return [
             'name' => $student->name,
             'status' => $student->status,
+            'photo' => $student->photoUrl(),
             'admissionNumber' => $student->admission_number ?? $student->registration_number,
             'rollNumber' => $student->roll_number,
             'admissionDate' => $student->admission_date?->toDateString(),

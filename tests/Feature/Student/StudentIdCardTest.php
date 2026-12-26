@@ -21,7 +21,7 @@ function studentIdCardTenant(User $user, string $name): Tenant
     return $tenant;
 }
 
-test('the student sees the ID card of the office, with the photo of the office', function () {
+test('the student sees the ID card of the office, with the photo of the office while there is no other', function () {
     $user = User::factory()->create();
     $tenant = studentIdCardTenant($user, 'Dar-e-Arqam Gurguri');
     Storage::fake('private');
@@ -61,10 +61,11 @@ test('the student sees the ID card of the office, with the photo of the office',
             ->where('card.roll_number', 'HIFZ-0042')
             ->where('card.class_name', 'Hifz Quran')
             ->where('card.session_name', '1448-49')
-            ->where('card.photo', route('student-files.students.photo', $student))
+            ->where('card.photo', $student->photoUrl())
             ->where('school.name', 'Dar-e-Arqam Gurguri'));
 
-    $this->get(route('student-files.students.photo', $student))->assertOk();
+    expect($student->photoUrl())->toStartWith(route('student-files.students.photo', $student));
+    $this->get($student->photoUrl())->assertOk();
 });
 
 test('student ID card cannot read a student record from another tenant', function () {

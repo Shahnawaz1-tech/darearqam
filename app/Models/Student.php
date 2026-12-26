@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToTenant;
 use App\Services\Admissions\AdmissionWorkflow;
 use App\Services\PlanLimits;
+use App\Support\PhotoName;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -117,10 +118,20 @@ class Student extends Model
         return $this->belongsTo(User::class);
     }
 
-    /** The photo the student put on their own login, else the one the office took. */
+    /**
+     * The newest photo: the one the student put on their own login, or the one
+     * the office took. The student's own when nobody can tell which is newer.
+     */
     public function photoUrl(): ?string
     {
-        return $this->user->avatar ?? ($this->photo ? route('student-files.students.photo', ['student' => $this->id]) : null);
+        $own = $this->user?->avatar;
+
+        if (! $this->photo || ($own !== null && PhotoName::time($this->user->avatar_path) >= PhotoName::time($this->photo))) {
+            return $own;
+        }
+
+        // Another photo gets another address, or an open page goes on showing the old one.
+        return route('student-files.students.photo', ['student' => $this->id, 'v' => substr(md5($this->photo), 0, 8)]);
     }
 
     /** @return HasMany<StudentFeeInvoice, $this> */
