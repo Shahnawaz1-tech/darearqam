@@ -57,7 +57,7 @@ class AdmissionSettingsController extends Controller
             'online' => [
                 'open' => $madrasa->admissions_open,
                 'website_open' => PublicTenant::isOpen($madrasa),
-                'url' => $madrasa->slug === null ? null : route('madrasa-site.apply', ['site' => $madrasa->slug]),
+                'url' => PublicTenant::link($madrasa, 'apply'),
                 'reason' => $options->closedBecause($madrasa),
             ],
             // For the example beside the prefix.

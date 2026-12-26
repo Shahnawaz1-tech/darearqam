@@ -85,8 +85,10 @@ type Props = {
         country: string | null;
         address: string | null;
         slug: string | null;
-        /** Its website, while that is switched on. */
-        site: string | null;
+        web_address: string | null;
+        website_open: boolean;
+        /** Its people sign in there, also while the website is closed. */
+        own_address: boolean;
         deleted_on: string | null;
         kept_until: string | null;
     };
@@ -433,17 +435,18 @@ export default function MadrasaDetail({
                                     )}
                                 </Detail>
                                 <Detail label={t('platform.field.slug')} wide>
-                                    {madrasa.slug && (
+                                    {madrasa.web_address && (
                                         <>
-                                            {madrasa.site ? (
+                                            {madrasa.website_open ||
+                                            madrasa.own_address ? (
                                                 <a
-                                                    href={madrasa.site}
+                                                    href={madrasa.web_address}
                                                     target="_blank"
                                                     rel="noopener noreferrer"
                                                     className={`inline-flex items-center gap-1.5 break-all ${linkClass}`}
                                                 >
                                                     <bdi dir="ltr">
-                                                        {madrasa.site}
+                                                        {madrasa.web_address}
                                                     </bdi>
                                                     <ExternalLink
                                                         className="size-3.5 shrink-0"
@@ -455,9 +458,13 @@ export default function MadrasaDetail({
                                                     /m/{madrasa.slug}
                                                 </bdi>
                                             )}
-                                            {!madrasa.site && (
+                                            {!madrasa.website_open && (
                                                 <span className="block text-xs text-muted-foreground">
-                                                    {t('platform.siteClosed')}
+                                                    {t(
+                                                        madrasa.own_address
+                                                            ? 'platform.siteClosedOwn'
+                                                            : 'platform.siteClosed',
+                                                    )}
                                                 </span>
                                             )}
                                         </>

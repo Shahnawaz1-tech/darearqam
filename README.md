@@ -44,7 +44,8 @@ passwords. `php artisan db:seed --class=DemoSuperAdminSeeder` adds only the supe
 refuses to run unless `APP_ENV` is `local`. The logins are listed in those two files.
 
 Set `MADRASA_PUBLIC_TENANT_ID` to the tenant whose content appears on the public
-website. Contact form submissions are stored in that tenant's **Contact inquiries**
+website. To give every madrasa an address of its own (`name.example.com`, or its own
+domain), see `docs/DOMAINS.md`. Contact form submissions are stored in that tenant's **Contact inquiries**
 admin inbox, available to tenant owners, admins, and branch admins.
 
 Books are configured under **Academic Management → Subjects** using the syllabus unit
@@ -165,6 +166,8 @@ Set `.env` to production values and keep secrets outside Git:
 APP_ENV=production
 APP_DEBUG=false
 APP_URL=https://your-domain.example
+# Optional: madrasas at name.your-domain.example. See docs/DOMAINS.md.
+PLATFORM_DOMAIN=
 SESSION_DRIVER=database
 CACHE_STORE=database
 QUEUE_CONNECTION=database

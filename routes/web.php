@@ -89,6 +89,7 @@ use App\Http\Controllers\ParentMessageController;
 use App\Http\Controllers\ParentPortalController;
 use App\Http\Controllers\Platform\ActivityController;
 use App\Http\Controllers\Platform\DemoRequestController as PlatformDemoRequestController;
+use App\Http\Controllers\Platform\DomainController;
 use App\Http\Controllers\Platform\MadrasaAdministratorController;
 use App\Http\Controllers\Platform\MadrasaController as PlatformMadrasaController;
 use App\Http\Controllers\Platform\OverviewController;
@@ -106,6 +107,7 @@ use App\Http\Controllers\Public\DemoRequestController as PublicDemoRequestContro
 use App\Http\Controllers\Public\HomeController;
 use App\Http\Controllers\Public\LegalController;
 use App\Http\Controllers\Public\MadrasaSiteController;
+use App\Http\Controllers\Public\ManifestController;
 use App\Http\Controllers\RemarkController;
 use App\Http\Controllers\ResultController;
 use App\Http\Controllers\SharedAttendanceReportController;
@@ -181,6 +183,7 @@ Route::prefix('m/{site}')->where(['site' => '[a-z0-9-]+'])->middleware(OpenMadra
 });
 Route::get('robots.txt', [CrawlerController::class, 'robots'])->name('robots');
 Route::get('sitemap.xml', [CrawlerController::class, 'sitemap'])->name('sitemap');
+Route::get('app.webmanifest', ManifestController::class)->name('madrasa.manifest');
 Route::middleware('guest')->group(function (): void {
     Route::get('register/madrasa', [MadrasaApplicationController::class, 'create'])->name('madrasa-application.create');
     Route::post('register/madrasa', [MadrasaApplicationController::class, 'store'])
@@ -1030,6 +1033,12 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::put('site', [SiteSettingsController::class, 'update'])->name('site.update');
         Route::get('reports', [PlatformReportController::class, 'index'])->name('reports.index');
         Route::get('reports/export', [PlatformReportController::class, 'export'])->middleware('throttle:20,1')->name('reports.export');
+        Route::get('domains', [DomainController::class, 'index'])->name('domains.index');
+        Route::post('domains', [DomainController::class, 'store'])->middleware('throttle:20,1')->name('domains.store');
+        // Each check asks a DNS server, which can take seconds.
+        Route::post('domains/{tenantDomain}/check', [DomainController::class, 'check'])->middleware('throttle:10,1')->name('domains.check');
+        Route::patch('domains/{tenantDomain}', [DomainController::class, 'update'])->name('domains.update');
+        Route::delete('domains/{tenantDomain}', [DomainController::class, 'destroy'])->name('domains.destroy');
         Route::get('activity', ActivityController::class)->name('activity');
         Route::get('staff', [PlatformStaffController::class, 'index'])->name('staff.index');
         Route::post('staff', [PlatformStaffController::class, 'store'])->middleware('throttle:10,1')->name('staff.store');

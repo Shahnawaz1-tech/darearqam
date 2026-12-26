@@ -8,6 +8,7 @@ use App\Services\MadrasaSite;
 use App\Services\SiteContent;
 use App\Support\Homepage\PublicTenant;
 use App\Support\PublicSeo;
+use App\Tenancy\MadrasaHost;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -18,7 +19,7 @@ class HomeController extends Controller
     /** "/": the configured madrasa's own website, otherwise the software page. */
     public function __invoke(Request $request, SiteContent $content): Response|RedirectResponse
     {
-        if (PublicTenant::isHomepage()) {
+        if (PublicTenant::isHomepage() || MadrasaHost::current() !== null) {
             return app(WelcomeController::class)($request, app(MadrasaSite::class));
         }
 

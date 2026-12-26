@@ -12,6 +12,7 @@ use App\Models\Tenant;
 use App\Support\Admissions\MessageTexts;
 use App\Support\Homepage\PublicTenant;
 use App\Support\WhatsApp;
+use App\Tenancy\MadrasaHost;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
 
@@ -114,9 +115,9 @@ class AdmissionNotifier
             return null;
         }
 
-        return PublicTenant::isConfigured($madrasa) || $madrasa->slug === null
-            ? route('madrasa.apply.status')
-            : route('madrasa-site.apply.status', ['site' => $madrasa->slug]);
+        return MadrasaHost::url($madrasa, 'madrasa/apply/status')
+            ?? (PublicTenant::isConfigured($madrasa) ? null : PublicTenant::link($madrasa, 'apply/status'))
+            ?? route('madrasa.apply.status');
     }
 
     private function subject(AdmissionApplication $application): string

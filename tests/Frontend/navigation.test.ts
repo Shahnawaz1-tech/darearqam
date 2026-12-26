@@ -70,6 +70,7 @@ describe('the menu of each role', () => {
                 '/platform/reports',
                 '/platform/demo-requests',
                 '/platform/site',
+                '/platform/domains',
                 '/platform/staff',
                 '/platform/activity',
             ],

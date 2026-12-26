@@ -11,7 +11,9 @@ export type Website = {
     always_open: boolean;
     slug: string | null;
     url: string | null;
+    /** What stands before and after the name in the address. */
     base: string;
+    ending: string;
 };
 
 /** Opens or closes the madrasa's website and sets its address. */
@@ -79,9 +81,11 @@ export function WebsiteSwitch({ website }: { website: Website }) {
                         dir="ltr"
                         className="flex flex-wrap items-center gap-2"
                     >
-                        <span className="text-sm break-all text-muted-foreground">
-                            {website.base}
-                        </span>
+                        {website.base && (
+                            <span className="text-sm break-all text-muted-foreground">
+                                {website.base}
+                            </span>
+                        )}
                         <input
                             required
                             minLength={3}
@@ -94,6 +98,11 @@ export function WebsiteSwitch({ website }: { website: Website }) {
                                 form.setData('slug', event.target.value)
                             }
                         />
+                        {website.ending && (
+                            <span className="text-sm break-all text-muted-foreground">
+                                {website.ending}
+                            </span>
+                        )}
                     </span>
                 </Field>
                 <div className="flex flex-wrap gap-2">

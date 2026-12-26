@@ -7,6 +7,7 @@ use App\Enums\RegistrationAccountType;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Notifications\RegistrationStatusNotification;
+use App\Tenancy\MadrasaHost;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Validator;
@@ -34,6 +35,8 @@ class CreateNewUser implements CreatesNewUsers
         RateLimiter::hit($key, 3600);
 
         $input['madrasa_code'] = is_string($input['madrasa_code'] ?? null) ? mb_strtolower(trim($input['madrasa_code'])) : null;
+        // At a madrasa's own address nobody registers with another one.
+        $input['madrasa_code'] = MadrasaHost::current()->slug ?? $input['madrasa_code'];
         $validated = Validator::make($input, [
             'name' => ['required', 'string', 'max:255'],
             'email' => [

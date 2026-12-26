@@ -8,6 +8,7 @@ use App\Models\Student;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\StudentAccess;
+use App\Tenancy\MadrasaHost;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -144,7 +145,7 @@ class IdCards
             'photo' => $student->photo ? route('student-files.students.photo', $student) : null,
             'issued_at' => $credential->issued_at->toIso8601String(),
             // Anyone can scan a student's card to check that it is real.
-            'qrSvg' => $this->credentials->svg(route('documents.verify-id-card', ['token' => $this->credentials->token($credential)])),
+            'qrSvg' => $this->credentials->svg(MadrasaHost::lastingRoute('documents.verify-id-card', ['token' => $this->credentials->token($credential)])),
         ];
     }
 

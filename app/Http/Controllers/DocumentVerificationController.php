@@ -2,14 +2,15 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\CertificateVerificationLog;
-use App\Models\AttendanceQrCredential;
 use App\Models\AcademicSession;
+use App\Models\AttendanceQrCredential;
+use App\Models\CertificateVerificationLog;
 use App\Models\MadrasaClass;
+use App\Models\Scopes\TenantScope;
 use App\Models\Student;
 use App\Models\StudentCertificate;
-use App\Models\Scopes\TenantScope;
 use App\Models\Tenant;
+use App\Tenancy\MadrasaHost;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -24,7 +25,8 @@ class DocumentVerificationController extends Controller
             ? StudentCertificate::withoutGlobalScope(TenantScope::class)->where('verification_token', $token)->first()
             : null;
 
-        if (! $certificate instanceof StudentCertificate) {
+        // A madrasa's own address answers only for its own papers.
+        if (! $certificate instanceof StudentCertificate || ! MadrasaHost::allows((int) $certificate->tenant_id)) {
             return response()->view('documents.verify-certificate', [
                 'status' => 'invalid', 'certificate' => null, 'student' => null,
                 'tenant' => null, 'className' => null, 'sessionName' => null,
@@ -81,7 +83,7 @@ class DocumentVerificationController extends Controller
             ->where('is_active', true)
             ->firstOrFail();
 
-        abort_unless($credential->subject_type === 'student', 404);
+        abort_unless($credential->subject_type === 'student' && MadrasaHost::allows((int) $credential->tenant_id), 404);
         // The visitor has no active madrasa, so the card's own madrasa is applied by hand.
         $inCardTenant = fn ($query) => $query->withoutGlobalScope(TenantScope::class)
             ->where('tenant_id', $credential->tenant_id);

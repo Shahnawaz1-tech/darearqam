@@ -291,7 +291,7 @@ the shared service, BUG-10, and tests for every role and for two users saving at
 - 17a: written design for data ownership, domains, isolation, migration and recovery. Approval is required before any code.
 - 17b: platform admin area and madrasa approval.
 - 17c: plans, subscription states, limits and grace periods.
-- 17d: domain routing.
+- 17d: domain routing. **Built 26 December 2026, switched off** until `PLATFORM_DOMAIN` is set; see [DOMAINS.md](DOMAINS.md). Not tried with a real domain and certificate.
 - 17e: separate databases, only if approved, using disposable copies first.
 
 **Dependencies:** phase 16, decisions 2 and 7.

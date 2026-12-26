@@ -11,6 +11,7 @@ use App\Services\AccountSuspension;
 use App\Support\AccountProtection;
 use App\Support\BranchMembership;
 use App\Support\StudentAccess;
+use App\Tenancy\MadrasaHost;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -115,7 +116,8 @@ class UserManagementController
             ],
             'canManageAdmissions' => Gate::allows('create', Student::class),
             'canEditAccounts' => ! $teacher,
-            'registrationLink' => $tenant->slug === null ? null : route('register', ['madrasa' => $tenant->slug]),
+            'registrationLink' => MadrasaHost::url($tenant, 'register')
+                ?? ($tenant->slug === null ? null : route('register', ['madrasa' => $tenant->slug])),
             'invitations' => $teacher || $request->user()->isBranchAdmin() ? [] : TenantInvitation::query()->where('tenant_id', $tenant->id)->pending()
                 ->latest('id')->get()
                 ->map(fn (TenantInvitation $invitation): array => [

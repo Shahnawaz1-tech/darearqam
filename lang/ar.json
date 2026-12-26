@@ -1523,5 +1523,20 @@
     "If this was not you, change your password now and tell the office.": "إن لم تكن أنت من فعل ذلك فغيّر كلمة المرور الآن وأخبر المكتب.",
     "Open security settings": "فتح إعدادات الأمان",
     "The provided two factor authentication code was invalid.": "هذا الرمز غير صحيح. اكتب الرمز الظاهر الآن في التطبيق.",
-    "The provided two factor recovery code was invalid.": "رمز الاسترداد هذا غير صحيح أو سبق استخدامه."
+    "The provided two factor recovery code was invalid.": "رمز الاسترداد هذا غير صحيح أو سبق استخدامه.",
+    "Own domains are switched off on this server.": "النطاقات الخاصة متوقفة على هذا الخادم.",
+    "This madrasa is not open, so it cannot have a domain.": "هذه المدرسة غير مفتوحة، لذلك لا يمكن أن يكون لها نطاق.",
+    "Enter a full domain, for example jamia-example.com.": "أدخل نطاقًا كاملًا، مثل jamia-example.com.",
+    "This address belongs to the platform itself. Enter a domain the madrasa owns.": "هذا العنوان تابع للمنصة نفسها. أدخل نطاقًا تملكه المدرسة.",
+    "This domain is already in the list.": "هذا النطاق موجود في القائمة من قبل.",
+    "DNS did not answer. Try again in a few minutes.": "لم يستجب DNS. حاول مرة أخرى بعد بضع دقائق.",
+    "The record is not there yet. After it is added, it can take some hours until it is seen everywhere.": "السجل غير موجود بعد. قد يستغرق ظهوره في كل مكان بضع ساعات بعد إضافته.",
+    "There is a record, but not with the right value. Copy it again from the steps.": "يوجد سجل، لكن قيمته غير صحيحة. انسخها مرة أخرى من الخطوات.",
+    "Check the domain first.": "تحقق من النطاق أولًا.",
+    "The domain is written down. It opens after the DNS record is found.": "سُجّل النطاق. ويفتح بعد العثور على سجل DNS.",
+    "The record is right. The domain now opens this madrasa.": "السجل صحيح. والنطاق يفتح الآن هذه المدرسة.",
+    "People are now sent to this domain.": "يُوجَّه الناس الآن إلى هذا النطاق.",
+    "People are sent to the platform address again.": "يُوجَّه الناس إلى عنوان المنصة من جديد.",
+    "The domain is removed. It no longer opens the madrasa.": "أُزيل النطاق ولم يعد يفتح المدرسة.",
+    "This login does not belong to this madrasa. Sign in at the address of your own madrasa.": "هذا الحساب لا يتبع هذه المدرسة. سجّل الدخول من عنوان مدرستك."
 }

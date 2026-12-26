@@ -6,6 +6,7 @@ use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RequireTenantRole;
+use App\Http\Middleware\ResolveMadrasaHost;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\SetTenantContext;
 use App\Jobs\MarkOverdueFeeInvoices;
@@ -64,7 +65,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
-        $middleware->web(append: [
+        $middleware->api(prepend: [ResolveMadrasaHost::class]);
+        $middleware->web(prepend: [ResolveMadrasaHost::class], append: [
             HandleAppearance::class,
             SetTenantContext::class,
             SetLocale::class,

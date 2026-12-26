@@ -4,7 +4,7 @@ Date: 26 December 2026. Branch `shan_darearqam`, commit `5945183`. Phase 1 of th
 
 Section 5 (separate databases) needs your review before any of it is built.
 
-**Update, 26 December 2026: steps 1 to 5 of section 7 are built.** Sections 1 to 4 describe the state before that. What changed is in sections 9 to 12.
+**Update, 26 December 2026: steps 1 to 6 of section 7 are built.** Sections 1 to 4 describe the state before that. What changed is in sections 9 to 13.
 
 ## 1. Summary
 
@@ -405,3 +405,32 @@ One migration, `2028_01_08_000001_add_platform_roles_and_two_factor`: four empty
 - No table with stored totals (5.8). It is only needed once databases are separate, and that is not approved. The figures are counted in one class, `PlatformFigures`, so the source can be changed in one place.
 - Madrasas are not forced to use two-factor sign-in. Their people may switch it on.
 - The names of madrasa owners and admins are visible to support, because helping them needs that.
+
+## 13. Built: step 6
+
+### Addresses
+
+`PLATFORM_DOMAIN` in `.env` switches it on. **It is empty until the real domain is known (decision RR), and then everything works as before.** With it, every madrasa is at `name.yourdomain`, and may use a verified domain of its own. What the server needs is in [DOMAINS.md](DOMAINS.md).
+
+- A host name that belongs to nobody gets "not found" before any page, sign-in or session. The same goes for madrasas that are waiting, declined or deleted, and for domains that are not proved yet.
+- The host name only finds a madrasa. What someone may do there is still decided by membership, so a session carried to another madrasa's address opens nothing.
+- At a madrasa's address only its own people and people it invited can sign in, and only that madrasa is there for someone who belongs to several. A registration there is always for that madrasa.
+- `/platform`, the software page and the legal pages are only at the main address.
+- A closed website shows the sign-in page, never the website of another madrasa. A suspended madrasa stays closed.
+- The sign-in page, the browser tab and the installed app carry the madrasa's name and logo.
+- Links in the office, admission messages and search engines use the madrasa's own address. `/m/name` keeps working.
+- Codes printed on certificates and ID cards always use the main address. At a madrasa's address they answer only for its own papers.
+
+### Web addresses (`/platform/domains`)
+
+Only for the owner of the platform: the address of every madrasa, and the domains madrasas own. A domain is written down, proved with a DNS record of the type `TXT`, and only then opens. Making it the main address is a separate step, because it may not point to the server yet. Every step is in the activity list.
+
+### Database
+
+One migration, `2028_01_09_000001_add_tenant_domains`: one new table. Undoing it stops while a madrasa has a domain. See `PROGRESS.md` for where it has run.
+
+### Different from the plan
+
+- The central routes need no separate database yet: that is step 7 and waits for your approval of section 5.
+- A domain is checked once, not again later. Certificates are made on the server, not by the application.
+- The logo of a madrasa can have any shape, so the installed app shows the plain mark with the madrasa's name.

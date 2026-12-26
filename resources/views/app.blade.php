@@ -8,8 +8,16 @@
         <meta name="mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-status-bar-style" content="default">
-        <link rel="manifest" href="/manifest.webmanifest">
-        <link rel="apple-touch-icon" href="/pwa-icon-192.png">
+        @php($madrasaHost = $page['props']['madrasaHost'] ?? null)
+        @if ($madrasaHost)
+            {{-- At its own address the installed app carries the madrasa's name, not another one's seal. --}}
+            <link rel="manifest" href="{{ route('madrasa.manifest', absolute: false) }}">
+            <link rel="icon" href="{{ $madrasaHost['logo_url'] }}">
+            <link rel="apple-touch-icon" href="{{ $madrasaHost['logo_url'] }}">
+        @else
+            <link rel="manifest" href="/manifest.webmanifest">
+            <link rel="apple-touch-icon" href="/pwa-icon-192.png">
+        @endif
 
         {{-- Apply the saved theme before first paint so pages never flash the wrong mode. --}}
         <script>
@@ -40,7 +48,7 @@
             <meta name="robots" content="noindex, nofollow">
         @endif
 
-        <title inertia>{{ $seo['title'] ?? config('app.name', 'Madrasa Dar e Arqam') }}</title>
+        <title inertia>{{ $seo['title'] ?? $madrasaHost['name'] ?? config('app.name', 'Madrasa Dar e Arqam') }}</title>
 
         @viteReactRefresh
         @vite(['resources/css/app.css', 'resources/js/app.tsx'])

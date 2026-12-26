@@ -28,7 +28,7 @@ export function useBrand() {
 
     return {
         platform: false,
-        name: current?.name ?? t('brand.name'),
+        name: current?.name ?? props.madrasaHost?.name ?? t('brand.name'),
         role: current
             ? t(`role.${current.role}` as TranslationKey)
             : t('brand.place'),

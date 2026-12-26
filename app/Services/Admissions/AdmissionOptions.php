@@ -137,7 +137,7 @@ class AdmissionOptions
         return [
             'open' => $madrasa->admissions_open,
             'website_open' => PublicTenant::isOpen($madrasa),
-            'url' => $madrasa->slug === null ? null : route('madrasa-site.apply', ['site' => $madrasa->slug]),
+            'url' => PublicTenant::link($madrasa, 'apply'),
             'reason' => $this->closedBecause($madrasa),
         ];
     }

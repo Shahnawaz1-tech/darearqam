@@ -3,6 +3,8 @@
 namespace App\Support;
 
 use App\Support\Homepage\PublicTenant;
+use App\Tenancy\MadrasaHost;
+use Illuminate\Support\Str;
 
 /**
  * Server-rendered metadata for indexable public pages. Pages without it are
@@ -18,7 +20,8 @@ final class PublicSeo
         return [
             'title' => $title,
             'description' => $description,
-            'url' => $base.'/'.ltrim($path, '/'),
+            // A madrasa with its own address is given as a full one.
+            'url' => Str::isUrl($path, ['http', 'https']) ? $path : $base.'/'.ltrim($path, '/'),
             'image' => self::image($base),
         ];
     }
@@ -29,7 +32,7 @@ final class PublicSeo
      */
     private static function image(string $base): ?string
     {
-        $madrasa = PublicTenant::base() === '/madrasa' ? null : PublicTenant::find();
+        $madrasa = MadrasaHost::current() ?? (PublicTenant::base() === '/madrasa' ? null : PublicTenant::find());
 
         if ($madrasa === null) {
             return $base.'/pwa-icon-512.png';

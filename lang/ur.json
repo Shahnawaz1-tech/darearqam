@@ -1523,5 +1523,20 @@
     "If this was not you, change your password now and tell the office.": "اگر یہ آپ نے نہیں کیا تو ابھی اپنا پاس ورڈ بدلیں اور دفتر کو بتائیں۔",
     "Open security settings": "سیکیورٹی کی ترتیبات کھولیں",
     "The provided two factor authentication code was invalid.": "یہ کوڈ درست نہیں۔ ایپ میں ابھی نظر آنے والا کوڈ لکھیں۔",
-    "The provided two factor recovery code was invalid.": "یہ متبادل کوڈ درست نہیں یا پہلے استعمال ہو چکا ہے۔"
+    "The provided two factor recovery code was invalid.": "یہ متبادل کوڈ درست نہیں یا پہلے استعمال ہو چکا ہے۔",
+    "Own domains are switched off on this server.": "اس سرور پر اپنے ڈومین بند ہیں۔",
+    "This madrasa is not open, so it cannot have a domain.": "یہ مدرسہ کھلا نہیں ہے، اس لیے اس کا ڈومین نہیں ہو سکتا۔",
+    "Enter a full domain, for example jamia-example.com.": "پورا ڈومین لکھیں، مثلاً jamia-example.com۔",
+    "This address belongs to the platform itself. Enter a domain the madrasa owns.": "یہ پتہ خود پلیٹ فارم کا ہے۔ وہ ڈومین لکھیں جو مدرسے کا اپنا ہو۔",
+    "This domain is already in the list.": "یہ ڈومین پہلے سے فہرست میں ہے۔",
+    "DNS did not answer. Try again in a few minutes.": "DNS نے جواب نہیں دیا۔ چند منٹ بعد دوبارہ کوشش کریں۔",
+    "The record is not there yet. After it is added, it can take some hours until it is seen everywhere.": "ریکارڈ ابھی موجود نہیں ہے۔ شامل کرنے کے بعد ہر جگہ نظر آنے میں کچھ گھنٹے لگ سکتے ہیں۔",
+    "There is a record, but not with the right value. Copy it again from the steps.": "ریکارڈ موجود ہے لیکن اس کی قدر درست نہیں۔ اسے مراحل سے دوبارہ کاپی کریں۔",
+    "Check the domain first.": "پہلے ڈومین کی تصدیق کریں۔",
+    "The domain is written down. It opens after the DNS record is found.": "ڈومین درج ہو گیا۔ DNS ریکارڈ ملنے کے بعد یہ کھلے گا۔",
+    "The record is right. The domain now opens this madrasa.": "ریکارڈ درست ہے۔ ڈومین اب یہ مدرسہ کھولتا ہے۔",
+    "People are now sent to this domain.": "لوگوں کو اب اسی ڈومین پر بھیجا جائے گا۔",
+    "People are sent to the platform address again.": "لوگوں کو پھر سے پلیٹ فارم والے پتے پر بھیجا جائے گا۔",
+    "The domain is removed. It no longer opens the madrasa.": "ڈومین ہٹا دیا گیا۔ اب یہ مدرسہ نہیں کھولتا۔",
+    "This login does not belong to this madrasa. Sign in at the address of your own madrasa.": "یہ لاگ اِن اس مدرسے کا نہیں ہے۔ اپنے مدرسے کے پتے پر سائن اِن کریں۔"
 }

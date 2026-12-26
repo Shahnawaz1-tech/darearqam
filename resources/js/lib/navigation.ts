@@ -106,6 +106,7 @@ import {
     home as platformHome,
 } from '@/routes/platform';
 import { index as platformDemoRequests } from '@/routes/platform/demo-requests';
+import { index as platformDomains } from '@/routes/platform/domains';
 import { index as platformInvoices } from '@/routes/platform/invoices';
 import { index as platformMadrasas } from '@/routes/platform/madrasas';
 import { index as platformPayments } from '@/routes/platform/payments';
@@ -1058,6 +1059,13 @@ const PLATFORM_GROUPS: NavGroup[] = [
                 label: 'nav.websiteContent',
                 href: platformSite.url(),
                 icon: Palette,
+                requires: ['platform.manage'],
+            },
+            {
+                key: 'platform-domains',
+                label: 'nav.platformDomains',
+                href: platformDomains.url(),
+                icon: Globe,
                 requires: ['platform.manage'],
             },
             {

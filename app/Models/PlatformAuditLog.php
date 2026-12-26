@@ -39,7 +39,10 @@ class PlatformAuditLog extends Model
             'owner_added', 'owner_removed', 'staff_added', 'staff_role_changed', 'staff_removed', 'staff_link_made',
             'two_factor_on', 'two_factor_off',
         ],
-        'website' => ['demo_request_changed', 'site_changed'],
+        'website' => [
+            'domain_added', 'domain_verified', 'domain_main', 'domain_not_main', 'domain_removed',
+            'demo_request_changed', 'site_changed',
+        ],
     ];
 
     protected $fillable = ['tenant_id', 'actor_id', 'action', 'note', 'changes'];

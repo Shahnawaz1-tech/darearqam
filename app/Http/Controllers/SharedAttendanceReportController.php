@@ -7,6 +7,7 @@ use App\Models\Student;
 use App\Models\Tenant;
 use App\Services\Attendance\ParentReports;
 use App\Support\Homepage\PublicTenant;
+use App\Tenancy\MadrasaHost;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -19,7 +20,7 @@ class SharedAttendanceReportController extends Controller
     {
         $record = Student::withoutGlobalScope(TenantScope::class)->where('status', 'active')->find($student);
         $tenant = $record === null ? null : Tenant::query()->where('status', Tenant::STATUS_ACTIVE)->find($record->tenant_id);
-        abort_if($record === null || $tenant === null, 404);
+        abort_if($record === null || $tenant === null || ! MadrasaHost::allows($tenant->id), 404);
 
         return PublicTenant::run($tenant, function () use ($record, $tenant, $kind, $from): Response {
             app()->setLocale((string) ($tenant->default_locale ?: app()->getLocale()));

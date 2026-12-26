@@ -15,6 +15,7 @@ use App\Support\Homepage\PublicImage;
 use App\Support\Homepage\PublicTenant;
 use App\Support\Homepage\StarterContent;
 use App\Support\MadrasaAddress;
+use App\Tenancy\MadrasaHost;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
@@ -24,6 +25,7 @@ use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 /** Owner and admin only; see routes/web.php. All queries are tenant-scoped. */
 class HomepageController extends Controller
@@ -82,7 +84,7 @@ class HomepageController extends Controller
     }
 
     /** Opens or closes the website, and sets its address. */
-    public function publish(Request $request): RedirectResponse
+    public function publish(Request $request): HttpResponse
     {
         $tenant = $this->tenants->current() ?? abort(403);
         $request->merge(['slug' => MadrasaAddress::clean($request->input('slug'))]);
@@ -93,21 +95,29 @@ class HomepageController extends Controller
 
         $tenant->forceFill(['website_enabled' => $data['enabled'], 'slug' => $data['slug']])->save();
 
+        // The address this page was opened at has just stopped working.
+        if (MadrasaHost::current() !== null && MadrasaHost::find($request->getHost())?->is($tenant) !== true) {
+            return Inertia::location(MadrasaHost::url($tenant, 'admin/homepage') ?? MadrasaHost::mainUrl('admin/homepage'));
+        }
+
         return back()->with('success', $data['enabled'] ? __('Your website is open to visitors.') : __('Your website is closed to visitors.'));
     }
 
-    /** @return array{enabled: bool, always_open: bool, slug: string|null, url: string|null, base: string} */
+    /** @return array{enabled: bool, always_open: bool, slug: string|null, url: string|null, base: string, ending: string} */
     private function website(): array
     {
         $tenant = $this->tenants->current() ?? abort(403);
+        $domain = MadrasaHost::domain();
 
         return [
             'enabled' => $tenant->website_enabled,
             // The server settings already name this madrasa as the public one.
             'always_open' => PublicTenant::isConfigured($tenant),
             'slug' => $tenant->slug,
-            'url' => $tenant->slug === null ? null : route('madrasa-site.home', ['site' => $tenant->slug]),
-            'base' => route('home').'/m/',
+            'url' => PublicTenant::link($tenant),
+            // What stands before and after the name in the address.
+            'base' => $domain === null ? url('m').'/' : '',
+            'ending' => $domain === null ? '' : ".{$domain}",
         ];
     }
 

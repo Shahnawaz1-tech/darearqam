@@ -14,6 +14,7 @@ use App\Services\AttendanceQrCredentialService;
 use App\Services\Finance\FeePrinter;
 use App\Services\ResultCardPrinter;
 use App\Support\StudentAccess;
+use App\Tenancy\MadrasaHost;
 use App\Tenancy\TenantContext;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
@@ -272,7 +273,7 @@ class DocumentController extends Controller
             new SvgImageBackEnd
         );
         $writer = new Writer($renderer);
-        $qrSvg = $writer->writeString(route('documents.verify-certificate', ['token' => $certificate->verification_token]));
+        $qrSvg = $writer->writeString(MadrasaHost::lastingRoute('documents.verify-certificate', ['token' => $certificate->verification_token]));
 
         return response()->view('documents.certificate', [
             'tenant' => $tenant,

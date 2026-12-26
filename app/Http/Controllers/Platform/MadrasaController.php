@@ -25,6 +25,7 @@ use App\Services\SubscriptionSettings;
 use App\Support\Countries;
 use App\Support\Homepage\PublicTenant;
 use App\Support\WhatsApp;
+use App\Tenancy\MadrasaHost;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -235,7 +236,10 @@ class MadrasaController extends Controller
                 'approved_on' => $this->day($tenant->approved_at),
                 ...$tenant->only(['whatsapp', 'country', 'address', 'slug']),
                 'whatsapp_link' => WhatsApp::number($tenant->whatsapp),
-                'site' => $tenant->slug === null || ! PublicTenant::isOpen($tenant) ? null : route('madrasa-site.home', ['site' => $tenant->slug]),
+                'web_address' => PublicTenant::link($tenant),
+                'website_open' => PublicTenant::isOpen($tenant),
+                // Its people sign in there, also while the website is closed.
+                'own_address' => MadrasaHost::of($tenant) !== null,
                 'deleted_on' => $deleted ? $this->day($tenant->deleted_at) : null,
                 'kept_until' => $deleted ? $this->day($tenant->deleted_at?->addDays((int) config('madrasa.deleted_keep_days'))) : null,
             ],

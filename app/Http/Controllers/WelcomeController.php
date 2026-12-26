@@ -8,6 +8,7 @@ use App\Models\Student;
 use App\Services\MadrasaSite;
 use App\Support\Homepage\PublicTenant;
 use App\Support\PublicSeo;
+use App\Tenancy\MadrasaHost;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +26,11 @@ class WelcomeController extends Controller
         if ($request->user() && ! $onOwnAddress
             && ! ($request->boolean('preview') && $tenant !== null && PublicTenant::canPreview($request, $tenant))) {
             return to_route('dashboard');
+        }
+
+        // Its people still work at this address while the website is closed.
+        if ($tenant === null && MadrasaHost::current() !== null) {
+            return to_route('login');
         }
 
         $tenantId = $tenant?->id;
