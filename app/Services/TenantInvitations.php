@@ -6,6 +6,7 @@ use App\Models\Tenant;
 use App\Models\TenantInvitation;
 use App\Models\User;
 use App\Notifications\MadrasaInvitationNotification;
+use App\Support\Homepage\PublicTenant;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -37,7 +38,10 @@ class TenantInvitations
 
     public function accept(TenantInvitation $invitation, User $user): void
     {
-        DB::transaction(function () use ($invitation, $user): void {
+        $madrasa = $invitation->tenant()->firstOrFail();
+
+        // Whoever accepts may be working in another madrasa at this moment.
+        PublicTenant::run($madrasa, fn () => DB::transaction(function () use ($invitation, $user): void {
             $invitation = TenantInvitation::query()->forUser($user)->pending()
                 ->lockForUpdate()->findOrFail($invitation->id);
             $tenant = $invitation->tenant()->firstOrFail();
@@ -56,6 +60,6 @@ class TenantInvitations
             }
 
             $invitation->update(['accepted_at' => now()]);
-        });
+        }));
     }
 }

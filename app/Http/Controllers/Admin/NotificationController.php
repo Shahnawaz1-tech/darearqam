@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\Attendance\AttendanceSettings;
 use App\Services\Attendance\SessionClock;
 use App\Support\StudentAccess;
+use App\Tenancy\PlatformDatabase;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -99,7 +100,7 @@ class NotificationController extends Controller
     private function storedQuery(User $user, ?int $tenantId): Builder
     {
         /** @var Builder $query */
-        $query = DatabaseNotification::query()
+        $query = DatabaseNotification::on(PlatformDatabase::name())
             ->where('notifiable_type', $user->getMorphClass())
             ->where('notifiable_id', $user->getKey());
 

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\OnPlatform;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -21,6 +22,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class Plan extends Model
 {
+    use OnPlatform;
+
     protected $fillable = ['name', 'description', ...self::TERMS, 'is_active'];
 
     /** What a madrasa gets, and for how much. */

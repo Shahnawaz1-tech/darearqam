@@ -118,7 +118,7 @@ class PlanController extends Controller
     private function validated(Request $request, ?Plan $plan = null): array
     {
         return $request->validate([
-            'name' => ['required', 'string', 'max:100', Rule::unique('plans', 'name')->ignore($plan?->id)],
+            'name' => ['required', 'string', 'max:100', Rule::unique(Plan::class, 'name')->ignore($plan?->id)],
             'description' => ['nullable', 'string', 'max:500'],
             'student_limit' => self::LIMIT_RULES,
             'staff_limit' => self::LIMIT_RULES,

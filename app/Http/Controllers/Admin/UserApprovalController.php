@@ -8,6 +8,7 @@ use App\Notifications\RegistrationStatusNotification;
 use App\Services\PlanLimits;
 use App\Services\StudentAccountProvisioner;
 use App\Support\AccountProtection;
+use App\Tenancy\PlatformDatabase;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -71,7 +72,7 @@ class UserApprovalController
         return Inertia::render('admin/user-approval-detail', [
             'user' => $user->only(['id', 'name', 'email', 'phone', 'registration_role', 'registration_status', 'created_at', 'approved_at', 'rejected_at', 'rejection_reason', 'suspension_reason']),
             // Entries without a madrasa are older than the column. Another madrasa's are not shown.
-            'history' => DB::table('user_approval_logs')->where('user_id', $user->id)
+            'history' => PlatformDatabase::table('user_approval_logs')->where('user_id', $user->id)
                 ->where(fn ($log) => $log->whereNull('tenant_id')->orWhere('tenant_id', $context->current()?->getKey()))
                 ->latest()->get(['action', 'previous_status', 'new_status', 'reason', 'created_at']),
             'canSuspend' => ! $this->isTeacher($request, $context->current()),
@@ -138,7 +139,7 @@ class UserApprovalController
                 $user->is_active = false;
                 $user->suspension_reason = $data['reason'];
                 if (config('session.driver') === 'database') {
-                    DB::table(config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
+                    PlatformDatabase::table(config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
                 }
             }
             if ($action === 'reactivate') {
@@ -150,7 +151,7 @@ class UserApprovalController
             if ($action === 'approve' && $user->registration_role === Tenant::ROLE_STUDENT) {
                 $studentAccounts->ensureStudentRecord($user, $tenant, app(TenantContext::class));
             }
-            DB::table('user_approval_logs')->insert([
+            PlatformDatabase::table('user_approval_logs')->insert([
                 'user_id' => $user->id, 'performed_by' => $actor->id, 'action' => $action,
                 'tenant_id' => $user->registration_tenant_id,
                 'previous_status' => $from, 'new_status' => $to, 'reason' => $data['reason'] ?? null,

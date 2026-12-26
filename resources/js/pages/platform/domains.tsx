@@ -1,6 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { ExternalLink, Plus } from 'lucide-react';
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { isolate } from '@/components/admissions/isolate';
 import {
     ConfirmDialog,
@@ -12,7 +12,9 @@ import {
 } from '@/components/classwork/shared';
 import { cardClass, inputClass } from '@/components/exams/shared';
 import { FormDialog, useErrors } from '@/components/finance/dialogs';
+import { SearchBox, useFilters } from '@/components/finance/page';
 import { Panel, Pill, Table, useMoneySave } from '@/components/finance/shared';
+import { CopyLine } from '@/components/platform/copy-line';
 import { PlatformPage } from '@/components/platform/shared';
 import { Button } from '@/components/ui/button';
 import {
@@ -74,7 +76,7 @@ export default function PlatformDomains({
     const { t } = useI18n();
     const [adding, setAdding] = useState(false);
     const [doing, setDoing] = useState<Doing | null>(null);
-    const [search, setSearch] = useState(filters.search);
+    const list = useFilters(index.url(), filters);
     const chosen = domains.find((row) => row.id === doing?.id);
 
     // After a domain is written down, the next thing needed is its DNS record.
@@ -182,34 +184,13 @@ export default function PlatformDomains({
                             : 'platform.domains.placesOffHint',
                     )}
                 >
-                    <form
-                        onSubmit={(event: FormEvent) => {
-                            event.preventDefault();
-                            router.get(
-                                index.url(),
-                                search.trim() ? { search } : {},
-                                { preserveState: true, preserveScroll: true },
-                            );
-                        }}
-                        className="flex flex-wrap items-end gap-2"
-                    >
-                        <div className="min-w-0 flex-1 basis-64">
-                            <Field label={t('platform.domains.search')}>
-                                <input
-                                    type="search"
-                                    maxLength={100}
-                                    className={inputClass}
-                                    value={search}
-                                    onChange={(event) =>
-                                        setSearch(event.target.value)
-                                    }
-                                />
-                            </Field>
-                        </div>
-                        <Button type="submit" className="h-10">
-                            {t('platform.searchButton')}
-                        </Button>
-                    </form>
+                    <div className="flex">
+                        <SearchBox
+                            value={list.chosen.search}
+                            placeholder={t('platform.domains.search')}
+                            onType={list.type}
+                        />
+                    </div>
                     {madrasas.data.length === 0 ? (
                         <p className="text-sm text-muted-foreground">
                             {t('finance.noMatches')}
@@ -342,7 +323,7 @@ function DomainState({ row }: { row: OwnDomain }) {
 
     return (
         <>
-            <span className="inline-flex flex-wrap gap-1">
+            <span className="inline-flex flex-wrap gap-1 *:whitespace-normal">
                 <Pill tone={row.verified ? 'good' : 'wait'}>
                     {t(
                         row.verified
@@ -485,41 +466,6 @@ function AddDomain({
                 onCancel={onClose}
             />
         </FormDialog>
-    );
-}
-
-function CopyLine({ label, value }: { label: string; value: string }) {
-    const { t } = useI18n();
-    const [copied, setCopied] = useState(false);
-
-    return (
-        <div className="grid gap-1">
-            <span className="text-xs text-muted-foreground">{label}</span>
-            <span className="flex gap-2">
-                <input
-                    readOnly
-                    dir="ltr"
-                    value={value}
-                    aria-label={label}
-                    onFocus={(event) => event.target.select()}
-                    className={`${inputClass} font-mono text-xs`}
-                />
-                <Button
-                    type="button"
-                    variant="outline"
-                    className="h-10"
-                    onClick={() => {
-                        // Where the clipboard is blocked, the field can still be selected.
-                        navigator.clipboard
-                            ?.writeText(value)
-                            .then(() => setCopied(true))
-                            .catch(() => undefined);
-                    }}
-                >
-                    {t(copied ? 'logins.copied' : 'platform.domains.copy')}
-                </Button>
-            </span>
-        </div>
     );
 }
 

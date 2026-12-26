@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\OnPlatform;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -23,6 +24,8 @@ use Illuminate\Support\Carbon;
  */
 class TenantDomain extends Model
 {
+    use OnPlatform;
+
     protected $fillable = ['tenant_id', 'host', 'token', 'added_by', 'added_by_name'];
 
     protected function casts(): array

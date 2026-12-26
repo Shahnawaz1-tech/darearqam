@@ -168,6 +168,8 @@ APP_DEBUG=false
 APP_URL=https://your-domain.example
 # Optional: madrasas at name.your-domain.example. See docs/DOMAINS.md.
 PLATFORM_DOMAIN=
+# Optional: a database for each madrasa. See docs/SEPARATE_DATABASES.md.
+MADRASA_OWN_DATABASES=false
 SESSION_DRIVER=database
 CACHE_STORE=database
 QUEUE_CONNECTION=database
@@ -180,6 +182,7 @@ composer install --no-dev --optimize-autoloader
 npm ci
 npm run build
 php artisan migrate --force
+php artisan madrasa:migrate
 php artisan optimize
 ```
 
@@ -188,3 +191,11 @@ Because `QUEUE_CONNECTION=database` is used, keep `php artisan queue:work
 
 Configure the web server document root to `public/`, enable HTTPS, and schedule
 `php artisan schedule:run` at one-minute intervals if scheduled tasks are used.
+
+Madrasas can pay their plan invoices online once you have entered your own
+gateway keys. This needs HTTPS, the scheduler and the queue worker. See
+[docs/ONLINE_PAYMENTS.md](docs/ONLINE_PAYMENTS.md).
+
+A madrasa that was erased for good can be brought back from its last backup with
+`php artisan madrasa:bring-back backups/madrasa-…`. See
+[docs/ERASING_A_MADRASA.md](docs/ERASING_A_MADRASA.md).

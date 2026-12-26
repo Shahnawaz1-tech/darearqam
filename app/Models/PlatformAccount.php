@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\OnPlatform;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
@@ -19,6 +20,8 @@ use Illuminate\Support\Carbon;
  */
 class PlatformAccount extends Model
 {
+    use OnPlatform;
+
     public const DETAILS = ['name', 'account_title', 'account_number', 'iban'];
 
     protected $fillable = [...self::DETAILS, 'updated_by_name'];

@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\PlatformAuditLog;
+use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -59,6 +60,12 @@ Artisan::command('two-factor:off {email : The email of the account}', function (
 })->purpose('Switch off two-factor sign-in for an account whose holder lost the phone and the codes');
 
 Artisan::command('student-files:secure-uploads {--apply : Back up, copy, verify, and remove eligible public student files} {--backup-dir= : Relative directory on private storage for the backup and manifest}', function () {
+    if (Tenant::query()->get()->contains(fn (Tenant $madrasa): bool => $madrasa->hasOwnDatabase())) {
+        $this->error('Not possible any more: a madrasa has its own database, and this only knows the records in the shared one.');
+
+        return 1;
+    }
+
     $apply = (bool) $this->option('apply');
     $public = Storage::disk('public');
     $private = Storage::disk('private');
@@ -370,6 +377,12 @@ Artisan::command('student-files:secure-uploads {--apply : Back up, copy, verify,
 })->purpose('Back up, verify, and move sensitive student files out of public storage');
 
 Artisan::command('student-files:restore-public {backup-dir : Backup directory created by student-files:secure-uploads}', function () {
+    if (Tenant::query()->get()->contains(fn (Tenant $madrasa): bool => $madrasa->hasOwnDatabase())) {
+        $this->error('Not possible any more: a madrasa has its own database, and this only knows the records in the shared one.');
+
+        return 1;
+    }
+
     $backupDir = trim(str_replace('\\', '/', (string) $this->argument('backup-dir')), '/');
     if ($backupDir === '' || preg_match('#(^|/)\.\.(/|$)#', $backupDir) || str_contains($backupDir, "\0")) {
         $this->error('The backup directory must be a safe relative path.');

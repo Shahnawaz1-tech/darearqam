@@ -54,7 +54,7 @@ class DomainController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'tenant_id' => ['required', 'integer', Rule::exists('tenants', 'id')],
+            'tenant_id' => ['required', 'integer', Rule::exists(Tenant::class, 'id')],
             'host' => ['required', 'string', 'max:255'],
         ]);
         $domain = $this->domains->add(Tenant::query()->findOrFail($request->integer('tenant_id')), $data['host'], $this->actor($request));

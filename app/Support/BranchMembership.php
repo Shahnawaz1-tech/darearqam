@@ -5,9 +5,11 @@ namespace App\Support;
 use App\Models\Branch;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Tenancy\MadrasaDatabases;
+use App\Tenancy\PlatformDatabase;
 use App\Tenancy\TenantContext;
 use Illuminate\Contracts\Database\Query\Builder;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Database\Connection;
 use InvalidArgumentException;
 
 /**
@@ -18,7 +20,7 @@ class BranchMembership
 {
     public function of(User $user, int $tenantId): ?int
     {
-        $branchId = DB::table('tenant_user')
+        $branchId = PlatformDatabase::table('tenant_user')
             ->where('tenant_id', $tenantId)
             ->where('user_id', $user->getKey())
             ->value('branch_id');
@@ -38,6 +40,15 @@ class BranchMembership
     {
         $tenantId ??= app(TenantContext::class)->current()?->getKey();
 
+        // People's own records are asked by number when the memberships are in another database.
+        $connection = $query->getConnection();
+        if (app(MadrasaDatabases::class)->split() && $connection instanceof Connection && $connection->getName() !== PlatformDatabase::name()) {
+            $query->whereIn($userColumn, PlatformDatabase::table('tenant_user')
+                ->where('tenant_id', $tenantId ?? 0)->where('branch_id', $branchId)->pluck('user_id'));
+
+            return $query;
+        }
+
         $query->whereExists(fn ($member) => $member->selectRaw('1')
             ->from('tenant_user as branch_member')
             ->whereColumn('branch_member.user_id', $userColumn)
@@ -54,7 +65,7 @@ class BranchMembership
             throw new InvalidArgumentException('The branch belongs to another madrasa.');
         }
 
-        DB::table('tenant_user')
+        PlatformDatabase::table('tenant_user')
             ->where('tenant_id', $tenant->getKey())
             ->where('user_id', $user->getKey())
             ->update(['branch_id' => $branch?->getKey(), 'updated_at' => now()]);

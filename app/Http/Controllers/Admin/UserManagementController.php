@@ -11,7 +11,9 @@ use App\Services\AccountSuspension;
 use App\Support\AccountProtection;
 use App\Support\BranchMembership;
 use App\Support\StudentAccess;
+use App\Tenancy\MadrasaDatabases;
 use App\Tenancy\MadrasaHost;
+use App\Tenancy\PlatformDatabase;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -49,8 +51,8 @@ class UserManagementController
             $branchId = app(StudentAccess::class)->branchLimit($request->user()) ?? 0;
             $baseQuery->where(fn ($visible) => $visible
                 ->where(fn ($members) => app(BranchMembership::class)->limit($members, $branchId, 'users.id', (int) $tenant->id))
-                ->orWhereIn('users.id', Student::query()->where('tenant_id', $tenant->id)
-                    ->where('branch_id', $branchId)->whereNotNull('user_id')->select('user_id')));
+                ->orWhereIn('users.id', app(MadrasaDatabases::class)->values(Student::query()->where('tenant_id', $tenant->id)
+                    ->where('branch_id', $branchId)->whereNotNull('user_id'), 'user_id')));
         }
         $query = clone $baseQuery;
 
@@ -135,7 +137,7 @@ class UserManagementController
         $this->authorizeUserManagement($request, $tenant, 'create');
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
+            'email' => ['required', 'email', 'max:255', Rule::unique(User::class, 'email')],
             'phone' => ['nullable', 'string', 'max:32'],
             'role' => ['required', Rule::in($this->isTeacher($request, $tenant) ? [Tenant::ROLE_STUDENT, Tenant::ROLE_PARENT] : self::EDITABLE_ROLES)],
             'password' => ['required', 'string', 'confirmed', Password::default()],
@@ -158,7 +160,7 @@ class UserManagementController
             $user->must_change_password = true;
             $user->save();
             $tenant->users()->attach($user->id, ['role' => $data['role']]);
-            DB::table('user_approval_logs')->insert([
+            PlatformDatabase::table('user_approval_logs')->insert([
                 'user_id' => $user->id, 'performed_by' => $request->user()->id, 'action' => 'created', 'tenant_id' => $tenant->id,
                 'previous_status' => null, 'new_status' => 'approved', 'created_at' => now(), 'updated_at' => now(),
             ]);
@@ -178,7 +180,7 @@ class UserManagementController
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'email' => ['required', 'email', 'max:255', Rule::unique(User::class, 'email')->ignore($user->id)],
             'phone' => ['nullable', 'string', 'max:32'],
             'role' => ['nullable', Rule::in(self::EDITABLE_ROLES)],
         ]);
@@ -246,7 +248,7 @@ class UserManagementController
                 }
             }
             $user->save();
-            DB::table('user_approval_logs')->insert([
+            PlatformDatabase::table('user_approval_logs')->insert([
                 'user_id' => $user->id, 'performed_by' => $request->user()->id, 'action' => 'removed', 'tenant_id' => $tenant->id,
                 'previous_status' => $previous, 'new_status' => 'removed', 'created_at' => now(), 'updated_at' => now(),
             ]);

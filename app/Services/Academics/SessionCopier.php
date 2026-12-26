@@ -7,6 +7,7 @@ use App\Models\MadrasaClass;
 use App\Models\StudentSection;
 use App\Models\Subject;
 use App\Models\User;
+use App\Tenancy\PlatformDatabase;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -36,7 +37,7 @@ class SessionCopier
         }
 
         return DB::transaction(function () use ($from, $to, $classIds, $with, $by): array {
-            DB::table('tenants')->where('id', $to->tenant_id)->lockForUpdate()->first();
+            PlatformDatabase::table('tenants')->where('id', $to->tenant_id)->lockForUpdate()->first();
             $classes = $this->classesOf($from)->whereKey($classIds)->orderBy('id')->get();
             $done = ['classes' => 0, 'sections' => 0, 'subjects' => 0, 'skipped' => 0];
 

@@ -194,9 +194,9 @@ export default function SiteSettings({ site }: { site: SiteContent }) {
                                 return (
                                     <li
                                         key={feature.key}
-                                        className="flex items-center gap-3 rounded-lg border border-border px-3 py-2"
+                                        className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 sm:gap-3"
                                     >
-                                        <span className="min-w-0 flex-1 truncate text-sm">
+                                        <span className="min-w-0 flex-1 text-sm break-words">
                                             {name}
                                         </span>
                                         <label className="flex items-center gap-1.5 text-sm">

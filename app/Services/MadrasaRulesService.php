@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\MadrasaRuleVersion;
+use App\Tenancy\PlatformDatabase;
 use DomainException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -178,7 +179,7 @@ class MadrasaRulesService
 
     private function lockTenant(int $tenantId): void
     {
-        DB::table('tenants')->where('id', $tenantId)->lockForUpdate()->firstOrFail();
+        PlatformDatabase::table('tenants')->where('id', $tenantId)->lockForUpdate()->firstOrFail();
     }
 
     private function validateDraft(array $data): void

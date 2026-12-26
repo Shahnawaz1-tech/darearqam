@@ -5,6 +5,7 @@ namespace App\Services\Syllabus;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Academics\TeacherAssignments;
+use App\Tenancy\PlatformDatabase;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -85,7 +86,7 @@ class TeachingRights
     {
         $tenantId = $this->context->current()?->getKey();
 
-        return $tenantId === null ? null : DB::table('tenant_user')
+        return $tenantId === null ? null : PlatformDatabase::table('tenant_user')
             ->where('tenant_id', $tenantId)->where('user_id', $user->id)->whereNull('suspended_at')->value('role');
     }
 

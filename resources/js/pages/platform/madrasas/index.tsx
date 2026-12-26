@@ -18,6 +18,8 @@ import {
 import { Pill, Table } from '@/components/finance/shared';
 import { DeleteMadrasa } from '@/components/platform/delete-madrasa';
 import {
+    DatabaseBadge,
+    GONE,
     MadrasaLogo,
     PlatformPage,
     StateBadge,
@@ -26,6 +28,7 @@ import {
     type MadrasaSummary,
 } from '@/components/platform/shared';
 import { Button } from '@/components/ui/button';
+import { useRefresh } from '@/hooks/use-refresh';
 import { useI18n } from '@/lib/i18n';
 import { create, edit, index, restore, show } from '@/routes/platform/madrasas';
 
@@ -39,7 +42,7 @@ const STATUSES: MadrasaStatus[] = [
     'pending',
     'suspended',
     'rejected',
-    'deleted',
+    ...GONE,
 ];
 
 const NO_FILTERS = {
@@ -68,10 +71,11 @@ export default function Madrasas({
     const list = useFilters(index.url(), filters);
     const { ask, dialog } = useQuestion();
     const [deleting, setDeleting] = useState<Row | null>(null);
+    useRefresh(60000, ['madrasas', 'counts']);
     const filtered = Boolean(filters.search || filters.plan);
     const count = (status: MadrasaStatus) => counts[status] ?? 0;
     const open = STATUSES.reduce(
-        (sum, status) => sum + (status === 'deleted' ? 0 : count(status)),
+        (sum, status) => sum + (GONE.includes(status) ? 0 : count(status)),
         0,
     );
     // A rare status takes no room until there is one of it.
@@ -213,7 +217,10 @@ export default function Madrasas({
                                 {
                                     label: t('platform.status'),
                                     cell: (row) => (
-                                        <StateBadge state={row.state} />
+                                        <span className="inline-flex flex-wrap gap-1">
+                                            <StateBadge state={row.state} />
+                                            <DatabaseBadge madrasa={row} />
+                                        </span>
                                     ),
                                 },
                                 {
@@ -275,7 +282,7 @@ export default function Madrasas({
                                             href: show.url(row.id),
                                         },
                                         can['platform.help'] === true &&
-                                            row.status !== 'deleted' && {
+                                            !GONE.includes(row.status) && {
                                                 label: t('platform.edit.title'),
                                                 icon: Pencil,
                                                 href: edit.url(row.id),

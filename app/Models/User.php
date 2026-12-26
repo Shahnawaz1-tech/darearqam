@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\PlatformRole;
+use App\Models\Concerns\OnPlatform;
 use App\Support\BranchMembership;
 use App\Tenancy\TenantContext;
 use Database\Factories\UserFactory;
@@ -57,7 +58,7 @@ class User extends Authenticatable implements MustVerifyEmail
     protected $appends = ['avatar'];
 
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable, TwoFactorAuthenticatable;
+    use HasFactory, Notifiable, OnPlatform, TwoFactorAuthenticatable;
 
     /**
      * The tenants this user can access.

@@ -11,7 +11,7 @@ export function AdminPageContent({
     ...props
 }: AdminPageContentProps) {
     return (
-        <main
+        <div
             className={cn(
                 'mx-auto w-full max-w-[1600px] min-w-0 space-y-6 p-4 sm:p-6 lg:p-8',
                 className,
@@ -19,6 +19,6 @@ export function AdminPageContent({
             {...props}
         >
             {children}
-        </main>
+        </div>
     );
 }

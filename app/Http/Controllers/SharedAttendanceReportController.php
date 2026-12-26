@@ -2,12 +2,13 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Scopes\TenantScope;
 use App\Models\Student;
 use App\Models\Tenant;
 use App\Services\Attendance\ParentReports;
 use App\Support\Homepage\PublicTenant;
 use App\Tenancy\MadrasaHost;
+use App\Tenancy\PlatformDatabase;
+use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -16,13 +17,15 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class SharedAttendanceReportController extends Controller
 {
-    public function __invoke(int $student, string $kind, string $from): Response
+    public function __invoke(Request $request, int $student, string $kind, string $from): Response
     {
-        $record = Student::withoutGlobalScope(TenantScope::class)->where('status', 'active')->find($student);
-        $tenant = $record === null ? null : Tenant::query()->where('status', Tenant::STATUS_ACTIVE)->find($record->tenant_id);
-        abort_if($record === null || $tenant === null || ! MadrasaHost::allows($tenant->id), 404);
+        // The madrasa is part of the signed link. Links from before that are all of students in the shared database.
+        $madrasa = $request->integer('madrasa') ?: PlatformDatabase::table('students')->where('id', $student)->value('tenant_id');
+        $tenant = $madrasa === null ? null : Tenant::query()->where('status', Tenant::STATUS_ACTIVE)->find((int) $madrasa);
+        abort_if($tenant === null || ! MadrasaHost::allows($tenant->id), 404);
 
-        return PublicTenant::run($tenant, function () use ($record, $tenant, $kind, $from): Response {
+        return PublicTenant::run($tenant, function () use ($student, $tenant, $kind, $from): Response {
+            $record = Student::query()->where('status', 'active')->findOrFail($student);
             app()->setLocale((string) ($tenant->default_locale ?: app()->getLocale()));
             $reports = app(ParentReports::class);
             $record->load(['class:id,name,tenant_id', 'section:id,name,tenant_id']);

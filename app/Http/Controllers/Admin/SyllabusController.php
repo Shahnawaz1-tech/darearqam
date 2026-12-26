@@ -12,9 +12,9 @@ use App\Models\Tenant;
 use App\Services\SyllabusCoverageService;
 use App\Tenancy\TenantContext;
 use App\Support\SafeCsv;
+use App\Tenancy\PlatformDatabase;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -122,7 +122,7 @@ class SyllabusController extends Controller
                     $branchId = app(\App\Support\StudentAccess::class)->authorizedBranchId($request->user());
                     $classes->where('branch_id', $branchId ?? 0);
                 }))->orderBy('name')->get(['id', 'name', 'class_id', 'unit_type', 'total_units']),
-            'teachers' => DB::table('tenant_user')->join('users', 'users.id', '=', 'tenant_user.user_id')
+            'teachers' => PlatformDatabase::table('tenant_user')->join('users', 'users.id', '=', 'tenant_user.user_id')
                 ->where('tenant_user.tenant_id', app(TenantContext::class)->current()?->id)
                 ->where('tenant_user.role', Tenant::ROLE_STAFF)
                 // As in the timetable: a branch sees its own teachers and those of no branch.

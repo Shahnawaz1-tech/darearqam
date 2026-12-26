@@ -39,7 +39,7 @@ class MadrasaRequest extends FormRequest
     public function rules(): array
     {
         $madrasa = $this->madrasa();
-        $number = Rule::unique('tenants', 'registration_number');
+        $number = Rule::unique(Tenant::class, 'registration_number');
 
         return [
             'name' => ['required', 'string', 'max:120'],

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Platform;
 
 use App\Http\Controllers\Controller;
+use App\Models\Plan;
 use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\User;
@@ -20,7 +21,7 @@ class SubscriptionController extends Controller
     public function update(Request $request, Tenant $tenant): RedirectResponse
     {
         $data = $request->validate([
-            'plan_id' => ['nullable', 'integer', Rule::exists('plans', 'id')->where(
+            'plan_id' => ['nullable', 'integer', Rule::exists(Plan::class, 'id')->where(
                 fn ($query) => $query->where(fn ($either) => $either->where('is_active', true)->orWhere('id', $tenant->plan_id)),
             )],
             'billing' => ['nullable', Rule::in(Subscription::BILLING)],

@@ -5,13 +5,15 @@ namespace App\Http\Controllers;
 use App\Models\MadrasaClass;
 use App\Models\PositionHolder;
 use App\Models\Student;
+use App\Models\Tenant;
 use App\Services\MadrasaSite;
 use App\Support\Homepage\PublicTenant;
 use App\Support\PublicSeo;
 use App\Tenancy\MadrasaHost;
+use App\Tenancy\PlatformDatabase;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -33,45 +35,18 @@ class WelcomeController extends Controller
             return to_route('login');
         }
 
-        $tenantId = $tenant?->id;
+        [$stats, $departments, $positionHolders] = [['students' => 0, 'teachers' => 0, 'classes' => 0, 'depts' => 0], collect(), collect()];
 
-        $stats = ['students' => 0, 'teachers' => 0, 'classes' => 0, 'depts' => 0];
-        $departments = collect();
-        $positionHolders = collect();
+        if ($tenant === null) {
+            [$chrome, $sections] = [$site->chrome(null), []];
+        } else {
+            // The visitor has no madrasa of their own, so its records are only open inside here.
+            [$stats, $departments, $positionHolders, $chrome, $sections] = PublicTenant::run($tenant, function () use ($tenant, $site): array {
+                $figures = $this->figures($tenant);
 
-        if ($tenantId !== null) {
-            $classQuery = MadrasaClass::withoutGlobalScopes()
-                ->where('tenant_id', $tenantId)
-                ->where('is_active', true);
-            $departments = (clone $classQuery)
-                ->select('type')
-                ->selectRaw('COUNT(*) as class_count')
-                ->groupBy('type')
-                ->orderBy('type')
-                ->get()
-                ->map(fn (MadrasaClass $class): array => [
-                    'type' => $class->type,
-                    'classCount' => (int) $class->class_count,
-                ]);
-
-            $stats = [
-                'students' => Student::withoutGlobalScopes()
-                    ->where('tenant_id', $tenantId)->whereNull('deleted_at')->where('status', 'active')->count(),
-                'teachers' => DB::table('tenant_user')
-                    ->where('tenant_id', $tenantId)->where('role', 'staff')->count(),
-                'classes' => (clone $classQuery)->count(),
-                'depts' => $departments->count(),
-            ];
-
-            $positionHolders = PositionHolder::withoutGlobalScopes()
-                ->where('tenant_id', $tenantId)->where('is_published', true)
-                ->orderByDesc('is_featured')->orderBy('rank')->limit(4)
-                ->get()->map(fn (PositionHolder $holder): array => $holder->toPublicArray());
+                return [...$figures, $site->chrome($tenant), $site->home($tenant, $figures[0])];
+            });
         }
-
-        [$chrome, $sections] = $tenant === null
-            ? [$site->chrome(null), []]
-            : PublicTenant::run($tenant, fn (): array => [$site->chrome($tenant), $site->home($tenant, $stats)]);
 
         // Several addresses can show the same page; search engines get one.
         $path = $tenant === null ? 'madrasa' : PublicTenant::canonicalPath($tenant);
@@ -91,5 +66,37 @@ class WelcomeController extends Controller
             'sections' => $sections,
             'seo' => $seo,
         ]);
+    }
+
+    /** @return array{array{students: int, teachers: int, classes: int, depts: int}, Collection<int, array{type: string, classCount: int}>, Collection<int, covariant array<string, mixed>>} */
+    private function figures(Tenant $madrasa): array
+    {
+        $classes = MadrasaClass::withoutGlobalScopes()->where('tenant_id', $madrasa->id)->where('is_active', true);
+        $departments = (clone $classes)
+            ->select('type')
+            ->selectRaw('COUNT(*) as class_count')
+            ->groupBy('type')
+            ->orderBy('type')
+            ->get()->toBase()
+            ->map(fn (MadrasaClass $class): array => [
+                'type' => $class->type,
+                'classCount' => (int) $class->class_count,
+            ]);
+
+        return [
+            [
+                'students' => Student::withoutGlobalScopes()
+                    ->where('tenant_id', $madrasa->id)->whereNull('deleted_at')->where('status', 'active')->count(),
+                'teachers' => PlatformDatabase::table('tenant_user')
+                    ->where('tenant_id', $madrasa->id)->where('role', 'staff')->count(),
+                'classes' => (clone $classes)->count(),
+                'depts' => $departments->count(),
+            ],
+            $departments,
+            PositionHolder::withoutGlobalScopes()
+                ->where('tenant_id', $madrasa->id)->where('is_published', true)
+                ->orderByDesc('is_featured')->orderBy('rank')->limit(4)
+                ->get()->toBase()->map(fn (PositionHolder $holder): array => $holder->toPublicArray()),
+        ];
     }
 }

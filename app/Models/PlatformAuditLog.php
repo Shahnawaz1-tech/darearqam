@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\OnPlatform;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -21,11 +22,15 @@ use Illuminate\Support\Carbon;
  */
 class PlatformAuditLog extends Model
 {
+    use OnPlatform;
+
     /** Every action that is written, by what it is about. The activity page filters by these. */
     public const GROUPS = [
         'madrasas' => [
             'applied', 'approved', 'rejected', 'registered', 'details_changed', 'suspended', 'reactivated', 'deleted', 'restored',
+            'erase_started', 'erase_retried', 'erase_failed', 'records_erased', 'erased', 'brought_back',
             'admin_created', 'admin_invited', 'admin_link_made',
+            'database_own', 'database_shared', 'database_failed', 'database_retried',
         ],
         'plans' => [
             'subscription_changed', 'subscription_renewed', 'subscription_cancelled', 'subscription_resumed',
@@ -34,6 +39,8 @@ class PlatformAuditLog extends Model
         'money' => [
             'invoice_created', 'invoice_cancelled', 'payment_recorded', 'payment_sent', 'payment_verified', 'payment_refused',
             'payment_cancelled', 'payment_refunded', 'refund_cancelled', 'account_saved', 'account_removed',
+            'payment_online', 'payment_online_extra', 'payment_online_odd',
+            'gateway_saved', 'gateway_tested', 'gateway_on', 'gateway_off',
         ],
         'people' => [
             'owner_added', 'owner_removed', 'staff_added', 'staff_role_changed', 'staff_removed', 'staff_link_made',

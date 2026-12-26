@@ -11,6 +11,7 @@ use App\Models\StudentAttendanceHistory;
 use App\Models\Tenant;
 use App\Services\Attendance\ApprovedLeave;
 use App\Services\Attendance\Rate;
+use App\Tenancy\PlatformDatabase;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -93,7 +94,7 @@ class AttendanceService
 
         return count(DB::transaction(function () use ($tenant, $date, $session, $entries, $markedBy, $origin): array {
             $ids = $entries->keys()->map(fn (mixed $value): int => (int) $value)->sort()->values()->all();
-            $roles = DB::table('tenant_user')->where('tenant_id', $tenant->id)->whereIn('user_id', $ids)->orderBy('user_id')
+            $roles = PlatformDatabase::table('tenant_user')->where('tenant_id', $tenant->id)->whereIn('user_id', $ids)->orderBy('user_id')
                 ->lockForUpdate()->pluck('role', 'user_id');
             $existing = StaffAttendance::query()->whereIn('user_id', $ids)->whereDate('date', $date)->where('session', $session)->get()->keyBy('user_id');
 

@@ -2,11 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\OnPlatform;
 use App\Services\PlanLimits;
 use App\Services\SubscriptionSettings;
 use App\Support\Homepage\PublicImage;
 use App\Support\Homepage\PublicTenant;
 use App\Support\MadrasaAddress;
+use App\Tenancy\MadrasaDatabases;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -40,6 +42,7 @@ use Illuminate\Support\Str;
  * @property string|null $whatsapp
  * @property string|null $country Two letters, as in ISO 3166.
  * @property Carbon|null $deleted_at
+ * @property Carbon|null $database_since
  * @property string|null $status_before_deletion
  * @property bool $website_enabled
  * @property bool $admissions_open
@@ -72,6 +75,8 @@ use Illuminate\Support\Str;
 ])]
 class Tenant extends Model
 {
+    use OnPlatform;
+
     protected function casts(): array
     {
         return [
@@ -90,6 +95,7 @@ class Tenant extends Model
             'branch_limit_override' => 'integer',
             'setup_dismissed_at' => 'datetime',
             'deleted_at' => 'datetime',
+            'database_since' => 'datetime',
             'website_enabled' => 'boolean',
             'admissions_open' => 'boolean',
         ];
@@ -129,10 +135,19 @@ class Tenant extends Model
     /** Deleted by the platform owner. Every record is kept, so it can be restored. */
     public const STATUS_DELETED = 'deleted';
 
-    public const STATUSES = [self::STATUS_PENDING, self::STATUS_ACTIVE, self::STATUS_SUSPENDED, self::STATUS_REJECTED, self::STATUS_DELETED];
+    /** Its records are being erased. There is no way back from here on the platform's pages. */
+    public const STATUS_ERASING = 'erasing';
+
+    /** Only its name, its payments and the platform's own log are left. */
+    public const STATUS_ERASED = 'erased';
+
+    /** Off the lists. Nobody can use or change it. */
+    public const GONE = [self::STATUS_DELETED, self::STATUS_ERASING, self::STATUS_ERASED];
+
+    public const STATUSES = [self::STATUS_PENDING, self::STATUS_ACTIVE, self::STATUS_SUSPENDED, self::STATUS_REJECTED, ...self::GONE];
 
     /** Its people are treated as if they were not members. */
-    public const NOT_OPEN = [self::STATUS_PENDING, self::STATUS_REJECTED, self::STATUS_DELETED];
+    public const NOT_OPEN = [self::STATUS_PENDING, self::STATUS_REJECTED, ...self::GONE];
 
     /** Active, but the trial or plan ended and the grace days are running. */
     public const ACCESS_GRACE = 'grace';
@@ -237,6 +252,29 @@ class Tenant extends Model
             ?? ($this->plan_id !== null
                 ? $this->plan?->getAttribute("{$kind}_limit")
                 : ($this->is_trial ? app(SubscriptionSettings::class)->get()["trial_{$kind}_limit"] : null));
+    }
+
+    /** Its records are in a database of its own. See MadrasaDatabases. */
+    public function hasOwnDatabase(): bool
+    {
+        return ($this->getAttributes()['database_state'] ?? null) === MadrasaDatabases::OWN;
+    }
+
+    public function isGone(): bool
+    {
+        return in_array($this->status, self::GONE, true);
+    }
+
+    /** Its records are gone, or are going at this moment. */
+    public function isErased(): bool
+    {
+        return in_array($this->status, [self::STATUS_ERASING, self::STATUS_ERASED], true);
+    }
+
+    /** Its database is still being made, or that failed. Nobody works in it until it is ready. */
+    public function waitsForDatabase(): bool
+    {
+        return ! in_array($this->getAttributes()['database_state'] ?? null, [null, MadrasaDatabases::OWN], true);
     }
 
     /** The date where the madrasa is. */

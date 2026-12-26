@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Tenant;
 use App\Models\User;
+use App\Tenancy\PlatformDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -27,7 +28,7 @@ class AccountSuspension
 
     public function isSuspended(User $user, Tenant $madrasa): bool
     {
-        return DB::table('tenant_user')->where('tenant_id', $madrasa->id)->where('user_id', $user->id)
+        return PlatformDatabase::table('tenant_user')->where('tenant_id', $madrasa->id)->where('user_id', $user->id)
             ->whereNotNull('suspended_at')->exists();
     }
 
@@ -36,7 +37,7 @@ class AccountSuspension
         $suspend = $action === 'access_suspended';
 
         DB::transaction(function () use ($user, $madrasa, $actor, $action, $reason, $suspend): void {
-            $membership = DB::table('tenant_user')
+            $membership = PlatformDatabase::table('tenant_user')
                 ->where('tenant_id', $madrasa->id)->where('user_id', $user->id)
                 ->lockForUpdate()->first();
 
@@ -51,7 +52,7 @@ class AccountSuspension
                 $this->limits->ensureRoom($madrasa->id, PlanLimits::STAFF);
             }
 
-            DB::table('tenant_user')
+            PlatformDatabase::table('tenant_user')
                 ->where('tenant_id', $madrasa->id)->where('user_id', $user->id)
                 ->update([
                     'suspended_at' => $suspend ? now() : null,
@@ -65,7 +66,7 @@ class AccountSuspension
                     ->whereNull('revoked_at')->update(['revoked_at' => now(), 'updated_at' => now()]);
             }
 
-            DB::table('user_approval_logs')->insert([
+            PlatformDatabase::table('user_approval_logs')->insert([
                 'user_id' => $user->id, 'performed_by' => $actor->id, 'action' => $action, 'tenant_id' => $madrasa->id,
                 'previous_status' => $suspend ? 'approved' : 'suspended',
                 'new_status' => $suspend ? 'suspended' : 'approved',

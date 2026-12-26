@@ -31,9 +31,9 @@ class SetTenantContext
             return $next($request);
         }
 
-        // Not approved yet, turned down, deleted, or this person's access was stopped: as if not a member.
+        // Not approved or ready yet, turned down, deleted, or this person's access was stopped: as if not a member.
         $tenants = $user->tenants()->wherePivotNull('suspended_at')->get()
-            ->filter(fn (Tenant $tenant): bool => ! in_array($tenant->status, Tenant::NOT_OPEN, true))
+            ->filter(fn (Tenant $tenant): bool => ! in_array($tenant->status, Tenant::NOT_OPEN, true) && ! $tenant->waitsForDatabase())
             ->values();
 
         // At a madrasa's own address there is only that madrasa, whatever else this

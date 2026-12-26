@@ -13,14 +13,21 @@ export type MadrasaState =
     | 'read_only'
     | 'suspended'
     | 'rejected'
-    | 'deleted';
+    | 'deleted'
+    | 'erasing'
+    | 'erased';
 
 export type MadrasaStatus =
     | 'pending'
     | 'active'
     | 'suspended'
     | 'rejected'
-    | 'deleted';
+    | 'deleted'
+    | 'erasing'
+    | 'erased';
+
+/** Off the lists. Nobody can use or change it. */
+export const GONE: MadrasaStatus[] = ['deleted', 'erasing', 'erased'];
 
 export type MadrasaSummary = {
     id: number;
@@ -41,6 +48,8 @@ export type MadrasaSummary = {
     plan_cancelled: boolean;
     /** Not while its application waits, and not the madrasa this server belongs to. */
     can_delete: boolean;
+    /** It cannot be opened, because its own database is being made or that failed. */
+    database: 'preparing' | 'failed' | null;
 };
 
 export type Billing = 'monthly' | 'yearly';
@@ -127,7 +136,24 @@ const TONE: Record<MadrasaState, string> = {
     suspended: 'bg-destructive text-white',
     rejected: 'bg-muted text-muted-foreground',
     deleted: 'bg-muted text-muted-foreground line-through',
+    erasing: 'bg-danger-soft text-danger-ink',
+    erased: 'bg-muted text-muted-foreground line-through',
 };
+
+/** Beside the state of a madrasa whose database is not ready. */
+export function DatabaseBadge({ madrasa }: { madrasa: MadrasaSummary }) {
+    const { t } = useI18n();
+
+    return (
+        madrasa.database && (
+            <span
+                className={`inline-block rounded-md px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${madrasa.database === 'failed' ? TONE.grace : TONE.pending}`}
+            >
+                {t(`platform.records.badge.${madrasa.database}`)}
+            </span>
+        )
+    );
+}
 
 export function StateBadge({ state }: { state: MadrasaState }) {
     const { t } = useI18n();

@@ -6,6 +6,7 @@ use App\Models\AcademicSession;
 use App\Models\MadrasaClass;
 use App\Models\StudentEnrollment;
 use App\Models\User;
+use App\Tenancy\PlatformDatabase;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -42,7 +43,7 @@ class SessionLifecycle
         $tenantId = $this->context->current()?->getKey();
         abort_unless($tenantId !== null, 403);
 
-        DB::table('tenants')->where('id', $tenantId)->lockForUpdate()->first();
+        PlatformDatabase::table('tenants')->where('id', $tenantId)->lockForUpdate()->first();
     }
 
     public function makeCurrent(AcademicSession $session, User $by): void

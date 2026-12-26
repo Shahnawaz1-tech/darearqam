@@ -30,6 +30,7 @@ use App\Services\ExamResultService;
 use App\Services\LeaveRequestService;
 use App\Services\ParentMessageService;
 use App\Services\ResultCardPrinter;
+use App\Tenancy\PlatformDatabase;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -85,7 +86,7 @@ class ParentPortalController extends Controller
     /** @return Builder<DatabaseNotification> What this madrasa told this parent about attendance. */
     private function attendanceNews(Request $request, Tenant $tenant): Builder
     {
-        return DatabaseNotification::query()
+        return DatabaseNotification::on(PlatformDatabase::name())
             ->where('notifiable_type', $request->user()->getMorphClass())->where('notifiable_id', $request->user()->id)
             ->where('type', AttendanceAlertRaised::class)->where('data->tenant_id', $tenant->id);
     }

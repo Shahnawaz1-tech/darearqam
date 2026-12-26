@@ -158,7 +158,7 @@ class MadrasaSubscriptions
      * A new last day that came with a payment. For a plan that is a renewal; a
      * trial, or an earlier day, only moves. The caller holds the lock and logs it.
      */
-    public function paidUntil(Tenant $madrasa, User $actor, string $endsOn): void
+    public function paidUntil(Tenant $madrasa, ?User $actor, string $endsOn): void
     {
         $last = $this->last($madrasa);
         $startsOn = $this->renewsFrom($madrasa);
@@ -222,7 +222,7 @@ class MadrasaSubscriptions
         ];
     }
 
-    private function extend(Tenant $madrasa, User $actor, string $startsOn, string $endsOn, string $billing, ?string $price, ?string $key = null): Subscription
+    private function extend(Tenant $madrasa, ?User $actor, string $startsOn, string $endsOn, string $billing, ?string $price, ?string $key = null): Subscription
     {
         $last = $this->last($madrasa);
         if ($last->isOpen($madrasa->today())) {
@@ -235,7 +235,7 @@ class MadrasaSubscriptions
         return $this->open($madrasa, $actor, $plan, $billing, $price ?? $plan->price($billing), $startsOn, $key);
     }
 
-    private function open(Tenant $madrasa, User $actor, ?Plan $plan, ?string $billing, ?string $price, string $startsOn, ?string $key = null): Subscription
+    private function open(Tenant $madrasa, ?User $actor, ?Plan $plan, ?string $billing, ?string $price, string $startsOn, ?string $key = null): Subscription
     {
         $endsOn = $madrasa->access_ends_on?->toDateString();
 
@@ -250,8 +250,9 @@ class MadrasaSubscriptions
             'ends_on' => $endsOn,
             'state' => Subscription::RUNNING,
             'request_key' => $key,
-            'created_by' => $actor->id,
-            'created_by_name' => $actor->name,
+            // Nobody, when someone paid online and the account is gone since.
+            'created_by' => $actor?->id,
+            'created_by_name' => $actor?->name,
         ]);
     }
 

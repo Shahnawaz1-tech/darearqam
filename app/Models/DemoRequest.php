@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\OnPlatform;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -9,6 +10,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class DemoRequest extends Model
 {
+    use OnPlatform;
+
     public const TYPES = ['demo', 'pricing', 'contact'];
 
     public const STATUSES = ['new', 'in_progress', 'resolved'];

@@ -7,6 +7,7 @@ use App\Models\SyllabusTarget;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\StudentAccess;
+use App\Tenancy\PlatformDatabase;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -104,7 +105,7 @@ class SyllabusPolicy
     private function assignedId(int $teacherId, SyllabusTarget $target): bool
     {
         $tenantId = (int) $target->tenant_id;
-        $teacherIsStaff = DB::table('tenant_user')->where('tenant_id', $tenantId)
+        $teacherIsStaff = PlatformDatabase::table('tenant_user')->where('tenant_id', $tenantId)
             ->where('user_id', $teacherId)->where('role', Tenant::ROLE_STAFF)->exists();
 
         if (! $teacherIsStaff) {

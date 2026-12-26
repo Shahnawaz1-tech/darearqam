@@ -10,11 +10,19 @@ import {
     AccountDetails,
     type PlatformAccount,
 } from '@/components/platform/accounts';
+import {
+    Gateways,
+    OnlinePayments,
+    type Gateway,
+    type OnlineRow,
+} from '@/components/platform/gateways';
+import { OnlineResult } from '@/components/platform/online';
 import { PasswordField } from '@/components/platform/password-field';
 import { PlatformPage } from '@/components/platform/shared';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
 import { destroy, store, update } from '@/routes/platform/accounts';
+import { check } from '@/routes/platform/accounts/gateways';
 import { index as payments } from '@/routes/platform/payments';
 
 type Account = PlatformAccount & {
@@ -25,10 +33,17 @@ type Account = PlatformAccount & {
 /** Where madrasas pay for their plans. */
 export default function PlatformAccounts({
     accounts,
+    gateways,
+    online,
+    ready,
 }: {
     accounts: Account[];
+    gateways: Gateway[];
+    online: OnlineRow[];
+    ready: boolean;
 }) {
     const { t, locale } = useI18n();
+    const justMade = online.find((row) => row.now);
     const [editing, setEditing] = useState<Account | 'new' | null>(null);
     const [removing, setRemoving] = useState<Account | null>(null);
 
@@ -56,6 +71,13 @@ export default function PlatformAccounts({
                     </>
                 }
             >
+                {justMade && (
+                    <OnlineResult
+                        test
+                        checkout={justMade}
+                        checkUrl={check.url(justMade.reference)}
+                    />
+                )}
                 {accounts.length === 0 && (
                     <EmptyCard>{t('platform.accounts.empty')}</EmptyCard>
                 )}
@@ -91,6 +113,8 @@ export default function PlatformAccounts({
                         </li>
                     ))}
                 </ul>
+                <Gateways gateways={gateways} ready={ready} />
+                {online.length > 0 && <OnlinePayments rows={online} />}
             </PlatformPage>
 
             {editing && (

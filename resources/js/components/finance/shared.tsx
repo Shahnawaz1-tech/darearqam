@@ -174,7 +174,7 @@ export function Stat({
             </dd>
             {bar !== undefined && (
                 <dd className="mt-2 mb-1">
-                    <Bar value={bar} tone="good" />
+                    <Bar value={bar} tone={tone === 'bad' ? 'bad' : 'good'} />
                 </dd>
             )}
             {hint && (

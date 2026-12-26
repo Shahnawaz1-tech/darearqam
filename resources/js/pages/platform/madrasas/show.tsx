@@ -6,7 +6,6 @@ import {
     GraduationCap,
     Pencil,
     Plus,
-    RotateCcw,
     Trash2,
     UserPlus,
     Users,
@@ -26,8 +25,10 @@ import { ReasonDialog } from '@/components/exams/reason-dialog';
 import { cardClass, formatDate } from '@/components/exams/shared';
 import { Money, Panel, Stat, Stats } from '@/components/finance/shared';
 import InputError from '@/components/input-error';
+import { KeepFresh } from '@/components/keep-fresh';
 import { AddAdministrator } from '@/components/platform/administrator-fields';
 import { DeleteMadrasa } from '@/components/platform/delete-madrasa';
+import { GoneNotice, type Erasure } from '@/components/platform/erasure';
 import { LogList, type LogEntry } from '@/components/platform/history';
 import {
     InvoiceForm,
@@ -40,8 +41,10 @@ import {
     type OpenInvoice,
     type PlanPayment,
 } from '@/components/platform/payments';
+import { RecordsPanel, type Records } from '@/components/platform/records';
 import type { MadrasaSummary } from '@/components/platform/shared';
 import {
+    DatabaseBadge,
     Detail,
     MadrasaLogo,
     PlatformPage,
@@ -92,6 +95,8 @@ type Props = {
         deleted_on: string | null;
         kept_until: string | null;
     };
+    /** Left out while all madrasas share one database. */
+    records: Records | null;
     needsAdministrator: boolean;
     invited: { email: string; expires_on: string }[];
     usage: Record<Usage, number>;
@@ -111,6 +116,8 @@ type Props = {
     /** Only for the owner. */
     history: LogEntry[] | null;
     deletedBecause: string | null;
+    /** Only for the owner, and only once it is deleted. */
+    erasure: Erasure | null;
 } & Partial<MoneyProps>;
 
 /** Left out for someone who does not deal with money. */
@@ -124,12 +131,27 @@ type MoneyProps = {
     suggestedEnd: string | null;
 };
 
+/** Everything that is different once its database is made, or its records are erased. */
+const WHILE_WORKING = [
+    'madrasa',
+    'records',
+    'erasure',
+    'usage',
+    'owners',
+    'invited',
+    'needsAdministrator',
+    'subscription',
+    'history',
+];
+
 const ACTIONS: Record<MadrasaSummary['status'], Action[]> = {
     pending: ['approve', 'reject'],
     active: ['suspend'],
     suspended: ['reactivate'],
     rejected: ['approve'],
     deleted: [],
+    erasing: [],
+    erased: [],
 };
 
 const USAGE_ICONS: Record<Usage, LucideIcon> = {
@@ -144,6 +166,7 @@ const linkClass =
 
 export default function MadrasaDetail({
     madrasa,
+    records,
     needsAdministrator,
     invited,
     usage,
@@ -160,6 +183,7 @@ export default function MadrasaDetail({
     suggestedEnd = null,
     history,
     deletedBecause,
+    erasure,
 }: Props) {
     const { t, n, locale } = useI18n();
     const { can } = usePage().props.auth;
@@ -180,7 +204,11 @@ export default function MadrasaDetail({
     const needsReason = asking === 'reject' || asking === 'suspend';
     const decided =
         madrasa.status === 'active' || madrasa.status === 'suspended';
-    const deleted = madrasa.status === 'deleted';
+    const erased = madrasa.status === 'erasing' || madrasa.status === 'erased';
+    const deleted = madrasa.status === 'deleted' || erased;
+    const working =
+        records?.state === 'preparing' ||
+        (erasure ? erasure.state === 'working' : madrasa.status === 'erasing');
     const place = joined(madrasa.city, countryName(madrasa.country));
 
     function run(action: Action, reason = '') {
@@ -217,6 +245,7 @@ export default function MadrasaDetail({
                                 </h1>
                                 <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                                     <StateBadge state={madrasa.state} />
+                                    <DatabaseBadge madrasa={madrasa} />
                                     {place}
                                 </p>
                             </div>
@@ -275,52 +304,24 @@ export default function MadrasaDetail({
                     </header>
                 }
             >
+                {working && <KeepFresh seconds={5} only={WHILE_WORKING} />}
                 <InputError message={errors.action} />
                 {deleted && (
-                    <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-danger-border bg-danger-soft p-4 text-sm text-danger-ink">
-                        <div className="min-w-0">
-                            <p className="font-semibold">
-                                {t('platform.deleted.title', {
-                                    date: formatDate(
-                                        madrasa.deleted_on,
-                                        locale,
-                                    ),
-                                })}
-                            </p>
-                            <p>
-                                {t('platform.deleted.text', {
-                                    date: formatDate(
-                                        madrasa.kept_until,
-                                        locale,
-                                    ),
-                                })}
-                            </p>
-                            {deletedBecause && (
-                                <p className="mt-1 break-words">
-                                    {t('auth.closed.reason', {
-                                        reason: deletedBecause,
-                                    })}
-                                </p>
-                            )}
-                        </div>
-                        {isOwner && (
-                            <Button
-                                onClick={() =>
-                                    ask({
-                                        title: t('platform.restore.title'),
-                                        text: t('platform.restore.text', {
-                                            name: isolate(madrasa.name),
-                                        }),
-                                        action: t('platform.restore.title'),
-                                        url: restore.url(madrasa.id),
-                                    })
-                                }
-                            >
-                                <RotateCcw aria-hidden="true" />
-                                {t('platform.restore.title')}
-                            </Button>
-                        )}
-                    </section>
+                    <GoneNotice
+                        madrasa={madrasa}
+                        erasure={erasure}
+                        reason={deletedBecause}
+                        onRestore={() =>
+                            ask({
+                                title: t('platform.restore.title'),
+                                text: t('platform.restore.text', {
+                                    name: isolate(madrasa.name),
+                                }),
+                                action: t('platform.restore.title'),
+                                url: restore.url(madrasa.id),
+                            })
+                        }
+                    />
                 )}
                 {!deleted && madrasa.reason && (
                     <p className="rounded-xl border border-danger-border bg-danger-soft p-3 text-sm break-words text-danger-ink">
@@ -328,45 +329,47 @@ export default function MadrasaDetail({
                     </p>
                 )}
 
-                <Stats>
-                    {(Object.keys(usage) as Usage[]).map((key) => {
-                        const limit = {
-                            students: madrasa.student_limit,
-                            staff: madrasa.staff_limit,
-                            branches: madrasa.branch_limit,
-                            parents: null,
-                        }[key];
+                {!erased && (
+                    <Stats>
+                        {(Object.keys(usage) as Usage[]).map((key) => {
+                            const limit = {
+                                students: madrasa.student_limit,
+                                staff: madrasa.staff_limit,
+                                branches: madrasa.branch_limit,
+                                parents: null,
+                            }[key];
 
-                        return (
-                            <Stat
-                                key={key}
-                                label={t(
-                                    `platform.usage.${key}` as TranslationKey,
-                                )}
-                                icon={USAGE_ICONS[key]}
-                                tone={
-                                    limit !== null && usage[key] > limit
-                                        ? 'bad'
-                                        : 'plain'
-                                }
-                                value={
-                                    <bdi dir="ltr" className="tabular-nums">
-                                        {n(usage[key])}
-                                        {limit !== null && ` / ${n(limit)}`}
-                                    </bdi>
-                                }
-                                bar={
-                                    limit
-                                        ? Math.min(
-                                              100,
-                                              (usage[key] / limit) * 100,
-                                          )
-                                        : undefined
-                                }
-                            />
-                        );
-                    })}
-                </Stats>
+                            return (
+                                <Stat
+                                    key={key}
+                                    label={t(
+                                        `platform.usage.${key}` as TranslationKey,
+                                    )}
+                                    icon={USAGE_ICONS[key]}
+                                    tone={
+                                        limit !== null && usage[key] > limit
+                                            ? 'bad'
+                                            : 'plain'
+                                    }
+                                    value={
+                                        <bdi dir="ltr" className="tabular-nums">
+                                            {n(usage[key])}
+                                            {limit !== null && ` / ${n(limit)}`}
+                                        </bdi>
+                                    }
+                                    bar={
+                                        limit
+                                            ? Math.min(
+                                                  100,
+                                                  (usage[key] / limit) * 100,
+                                              )
+                                            : undefined
+                                    }
+                                />
+                            );
+                        })}
+                    </Stats>
+                )}
 
                 <div className="grid items-start gap-5 lg:grid-cols-2">
                     <div className="min-w-0 lg:row-span-2">
@@ -481,115 +484,119 @@ export default function MadrasaDetail({
                         </Panel>
                     </div>
 
-                    <Panel
-                        title={t('platform.administrator')}
-                        actions={
-                            isOwner &&
-                            needsAdministrator && (
-                                <Button
-                                    size="sm"
-                                    onClick={() => setAdding(true)}
-                                >
-                                    <UserPlus aria-hidden="true" />
-                                    {t('platform.admin.add')}
-                                </Button>
-                            )
-                        }
-                    >
-                        {owners.length === 0 && (
-                            <p className="text-sm text-muted-foreground">
-                                {t('platform.noOwner')}
-                            </p>
-                        )}
-                        <ul className="grid gap-3 text-sm empty:hidden">
-                            {owners.map((owner) => (
-                                <li
-                                    key={owner.id}
-                                    className="flex flex-wrap items-start justify-between gap-3"
-                                >
-                                    <div className="min-w-0 break-words">
-                                        <p className="font-medium">
-                                            <bdi>{owner.name}</bdi>
-                                        </p>
-                                        <p>
-                                            <a
-                                                href={`mailto:${owner.email}`}
-                                                className={linkClass}
-                                            >
-                                                <bdi>{owner.email}</bdi>
-                                            </a>{' '}
-                                            <span className="text-xs text-muted-foreground">
-                                                {t(
-                                                    owner.verified
-                                                        ? 'platform.emailConfirmed'
-                                                        : 'platform.emailNotConfirmed',
-                                                )}
-                                            </span>
-                                        </p>
-                                        {owner.phone && (
-                                            <a
-                                                href={`tel:${owner.phone.replace(/[^+\d]/g, '')}`}
-                                                className={linkClass}
-                                            >
-                                                <bdi dir="ltr">
-                                                    {owner.phone}
-                                                </bdi>
-                                            </a>
-                                        )}
-                                        {owner.can_get_link && (
-                                            <p className="mt-1 text-xs text-muted-foreground">
-                                                {t('platform.admin.waiting')}
+                    {!erased && (
+                        <Panel
+                            title={t('platform.administrator')}
+                            actions={
+                                isOwner &&
+                                needsAdministrator && (
+                                    <Button
+                                        size="sm"
+                                        onClick={() => setAdding(true)}
+                                    >
+                                        <UserPlus aria-hidden="true" />
+                                        {t('platform.admin.add')}
+                                    </Button>
+                                )
+                            }
+                        >
+                            {owners.length === 0 && (
+                                <p className="text-sm text-muted-foreground">
+                                    {t('platform.noOwner')}
+                                </p>
+                            )}
+                            <ul className="grid gap-3 text-sm empty:hidden">
+                                {owners.map((owner) => (
+                                    <li
+                                        key={owner.id}
+                                        className="flex flex-wrap items-start justify-between gap-3"
+                                    >
+                                        <div className="min-w-0 break-words">
+                                            <p className="font-medium">
+                                                <bdi>{owner.name}</bdi>
                                             </p>
+                                            <p>
+                                                <a
+                                                    href={`mailto:${owner.email}`}
+                                                    className={linkClass}
+                                                >
+                                                    <bdi>{owner.email}</bdi>
+                                                </a>{' '}
+                                                <span className="text-xs text-muted-foreground">
+                                                    {t(
+                                                        owner.verified
+                                                            ? 'platform.emailConfirmed'
+                                                            : 'platform.emailNotConfirmed',
+                                                    )}
+                                                </span>
+                                            </p>
+                                            {owner.phone && (
+                                                <a
+                                                    href={`tel:${owner.phone.replace(/[^+\d]/g, '')}`}
+                                                    className={linkClass}
+                                                >
+                                                    <bdi dir="ltr">
+                                                        {owner.phone}
+                                                    </bdi>
+                                                </a>
+                                            )}
+                                            {owner.can_get_link && (
+                                                <p className="mt-1 text-xs text-muted-foreground">
+                                                    {t(
+                                                        'platform.admin.waiting',
+                                                    )}
+                                                </p>
+                                            )}
+                                        </div>
+                                        {isOwner && owner.can_get_link && (
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                onClick={() =>
+                                                    ask({
+                                                        title: t(
+                                                            'platform.admin.newLink',
+                                                        ),
+                                                        text: t(
+                                                            'platform.admin.newLinkText',
+                                                            {
+                                                                email: isolate(
+                                                                    owner.email,
+                                                                ),
+                                                            },
+                                                        ),
+                                                        action: t(
+                                                            'platform.admin.newLink',
+                                                        ),
+                                                        url: newLink.url([
+                                                            madrasa.id,
+                                                            owner.id,
+                                                        ]),
+                                                    })
+                                                }
+                                            >
+                                                {t('platform.admin.newLink')}
+                                            </Button>
                                         )}
-                                    </div>
-                                    {isOwner && owner.can_get_link && (
-                                        <Button
-                                            size="sm"
-                                            variant="outline"
-                                            onClick={() =>
-                                                ask({
-                                                    title: t(
-                                                        'platform.admin.newLink',
-                                                    ),
-                                                    text: t(
-                                                        'platform.admin.newLinkText',
-                                                        {
-                                                            email: isolate(
-                                                                owner.email,
-                                                            ),
-                                                        },
-                                                    ),
-                                                    action: t(
-                                                        'platform.admin.newLink',
-                                                    ),
-                                                    url: newLink.url([
-                                                        madrasa.id,
-                                                        owner.id,
-                                                    ]),
-                                                })
-                                            }
-                                        >
-                                            {t('platform.admin.newLink')}
-                                        </Button>
-                                    )}
-                                </li>
+                                    </li>
+                                ))}
+                            </ul>
+                            {invited.map((invitation) => (
+                                <p
+                                    key={invitation.email}
+                                    className="rounded-xl bg-info-soft p-3 text-sm break-words text-info-ink"
+                                >
+                                    {t('platform.admin.invited', {
+                                        email: isolate(invitation.email),
+                                        date: formatDate(
+                                            invitation.expires_on,
+                                            locale,
+                                        ),
+                                    })}
+                                </p>
                             ))}
-                        </ul>
-                        {invited.map((invitation) => (
-                            <p
-                                key={invitation.email}
-                                className="rounded-xl bg-info-soft p-3 text-sm break-words text-info-ink"
-                            >
-                                {t('platform.admin.invited', {
-                                    email: isolate(invitation.email),
-                                    date: formatDate(
-                                        invitation.expires_on,
-                                        locale,
-                                    ),
-                                })}
-                            </p>
-                        ))}
-                    </Panel>
+                        </Panel>
+                    )}
 
                     {decided && (
                         <SubscriptionPanel
@@ -605,6 +612,14 @@ export default function MadrasaDetail({
                         />
                     )}
                 </div>
+
+                {records && (
+                    <RecordsPanel
+                        madrasaId={madrasa.id}
+                        records={records}
+                        isOwner={isOwner}
+                    />
+                )}
 
                 {subscription.periods.length > 0 && (
                     <Panel

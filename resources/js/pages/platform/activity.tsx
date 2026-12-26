@@ -1,5 +1,4 @@
-import { Head, router } from '@inertiajs/react';
-import { useState, type FormEvent } from 'react';
+import { Head } from '@inertiajs/react';
 import {
     EmptyCard,
     Field,
@@ -7,9 +6,16 @@ import {
     type Paginated,
 } from '@/components/classwork/shared';
 import { cardClass, inputClass } from '@/components/exams/shared';
+import {
+    ClearFilters,
+    FilterCard,
+    SearchBox,
+    SelectBox,
+    useFilters,
+} from '@/components/finance/page';
 import { LogList, type LogEntry } from '@/components/platform/history';
 import { PlatformPage } from '@/components/platform/shared';
-import { Button } from '@/components/ui/button';
+import { useRefresh } from '@/hooks/use-refresh';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
 import { activity } from '@/routes/platform';
 
@@ -27,19 +33,11 @@ export default function PlatformActivity({
     filters: Filters;
 }) {
     const { t, n } = useI18n();
-    const [form, setForm] = useState(filters);
+    const list = useFilters(activity.url(), filters);
+    const { chosen } = list;
     const filtered = Object.values(filters).some((value) => value !== '');
 
-    function apply(next: Filters) {
-        setForm(next);
-        router.get(
-            activity.url(),
-            Object.fromEntries(
-                Object.entries(next).filter(([, value]) => value !== ''),
-            ),
-            { preserveState: true, preserveScroll: true, replace: true },
-        );
-    }
+    useRefresh(60000, ['rows']);
 
     return (
         <>
@@ -48,81 +46,61 @@ export default function PlatformActivity({
                 title={t('platform.activity.title')}
                 description={t('platform.activity.description')}
             >
-                <form
-                    onSubmit={(event: FormEvent) => {
-                        event.preventDefault();
-                        apply(form);
-                    }}
-                    className={`${cardClass} grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_auto_auto_auto_auto]`}
-                >
-                    <Field label={t('platform.activity.search')}>
-                        <input
-                            type="search"
-                            maxLength={100}
-                            className={inputClass}
-                            value={form.search}
-                            onChange={(event) =>
-                                setForm({ ...form, search: event.target.value })
-                            }
+                <FilterCard loading={list.loading}>
+                    <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                        <SearchBox
+                            value={chosen.search}
+                            placeholder={t('platform.activity.search')}
+                            onType={list.type}
                         />
-                    </Field>
-                    <Field label={t('platform.activity.about')}>
-                        <select
-                            className={inputClass}
-                            value={form.group}
-                            onChange={(event) =>
-                                apply({ ...form, group: event.target.value })
-                            }
-                        >
-                            <option value="">{t('madrasa.all')}</option>
-                            {groups.map((group) => (
-                                <option key={group} value={group}>
-                                    {t(
-                                        `platform.activity.group.${group}` as TranslationKey,
-                                    )}
-                                </option>
-                            ))}
-                        </select>
-                    </Field>
-                    <Field label={t('platform.activity.from')}>
-                        <input
-                            type="date"
-                            min="2000-01-01"
-                            max={form.to || undefined}
-                            className={inputClass}
-                            value={form.from}
-                            onChange={(event) =>
-                                setForm({ ...form, from: event.target.value })
-                            }
+                        <SelectBox
+                            label={t('platform.activity.about')}
+                            all={t('madrasa.all')}
+                            value={chosen.group}
+                            options={groups.map((group) => ({
+                                value: group,
+                                label: t(
+                                    `platform.activity.group.${group}` as TranslationKey,
+                                ),
+                            }))}
+                            onChange={(group) => list.apply({ group })}
                         />
-                    </Field>
-                    <Field label={t('platform.activity.to')}>
-                        <input
-                            type="date"
-                            min={form.from || '2000-01-01'}
-                            className={inputClass}
-                            value={form.to}
-                            onChange={(event) =>
-                                setForm({ ...form, to: event.target.value })
-                            }
-                        />
-                    </Field>
-                    <div className="flex gap-2">
-                        <Button type="submit" className="h-10">
-                            {t('platform.searchButton')}
-                        </Button>
+                    </div>
+                    <div className="flex flex-wrap items-end gap-2">
+                        <div className="grid min-w-0 flex-1 grid-cols-1 gap-2 min-[360px]:grid-cols-2 sm:max-w-sm">
+                            <Field label={t('platform.activity.from')}>
+                                <input
+                                    type="date"
+                                    min="2000-01-01"
+                                    max={chosen.to || undefined}
+                                    className={inputClass}
+                                    value={chosen.from}
+                                    onChange={(event) =>
+                                        list.later({
+                                            from: event.target.value,
+                                        })
+                                    }
+                                />
+                            </Field>
+                            <Field label={t('platform.activity.to')}>
+                                <input
+                                    type="date"
+                                    min={chosen.from || '2000-01-01'}
+                                    className={inputClass}
+                                    value={chosen.to}
+                                    onChange={(event) =>
+                                        list.later({
+                                            to: event.target.value,
+                                        })
+                                    }
+                                />
+                            </Field>
+                        </div>
                         {filtered && (
-                            <Button
-                                type="button"
-                                variant="outline"
-                                className="h-10"
-                                onClick={() => apply(NONE)}
-                            >
-                                {t('platform.activity.clear')}
-                            </Button>
+                            <ClearFilters onClear={() => list.apply(NONE)} />
                         )}
                     </div>
-                </form>
+                </FilterCard>
 
                 {rows.data.length === 0 ? (
                     <EmptyCard>
@@ -133,7 +111,10 @@ export default function PlatformActivity({
                         )}
                     </EmptyCard>
                 ) : (
-                    <section className={cardClass}>
+                    <section
+                        aria-busy={list.loading}
+                        className={`${cardClass} transition-opacity ${list.loading ? 'opacity-60' : ''}`}
+                    >
                         <p className="text-sm text-muted-foreground">
                             {t('platform.activity.count', {
                                 count: n(rows.total),

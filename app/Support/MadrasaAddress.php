@@ -26,7 +26,7 @@ final class MadrasaAddress
      */
     public static function rules(?Tenant $madrasa = null): array
     {
-        $unique = Rule::unique('tenants', 'slug');
+        $unique = Rule::unique(Tenant::class, 'slug');
 
         return [
             'string', 'min:3', 'max:60', 'regex:/^[a-z0-9]+(-[a-z0-9]+)*$/',

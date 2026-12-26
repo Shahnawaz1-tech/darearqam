@@ -15,7 +15,10 @@ use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\TenantInvitation;
 use App\Models\User;
+use App\Services\MadrasaCounts;
+use App\Services\MadrasaEraser;
 use App\Services\MadrasaLifecycle;
+use App\Services\MadrasaMove;
 use App\Services\MadrasaRegistration;
 use App\Services\MadrasaSubscriptions;
 use App\Services\PasswordSetupLink;
@@ -25,14 +28,15 @@ use App\Services\SubscriptionSettings;
 use App\Support\Countries;
 use App\Support\Homepage\PublicTenant;
 use App\Support\WhatsApp;
+use App\Tenancy\MadrasaDatabases;
 use App\Tenancy\MadrasaHost;
+use App\Tenancy\PlatformDatabase;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -44,7 +48,7 @@ class MadrasaController extends Controller
     /** What the list can be put in order by. */
     private const SORTS = ['name', 'students', 'ends_on', 'created'];
 
-    public function index(Request $request): Response
+    public function index(Request $request, MadrasaCounts $totals): Response
     {
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
@@ -67,16 +71,12 @@ class MadrasaController extends Controller
                 ->orWhere('registration_number', 'like', "%{$search}%")
                 ->orWhere('slug', 'like', "%{$search}%")))
             // Deleted ones are only shown when they are asked for.
-            ->when($status !== '', fn ($query) => $query->where('status', $status), fn ($query) => $query->where('status', '!=', Tenant::STATUS_DELETED))
+            ->when($status !== '', fn ($query) => $query->where('status', $status), fn ($query) => $query->whereNotIn('status', Tenant::GONE))
             ->when($filters['plan'] ?? null, fn ($query, int|string $plan) => $query->where('plan_id', (int) $plan))
             ->tap(fn (Builder $query) => $this->order($query, $sort, $direction))
             ->paginate(20)->withQueryString();
 
-        $students = DB::table('students')->whereIn('tenant_id', $madrasas->getCollection()->modelKeys())
-            ->where('status', 'active')->whereNull('deleted_at')
-            ->selectRaw('tenant_id, COUNT(*) as total')->groupBy('tenant_id')->pluck('total', 'tenant_id');
-        $branches = DB::table('branches')->whereIn('tenant_id', $madrasas->getCollection()->modelKeys())->where('is_active', true)
-            ->selectRaw('tenant_id, COUNT(*) as total')->groupBy('tenant_id')->pluck('total', 'tenant_id');
+        [$students, $branches] = [$totals->students(), $totals->branches()];
 
         return Inertia::render('platform/madrasas/index', [
             'madrasas' => $madrasas->through(fn (Tenant $madrasa): array => [
@@ -101,8 +101,7 @@ class MadrasaController extends Controller
     private function order(Builder $query, string $sort, string $direction): void
     {
         match ($sort) {
-            'students' => $query->orderBy(DB::table('students')->selectRaw('COUNT(*)')
-                ->whereColumn('students.tenant_id', 'tenants.id')->where('students.status', 'active')->whereNull('students.deleted_at'), $direction),
+            'students' => app(MadrasaCounts::class)->orderByStudents($query, $direction),
             // Without an end date there is nothing to compare, so those come last both ways.
             'ends_on' => $query->orderByRaw('access_ends_on IS NULL')->orderBy('access_ends_on', $direction),
             'created' => $query->orderBy('created_at', $direction),
@@ -143,7 +142,7 @@ class MadrasaController extends Controller
 
     public function edit(Tenant $tenant): Response|RedirectResponse
     {
-        if ($tenant->status === Tenant::STATUS_DELETED) {
+        if ($tenant->isGone()) {
             return to_route('platform.madrasas.show', $tenant);
         }
 
@@ -220,7 +219,7 @@ class MadrasaController extends Controller
         $tenant->load(['plan', 'applicant', 'lastSubscription']);
         $owners = $tenant->owners();
         $contacts = $owners->isEmpty() ? collect([$tenant->applicant])->filter() : $owners;
-        $deleted = $tenant->status === Tenant::STATUS_DELETED;
+        $deleted = $tenant->isGone();
 
         return Inertia::render('platform/madrasas/show', [
             'madrasa' => [
@@ -241,17 +240,19 @@ class MadrasaController extends Controller
                 // Its people sign in there, also while the website is closed.
                 'own_address' => MadrasaHost::of($tenant) !== null,
                 'deleted_on' => $deleted ? $this->day($tenant->deleted_at) : null,
-                'kept_until' => $deleted ? $this->day($tenant->deleted_at?->addDays((int) config('madrasa.deleted_keep_days'))) : null,
+                'kept_until' => $deleted ? $this->day(MadrasaEraser::possibleFrom($tenant)) : null,
             ],
+            'records' => $this->records($tenant),
             'needsAdministrator' => $owners->isEmpty() && in_array($tenant->status, [Tenant::STATUS_ACTIVE, Tenant::STATUS_SUSPENDED], true),
             'invited' => TenantInvitation::query()->where('tenant_id', $tenant->id)->where('role', Tenant::ROLE_OWNER)->pending()
                 ->latest('id')->get()->map(fn (TenantInvitation $invitation): array => [
                     'email' => $invitation->email, 'expires_on' => $this->day($invitation->expires_at),
                 ]),
-            'usage' => [
+            // While it is erased there is nothing to count, and perhaps no database to ask.
+            'usage' => $tenant->isErased() ? ['students' => 0, 'staff' => 0, 'parents' => 0, 'branches' => 0] : [
                 'students' => $limits->used($tenant->id, PlanLimits::STUDENT),
                 'staff' => $limits->used($tenant->id, PlanLimits::STAFF),
-                'parents' => DB::table('tenant_user')->where('tenant_id', $tenant->id)->where('role', Tenant::ROLE_PARENT)->count(),
+                'parents' => PlatformDatabase::table('tenant_user')->where('tenant_id', $tenant->id)->where('role', Tenant::ROLE_PARENT)->count(),
                 'branches' => $limits->used($tenant->id, PlanLimits::BRANCH),
             ],
             'today' => $tenant->today(),
@@ -271,6 +272,8 @@ class MadrasaController extends Controller
             // It names prices and people, so only the owner reads it.
             'history' => $role !== PlatformRole::Owner ? null : PlatformAuditLog::query()->where('tenant_id', $tenant->id)->with('actor:id,name')
                 ->latest('id')->limit(50)->get()->map(fn (PlatformAuditLog $entry): array => $entry->toRow()),
+            // What happens to its records after the waiting time is for the owner alone.
+            'erasure' => $role === PlatformRole::Owner ? app(MadrasaEraser::class)->overview($tenant) : null,
             'deletedBecause' => $deleted ? PlatformAuditLog::query()->where('tenant_id', $tenant->id)->where('action', 'deleted')->latest('id')->value('note') : null,
         ]);
     }
@@ -362,6 +365,30 @@ class MadrasaController extends Controller
             'read_only_from' => $madrasa->graceEndsOn()?->addDay()->toDateString(),
             'student_limit' => $madrasa->studentLimit(),
             'can_delete' => in_array($madrasa->status, MadrasaLifecycle::DELETABLE, true) && ! PublicTenant::isConfigured($madrasa),
+            // Only while it cannot be opened for that reason.
+            'database' => $madrasa->waitsForDatabase() ? $madrasa->database_state : null,
+        ];
+    }
+
+    /**
+     * Where the records are kept. Nothing to say while all madrasas share one database.
+     *
+     * @return array{state: string, since: string|null, step: string|null, can_retry: bool}|null
+     */
+    private function records(Tenant $madrasa): ?array
+    {
+        $enabled = MadrasaDatabases::enabled();
+        // Not read before the server has the new columns.
+        $state = $madrasa->getAttributes()['database_state'] ?? null;
+        if ($madrasa->isErased() || ($state === null && ! $enabled)) {
+            return null;
+        }
+
+        return [
+            'state' => $state ?? 'shared',
+            'since' => $state === null ? null : $this->day($madrasa->database_since),
+            'step' => $madrasa->waitsForDatabase() ? $madrasa->database_note : null,
+            'can_retry' => $enabled && $madrasa->waitsForDatabase() && ! $madrasa->isGone() && ! app(MadrasaMove::class)->busy($madrasa),
         ];
     }
 }

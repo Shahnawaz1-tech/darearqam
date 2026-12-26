@@ -36,7 +36,7 @@ test('madrasas that already work get one line of history each, and nothing about
         ->and($line($odd))->toEqual([null, null, 0, null, null, '2026-01-01', '2026-01-01', 'running', null])
         ->and($line($gone))->toEqual([null, null, 0, null, null, '2026-10-01', null, 'running', null]);
     $old = fn (object $row, array $new): array => collect((array) $row)->except($new)->all();
-    expect([DB::table('tenants')->orderBy('id')->get()->map(fn ($row): array => $old($row, ['staff_limit_override', 'branch_limit_override']))->all(), $old(DB::table('plans')->first(), ['yearly_price', 'staff_limit', 'branch_limit'])])->toBe($before);
+    expect([DB::table('tenants')->orderBy('id')->get()->map(fn ($row): array => $old($row, ['staff_limit_override', 'branch_limit_override', 'database_state', 'database_name', 'database_note', 'database_since', 'students_count', 'branches_count']))->all(), $old(DB::table('plans')->first(), ['yearly_price', 'staff_limit', 'branch_limit'])])->toBe($before);
 
     Artisan::call('migrate:rollback', $rollback);
     expect(Schema::hasTable('subscriptions'))->toBeFalse()

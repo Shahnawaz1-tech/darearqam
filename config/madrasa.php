@@ -37,7 +37,7 @@ return [
         'dirasat_2' => [],
     ],
     // A deleted madrasa keeps its records for at least this many days. Nothing is
-    // erased by itself when they are over.
+    // erased by itself when they are over; the platform's owner decides that on its page.
     'deleted_keep_days' => 90,
     'finance' => [
         // The largest single amount accepted, in whole rupees: ten crore.

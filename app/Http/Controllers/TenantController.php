@@ -66,7 +66,7 @@ class TenantController extends Controller
     {
         $owner = $this->authorizeTenantOwner($request, $tenant);
         $validated = $request->validate([
-            'email' => ['required', 'email', 'exists:users,email'],
+            'email' => ['required', 'email', Rule::exists(User::class, 'email')],
             'role' => ['required', Rule::in([
                 Tenant::ROLE_ADMIN,
                 Tenant::ROLE_STAFF,

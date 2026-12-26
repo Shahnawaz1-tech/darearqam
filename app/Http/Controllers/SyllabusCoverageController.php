@@ -11,6 +11,7 @@ use App\Services\SyllabusCoverageService;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -33,7 +34,7 @@ class SyllabusCoverageController extends Controller
     {
         abort_unless($context->current()?->pivot?->role === Tenant::ROLE_COMPUTER_OPERATOR, 403);
         $filters = $request->validate([
-            'teacher_id' => ['nullable', 'integer', 'exists:users,id'],
+            'teacher_id' => ['nullable', 'integer', Rule::exists(User::class, 'id')],
         ]);
         $targets = $this->targets($request)->get();
         $teachers = $service->assignedTeachersForTargets($targets);

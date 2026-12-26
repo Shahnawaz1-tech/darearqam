@@ -30,7 +30,7 @@ class MadrasaAdministratorController extends Controller
     /** A new link for someone who has not chosen a password yet, for example because the first one expired. */
     public function link(Request $request, Tenant $tenant, User $user, PasswordSetupLink $links): RedirectResponse
     {
-        abort_if($tenant->status === Tenant::STATUS_DELETED, 404);
+        abort_if($tenant->isGone(), 404);
         abort_unless($tenant->users()->whereKey($user->id)->wherePivot('role', Tenant::ROLE_OWNER)->exists(), 404);
         abort_unless(self::canGetLink($user, $tenant), 403);
 

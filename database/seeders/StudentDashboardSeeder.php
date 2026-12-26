@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Tenant;
 use App\Models\User;
+use App\Tenancy\PlatformDatabase;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -24,7 +25,7 @@ class StudentDashboardSeeder extends Seeder
         }
 
         $student = DB::table('students')->where('tenant_id', $tenant->id)->where('status', 'active')->orderBy('id')->first();
-        $teacher = DB::table('tenant_user')->where('tenant_id', $tenant->id)->whereIn('role', ['staff', 'member'])->value('user_id');
+        $teacher = PlatformDatabase::table('tenant_user')->where('tenant_id', $tenant->id)->whereIn('role', ['staff', 'member'])->value('user_id');
         if (! $student || ! $student->class_id) {
             return;
         }

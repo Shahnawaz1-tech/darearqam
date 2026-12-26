@@ -43,6 +43,17 @@ const LABELS: Record<string, TranslationKey> = {
     'demo.demo_status': 'platform.field.status',
 };
 
+/** Done by the software or on the server's command line, not by someone on a page. */
+const BY_ITSELF = [
+    'database_own',
+    'database_shared',
+    'database_failed',
+    'records_erased',
+    'erase_failed',
+    'erased',
+    'brought_back',
+];
+
 const YES_NO = ['trial', 'logo', 'is_active', 'announcement_enabled'];
 const MONEY = ['price', 'monthly_price', 'yearly_price'];
 
@@ -135,7 +146,14 @@ export function LogList({ entries }: { entries: LogEntry[] }) {
                         </p>
                     )}
                     <p className="text-xs text-muted-foreground">
-                        <bdi>{entry.by ?? t('platform.removedUser')}</bdi>
+                        <bdi>
+                            {entry.by ??
+                                t(
+                                    BY_ITSELF.includes(entry.action)
+                                        ? 'platform.bySystem'
+                                        : 'platform.removedUser',
+                                )}
+                        </bdi>
                         {entry.at && ` · ${formatDateTime(entry.at, locale)}`}
                     </p>
                 </li>

@@ -24,6 +24,7 @@ import {
 } from '@/components/platform/shared';
 import { TwoFactorNotice } from '@/components/platform/two-factor-notice';
 import { Button } from '@/components/ui/button';
+import { useRefresh } from '@/hooks/use-refresh';
 import { useI18n } from '@/lib/i18n';
 import type { TranslationKey } from '@/lib/i18n';
 import { activity } from '@/routes/platform';
@@ -157,6 +158,18 @@ export default function Overview({
     const { t, n, locale } = useI18n();
     const { can } = usePage().props.auth;
     const planName = usePlanName();
+    useRefresh(60000, [
+        'counts',
+        'payments',
+        'money',
+        'recent',
+        'waiting',
+        'ending',
+        'joined',
+        'largest',
+        'nearLimit',
+        'plans',
+    ]);
 
     return (
         <>
@@ -214,7 +227,7 @@ export default function Overview({
                             </h2>
                             <Link
                                 href={reports()}
-                                className="text-sm font-medium text-brand-ink underline-offset-4 hover:underline"
+                                className="py-1 text-sm font-medium text-brand-ink underline-offset-4 hover:underline"
                             >
                                 {t('platform.reports.title')}
                             </Link>
@@ -406,7 +419,7 @@ export default function Overview({
                             </h2>
                             <Link
                                 href={activity()}
-                                className="text-sm font-medium text-brand-ink underline-offset-4 hover:underline"
+                                className="py-1 text-sm font-medium text-brand-ink underline-offset-4 hover:underline"
                             >
                                 {t('platform.home.allActivity')}
                             </Link>

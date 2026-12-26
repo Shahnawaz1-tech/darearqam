@@ -18,6 +18,8 @@ use App\Models\WifaqEntry;
 use App\Services\Attendance\AlertSettings;
 use App\Services\Attendance\Rate;
 use App\Services\StudentAccountProvisioner;
+use App\Tenancy\MadrasaDatabases;
+use App\Tenancy\PlatformDatabase;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -320,9 +322,10 @@ class DashboardController extends Controller
             ->select('t.id', 't.title', 't.tag', 'author.id as author_id', 'author.name as author', 't.created_at')->get() : collect();
         $threadIds = $threads->pluck('id')->all();
         $messages = $threadIds ? DB::table('thread_messages as m')->leftJoin('users as u', 'u.id', '=', 'm.author_id')
-            ->leftJoin('tenant_user as tu', fn ($join) => $join->on('tu.user_id', '=', 'm.author_id')->where('tu.tenant_id', '=', $tenantId))
-            ->where('m.tenant_id', $tenantId)->whereIn('m.thread_id', $threadIds)->where(function ($q): void {
-                $q->whereNull('m.author_id')->orWhereNotNull('tu.tenant_id');
+            ->where('m.tenant_id', $tenantId)->whereIn('m.thread_id', $threadIds)->where(function ($q) use ($tenantId): void {
+                // Not from someone who has left the madrasa.
+                $q->whereNull('m.author_id')->orWhereIn('m.author_id', app(MadrasaDatabases::class)
+                    ->values(PlatformDatabase::table('tenant_user')->where('tenant_id', $tenantId), 'user_id'));
             })
             ->orderByDesc('m.created_at')->select('m.id', 'm.thread_id', 'm.body', 'm.tag', 'm.created_at', 'u.name as author')->get()->groupBy('thread_id') : collect();
         $discussion = $threads->map(fn ($thread): array => [

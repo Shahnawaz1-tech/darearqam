@@ -13,9 +13,9 @@ use Illuminate\Support\Facades\DB;
 
 class BranchService
 {
-    /** Tables holding the people or history of a branch. A branch they use is kept. */
+    /** Tables holding the people or history of a branch. A branch they use is kept. Memberships are the platform's. */
     private const USED_BY = [
-        'classes', 'student_sections', 'students', 'student_enrollments', 'hifz_logs', 'tenant_user',
+        'classes', 'student_sections', 'students', 'student_enrollments', 'hifz_logs',
         'student_fee_invoices', 'student_fee_payments', 'finance_audit_logs', 'fee_structures', 'expenses', 'salary_people', 'salary_slips', 'donations', 'cash_transfers', 'hostels', 'library_books',
     ];
 
@@ -27,7 +27,7 @@ class BranchService
             }
         }
 
-        return false;
+        return $branch->hasMembers();
     }
 
     /**

@@ -20,6 +20,7 @@ use App\Services\Syllabus\TeachingRights;
 use App\Services\Syllabus\TopicState;
 use App\Services\Syllabus\Track;
 use App\Services\Syllabus\Tracks;
+use App\Tenancy\PlatformDatabase;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -168,7 +169,7 @@ class TeachingEntryController extends Controller
         abort_unless($alert->user_id === $this->user($request)->id, 404);
         DB::transaction(function () use ($alert): void {
             $alert->update(['read_at' => now()]);
-            DB::table('notifications')->where('notifiable_type', (new User)->getMorphClass())->where('notifiable_id', $alert->user_id)->whereNull('read_at')
+            PlatformDatabase::table('notifications')->where('notifiable_type', (new User)->getMorphClass())->where('notifiable_id', $alert->user_id)->whereNull('read_at')
                 ->where('data->tenant_id', $alert->tenant_id)->where('data->title', $alert->title)->where('data->message', $alert->message)->update(['read_at' => now()]);
         });
 

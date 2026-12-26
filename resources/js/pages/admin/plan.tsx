@@ -1,6 +1,7 @@
 import { Head, router } from '@inertiajs/react';
 import {
     Building2,
+    CreditCard,
     GraduationCap,
     Send,
     Users,
@@ -16,7 +17,11 @@ import {
     type Paginated,
 } from '@/components/classwork/shared';
 import { formatDate, inputClass } from '@/components/exams/shared';
-import { FormDialog, useErrors } from '@/components/finance/dialogs';
+import {
+    FormDialog,
+    useErrors,
+    useForgetErrors,
+} from '@/components/finance/dialogs';
 import {
     AmountInput,
     MethodSelect,
@@ -36,6 +41,12 @@ import {
 } from '@/components/platform/accounts';
 import { InvoiceTable, type PlanInvoice } from '@/components/platform/invoices';
 import {
+    OnlineResult,
+    PayOnline,
+    type Checkout,
+    type PayGateway,
+} from '@/components/platform/online';
+import {
     InvoiceSelect,
     PaymentTable,
     type OpenInvoice,
@@ -50,9 +61,11 @@ import {
     type MadrasaState,
 } from '@/components/platform/shared';
 import { Button } from '@/components/ui/button';
+import { useRefresh } from '@/hooks/use-refresh';
 import { useI18n } from '@/lib/i18n';
 import type { TranslationKey } from '@/lib/i18n';
 import { pay } from '@/routes/admin/plan';
+import { check } from '@/routes/admin/plan/online';
 
 type Kind = 'student' | 'staff' | 'branch';
 
@@ -72,6 +85,9 @@ type Props = {
     payments: Paginated<PlanPayment>;
     openInvoices: OpenInvoice[];
     accounts: PlatformAccount[];
+    gateways: PayGateway[];
+    /** The online payment someone just came back from. */
+    checkout: Checkout | null;
 };
 
 const KINDS: Record<Kind, { icon: LucideIcon; label: TranslationKey }> = {
@@ -89,12 +105,30 @@ export default function MadrasaPlan({
     payments,
     openInvoices,
     accounts,
+    gateways,
+    checkout,
 }: Props) {
     const { t, n, locale } = useI18n();
     const planName = usePlanName();
     const price = usePrice();
     /** The invoice whose button was pressed, or "any" for the general one. */
     const [paying, setPaying] = useState<number | 'any' | null>(null);
+    const [online, setOnline] = useState<PlanInvoice | null>(null);
+    const forgetErrors = useForgetErrors();
+    const close = () => {
+        forgetErrors();
+        setOnline(null);
+        setPaying(null);
+    };
+    // The software office confirms or refuses a payment while this is open.
+    useRefresh(60000, [
+        'plan',
+        'owed',
+        'invoices',
+        'payments',
+        'openInvoices',
+        'checkout',
+    ]);
 
     return (
         <>
@@ -114,6 +148,13 @@ export default function MadrasaPlan({
                         </Button>
                     }
                 />
+
+                {checkout && (
+                    <OnlineResult
+                        checkout={checkout}
+                        checkUrl={check.url(checkout.reference)}
+                    />
+                )}
 
                 <div className="grid items-start gap-5 lg:grid-cols-2">
                     <Panel title={t('platform.plan')}>
@@ -200,12 +241,28 @@ export default function MadrasaPlan({
                             rows={invoices.data}
                             own
                             pay={(row) => (
-                                <Button
-                                    size="sm"
-                                    onClick={() => setPaying(row.id)}
-                                >
-                                    {t('myPlan.paid')}
-                                </Button>
+                                <>
+                                    {gateways.length > 0 && !row.waiting && (
+                                        <Button
+                                            size="sm"
+                                            onClick={() => setOnline(row)}
+                                        >
+                                            <CreditCard aria-hidden="true" />
+                                            {t('myPlan.online.pay')}
+                                        </Button>
+                                    )}
+                                    <Button
+                                        size="sm"
+                                        variant={
+                                            gateways.length > 0
+                                                ? 'outline'
+                                                : 'default'
+                                        }
+                                        onClick={() => setPaying(row.id)}
+                                    >
+                                        {t('myPlan.paid')}
+                                    </Button>
+                                </>
                             )}
                         />
                     )}
@@ -224,11 +281,18 @@ export default function MadrasaPlan({
                 </Panel>
             </AdminPageContent>
 
+            {online && (
+                <PayOnline
+                    invoice={online}
+                    gateways={gateways}
+                    onClose={close}
+                />
+            )}
             {paying !== null && (
                 <SendPayment
                     invoices={openInvoices}
                     invoice={paying === 'any' ? null : paying}
-                    onClose={() => setPaying(null)}
+                    onClose={close}
                 />
             )}
         </>

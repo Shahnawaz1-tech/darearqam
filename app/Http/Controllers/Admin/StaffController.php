@@ -91,7 +91,7 @@ class StaffController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'email' => ['required', 'email', 'max:255', Rule::unique(User::class, 'email')],
             'class_ids' => ['required', 'array'],
             'class_ids.*' => ['integer', 'distinct', Rule::exists('classes', 'id')->where('tenant_id', $tenant->id)],
             'subject_ids' => ['array'],
@@ -135,7 +135,7 @@ class StaffController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email,'.$staff->id],
+            'email' => ['required', 'email', 'max:255', Rule::unique(User::class, 'email')->ignore($staff->id)],
             'role' => ['required', 'in:staff,member'],
             'class_ids' => ['required', 'array'],
             'class_ids.*' => ['integer', 'distinct', Rule::exists('classes', 'id')->where('tenant_id', $tenant->id)],

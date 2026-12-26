@@ -9,12 +9,12 @@ use App\Services\Attendance\AlertSettings;
 use App\Services\Attendance\AttendanceSettings;
 use App\Services\Attendance\Rate;
 use App\Services\Attendance\SessionClock;
+use App\Tenancy\PlatformDatabase;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -314,8 +314,8 @@ class DashboardController extends Controller
             'attendanceDate' => $today->toDateString(),
             'topStudents' => $topStudents,
             'parentMessages' => $parentMessages,
-            'notifications' => Schema::hasTable('notifications')
-                ? DB::table('notifications')->where('notifiable_id', $teacherId)->whereNull('read_at')->orderByDesc('created_at')->limit(10)
+            'notifications' => PlatformDatabase::connection()->getSchemaBuilder()->hasTable('notifications')
+                ? PlatformDatabase::table('notifications')->where('notifiable_id', $teacherId)->whereNull('read_at')->orderByDesc('created_at')->limit(10)
                     ->get(['id', 'type', 'data', 'created_at'])->map(fn ($item): array => ['id' => $item->id, 'type' => 'Message', 'title' => 'System update', 'detail' => '', 'date' => $item->created_at])->values()
                 : collect(),
             'hifzPending' => $hifzPending,

@@ -46,7 +46,7 @@ test('the syllabus tables are added beside the old records, and can be taken awa
     expect($madrasaNow)->toHaveKey('attendance_settings', null);
     unset($madrasaNow['syllabus_settings'], $madrasaNow['attendance_settings']);
     // So did what the platform writes down about a madrasa.
-    foreach (['registration_number', 'whatsapp', 'country', 'deleted_at', 'status_before_deletion', 'staff_limit_override', 'branch_limit_override'] as $column) {
+    foreach (['registration_number', 'whatsapp', 'country', 'deleted_at', 'status_before_deletion', 'staff_limit_override', 'branch_limit_override', 'database_state', 'database_name', 'database_note', 'database_since', 'students_count', 'branches_count'] as $column) {
         expect($madrasaNow)->toHaveKey($column, null);
         unset($madrasaNow[$column]);
     }

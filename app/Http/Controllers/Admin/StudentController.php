@@ -27,6 +27,7 @@ use App\Services\StudentPlacementCapacity;
 use App\Services\StudentRollNumberGenerator;
 use App\Support\AccountProtection;
 use App\Support\StudentAccess;
+use App\Tenancy\PlatformDatabase;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -208,7 +209,7 @@ class StudentController extends Controller
             ->orderBy($sortColumns[$sort], $direction)
             ->orderBy('id');
         // Logins whose access to this madrasa was stopped.
-        $stopped = DB::table('tenant_user')->where('tenant_id', $tenant->id)->whereNotNull('suspended_at')->pluck('role', 'user_id');
+        $stopped = PlatformDatabase::table('tenant_user')->where('tenant_id', $tenant->id)->whereNotNull('suspended_at')->pluck('role', 'user_id');
         $students = $studentQuery
             ->paginate(25)
             ->withQueryString()

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\OnPlatform;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -22,6 +23,8 @@ use Illuminate\Support\Carbon;
  */
 class TenantInvitation extends Model
 {
+    use OnPlatform;
+
     public const VALID_DAYS = 7;
 
     protected $fillable = [
@@ -46,7 +49,7 @@ class TenantInvitation extends Model
     public function scopePending(Builder $query): void
     {
         $query->whereNull('accepted_at')->whereNull('declined_at')->where('expires_at', '>', now())
-            ->whereHas('tenant', fn (Builder $tenant) => $tenant->where('status', '!=', Tenant::STATUS_DELETED));
+            ->whereHas('tenant', fn (Builder $tenant) => $tenant->whereNotIn('status', Tenant::GONE));
     }
 
     public function scopeForUser(Builder $query, User $user): void

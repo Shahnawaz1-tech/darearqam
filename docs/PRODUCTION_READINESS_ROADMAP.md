@@ -33,7 +33,7 @@ Finding ids refer to the [master audit](MASTER_PROJECT_AUDIT.md), [security audi
 | 14 | Notifications and offline delivery | Medium | Unverified | 3 |
 | 15 | Performance | Medium | Known hot spots | 6 |
 | 16 | Production operations | **High**, before release | Not rehearsed | 1 to 6 |
-| 17 | SaaS platform | Medium | Not built | 16, decisions 2 and 7 |
+| 17 | SaaS platform | Medium | Partly in use; own addresses and own databases built, switched off | 16, decisions 2 and 7 |
 | 18 | Dars-e-Nizami and accounting | Low | Not built | Approved rules |
 
 Phases 1 to 6 and 16 are the minimum before real madrasa data is used on a public server. Phase 7 is also needed if exams are in use.
@@ -285,14 +285,15 @@ the shared service, BUG-10, and tests for every role and for two users saving at
 
 ## Phase 17: SaaS platform (Medium)
 
-**Current status:** one shared database, no plans or subscriptions.
+**Current status (26 December 2026):** the platform area, plans, subscriptions, invoices and payments written down by hand work. Online payments (Safepay, JazzCash, Easypaisa) are built and switched off; no real gateway has been called yet, see [ONLINE_PAYMENTS.md](ONLINE_PAYMENTS.md). All madrasas are in one shared database. Own addresses and own databases are built and switched off.
 
 **Required improvements**
 - 17a: written design for data ownership, domains, isolation, migration and recovery. Approval is required before any code.
 - 17b: platform admin area and madrasa approval.
 - 17c: plans, subscription states, limits and grace periods.
 - 17d: domain routing. **Built 26 December 2026, switched off** until `PLATFORM_DOMAIN` is set; see [DOMAINS.md](DOMAINS.md). Not tried with a real domain and certificate.
-- 17e: separate databases, only if approved, using disposable copies first.
+- 17e: separate databases. **Built 26 December 2026, switched off**, rehearsed on throwaway databases; no madrasa has moved. See [SEPARATE_DATABASES.md](SEPARATE_DATABASES.md).
+- 17f: erasing a deleted madrasa for good after 90 days, with a checked last backup that can be brought back. **Built 26 December 2026**, rehearsed on throwaway databases; no madrasa was erased. See [ERASING_A_MADRASA.md](ERASING_A_MADRASA.md).
 
 **Dependencies:** phase 16, decisions 2 and 7.
 

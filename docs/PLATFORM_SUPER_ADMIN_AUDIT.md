@@ -4,7 +4,7 @@ Date: 26 December 2026. Branch `shan_darearqam`, commit `5945183`. Phase 1 of th
 
 Section 5 (separate databases) needs your review before any of it is built.
 
-**Update, 26 December 2026: steps 1 to 6 of section 7 are built.** Sections 1 to 4 describe the state before that. What changed is in sections 9 to 13.
+**Update, 26 December 2026: steps 1 to 7 of section 7 are built. Step 6 and the separate databases of step 7 are switched off.** Sections 1 to 4 describe the state before that. What changed is in sections 9 to 16.
 
 ## 1. Summary
 
@@ -92,6 +92,8 @@ Taken before any change, on the in-memory test database.
 Not checked in this audit: saving on MySQL, a phone, a browser at the five widths you listed, Urdu and Arabic. Your three screenshots were used for the desktop view.
 
 ## 5. Separate database per madrasa: design for review
+
+**Approved on 26 December 2026** with way A for the accounts: build it, on copies only. Section 14 says what was built and where it differs from this design.
 
 ### 5.1 An earlier decision this changes
 
@@ -216,7 +218,7 @@ The dashboard counts students across all madrasas in one query today. After the 
 
 **Invoices and payments.** New invoice tables. `plan_payments` gains an invoice, a state (waiting, verified, refused) and refunds. A payment counts only when verified.
 
-**Gateways.** JazzCash, Easypaisa and cards each need a merchant account, test credentials and a public HTTPS address for their confirmations. None can be finished or honestly tested on this computer. The manual flow is built first with a clean place for gateways; a gateway appears on screen only once it works.
+**Gateways.** JazzCash, Easypaisa and cards each need a merchant account, test credentials and a public HTTPS address for their confirmations. None can be honestly tested on this computer. The manual flow is built first with a clean place for gateways; a madrasa sees a gateway only once a test payment with the owner's own keys came through. Built in step 8, section 17.
 
 **Money figures.** Monthly recurring revenue counts active paid subscriptions, a yearly plan as one twelfth. Trials count as zero. Received money comes from verified payments only.
 
@@ -283,7 +285,7 @@ One migration, `2028_01_05_000001_add_registration_and_deletion_to_tenants`: fiv
 ### Different from the plan
 
 - "Wait for approval" was left out of the register form: a madrasa you register yourself opens now or stays closed.
-- Records are kept **at least** 90 days (`deleted_keep_days` in `config/madrasa.php`). Nothing erases them afterwards; permanent deletion is step 7.
+- Records are kept **at least** 90 days (`deleted_keep_days` in `config/madrasa.php`). Nothing erases them by itself. Since step 7 the owner can do it after that time; see section 15.
 - The platform is called "Madrasa Management" until decision K is made (`platform.brand` in the language files).
 
 ## 10. Built: step 3
@@ -434,3 +436,120 @@ One migration, `2028_01_09_000001_add_tenant_domains`: one new table. Undoing it
 - The central routes need no separate database yet: that is step 7 and waits for your approval of section 5.
 - A domain is checked once, not again later. Certificates are made on the server, not by the application.
 - The logo of a madrasa can have any shape, so the installed app shows the plain mark with the madrasa's name.
+
+## 14. Built: step 7, first half (separate databases, switched off)
+
+Each madrasa can have a database of its own. **`MADRASA_OWN_DATABASES` is off and no madrasa has moved.** The migration ran on `darearqam_db` on 26 December 2026, after a backup. How it works, setting up a server, moving, going back, updates and backups are in [SEPARATE_DATABASES.md](SEPARATE_DATABASES.md).
+
+### What is there
+
+- `TenantContext` opens the right database for pages, jobs, the public website and the offline API. Shared and separate madrasas work side by side.
+- Accounts, plans and money stay in the platform's database. Every madrasa has a list of its own people without passwords, so 225 of the 227 links between tables stay real. The two that are cut are `users.branch_id`, which nothing reads any more, and `tenant_user.branch_id`. A branch with people in it still cannot be deleted; the code refuses it now.
+- A change that needs both databases is saved in both or in neither.
+- Four commands: `madrasa:own-database` (copy, compare, switch), `madrasa:shared-database` (back), `madrasa:migrate` and `madrasa:check` (nightly).
+- A new madrasa gets its database from the queue, and stays closed until it is ready. Its page shows the step, and after a failure the owner of the platform can try again.
+- Printed certificates, ID cards, enrolled devices and links to attendance reports from before a move keep working.
+
+### Different from the design
+
+- **No package** (5.4). `stancl/tenancy` would have brought its own way of finding the madrasa beside `TenantContext`, which every page and job already uses. About 1,600 lines of our own do the rest, most of them for copying, comparing and checking.
+- **No separate account that creates databases** (5.6). MySQL needs the same right for a table as for a database, so a second account would not have taken anything away from the first. The website's account gets rights only on names that begin with the platform's database name.
+- **No second set of migrations** (5.7). The tables are copied from the shared database, so they are the same by construction, and compared again before switching. New changes to madrasa tables go in `database/migrations/madrasa`.
+- **No file check** (5.7). Files do not move, so their presence on disk is not part of the comparison.
+- **Without an active madrasa a query goes to the shared database** (5.5, point 5), where `TenantScope` returns nothing. The old rows of a moved madrasa are still there until they are removed on purpose.
+- Totals are kept in two columns on `tenants` for madrasas with their own database, and counted live for the others (5.8).
+
+### How it was tested
+
+- With the setting off, the whole test suite passes: 1,552 tests, 1,546 passed, 6 skipped, 0 failed.
+- It also ran once with every madrasa on its own connection, writing down each question to the wrong side. It found two places. One was repaired; the other is set right by the setting itself.
+- In a browser on a throwaway site, which found one wrong number (students in the list while a database is being made). Repaired, with a test.
+- And once on the tables as they were before this migration. Only the tests of this step and two tests that count the migration files did not pass, and no other code asked for the new columns.
+- A restored backup in throwaway MySQL databases, with 2,001 students: moved, compared, used and moved back. 141 office pages were asked for before, after, and after going back. 138 gave exactly the same answer. The other 3 also change without a move: they contain clock times and random codes. Of the 141, 99 open for that account; the rest answer with a redirect or a refusal. The throwaway databases were removed afterwards.
+
+### Not done, and not tried
+
+- Removing the old rows of a moved madrasa from the shared database, while that madrasa stays in use. When it is erased they go too (section 15).
+- A MySQL account with rights only on the names in the guide. The rehearsal used this computer's own account.
+- Many madrasas at once, and a server with real traffic.
+
+## 15. Built: step 7, second half (erasing a madrasa for good)
+
+A madrasa that was deleted at least 90 days ago can be erased by the platform's owner, with a reason, its name typed and the password again. **No madrasa was erased, and no migration was needed.** What goes, what stays, the last backup and the way back are in [ERASING_A_MADRASA.md](ERASING_A_MADRASA.md).
+
+### What is there
+
+- Two new states of a madrasa: `erasing` and `erased`. Both are off the lists, like `deleted`, and closed for everyone. Restoring is not possible from there.
+- `MadrasaBackup` saves each row and each file that will go, reads them back and compares them. `MadrasaEraser` erases, in the queue job `EraseMadrasa`. `MadrasaReturn` and the command `madrasa:bring-back` put a madrasa back.
+- `MadrasaRows` says which rows are of which madrasa. Moving to an own database, the backup and the erasing all ask it, so they always mean the same rows.
+- The madrasa's page shows the waiting time, the work, a failure with "Continue", and where the last backup is.
+
+### Decisions made while building
+
+- **Accounts go too**, when nobody else needs them. Otherwise names, emails and photos of a whole madrasa would stay behind without a purpose.
+- **The madrasa's name stays**, because invoices and payments are about it. Its web address, registration number and domains become free.
+- **The software never deletes the last backup.** How long to keep it is the owner's decision.
+- **A second worker cannot disturb the first.** The queue hands a job out again after 90 seconds although the work may take longer. The second worker now leaves it alone, also when a new madrasa gets its database.
+
+### How it was tested
+
+- 14 new tests: wrong roles, a wrong name or password, too early, neighbours, shared people, a damaged backup, a failure before and after the records go, continuing, and coming back.
+- The whole suite: 1,566 tests, 1,560 passed, 6 skipped, 0 failed. 117 frontend tests passed, and static analysis has the same 359 old messages.
+- On MySQL in throwaway databases, with a restored backup, 2,001 students and a neighbour with rows in 31 tables: erased, brought back and compared, in the shared database and with an own one. Every row of the neighbour stayed the same. The databases were removed afterwards.
+- In a browser on a throwaway site, in English, and in Urdu also at 375 px: a madrasa's owner is refused, a wrong name and a wrong password are refused, the work, a real stop because the database file was locked, "Continue", and the finished page.
+
+### Not tried
+
+- A madrasa with many gigabytes of files, and a real server.
+
+## 16. Checked and repaired: the whole area on every screen size
+
+26 December 2026. Every page of `/platform`, and the madrasa owner's page "Plan and payments", was measured at 320, 375, 768, 1024 and 1440 px. Every button was pressed and every link followed (54, all open).
+
+**Repaired**
+
+| Fault                                                                                                                      | Now                                                                                                                              |
+| -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Payments, invoices, activity and domains needed a "Search" button, other lists did not                                     | All lists filter while you type or choose. A date or word waits for the last key                                                 |
+| Demo requests had no filter, no search, no message after saving, and could be pressed twice                                | Status with counts, search in name, person, city, phone and email, a message, and buttons that wait                              |
+| A page about a madrasa being erased or getting its database stood still until it was refreshed by hand                     | It asks again every 5 seconds until the work is done, then stops asking. The owner's waiting page does the same every 10 seconds |
+| Overview, madrasas, payments, invoices, activity, demo requests and "Plan and payments" showed old figures while left open | They ask again every minute. Reports keep their "Show" button                                                                    |
+| At 320 px a label stuck out of its card on the domains page, and feature names were cut on the website page                | Both wrap                                                                                                                        |
+| Small links in the path at the top, on the overview and on demo requests were 16 to 22 px high                             | At least 24 px                                                                                                                   |
+| Two "main" landmarks inside each other, on every page that uses the shared page frame, also in the madrasa area            | One                                                                                                                              |
+| The bar under a figure over its limit was green while the figure was red                                                   | Both red                                                                                                                         |
+
+**Not changed**
+
+- The refresh only reads. It does not extend or save the session, and a running refresh is dropped when a new filter result arrives.
+- No migration, no new route and no new right. The demo request filter is on the page only the platform's own people can open.
+- The madrasa's own dashboard has the same kind of small faults (a search field and icon links without a name, links 16 px high), and about 20 pages of the madrasa, teacher and student areas have a second "main" landmark of their own. They are not part of this area and were left as they are.
+
+## 17. Built: step 8, online payments
+
+26 December 2026. A madrasa can pay an invoice with Safepay (cards), JazzCash or Easypaisa. **All three are off.** Each one needs the owner's own merchant account, its keys and a test payment. What to do, what happens and what was read are in [ONLINE_PAYMENTS.md](ONLINE_PAYMENTS.md). Bank transfer and wallets by hand work as in section 11.
+
+- **One rule for every gateway:** this server asks the gateway, and only that answer counts. The payer coming back, Safepay's call and the regular check all lead to the same locked step, which writes a payment once.
+- **You chose** that a confirmed payment counts at once and moves the last day by itself, to the end of the invoice's period. This replaces "never by itself" (section 8, NN) for online payments only. A payment written down or confirmed by hand still moves nothing on its own.
+- **What does not fit is not counted:** another amount, currency or payment is marked for a look. JazzCash may not repeat the amount in its answer; there it is protected by our signature on the form. Money for an invoice that was cancelled or paid in the meantime waits in the list of payments.
+- **Test payments** of the platform's owner prove the keys and are never income. A gateway can be switched on only with real keys that a test payment came through with. New keys switch it off again.
+- **Keys** are encrypted, asked for with the password, open to the platform's owner only, and never sent to a page or written to a log.
+
+One migration, `2028_01_11_000001_add_online_payments`: two new tables, `payment_gateways` and `plan_checkouts`. Nothing old changes. Undoing it stops once either is in use. See `PROGRESS.md` for where it has run. Until it has run, the page says so and everything else works as before.
+
+### Tests
+
+- 42 new tests: wrong roles, another madrasa's invoice, wrong signature, made-up returns, a wrong amount, currency or payment, the same confirmation many times, an invoice cancelled or paid in the meantime, silent gateways, keys on pages and in logs, a madrasa with its own database, and a server without the new tables.
+- The whole suite: 1,609 tests, 1,603 passed, 6 skipped, 0 failed. 117 frontend tests, types, lint and build passed; static analysis has the same 359 old messages.
+- On MySQL 8.0 with a restored backup in the empty database `darearqam_test`: the migration run, undone and run again, no old table changed; eight confirmations at the same moment gave one payment, one new period and one log line; undoing it refused once in use. The database was emptied afterwards.
+- In a browser on a throwaway site, with **a small stand-in for the three gateways on the same computer**: keys, a wrong key, test payments, on and off, paying with all three, cancelling, a refused wallet, too little money, a signed and a wrongly signed call, and a payment found by the regular check. In English and Urdu, both pages without sideways scrolling at five widths from 320 to 1440 px.
+- The local site, reading only, without the new tables: no server error for any of the six accounts, and 142 compared tables unchanged.
+
+Found this way and repaired: a wrong key told the owner to "pay into an account"; the message of one form was still there in the next one; the sample mobile number was turned round in Urdu; the email about a payment that does not fit opened a list without it.
+
+### Not tried, and open
+
+- **No real gateway was called, not even a test system.** That needs the owner's accounts.
+- **JazzCash and Easypaisa** show their guides to merchants only. Their part follows public programs that use them, and the page says so. Their test payment shows whether it is right.
+- The webhook of Safepay needs the website on a public HTTPS address. Without it the regular check finds a payment within minutes.
+- Refunds are made in the gateway's account and then written down, as before.

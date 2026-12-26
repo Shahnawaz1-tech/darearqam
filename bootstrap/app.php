@@ -9,11 +9,13 @@ use App\Http\Middleware\RequireTenantRole;
 use App\Http\Middleware\ResolveMadrasaHost;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\SetTenantContext;
+use App\Jobs\CheckOnlinePayments;
 use App\Jobs\MarkOverdueFeeInvoices;
 use App\Jobs\PruneExpiredTenantData;
 use App\Jobs\RefreshHifzMonthlySummaries;
 use App\Jobs\SendAttendanceReports;
 use App\Jobs\SendSyllabusAlerts;
+use App\Tenancy\MadrasaDatabases;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
@@ -59,6 +61,17 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $schedule->job(new PruneExpiredTenantData)
             ->dailyAt('03:00')
+            ->withoutOverlapping()
+            ->onOneServer();
+
+        $schedule->job(new CheckOnlinePayments)
+            ->everyFiveMinutes()
+            ->withoutOverlapping()
+            ->onOneServer();
+
+        $schedule->command('madrasa:check')
+            ->dailyAt('03:30')
+            ->when(fn (): bool => MadrasaDatabases::enabled())
             ->withoutOverlapping()
             ->onOneServer();
     })

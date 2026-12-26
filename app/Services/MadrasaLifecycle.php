@@ -7,6 +7,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Notifications\MadrasaStatusNotification;
 use App\Support\Homepage\PublicTenant;
+use App\Tenancy\PlatformDatabase;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -29,6 +30,7 @@ class MadrasaLifecycle
         private readonly SubscriptionSettings $settings,
         private readonly AdmissionCatalogDefaults $catalogDefaults,
         private readonly MadrasaSubscriptions $subscriptions,
+        private readonly MadrasaMove $databases,
     ) {}
 
     /**
@@ -90,6 +92,7 @@ class MadrasaLifecycle
             $this->catalogDefaults->seed($madrasa);
             $this->subscriptions->begin($madrasa, $actor);
             $this->log($madrasa, $actor, 'approved', null, ['access_ends_on' => [null, $endsOn->toDateString()]]);
+            $this->databases->begin($madrasa);
 
             return $madrasa;
         });
@@ -216,7 +219,7 @@ class MadrasaLifecycle
             'rejected_at' => $approved ? null : now(),
             'rejection_reason' => $reason,
         ])->save();
-        DB::table('user_approval_logs')->insert([
+        PlatformDatabase::table('user_approval_logs')->insert([
             'user_id' => $user->id, 'performed_by' => $actor->id, 'tenant_id' => $madrasa->id,
             'action' => $approved ? 'approve' : 'reject', 'previous_status' => $previous, 'new_status' => $status,
             'reason' => $reason, 'created_at' => now(), 'updated_at' => now(),
