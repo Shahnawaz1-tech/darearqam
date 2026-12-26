@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\PlatformRole;
 use App\Models\AcademicSession;
 use App\Models\AdmissionAssessment;
 use App\Models\AdmissionInterview;
@@ -37,7 +38,13 @@ class NavigationPermissions
         }
 
         // Platform administration does not depend on a madrasa membership.
-        $platform = $user->isPlatformAdmin() ? ['platform.manage' => true] : [];
+        $work = $user->platformRole();
+        $platform = $work === null ? [] : array_filter([
+            'platform.view' => true,
+            'platform.manage' => $work === PlatformRole::Owner,
+            'platform.money' => $work->seesMoney(),
+            'platform.help' => $work->helpsMadrasas(),
+        ]);
 
         if ($role === null) {
             return $platform;
@@ -79,6 +86,7 @@ class NavigationPermissions
             'notices.manage' => $isAdminRole,
             'homepage.manage' => in_array($role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN], true),
             'branches.manage' => in_array($role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN], true),
+            'plan.view' => in_array($role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN], true),
             'branding.update' => $isAdminRole && Gate::forUser($user)->allows('update', Tenant::class),
             'search.use' => $isAdminRole,
             'notifications.view' => $isAdminRole,

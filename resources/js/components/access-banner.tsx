@@ -1,11 +1,12 @@
-import { usePage } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { CalendarClock, Lock } from 'lucide-react';
 import { formatDate } from '@/components/exams/shared';
 import { useI18n } from '@/lib/i18n';
+import { index as madrasaPlan } from '@/routes/admin/plan';
 
 /** Says when the trial or plan ends, and that records are read-only after that. */
 export function AccessBanner() {
-    const { tenancy } = usePage().props;
+    const { auth, tenancy } = usePage().props;
     const { t, locale } = useI18n();
     const access = tenancy?.current?.access;
 
@@ -23,7 +24,14 @@ export function AccessBanner() {
                 date,
                 stop: formatDate(access.read_only_from, locale),
             })
-          : t(access.trial ? 'access.trialEnds' : 'access.planEnds', { date });
+          : t(
+                access.trial
+                    ? 'access.trialEnds'
+                    : access.cancelled
+                      ? 'access.planCancelled'
+                      : 'access.planEnds',
+                { date },
+            );
 
     return (
         <div
@@ -35,7 +43,17 @@ export function AccessBanner() {
             }`}
         >
             <Icon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            <span className="min-w-0">{text}</span>
+            <span className="min-w-0">
+                {text}{' '}
+                {auth.can['plan.view'] && (
+                    <Link
+                        href={madrasaPlan()}
+                        className="font-semibold underline underline-offset-2"
+                    >
+                        {t('access.openPlan')}
+                    </Link>
+                )}
+            </span>
         </div>
     );
 }

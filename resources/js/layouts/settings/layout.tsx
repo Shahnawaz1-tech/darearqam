@@ -9,13 +9,23 @@ import { cn, toUrl } from '@/lib/utils';
 import { edit as editAppearance } from '@/routes/appearance';
 import { edit } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
+import { show as twoFactor } from '@/routes/two-factor';
 import type { NavItem } from '@/types';
 
-const tabs: { key: TranslationKey; href: NavItem['href']; icon: LucideIcon }[] = [
-    { key: 'settings.tab.profile', href: edit(), icon: UserRound },
-    { key: 'settings.tab.security', href: editSecurity(), icon: ShieldCheck },
-    { key: 'settings.tab.appearance', href: editAppearance(), icon: Palette },
-];
+const tabs: { key: TranslationKey; href: NavItem['href']; icon: LucideIcon }[] =
+    [
+        { key: 'settings.tab.profile', href: edit(), icon: UserRound },
+        {
+            key: 'settings.tab.security',
+            href: editSecurity(),
+            icon: ShieldCheck,
+        },
+        {
+            key: 'settings.tab.appearance',
+            href: editAppearance(),
+            icon: Palette,
+        },
+    ];
 
 export default function SettingsLayout({ children }: PropsWithChildren) {
     const { isCurrentOrParentUrl } = useCurrentUrl();
@@ -34,11 +44,15 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
 
             <nav
                 aria-label={t('settings.title')}
-                className="-mx-4 mb-8 overflow-x-auto border-b border-border px-4 sm:mx-0 sm:px-0"
+                // The row scrolls sideways on a narrow phone, never up and down.
+                className="-mx-4 mb-6 overflow-x-auto overflow-y-hidden border-b border-border px-4 sm:mx-0 sm:px-0"
             >
                 <ul className="flex min-w-max gap-1">
                     {tabs.map(({ key, href, icon: Icon }) => {
-                        const active = isCurrentOrParentUrl(href);
+                        const active =
+                            isCurrentOrParentUrl(href) ||
+                            (key === 'settings.tab.security' &&
+                                isCurrentOrParentUrl(twoFactor()));
                         return (
                             <li key={toUrl(href)}>
                                 <Link
@@ -46,7 +60,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                                     prefetch
                                     aria-current={active ? 'page' : undefined}
                                     className={cn(
-                                        '-mb-px flex items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-colors sm:px-4',
+                                        'flex items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-colors sm:px-4',
                                         active
                                             ? 'border-primary text-foreground'
                                             : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground',

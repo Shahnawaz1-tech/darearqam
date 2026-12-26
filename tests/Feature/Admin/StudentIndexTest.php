@@ -6,6 +6,8 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('admin student index includes dynamic class counts including inactive classes', function () {
@@ -110,3 +112,67 @@ test('student search remains constrained to the selected class', function () {
             ->has('students.data', 0)
         );
 });
+
+/*
+ * The photo beside a student's name: their own from the portal first, else the
+ * one the office took.
+ */
+test('a photo uploaded in the student portal is shown in the office list', function () {
+    Storage::fake('public');
+    $madrasa = Tenant::create(['name' => 'Photo Madrasa']);
+    $owner = member($madrasa, Tenant::ROLE_OWNER);
+    $pupil = member($madrasa, Tenant::ROLE_STUDENT);
+    $student = owned($madrasa, Student::class, ['name' => 'Bilal', 'status' => 'active', 'user_id' => $pupil->id]);
+    $photoInList = fn (): ?string => openAs($owner, $madrasa)->get(route('admin.students.index'))->assertOk()
+        ->inertiaProps('students.data.0.photo_url');
+
+    expect($photoInList())->toBeNull();
+
+    openAs($pupil, $madrasa)
+        ->post(route('student.profile.photo.store'), ['photo' => UploadedFile::fake()->image('me.jpg', 400, 400)])
+        ->assertSessionHasNoErrors();
+    $path = $pupil->fresh()->avatar_path;
+    Storage::disk('public')->assertExists($path);
+
+    expect($photoInList())->toBe("/storage/{$path}");
+
+    // The office photo is there for a student who has none of their own.
+    $student->forceFill(['photo' => "tenants/{$madrasa->id}/students/photos/office.jpg"])->save();
+    expect($photoInList())->toBe("/storage/{$path}");
+
+    openAs($pupil, $madrasa)->delete(route('student.profile.photo.destroy'))->assertSessionHasNoErrors();
+    expect($photoInList())->toBe(route('student-files.students.photo', $student));
+});
+
+test('a student without a login shows the office photo, and never a photo of another student', function () {
+    $madrasa = Tenant::create(['name' => 'Mixed Photo Madrasa']);
+    $owner = member($madrasa, Tenant::ROLE_OWNER);
+    $pupil = member($madrasa, Tenant::ROLE_STUDENT);
+    $pupil->forceFill(['avatar_path' => 'avatars/own.jpg'])->save();
+    owned($madrasa, Student::class, ['name' => 'A own', 'status' => 'active', 'user_id' => $pupil->id]);
+    $office = owned($madrasa, Student::class, ['name' => 'B office', 'status' => 'active', 'photo' => "tenants/{$madrasa->id}/students/photos/b.jpg"]);
+    owned($madrasa, Student::class, ['name' => 'C none', 'status' => 'active']);
+
+    openAs($owner, $madrasa)->get(route('admin.students.index', ['sort' => 'name']))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('students.data', 3)
+            ->where('students.data.0.photo_url', '/storage/avatars/own.jpg')
+            ->where('students.data.1.photo_url', route('student-files.students.photo', $office))
+            ->where('students.data.2.photo_url', null)
+            // The path on the disk stays on the server.
+            ->missing('students.data.0.user')
+        );
+});
+
+test('every status the list offers can be used as a filter', function (string $status) {
+    $madrasa = Tenant::create(['name' => 'Status Madrasa']);
+    $owner = member($madrasa, Tenant::ROLE_OWNER);
+    owned($madrasa, Student::class, ['name' => 'Wanted', 'status' => $status]);
+    owned($madrasa, Student::class, ['name' => 'Someone else', 'status' => $status === 'active' ? 'inactive' : 'active']);
+
+    openAs($owner, $madrasa)->get(route('admin.students.index', ['status' => $status]))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('students.total', 1)
+            ->where('students.data.0.name', 'Wanted')
+        );
+})->with(['active', 'pending_admission', 'inactive', 'suspended', 'transferred', 'graduated', 'dropped', 'withdrawn']);

@@ -1,4 +1,6 @@
+import { RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { useState } from 'react';
+import { Segments } from '@/components/admissions/segments';
 import type { Option } from '@/components/classwork/shared';
 import { cardClass, inputClass } from '@/components/exams/shared';
 import { Button } from '@/components/ui/button';
@@ -33,6 +35,8 @@ export const chosenOnly = <T extends Record<string, string>>(filters: T) =>
 const day = (date: Date) =>
     `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
+type Span = 'any' | 'today' | 'week' | 'month' | 'own';
+
 /** One row of filters above everything they count. */
 export function FigureFilterBar({
     filters,
@@ -43,118 +47,193 @@ export function FigureFilterBar({
     choices: FigureChoices;
     onApply: (filters: FigureFilters) => void;
 }) {
-    const { t } = useI18n();
-    const [draft, setDraft] = useState(filters);
-    const set = (change: Partial<FigureFilters>, now = true) => {
-        const next = { ...draft, ...change };
-        setDraft(next);
-        if (now) onApply(next);
-    };
-    const today = new Date();
-    const ago = (days: number) =>
-        day(
-            new Date(
-                today.getFullYear(),
-                today.getMonth(),
-                today.getDate() - days,
-            ),
-        );
-    const spans = [
-        { label: t('admissions.today'), from: ago(0) },
-        { label: t('admissions.lastDays', { days: 7 }), from: ago(6) },
-        { label: t('admissions.lastDays', { days: 30 }), from: ago(29) },
-    ];
-    const lists = [
-        ['academic_session_id', t('applications.session'), choices.sessions],
-        ['department_id', t('apply.department_id'), choices.departments],
-        ['branch_id', t('apply.branch_id'), choices.branches],
-    ] as const;
+    const { t, n } = useI18n();
+    const [days, setDays] = useState({ from: filters.from, to: filters.to });
+    const [choosing, setChoosing] = useState(false);
+    const [open, setOpen] = useState(false);
+    const now = new Date();
+    const ago = (count: number) =>
+        day(new Date(now.getFullYear(), now.getMonth(), now.getDate() - count));
+    const starts = { today: ago(0), week: ago(6), month: ago(29) };
+    const dated = filters.from !== '' || filters.to !== '';
+    const span: Span =
+        choosing || (dated && filters.to !== ago(0))
+            ? 'own'
+            : !dated
+              ? 'any'
+              : ((['today', 'week', 'month'] as const).find(
+                    (key) => starts[key] === filters.from,
+                ) ?? 'own');
+    const turned = days.from !== '' && days.to !== '' && days.from > days.to;
+
+    function choose(next: Span) {
+        setChoosing(next === 'own');
+        if (next === 'own') return;
+        const dates =
+            next === 'any'
+                ? { from: '', to: '' }
+                : { from: starts[next], to: ago(0) };
+        setDays(dates);
+        onApply({ ...filters, ...dates });
+    }
+
+    const lists = (
+        [
+            [
+                'academic_session_id',
+                t('applications.session'),
+                choices.sessions,
+            ],
+            ['department_id', t('apply.department_id'), choices.departments],
+            ['branch_id', t('apply.branch_id'), choices.branches],
+        ] as const
+    ).filter(([, , items]) => items.length > 1);
+    const narrowed = lists.filter(([key]) => filters[key] !== '').length;
 
     return (
         <section
-            className={`${cardClass} grid gap-3`}
+            className={`${cardClass} flex flex-col gap-3 sm:p-4 xl:flex-row xl:flex-wrap xl:items-end`}
             aria-label={t('admissions.filters')}
         >
-            <div className="flex flex-wrap gap-2">
-                {spans.map((span) => {
-                    const on =
-                        filters.from === span.from && filters.to === day(today);
-
-                    return (
-                        <Button
-                            key={span.from}
-                            size="sm"
-                            variant={on ? 'default' : 'outline'}
-                            aria-pressed={on}
-                            onClick={() =>
-                                set({ from: span.from, to: day(today) })
-                            }
-                        >
-                            {span.label}
-                        </Button>
-                    );
-                })}
-                {Object.values(filters).some(Boolean) && (
+            <div className="flex min-w-0 items-end gap-2">
+                <div className="min-w-0 flex-1 xl:flex-none">
+                    <span className="mb-1 block text-xs font-medium text-muted-foreground">
+                        {t('admissions.period')}
+                    </span>
+                    <Segments<Span>
+                        label={t('admissions.period')}
+                        value={span}
+                        onChange={choose}
+                        items={[
+                            { value: 'any', label: t('admissions.anyTime') },
+                            { value: 'today', label: t('admissions.today') },
+                            {
+                                value: 'week',
+                                label: t('admissions.lastDays', { days: 7 }),
+                            },
+                            {
+                                value: 'month',
+                                label: t('admissions.lastDays', { days: 30 }),
+                            },
+                            {
+                                value: 'own',
+                                label: t('admissions.chooseDates'),
+                            },
+                        ]}
+                    />
+                </div>
+                {lists.length > 0 && (
                     <Button
-                        size="sm"
                         variant="outline"
-                        onClick={() => set(NO_FIGURE_FILTERS)}
+                        className="relative h-10 sm:hidden"
+                        aria-expanded={open}
+                        aria-label={t('admissions.filters')}
+                        onClick={() => setOpen(!open)}
                     >
-                        {t('applications.reset')}
+                        <SlidersHorizontal aria-hidden="true" />
+                        {narrowed > 0 && (
+                            <span className="absolute -end-1.5 -top-1.5 flex size-5 items-center justify-center rounded-full bg-brand text-xs text-brand-foreground">
+                                {n(narrowed)}
+                            </span>
+                        )}
                     </Button>
                 )}
             </div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                {(['from', 'to'] as const).map((key) => (
-                    <label key={key} className="text-sm font-medium">
-                        <span className="mb-1 block">
-                            {t(
-                                key === 'from'
-                                    ? 'applications.dateFrom'
-                                    : 'applications.dateTo',
-                            )}
-                        </span>
-                        <input
-                            type="date"
-                            className={inputClass}
-                            min={key === 'to' ? draft.from : undefined}
-                            max={key === 'from' ? draft.to : undefined}
-                            value={draft[key]}
-                            // A day typed digit by digit is asked for once, at the end.
-                            onChange={(event) =>
-                                set({ [key]: event.target.value }, false)
-                            }
-                            onBlur={() =>
-                                draft[key] !== filters[key] && onApply(draft)
-                            }
-                        />
-                    </label>
-                ))}
-                {lists.map(
-                    ([key, label, items]) =>
-                        items.length > 1 && (
-                            <label key={key} className="text-sm font-medium">
-                                <span className="mb-1 block">{label}</span>
-                                <select
-                                    className={inputClass}
-                                    value={draft[key]}
-                                    onChange={(event) =>
-                                        set({ [key]: event.target.value })
-                                    }
-                                >
-                                    <option value="">
-                                        {t('applications.all')}
+            {span === 'own' && (
+                <div className="grid grid-cols-2 gap-3 sm:max-w-sm">
+                    {(['from', 'to'] as const).map((key) => (
+                        <label
+                            key={key}
+                            className="min-w-0 text-xs font-medium"
+                        >
+                            <span className="mb-1 block text-muted-foreground">
+                                {t(
+                                    key === 'from'
+                                        ? 'applications.dateFrom'
+                                        : 'applications.dateTo',
+                                )}
+                            </span>
+                            <input
+                                type="date"
+                                className={inputClass}
+                                max={key === 'from' ? days.to : undefined}
+                                min={key === 'to' ? days.from : undefined}
+                                value={days[key]}
+                                aria-invalid={turned}
+                                // A day typed digit by digit is asked for once, at the end.
+                                onChange={(event) =>
+                                    setDays({
+                                        ...days,
+                                        [key]: event.target.value,
+                                    })
+                                }
+                                onBlur={() =>
+                                    !turned &&
+                                    days[key] !== filters[key] &&
+                                    onApply({ ...filters, ...days })
+                                }
+                            />
+                        </label>
+                    ))}
+                    {turned && (
+                        <p
+                            role="alert"
+                            className="col-span-2 text-xs text-danger-ink"
+                        >
+                            {t('admissions.datesTurned')}
+                        </p>
+                    )}
+                </div>
+            )}
+            {lists.length > 0 && (
+                <div
+                    className={`${open ? 'grid' : 'hidden'} gap-3 sm:grid sm:grid-cols-3 xl:flex`}
+                >
+                    {lists.map(([key, label, items]) => (
+                        <label
+                            key={key}
+                            className="min-w-0 text-xs font-medium xl:w-44"
+                        >
+                            <span className="mb-1 block text-muted-foreground">
+                                {label}
+                            </span>
+                            <select
+                                className={inputClass}
+                                value={filters[key]}
+                                onChange={(event) =>
+                                    onApply({
+                                        ...filters,
+                                        [key]: event.target.value,
+                                    })
+                                }
+                            >
+                                <option value="">
+                                    {t('applications.all')}
+                                </option>
+                                {items.map((item) => (
+                                    <option key={item.id} value={item.id}>
+                                        {item.name}
                                     </option>
-                                    {items.map((item) => (
-                                        <option key={item.id} value={item.id}>
-                                            {item.name}
-                                        </option>
-                                    ))}
-                                </select>
-                            </label>
-                        ),
-                )}
-            </div>
+                                ))}
+                            </select>
+                        </label>
+                    ))}
+                </div>
+            )}
+            {(dated || narrowed > 0) && (
+                <Button
+                    variant="ghost"
+                    className="h-10 self-start xl:self-end"
+                    onClick={() => {
+                        setChoosing(false);
+                        setDays({ from: '', to: '' });
+                        onApply(NO_FIGURE_FILTERS);
+                    }}
+                >
+                    <RotateCcw aria-hidden="true" />
+                    {t('applications.reset')}
+                </Button>
+            )}
         </section>
     );
 }

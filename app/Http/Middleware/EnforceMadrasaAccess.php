@@ -23,8 +23,11 @@ class EnforceMadrasaAccess
         'two-factor.*',
     ];
 
-    /** Marking your own notifications as read changes no record of the madrasa. */
-    private const OPEN_WHEN_READ_ONLY = ['admin.notifications.read', 'admin.notifications.mark-all-read'];
+    /**
+     * These change no record of the madrasa: marking your own notifications as
+     * read, and telling the software office that the plan is paid.
+     */
+    private const OPEN_WHEN_READ_ONLY = ['admin.notifications.read', 'admin.notifications.mark-all-read', 'admin.plan.pay'];
 
     public function __construct(private readonly TenantContext $context) {}
 

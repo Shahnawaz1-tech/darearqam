@@ -9,6 +9,7 @@ use App\Models\Attendance;
 use App\Models\AttendanceSubmission;
 use App\Models\StaffAttendance;
 use App\Models\Student;
+use App\Models\Tenant;
 use App\Services\Attendance\ApprovedLeave;
 use App\Services\Attendance\AttendanceReports;
 use App\Services\Attendance\AttendanceSettings;
@@ -76,6 +77,11 @@ class AttendanceController extends Controller
         $staff = $isOffice && ($view !== 'students' || $class === null) ? $this->register->staff($tenant, $date, $session, $role, $view === 'students' ? '' : $search, $branchId) : collect();
         $dayOff = $this->clock->dayOff($date, $class->branch_id ?? $branchId);
         $rules = $this->settings->all();
+        $day = $view !== 'students' ? ['board' => [], 'day' => []] : $this->submissions->day(
+            $class !== null ? collect([$class]) : $this->classes->query($user)->active()->orderBy('sort_order')->orderBy('name')->get(),
+            $date, $session, array_column($this->settings->sessions($class?->id), 'key'), $sectionId, $branchId,
+        );
+        $now = $this->clock->current();
 
         return Inertia::render('admin/attendance', [
             'view' => $view,
@@ -85,12 +91,15 @@ class AttendanceController extends Controller
             'studentSummary' => $this->service->summarize($students->pluck('status')),
             'staffSummary' => $this->service->summarize($staff->pluck('status')),
             // Without a class: which registers of this session are still missing.
-            'board' => $view === 'students' && $class === null
-                ? $this->submissions->board($this->classes->query($user)->active()->orderBy('sort_order')->orderBy('name')->get(), $date, $session, branchId: $branchId) : [],
+            'board' => $class === null ? $day['board'] : [],
+            // How far each session of the day is, for the class or for all of them.
+            'day' => $day['day'],
             'submission' => $class === null ? null : $this->submission($class->id, $sectionId, $date, $session),
             'date' => $date,
             'today' => $this->clock->today(),
             'sessions' => $this->settings->options(),
+            'running' => $now !== null && $now['starts'] !== null && $this->clock->state($now) === 'open' ? $now['key'] : null,
+            'canSetUp' => Gate::allows('update', Tenant::class),
             'choices' => $this->choices($user),
             'rules' => [
                 'closed' => $this->rules->refusal($user, $date, $class->branch_id ?? $branchId),

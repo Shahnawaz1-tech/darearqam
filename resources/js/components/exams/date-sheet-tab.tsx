@@ -1,11 +1,24 @@
-import { router, usePage } from '@inertiajs/react';
-import { Plus, Printer, Trash2 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
-import { toast } from 'sonner';
+import { router } from '@inertiajs/react';
+import {
+    CalendarPlus,
+    Eye,
+    EyeOff,
+    Printer,
+    Trash2,
+    Wand2,
+} from 'lucide-react';
+import { useState, type FormEvent, type ReactNode } from 'react';
+import {
+    formatClock,
+    useSave,
+    weekdayName,
+} from '@/components/classwork/shared';
+import { useErrors } from '@/components/finance/dialogs';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
 import { cardClass, formatDate, inputClass, type Paper } from './shared';
+import { useLeaveGuard } from './use-leave-guard';
 
 export type SubjectOption = {
     id: number;
@@ -18,42 +31,55 @@ type Props = {
     url: string;
     papers: Paper[];
     subjects: SubjectOption[];
+    /** Days with lessons. 0 is Sunday. */
+    workingDays: number[];
+    startsOn: string | null;
+    /** Where papers with no hall of their own are held. */
+    hall: string | null;
     editable: boolean;
+    /** Why it cannot be changed now, for people who otherwise could. */
+    lockedNote?: string;
     canAnnounce: boolean;
     announced: boolean;
 };
 
+const DAY = 86_400_000;
+const stamp = (date: string) => Date.parse(`${date}T00:00:00Z`);
+const weekday = (date: string) => new Date(stamp(date)).getUTCDay();
+const after = (date: string, days: number) =>
+    new Date(stamp(date) + days * DAY).toISOString().slice(0, 10);
+
+/** The papers of an exam: when, where, and out of how many marks. */
 export function DateSheetTab({
     url,
     papers,
     subjects,
+    workingDays,
+    startsOn,
+    hall,
     editable,
+    lockedNote,
     canAnnounce,
     announced,
 }: Props) {
-    const { t, locale } = useI18n();
-    const errors = usePage().props.errors as Record<string, string>;
+    const { t, n, locale } = useI18n();
+    const errors = useErrors();
+    const { processing, options } = useSave();
     const [rows, setRows] = useState<Paper[]>(papers);
-    const [processing, setProcessing] = useState(false);
+    const [filling, setFilling] = useState(false);
+    const dirty = editable && JSON.stringify(rows) !== JSON.stringify(papers);
+    useLeaveGuard(dirty);
     const unused = subjects.filter(
         (subject) => !rows.some((row) => row.subject_id === subject.id),
     );
+    const total = rows.reduce((sum, row) => sum + row.total_marks, 0);
 
-    const options = {
-        preserveScroll: true,
-        preserveState: true,
-        onSuccess: (page: { props: Record<string, unknown> }) => {
-            const flash = page.props.flash as { success?: string };
-            if (flash?.success) toast.success(flash.success);
-        },
-        onFinish: () => setProcessing(false),
-    };
-
-    function change(index: number, value: Partial<Paper>) {
-        setRows(
-            rows.map((row, at) => (at === index ? { ...row, ...value } : row)),
+    const change = (id: number, value: Partial<Paper>) =>
+        setRows((all) =>
+            all.map((row) =>
+                row.subject_id === id ? { ...row, ...value } : row,
+            ),
         );
-    }
 
     function add(id: number) {
         const subject = subjects.find((item) => item.id === id);
@@ -73,9 +99,24 @@ export function DateSheetTab({
         ]);
     }
 
-    function save(event: FormEvent) {
-        event.preventDefault();
-        setProcessing(true);
+    function warning(row: Paper): string | null {
+        if (!row.date) return null;
+        const clash = rows.find(
+            (other) =>
+                other.subject_id !== row.subject_id &&
+                other.date === row.date &&
+                other.time === row.time,
+        );
+        if (clash) return t('exams.sameTime', { subject: clash.name });
+
+        return workingDays.includes(weekday(row.date))
+            ? null
+            : t('exams.dayOff', {
+                  day: weekdayName(weekday(row.date), locale),
+              });
+    }
+
+    function save() {
         router.put(
             url,
             {
@@ -88,26 +129,54 @@ export function DateSheetTab({
                     passing_marks: row.passing_marks,
                 })),
             },
-            options,
+            options(),
         );
     }
 
+    const columns =
+        '@3xl:grid-cols-[minmax(8rem,1.3fr)_10.5rem_8rem_minmax(7rem,1fr)_5.5rem_5.5rem_2.25rem]';
+
     return (
-        <section className={`${cardClass} grid gap-4`}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm text-muted-foreground">
+        <section className="grid gap-3">
+            <div
+                className={`${cardClass} flex flex-wrap items-center justify-between gap-3 !p-3`}
+            >
+                <p className="flex min-w-0 items-center gap-2 text-sm">
+                    {announced ? (
+                        <Eye
+                            aria-hidden="true"
+                            className="size-4 shrink-0 text-success-ink"
+                        />
+                    ) : (
+                        <EyeOff
+                            aria-hidden="true"
+                            className="size-4 shrink-0 text-muted-foreground"
+                        />
+                    )}
                     {announced ? t('exams.announced') : t('exams.notAnnounced')}
                 </p>
                 <div className="flex flex-wrap gap-2">
+                    {editable && rows.length > 0 && (
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            aria-expanded={filling}
+                            onClick={() => setFilling(!filling)}
+                        >
+                            <Wand2 aria-hidden="true" />
+                            {t('exams.fillDates')}
+                        </Button>
+                    )}
                     {canAnnounce && (
                         <Button
                             size="sm"
                             variant="outline"
+                            disabled={processing || dirty}
                             onClick={() =>
                                 router.post(
-                                    url.replace('date-sheet', 'announce'),
+                                    url.replace(/date-sheet$/, 'announce'),
                                     { announce: !announced },
-                                    options,
+                                    options(),
                                 )
                             }
                         >
@@ -120,178 +189,579 @@ export function DateSheetTab({
                             target="_blank"
                             rel="noreferrer"
                         >
-                            <Printer className="size-4" />
+                            <Printer aria-hidden="true" />
                             {t('exams.print')}
                         </a>
                     </Button>
                 </div>
+                <InputError message={errors.exam} className="basis-full" />
             </div>
-            <InputError message={errors.exam ?? errors.papers} />
 
-            {!editable ? (
-                <ul className="divide-y divide-border">
-                    {papers.map((paper) => (
-                        <li
-                            key={paper.subject_id}
-                            className="flex flex-wrap justify-between gap-2 py-2 text-sm"
-                        >
-                            <bdi className="font-medium">{paper.name}</bdi>
-                            <span className="text-muted-foreground">
-                                {formatDate(paper.date, locale)}{' '}
-                                <span dir="ltr">{paper.time}</span> {paper.hall}{' '}
-                                · {t('exams.totalMarks')}: {paper.total_marks}
-                            </span>
-                        </li>
-                    ))}
-                </ul>
-            ) : (
-                <form onSubmit={save} className="grid gap-3">
-                    {rows.map((row, index) => (
-                        <fieldset
-                            key={row.subject_id}
-                            // A date input cannot shrink much below 10rem.
-                            className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-2 rounded-xl border border-border p-3"
-                        >
-                            <legend className="px-1 font-semibold">
-                                <bdi>{row.name}</bdi>
-                            </legend>
-                            <Cell label={t('exams.field.date')}>
-                                <input
-                                    type="date"
-                                    className={inputClass}
-                                    value={row.date ?? ''}
-                                    onChange={(event) =>
-                                        change(index, {
-                                            date: event.target.value,
-                                        })
-                                    }
-                                />
-                            </Cell>
-                            <Cell label={t('exams.time')}>
-                                <input
-                                    type="time"
-                                    className={inputClass}
-                                    value={row.time ?? ''}
-                                    onChange={(event) =>
-                                        change(index, {
-                                            time: event.target.value,
-                                        })
-                                    }
-                                />
-                            </Cell>
-                            <Cell label={t('exams.field.hall')}>
-                                <input
-                                    className={inputClass}
-                                    maxLength={80}
-                                    value={row.hall ?? ''}
-                                    onChange={(event) =>
-                                        change(index, {
-                                            hall: event.target.value,
-                                        })
-                                    }
-                                />
-                            </Cell>
-                            <Cell label={t('exams.totalMarks')}>
-                                <input
-                                    type="number"
-                                    min={1}
-                                    max={1000}
-                                    required
-                                    className={inputClass}
-                                    value={row.total_marks}
-                                    onChange={(event) =>
-                                        change(index, {
-                                            total_marks: Number(
-                                                event.target.value,
-                                            ),
-                                        })
-                                    }
-                                />
-                            </Cell>
-                            <Cell label={t('exams.passMarks')}>
-                                <input
-                                    type="number"
-                                    min={0}
-                                    max={row.total_marks}
-                                    required
-                                    className={inputClass}
-                                    value={row.passing_marks}
-                                    onChange={(event) =>
-                                        change(index, {
-                                            passing_marks: Number(
-                                                event.target.value,
-                                            ),
-                                        })
-                                    }
-                                />
-                            </Cell>
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                className="self-end justify-self-start"
-                                aria-label={`${t('exams.remove')}: ${row.name}`}
-                                disabled={rows.length === 1}
-                                onClick={() =>
-                                    setRows(
-                                        rows.filter((_, at) => at !== index),
-                                    )
+            {lockedNote && (
+                <p className="rounded-xl border border-info-border bg-info-soft px-3 py-2 text-sm text-info-ink">
+                    {lockedNote}
+                </p>
+            )}
+
+            {editable && filling && (
+                <FillDates
+                    workingDays={workingDays}
+                    startsOn={startsOn}
+                    onClose={() => setFilling(false)}
+                    onFill={(plan) => {
+                        let day = plan.first;
+                        const free = (date: string) =>
+                            plan.skipOff &&
+                            workingDays.length > 0 &&
+                            !workingDays.includes(weekday(date));
+                        setRows(
+                            rows.map((row) => {
+                                while (free(day)) day = after(day, 1);
+                                const date = day;
+                                day = after(day, 1 + plan.gap);
+
+                                return {
+                                    ...row,
+                                    date,
+                                    time: plan.time || row.time,
+                                    hall: plan.hall || row.hall,
+                                };
+                            }),
+                        );
+                        setFilling(false);
+                    }}
+                />
+            )}
+
+            {rows.length === 0 && (
+                <p
+                    className={`${cardClass} py-10 text-center text-sm text-muted-foreground`}
+                >
+                    {t('exams.noSubjects')}
+                </p>
+            )}
+
+            {rows.length > 0 && !editable && (
+                <div className={`${cardClass} overflow-x-auto !p-0`}>
+                    <table className="w-full text-sm">
+                        <caption className="sr-only">
+                            {t('exams.tab.dateSheet')}
+                        </caption>
+                        <thead className="border-b border-border bg-muted/50 text-xs text-muted-foreground">
+                            <tr>
+                                {[
+                                    t('exams.chooseSubject'),
+                                    t('exams.field.date'),
+                                    t('exams.time'),
+                                    t('exams.field.hall'),
+                                    t('exams.totalMarks'),
+                                    t('exams.passMarks'),
+                                ].map((label) => (
+                                    <th
+                                        key={label}
+                                        scope="col"
+                                        className="px-4 py-2.5 text-start font-medium whitespace-nowrap"
+                                    >
+                                        {label}
+                                    </th>
+                                ))}
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border">
+                            {papers.map((paper) => (
+                                <tr key={paper.subject_id}>
+                                    <th
+                                        scope="row"
+                                        className="px-4 py-3 text-start font-semibold"
+                                    >
+                                        <bdi>{paper.name}</bdi>
+                                    </th>
+                                    <td className="px-4 py-3 whitespace-nowrap">
+                                        {formatDate(paper.date, locale)}
+                                        {paper.date && (
+                                            <span className="block text-xs text-muted-foreground">
+                                                {weekdayName(
+                                                    weekday(paper.date),
+                                                    locale,
+                                                )}
+                                            </span>
+                                        )}
+                                    </td>
+                                    <td className="px-4 py-3 whitespace-nowrap">
+                                        <bdi>
+                                            {paper.time
+                                                ? formatClock(
+                                                      paper.time,
+                                                      locale,
+                                                  )
+                                                : '—'}
+                                        </bdi>
+                                    </td>
+                                    <td className="px-4 py-3">
+                                        <bdi>{paper.hall ?? hall ?? '—'}</bdi>
+                                    </td>
+                                    <td className="px-4 py-3 tabular-nums">
+                                        {n(paper.total_marks)}
+                                    </td>
+                                    <td className="px-4 py-3 tabular-nums">
+                                        {n(paper.passing_marks)}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+
+            {editable && (
+                <form
+                    className="@container grid gap-3"
+                    onSubmit={(event: FormEvent) => {
+                        event.preventDefault();
+                        save();
+                    }}
+                >
+                    {rows.length > 0 && (
+                        <div className={`${cardClass} !p-0`}>
+                            <div
+                                aria-hidden="true"
+                                className={`hidden gap-2 border-b border-border px-4 py-2.5 text-xs font-medium text-muted-foreground @3xl:grid ${columns}`}
+                            >
+                                <span>{t('exams.chooseSubject')}</span>
+                                <span>{t('exams.field.date')}</span>
+                                <span>{t('exams.time')}</span>
+                                <span>{t('exams.field.hall')}</span>
+                                <span>{t('exams.totalMarks')}</span>
+                                <span>{t('exams.passMarks')}</span>
+                            </div>
+                            <div className="divide-y divide-border">
+                                {rows.map((row) => {
+                                    const warn = warning(row);
+
+                                    return (
+                                        <fieldset
+                                            key={row.subject_id}
+                                            className={`grid min-w-0 grid-cols-2 gap-2 px-4 py-3 @3xl:items-center @3xl:py-2 ${columns}`}
+                                        >
+                                            <legend className="sr-only">
+                                                {row.name}
+                                            </legend>
+                                            <div className="col-span-2 flex items-center justify-between gap-2 @3xl:col-span-1">
+                                                <bdi className="min-w-0 font-semibold break-words">
+                                                    {row.name}
+                                                </bdi>
+                                                <Remove
+                                                    name={row.name}
+                                                    className="@3xl:hidden"
+                                                    disabled={rows.length === 1}
+                                                    onClick={() =>
+                                                        setRows(
+                                                            rows.filter(
+                                                                (item) =>
+                                                                    item !==
+                                                                    row,
+                                                            ),
+                                                        )
+                                                    }
+                                                />
+                                            </div>
+                                            <Cell label={t('exams.field.date')}>
+                                                <input
+                                                    type="date"
+                                                    className={inputClass}
+                                                    value={row.date ?? ''}
+                                                    onChange={(event) =>
+                                                        change(row.subject_id, {
+                                                            date:
+                                                                event.target
+                                                                    .value ||
+                                                                null,
+                                                        })
+                                                    }
+                                                />
+                                            </Cell>
+                                            <Cell label={t('exams.time')}>
+                                                <input
+                                                    type="time"
+                                                    className={inputClass}
+                                                    value={row.time ?? ''}
+                                                    onChange={(event) =>
+                                                        change(row.subject_id, {
+                                                            time:
+                                                                event.target
+                                                                    .value ||
+                                                                null,
+                                                        })
+                                                    }
+                                                />
+                                            </Cell>
+                                            <Cell
+                                                label={t('exams.field.hall')}
+                                                className="col-span-2 @3xl:col-span-1"
+                                            >
+                                                <input
+                                                    dir="auto"
+                                                    className={inputClass}
+                                                    maxLength={80}
+                                                    placeholder={hall ?? ''}
+                                                    value={row.hall ?? ''}
+                                                    onChange={(event) =>
+                                                        change(row.subject_id, {
+                                                            hall:
+                                                                event.target
+                                                                    .value ||
+                                                                null,
+                                                        })
+                                                    }
+                                                />
+                                            </Cell>
+                                            <Cell label={t('exams.totalMarks')}>
+                                                <input
+                                                    type="number"
+                                                    min={1}
+                                                    max={1000}
+                                                    required
+                                                    className={inputClass}
+                                                    value={
+                                                        row.total_marks || ''
+                                                    }
+                                                    onChange={(event) =>
+                                                        change(row.subject_id, {
+                                                            total_marks: Number(
+                                                                event.target
+                                                                    .value,
+                                                            ),
+                                                        })
+                                                    }
+                                                />
+                                            </Cell>
+                                            <Cell label={t('exams.passMarks')}>
+                                                <input
+                                                    type="number"
+                                                    min={0}
+                                                    max={row.total_marks}
+                                                    required
+                                                    className={inputClass}
+                                                    value={row.passing_marks}
+                                                    onChange={(event) =>
+                                                        change(row.subject_id, {
+                                                            passing_marks:
+                                                                Number(
+                                                                    event.target
+                                                                        .value,
+                                                                ),
+                                                        })
+                                                    }
+                                                />
+                                            </Cell>
+                                            <Remove
+                                                name={row.name}
+                                                className="hidden @3xl:inline-flex"
+                                                disabled={rows.length === 1}
+                                                onClick={() =>
+                                                    setRows(
+                                                        rows.filter(
+                                                            (item) =>
+                                                                item !== row,
+                                                        ),
+                                                    )
+                                                }
+                                            />
+                                            {warn && (
+                                                <p className="col-span-full text-xs font-medium text-warning-ink">
+                                                    {warn}
+                                                </p>
+                                            )}
+                                        </fieldset>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    )}
+                    {unused.length > 0 && (
+                        <label className="flex w-fit max-w-full items-center gap-2 text-sm font-medium">
+                            <CalendarPlus
+                                aria-hidden="true"
+                                className="size-4 shrink-0"
+                            />
+                            <select
+                                className={`${inputClass} !w-auto min-w-0`}
+                                aria-label={t('exams.addSubject')}
+                                value=""
+                                onChange={(event) =>
+                                    add(Number(event.target.value))
                                 }
                             >
-                                <Trash2 className="size-4" />
-                            </Button>
-                        </fieldset>
-                    ))}
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                        {unused.length > 0 ? (
-                            <label className="flex items-center gap-2 text-sm">
-                                <Plus className="size-4" />
-                                <select
-                                    className={`${inputClass} !w-auto`}
-                                    aria-label={t('exams.addSubject')}
-                                    value=""
-                                    onChange={(event) =>
-                                        add(Number(event.target.value))
-                                    }
-                                >
-                                    <option value="">
-                                        {t('exams.addSubject')}
+                                <option value="">
+                                    {t('exams.addSubject')}
+                                </option>
+                                {unused.map((subject) => (
+                                    <option key={subject.id} value={subject.id}>
+                                        {subject.name}
                                     </option>
-                                    {unused.map((subject) => (
-                                        <option
-                                            key={subject.id}
-                                            value={subject.id}
-                                        >
-                                            {subject.name}
-                                        </option>
-                                    ))}
-                                </select>
-                            </label>
-                        ) : (
-                            <span />
-                        )}
-                        <Button
-                            type="submit"
-                            disabled={processing || rows.length === 0}
-                        >
-                            {t('exams.saveDateSheet')}
-                        </Button>
-                    </div>
+                                ))}
+                            </select>
+                        </label>
+                    )}
+                    {rows.length > 0 && (
+                        <SaveBar
+                            note={
+                                dirty
+                                    ? t('exams.dateSheetUnsaved')
+                                    : t('exams.dateSheetTotal', {
+                                          papers: n(rows.length),
+                                          marks: n(total),
+                                      })
+                            }
+                            error={errors.papers}
+                            dirty={dirty}
+                            processing={processing}
+                            label={t('exams.saveDateSheet')}
+                            onDiscard={() => setRows(papers)}
+                        />
+                    )}
                 </form>
             )}
         </section>
     );
 }
 
+/** Stays in view while a long sheet is filled in. */
+export function SaveBar({
+    note,
+    error,
+    dirty,
+    disabled = false,
+    processing,
+    label,
+    onDiscard,
+    onSave,
+    children,
+}: {
+    note: string;
+    error?: string;
+    dirty: boolean;
+    disabled?: boolean;
+    processing: boolean;
+    label: string;
+    onDiscard: () => void;
+    /** Left out inside a form, where the button submits it. */
+    onSave?: () => void;
+    children?: ReactNode;
+}) {
+    const { t } = useI18n();
+
+    return (
+        <div
+            className={`${cardClass} z-10 grid gap-2 !p-3 ${dirty ? 'sticky bottom-20 !border-brand/40 shadow-lg md:bottom-3' : ''}`}
+        >
+            {children}
+            <InputError message={error} />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <span role="status" className="text-sm text-muted-foreground">
+                    {note}
+                </span>
+                <span className="flex gap-2">
+                    {dirty && (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={processing}
+                            onClick={onDiscard}
+                        >
+                            {t('exams.discard')}
+                        </Button>
+                    )}
+                    <Button
+                        type={onSave ? 'button' : 'submit'}
+                        disabled={processing || !dirty || disabled}
+                        onClick={onSave}
+                    >
+                        {processing ? t('exams.saving') : label}
+                    </Button>
+                </span>
+            </div>
+        </div>
+    );
+}
+
+type Plan = {
+    first: string;
+    time: string;
+    hall: string;
+    gap: number;
+    skipOff: boolean;
+};
+
+/** Gives every paper a day in one go. Each can still be moved by hand. */
+function FillDates({
+    workingDays,
+    startsOn,
+    onFill,
+    onClose,
+}: {
+    workingDays: number[];
+    startsOn: string | null;
+    onFill: (plan: Plan) => void;
+    onClose: () => void;
+}) {
+    const { t, n, locale } = useI18n();
+    const [plan, setPlan] = useState<Plan>({
+        first: startsOn ?? '',
+        time: '',
+        hall: '',
+        gap: 0,
+        skipOff: true,
+    });
+    const off = [0, 1, 2, 3, 4, 5, 6].filter(
+        (day) => !workingDays.includes(day),
+    );
+
+    return (
+        <form
+            className={`${cardClass} grid gap-3 !border-brand/40`}
+            onSubmit={(event: FormEvent) => {
+                event.preventDefault();
+                onFill(plan);
+            }}
+        >
+            <p className="text-sm text-muted-foreground">
+                {t('exams.fillDatesHint')}
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <Cell label={t('exams.firstPaper')} always>
+                    <input
+                        type="date"
+                        required
+                        className={inputClass}
+                        value={plan.first}
+                        onChange={(event) =>
+                            setPlan({ ...plan, first: event.target.value })
+                        }
+                    />
+                </Cell>
+                <Cell label={t('exams.time')} always>
+                    <input
+                        type="time"
+                        className={inputClass}
+                        value={plan.time}
+                        onChange={(event) =>
+                            setPlan({ ...plan, time: event.target.value })
+                        }
+                    />
+                </Cell>
+                <Cell label={t('exams.field.hall')} always>
+                    <input
+                        dir="auto"
+                        className={inputClass}
+                        maxLength={80}
+                        value={plan.hall}
+                        onChange={(event) =>
+                            setPlan({ ...plan, hall: event.target.value })
+                        }
+                    />
+                </Cell>
+                <Cell label={t('exams.gap')} always>
+                    <select
+                        className={inputClass}
+                        value={plan.gap}
+                        onChange={(event) =>
+                            setPlan({
+                                ...plan,
+                                gap: Number(event.target.value),
+                            })
+                        }
+                    >
+                        <option value={0}>{t('exams.everyDay')}</option>
+                        {[1, 2, 3].map((days) => (
+                            <option key={days} value={days}>
+                                {t('exams.daysBetween', { count: n(days) })}
+                            </option>
+                        ))}
+                    </select>
+                </Cell>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                {off.length > 0 && off.length < 7 ? (
+                    <label className="flex cursor-pointer items-center gap-2 text-sm">
+                        <input
+                            type="checkbox"
+                            className="size-4 accent-brand"
+                            checked={plan.skipOff}
+                            onChange={(event) =>
+                                setPlan({
+                                    ...plan,
+                                    skipOff: event.target.checked,
+                                })
+                            }
+                        />
+                        {t('exams.skipDaysOff', {
+                            days: off
+                                .map((day) => weekdayName(day, locale))
+                                .join(locale === 'en' ? ', ' : '، '),
+                        })}
+                    </label>
+                ) : (
+                    <span />
+                )}
+                <span className="flex gap-2">
+                    <Button type="button" variant="outline" onClick={onClose}>
+                        {t('exams.close')}
+                    </Button>
+                    <Button type="submit">{t('exams.fillNow')}</Button>
+                </span>
+            </div>
+        </form>
+    );
+}
+
+function Remove({
+    name,
+    className,
+    disabled,
+    onClick,
+}: {
+    name: string;
+    className: string;
+    disabled: boolean;
+    onClick: () => void;
+}) {
+    const { t } = useI18n();
+
+    return (
+        <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className={className}
+            aria-label={`${t('exams.remove')}: ${name}`}
+            disabled={disabled}
+            onClick={onClick}
+        >
+            <Trash2 aria-hidden="true" />
+        </Button>
+    );
+}
+
+/** The label shows where there is no column heading above. */
 function Cell({
     label,
+    always = false,
+    className = '',
     children,
 }: {
     label: string;
-    children: React.ReactNode;
+    always?: boolean;
+    className?: string;
+    children: ReactNode;
 }) {
     return (
-        <label className="grid min-w-0 gap-1 text-xs font-medium">
-            {label}
+        <label
+            className={`grid min-w-0 content-start gap-1 text-xs font-medium ${className}`}
+        >
+            <span data-slot="label" className={always ? '' : '@3xl:sr-only'}>
+                {label}
+            </span>
             {children}
         </label>
     );

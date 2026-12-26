@@ -3,6 +3,9 @@
 namespace App\Http\Controllers\Concerns;
 
 use App\Models\StudentFeePayment;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -63,6 +66,23 @@ trait WorksWithMoney
             'note' => $data['note'] ?? null,
             'request_key' => (string) $data['request_key'],
         ];
+    }
+
+    /**
+     * This month beside the one before, whatever the list below is showing.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return array{current: int, previous: int}
+     */
+    private function months(Builder $query, string $day): array
+    {
+        $first = $this->today()->startOfMonth();
+        $sum = fn (CarbonImmutable $from): int => (int) (clone $query)
+            ->whereDate($day, '>=', $from->toDateString())->whereDate($day, '<=', $from->endOfMonth()->toDateString())->sum('amount');
+
+        return ['current' => $sum($first), 'previous' => $sum($first->subMonth())];
     }
 
     /** A YYYY-MM from the address bar, or the fallback. */

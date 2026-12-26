@@ -13,11 +13,19 @@ import { useI18n } from '@/lib/i18n';
 
 type Account = { email: string; sent: boolean; link: string | null };
 
-export type LoginLinks = { student: string; accounts: Account[] };
+/** Whose login it is: a student's family, the people who run a madrasa, or someone of the platform. */
+export type LoginLinks = {
+    student?: string;
+    madrasa?: string;
+    person?: string;
+    accounts: Account[];
+};
 
 /** After a login is made: was the email sent, and the link to pass on by hand. */
 export function LoginLinksDialog({
     student,
+    madrasa,
+    person,
     accounts,
     onClose,
 }: LoginLinks & { onClose: () => void }) {
@@ -29,7 +37,11 @@ export function LoginLinksDialog({
                 <DialogHeader>
                     <DialogTitle>{t('logins.title')}</DialogTitle>
                     <DialogDescription>
-                        {t('logins.text', { name: student })}
+                        {person !== undefined
+                            ? t('logins.person', { name: person })
+                            : madrasa !== undefined
+                              ? t('logins.madrasa', { name: madrasa })
+                              : t('logins.text', { name: student ?? '' })}
                     </DialogDescription>
                 </DialogHeader>
                 <ul className="grid gap-3">

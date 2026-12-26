@@ -26,6 +26,10 @@ use Illuminate\Validation\ValidationException;
  *
  * @phpstan-type Paper array{id: int|null, subject_id: int, name: string, total_marks: int, passing_marks: int, date: string|null, time: string|null, hall: string|null}
  * @phpstan-type Mark array{student_id: int, subject_id: int, marks: int|null, absent: bool}
+ * @phpstan-type Standing array{student_id: int, total_marks: int, obtained_marks: int, percentage: float, grade: string|null, passed: bool, position: int|null}
+ * @phpstan-type SubjectAnalysis array{subject_id: int, name: string, total_marks: int, appeared: int, absent: int, passed: int, average: float|null, highest: int|null, lowest: int|null}
+ * @phpstan-type Analysis array{students: int, passed: int, average: float|null, highest: float|null, grades: list<array{name: string, count: int}>, subjects: list<SubjectAnalysis>}
+ * @phpstan-type Progress array{papers: int, students: int, entered: int, expected: int, complete: bool, firstDate: string|null, lastDate: string|null, results: int|null, passed: int|null}
  */
 class ExamResultService
 {
@@ -334,9 +338,31 @@ class ExamResultService
     }
 
     /**
-     * Totals, grades and positions for every student who has marks.
+     * Store totals, grades and positions for every student who has marks.
      */
     public function recalculate(Exam $exam): void
+    {
+        $rows = $this->standings($exam);
+
+        foreach ($rows as $row) {
+            StudentExamSummary::query()->updateOrCreate(
+                ['exam_id' => $exam->id, 'student_id' => $row['student_id']],
+                array_diff_key($row, ['student_id' => true]),
+            );
+        }
+
+        StudentExamSummary::query()->where('exam_id', $exam->id)
+            ->whereNotIn('student_id', array_column($rows, 'student_id'))
+            ->delete();
+    }
+
+    /**
+     * Totals, grades and positions worked out from the marks, best first.
+     * Nothing is stored, so an exam can be checked before it is published.
+     *
+     * @return list<Standing>
+     */
+    public function standings(Exam $exam, bool $completeOnly = false): array
     {
         $rules = $this->rules($exam);
         $papers = $this->papers($exam);
@@ -349,17 +375,23 @@ class ExamResultService
             $marks = $marks->keyBy('subject_id');
             $obtained = 0;
             $passed = true;
+            $complete = true;
 
             foreach ($papers as $paper) {
                 $result = $marks->get($paper['subject_id']);
+                $complete = $complete && $result !== null;
                 $obtained += $result === null ? 0 : (int) $result->marks_obtained;
                 $passed = $passed && $result !== null && ! $result->is_absent && (int) $result->marks_obtained >= $paper['passing_marks'];
+            }
+            if ($completeOnly && ! $complete) {
+                continue;
             }
 
             $percentage = $this->percentage($obtained, $total);
             $rows[] = [
                 'student_id' => (int) $studentId,
                 'group' => $rules['position_basis'] === 'section' ? (int) ($sections[$studentId] ?? 0) : 0,
+                'total_marks' => $total,
                 'obtained_marks' => $obtained,
                 'percentage' => $percentage,
                 'grade' => ResultRules::grade($percentage, $rules),
@@ -367,6 +399,7 @@ class ExamResultService
             ];
         }
 
+        $ranked = [];
         foreach (collect($rows)->groupBy('group') as $group) {
             $position = 0;
             $previous = null;
@@ -376,24 +409,183 @@ class ExamResultService
                     $position++;
                     $previous = $row['percentage'];
                 }
-
-                StudentExamSummary::query()->updateOrCreate(
-                    ['exam_id' => $exam->id, 'student_id' => $row['student_id']],
-                    [
-                        'total_marks' => $total,
-                        'obtained_marks' => $row['obtained_marks'],
-                        'percentage' => $row['percentage'],
-                        'grade' => $row['grade'],
-                        'passed' => $row['passed'],
-                        'position' => $position,
-                    ],
-                );
+                unset($row['group']);
+                $ranked[] = [...$row, 'position' => $position];
             }
         }
+        usort($ranked, fn (array $a, array $b): int => $a['position'] <=> $b['position']);
 
-        StudentExamSummary::query()->where('exam_id', $exam->id)
-            ->whereNotIn('student_id', array_column($rows, 'student_id'))
-            ->delete();
+        return $ranked;
+    }
+
+    /**
+     * The results this user may see: the published ones, or a preview of the
+     * students whose marks are all in.
+     *
+     * @return Collection<int, Standing>
+     */
+    public function standingsFor(Exam $exam, User $user): Collection
+    {
+        $rows = $exam->is_published
+            ? StudentExamSummary::query()->where('exam_id', $exam->id)->orderBy('position')->get()
+                ->map(fn (StudentExamSummary $summary): array => [
+                    'student_id' => (int) $summary->student_id,
+                    'total_marks' => (int) $summary->total_marks,
+                    'obtained_marks' => (int) $summary->obtained_marks,
+                    'percentage' => (float) $summary->percentage,
+                    'grade' => $summary->grade,
+                    'passed' => (bool) $summary->passed,
+                    'position' => $summary->position === null ? null : (int) $summary->position,
+                ])->all()
+            : $this->standings($exam, true);
+        $visible = $this->studentAccess->scope(Student::query(), $user)
+            ->whereIn('students.id', array_column($rows, 'student_id'))
+            ->pluck('students.id')->map(fn ($id): int => (int) $id)->flip();
+
+        /** @var Collection<int, Standing> $standings */
+        $standings = collect($rows)->filter(fn (array $row): bool => $visible->has($row['student_id']))->values();
+
+        return $standings;
+    }
+
+    /**
+     * What the marks of a class say, for the students in the given standings.
+     *
+     * @param  Collection<int, Standing>  $standings
+     * @return Analysis
+     */
+    public function analysis(Exam $exam, Collection $standings): array
+    {
+        $rules = $this->rules($exam);
+        $marks = Result::query()->where('exam_id', $exam->id)
+            ->whereIn('student_id', $standings->pluck('student_id'))
+            ->get(['subject_id', 'marks_obtained', 'is_absent'])
+            ->groupBy('subject_id');
+        $grades = $standings->countBy(fn (array $row): string => (string) $row['grade']);
+
+        return [
+            'students' => $standings->count(),
+            'passed' => $standings->where('passed', true)->count(),
+            'average' => $standings->isEmpty() ? null : round((float) $standings->avg('percentage'), 1),
+            'highest' => $standings->isEmpty() ? null : (float) $standings->max('percentage'),
+            'grades' => array_map(fn (array $grade): array => [
+                'name' => $grade['name'],
+                'count' => (int) ($grades[$grade['name']] ?? 0),
+            ], $rules['grades']),
+            'subjects' => array_values($this->papers($exam)->map(function (array $paper) use ($marks): array {
+                $all = $marks->get($paper['subject_id']) ?? collect();
+                $sat = $all->where('is_absent', false);
+
+                return [
+                    'subject_id' => $paper['subject_id'],
+                    'name' => $paper['name'],
+                    'total_marks' => $paper['total_marks'],
+                    'appeared' => $sat->count(),
+                    'absent' => $all->count() - $sat->count(),
+                    'passed' => $sat->filter(fn (Result $result): bool => (int) $result->marks_obtained >= $paper['passing_marks'])->count(),
+                    'average' => $sat->isEmpty() ? null : round((float) $sat->avg('marks_obtained'), 1),
+                    'highest' => $sat->isEmpty() ? null : (int) $sat->max('marks_obtained'),
+                    'lowest' => $sat->isEmpty() ? null : (int) $sat->min('marks_obtained'),
+                ];
+            })->all()),
+        ];
+    }
+
+    /**
+     * How far each exam of a list has come, for the students this user may see.
+     *
+     * @param  Collection<int, Exam>  $exams
+     * @return array<int, Progress>
+     */
+    public function progress(Collection $exams, User $user): array
+    {
+        if ($exams->isEmpty()) {
+            return [];
+        }
+
+        $ids = $exams->pluck('id');
+        $papers = ExamSubject::query()->whereIn('exam_id', $ids)->whereNotNull('subject_id')
+            ->groupBy('exam_id')
+            ->selectRaw('exam_id, count(*) as papers, min(date) as first_date, max(date) as last_date')
+            ->toBase()->get()->keyBy('exam_id');
+        $visible = fn (): Builder => $this->studentAccess->scope(Student::query(), $user)->select('students.id');
+        $inClass = $this->studentAccess->scope(Student::query(), $user)
+            ->whereIn('students.class_id', $exams->pluck('class_id'))
+            ->where('students.status', 'active')
+            ->groupBy('students.class_id')
+            ->selectRaw('students.class_id, count(*) as total')
+            ->toBase()->pluck('total', 'class_id');
+        $marks = Result::query()->whereIn('results.exam_id', $ids)
+            ->whereIn('results.student_id', $visible())
+            ->groupBy('results.exam_id')
+            ->selectRaw('results.exam_id, count(*) as entered, count(distinct results.student_id) as marked')
+            ->toBase()->get()->keyBy('exam_id');
+        // Someone with marks who has since left the class still counts.
+        $moved = DB::table('results')
+            ->join('exams', 'exams.id', '=', 'results.exam_id')
+            ->join('students', 'students.id', '=', 'results.student_id')
+            ->whereIn('results.exam_id', $ids)
+            ->whereIn('results.student_id', $visible())
+            ->where(fn ($query) => $query->whereColumn('students.class_id', '!=', 'exams.class_id')
+                ->orWhereNull('students.class_id')
+                ->orWhere('students.status', '!=', 'active'))
+            ->groupBy('results.exam_id')
+            ->selectRaw('results.exam_id, count(distinct results.student_id) as total')
+            ->pluck('total', 'exam_id');
+        $summaries = StudentExamSummary::query()->whereIn('student_exam_summaries.exam_id', $ids)
+            ->whereIn('student_exam_summaries.student_id', $visible())
+            ->groupBy('student_exam_summaries.exam_id')
+            ->selectRaw('student_exam_summaries.exam_id, count(*) as total, sum(case when passed then 1 else 0 end) as passed')
+            ->toBase()->get()->keyBy('exam_id');
+        $progress = [];
+
+        foreach ($exams as $exam) {
+            $own = $papers->get($exam->id);
+            // Exams made before papers were stored take them from the class.
+            $count = $own === null ? $this->papers($exam)->count() : (int) $own->papers;
+            $students = (int) ($inClass[$exam->class_id] ?? 0) + (int) ($moved[$exam->id] ?? 0);
+            $entered = (int) ($marks->get($exam->id)->entered ?? 0);
+            $marked = (int) ($marks->get($exam->id)->marked ?? 0);
+            $summary = $exam->is_published ? $summaries->get($exam->id) : null;
+
+            $progress[(int) $exam->id] = [
+                'papers' => $count,
+                'students' => $students,
+                'entered' => $entered,
+                'expected' => $students * $count,
+                // Every student who has any mark has all of them.
+                'complete' => $entered > 0 && $entered >= $marked * $count,
+                'firstDate' => $own?->first_date === null ? null : substr((string) $own->first_date, 0, 10),
+                'lastDate' => $own?->last_date === null ? null : substr((string) $own->last_date, 0, 10),
+                'results' => $summary === null ? null : (int) $summary->total,
+                'passed' => $summary === null ? null : (int) $summary->passed,
+            ];
+        }
+
+        return $progress;
+    }
+
+    /**
+     * Whether the exam can be taken away for good. One that has marks, or whose
+     * results were ever published, is cancelled instead so its record stays.
+     */
+    public function deletable(Exam $exam): bool
+    {
+        return ! $exam->is_published
+            && ! Result::query()->where('exam_id', $exam->id)->exists()
+            && ! ExamResultAudit::query()->where('exam_id', $exam->id)
+                ->whereIn('action', ['publish', 'unpublish', 'post_publish_edit'])->exists();
+    }
+
+    public function delete(Exam $exam): void
+    {
+        DB::transaction(function () use ($exam): void {
+            $exam = $this->lock($exam);
+            if (! $this->deletable($exam)) {
+                throw ValidationException::withMessages(['exam' => __('This exam has marks or results, so it cannot be deleted. Cancel it instead.')]);
+            }
+            $exam->delete();
+        });
     }
 
     /**

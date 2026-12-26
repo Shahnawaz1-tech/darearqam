@@ -69,6 +69,7 @@ class ExpenseController extends Controller
                     'method' => $expense->method,
                     'reference' => $expense->reference,
                     'branch' => $expense->branch?->name,
+                    'branchId' => $expense->branch_id,
                     'hasBill' => $expense->bill_path !== null,
                     'by' => $expense->recorded_by_name,
                     'cancelled' => $expense->cancelled_at !== null,
@@ -77,6 +78,11 @@ class ExpenseController extends Controller
                     'canCancel' => $canApprove && $expense->cancelled_at === null && $this->finance->reaches($user, $expense->branch_id),
                 ]),
             'total' => (int) (clone $query)->live()->sum('amount'),
+            'count' => (clone $query)->live()->count(),
+            'byCategory' => (clone $query)->live()->toBase()->selectRaw('category, count(*) as entries, sum(amount) as amount')
+                ->groupBy('category')->orderByDesc('amount')->orderBy('category')->limit(12)->get()
+                ->map(fn (object $row): array => ['category' => (string) $row->category, 'entries' => (int) $row->entries, 'amount' => (int) $row->amount]),
+            'months' => $this->months($this->finance->scope(Expense::query(), $user)->live(), 'spent_on'),
             'filters' => $filters,
             'categories' => $this->finance->scope(Expense::query(), $user)->distinct()->orderBy('category')->limit(100)->pluck('category'),
             'suggestions' => array_map(fn (string $name): string => __($name), self::SUGGESTED),

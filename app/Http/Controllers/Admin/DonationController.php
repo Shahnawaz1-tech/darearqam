@@ -63,6 +63,7 @@ class DonationController extends Controller
                     'reference' => $donation->reference,
                     'note' => $donation->note,
                     'branch' => $donation->branch?->name,
+                    'branchId' => $donation->branch_id,
                     'by' => $donation->recorded_by_name,
                     'cancelled' => $donation->cancelled_at !== null,
                     'cancelledBy' => $donation->cancelled_by_name,
@@ -70,6 +71,8 @@ class DonationController extends Controller
                     'canCancel' => $canApprove && $donation->cancelled_at === null && $this->finance->reaches($user, $donation->branch_id),
                 ]),
             'total' => (int) (clone $query)->live()->sum('amount'),
+            'count' => (clone $query)->live()->count(),
+            'months' => $this->months($this->finance->scope(Donation::query(), $user)->live(), 'received_on'),
             'filters' => $filters,
             // Fund balances belong to the whole madrasa, so a branch does not see them.
             'funds' => $this->finance->limit($user) === null ? $this->funds() : null,
@@ -84,14 +87,11 @@ class DonationController extends Controller
         $user = $this->recorder($request);
         $tenantId = $this->tenant()->id;
         $data = $request->validate([
+            ...$this->detailRules(),
             'fund' => ['required', Rule::in(Fund::KINDS)],
             'received_on' => $this->dayRule(),
             'amount' => $this->amountRule(),
             'method' => ['required', Rule::in(StudentFeePayment::METHODS)],
-            'donor_name' => ['nullable', 'string', 'max:120'],
-            'donor_phone' => ['nullable', 'string', 'max:32'],
-            'reference' => ['nullable', 'string', 'max:100'],
-            'note' => ['nullable', 'string', 'max:255'],
             'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('tenant_id', $tenantId)],
             'request_key' => ['required', 'uuid'],
         ]);
@@ -100,16 +100,13 @@ class DonationController extends Controller
             $branchId = $this->finance->branchFor($user, isset($data['branch_id']) ? (int) $data['branch_id'] : null);
             $donation = DB::transaction(function () use ($data, $user, $branchId): Donation {
                 $donation = Donation::create([
+                    ...$this->details($data),
                     'branch_id' => $branchId,
                     'fund_id' => Fund::forKind($data['fund'])->id,
                     'number' => $this->numbers->next(FinanceNumbers::DONATION),
                     'received_on' => $data['received_on'],
-                    'donor_name' => $data['donor_name'] ?? null,
-                    'donor_phone' => $data['donor_phone'] ?? null,
                     'amount' => (int) $data['amount'],
                     'method' => $data['method'],
-                    'reference' => $data['reference'] ?? null,
-                    'note' => $data['note'] ?? null,
                     'request_key' => $data['request_key'],
                     'recorded_by' => $user->id,
                     'recorded_by_name' => $user->name,
@@ -122,6 +119,25 @@ class DonationController extends Controller
 
         return back()->with('success', __('Donation saved. Receipt :number', ['number' => $donation->number]))
             ->with('receipt', route('admin.donations.receipt', $donation, false));
+    }
+
+    /** Who gave it and the notes. The amount, date, fund and method are never edited. */
+    public function update(Request $request, Donation $donation): RedirectResponse
+    {
+        $user = $this->recorder($request);
+        $this->finance->authorizeRecord($user, $donation->branch_id, existing: true);
+        $data = $request->validate($this->detailRules());
+        DB::transaction(function () use ($donation, $data, $user): void {
+            $donation = Donation::query()->whereKey($donation->id)->lockForUpdate()->firstOrFail();
+            if ($donation->cancelled_at !== null) {
+                throw ValidationException::withMessages(['message' => __('This entry was cancelled and cannot be changed.')]);
+            }
+            $before = $donation->only(['donor_name', 'donor_phone', 'reference', 'note']);
+            $donation->update($this->details($data));
+            $this->audit->record('donation.changed', $donation, $user, $donation->amount, ['before' => $before]);
+        });
+
+        return back()->with('success', __('Donation updated.'));
     }
 
     public function cancel(Request $request, Donation $donation): RedirectResponse
@@ -200,6 +216,31 @@ class DonationController extends Controller
         $this->finance->authorizeRecord($user);
 
         return $user;
+    }
+
+    /** @return array<string, list<mixed>> */
+    private function detailRules(): array
+    {
+        return [
+            'donor_name' => ['nullable', 'string', 'max:120'],
+            'donor_phone' => ['nullable', 'string', 'max:32'],
+            'reference' => ['nullable', 'string', 'max:100'],
+            'note' => ['nullable', 'string', 'max:255'],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{donor_name: string|null, donor_phone: string|null, reference: string|null, note: string|null}
+     */
+    private function details(array $data): array
+    {
+        return [
+            'donor_name' => $data['donor_name'] ?? null,
+            'donor_phone' => $data['donor_phone'] ?? null,
+            'reference' => $data['reference'] ?? null,
+            'note' => $data['note'] ?? null,
+        ];
     }
 
     /** @return list<array{kind: string, balance: int, openingCash: int, openingBank: int, locked: bool}> */

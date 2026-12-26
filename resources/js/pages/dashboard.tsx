@@ -7,6 +7,8 @@ import { useI18n } from '@/lib/i18n';
 import { store } from '@/routes/tenants';
 
 type Props = {
+    /** Madrasas of this person that the platform has removed. */
+    removed: string[];
     applications: {
         id: number;
         name: string;
@@ -16,7 +18,7 @@ type Props = {
 };
 
 /** Start page of a person who does not belong to any open madrasa yet. */
-export default function Dashboard({ applications }: Props) {
+export default function Dashboard({ removed, applications }: Props) {
     const { t } = useI18n();
     const waiting = applications.some((item) => item.status === 'pending');
 
@@ -32,6 +34,19 @@ export default function Dashboard({ applications }: Props) {
                         {t('start.body')}
                     </p>
                 </header>
+
+                {removed.map((name) => (
+                    <section key={name} className={cardClass}>
+                        <h2 className="flex items-center gap-2 font-semibold break-words">
+                            <Building2
+                                className="size-4 shrink-0"
+                                aria-hidden="true"
+                            />
+                            <bdi>{name}</bdi>
+                        </h2>
+                        <p className="mt-2 text-sm">{t('start.removed')}</p>
+                    </section>
+                ))}
 
                 {applications.map((item) => (
                     <section key={item.id} className={cardClass}>
@@ -59,7 +74,7 @@ export default function Dashboard({ applications }: Props) {
                     </section>
                 ))}
 
-                {!waiting && (
+                {!waiting && removed.length === 0 && (
                     <section className={cardClass}>
                         <h2 className="font-semibold">{t('start.apply')}</h2>
                         <p className="mt-1 text-sm text-muted-foreground">

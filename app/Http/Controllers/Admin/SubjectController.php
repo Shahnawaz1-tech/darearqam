@@ -109,7 +109,9 @@ class SubjectController extends Controller
             $this->log->record('created', $subject, $user);
         });
 
-        return to_route('admin.subjects.index', ['class_id' => $request->integer('class_id')])->with('success', __('Subject created.'));
+        // The office often adds several, one after the other.
+        return to_route($request->boolean('another') ? 'admin.subjects.create' : 'admin.subjects.index', ['class_id' => $request->integer('class_id')])
+            ->with('success', __('Subject created.'));
     }
 
     public function update(UpdateSubjectRequest $request, Subject $subject): RedirectResponse
@@ -242,6 +244,10 @@ class SubjectController extends Controller
             'academicSessions' => $this->options->sessions(),
             'departments' => $this->options->departments(),
             'staffUsers' => $this->teachers->options(),
+            // What each class is taught already.
+            'taught' => Subject::query()->whereNull('archived_at')->when($subject !== null, fn (Builder $query) => $query->whereKeyNot($subject?->id))
+                ->with('classes:id')->orderBy('sort_order')->orderBy('name')->get(['id', 'name', 'class_id'])
+                ->map(fn (Subject $other): array => ['id' => $other->id, 'name' => $other->name, 'class_ids' => array_values(array_unique([$other->class_id, ...$other->classes->modelKeys()]))]),
             // Words already used, so the same category is not written two ways.
             'categories' => Subject::query()->whereNotNull('category')->distinct()->orderBy('category')->pluck('category'),
         ]);

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AcademicSession;
 use App\Models\Exam;
 use App\Models\ExamResultAudit;
 use App\Models\ExamSubject;
@@ -12,6 +13,8 @@ use App\Models\Student;
 use App\Models\StudentExamSummary;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\Attendance\AttendanceSettings;
+use App\Services\Attendance\SessionClock;
 use App\Services\ExamResultService;
 use App\Services\ResultCardPrinter;
 use App\Support\ResultRules;
@@ -52,6 +55,7 @@ class ExamController extends Controller
         ]);
         $user = $request->user();
         $classes = $this->visibleClasses($user);
+        $creatable = $classes->filter(fn (MadrasaClass $class): bool => $class->is_active && Gate::allows('createForClass', [Exam::class, $class]));
 
         $exams = Exam::query()
             ->with('class:id,name,branch_id,tenant_id')
@@ -63,22 +67,32 @@ class ExamController extends Controller
                 'published' => $query->where('is_published', true),
                 default => $query->where('is_published', false)->whereNull('cancelled_at'),
             })
+            // An exam made just now often has no date yet. It must not sink to the end.
+            ->orderByRaw('case when exam_date is null and cancelled_at is null then 0 else 1 end')
             ->orderByDesc('exam_date')
             ->orderByDesc('id')
             ->paginate(15)
-            ->withQueryString()
-            ->through(fn (Exam $exam): array => [
-                ...$this->header($exam),
-                'canEdit' => Gate::allows('update', $exam),
-            ]);
+            ->withQueryString();
+        $progress = $this->results->progress($exams->getCollection()->toBase(), $user);
+        $exams->through(fn (Exam $exam): array => [
+            ...$this->header($exam),
+            'canEdit' => Gate::allows('update', $exam),
+            // Whether it has marks is asked again when it is really deleted.
+            'canDelete' => Gate::allows('delete', $exam) && ! $exam->is_published && $progress[(int) $exam->id]['entered'] === 0,
+            'progress' => $progress[(int) $exam->id],
+        ]);
 
         return Inertia::render('exams/index', [
             'exams' => $exams,
             'classes' => $classes->map(fn (MadrasaClass $class): array => [
                 'id' => $class->id,
                 'name' => $class->name,
-                'canCreate' => Gate::allows('createForClass', [Exam::class, $class]),
             ])->values(),
+            'creatable' => $this->creatableClasses($creatable),
+            'counts' => $this->counts($classes),
+            'coming' => $this->comingPapers($classes),
+            'years' => $this->years(),
+            'today' => app(SessionClock::class)->today(),
             'filters' => [
                 'search' => $filters['search'] ?? '',
                 'class_id' => isset($filters['class_id']) ? (string) $filters['class_id'] : '',
@@ -97,15 +111,15 @@ class ExamController extends Controller
         $canEdit = Gate::allows('update', $exam);
         $students = $this->results->rosterFor($exam, $user)
             ->orderBy('students.name')
-            ->get(['students.id', 'students.name', 'students.admission_number', 'students.roll_number']);
+            ->get(['students.id', 'students.name', 'students.father_name', 'students.admission_number', 'students.roll_number']);
         $marks = Result::query()
             ->where('exam_id', $exam->id)
             ->whereIn('student_id', $students->pluck('id'))
             ->get()
             ->groupBy('student_id');
-        $summaries = $exam->is_published
-            ? StudentExamSummary::query()->where('exam_id', $exam->id)->whereIn('student_id', $students->pluck('id'))->get()->keyBy('student_id')
-            : collect();
+        // Before publishing, only the people who publish see how the results would come out.
+        $standings = $exam->is_published || $canEdit ? $this->results->standingsFor($exam, $user) : collect();
+        $summaries = $standings->keyBy('student_id');
 
         return Inertia::render('exams/show', [
             'exam' => [
@@ -125,25 +139,32 @@ class ExamController extends Controller
             'students' => $students->map(fn (Student $student): array => [
                 'id' => $student->id,
                 'name' => $student->name,
+                'father' => $student->father_name,
                 'number' => $student->admission_number ?: $student->roll_number,
                 'marks' => (object) ($marks->get($student->id)?->mapWithKeys(fn (Result $result): array => [
                     $result->subject_id => ['marks' => $result->is_absent ? null : (int) $result->marks_obtained, 'absent' => (bool) $result->is_absent],
                 ])->all() ?? []),
                 'summary' => ($summary = $summaries->get($student->id)) === null ? null : [
-                    'obtained' => $summary->obtained_marks,
-                    'total' => $summary->total_marks,
-                    'percentage' => (float) $summary->percentage,
-                    'grade' => $summary->grade,
-                    'passed' => $summary->passed,
-                    'position' => $summary->position,
+                    'obtained' => $summary['obtained_marks'],
+                    'total' => $summary['total_marks'],
+                    'percentage' => $summary['percentage'],
+                    'grade' => $summary['grade'],
+                    'passed' => $summary['passed'],
+                    'position' => $summary['position'],
                 ],
             ])->values(),
             // Readiness and history name every student, so only publishers see them.
             'readiness' => $canEdit ? $this->results->readiness($exam) : null,
             'history' => $canEdit ? $this->history($exam) : [],
             'rules' => $this->results->rules($exam),
+            'analysis' => $standings->isEmpty() ? null : $this->results->analysis($exam, $standings),
+            'types' => self::TYPES,
+            'years' => $canEdit ? $this->years() : [],
+            'workingDays' => app(AttendanceSettings::class)->all()['working_days'],
+            'today' => app(SessionClock::class)->today(),
             'can' => [
                 'edit' => $canEdit,
+                'delete' => Gate::allows('delete', $exam) && $this->results->deletable($exam),
                 'enterMarks' => $exam->cancelled_at === null
                     && Gate::allows('enterResults', $exam)
                     && (! $exam->is_published || Gate::allows('unlockResults', $exam)),
@@ -157,25 +178,35 @@ class ExamController extends Controller
         Gate::authorize('create', Exam::class);
         $tenant = $this->tenant();
 
+        $ofMadrasa = Rule::exists('classes', 'id')->where('tenant_id', $tenant->id);
+
         $validated = $request->validate([
-            'class_id' => ['required', 'integer', Rule::exists('classes', 'id')->where('tenant_id', $tenant->id)],
+            'class_id' => ['required_without:class_ids', 'integer', $ofMadrasa],
+            // The same exam for several classes at once. Each class gets its own.
+            'class_ids' => ['required_without:class_id', 'array', 'min:1', 'max:100'],
+            'class_ids.*' => ['integer', 'distinct', $ofMadrasa],
             ...$this->detailRules(),
             'session' => ['nullable', 'string', 'max:20'],
             'starts_at' => ['nullable', 'date'],
             'ends_at' => ['nullable', 'date', 'after_or_equal:starts_at'],
         ]);
 
-        $class = MadrasaClass::findOrFail($validated['class_id']);
-        Gate::authorize('createForClass', [Exam::class, $class]);
+        $classes = MadrasaClass::query()->whereIn('id', $validated['class_ids'] ?? [$validated['class_id']])->orderBy('id')->get();
+        foreach ($classes as $class) {
+            Gate::authorize('createForClass', [Exam::class, $class]);
+        }
+        $details = array_diff_key($validated, ['class_id' => true, 'class_ids' => true]);
 
-        $exam = DB::transaction(function () use ($validated): Exam {
-            $exam = Exam::create($validated);
+        $exams = DB::transaction(fn (): Collection => $classes->toBase()->map(function (MadrasaClass $class) use ($details): Exam {
+            $exam = Exam::create([...$details, 'class_id' => $class->id]);
             $this->results->savePapers($exam);
 
             return $exam;
-        });
+        }));
 
-        return redirect()->route('admin.exams.show', $exam)->with('success', __('Examination created.'));
+        return $exams->count() === 1
+            ? redirect()->route('admin.exams.show', $exams->first())->with('success', __('Examination created.'))
+            : redirect()->route('admin.exams.index')->with('success', __('Exam created for :count classes.', ['count' => $exams->count()]));
     }
 
     public function update(Request $request, Exam $exam): RedirectResponse
@@ -217,6 +248,17 @@ class ExamController extends Controller
         }
 
         return back()->with('success', __('Examination reopened.'));
+    }
+
+    /**
+     * Take away an exam made by mistake. One with marks is cancelled instead.
+     */
+    public function destroy(Exam $exam): RedirectResponse
+    {
+        Gate::authorize('delete', $exam);
+        $this->results->delete($exam);
+
+        return redirect()->route('admin.exams.index')->with('success', __('Exam deleted.'));
     }
 
     /**
@@ -388,11 +430,12 @@ class ExamController extends Controller
         $papers = $this->results->papers($exam);
         $students = $this->results->rosterFor($exam, $request->user())->orderBy('students.name')->get();
         $marks = Result::query()->where('exam_id', $exam->id)->whereIn('student_id', $students->pluck('id'))->get()->groupBy('student_id');
-        $summaries = $exam->is_published
-            ? StudentExamSummary::query()->where('exam_id', $exam->id)->get()->keyBy('student_id')
+        // Before publishing, only those who may publish see how it would come out.
+        $standings = $exam->is_published || ($exam->cancelled_at === null && Gate::allows('update', $exam))
+            ? $this->results->standingsFor($exam, $request->user())->keyBy('student_id')
             : collect();
 
-        return response()->streamDownload(function () use ($papers, $students, $marks, $summaries): void {
+        return response()->streamDownload(function () use ($papers, $students, $marks, $standings): void {
             $output = fopen('php://output', 'w');
             if ($output === false) {
                 return;
@@ -403,17 +446,19 @@ class ExamController extends Controller
 
             foreach ($students as $student) {
                 $own = $marks->get($student->id)?->keyBy('subject_id') ?? collect();
-                $summary = $summaries->get($student->id);
+                $standing = $standings->get($student->id);
                 fputcsv($output, SafeCsv::row([
                     $student->name,
                     $student->admission_number ?: $student->roll_number,
                     ...$papers->map(fn (array $paper) => ($result = $own->get($paper['subject_id'])) === null ? '' : ($result->is_absent ? 'Absent' : $result->marks_obtained))->all(),
-                    $summary?->obtained_marks,
-                    $summary?->total_marks,
-                    $summary?->percentage,
-                    $summary?->grade,
-                    $summary === null ? '' : ($summary->passed ? 'Pass' : 'Fail'),
-                    $summary?->position,
+                    ...($standing === null ? ['', '', '', '', '', ''] : [
+                        $standing['obtained_marks'],
+                        $standing['total_marks'],
+                        number_format($standing['percentage'], 2, '.', ''),
+                        $standing['grade'],
+                        $standing['passed'] ? 'Pass' : 'Fail',
+                        $standing['position'],
+                    ]),
                 ]));
             }
 
@@ -436,6 +481,40 @@ class ExamController extends Controller
         abort_if($students->isEmpty(), 404);
 
         return $printer->cards($exam, $students->values());
+    }
+
+    /**
+     * The whole class on one sheet. Before publishing it is a draft that only
+     * the people who publish may print, to check it on paper.
+     */
+    public function printResultSheet(Request $request, Exam $exam, ResultCardPrinter $printer): HttpResponse
+    {
+        Gate::authorize('view', $exam);
+        abort_if($exam->cancelled_at !== null, 404);
+        if (! $exam->is_published) {
+            Gate::authorize('update', $exam);
+        }
+        $standings = $this->results->standingsFor($exam, $request->user());
+        abort_if($standings->isEmpty(), 404);
+
+        return $printer->resultSheet($exam, $standings);
+    }
+
+    /**
+     * An empty sheet for one paper, or for each, to write marks on by hand.
+     */
+    public function printMarksSheet(Request $request, Exam $exam, ResultCardPrinter $printer): HttpResponse
+    {
+        Gate::authorize('view', $exam);
+        abort_if($exam->cancelled_at !== null, 404);
+        $subjectId = $request->validate(['subject_id' => ['nullable', 'integer']])['subject_id'] ?? null;
+        $papers = $this->results->papers($exam);
+        if ($subjectId !== null) {
+            $papers = $papers->where('subject_id', (int) $subjectId)->values();
+        }
+        abort_if($papers->isEmpty(), 404);
+
+        return $printer->marksSheet($exam, $papers, $this->results->rosterFor($exam, $request->user())->orderBy('students.name')->get());
     }
 
     public function printDateSheet(Exam $exam, ResultCardPrinter $printer): HttpResponse
@@ -605,6 +684,98 @@ class ExamController extends Controller
 
             return Gate::forUser($user)->allows('view', $probe);
         })->values()->toBase();
+    }
+
+    /**
+     * Classes an exam can be set for, with what decides whether it makes sense.
+     *
+     * @param  Collection<int, MadrasaClass>  $classes
+     * @return list<array{id: int, name: string, students: int, subjects: int}>
+     */
+    private function creatableClasses(Collection $classes): array
+    {
+        if ($classes->isEmpty()) {
+            return [];
+        }
+
+        $tenantId = $this->tenant()->id;
+        $ids = $classes->pluck('id');
+        $students = Student::query()->whereIn('class_id', $ids)->where('status', 'active')
+            ->groupBy('class_id')->selectRaw('class_id, count(*) as total')->toBase()->pluck('total', 'class_id');
+        // A subject belongs to its class, or is linked to it, and counts once.
+        $own = DB::table('subjects')->where('tenant_id', $tenantId)->where('is_active', true)
+            ->whereIn('class_id', $ids)->select('class_id', 'id as subject_id');
+        $linked = DB::table('class_subject')->join('subjects', 'subjects.id', '=', 'class_subject.subject_id')
+            ->where('class_subject.tenant_id', $tenantId)->where('subjects.is_active', true)
+            ->whereIn('class_subject.class_id', $ids)->select('class_subject.class_id', 'subjects.id as subject_id');
+        $subjects = $own->union($linked)->get()->countBy('class_id');
+
+        return array_values($classes->map(fn (MadrasaClass $class): array => [
+            'id' => $class->id,
+            'name' => $class->name,
+            'students' => (int) ($students[$class->id] ?? 0),
+            'subjects' => (int) ($subjects[$class->id] ?? 0),
+        ])->all());
+    }
+
+    /**
+     * @param  Collection<int, MadrasaClass>  $classes
+     * @return array{all: int, draft: int, published: int, cancelled: int}
+     */
+    private function counts(Collection $classes): array
+    {
+        $row = Exam::query()->whereIn('class_id', $classes->pluck('id'))
+            ->selectRaw('count(*) as total')
+            ->selectRaw('sum(case when cancelled_at is not null then 1 else 0 end) as cancelled')
+            ->selectRaw('sum(case when is_published then 1 else 0 end) as published')
+            ->toBase()->first();
+        $all = (int) ($row->total ?? 0);
+        $cancelled = (int) ($row->cancelled ?? 0);
+        $published = (int) ($row->published ?? 0);
+
+        return ['all' => $all, 'draft' => $all - $cancelled - $published, 'published' => $published, 'cancelled' => $cancelled];
+    }
+
+    /**
+     * The next papers on the date sheets, today's included.
+     *
+     * @param  Collection<int, MadrasaClass>  $classes
+     * @return list<array<string, mixed>>
+     */
+    private function comingPapers(Collection $classes): array
+    {
+        $names = $classes->pluck('name', 'id');
+        $papers = ExamSubject::query()
+            ->join('exams', 'exams.id', '=', 'exam_subjects.exam_id')
+            ->whereIn('exams.class_id', $names->keys())
+            ->whereNull('exams.cancelled_at')
+            ->whereDate('exam_subjects.date', '>=', app(SessionClock::class)->today())
+            ->orderBy('exam_subjects.date')->orderBy('exam_subjects.time')->orderBy('exam_subjects.id')
+            ->limit(6)
+            ->get(['exam_subjects.*', 'exams.class_id', 'exams.title', 'exams.hall as exam_hall']);
+
+        return array_values(array_map(fn (ExamSubject $paper): array => [
+            'id' => $paper->id,
+            'examId' => $paper->exam_id,
+            'exam' => $paper->getAttribute('title'),
+            'subject' => $paper->subject,
+            'className' => $names[$paper->getAttribute('class_id')] ?? null,
+            'date' => $paper->date?->toDateString(),
+            'time' => $paper->time === null ? null : substr($paper->time, 0, 5),
+            'hall' => $paper->hall ?: $paper->getAttribute('exam_hall'),
+        ], $papers->all()));
+    }
+
+    /**
+     * Academic years to choose from, the current one first.
+     *
+     * @return list<string>
+     */
+    private function years(): array
+    {
+        return array_values(AcademicSession::query()->active()
+            ->orderByDesc('is_current')->orderByDesc('starts_at')->limit(12)
+            ->pluck('name')->map(fn ($name): string => mb_substr((string) $name, 0, 20))->unique()->all());
     }
 
     private function base(Request $request): string

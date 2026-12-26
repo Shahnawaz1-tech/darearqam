@@ -6,9 +6,11 @@ use App\Models\TenantInvitation;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Laravel\Fortify\Contracts\LoginResponse;
+use Laravel\Fortify\Contracts\TwoFactorLoginResponse;
 use Symfony\Component\HttpFoundation\Response;
 
-class RoleBasedLoginResponse implements LoginResponse
+/** Where someone goes after signing in, with or without a second step. */
+class RoleBasedLoginResponse implements LoginResponse, TwoFactorLoginResponse
 {
     public function toResponse($request): Response
     {

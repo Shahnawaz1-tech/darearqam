@@ -1,4 +1,4 @@
-import { Head } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { Download, Printer } from 'lucide-react';
 import { ViewTabs } from '@/components/academics/view-tabs';
 import { isolate } from '@/components/admissions/isolate';
@@ -17,7 +17,7 @@ import {
     Pager,
     type Paginated,
 } from '@/components/classwork/shared';
-import { cardClass, formatDate } from '@/components/exams/shared';
+import { cardClass, formatDate, inputClass } from '@/components/exams/shared';
 import { Table } from '@/components/finance/shared';
 import { address } from '@/components/miqdar/words';
 import { Button } from '@/components/ui/button';
@@ -38,6 +38,9 @@ const PLACES: FilterName[] = [
     'session',
     'teacher',
 ];
+
+/** One press away; the list has the rest. */
+const OFTEN = ['daily', 'weekly', 'monthly', 'percentage', 'absence'];
 
 /** All reports of the module. The page, the file and the print show the same rows. */
 export default function AttendanceReports({
@@ -109,28 +112,52 @@ export default function AttendanceReports({
             }
         >
             <Head title={t('attendance.reportsTitle')} />
-            <section className={`${cardClass} grid gap-4`}>
-                {(['students', 'staff', 'office'] as const)
-                    .filter((group) => reports[group].length > 0)
-                    .map((group) => (
-                        <div key={group} className="grid gap-2">
-                            <h2 className="text-sm font-semibold text-muted-foreground">
-                                {t(`attendance.reportGroup.${group}`)}
-                            </h2>
-                            <ViewTabs
-                                label={t(`attendance.reportGroup.${group}`)}
-                                items={reports[group].map((item) => ({
-                                    key: item,
-                                    label: name(item),
-                                    href: address(url, {
-                                        ...filters,
-                                        report: item,
-                                    }),
-                                    active: item === report,
-                                }))}
-                            />
-                        </div>
-                    ))}
+            <section
+                className={`${cardClass} flex flex-wrap items-end gap-3 !p-3`}
+            >
+                <label className="min-w-0 basis-72 text-sm font-medium max-sm:flex-1">
+                    <span className="mb-1 block">
+                        {t('attendance.whichReport')}
+                    </span>
+                    <select
+                        className={inputClass}
+                        value={report}
+                        onChange={(event) =>
+                            router.get(
+                                address(url, {
+                                    ...filters,
+                                    report: event.target.value,
+                                }),
+                            )
+                        }
+                    >
+                        {(['students', 'staff', 'office'] as const)
+                            .filter((group) => reports[group].length > 0)
+                            .map((group) => (
+                                <optgroup
+                                    key={group}
+                                    label={t(`attendance.reportGroup.${group}`)}
+                                >
+                                    {reports[group].map((item) => (
+                                        <option key={item} value={item}>
+                                            {name(item)}
+                                        </option>
+                                    ))}
+                                </optgroup>
+                            ))}
+                    </select>
+                </label>
+                <ViewTabs
+                    label={t('attendance.oftenUsed')}
+                    items={reports.students
+                        .filter((item) => OFTEN.includes(item))
+                        .map((item) => ({
+                            key: item,
+                            label: name(item),
+                            href: address(url, { ...filters, report: item }),
+                            active: item === report,
+                        }))}
+                />
             </section>
             <AttendanceFilters
                 key={report}

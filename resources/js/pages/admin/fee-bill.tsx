@@ -1,24 +1,17 @@
-import { Head, Link, router } from '@inertiajs/react';
-import { ArrowLeft, Printer } from 'lucide-react';
+import { Head, Link } from '@inertiajs/react';
+import { ArrowLeft, HandCoins, Pencil, Printer, XCircle } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { AdminPageContent } from '@/components/admin/admin-page-content';
-import { AdminPageHeader } from '@/components/admin/admin-page-header';
-import {
-    Field,
-    FormButtons,
-    formatDateTime,
-} from '@/components/classwork/shared';
-import { formatDate, inputClass } from '@/components/exams/shared';
+import { formatDateTime } from '@/components/classwork/shared';
+import { formatDate, percent } from '@/components/exams/shared';
+import { CorrectBill, type BillRow } from '@/components/finance/bills';
 import {
     AmountReasonDialog,
     CancelDialog,
-    FormDialog,
     PaymentDialog,
-    useErrors,
 } from '@/components/finance/dialogs';
 import { History, type HistoryRow } from '@/components/finance/history';
+import { FinancePage } from '@/components/finance/page';
 import {
-    AmountInput,
     BillPill,
     Money,
     Panel,
@@ -27,15 +20,14 @@ import {
     Stats,
     monthName,
     useMoney,
-    useMoneySave,
     type Method,
 } from '@/components/finance/shared';
 import { Button } from '@/components/ui/button';
+import { useRefresh } from '@/hooks/use-refresh';
 import { useI18n } from '@/lib/i18n';
-import type { BillRow } from '@/pages/admin/fees';
 import { print as printReceipt } from '@/routes/admin/documents/fee-receipts';
 import { print as printChallan } from '@/routes/admin/documents/fee-vouchers';
-import { cancel, index, show, update } from '@/routes/admin/fees';
+import { cancel, index, show } from '@/routes/admin/fees';
 import {
     cancel as cancelDiscount,
     store as giveDiscount,
@@ -44,11 +36,8 @@ import { reverse, store as collect } from '@/routes/admin/fees/payments';
 
 type Bill = BillRow & {
     branch: string | null;
-    subtotal: number;
     discount: number;
     lines: { name: string; amount: number }[];
-    fixedAmount: boolean;
-    note: string | null;
     madeBy: string | null;
     madeAt: string | null;
     cancelledBy: string | null;
@@ -97,62 +86,67 @@ export default function FeeBill({
     history,
     canApprove,
 }: Props) {
-    const { t, locale } = useI18n();
+    const { t, n, locale } = useI18n();
     const money = useMoney();
     const [dialog, setDialog] = useState<ReactNode>(null);
     const close = () => setDialog(null);
     const live = bill.status !== 'cancelled';
+    const paidPart = percent(bill.paid, bill.total);
+    useRefresh(60000, ['bill', 'payments', 'discounts', 'older', 'history']);
 
     return (
-        <AdminPageContent>
-            <Head title={`${bill.number} · ${bill.student?.name ?? ''}`} />
-            <Button asChild variant="ghost" size="sm" className="self-start">
-                <Link href={index.url()}>
-                    <ArrowLeft className="size-4 rtl:rotate-180" />
-                    {t('finance.bills.title')}
-                </Link>
-            </Button>
-            <AdminPageHeader
-                title={bill.student?.name ?? ''}
-                description={[
-                    bill.student?.father,
-                    bill.student?.class,
-                    bill.student?.number,
-                    bill.branch,
-                ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                actions={
-                    <>
-                        {bill.balance > 0 && (
-                            <Button
-                                onClick={() =>
-                                    setDialog(
-                                        <PaymentDialog
-                                            url={collect.url(bill.id)}
-                                            name={bill.student?.name ?? ''}
-                                            owed={bill.balance}
-                                            onClose={close}
-                                        />,
-                                    )
-                                }
-                            >
-                                {t('finance.takePayment')}
-                            </Button>
-                        )}
-                        <Button asChild variant="outline">
-                            <a
-                                href={printChallan.url(bill.id)}
-                                target="_blank"
-                                rel="noreferrer"
-                            >
-                                <Printer className="size-4" />
-                                {t('finance.printChallan')}
-                            </a>
+        <FinancePage
+            title={bill.student?.name ?? ''}
+            hint={[
+                bill.student?.father,
+                bill.student?.class,
+                bill.student?.number,
+                bill.branch,
+            ]
+                .filter(Boolean)
+                .join(' · ')}
+            actions={
+                <>
+                    {bill.balance > 0 && (
+                        <Button
+                            onClick={() =>
+                                setDialog(
+                                    <PaymentDialog
+                                        url={collect.url(bill.id)}
+                                        name={bill.student?.name ?? ''}
+                                        owed={bill.balance}
+                                        onClose={close}
+                                    />,
+                                )
+                            }
+                        >
+                            {t('finance.takePayment')}
                         </Button>
-                    </>
-                }
-            />
+                    )}
+                    <Button asChild variant="outline">
+                        <a
+                            href={printChallan.url(bill.id)}
+                            target="_blank"
+                            rel="noreferrer"
+                        >
+                            <Printer className="size-4" />
+                            {t('finance.printChallan')}
+                        </a>
+                    </Button>
+                </>
+            }
+        >
+            <Head title={`${bill.number} · ${bill.student?.name ?? ''}`} />
+            <Link
+                href={index.url()}
+                className="inline-flex w-fit items-center gap-2 text-sm font-medium text-brand-ink hover:underline"
+            >
+                <ArrowLeft
+                    aria-hidden="true"
+                    className="size-4 rtl:rotate-180"
+                />
+                {t('finance.bills.title')}
+            </Link>
 
             <Panel
                 title={bill.title}
@@ -216,6 +210,8 @@ export default function FeeBill({
                     label={t('finance.paid')}
                     value={<Money value={bill.paid} />}
                     tone="good"
+                    bar={paidPart}
+                    hint={`${n(paidPart)}%`}
                 />
                 <Stat
                     label={t('finance.left')}
@@ -238,6 +234,7 @@ export default function FeeBill({
                             )
                         }
                     >
+                        <Pencil aria-hidden="true" />
                         {t('finance.bills.correct')}
                     </Button>
                     {canApprove && bill.balance > 0 && (
@@ -258,6 +255,7 @@ export default function FeeBill({
                                 )
                             }
                         >
+                            <HandCoins aria-hidden="true" />
                             {t('finance.bills.takeOff')}
                         </Button>
                     )}
@@ -277,6 +275,7 @@ export default function FeeBill({
                                 )
                             }
                         >
+                            <XCircle aria-hidden="true" />
                             {t('finance.bills.cancel')}
                         </Button>
                     )}
@@ -505,102 +504,6 @@ export default function FeeBill({
 
             <History rows={history} />
             {dialog}
-        </AdminPageContent>
-    );
-}
-
-function CorrectBill({
-    bill,
-    canApprove,
-    onClose,
-}: {
-    bill: Bill;
-    canApprove: boolean;
-    onClose: () => void;
-}) {
-    const { t } = useI18n();
-    const errors = useErrors();
-    const { processing, options } = useMoneySave();
-    const [form, setForm] = useState({
-        title: bill.title,
-        amount: String(bill.subtotal),
-        due_date: bill.dueDate ?? '',
-        note: bill.note ?? '',
-    });
-    const set = (change: Partial<typeof form>) =>
-        setForm((current) => ({ ...current, ...change }));
-    const locked = !canApprove || bill.fixedAmount;
-
-    return (
-        <FormDialog
-            title={t('finance.bills.correct')}
-            onClose={onClose}
-            onSubmit={() =>
-                router.patch(update.url(bill.id), form, options(onClose))
-            }
-        >
-            <Field label={t('finance.bills.what')} error={errors.title}>
-                <input
-                    className={inputClass}
-                    required
-                    maxLength={100}
-                    value={form.title}
-                    onChange={(event) => set({ title: event.target.value })}
-                />
-            </Field>
-            <div className="grid gap-3 sm:grid-cols-2">
-                <Field
-                    label={t('finance.amount')}
-                    error={errors.amount}
-                    hint={
-                        locked
-                            ? t(
-                                  bill.fixedAmount
-                                      ? 'finance.bills.amountFixed'
-                                      : 'finance.bills.amountLocked',
-                              )
-                            : undefined
-                    }
-                >
-                    {locked ? (
-                        <input
-                            className={inputClass}
-                            readOnly
-                            disabled
-                            value={form.amount}
-                        />
-                    ) : (
-                        <AmountInput
-                            value={form.amount}
-                            invalid={Boolean(errors.amount)}
-                            onChange={(amount) => set({ amount })}
-                        />
-                    )}
-                </Field>
-                <Field label={t('finance.dueDate')} error={errors.due_date}>
-                    <input
-                        type="date"
-                        className={inputClass}
-                        value={form.due_date}
-                        onChange={(event) =>
-                            set({ due_date: event.target.value })
-                        }
-                    />
-                </Field>
-            </div>
-            <Field label={t('finance.note')} error={errors.note}>
-                <input
-                    className={inputClass}
-                    maxLength={500}
-                    value={form.note}
-                    onChange={(event) => set({ note: event.target.value })}
-                />
-            </Field>
-            <FormButtons
-                label={t('finance.saveChanges')}
-                processing={processing}
-                onCancel={onClose}
-            />
-        </FormDialog>
+        </FinancePage>
     );
 }

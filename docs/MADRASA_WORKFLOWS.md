@@ -27,6 +27,12 @@ Every decision should record actor, time and remarks. Conversion must run in a t
 
 General student attendance, staff attendance, QR credential/scanning and offline synchronization have route/service foundations. Keep general presence separate from a subject lesson or hostel roll call; a student may attend the Madrasa and miss a lesson. Corrections need an auditable request/approval flow before ordinary edits are broadened.
 
+A madrasa sets its own attendance sessions (up to eight a day, each with a name, hours and, if wanted, only some classes) under **Attendance → More → Settings**. The register opens with the day: a tab for each session, the totals, then a card for each class.
+
+`Attendance saved → EvaluateAttendanceAlerts → AttendanceAlertLog → DeliverAttendanceAlert → parent`
+
+Only student attendance enters this path. Absence and late arrival are told for each session, leave once a day, and only for today. The weekly and monthly reports (`ParentReports`) use the same log, with one row for each student and period, so a second "send to all" or a repeated hourly run of `SendAttendanceReports` does not send a report twice.
+
 ### Hifz-ul-Quran
 
 `StudentHifzEnrollment` and `HifzLog` capture Hifz status and daily activity. Traditional Sabaq, Sabqi and Manzil must remain distinct activity types. Teacher-entered records and supervisor verification should remain the authority for completion; any scheduler may recommend revision only. Validate operational forms/exports against the actual migrated fields before extending schema.
@@ -42,6 +48,41 @@ Classes, sessions, sections, subjects, teacher assignments, timetable, examinati
 ### Fees and results
 
 Fees support invoices/payments/discounts and payment reversal; retain posted history and correct through reversals. Exams/results have creation, marks entry and publication endpoints. Publication must remain permission controlled; published mark mutation needs explicit protection tests. Current fee records are not double-entry accounts.
+
+### Finance, step by step
+
+The seven pages share one row of tabs: Fee setup, Fee challans, Fees owed, Expenses, Salaries, Donations, Cash book. Each person sees the tabs their role allows. The figures refresh by themselves every minute.
+
+1. **Fee setup.** Add the fee of each class, then the concessions, then where parents pay. The page shows what the fees should bring in each month and what each class pays.
+2. **Challans.** Make the month's challans for a class or for everyone, print them, and take payments. "By class" shows how much of each class is collected.
+3. **Fees owed.** Who still owes, how late, and a WhatsApp message to the parent.
+4. **Expenses, donations, salaries.** Each entry gets a number and belongs to a fund. Salaries: one slip per person each month, then pay.
+5. **Cash book.** Fills itself. Only a move between cash and bank is typed here.
+
+What can be changed or removed:
+
+| Record | Change | Remove |
+|---|---|---|
+| Fee | Yes; challans already made stay as they were | Yes, until it is on a challan; then switch it off |
+| Concession | Yes, while it has not ended; kept in the history | End it with a reason |
+| Fee bill | Name, due date and note. The amount only on a bill typed by hand; on a challan made from the fee setup, take money off or cancel it and make it again | Cancel with a reason; reverse its payments first |
+| Expense, donation | Details only. For the amount, date or fund, "Correct" cancels the entry and opens a filled form | Cancel with a reason |
+| Payment | No | Reverse with a reason |
+| Person on the salary list | Yes | Yes, until they have a slip; then switch them off |
+
+Money entries are never deleted, so receipt and voucher numbers have no gaps. The general fund may go below zero until its opening balance is entered, and the page says so. The other funds may not. Zakat and wajib sadaqat stay closed for spending.
+
+### Exams, step by step
+
+1. **Create.** One form makes the exam for one class or several; every class gets its own exam with its own subjects.
+2. **Date sheet.** Date, time, hall and marks for each paper. "Fill the dates" gives every paper a day and leaves out the days off. Two papers at the same time, or a paper on a day off, are pointed out. "Show to students" makes it visible to students and parents.
+3. **Marks.** By subject, or the whole class on one sheet; `A` or `غ` means absent, and a column can be pasted from a spreadsheet. A blank sheet can be printed for the examiner.
+4. **Results.** The Results tab lists what is still missing and shows a preview to those who may publish. Teachers, students and parents see no result before publishing.
+5. **After publishing.** Marks and date sheet are locked. A correction needs a reason and is kept in History. Unpublishing also needs a reason.
+
+An exam can be deleted only by the madrasa's owner or admin, and only while it has no marks and was never published. Any other unwanted exam is cancelled with a reason and stays on record.
+
+Prints (A4): date sheet, blank marks sheet, result sheet of the class, result cards, Wifaq admission list, Wifaq results and Wifaq result card.
 
 ### Parent access
 

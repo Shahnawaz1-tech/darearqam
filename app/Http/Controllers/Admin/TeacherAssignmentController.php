@@ -40,7 +40,7 @@ class TeacherAssignmentController extends Controller
         Gate::authorize('viewAny', User::class);
         $user = $this->user($request);
         $branchId = $this->access->branchLimit($user);
-        $view = $this->text($request, 'view', 10) === 'history' ? 'history' : 'workload';
+        $view = in_array($wanted = $this->text($request, 'view', 10), ['workload', 'history'], true) ? $wanted : 'classes';
         $filters = [
             'teacher_id' => $this->number($request, 'teacher_id'),
             'class_id' => $this->number($request, 'class_id'),
@@ -51,8 +51,9 @@ class TeacherAssignmentController extends Controller
         return Inertia::render('admin/teacher-assignments', [
             'view' => $view,
             'filters' => $filters,
-            'workload' => $view === 'workload' ? $workload->rows($branchId) : null,
-            'vacancies' => $view === 'workload' ? $workload->vacancies((clone $visible)->active()->pluck('classes.id')->all()) : null,
+            // Beside each class the office sees how much a teacher already has.
+            'workload' => $view === 'history' ? null : $workload->rows($branchId),
+            'board' => $view === 'classes' ? $workload->board((clone $visible)->active()->pluck('classes.id')->all()) : null,
             'history' => $view === 'history' ? TeacherAssignment::query()
                 ->whereIn('class_id', (clone $visible)->select('classes.id'))
                 ->with(['teacher:id,name', 'class:id,name', 'section:id,name', 'subject:id,name'])
@@ -62,10 +63,8 @@ class TeacherAssignmentController extends Controller
                 ->orderByDesc('started_on')->orderByDesc('id')->paginate(25)->withQueryString()
                 ->through(AcademicPresenter::assignment(...)) : null,
             'classes' => $options->classes($user, archived: $view === 'history'),
-            'subjects' => Subject::query()->active()->with('classes:id')->orderBy('name')->get()->map(fn (Subject $subject): array => [
-                'id' => $subject->id, 'name' => $subject->name, 'teacher_id' => $subject->teacher_id,
-                'class_ids' => $subject->classes->modelKeys() === [] ? [$subject->class_id] : $subject->classes->modelKeys(),
-            ])->filter(fn (array $subject): bool => $branchId === null || (clone $visible)->whereKey($subject['class_ids'])->exists())->values(),
+            'academicSessions' => $options->sessions(),
+            'departments' => $options->departments(),
             'staffUsers' => $this->teachers->options($branchId),
             'canManage' => Gate::allows('create', MadrasaClass::class),
         ]);

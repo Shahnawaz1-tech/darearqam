@@ -23,7 +23,7 @@ beforeEach(function (): void {
 });
 
 /** The permissions the menu is built from, as this person. */
-function menuOf($user, Tenant $tenant): array
+function permissionsOf($user, Tenant $tenant): array
 {
     $can = [];
     openAs($user, $tenant)->get(route('dashboard'));
@@ -46,11 +46,11 @@ function stayAndLoan(): void
 }
 
 test('students see their room and books, and parents their child\'s room', function (): void {
-    expect(menuOf($this->account, $this->tenant))->not->toContain('hostel.own', 'library.own')
-        ->and(menuOf($this->parent, $this->tenant))->not->toContain('hostel.own');
+    expect(permissionsOf($this->account, $this->tenant))->not->toContain('hostel.own', 'library.own')
+        ->and(permissionsOf($this->parent, $this->tenant))->not->toContain('hostel.own');
     stayAndLoan();
 
-    expect(menuOf($this->account, $this->tenant))->toContain('hostel.own', 'library.own')->not->toContain('hostel.work', 'library.work');
+    expect(permissionsOf($this->account, $this->tenant))->toContain('hostel.own', 'library.own')->not->toContain('hostel.work', 'library.work');
     openAs($this->account, $this->tenant)->get(route('my.hostel'))->assertInertia(fn (Assert $page) => $page->component('my-hostel')
         ->has('stays', 1)->where('stays.0.room', '4'));
     $this->get(route('my.library'))->assertInertia(fn (Assert $page) => $page->component('my-library')
@@ -58,7 +58,7 @@ test('students see their room and books, and parents their child\'s room', funct
     $this->get(route('hostel.index'))->assertForbidden();
     $this->get(route('library.index'))->assertForbidden();
 
-    expect(menuOf($this->parent, $this->tenant))->toContain('hostel.own')->not->toContain('library.own');
+    expect(permissionsOf($this->parent, $this->tenant))->toContain('hostel.own')->not->toContain('library.own');
     openAs($this->parent, $this->tenant)->get(route('my.hostel'))->assertInertia(fn (Assert $page) => $page->has('stays', 1));
     $this->get(route('my.library'))->assertForbidden();
 
@@ -70,12 +70,12 @@ test('students see their room and books, and parents their child\'s room', funct
 
 test('the menu offers hostel and library work to those who were given it', function (): void {
     $staff = member($this->tenant, Tenant::ROLE_STAFF);
-    expect(menuOf($staff, $this->tenant))->not->toContain('hostel.work', 'library.work')
-        ->and(menuOf($this->mine['owner'], $this->tenant))->toContain('hostel.work', 'library.work');
+    expect(permissionsOf($staff, $this->tenant))->not->toContain('hostel.work', 'library.work')
+        ->and(permissionsOf($this->mine['owner'], $this->tenant))->toContain('hostel.work', 'library.work');
 
     openAs($this->mine['owner'], $this->tenant)->get(route('dashboard'));
     Hostel::create(['name' => 'Boys', 'gender' => 'male', 'warden_id' => $staff->id]);
     LibraryLibrarian::create(['user_id' => $staff->id]);
 
-    expect(menuOf($staff, $this->tenant))->toContain('hostel.work', 'library.work');
+    expect(permissionsOf($staff, $this->tenant))->toContain('hostel.work', 'library.work');
 });

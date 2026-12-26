@@ -6,7 +6,6 @@ use App\Actions\Students\GenerateAdmissionNumber;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreStudentRequest;
 use App\Http\Requests\Admin\UpdateStudentRequest;
-use App\Mail\PortalLoginReady;
 use App\Models\AcademicSession;
 use App\Models\AdmissionApplication;
 use App\Models\Branch;
@@ -33,7 +32,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -50,11 +48,15 @@ class StudentController extends Controller
         $data = $request->validate([
             'account' => ['required', Rule::in(['student', 'parent'])],
             'action' => ['required', Rule::in(['enable', 'disable', 'reset'])],
+            // Which parent, for a student with more than one parent login.
+            'guardian_id' => ['nullable', 'integer'],
         ]);
 
         $user = $data['account'] === 'student'
             ? $student->user
-            : $student->guardians()->whereNotNull('user_id')->with('user')->get()->pluck('user')->filter()->first();
+            : $student->guardians()->whereNotNull('user_id')->with('user')
+                ->when(isset($data['guardian_id']), fn ($query) => $query->whereKey($data['guardian_id']))
+                ->get()->pluck('user')->filter()->first();
         abort_unless($user instanceof User, 404, __('No linked login account was found.'));
 
         $tenant = app(TenantContext::class)->current();
@@ -63,7 +65,7 @@ class StudentController extends Controller
 
         if ($data['action'] === 'reset') {
             if ($user->must_change_password && ! AccountProtection::isShared($user, $tenant)) {
-                $sent = $this->sendSetupLink($user, $tenant);
+                $sent = app(PasswordSetupLink::class)->send($user, $tenant->name);
             } else {
                 // The holder already has a password of their own, so only their mailbox gets a link.
                 try {
@@ -108,29 +110,6 @@ class StudentController extends Controller
         return back()->with('success', __('Login account updated.'));
     }
 
-    /**
-     * Emails a new account holder a link to choose a password. The link is also
-     * returned, because many families have no working email address.
-     *
-     * @return array{email: string, sent: bool, link: string}
-     */
-    private function sendSetupLink(User $user, Tenant $tenant): array
-    {
-        $link = app(PasswordSetupLink::class)->for($user);
-        $sent = false;
-
-        if (config('mail.default') !== 'log') {
-            try {
-                Mail::to($user->email)->send(new PortalLoginReady($user->name, $user->email, $tenant->name, $link));
-                $sent = true;
-            } catch (Throwable $exception) {
-                report($exception);
-            }
-        }
-
-        return ['email' => $user->email, 'sent' => $sent, 'link' => $link];
-    }
-
     public function index(Request $request): Response
     {
         Gate::authorize('viewAny', Student::class);
@@ -146,7 +125,7 @@ class StudentController extends Controller
             'admission_date_from' => ['nullable', 'date'],
             'admission_date_to' => ['nullable', 'date', 'after_or_equal:admission_date_from'],
             'gender' => ['nullable', Rule::in(['male', 'female', 'other'])],
-            'status' => ['nullable', Rule::in(['active', 'pending_admission', 'inactive', 'suspended', 'transferred', 'graduated', 'withdrawn'])],
+            'status' => ['nullable', Rule::in(['active', 'pending_admission', 'inactive', 'suspended', 'transferred', 'graduated', 'dropped', 'withdrawn'])],
             'hifz' => ['nullable', Rule::in(['0', '1'])],
             'sort' => ['nullable', Rule::in(['name', 'admission_number', 'admission_date', 'created_at'])],
             'direction' => ['nullable', Rule::in(['asc', 'desc'])],
@@ -165,7 +144,7 @@ class StudentController extends Controller
             $studentQuery->onlyTrashed();
         }
         $studentQuery
-            ->with(['class:id,name', 'section:id,name', 'user:id,email,is_active', 'guardians.user:id,name,email,is_active']);
+            ->with(['class:id,name', 'section:id,name', 'user:id,email,is_active,avatar_path', 'guardians.user:id,name,email,is_active']);
 
         if (($filters['search'] ?? '') !== '') {
             $search = $filters['search'];
@@ -246,7 +225,7 @@ class StudentController extends Controller
                 'admitted_at' => $s->admission_date?->toDateString(),
                 'deleted_at' => $s->deleted_at?->toIso8601String(),
                 'section' => $s->section?->name,
-                'photo_url' => $s->photo ? route('student-files.students.photo', ['student' => $s->id]) : null,
+                'photo_url' => $s->photoUrl(),
                 'student_login' => $s->user ? ['email' => $s->user->email, 'active' => $s->user->is_active && ! $stopped->has($s->user_id)] : null,
                 'parent_login' => $s->guardians->firstWhere('is_primary', true)?->user
                     ? ['email' => $s->guardians->firstWhere('is_primary', true)->user->email, 'active' => $s->guardians->firstWhere('is_primary', true)->user->is_active && ! $stopped->has($s->guardians->firstWhere('is_primary', true)->user_id)]
@@ -630,7 +609,7 @@ class StudentController extends Controller
         if ($newLogins !== []) {
             Inertia::flash('admissionAccountSetupSent', [
                 'student' => $validated['name'],
-                'accounts' => array_map(fn (User $login): array => $this->sendSetupLink($login, $tenant), $newLogins),
+                'accounts' => array_map(fn (User $login): array => app(PasswordSetupLink::class)->send($login, $tenant->name), $newLogins),
             ]);
         }
 
@@ -914,7 +893,7 @@ class StudentController extends Controller
         if ($newLogins !== []) {
             Inertia::flash('admissionAccountSetupSent', [
                 'student' => $student->name,
-                'accounts' => array_map(fn (User $login): array => $this->sendSetupLink($login, $student->tenant), $newLogins),
+                'accounts' => array_map(fn (User $login): array => app(PasswordSetupLink::class)->send($login, (string) $student->tenant?->name), $newLogins),
             ]);
         }
 

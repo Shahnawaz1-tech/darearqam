@@ -46,12 +46,18 @@ class SyllabusController extends Controller
                 abort_unless($branchId !== null, 403);
                 $q->whereHas('madrasaClass', fn ($classQuery) => $classQuery->where('branch_id', $branchId));
             })
-            ->orderByDesc('academic_year_id')->orderBy('term')->orderBy('class_id');
-        $targets = $query->get();
+            ->orderByDesc('academic_year_id')->orderBy('class_id');
+        // The terms in the order of the year, not of the alphabet.
+        $terms = array_flip(['quarterly', 'half_yearly', 'annual']);
+        $targets = $query->get()->sortBy(fn (SyllabusTarget $target): array => [-$target->academic_year_id, $terms[$target->term] ?? 9])->values();
         $teachersByTarget = $service->assignedTeachersForTargets($targets);
         $records = [];
         foreach ($targets as $target) {
             $teachers = $teachersByTarget->get($target->id, collect());
+            // Nobody teaches this book yet. The target is there all the same, so it is shown.
+            if ($teachers->isEmpty() && ! isset($filters['teacher_id']) && ! isset($filters['status'])) {
+                $records[] = [...$this->targetRow($target), 'teacher_id' => null, 'teacher' => null, 'coverage' => null, 'progress' => ['percent' => null, 'remaining' => null]];
+            }
             if (isset($filters['teacher_id'])) {
                 $teachers = $teachers->where('id', (int) $filters['teacher_id'])->values();
             }
@@ -70,22 +76,9 @@ class SyllabusController extends Controller
                 }
                 $progress = $service->progress($target, $coverage);
                 $records[] = [
-                    'id' => $target->id,
+                    ...$this->targetRow($target),
                     'teacher_id' => $teacher->id,
                     'teacher' => $teacher->name,
-                    'academic_year' => $target->academicYear?->name,
-                    'academic_year_id' => $target->academic_year_id,
-                    'term' => $target->term,
-                    'class' => $target->madrasaClass?->name,
-                    'class_id' => $target->class_id,
-                    'subject' => $target->subject?->name,
-                    'subject_id' => $target->subject_id,
-                    'unit_type' => $target->subject?->unit_type,
-                    'total_units' => $target->subject?->total_units,
-                    'from_unit' => $target->from_unit,
-                    'to_unit' => $target->to_unit,
-                    'description' => $target->description,
-                    'locked' => $target->locked_at !== null,
                     'coverage' => $coverage === null ? null : [
                         'completed_from' => $coverage->completed_from,
                         'completed_to' => $coverage->completed_to,
@@ -105,9 +98,10 @@ class SyllabusController extends Controller
             ['path' => $request->url(), 'query' => $request->query()],
         );
         $counts = [
-            'teachers' => collect($records)->pluck('teacher_id')->unique()->count(),
+            'teachers' => collect($records)->pluck('teacher_id')->filter()->unique()->count(),
             'submitted' => collect($records)->whereNotNull('coverage')->count(),
-            'pending' => collect($records)->whereNull('coverage')->count(),
+            // Only a teacher can be waited for.
+            'pending' => collect($records)->whereNotNull('teacher_id')->whereNull('coverage')->count(),
             'completed' => collect($records)->where('coverage.status', 'completed')->count(),
             'partial' => collect($records)->where('coverage.status', 'partial')->count(),
         ];
@@ -116,7 +110,7 @@ class SyllabusController extends Controller
             'targets' => $paginated,
             'summary' => $counts,
             'filters' => $filters + ['academic_year_id' => $filters['academic_year_id'] ?? '', 'term' => $filters['term'] ?? '', 'class_id' => $filters['class_id'] ?? '', 'teacher_id' => $filters['teacher_id'] ?? '', 'subject_id' => $filters['subject_id'] ?? '', 'status' => $filters['status'] ?? ''],
-            'years' => AcademicSession::query()->orderByDesc('starts_at')->get(['id', 'name']),
+            'years' => AcademicSession::query()->orderByDesc('is_current')->orderByDesc('starts_at')->get(['id', 'name']),
             'classes' => MadrasaClass::query()->where('is_active', true)
                 ->when(app(TenantContext::class)->current()?->pivot?->role === Tenant::ROLE_BRANCH_ADMIN, function ($q) use ($request): void {
                     $branchId = app(\App\Support\StudentAccess::class)->authorizedBranchId($request->user());
@@ -138,6 +132,27 @@ class SyllabusController extends Controller
                 })
                 ->orderBy('users.name')->get(['users.id', 'users.name']),
         ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function targetRow(SyllabusTarget $target): array
+    {
+        return [
+            'id' => $target->id,
+            'academic_year' => $target->academicYear?->name,
+            'academic_year_id' => $target->academic_year_id,
+            'term' => $target->term,
+            'class' => $target->madrasaClass?->name,
+            'class_id' => $target->class_id,
+            'subject' => $target->subject?->name,
+            'subject_id' => $target->subject_id,
+            'unit_type' => $target->subject?->unit_type,
+            'total_units' => $target->subject?->total_units,
+            'from_unit' => $target->from_unit,
+            'to_unit' => $target->to_unit,
+            'description' => $target->description,
+            'locked' => $target->locked_at !== null,
+        ];
     }
 
     public function store(SaveSyllabusTargetRequest $request): RedirectResponse
@@ -280,6 +295,12 @@ class SyllabusController extends Controller
             fputcsv($stream, ['Academic year', 'Term', 'Class', 'Book / subject', 'Teacher', 'Target from', 'Target to', 'Teacher actual', 'Status', 'Paper should be set up to', 'Remarks']);
             foreach ($rows as $target) {
                 $assigned = $teachers->get($target->id, collect());
+                if ($assigned->isEmpty() && $teacherFilter === null && $statusFilter === '') {
+                    fputcsv($stream, SafeCsv::row([
+                        $target->academicYear?->name, $target->term, $target->madrasaClass?->name,
+                        $target->subject?->name, '', $target->from_unit, $target->to_unit, '', 'no teacher', '', '',
+                    ]));
+                }
                 if ($teacherFilter !== null) {
                     $assigned = $assigned->where('id', $teacherFilter)->values();
                 }

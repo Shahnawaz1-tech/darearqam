@@ -54,6 +54,7 @@ class SalaryController extends Controller
             'month' => $month,
             'slips' => $slips->map(fn (SalarySlip $slip): array => [
                 'id' => $slip->id,
+                'personId' => $slip->person_id,
                 'number' => $slip->number,
                 'name' => $slip->person?->name,
                 'jobTitle' => $slip->person?->job_title,
@@ -77,7 +78,7 @@ class SalaryController extends Controller
                 'paid' => (int) $live->where('status', 'paid')->sum('net'),
                 'unpaid' => (int) $live->where('status', 'draft')->sum('net'),
             ],
-            'people' => $this->finance->scope(SalaryPerson::query(), $user)->with('branch:id,name')->orderByDesc('is_active')->orderBy('name')->get()
+            'people' => $this->finance->scope(SalaryPerson::query(), $user)->with('branch:id,name')->withExists('slips')->orderByDesc('is_active')->orderBy('name')->get()
                 ->map(fn (SalaryPerson $person): array => [
                     'id' => $person->id,
                     'name' => $person->name,
@@ -88,6 +89,7 @@ class SalaryController extends Controller
                     'amount' => $person->monthly_amount,
                     'active' => $person->is_active,
                     'canEdit' => $canApprove && $this->mayTouch($user, $person),
+                    'canRemove' => $canApprove && ! $person->getAttribute('slips_exists') && $this->mayTouch($user, $person),
                 ]),
             'accounts' => $canApprove ? $this->accounts($user) : [],
             'canApprove' => $canApprove,
@@ -122,6 +124,23 @@ class SalaryController extends Controller
         });
 
         return back()->with('success', __('Saved.'));
+    }
+
+    /** Only someone added by mistake. Whoever has a slip stays, or the books would have a gap. */
+    public function destroyPerson(Request $request, SalaryPerson $person): RedirectResponse
+    {
+        $user = $this->approver($request);
+        abort_unless($this->mayTouch($user, $person), 403);
+        DB::transaction(function () use ($person, $user): void {
+            $person = SalaryPerson::query()->whereKey($person->id)->lockForUpdate()->firstOrFail();
+            if ($person->slips()->exists()) {
+                throw ValidationException::withMessages(['message' => __('This person has salary slips, so they stay. Switch them off instead.')]);
+            }
+            $this->audit->record('salary.person.removed', $person, $user, $person->monthly_amount, ['name' => $person->name]);
+            $person->delete();
+        });
+
+        return back()->with('success', __(':name removed.', ['name' => $person->name]));
     }
 
     /** Draft slips for the month, for everyone who is active and has none. */

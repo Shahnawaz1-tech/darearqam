@@ -12,7 +12,10 @@ export type User = {
 
 /** Navigation capabilities shared by App\Support\NavigationPermissions. */
 export type Permission =
+    | 'platform.view'
     | 'platform.manage'
+    | 'platform.money'
+    | 'platform.help'
     | 'admin.dashboard'
     | 'admission.manage'
     | 'admission.examine'
@@ -34,6 +37,7 @@ export type Permission =
     | 'attendance.scan'
     | 'homepage.manage'
     | 'branches.manage'
+    | 'plan.view'
     | 'notices.manage'
     | 'branding.update'
     | 'search.use'

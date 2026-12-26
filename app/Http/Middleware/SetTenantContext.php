@@ -30,9 +30,9 @@ class SetTenantContext
             return $next($request);
         }
 
-        // Not approved yet, turned down, or this person's access was stopped: as if not a member.
+        // Not approved yet, turned down, deleted, or this person's access was stopped: as if not a member.
         $tenants = $user->tenants()->wherePivotNull('suspended_at')->get()
-            ->filter(fn (Tenant $tenant): bool => ! in_array($tenant->status, [Tenant::STATUS_PENDING, Tenant::STATUS_REJECTED], true))
+            ->filter(fn (Tenant $tenant): bool => ! in_array($tenant->status, Tenant::NOT_OPEN, true))
             ->values();
         $selectedTenantId = $request->session()->get('current_tenant_id');
 

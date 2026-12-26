@@ -1,6 +1,17 @@
-import { Head, router, usePage } from '@inertiajs/react';
-import { Pencil, Plus, Trash2, Video } from 'lucide-react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import {
+    BookOpen,
+    CalendarClock,
+    Pencil,
+    Plus,
+    School,
+    Trash2,
+    Video,
+} from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { Empty } from '@/components/academics/empty';
+import { RowMenu } from '@/components/academics/row-menu';
+import { AcademicTabs } from '@/components/admin/academic-tabs';
 import { AdminPageContent } from '@/components/admin/admin-page-content';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
 import {
@@ -24,7 +35,10 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { WeekGrid } from '@/components/timetable/week-grid';
 import { useI18n } from '@/lib/i18n';
+import { create as addClass } from '@/routes/admin/classes';
+import { create as addSubject } from '@/routes/admin/subjects';
 
 type Slot = {
     id: number;
@@ -50,6 +64,8 @@ type Props = {
     subjects: (Option & { teacher_id: number | null })[];
     teachers: Option[];
     canManage: boolean;
+    /** Whether this person may also add classes and subjects. */
+    canSetUp: boolean;
 };
 type Form = {
     id: number | null;
@@ -73,6 +89,7 @@ export default function Timetable({
     subjects,
     teachers,
     canManage,
+    canSetUp,
 }: Props) {
     const { t, locale } = useI18n();
     const errors = usePage().props.errors as Record<string, string>;
@@ -84,17 +101,21 @@ export default function Timetable({
         slots: slots.filter((slot) => slot.weekday === weekday),
     })).filter((day) => day.slots.length > 0);
 
-    function openCreate() {
+    function openCreate(place?: {
+        weekday: number;
+        startsAt: string;
+        endsAt: string;
+    }) {
         // Periods usually follow one another, so start where the last one ended.
         const last = slots.at(-1);
         setForm({
             id: null,
-            weekdays: [],
+            weekdays: place ? [place.weekday] : [],
             section_id: '',
             subject_id: '',
             teacher_id: '',
-            starts_at: last?.endsAt ?? '08:00',
-            ends_at: '',
+            starts_at: place?.startsAt ?? last?.endsAt ?? '08:00',
+            ends_at: place?.endsAt ?? '',
             room: last?.room ?? '',
             live_url: '',
         });
@@ -157,8 +178,12 @@ export default function Timetable({
     return (
         <>
             <Head title={t('timetable.title')} />
-            <AdminPageContent>
+            <AdminPageContent className="max-w-7xl">
+                {canManage && <AcademicTabs />}
                 <AdminPageHeader
+                    eyebrow={
+                        canManage ? t('common.academicManagement') : undefined
+                    }
                     title={t(canManage ? 'timetable.title' : 'timetable.mine')}
                     description={t(
                         canManage
@@ -168,7 +193,7 @@ export default function Timetable({
                     actions={
                         canManage && classId !== null ? (
                             <Button
-                                onClick={openCreate}
+                                onClick={() => openCreate()}
                                 disabled={subjects.length === 0}
                             >
                                 <Plus className="size-4" />
@@ -206,129 +231,204 @@ export default function Timetable({
                 )}
 
                 {canManage && classId === null ? (
-                    <EmptyCard>{t('classwork.noClasses')}</EmptyCard>
-                ) : canManage && subjects.length === 0 ? (
-                    <EmptyCard>{t('timetable.noSubjects')}</EmptyCard>
-                ) : days.length === 0 ? (
-                    <EmptyCard>
-                        {t(
-                            canManage
-                                ? 'timetable.empty'
-                                : 'timetable.mineEmpty',
+                    <Empty
+                        icon={School}
+                        title={t('academics.empty.classes')}
+                        text={t('academics.empty.classFirst')}
+                    >
+                        {canSetUp && (
+                            <Button asChild>
+                                <Link href={addClass.url()}>
+                                    <Plus aria-hidden="true" />
+                                    {t('classes.addClass')}
+                                </Link>
+                            </Button>
                         )}
-                    </EmptyCard>
+                    </Empty>
+                ) : canManage && subjects.length === 0 ? (
+                    <Empty
+                        icon={BookOpen}
+                        title={t('academics.empty.subjects')}
+                        text={t('timetable.noSubjects')}
+                    >
+                        {canSetUp && (
+                            <Button asChild>
+                                <Link
+                                    href={addSubject.url({
+                                        query: {
+                                            class_id: classId ?? undefined,
+                                        },
+                                    })}
+                                >
+                                    <Plus aria-hidden="true" />
+                                    {t('subjects.addSubject')}
+                                </Link>
+                            </Button>
+                        )}
+                    </Empty>
+                ) : days.length === 0 ? (
+                    canManage ? (
+                        <Empty
+                            icon={CalendarClock}
+                            title={t('timetable.emptyTitle')}
+                            text={t('timetable.emptyText')}
+                        >
+                            <Button onClick={() => openCreate()}>
+                                <Plus aria-hidden="true" />
+                                {t('timetable.add')}
+                            </Button>
+                        </Empty>
+                    ) : (
+                        <EmptyCard>{t('timetable.mineEmpty')}</EmptyCard>
+                    )
                 ) : (
-                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                        {days.map((day) => (
-                            <section key={day.weekday} className={cardClass}>
-                                <h2 className="border-b border-border pb-2 text-lg font-semibold">
-                                    {weekdayName(day.weekday, locale)}
-                                </h2>
-                                <ul className="divide-y divide-border">
-                                    {day.slots.map((slot) => (
-                                        <li
-                                            key={slot.id}
-                                            className="flex items-start gap-3 py-3 last:pb-0"
-                                        >
-                                            <div className="min-w-0 flex-1">
-                                                <p className="text-xs text-muted-foreground">
-                                                    <bdi dir="ltr">
-                                                        {formatClock(
-                                                            slot.startsAt,
-                                                            locale,
-                                                        )}
-                                                        {' – '}
-                                                        {formatClock(
-                                                            slot.endsAt,
-                                                            locale,
-                                                        )}
-                                                    </bdi>
-                                                </p>
-                                                <p className="font-semibold break-words">
-                                                    <bdi>
-                                                        {slot.subject ?? '—'}
-                                                    </bdi>
-                                                </p>
-                                                <p className="text-sm break-words text-muted-foreground">
-                                                    {[
-                                                        canManage
-                                                            ? null
-                                                            : slot.className,
-                                                        slot.section,
-                                                        canManage
-                                                            ? (slot.teacher ??
-                                                              t(
-                                                                  'timetable.noTeacher',
-                                                              ))
-                                                            : null,
-                                                        slot.room,
-                                                    ]
-                                                        .filter(Boolean)
-                                                        .map((text, index) => (
-                                                            <span key={index}>
-                                                                {index > 0 &&
-                                                                    ' · '}
-                                                                <bdi>
-                                                                    {text}
-                                                                </bdi>
-                                                            </span>
-                                                        ))}
-                                                </p>
-                                                {slot.liveUrl && (
-                                                    <a
-                                                        href={slot.liveUrl}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-brand-ink underline"
-                                                    >
-                                                        <Video className="size-4" />
-                                                        {t('timetable.online')}
-                                                    </a>
-                                                )}
-                                            </div>
-                                            {canManage && (
-                                                <div className="flex gap-1">
-                                                    <Button
-                                                        size="icon"
-                                                        variant="ghost"
-                                                        aria-label={t(
-                                                            'timetable.editPeriod',
-                                                            {
-                                                                name:
-                                                                    slot.subject ??
-                                                                    '',
-                                                            },
-                                                        )}
-                                                        onClick={() =>
-                                                            openEdit(slot)
-                                                        }
-                                                    >
-                                                        <Pencil className="size-4" />
-                                                    </Button>
-                                                    <Button
-                                                        size="icon"
-                                                        variant="ghost"
-                                                        aria-label={t(
-                                                            'timetable.removePeriod',
-                                                            {
-                                                                name:
-                                                                    slot.subject ??
-                                                                    '',
-                                                            },
-                                                        )}
-                                                        onClick={() =>
-                                                            setRemoving(slot)
-                                                        }
-                                                    >
-                                                        <Trash2 className="size-4" />
-                                                    </Button>
+                    <div className="@container">
+                        <div className="hidden @4xl:block">
+                            <WeekGrid
+                                slots={slots}
+                                onAdd={canManage ? openCreate : undefined}
+                                cell={(slot) => (
+                                    <GridPeriod
+                                        slot={slot}
+                                        canManage={canManage}
+                                        onEdit={() => openEdit(slot)}
+                                        onRemove={() => setRemoving(slot)}
+                                    />
+                                )}
+                            />
+                        </div>
+                        <div className="grid gap-4 @2xl:grid-cols-2 @4xl:hidden">
+                            {days.map((day) => (
+                                <section
+                                    key={day.weekday}
+                                    className={cardClass}
+                                >
+                                    <h2 className="border-b border-border pb-2 text-lg font-semibold">
+                                        {weekdayName(day.weekday, locale)}
+                                    </h2>
+                                    <ul className="divide-y divide-border">
+                                        {day.slots.map((slot) => (
+                                            <li
+                                                key={slot.id}
+                                                className="flex items-start gap-3 py-3 last:pb-0"
+                                            >
+                                                <div className="min-w-0 flex-1">
+                                                    <p className="text-xs text-muted-foreground">
+                                                        <bdi dir="ltr">
+                                                            {formatClock(
+                                                                slot.startsAt,
+                                                                locale,
+                                                            )}
+                                                            {' – '}
+                                                            {formatClock(
+                                                                slot.endsAt,
+                                                                locale,
+                                                            )}
+                                                        </bdi>
+                                                    </p>
+                                                    <p className="font-semibold break-words">
+                                                        <bdi>
+                                                            {slot.subject ??
+                                                                '—'}
+                                                        </bdi>
+                                                    </p>
+                                                    <p className="text-sm break-words text-muted-foreground">
+                                                        {[
+                                                            canManage
+                                                                ? null
+                                                                : slot.className,
+                                                            slot.section,
+                                                            canManage
+                                                                ? (slot.teacher ??
+                                                                  t(
+                                                                      'timetable.noTeacher',
+                                                                  ))
+                                                                : null,
+                                                            slot.room,
+                                                        ]
+                                                            .filter(Boolean)
+                                                            .map(
+                                                                (
+                                                                    text,
+                                                                    index,
+                                                                ) => (
+                                                                    <span
+                                                                        key={
+                                                                            index
+                                                                        }
+                                                                    >
+                                                                        {index >
+                                                                            0 &&
+                                                                            ' · '}
+                                                                        <bdi>
+                                                                            {
+                                                                                text
+                                                                            }
+                                                                        </bdi>
+                                                                    </span>
+                                                                ),
+                                                            )}
+                                                    </p>
+                                                    {slot.liveUrl && (
+                                                        <a
+                                                            href={slot.liveUrl}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-brand-ink underline"
+                                                        >
+                                                            <Video className="size-4" />
+                                                            {t(
+                                                                'timetable.online',
+                                                            )}
+                                                        </a>
+                                                    )}
                                                 </div>
-                                            )}
-                                        </li>
-                                    ))}
-                                </ul>
-                            </section>
-                        ))}
+                                                {canManage && (
+                                                    <div className="flex gap-1">
+                                                        <Button
+                                                            size="icon"
+                                                            variant="ghost"
+                                                            aria-label={t(
+                                                                'timetable.editPeriod',
+                                                                {
+                                                                    name:
+                                                                        slot.subject ??
+                                                                        '',
+                                                                },
+                                                            )}
+                                                            onClick={() =>
+                                                                openEdit(slot)
+                                                            }
+                                                        >
+                                                            <Pencil className="size-4" />
+                                                        </Button>
+                                                        <Button
+                                                            size="icon"
+                                                            variant="ghost"
+                                                            aria-label={t(
+                                                                'timetable.removePeriod',
+                                                                {
+                                                                    name:
+                                                                        slot.subject ??
+                                                                        '',
+                                                                },
+                                                            )}
+                                                            onClick={() =>
+                                                                setRemoving(
+                                                                    slot,
+                                                                )
+                                                            }
+                                                        >
+                                                            <Trash2 className="size-4" />
+                                                        </Button>
+                                                    </div>
+                                                )}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </section>
+                            ))}
+                        </div>
                     </div>
                 )}
             </AdminPageContent>
@@ -568,5 +668,75 @@ export default function Timetable({
                 />
             )}
         </>
+    );
+}
+
+/** One period in the table of the week. */
+function GridPeriod({
+    slot,
+    canManage,
+    onEdit,
+    onRemove,
+}: {
+    slot: Slot;
+    canManage: boolean;
+    onEdit: () => void;
+    onRemove: () => void;
+}) {
+    const { t } = useI18n();
+    const lines = [
+        canManage ? null : slot.className,
+        slot.section,
+        canManage ? (slot.teacher ?? t('timetable.noTeacher')) : null,
+        slot.room,
+    ].filter(Boolean);
+
+    return (
+        <div className="flex min-w-0 items-start rounded-lg border-s-4 border-brand bg-brand/10 py-1.5 ps-2">
+            <div className="min-w-0 flex-1">
+                <p className="font-semibold break-words">
+                    <bdi>{slot.subject ?? '—'}</bdi>
+                </p>
+                {lines.map((line) => (
+                    <p
+                        key={line}
+                        className="text-xs break-words text-muted-foreground"
+                    >
+                        <bdi>{line}</bdi>
+                    </p>
+                ))}
+                {slot.liveUrl && (
+                    <a
+                        href={slot.liveUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-brand-ink underline"
+                    >
+                        <Video className="size-3.5" aria-hidden="true" />
+                        {t('timetable.online')}
+                    </a>
+                )}
+            </div>
+            {canManage && (
+                <div className="-my-1 shrink-0">
+                    <RowMenu
+                        name={slot.subject ?? ''}
+                        items={[
+                            {
+                                label: t('timetable.edit'),
+                                icon: Pencil,
+                                onSelect: onEdit,
+                            },
+                            {
+                                label: t('timetable.remove'),
+                                icon: Trash2,
+                                destructive: true,
+                                onSelect: onRemove,
+                            },
+                        ]}
+                    />
+                </div>
+            )}
+        </div>
     );
 }

@@ -10,14 +10,16 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Services\AttendanceService;
 use App\Support\StudentAccess;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use stdClass;
 
 /**
  * Handing in a register, and which registers of a day are still missing.
  *
- * @phpstan-type Place array{class_id: int, class: string, section_id: int|null, section: string|null, students: int, marked: int, state: string, by: string|null, at: string|null, is_late: bool}
+ * @phpstan-type Place array{class_id: int, class: string, section_id: int|null, section: string|null, students: int, marked: int, counts: array<string, int>, state: string, by: string|null, at: string|null, is_late: bool}
  */
 class Submissions
 {
@@ -82,41 +84,100 @@ class Submissions
      */
     public function board(Collection $classes, string $date, string $session, ?int $sectionId = null, ?int $branchId = null): array
     {
-        $classes = $classes->filter(fn (MadrasaClass $class): bool => $this->takesPart($class->id, $session))->keyBy('id');
-        $rows = Student::query()->where('students.status', 'active')->whereIn('students.class_id', $classes->keys())
-            ->when($sectionId !== null, fn ($query) => $query->where('students.section_id', $sectionId))
-            ->when($branchId !== null, fn ($query) => $query->where('students.branch_id', $branchId))
-            ->leftJoin('student_sections', 'student_sections.id', '=', 'students.section_id')
-            ->leftJoin('attendances', function ($join) use ($date, $session): void {
-                $join->on('attendances.student_id', '=', 'students.id')->where('attendances.session', $session);
-                Days::between($join, 'attendances.date', $date, $date);
-            })
-            ->toBase()->selectRaw('students.class_id, students.section_id, student_sections.name as section, COUNT(DISTINCT students.id) as students, COUNT(DISTINCT attendances.student_id) as marked')
-            ->groupBy('students.class_id', 'students.section_id', 'student_sections.name')->orderBy('student_sections.name')->get();
-        $submitted = Days::between(AttendanceSubmission::query(), 'date', $date, $date)->where('session', $session)
-            ->whereIn('class_id', $classes->keys())->with('submitter:id,name')->get()
-            ->keyBy(fn (AttendanceSubmission $submission): string => $submission->class_id.':'.$submission->section_key);
+        return $this->boards($classes, $date, [$session], $sectionId, $branchId)[$session];
+    }
 
-        $places = [];
-        foreach ($classes as $class) {
-            foreach ($rows->where('class_id', $class->id) as $row) {
-                $submission = $submitted->get($class->id.':0') ?? $submitted->get($class->id.':'.(int) $row->section_id);
-                $places[] = [
-                    'class_id' => $class->id, 'class' => $class->name,
-                    'section_id' => $row->section_id === null ? null : (int) $row->section_id, 'section' => $row->section,
-                    'students' => (int) $row->students, 'marked' => (int) $row->marked,
-                    'state' => match (true) {
-                        $submission !== null => 'submitted',
-                        (int) $row->marked === 0 => 'none',
-                        (int) $row->marked < (int) $row->students => 'partial',
-                        default => 'marked',
-                    },
-                    'by' => $submission?->submitter?->name, 'at' => $submission?->submitted_at->toIso8601String(), 'is_late' => (bool) $submission?->is_late,
-                ];
+    /**
+     * One session in full, with the state of each class in the others, and how
+     * far every session of the day is.
+     *
+     * @param  Collection<int, MadrasaClass>  $classes
+     * @param  list<string>  $sessions
+     * @return array{board: list<array<string, mixed>>, day: list<array{key: string, counts: object, percentage: float|null, places: int, open: int, students: int, marked: int}>}
+     */
+    public function day(Collection $classes, string $date, string $session, array $sessions, ?int $sectionId = null, ?int $branchId = null): array
+    {
+        $boards = $this->boards($classes, $date, array_values(array_unique([...$sessions, $session])), $sectionId, $branchId);
+        $states = [];
+        $day = [];
+        foreach ($boards as $key => $places) {
+            foreach ($places as $place) {
+                $states[$place['class_id'].':'.$place['section_id']][] = ['key' => $key, 'state' => $place['state']];
+            }
+            $counts = [];
+            foreach (array_column($places, 'counts') as $one) {
+                foreach ($one as $status => $count) {
+                    $counts[$status] = ($counts[$status] ?? 0) + $count;
+                }
+            }
+            $day[] = [
+                'key' => $key, 'counts' => (object) $counts, 'percentage' => Rate::here($counts), 'places' => count($places),
+                'open' => count(array_filter($places, fn (array $place): bool => in_array($place['state'], ['none', 'partial'], true))),
+                'students' => array_sum(array_column($places, 'students')), 'marked' => array_sum(array_column($places, 'marked')),
+            ];
+        }
+
+        return [
+            'board' => array_map(fn (array $place): array => [...$place, 'counts' => (object) $place['counts'], 'sessions' => $states[$place['class_id'].':'.$place['section_id']]], $boards[$session]),
+            'day' => $day,
+        ];
+    }
+
+    /**
+     * @param  Collection<int, MadrasaClass>  $classes
+     * @param  list<string>  $sessions
+     * @return array<string, list<Place>>
+     */
+    private function boards(Collection $classes, string $date, array $sessions, ?int $sectionId, ?int $branchId): array
+    {
+        $students = Student::query()->where('students.status', 'active')->whereIn('students.class_id', $classes->pluck('id'))
+            ->when($sectionId !== null, fn ($query) => $query->where('students.section_id', $sectionId))
+            ->when($branchId !== null, fn ($query) => $query->where('students.branch_id', $branchId));
+        $rows = (clone $students)->leftJoin('student_sections', 'student_sections.id', '=', 'students.section_id')
+            ->toBase()->selectRaw('students.class_id, students.section_id, student_sections.name as section, COUNT(*) as students')
+            ->groupBy('students.class_id', 'students.section_id', 'student_sections.name')->orderBy('student_sections.name')->get();
+        $place = fn (stdClass $row): string => $row->session.':'.$row->class_id.':'.$row->section_id;
+        $marks = $students->join('attendances', function (JoinClause $join) use ($date, $sessions): void {
+            $join->on('attendances.student_id', '=', 'students.id')->whereIn('attendances.session', $sessions);
+            Days::between($join, 'attendances.date', $date, $date);
+        });
+        $marked = (clone $marks)->toBase()->selectRaw('attendances.session, students.class_id, students.section_id, COUNT(DISTINCT students.id) as marked')
+            ->groupBy('attendances.session', 'students.class_id', 'students.section_id')->get()->keyBy($place);
+        $counts = $marks->toBase()->selectRaw('attendances.session, students.class_id, students.section_id, attendances.status, COUNT(DISTINCT students.id) as total')
+            ->groupBy('attendances.session', 'students.class_id', 'students.section_id', 'attendances.status')->get()->groupBy($place);
+        $submitted = Days::between(AttendanceSubmission::query(), 'date', $date, $date)->whereIn('session', $sessions)
+            ->whereIn('class_id', $classes->pluck('id'))->with('submitter:id,name')->get()
+            ->keyBy(fn (AttendanceSubmission $submission): string => $submission->session.':'.$submission->class_id.':'.$submission->section_key);
+
+        $boards = [];
+        foreach ($sessions as $session) {
+            $boards[$session] = [];
+            foreach ($classes as $class) {
+                if (! $this->takesPart($class->id, $session)) {
+                    continue;
+                }
+                foreach ($rows->where('class_id', $class->id) as $row) {
+                    $key = $session.':'.$class->id.':'.$row->section_id;
+                    $submission = $submitted->get($session.':'.$class->id.':0') ?? $submitted->get($session.':'.$class->id.':'.(int) $row->section_id);
+                    $done = (int) ($marked->get($key)->marked ?? 0);
+                    $boards[$session][] = [
+                        'class_id' => $class->id, 'class' => $class->name,
+                        'section_id' => $row->section_id === null ? null : (int) $row->section_id, 'section' => $row->section,
+                        'students' => (int) $row->students, 'marked' => $done,
+                        'counts' => ($counts->get($key) ?? collect())->mapWithKeys(fn (stdClass $one): array => [(string) $one->status => (int) $one->total])->all(),
+                        'state' => match (true) {
+                            $submission !== null => 'submitted',
+                            $done === 0 => 'none',
+                            $done < (int) $row->students => 'partial',
+                            default => 'marked',
+                        },
+                        'by' => $submission?->submitter?->name, 'at' => $submission?->submitted_at->toIso8601String(), 'is_late' => (bool) $submission?->is_late,
+                    ];
+                }
             }
         }
 
-        return $places;
+        return $boards;
     }
 
     private function takesPart(int $classId, string $session): bool

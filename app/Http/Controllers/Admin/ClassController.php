@@ -21,6 +21,7 @@ use App\Models\User;
 use App\Services\Academics\AcademicLog;
 use App\Services\Academics\AcademicOptions;
 use App\Services\Academics\AcademicPresenter;
+use App\Services\Academics\ClassParts;
 use App\Services\Academics\TeacherAssignments;
 use App\Services\BranchService;
 use App\Support\ClassAccess;
@@ -44,6 +45,7 @@ class ClassController extends Controller
         private readonly AcademicLog $log,
         private readonly AcademicOptions $options,
         private readonly StudentAccess $access,
+        private readonly ClassParts $parts,
     ) {}
 
     public function index(Request $request): Response
@@ -178,8 +180,8 @@ class ClassController extends Controller
                 'is_active' => $validated['is_active'] ?? true,
             ]);
             $this->linkSession($class, $session->id, null);
-            $this->assign($class, $validated, $user);
             $this->log->record('created', $class, $user);
+            $this->assign($class, $validated, $user);
 
             return $class;
         });
@@ -302,20 +304,32 @@ class ClassController extends Controller
                 'branch_id' => $this->number($request, 'branch_id'),
             ],
             'academicSessions' => $this->options->sessions(),
-            'departments' => $this->options->departments(),
+            'departments' => $this->options->departmentsWithStudy(),
             'branches' => $this->options->branches($this->user($request)),
             'staffUsers' => $this->teachers->options(),
             'types' => SaveClassRequest::TYPES,
+            // The names already used, to say at once when one is taken and to offer those of other years.
+            'knownClasses' => MadrasaClass::query()->orderBy('sort_order')->orderBy('name')->get(['id', 'name', 'session', 'academic_session_id', 'department_id', 'branch_id', 'archived_at'])
+                ->map(fn (MadrasaClass $other): array => [
+                    'id' => $other->id, 'name' => $other->name, 'department_id' => $other->department_id, 'branch_id' => $other->branch_id,
+                    'academic_session_id' => $other->academic_session_id ?? $this->options->sessionNamed($other->session)?->id,
+                    'archived' => $other->archived_at !== null,
+                ]),
+            'sections' => $class === null ? [] : $class->sections()->with('teacher:id,name')
+                ->withCount(['students as taken' => fn (Builder $query) => $query->where('status', 'active')])
+                ->orderByRaw('archived_at is not null')->orderBy('sort_order')->orderBy('name')->get()
+                ->map(fn (StudentSection $section): array => [
+                    'id' => $section->id, 'name' => $section->name, 'teacher' => $section->teacher?->name, 'capacity' => $section->capacity,
+                    'students' => (int) $section->getAttribute('taken'), 'status' => AcademicPresenter::status($section),
+                ]),
             // Subjects of this and other classes that can also be taught here.
-            'subjects' => Subject::query()->whereNull('archived_at')->with(['class:id,name,branch_id,session,archived_at'])->orderBy('name')->get()
+            'subjects' => Subject::query()->whereNull('archived_at')->with(['class:id,name,branch_id,department_id,session,archived_at', 'teacher:id,name'])->orderBy('sort_order')->orderBy('name')->get()
                 ->filter(fn (Subject $subject): bool => $subject->class_id === $class?->id || $subject->class->archived_at === null)
                 ->map(fn (Subject $subject): array => [
                     'id' => $subject->id, 'name' => $subject->name, 'code' => $subject->code, 'class_id' => $subject->class_id,
                     'class' => $subject->class->name, 'session' => $subject->class->session, 'branch_id' => $subject->class->branch_id,
+                    'department_id' => $subject->class->department_id, 'teacher' => $subject->teacher?->name, 'periods' => $subject->weekly_periods,
                 ])->values(),
-            // The names of teachers who come with a section or subject.
-            'roleTeachers' => $class === null ? [] : TeacherAssignment::query()->where('class_id', $class->id)->whereNull('ended_on')->where('role', '!=', 'teacher')
-                ->with(['teacher:id,name', 'section:id,name', 'subject:id,name', 'class:id,name'])->get()->map(AcademicPresenter::assignment(...)),
         ]);
     }
 
@@ -351,6 +365,8 @@ class ClassController extends Controller
                 ]);
             }
         }
+        $this->parts->addSections($class, $validated['sections'] ?? [], $by);
+        $this->parts->addSubjects($class, $validated['new_subjects'] ?? [], $by);
         if (array_key_exists('teacher_ids', $validated)) {
             $this->teachers->setExtraTeachers($class, array_values(array_unique(array_map(intval(...), $validated['teacher_ids']))));
         }

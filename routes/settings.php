@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
+use App\Http\Controllers\Settings\TwoFactorController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', \App\Http\Middleware\EnsureActiveAccount::class])->group(function () {
@@ -16,6 +17,11 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureActiveAccount::class, 'ver
 
     Route::get('settings/security', [SecurityController::class, 'edit'])
         ->name('security.edit');
+
+    // The password again: whoever finds an open computer must not change this.
+    Route::get('settings/two-factor', TwoFactorController::class)
+        ->middleware('password.confirm')
+        ->name('two-factor.show');
 
     Route::put('settings/password', [SecurityController::class, 'update'])
         ->middleware('throttle:6,1')

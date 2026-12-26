@@ -15,6 +15,7 @@ class StudentStatusHistory extends TenantOwnedModel
         return $this->belongsTo(Student::class);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function changedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'changed_by');

@@ -2,9 +2,13 @@
 
 namespace App\Services;
 
+use App\Models\PlatformAuditLog;
 use App\Models\SiteSetting;
 use App\Models\User;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Editable public website content. Every text is optional: an empty value means
@@ -59,10 +63,51 @@ class SiteContent
     /** @param array<string, mixed> $content */
     public function save(array $content, User $user): void
     {
-        SiteSetting::query()->updateOrCreate(
-            ['key' => self::KEY],
-            ['value' => $content, 'updated_by_id' => $user->getKey()],
-        );
+        DB::transaction(function () use ($content, $user): void {
+            $before = $this->all();
+            SiteSetting::query()->updateOrCreate(
+                ['key' => self::KEY],
+                ['value' => $content, 'updated_by_id' => $user->getKey()],
+            );
+            $changes = $this->changes($before, $this->all());
+
+            if ($changes !== []) {
+                PlatformAuditLog::record($user, 'site_changed', null, $changes);
+            }
+        });
+    }
+
+    /**
+     * What a save changed. Long texts are shortened: the log says that the
+     * privacy policy changed, it does not keep a second copy of it.
+     *
+     * @param  array<string, mixed>  $before
+     * @param  array<string, mixed>  $after
+     * @return array<string, array{0: string|bool, 1: string|bool}>
+     */
+    private function changes(array $before, array $after): array
+    {
+        $flat = function (array $content): array {
+            $features = array_map(
+                fn (array $item): string => $item['visible'] ? $item['key'] : "({$item['key']})",
+                $content['features'],
+            );
+
+            return [...Arr::dot(Arr::except($content, 'features')), 'features' => implode(', ', $features)];
+        };
+        $before = $flat($before);
+        $changes = [];
+
+        foreach ($flat($after) as $field => $value) {
+            if ($before[$field] !== $value) {
+                $changes[$field] = array_map(
+                    fn (string|bool $text): string|bool => is_string($text) ? Str::limit($text, 100) : $text,
+                    [$before[$field], $value],
+                );
+            }
+        }
+
+        return $changes;
     }
 
     /**

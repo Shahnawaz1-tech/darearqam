@@ -9,7 +9,7 @@ use App\Tenancy\TenantContext;
  * on somebody appears in a list. There is no limit for a low percentage until
  * the madrasa enters one.
  *
- * @phpstan-type Alerts array{enabled: bool, late_threshold: int, absent_threshold: int, lookback_days: int, consecutive_threshold: int, low_percent: int|null, low_min_sessions: int, tell_absent: bool, tell_late: bool, tell_early: bool, tell_repeated: bool, tell_consecutive: bool, tell_low: bool, app_enabled: bool, email_enabled: bool, whatsapp_enabled: bool, sms_enabled: bool}
+ * @phpstan-type Alerts array{enabled: bool, late_threshold: int, absent_threshold: int, lookback_days: int, consecutive_threshold: int, low_percent: int|null, low_min_sessions: int, tell_absent: bool, tell_late: bool, tell_leave: bool, tell_early: bool, tell_repeated: bool, tell_consecutive: bool, tell_low: bool, app_enabled: bool, email_enabled: bool, whatsapp_enabled: bool, sms_enabled: bool, report_weekly: bool, report_monthly: bool}
  */
 class AlertSettings
 {
@@ -19,6 +19,7 @@ class AlertSettings
     public const TYPES = [
         'absent_today' => 'tell_absent',
         'late_today' => 'tell_late',
+        'leave_today' => 'tell_leave',
         'left_early' => 'tell_early',
         'absent' => 'tell_repeated',
         'late' => 'tell_repeated',
@@ -26,8 +27,12 @@ class AlertSettings
         'low' => 'tell_low',
     ];
 
+    /** Reports that go out by themselves once a week or month is over. */
+    public const REPORTS = ['report_weekly', 'report_monthly'];
+
+    /** Until a madrasa saves its own choice, parents hear in the app only. Nothing leaves by email, WhatsApp or SMS. */
     private const DEFAULTS = [
-        'enabled' => false,
+        'enabled' => true,
         'late_threshold' => 3,
         'absent_threshold' => 2,
         'lookback_days' => 30,
@@ -35,16 +40,19 @@ class AlertSettings
         'low_percent' => null,
         // Below this many marked sessions a percentage says little.
         'low_min_sessions' => 10,
-        'tell_absent' => false,
-        'tell_late' => false,
+        'tell_absent' => true,
+        'tell_late' => true,
+        'tell_leave' => true,
         'tell_early' => false,
         'tell_repeated' => true,
         'tell_consecutive' => false,
         'tell_low' => false,
-        'app_enabled' => false,
+        'app_enabled' => true,
         'email_enabled' => false,
-        'whatsapp_enabled' => true,
+        'whatsapp_enabled' => false,
         'sms_enabled' => false,
+        'report_weekly' => false,
+        'report_monthly' => false,
     ];
 
     public function __construct(private readonly TenantContext $context) {}
@@ -53,6 +61,10 @@ class AlertSettings
     public function all(): array
     {
         $saved = $this->context->current()->attendance_alert_settings ?? [];
+        // Saved before leave had a switch of its own: it follows the one for absence.
+        if (isset($saved['tell_absent'])) {
+            $saved += ['tell_leave' => $saved['tell_absent']];
+        }
         $settings = [];
         foreach (self::DEFAULTS as $key => $default) {
             $value = array_key_exists($key, $saved) ? $saved[$key] : $default;
@@ -65,6 +77,14 @@ class AlertSettings
 
         /** @var Alerts $settings */
         return $settings;
+    }
+
+    /** @return list<string> The channels the madrasa switched on. */
+    public function channels(): array
+    {
+        $settings = $this->all();
+
+        return array_values(array_filter(self::CHANNELS, fn (string $channel): bool => $settings[$channel.'_enabled']));
     }
 
     /** Whether the server has what a channel needs. */

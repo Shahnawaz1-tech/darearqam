@@ -76,12 +76,12 @@ test('a fee reminder goes to the parent, never to the student', function (): voi
     expect($list())->toBe('923444444444');
 });
 
-test('only the absent and late of a saved roll call carry a number', function (): void {
+test('only the absent, late and those on leave of a saved roll call carry a number', function (): void {
     guardianOf($this->student, ['phone' => '0322-2222222']);
     $roll = fn (): ?string => numbersOn(route('admin.attendance.index', ['date' => '2026-12-20', 'session' => 'morning']), 'students')[$this->student->id];
 
     expect($roll())->toBeNull();
-    foreach (['present' => null, 'leave' => null, 'absent' => '923222222222', 'late' => '923222222222'] as $status => $number) {
+    foreach (['present' => null, 'excused' => null, 'leave' => '923222222222', 'absent' => '923222222222', 'late' => '923222222222'] as $status => $number) {
         rollCall($this->student, $status);
         expect($roll())->toBe($number);
     }

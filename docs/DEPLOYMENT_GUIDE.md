@@ -47,7 +47,7 @@ git archive --format=zip --output=release.zip HEAD
 
 The archive rules omit `.env`, `storage/*.key`, and `tmp/`. Review the archive contents before deployment and provide secrets through the host's environment or secret manager.
 
-The scheduled overdue-invoice marker, previous-month Hifz summary refresh, and retention pruning are queued and use overlap and single-server locks. Set `ATTENDANCE_ALERT_LOG_RETENTION_DAYS` to configure alert-log retention; it defaults to 180 days. Offline devices are pruned when their expiry time has passed. The queue connection and cache store must be shared by all application nodes for the locks and jobs to work reliably.
+The attendance reports for parents are checked every hour and go out from eight in the morning, on the clock of each madrasa, after a week or month has ended; only where the madrasa switched that on. The scheduled overdue-invoice marker, previous-month Hifz summary refresh, and retention pruning are queued and use overlap and single-server locks. Set `ATTENDANCE_ALERT_LOG_RETENTION_DAYS` to configure alert-log retention; it defaults to 180 days. Offline devices are pruned when their expiry time has passed. The queue connection and cache store must be shared by all application nodes for the locks and jobs to work reliably.
 
 ## Still to document before production approval
 

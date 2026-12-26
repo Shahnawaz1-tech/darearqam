@@ -1,74 +1,73 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import {
+    CalendarClock,
+    CheckCircle2,
     Download,
+    Eye,
     FilePlus2,
-    ListX,
-    Plus,
+    FileText,
+    GraduationCap,
+    HandCoins,
+    Pencil,
     Printer,
+    ReceiptText,
     Settings2,
+    Users,
+    Wallet,
+    XCircle,
 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
-import { AdminPageContent } from '@/components/admin/admin-page-content';
-import { AdminPageHeader } from '@/components/admin/admin-page-header';
+import { useState } from 'react';
+import { Empty } from '@/components/academics/empty';
+import { RowMenu } from '@/components/academics/row-menu';
 import {
-    EmptyCard,
-    Field,
-    FormButtons,
     Pager,
     type Option,
     type Paginated,
 } from '@/components/classwork/shared';
-import {
-    StudentPicker,
-    type StudentChoice,
-} from '@/components/classwork/student-picker';
-import { cardClass, formatDate, inputClass } from '@/components/exams/shared';
+import type { StudentChoice } from '@/components/classwork/student-picker';
+import { Bar, formatDate, percent } from '@/components/exams/shared';
+import { AddBill, CorrectBill, type BillRow } from '@/components/finance/bills';
 import {
     MakeChallans,
     PrintChallans,
     type ChallanPlan,
 } from '@/components/finance/challans';
 import {
-    FormDialog,
+    AmountReasonDialog,
+    CancelDialog,
     PaymentDialog,
-    useErrors,
 } from '@/components/finance/dialogs';
 import {
-    AmountInput,
+    Choices,
+    ClearFilters,
+    FilterCard,
+    FinancePage,
+    MonthPicker,
+    MoreMenu,
+    SearchBox,
+    SelectBox,
+    asOptions,
+    openTab,
+    used,
+    useFilters,
+} from '@/components/finance/page';
+import {
     BillPill,
     Money,
     Stat,
     Stats,
     Table,
     monthName,
-    useMoneySave,
-    type BillStatus,
+    useMoney,
 } from '@/components/finance/shared';
 import { Button } from '@/components/ui/button';
+import { useRefresh } from '@/hooks/use-refresh';
 import { useI18n } from '@/lib/i18n';
-import { exportMethod, index, setup, show, store } from '@/routes/admin/fees';
-import { index as defaulters } from '@/routes/admin/fees/defaulters';
+import { print as printChallan } from '@/routes/admin/documents/fee-vouchers';
+import { cancel, exportMethod, index, setup, show } from '@/routes/admin/fees';
+import { store as giveDiscount } from '@/routes/admin/fees/discounts';
 import { store as collect } from '@/routes/admin/fees/payments';
 
-export type BillRow = {
-    id: number;
-    number: string;
-    title: string;
-    month: string | null;
-    dueDate: string | null;
-    total: number;
-    paid: number;
-    balance: number;
-    status: BillStatus;
-    late: boolean;
-    student: {
-        id: number;
-        name: string;
-        father: string | null;
-        number: string | null;
-        class: string | null;
-    } | null;
-};
 type Filters = {
     search: string;
     status: string;
@@ -76,6 +75,16 @@ type Filters = {
     class_id: string;
     branch_id: string;
     doubles: string;
+};
+type ClassRow = {
+    id: number;
+    name: string | null;
+    bills: number;
+    paidBills: number;
+    billed: number;
+    paid: number;
+    left: number;
+    late: number;
 };
 type Props = {
     bills: Paginated<BillRow>;
@@ -86,25 +95,30 @@ type Props = {
         lateBills: number;
         lateAmount: number;
     };
+    counts: Record<string, number>;
+    today: { amount: number; receipts: number };
+    view: '' | 'classes';
+    byClass: ClassRow[] | null;
     doubles: number;
     filters: Filters;
     classes: Option[];
     branches: Option[];
+    canApprove: boolean;
     students?: StudentChoice[];
     plan?: ChallanPlan;
     dueDay: number;
 };
 
 const STATUSES = [
+    '',
     'open',
     'overdue',
-    'pending',
     'partial',
     'paid',
     'waived',
     'cancelled',
 ] as const;
-const NO_FILTERS: Filters = {
+const NOTHING = {
     search: '',
     status: '',
     month: '',
@@ -112,89 +126,82 @@ const NO_FILTERS: Filters = {
     branch_id: '',
     doubles: '',
 };
-const used = (filters: Filters) =>
-    Object.fromEntries(
-        Object.entries(filters).filter(([, value]) => value !== ''),
-    );
+
+type Asking = {
+    what: 'pay' | 'correct' | 'takeOff' | 'cancel';
+    bill: BillRow;
+};
 
 export default function Fees({
     bills,
     summary,
+    counts,
+    today,
+    view,
+    byClass,
     doubles,
     filters,
     classes,
     branches,
+    canApprove,
     students,
     plan,
     dueDay,
 }: Props) {
     const { t, n, locale } = useI18n();
-    const [draft, setDraft] = useState(filters);
-    const [paying, setPaying] = useState<BillRow | null>(null);
-    const [adding, setAdding] = useState(false);
-    const [challans, setChallans] = useState<'make' | 'print' | null>(null);
+    const money = useMoney();
+    const { chosen, loading, apply, type } = useFilters(index.url(), {
+        ...filters,
+        view: view as string,
+    });
+    const [asking, setAsking] = useState<Asking | null>(null);
+    const close = () => setAsking(null);
+    const [open, setOpen] = useState<'make' | 'print' | 'extra' | null>(null);
     const filtered = Object.values(filters).some(Boolean);
-
-    function apply(next: Filters) {
-        setDraft(next);
-        router.get(index.url(), used(next), {
-            preserveState: true,
-            preserveScroll: true,
-            replace: true,
-        });
-    }
+    const collected = percent(summary.paid, summary.billed);
+    useRefresh(60000, [
+        'bills',
+        'summary',
+        'counts',
+        'today',
+        'byClass',
+        'doubles',
+    ]);
 
     return (
-        <AdminPageContent>
-            <Head title={t('finance.bills.title')} />
-            <AdminPageHeader
-                title={t('finance.bills.title')}
-                description={t('finance.bills.description')}
-                actions={
-                    <>
-                        <Button onClick={() => setChallans('make')}>
-                            <FilePlus2 className="size-4" />
-                            {t('finance.challans.make')}
-                        </Button>
-                        <Button
-                            variant="outline"
-                            onClick={() => setChallans('print')}
-                        >
-                            <Printer className="size-4" />
-                            {t('finance.challans.print')}
-                        </Button>
-                        <Button variant="outline" asChild>
-                            <Link href={defaulters.url()}>
-                                <ListX className="size-4" />
-                                {t('finance.owed.title')}
-                            </Link>
-                        </Button>
-                        <Button variant="outline" asChild>
-                            <Link href={setup.url()}>
-                                <Settings2 className="size-4" />
-                                {t('finance.setup.title')}
-                            </Link>
-                        </Button>
-                        <Button variant="outline" asChild>
-                            <a
-                                href={exportMethod.url({
+        <FinancePage
+            title={t('finance.bills.title')}
+            hint={t('finance.bills.description')}
+            actions={
+                <>
+                    <Button onClick={() => setOpen('make')}>
+                        <FilePlus2 aria-hidden="true" />
+                        {t('finance.challans.make')}
+                    </Button>
+                    <Button variant="outline" onClick={() => setOpen('print')}>
+                        <Printer aria-hidden="true" />
+                        {t('finance.challans.print')}
+                    </Button>
+                    <MoreMenu
+                        items={[
+                            {
+                                label: t('finance.bills.add'),
+                                icon: ReceiptText,
+                                onSelect: () => setOpen('extra'),
+                            },
+                            {
+                                label: t('finance.download'),
+                                icon: Download,
+                                file: exportMethod.url({
                                     query: used(filters),
-                                })}
-                            >
-                                <Download className="size-4" />
-                                {t('finance.download')}
-                            </a>
-                        </Button>
-                        <Button
-                            variant="outline"
-                            onClick={() => setAdding(true)}
-                        >
-                            <Plus className="size-4" />
-                            {t('finance.bills.add')}
-                        </Button>
-                    </>
-                }
-            />
+                                }),
+                            },
+                        ]}
+                    />
+                </>
+            }
+        >
+            <Head title={t('finance.bills.title')} />
 
             {doubles > 0 && filters.doubles === '' && (
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-warning-border bg-warning-soft p-4 text-sm text-warning-ink">
@@ -202,28 +209,73 @@ export default function Fees({
                     <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => apply({ ...NO_FILTERS, doubles: '1' })}
+                        onClick={() =>
+                            apply({ ...NOTHING, doubles: '1', view: '' })
+                        }
                     >
                         {t('finance.bills.showDoubles')}
                     </Button>
                 </div>
             )}
 
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <MonthPicker
+                    optional
+                    ahead={2}
+                    value={chosen.month}
+                    onChange={(month) => apply({ month })}
+                />
+                <Choices
+                    label={t('finance.bills.view')}
+                    value={view}
+                    options={[
+                        { value: '', label: t('finance.bills.viewBills') },
+                        {
+                            value: 'classes',
+                            label: t('finance.bills.viewClasses'),
+                        },
+                    ]}
+                    onChange={(next) => apply({ view: next })}
+                />
+            </div>
+
             <Stats>
                 <Stat
+                    icon={FileText}
                     label={t('finance.billed')}
                     value={<Money value={summary.billed} />}
+                    hint={
+                        filters.month
+                            ? monthName(filters.month, locale)
+                            : t('finance.allMonths')
+                    }
                 />
                 <Stat
+                    icon={HandCoins}
                     label={t('finance.received')}
                     value={<Money value={summary.paid} />}
                     tone="good"
+                    bar={collected}
+                    hint={
+                        <>
+                            {t('finance.collected', {
+                                percent: n(collected),
+                            })}
+                            <br />
+                            {t('finance.today', {
+                                amount: money(today.amount),
+                            })}
+                        </>
+                    }
                 />
                 <Stat
+                    icon={Wallet}
                     label={t('finance.left')}
                     value={<Money value={summary.owed} />}
+                    hint={t('finance.entries', { count: n(counts.open) })}
                 />
                 <Stat
+                    icon={CalendarClock}
                     label={t('finance.late')}
                     value={<Money value={summary.lateAmount} />}
                     hint={t('finance.lateBills', {
@@ -233,108 +285,96 @@ export default function Fees({
                 />
             </Stats>
 
-            <form
-                onSubmit={(event: FormEvent) => {
-                    event.preventDefault();
-                    apply(draft);
-                }}
-                className={`${cardClass} grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6`}
-            >
-                <Field label={t('finance.search')}>
-                    <input
-                        type="search"
-                        maxLength={100}
-                        className={inputClass}
-                        placeholder={t('finance.searchHint')}
-                        value={draft.search}
-                        onChange={(event) =>
-                            setDraft({ ...draft, search: event.target.value })
-                        }
+            <FilterCard loading={loading}>
+                {view === '' && (
+                    <Choices
+                        label={t('finance.statusLabel')}
+                        value={chosen.status}
+                        options={STATUSES.map((status) => ({
+                            value: status as string,
+                            label:
+                                status === ''
+                                    ? t('finance.all')
+                                    : t(`finance.status.${status}`),
+                            count: counts[status || 'all'],
+                        }))}
+                        onChange={(status) => apply({ status })}
                     />
-                </Field>
-                <Field label={t('finance.month')}>
-                    <input
-                        type="month"
-                        className={inputClass}
-                        value={draft.month}
-                        onChange={(event) =>
-                            apply({ ...draft, month: event.target.value })
-                        }
-                    />
-                </Field>
-                <Field label={t('finance.statusLabel')}>
-                    <select
-                        className={inputClass}
-                        value={draft.status}
-                        onChange={(event) =>
-                            apply({ ...draft, status: event.target.value })
-                        }
-                    >
-                        <option value="">{t('finance.all')}</option>
-                        {STATUSES.map((status) => (
-                            <option key={status} value={status}>
-                                {t(`finance.status.${status}`)}
-                            </option>
-                        ))}
-                    </select>
-                </Field>
-                <Field label={t('classwork.class')}>
-                    <select
-                        className={inputClass}
-                        value={draft.class_id}
-                        onChange={(event) =>
-                            apply({ ...draft, class_id: event.target.value })
-                        }
-                    >
-                        <option value="">{t('finance.all')}</option>
-                        {classes.map((item) => (
-                            <option key={item.id} value={item.id}>
-                                {item.name}
-                            </option>
-                        ))}
-                    </select>
-                </Field>
-                {branches.length > 0 && (
-                    <Field label={t('finance.branch')}>
-                        <select
-                            className={inputClass}
-                            value={draft.branch_id}
-                            onChange={(event) =>
-                                apply({
-                                    ...draft,
-                                    branch_id: event.target.value,
-                                })
-                            }
-                        >
-                            <option value="">{t('finance.all')}</option>
-                            {branches.map((item) => (
-                                <option key={item.id} value={item.id}>
-                                    {item.name}
-                                </option>
-                            ))}
-                        </select>
-                    </Field>
                 )}
-                <div className="flex flex-wrap gap-2">
-                    <Button type="submit">{t('finance.show')}</Button>
+                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                    <SearchBox
+                        value={chosen.search}
+                        placeholder={t('finance.searchHint')}
+                        onType={type}
+                    />
+                    <SelectBox
+                        label={t('classwork.class')}
+                        all={t('finance.setup.allClasses')}
+                        value={chosen.class_id}
+                        options={asOptions(classes)}
+                        onChange={(class_id) => apply({ class_id })}
+                    />
+                    {branches.length > 0 && (
+                        <SelectBox
+                            label={t('finance.branch')}
+                            all={t('finance.allBranches')}
+                            value={chosen.branch_id}
+                            options={asOptions(branches)}
+                            onChange={(branch_id) => apply({ branch_id })}
+                        />
+                    )}
                     {filtered && (
+                        <ClearFilters onClear={() => apply(NOTHING)} />
+                    )}
+                </div>
+            </FilterCard>
+
+            {view === 'classes' ? (
+                <ByClass
+                    rows={byClass ?? []}
+                    onOpen={(row) =>
+                        apply({
+                            view: '',
+                            class_id: String(row.id),
+                            status: row.left > 0 ? 'open' : '',
+                        })
+                    }
+                />
+            ) : bills.data.length === 0 ? (
+                filtered ? (
+                    <Empty
+                        icon={FileText}
+                        title={t('finance.noMatches')}
+                        text={t('finance.noMatchesHint')}
+                    >
                         <Button
-                            type="button"
                             variant="outline"
-                            onClick={() => apply(NO_FILTERS)}
+                            onClick={() => apply(NOTHING)}
                         >
                             {t('finance.clear')}
                         </Button>
-                    )}
-                </div>
-            </form>
-
-            {bills.data.length === 0 ? (
-                <EmptyCard>
-                    {t(filtered ? 'finance.noMatches' : 'finance.bills.empty')}
-                </EmptyCard>
+                    </Empty>
+                ) : (
+                    <Empty
+                        icon={FileText}
+                        title={t('finance.bills.empty')}
+                        text={t('finance.bills.emptyHint')}
+                    >
+                        <Button onClick={() => setOpen('make')}>
+                            <FilePlus2 aria-hidden="true" />
+                            {t('finance.challans.make')}
+                        </Button>
+                        <Button asChild variant="outline">
+                            <Link href={setup.url()}>
+                                <Settings2 aria-hidden="true" />
+                                {t('finance.setup.title')}
+                            </Link>
+                        </Button>
+                    </Empty>
+                )
             ) : (
                 <Table
+                    wide
                     label={t('finance.bills.title')}
                     rows={bills.data}
                     faded={(bill) => bill.status === 'cancelled'}
@@ -343,14 +383,14 @@ export default function Fees({
                             label: t('classwork.student'),
                             main: true,
                             cell: (bill) => (
-                                <>
-                                    <Link
-                                        href={show.url(bill.id)}
-                                        className="font-medium underline-offset-4 hover:underline"
-                                    >
-                                        <bdi>{bill.student?.name}</bdi>
-                                    </Link>
-                                    <p className="text-xs font-normal text-muted-foreground">
+                                <Link
+                                    href={show.url(bill.id)}
+                                    className="group block min-w-40"
+                                >
+                                    <bdi className="font-semibold group-hover:underline">
+                                        {bill.student?.name}
+                                    </bdi>
+                                    <span className="block text-xs font-normal text-muted-foreground">
                                         <bdi>
                                             {[
                                                 bill.student?.father,
@@ -360,8 +400,8 @@ export default function Fees({
                                                 .filter(Boolean)
                                                 .join(' · ')}
                                         </bdi>
-                                    </p>
-                                </>
+                                    </span>
+                                </Link>
                             ),
                         },
                         {
@@ -369,17 +409,19 @@ export default function Fees({
                             cell: (bill) => (
                                 <>
                                     <bdi>{bill.title}</bdi>
-                                    <p className="text-xs text-muted-foreground">
+                                    <span className="block text-xs text-muted-foreground">
                                         <bdi dir="ltr">{bill.number}</bdi>
-                                        {bill.month &&
-                                            ` · ${monthName(bill.month, locale)}`}
-                                    </p>
+                                    </span>
                                 </>
                             ),
                         },
                         {
                             label: t('finance.dueDate'),
-                            cell: (bill) => formatDate(bill.dueDate, locale),
+                            cell: (bill) => (
+                                <span className="whitespace-nowrap">
+                                    {formatDate(bill.dueDate, locale)}
+                                </span>
+                            ),
                         },
                         {
                             label: t('finance.total'),
@@ -389,7 +431,16 @@ export default function Fees({
                         {
                             label: t('finance.paid'),
                             amount: true,
-                            cell: (bill) => <Money value={bill.paid} />,
+                            cell: (bill) => (
+                                <Money
+                                    value={bill.paid}
+                                    className={
+                                        bill.paid > 0
+                                            ? 'text-success-ink'
+                                            : 'text-muted-foreground'
+                                    }
+                                />
+                            ),
                         },
                         {
                             label: t('finance.left'),
@@ -411,154 +462,246 @@ export default function Fees({
                             ),
                         },
                     ]}
-                    actions={(bill) => (
-                        <>
-                            {bill.balance > 0 && (
-                                <Button
-                                    size="sm"
-                                    onClick={() => setPaying(bill)}
-                                >
-                                    {t('finance.takePayment')}
-                                </Button>
-                            )}
-                            <Button size="sm" variant="outline" asChild>
-                                <Link href={show.url(bill.id)}>
-                                    {t('finance.open')}
-                                </Link>
-                            </Button>
-                        </>
-                    )}
-                />
-            )}
-            <Pager links={bills.links} />
+                    actions={(bill) => {
+                        const live = bill.status !== 'cancelled';
 
-            {paying && (
-                <PaymentDialog
-                    url={collect.url(paying.id)}
-                    name={paying.student?.name ?? ''}
-                    owed={paying.balance}
-                    onClose={() => setPaying(null)}
+                        return (
+                            <>
+                                {bill.balance > 0 ? (
+                                    <Button
+                                        size="sm"
+                                        onClick={() =>
+                                            setAsking({ what: 'pay', bill })
+                                        }
+                                    >
+                                        {t('finance.takePayment')}
+                                    </Button>
+                                ) : (
+                                    <Button size="sm" variant="outline" asChild>
+                                        <Link href={show.url(bill.id)}>
+                                            {t('finance.open')}
+                                        </Link>
+                                    </Button>
+                                )}
+                                <RowMenu
+                                    name={`${bill.student?.name ?? ''} ${bill.number}`}
+                                    items={[
+                                        {
+                                            label: t('finance.bills.openBill'),
+                                            icon: Eye,
+                                            href: show.url(bill.id),
+                                        },
+                                        {
+                                            label: t('finance.printChallan'),
+                                            icon: Printer,
+                                            onSelect: openTab(
+                                                printChallan.url(bill.id),
+                                            ),
+                                        },
+                                        live && {
+                                            label: t('finance.bills.correct'),
+                                            icon: Pencil,
+                                            onSelect: () =>
+                                                setAsking({
+                                                    what: 'correct',
+                                                    bill,
+                                                }),
+                                        },
+                                        canApprove &&
+                                            bill.balance > 0 && {
+                                                label: t(
+                                                    'finance.bills.takeOff',
+                                                ),
+                                                icon: HandCoins,
+                                                onSelect: () =>
+                                                    setAsking({
+                                                        what: 'takeOff',
+                                                        bill,
+                                                    }),
+                                            },
+                                        canApprove &&
+                                            live &&
+                                            bill.paid === 0 && {
+                                                label: t(
+                                                    'finance.bills.cancel',
+                                                ),
+                                                icon: XCircle,
+                                                destructive: true,
+                                                onSelect: () =>
+                                                    setAsking({
+                                                        what: 'cancel',
+                                                        bill,
+                                                    }),
+                                            },
+                                    ]}
+                                />
+                            </>
+                        );
+                    }}
                 />
             )}
-            {challans === 'make' && (
+            {view === '' && <Pager links={bills.links} />}
+
+            {asking?.what === 'pay' && (
+                <PaymentDialog
+                    url={collect.url(asking.bill.id)}
+                    name={asking.bill.student?.name ?? ''}
+                    owed={asking.bill.balance}
+                    onClose={close}
+                />
+            )}
+            {asking?.what === 'correct' && (
+                <CorrectBill
+                    bill={asking.bill}
+                    canApprove={canApprove}
+                    onClose={close}
+                />
+            )}
+            {asking?.what === 'takeOff' && (
+                <AmountReasonDialog
+                    url={giveDiscount.url(asking.bill.id)}
+                    title={`${t('finance.bills.takeOff')}: ${asking.bill.student?.name ?? ''}`}
+                    text={t('finance.bills.takeOffHint', {
+                        amount: money(asking.bill.balance),
+                    })}
+                    action={t('finance.bills.takeOff')}
+                    max={asking.bill.balance}
+                    onClose={close}
+                />
+            )}
+            {asking?.what === 'cancel' && (
+                <CancelDialog
+                    url={cancel.url(asking.bill.id)}
+                    title={`${t('finance.bills.cancel')}: ${asking.bill.student?.name ?? ''}`}
+                    text={t('finance.bills.cancelHint')}
+                    action={t('finance.bills.cancel')}
+                    onClose={close}
+                />
+            )}
+            {open === 'make' && (
                 <MakeChallans
                     plan={plan}
                     dueDay={dueDay}
                     classes={classes}
                     branches={branches}
-                    onClose={() => setChallans(null)}
+                    onClose={() => setOpen(null)}
                 />
             )}
-            {challans === 'print' && (
+            {open === 'print' && (
                 <PrintChallans
                     month={filters.month}
                     classes={classes}
                     branches={branches}
-                    onClose={() => setChallans(null)}
+                    onClose={() => setOpen(null)}
                 />
             )}
-            {adding && (
+            {open === 'extra' && (
                 <AddBill
                     classes={classes}
                     students={students}
-                    onClose={() => setAdding(false)}
+                    onClose={() => setOpen(null)}
                 />
             )}
-        </AdminPageContent>
+        </FinancePage>
     );
 }
 
-function AddBill({
-    classes,
-    students,
-    onClose,
+/** How far each class is with paying, the one with most left first. */
+function ByClass({
+    rows,
+    onOpen,
 }: {
-    classes: Option[];
-    students?: StudentChoice[];
-    onClose: () => void;
+    rows: ClassRow[];
+    onOpen: (row: ClassRow) => void;
 }) {
-    const { t } = useI18n();
-    const errors = useErrors();
-    const { processing, options } = useMoneySave();
-    const [form, setForm] = useState({
-        student_id: '',
-        title: '',
-        amount: '',
-        due_date: '',
-        month: '',
-        note: '',
-    });
-    const set = (change: Partial<typeof form>) =>
-        setForm((current) => ({ ...current, ...change }));
+    const { t, n } = useI18n();
+    if (rows.length === 0) {
+        return (
+            <Empty
+                icon={GraduationCap}
+                title={t('finance.bills.noneForChoice')}
+                text={t('finance.noMatchesHint')}
+            />
+        );
+    }
 
     return (
-        <FormDialog
-            title={t('finance.bills.add')}
-            text={t('finance.bills.addHint')}
-            onClose={onClose}
-            onSubmit={() => router.post(store.url(), form, options(onClose))}
-        >
-            <StudentPicker
-                classes={classes}
-                students={students}
-                value={form.student_id}
-                error={errors.student_id}
-                onChange={(student_id) => set({ student_id })}
-            />
-            <Field label={t('finance.bills.what')} error={errors.title}>
-                <input
-                    className={inputClass}
-                    required
-                    maxLength={100}
-                    placeholder={t('finance.bills.whatHint')}
-                    value={form.title}
-                    onChange={(event) => set({ title: event.target.value })}
-                />
-            </Field>
-            <div className="grid gap-3 sm:grid-cols-2">
-                <Field label={t('finance.amount')} error={errors.amount}>
-                    <AmountInput
-                        value={form.amount}
-                        invalid={Boolean(errors.amount)}
-                        onChange={(amount) => set({ amount })}
-                    />
-                </Field>
-                <Field label={t('finance.dueDate')} error={errors.due_date}>
-                    <input
-                        type="date"
-                        className={inputClass}
-                        value={form.due_date}
-                        onChange={(event) =>
-                            set({ due_date: event.target.value })
-                        }
-                    />
-                </Field>
-            </div>
-            <Field
-                label={t('finance.bills.forMonth')}
-                hint={t('finance.bills.forMonthHint')}
-                error={errors.month}
-            >
-                <input
-                    type="month"
-                    className={inputClass}
-                    value={form.month}
-                    onChange={(event) => set({ month: event.target.value })}
-                />
-            </Field>
-            <Field label={t('finance.note')} error={errors.note}>
-                <input
-                    className={inputClass}
-                    maxLength={500}
-                    value={form.note}
-                    onChange={(event) => set({ note: event.target.value })}
-                />
-            </Field>
-            <FormButtons
-                label={t('finance.bills.save')}
-                processing={processing}
-                onCancel={onClose}
-            />
-        </FormDialog>
+        <Table
+            label={t('finance.bills.viewClasses')}
+            rows={rows}
+            columns={[
+                {
+                    label: t('classwork.class'),
+                    main: true,
+                    cell: (row) => (
+                        <bdi className="font-semibold">
+                            {row.name ?? t('finance.bills.noClass')}
+                        </bdi>
+                    ),
+                },
+                {
+                    label: t('finance.bills.viewBills'),
+                    cell: (row) => (
+                        <div className="min-w-32 space-y-1.5">
+                            <span className="flex items-center gap-1 text-xs">
+                                {row.paidBills === row.bills && (
+                                    <CheckCircle2
+                                        className="size-3.5 text-success-ink"
+                                        aria-hidden="true"
+                                    />
+                                )}
+                                {t('finance.bills.paidOf', {
+                                    paid: n(row.paidBills),
+                                    total: n(row.bills),
+                                })}
+                            </span>
+                            <Bar
+                                value={percent(row.paid, row.billed)}
+                                tone="good"
+                            />
+                        </div>
+                    ),
+                },
+                {
+                    label: t('finance.billed'),
+                    amount: true,
+                    cell: (row) => <Money value={row.billed} />,
+                },
+                {
+                    label: t('finance.received'),
+                    amount: true,
+                    cell: (row) => <Money value={row.paid} />,
+                },
+                {
+                    label: t('finance.left'),
+                    amount: true,
+                    cell: (row) => (
+                        <Money value={row.left} className="font-semibold" />
+                    ),
+                },
+                {
+                    label: t('finance.late'),
+                    amount: true,
+                    cell: (row) => (
+                        <Money
+                            value={row.late}
+                            className={row.late > 0 ? 'text-danger-ink' : ''}
+                        />
+                    ),
+                },
+            ]}
+            actions={(row) =>
+                row.id > 0 && (
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => onOpen(row)}
+                    >
+                        <Users aria-hidden="true" />
+                        {t('finance.bills.showClass')}
+                    </Button>
+                )
+            }
+        />
     );
 }

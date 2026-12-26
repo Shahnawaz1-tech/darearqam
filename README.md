@@ -34,6 +34,9 @@ bootstrap the first administrator, set `BOOTSTRAP_ADMIN_EMAIL` and a unique
 
 To manage all madrasas at `/platform` (approve, suspend, plans), give an existing account that
 right with `php artisan platform:owner owner@example.com`. Add `--remove` to take it away.
+That owner can add billing and support staff at `/platform/staff`, after switching on two-factor
+sign-in at `/settings/two-factor`. If someone loses both the phone and the recovery codes, run
+`php artisan two-factor:off person@example.com` on the server.
 
 On your own computer, `php artisan db:seed --class=DemoAccountsSeeder` adds a demo login for
 each role: super admin, admin, teacher, student and parent. Running it again resets their
@@ -114,8 +117,21 @@ and `WHATSAPP_TEMPLATE_LANGUAGE`) and/or Twilio SMS values
 Create and get approval for a WhatsApp utility template whose body has seven
 text parameters, in this order: guardian name, student name, alert type,
 morning/evening session, attendance date, occurrence count, and look-back days.
-Enable alert rules in **Administration → Attendance alerts** and mark guardian
-consent on the student record. Delivery is queued; the worker must be running.
+Mark guardian consent on the student record. Delivery is queued; the worker
+must be running.
+
+Parents of students who are absent, late or on leave today are told in the app
+from the start. **Attendance → More → Parent alerts** switches this off, adds
+email, WhatsApp or SMS, and holds the rarer warnings. Attendance of teachers and
+staff never sends a message.
+
+The weekly and monthly attendance reports are under **Attendance → Parent
+reports**: open, print, or send them to one parent or to all. Reports by WhatsApp
+need a second approved template with two text parameters (madrasa name, message)
+in `WHATSAPP_REPORT_TEMPLATE` and `WHATSAPP_REPORT_LANGUAGE`. The link in a report
+works for 60 days without an account and uses `APP_URL`, so that must be the
+public address. Sending reports by themselves is off until the madrasa switches
+it on, and needs the scheduler (`php artisan schedule:work`, or cron).
 
 ### QR attendance and ID cards
 

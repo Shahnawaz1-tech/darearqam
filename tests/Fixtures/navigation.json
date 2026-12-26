@@ -21,6 +21,7 @@
             "notices.manage",
             "homepage.manage",
             "branches.manage",
+            "plan.view",
             "branding.update",
             "search.use",
             "notifications.view",
@@ -59,6 +60,7 @@
             "attendance": [
                 "/admin/attendance",
                 "/admin/attendance/dashboard",
+                "/admin/attendance/parent-reports",
                 "/attendance/scan",
                 "/admin/leave-requests"
             ],
@@ -94,6 +96,7 @@
             "settings": [
                 "/admin/settings",
                 "/admin/branches",
+                "/admin/plan",
                 "/admin/users",
                 "/admin/user-approvals",
                 "/admin/settings/attendance-alerts",
@@ -124,6 +127,7 @@
             "notices.manage",
             "homepage.manage",
             "branches.manage",
+            "plan.view",
             "branding.update",
             "search.use",
             "notifications.view",
@@ -162,6 +166,7 @@
             "attendance": [
                 "/admin/attendance",
                 "/admin/attendance/dashboard",
+                "/admin/attendance/parent-reports",
                 "/attendance/scan",
                 "/admin/leave-requests"
             ],
@@ -197,6 +202,7 @@
             "settings": [
                 "/admin/settings",
                 "/admin/branches",
+                "/admin/plan",
                 "/admin/users",
                 "/admin/user-approvals",
                 "/admin/settings/attendance-alerts",
@@ -259,6 +265,7 @@
             "attendance": [
                 "/admin/attendance",
                 "/admin/attendance/dashboard",
+                "/admin/attendance/parent-reports",
                 "/attendance/scan",
                 "/admin/leave-requests"
             ],

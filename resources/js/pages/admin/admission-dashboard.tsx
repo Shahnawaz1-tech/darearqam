@@ -1,320 +1,307 @@
 import { Head, Link, router } from '@inertiajs/react';
 import {
     BadgeCheck,
-    ClipboardList,
-    FileWarning,
+    BarChart3,
     GraduationCap,
+    Hourglass,
     Inbox,
-    MessagesSquare,
-    PenLine,
-    Percent,
     Plus,
-    Search,
-    XCircle,
-    type LucideIcon,
+    Settings2,
 } from 'lucide-react';
+import { useState } from 'react';
 import { AdminPageContent } from '@/components/admin/admin-page-content';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
-import { StatCard, type StatTone } from '@/components/admin/stat-card';
-import {
-    Bars,
-    Columns,
-    formatMonth,
-    type Tally,
-} from '@/components/admissions/charts';
+import { StatCard } from '@/components/admin/stat-card';
+import { Bars, Columns, formatMonth } from '@/components/admissions/charts';
 import {
     FigureFilterBar,
+    NO_FIGURE_FILTERS,
     chosenOnly,
     type FigureChoices,
     type FigureFilters,
 } from '@/components/admissions/figure-filters';
+import { isolate } from '@/components/admissions/isolate';
 import {
-    StatusBadge,
-    type ApplicationStatus,
-} from '@/components/admissions/status-badge';
-import type { ApplicationRow } from '@/components/admissions/types';
-import { formatDateTime } from '@/components/classwork/shared';
-import { cardClass, formatDate } from '@/components/exams/shared';
+    OnlineSwitch,
+    type Online,
+} from '@/components/admissions/online-switch';
+import { Journey } from '@/components/admissions/overview/journey';
+import {
+    LatestCard,
+    TodoCard,
+    UpcomingCard,
+} from '@/components/admissions/overview/lists';
+import { SeasonBanner } from '@/components/admissions/overview/season-banner';
+import type {
+    Figures,
+    Season,
+    Task,
+} from '@/components/admissions/overview/types';
+import { Segments } from '@/components/admissions/segments';
+import { formatDate } from '@/components/exams/shared';
 import { Button } from '@/components/ui/button';
+import { useRefresh } from '@/hooks/use-refresh';
 import { useI18n } from '@/lib/i18n';
 import {
     create,
     index as applications,
-    show,
 } from '@/routes/admin/admission-applications';
 import { index as settings } from '@/routes/admin/admission-settings';
 import { dashboard, reports } from '@/routes/admin/admissions';
-import { isolate } from '@/components/admissions/isolate';
 
-type Card =
-    | 'total'
-    | 'new'
-    | 'review'
-    | 'documents'
-    | 'assessment'
-    | 'interview'
-    | 'approved'
-    | 'rejected'
-    | 'enrolled';
+type Group = keyof Figures['by'];
 type Props = FigureChoices & {
-    figures: {
-        cards: Record<Card, number> & { rate: number | null };
-        waiting: {
-            key:
-                | 'new'
-                | 'papers'
-                | 'late_results'
-                | 'today'
-                | 'to_enroll'
-                | 'to_confirm';
-            total: number;
-        }[];
-        recent: ApplicationRow[];
-        by: Record<'branch' | 'program' | 'session', Tally[]>;
-        daily: { key: string; total: number }[];
-        monthly: { key: string; total: number }[];
-    };
+    figures: Figures;
     filters: FigureFilters;
+    season: Season | null;
+    /** Only for those who may open and close the form on the website. */
+    online: Online | null;
 };
 
-/** The statuses behind each figure, so that a click shows exactly those applications. */
-const CARDS: Record<
-    Card,
-    { icon: LucideIcon; tone: StatTone; statuses: ApplicationStatus[] }
-> = {
-    total: { icon: Inbox, tone: 'brand', statuses: [] },
-    new: { icon: Plus, tone: 'warning', statuses: ['pending'] },
-    review: {
-        icon: Search,
-        tone: 'info',
-        statuses: [
-            'under_review',
-            'assessment_completed',
-            'interview_completed',
-        ],
-    },
-    documents: {
-        icon: FileWarning,
-        tone: 'iris',
-        statuses: ['documents_incomplete', 'correction_requested'],
-    },
-    assessment: {
-        icon: PenLine,
-        tone: 'info',
-        statuses: ['assessment_scheduled'],
-    },
-    interview: {
-        icon: MessagesSquare,
-        tone: 'info',
-        statuses: ['interview_scheduled'],
-    },
-    approved: { icon: BadgeCheck, tone: 'success', statuses: ['approved'] },
-    enrolled: { icon: GraduationCap, tone: 'success', statuses: ['enrolled'] },
-    rejected: { icon: XCircle, tone: 'danger', statuses: ['rejected'] },
-};
+const LIVE = ['figures', 'season', 'online'];
 
 export default function AdmissionDashboard({
     figures,
     filters,
+    season,
+    online,
     sessions,
     departments,
     branches,
 }: Props) {
     const { t, n, locale } = useI18n();
+    const [by, setBy] = useState<'daily' | 'monthly'>('daily');
+    const [group, setGroup] = useState<Group>('program');
+    const [refreshing, setRefreshing] = useState(false);
+    useRefresh(60000, LIVE);
+
+    const { cards } = figures;
     const chosen = chosenOnly(filters);
-    const list = (status = '') =>
-        applications.url({
-            query: { ...chosen, ...(status ? { status } : {}) },
+    const apply = (next: FigureFilters) =>
+        router.get(dashboard.url(), chosenOnly(next), {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
         });
-    const waiting = figures.waiting.filter((item) => item.total > 0);
-    const links: Record<(typeof waiting)[number]['key'], string> = {
-        new: list('pending'),
-        papers: reports.url({ query: { ...chosen, report: 'documents' } }),
-        late_results: reports.url({
-            query: { ...chosen, report: 'assessments' },
-        }),
-        today: list('assessment_scheduled,interview_scheduled'),
-        to_enroll: list('approved'),
-        to_confirm: list('enrolled'),
+    // The list keeps the filters, so it holds as many as the number says.
+    const list = (more: { status?: string; show?: string }) =>
+        applications.url({ query: { ...chosen, ...more } });
+    const tasks: Record<Task['key'], string> = {
+        new: list({ status: 'pending' }),
+        papers: list({ show: 'papers' }),
+        late_results: list({ show: 'late_results' }),
+        today: list({ show: 'today' }),
+        to_enroll: list({ status: 'approved' }),
+        to_confirm: list({ show: 'to_confirm' }),
     };
+    const share = (count: number) =>
+        cards.total === 0
+            ? undefined
+            : t('admissions.ofAll', {
+                  share: isolate(
+                      `${n(Math.round((count / cards.total) * 100))}%`,
+                  ),
+              });
+    const dated = filters.from !== '' || filters.to !== '';
+    const thisMonth = figures.monthly.at(-1)?.total ?? 0;
+    const groups: { value: Group; label: string }[] = [
+        { value: 'program', label: t('apply.department_id') },
+        { value: 'session', label: t('applications.session') },
+        ...(branches.length > 1
+            ? [{ value: 'branch' as const, label: t('apply.branch_id') }]
+            : []),
+    ];
 
     return (
-        <AdminPageContent>
+        <AdminPageContent className="space-y-4 sm:space-y-5">
             <Head title={t('nav.admissionDashboard')} />
             <AdminPageHeader
                 title={t('nav.admissionDashboard')}
                 description={t('admissions.description')}
                 actions={
                     <>
-                        <Button asChild variant="outline">
-                            <Link href={settings.url()}>
-                                {t('admissions.settings')}
+                        <Button asChild>
+                            <Link href={create.url()}>
+                                <Plus aria-hidden="true" />
+                                {t('applications.new')}
                             </Link>
                         </Button>
                         <Button asChild variant="outline">
                             <Link href={reports.url({ query: chosen })}>
+                                <BarChart3 aria-hidden="true" />
                                 {t('admissions.reports')}
                             </Link>
                         </Button>
-                        <Button asChild>
-                            <Link href={create.url()}>
-                                <Plus className="size-4" aria-hidden="true" />
-                                {t('applications.new')}
+                        <Button asChild variant="outline">
+                            <Link href={settings.url()}>
+                                <Settings2 aria-hidden="true" />
+                                {t('admissions.settings')}
                             </Link>
                         </Button>
                     </>
                 }
             />
-            <FigureFilterBar
-                filters={filters}
-                choices={{ sessions, departments, branches }}
-                onApply={(next) =>
-                    router.get(dashboard.url(), chosenOnly(next), {
-                        preserveState: true,
-                        preserveScroll: true,
-                        replace: true,
+            <SeasonBanner
+                season={season}
+                today={figures.today}
+                countedAt={figures.counted_at}
+                refreshing={refreshing}
+                onRefresh={() =>
+                    router.reload({
+                        only: LIVE,
+                        onStart: () => setRefreshing(true),
+                        onFinish: () => setRefreshing(false),
                     })
                 }
             />
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-                {(Object.keys(CARDS) as Card[]).map((key) => (
-                    <StatCard
-                        key={key}
-                        label={t(`admissions.card.${key}`)}
-                        value={n(figures.cards[key])}
-                        icon={CARDS[key].icon}
-                        tone={CARDS[key].tone}
-                        href={list(CARDS[key].statuses.join(','))}
-                    />
-                ))}
+            <FigureFilterBar
+                filters={filters}
+                choices={{ sessions, departments, branches }}
+                onApply={apply}
+            />
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
                 <StatCard
-                    label={t('admissions.card.rate')}
-                    value={
-                        figures.cards.rate === null
-                            ? '—'
-                            : `${n(figures.cards.rate)}%`
+                    label={t('admissions.card.total')}
+                    value={n(cards.total)}
+                    icon={Inbox}
+                    hint={
+                        dated
+                            ? undefined
+                            : t('admissions.thisMonth', { total: n(thisMonth) })
                     }
-                    icon={Percent}
+                    href={list({ show: 'received' })}
+                />
+                <StatCard
+                    label={t('admissions.card.open')}
+                    value={n(cards.open)}
+                    icon={Hourglass}
+                    tone="warning"
+                    hint={share(cards.open)}
+                    href={list({ show: 'open' })}
+                />
+                <StatCard
+                    label={t('admissions.card.approved')}
+                    value={n(cards.approved)}
+                    icon={BadgeCheck}
+                    tone="info"
+                    hint={t('admissions.card.approvedHint')}
+                    href={list({ status: 'approved' })}
+                />
+                <StatCard
+                    label={t('admissions.card.enrolled')}
+                    value={n(cards.enrolled)}
+                    icon={GraduationCap}
                     tone="success"
-                    progress={figures.cards.rate}
-                    href={reports.url({
-                        query: { ...chosen, report: 'conversion' },
-                    })}
+                    hint={share(cards.enrolled)}
+                    href={list({ status: 'enrolled' })}
                 />
             </div>
-            <div className="grid items-start gap-4 lg:grid-cols-2">
-                <section className={cardClass}>
-                    <h2 className="mb-3 font-semibold">
-                        {t('admissions.todo')}
-                    </h2>
-                    {waiting.length === 0 ? (
-                        <p className="text-sm text-muted-foreground">
-                            {t('admissions.nothingToDo')}
-                        </p>
-                    ) : (
-                        <ul className="divide-y divide-border">
-                            {waiting.map((item) => (
-                                <li key={item.key}>
-                                    <Link
-                                        href={links[item.key]}
-                                        className="flex min-h-11 items-center justify-between gap-3 py-2 text-sm underline-offset-4 hover:underline"
-                                    >
-                                        <span className="flex items-center gap-2">
-                                            <ClipboardList
-                                                className="size-4 shrink-0 text-muted-foreground"
-                                                aria-hidden="true"
-                                            />
-                                            {t(`admissions.todo.${item.key}`)}
-                                        </span>
-                                        <span className="font-semibold tabular-nums">
-                                            {n(item.total)}
-                                        </span>
-                                    </Link>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </section>
-                <section className={cardClass}>
-                    <div className="mb-3 flex items-center justify-between gap-3">
-                        <h2 className="font-semibold">
-                            {t('admissions.recent')}
-                        </h2>
-                        <Link
-                            href={list()}
-                            className="inline-flex min-h-9 items-center text-sm text-brand-ink underline underline-offset-4"
-                        >
-                            {t('admissions.seeAll')}
-                        </Link>
-                    </div>
-                    {figures.recent.length === 0 ? (
-                        <p className="text-sm text-muted-foreground">
-                            {t('admissions.nothing')}
-                        </p>
-                    ) : (
-                        <ul className="divide-y divide-border">
-                            {figures.recent.map((item) => (
-                                <li key={item.id}>
-                                    <Link
-                                        href={show.url(item.id)}
-                                        className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm hover:bg-muted/40"
-                                    >
-                                        <span className="min-w-0">
-                                            <span className="block font-medium">
-                                                <bdi>{item.student}</bdi>
-                                            </span>
-                                            <span className="block text-xs text-muted-foreground">
-                                                {[
-                                                    item.department,
-                                                    item.branch,
-                                                    item.sent_at &&
-                                                        formatDateTime(
-                                                            item.sent_at,
-                                                            locale,
-                                                        ),
-                                                ]
-                                                    .filter(Boolean)
-                                                    .map(isolate)
-                                                    .join(' · ')}
-                                            </span>
-                                        </span>
-                                        <StatusBadge status={item.status} />
-                                    </Link>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </section>
-                <Columns
-                    title={t('admissions.daily')}
-                    points={figures.daily.map((point) => ({
-                        ...point,
-                        label: formatDate(point.key, locale),
-                        short: `${Number(point.key.slice(8))}/${Number(point.key.slice(5, 7))}`,
-                    }))}
-                />
-                <Columns
-                    title={t('admissions.monthly')}
-                    points={figures.monthly.map((point) => ({
-                        ...point,
-                        label: formatMonth(point.key, locale),
-                        short: formatMonth(point.key, locale, 'short'),
-                    }))}
-                />
-                <Bars
-                    title={t('admissions.byProgram')}
-                    rows={figures.by.program}
-                />
-                <Bars
-                    title={t('admissions.bySession')}
-                    rows={figures.by.session}
-                />
-                {branches.length > 1 && (
-                    <Bars
-                        title={t('admissions.byBranch')}
-                        rows={figures.by.branch}
+            <Journey counts={cards} href={(status) => list({ status })} />
+            {/* One column on a phone, with the work first and the switch last.
+                From xl up there are two, so the wrappers become columns there. */}
+            <div className="grid items-start gap-4 sm:gap-5 md:grid-cols-2 xl:grid-cols-3">
+                <div className="contents xl:order-last xl:grid xl:min-w-0 xl:gap-5">
+                    <TodoCard
+                        tasks={figures.waiting}
+                        href={(key) => tasks[key]}
                     />
-                )}
+                    <UpcomingCard
+                        items={figures.upcoming}
+                        today={figures.today}
+                    />
+                    {online && (
+                        <div className="order-last md:col-span-2 xl:order-none xl:col-span-1">
+                            <OnlineSwitch online={online} />
+                        </div>
+                    )}
+                </div>
+                <div className="grid min-w-0 gap-4 sm:gap-5 md:col-span-2">
+                    <LatestCard
+                        rows={figures.recent}
+                        all={list({})}
+                        empty={
+                            <div className="flex flex-col items-center gap-3 px-4 py-8 text-center text-sm text-muted-foreground">
+                                <Inbox className="size-8" aria-hidden="true" />
+                                {Object.keys(chosen).length > 0 ? (
+                                    <>
+                                        {t('admissions.nothing')}
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() =>
+                                                apply(NO_FIGURE_FILTERS)
+                                            }
+                                        >
+                                            {t('applications.reset')}
+                                        </Button>
+                                    </>
+                                ) : (
+                                    <>
+                                        <p className="max-w-md">
+                                            {t('applications.noneYet')}
+                                        </p>
+                                        <Button asChild size="sm">
+                                            <Link href={create.url()}>
+                                                <Plus aria-hidden="true" />
+                                                {t('applications.new')}
+                                            </Link>
+                                        </Button>
+                                    </>
+                                )}
+                            </div>
+                        }
+                    />
+                    <Columns
+                        key={by}
+                        title={t('admissions.overTime')}
+                        actions={
+                            <Segments
+                                label={t('admissions.overTime')}
+                                value={by}
+                                onChange={setBy}
+                                items={[
+                                    {
+                                        value: 'daily',
+                                        label: t('admissions.byDay'),
+                                    },
+                                    {
+                                        value: 'monthly',
+                                        label: t('admissions.byMonth'),
+                                    },
+                                ]}
+                            />
+                        }
+                        points={figures[by].map((point) =>
+                            by === 'daily'
+                                ? {
+                                      ...point,
+                                      label: formatDate(point.key, locale),
+                                      short: `${Number(point.key.slice(8))}/${Number(point.key.slice(5, 7))}`,
+                                  }
+                                : {
+                                      ...point,
+                                      label: formatMonth(point.key, locale),
+                                      short: formatMonth(
+                                          point.key,
+                                          locale,
+                                          'short',
+                                      ),
+                                  },
+                        )}
+                    />
+                    <Bars
+                        title={t('admissions.compare')}
+                        actions={
+                            <Segments
+                                label={t('admissions.compare')}
+                                value={group}
+                                onChange={setGroup}
+                                items={groups}
+                            />
+                        }
+                        rows={figures.by[group]}
+                    />
+                </div>
             </div>
         </AdminPageContent>
     );

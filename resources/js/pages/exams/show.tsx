@@ -1,57 +1,72 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { ArrowLeft, Download, Printer } from 'lucide-react';
-import { useState } from 'react';
-import { toast } from 'sonner';
+import {
+    ArrowLeft,
+    Award,
+    CalendarDays,
+    ClipboardPen,
+    GraduationCap,
+    History,
+    MapPin,
+    Pencil,
+    RotateCcw,
+    Trash2,
+    Users,
+    XCircle,
+    type LucideIcon,
+} from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { RowMenu } from '@/components/academics/row-menu';
+import { AdminPageContent } from '@/components/admin/admin-page-content';
+import { ConfirmDialog, useSave } from '@/components/classwork/shared';
 import {
     DateSheetTab,
     type SubjectOption,
 } from '@/components/exams/date-sheet-tab';
+import { ExamForm } from '@/components/exams/exam-form';
+import { HistoryTab, type HistoryEntry } from '@/components/exams/history-tab';
 import { MarksTab } from '@/components/exams/marks-tab';
 import { ReasonDialog } from '@/components/exams/reason-dialog';
 import {
+    ResultsTab,
+    type Analysis,
+    type Readiness,
+} from '@/components/exams/results-tab';
+import {
+    Bar,
     cardClass,
     formatDate,
-    StatusBadge,
+    percent,
+    StagePill,
+    stageOf,
     typeKey,
     type ExamHeader,
     type ExamStudent,
     type Paper,
+    type Rules,
 } from '@/components/exams/shared';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
-import { useI18n, type TranslationKey } from '@/lib/i18n';
+import { useI18n } from '@/lib/i18n';
 
-type Named = { id: number; name: string };
-type Readiness = {
-    papers: number;
-    students: number;
-    complete: number;
-    without_marks: Named[];
-    incomplete: (Named & { missing: string[] })[];
-};
-type HistoryEntry = {
-    id: number;
-    action: string;
-    by: string | null;
-    at: string | null;
-    reason: string | null;
-    student: string | null;
-    subject: string | null;
-    old: number | null;
-    new: number | null;
-};
 type Props = {
     exam: ExamHeader & { announced: boolean; cancelReason: string | null };
     papers: Paper[];
     subjects: SubjectOption[];
     students: ExamStudent[];
     readiness: Readiness | null;
+    analysis: Analysis | null;
     history: HistoryEntry[];
-    can: { edit: boolean; enterMarks: boolean };
+    rules: Rules;
+    types: string[];
+    years: string[];
+    workingDays: number[];
+    today: string;
+    can: { edit: boolean; delete: boolean; enterMarks: boolean };
     base: string;
 };
 
-type Tab = 'marks' | 'dateSheet' | 'results' | 'history';
+const TABS = ['dateSheet', 'marks', 'results', 'history'] as const;
+type Tab = (typeof TABS)[number];
 
 export default function ExamShow({
     exam,
@@ -59,392 +74,420 @@ export default function ExamShow({
     subjects,
     students,
     readiness,
+    analysis,
     history,
+    rules,
+    types,
+    years,
+    workingDays,
+    today,
     can,
     base,
 }: Props) {
-    const { t, locale } = useI18n();
-    const errors = usePage().props.errors as Record<string, string>;
-    const [tab, setTab] = useState<Tab>(
-        exam.status === 'published' ? 'results' : 'marks',
-    );
-    const [asking, setAsking] = useState<'cancel' | 'unpublish' | null>(null);
-    const [processing, setProcessing] = useState(false);
-    const url = `${base}/${exam.id}`;
+    const { t, n, locale } = useI18n();
+    const page = usePage();
+    const errors = page.props.errors as Record<string, string>;
+    const { processing, options } = useSave();
     const published = exam.status === 'published';
     const cancelled = exam.status === 'cancelled';
-    const admin = base.startsWith('/admin');
-    const tabs: Tab[] = can.edit
-        ? ['marks', 'dateSheet', 'results', 'history']
-        : ['marks', 'dateSheet', 'results'];
+    const [tab, setTab] = useState<Tab>(() => {
+        const asked = new URLSearchParams(page.url.split('?')[1] ?? '').get(
+            'tab',
+        );
 
-    function act(action: string, data: Record<string, string> = {}) {
-        setProcessing(true);
-        router.post(`${url}/${action}`, data, {
-            preserveScroll: true,
+        return (
+            TABS.find(
+                (item) => item === asked && (item !== 'history' || can.edit),
+            ) ?? (published ? 'results' : 'marks')
+        );
+    });
+    const [asking, setAsking] = useState<
+        'edit' | 'cancel' | 'unpublish' | 'delete' | null
+    >(null);
+    const url = `${base}/${exam.id}`;
+
+    const dated = papers.filter((paper) => paper.date !== null);
+    const lastPaper = dated.at(-1)?.date ?? exam.examDate;
+    const expected = papers.length * students.length;
+    const entered = students.reduce(
+        (sum, student) =>
+            sum +
+            papers.filter((paper) => student.marks[paper.subject_id]).length,
+        0,
+    );
+    const complete =
+        entered > 0 &&
+        students.every((student) => {
+            const own = papers.filter(
+                (paper) => student.marks[paper.subject_id],
+            ).length;
+
+            return own === 0 || own === papers.length;
+        });
+
+    function open(next: Tab) {
+        setTab(next);
+        // The address remembers the part, for reloading and for the server's reply.
+        router.replace({
+            url: `${url}?tab=${next}`,
             preserveState: true,
-            onSuccess: (page) => {
-                const flash = page.props.flash as { success?: string };
-                if (flash?.success) toast.success(flash.success);
-                setAsking(null);
-            },
-            onFinish: () => setProcessing(false),
+            preserveScroll: true,
         });
     }
 
-    function publish() {
-        const skipped = readiness?.without_marks.length ?? 0;
-        const message =
-            skipped > 0
-                ? `${t('exams.publishConfirm')} ${t('exams.withoutMarks', { n: skipped })}`
-                : t('exams.publishConfirm');
-        if (window.confirm(message)) act('publish');
+    const act = (
+        action: string,
+        data: Record<string, string> = {},
+        done?: () => void,
+    ) => router.post(`${url}/${action}`, data, options(done));
+
+    const steps: { key: Tab; icon: LucideIcon; text: string; bar?: number }[] =
+        [
+            {
+                key: 'dateSheet',
+                icon: CalendarDays,
+                text: t('exams.datedOf', {
+                    done: n(dated.length),
+                    total: n(papers.length),
+                }),
+            },
+            {
+                key: 'marks',
+                icon: ClipboardPen,
+                text: t('exams.entered', {
+                    done: n(entered),
+                    total: n(expected),
+                }),
+                bar: percent(entered, expected),
+            },
+            {
+                key: 'results',
+                icon: Award,
+                text:
+                    published && analysis
+                        ? t('exams.passedOf', {
+                              passed: n(analysis.passed),
+                              total: n(analysis.students),
+                          })
+                        : t(`exams.status.${exam.status}`),
+            },
+        ];
+    if (can.edit) {
+        steps.push({
+            key: 'history',
+            icon: History,
+            text: t('exams.historyCount', { count: n(history.length) }),
+        });
     }
 
-    const ranked = students
-        .filter((student) => student.summary)
-        .sort(
-            (a, b) =>
-                (a.summary?.position ?? 0) - (b.summary?.position ?? 0) ||
-                a.name.localeCompare(b.name),
-        );
-    const blocked =
-        !readiness ||
-        readiness.papers === 0 ||
-        readiness.complete === 0 ||
-        readiness.incomplete.length > 0;
-
     return (
-        <>
-            <Head title={exam.title} />
-            <main className="w-full min-w-0 p-3 sm:p-5 xl:p-6">
-                <div className="mx-auto flex max-w-5xl flex-col gap-4">
-                    <Link
-                        href={base}
-                        className="inline-flex w-fit items-center gap-2 text-sm font-medium text-brand"
-                    >
-                        <ArrowLeft className="size-4 rtl:rotate-180" />
-                        {t('exams.back')}
-                    </Link>
+        <AdminPageContent className="space-y-4">
+            <Head title={`${exam.title} – ${exam.className ?? ''}`} />
+            <Link
+                href={base}
+                className="inline-flex w-fit items-center gap-2 text-sm font-medium text-brand-ink hover:underline"
+            >
+                <ArrowLeft
+                    aria-hidden="true"
+                    className="size-4 rtl:rotate-180"
+                />
+                {t('exams.back')}
+            </Link>
 
-                    <header
-                        className={`${cardClass} flex flex-col justify-between gap-3 sm:flex-row sm:items-center`}
-                    >
-                        <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                                <h1 className="text-2xl font-bold break-words">
-                                    <bdi>{exam.title}</bdi>
-                                </h1>
-                                <StatusBadge status={exam.status} />
-                            </div>
-                            <p className="mt-1 text-sm text-muted-foreground">
-                                <bdi>{exam.className}</bdi> ·{' '}
-                                {t(typeKey(exam.type))} ·{' '}
-                                {formatDate(exam.examDate, locale)}
-                            </p>
+            <header className={`${cardClass} grid gap-4`}>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <h1 className="text-xl font-bold break-words sm:text-2xl">
+                                <bdi>{exam.title}</bdi>
+                            </h1>
+                            <StagePill
+                                stage={stageOf(exam.status, {
+                                    entered,
+                                    complete,
+                                })}
+                            />
                         </div>
-                        <div className="flex flex-wrap gap-2">
-                            <Button asChild variant="outline" size="sm">
-                                <a href={`${url}/export`}>
-                                    <Download className="size-4" />
-                                    {t('exams.export')}
-                                </a>
-                            </Button>
-                            {can.edit && exam.status === 'draft' && (
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => setAsking('cancel')}
-                                >
-                                    {t('exams.cancelExam')}
-                                </Button>
+                        <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
+                            <Fact icon={GraduationCap}>
+                                <bdi className="font-medium text-foreground">
+                                    {exam.className}
+                                </bdi>
+                                {' · '}
+                                {t(typeKey(exam.type))}
+                                {exam.academicYear && (
+                                    <>
+                                        {' · '}
+                                        <bdi>{exam.academicYear}</bdi>
+                                    </>
+                                )}
+                            </Fact>
+                            <Fact icon={CalendarDays}>
+                                <bdi>
+                                    {formatDate(
+                                        dated[0]?.date ?? exam.examDate,
+                                        locale,
+                                    )}
+                                    {dated.length > 1 &&
+                                        dated[0].date !== lastPaper &&
+                                        ` – ${formatDate(lastPaper, locale)}`}
+                                </bdi>
+                            </Fact>
+                            <Fact icon={Users}>
+                                {t('exams.studentCount', {
+                                    count: n(students.length),
+                                })}
+                            </Fact>
+                            {exam.hall && (
+                                <Fact icon={MapPin}>
+                                    <bdi>{exam.hall}</bdi>
+                                </Fact>
                             )}
-                            {can.edit && cancelled && (
+                        </ul>
+                    </div>
+                    {can.edit && (
+                        <div className="flex items-center gap-1">
+                            {cancelled ? (
                                 <Button
-                                    size="sm"
                                     disabled={processing}
                                     onClick={() => act('reopen')}
                                 >
+                                    <RotateCcw aria-hidden="true" />
                                     {t('exams.reopen')}
                                 </Button>
-                            )}
-                        </div>
-                    </header>
-
-                    {cancelled && (
-                        <p className={`${cardClass} text-sm`} role="status">
-                            {t('exams.cancelledNote')}{' '}
-                            <bdi>{exam.cancelReason}</bdi>
-                        </p>
-                    )}
-
-                    <div
-                        role="tablist"
-                        className="flex w-full flex-wrap gap-1 rounded-xl border border-border bg-card p-1 sm:w-fit"
-                    >
-                        {tabs.map((item) => (
-                            <button
-                                key={item}
-                                type="button"
-                                role="tab"
-                                aria-selected={tab === item}
-                                onClick={() => setTab(item)}
-                                className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold whitespace-nowrap ${tab === item ? 'bg-brand text-white' : 'hover:bg-muted'}`}
-                            >
-                                {t(`exams.tab.${item}` as TranslationKey)}
-                            </button>
-                        ))}
-                    </div>
-
-                    {/* Kept mounted so that unsaved marks survive a tab change. */}
-                    <div className={tab === 'marks' ? '' : 'hidden'}>
-                        <MarksTab
-                            url={`${url}/marks`}
-                            papers={papers}
-                            students={students}
-                            editable={can.enterMarks}
-                            published={published}
-                        />
-                    </div>
-
-                    {tab === 'dateSheet' && (
-                        <DateSheetTab
-                            key={JSON.stringify(papers)}
-                            url={`${url}/date-sheet`}
-                            papers={papers}
-                            subjects={subjects}
-                            editable={can.edit && exam.status === 'draft'}
-                            canAnnounce={can.edit && !cancelled}
-                            announced={exam.announced}
-                        />
-                    )}
-
-                    {tab === 'results' && (
-                        <section className={`${cardClass} grid gap-4`}>
-                            {!published && readiness && !cancelled && (
-                                <>
-                                    <p className="font-semibold">
-                                        {t('exams.ready', {
-                                            n: readiness.complete,
-                                            total: readiness.students,
-                                        })}
-                                    </p>
-                                    {readiness.incomplete.length > 0 && (
-                                        <Missing
-                                            title={t('exams.incomplete', {
-                                                n: readiness.incomplete.length,
-                                            })}
-                                            lines={readiness.incomplete.map(
-                                                (item) =>
-                                                    `${item.name}: ${item.missing.join(', ')}`,
-                                            )}
-                                        />
-                                    )}
-                                    {readiness.without_marks.length > 0 && (
-                                        <Missing
-                                            title={t('exams.withoutMarks', {
-                                                n: readiness.without_marks
-                                                    .length,
-                                            })}
-                                            lines={readiness.without_marks.map(
-                                                (item) => item.name,
-                                            )}
-                                        />
-                                    )}
-                                    <InputError message={errors.exam} />
-                                    <Button
-                                        className="w-fit"
-                                        disabled={blocked || processing}
-                                        onClick={publish}
-                                    >
-                                        {t('exams.publish')}
-                                    </Button>
-                                </>
-                            )}
-                            {!published && !readiness && (
-                                <p className="text-sm text-muted-foreground">
-                                    {t('exams.notPublished')}
-                                </p>
-                            )}
-                            {published && (
-                                <>
-                                    <div className="flex flex-wrap gap-2">
-                                        {admin && ranked.length > 0 && (
-                                            <Button asChild size="sm">
-                                                <a
-                                                    href={`${url}/result-cards/print`}
-                                                    target="_blank"
-                                                    rel="noreferrer"
-                                                >
-                                                    <Printer className="size-4" />
-                                                    {t('exams.printAll')}
-                                                </a>
-                                            </Button>
-                                        )}
-                                        {can.edit && (
-                                            <Button
-                                                size="sm"
-                                                variant="outline"
-                                                onClick={() =>
-                                                    setAsking('unpublish')
-                                                }
-                                            >
-                                                {t('exams.unpublish')}
-                                            </Button>
-                                        )}
-                                    </div>
-                                    <ul className="divide-y divide-border">
-                                        {ranked.map((student) => (
-                                            <li
-                                                key={student.id}
-                                                className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2 text-sm"
-                                            >
-                                                <span
-                                                    className="w-8 font-bold"
-                                                    title={t('exams.position')}
-                                                >
-                                                    {student.summary?.position}
-                                                </span>
-                                                <span className="min-w-40 flex-1 font-medium">
-                                                    <bdi>{student.name}</bdi>
-                                                </span>
-                                                <span dir="ltr">
-                                                    {student.summary?.obtained}/
-                                                    {student.summary?.total}
-                                                </span>
-                                                <span>
-                                                    {
-                                                        student.summary
-                                                            ?.percentage
-                                                    }
-                                                    %
-                                                </span>
-                                                <bdi className="font-semibold">
-                                                    {student.summary?.grade}
-                                                </bdi>
-                                                <span
-                                                    className={
-                                                        student.summary?.passed
-                                                            ? ''
-                                                            : 'font-semibold text-destructive'
-                                                    }
-                                                >
-                                                    {student.summary?.passed
-                                                        ? t('exams.pass')
-                                                        : t('exams.fail')}
-                                                </span>
-                                                {admin && (
-                                                    <a
-                                                        className="font-semibold text-brand underline"
-                                                        href={`/admin/documents/result-cards/${exam.id}/${student.id}/print`}
-                                                        target="_blank"
-                                                        rel="noreferrer"
-                                                    >
-                                                        {t('exams.card')}
-                                                    </a>
-                                                )}
-                                            </li>
-                                        ))}
-                                    </ul>
-                                </>
-                            )}
-                        </section>
-                    )}
-
-                    {tab === 'history' && (
-                        <section className={cardClass}>
-                            {history.length === 0 ? (
-                                <p className="text-sm text-muted-foreground">
-                                    {t('exams.historyEmpty')}
-                                </p>
                             ) : (
-                                <ul className="divide-y divide-border">
-                                    {history.map((entry) => (
-                                        <li
-                                            key={entry.id}
-                                            className="py-2 text-sm"
-                                        >
-                                            <p className="font-semibold">
-                                                {t(
-                                                    `exams.history.${entry.action}` as TranslationKey,
-                                                )}
-                                                {entry.student && (
-                                                    <>
-                                                        {': '}
-                                                        <bdi>
-                                                            {entry.student},{' '}
-                                                            {entry.subject}
-                                                        </bdi>{' '}
-                                                        <span dir="ltr">
-                                                            ({entry.old ?? '—'}{' '}
-                                                            → {entry.new ?? '—'}
-                                                            )
-                                                        </span>
-                                                    </>
-                                                )}
-                                            </p>
-                                            <p className="text-muted-foreground">
-                                                <bdi>{entry.by ?? '—'}</bdi> ·{' '}
-                                                {formatDate(entry.at, locale)}
-                                                {entry.reason && (
-                                                    <>
-                                                        {' · '}
-                                                        <bdi>
-                                                            {entry.reason}
-                                                        </bdi>
-                                                    </>
-                                                )}
-                                            </p>
-                                        </li>
-                                    ))}
-                                </ul>
+                                <Button
+                                    variant="outline"
+                                    onClick={() => setAsking('edit')}
+                                >
+                                    <Pencil aria-hidden="true" />
+                                    {t('exams.edit')}
+                                </Button>
                             )}
-                        </section>
+                            <RowMenu
+                                name={exam.title}
+                                items={[
+                                    exam.status === 'draft' && {
+                                        label: t('exams.cancelExam'),
+                                        icon: XCircle,
+                                        destructive: true,
+                                        onSelect: () => setAsking('cancel'),
+                                    },
+                                    can.delete && {
+                                        label: t('exams.delete'),
+                                        icon: Trash2,
+                                        destructive: true,
+                                        onSelect: () => setAsking('delete'),
+                                    },
+                                ]}
+                            />
+                        </div>
                     )}
                 </div>
-            </main>
+                {cancelled && (
+                    <p
+                        role="status"
+                        className="rounded-xl border border-danger-border bg-danger-soft px-3 py-2 text-sm text-danger-ink"
+                    >
+                        {t('exams.cancelledNote')}{' '}
+                        <bdi>{exam.cancelReason}</bdi>
+                    </p>
+                )}
+            </header>
 
-            {asking && (
+            <div
+                role="tablist"
+                aria-label={t('exams.parts')}
+                className={`grid grid-cols-2 gap-2 ${steps.length === 4 ? 'lg:grid-cols-4' : 'sm:grid-cols-3'}`}
+            >
+                {steps.map(({ key, icon: Icon, text, bar }) => {
+                    const on = tab === key;
+
+                    return (
+                        <button
+                            key={key}
+                            id={`exam-tab-${key}`}
+                            type="button"
+                            role="tab"
+                            aria-selected={on}
+                            aria-controls={`exam-panel-${key}`}
+                            onClick={() => open(key)}
+                            className={`flex min-w-0 items-center gap-3 rounded-2xl border p-3 text-start transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${on ? 'border-brand bg-brand text-brand-foreground' : 'border-border bg-card hover:border-brand/40'}`}
+                        >
+                            <span
+                                className={`grid size-10 shrink-0 place-items-center rounded-xl max-sm:hidden ${on ? 'bg-white/15' : 'bg-brand/10 text-brand-ink'}`}
+                            >
+                                <Icon aria-hidden="true" className="size-5" />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                                <span className="block font-semibold">
+                                    {t(`exams.tab.${key}`)}
+                                </span>
+                                <span
+                                    className={`block text-xs ${on ? 'text-white/85' : 'text-muted-foreground'}`}
+                                >
+                                    {text}
+                                </span>
+                                {bar !== undefined && !on && (
+                                    <span className="mt-1.5 block">
+                                        <Bar
+                                            value={bar}
+                                            tone={bar >= 100 ? 'good' : 'brand'}
+                                        />
+                                    </span>
+                                )}
+                            </span>
+                        </button>
+                    );
+                })}
+            </div>
+
+            {/* Both stay mounted, so nothing typed is lost by looking elsewhere. */}
+            <Part name="dateSheet" open={tab}>
+                <DateSheetTab
+                    key={JSON.stringify(papers)}
+                    url={`${url}/date-sheet`}
+                    papers={papers}
+                    subjects={subjects}
+                    workingDays={workingDays}
+                    startsOn={exam.examDate}
+                    hall={exam.hall}
+                    editable={can.edit && exam.status === 'draft'}
+                    lockedNote={
+                        can.edit && published
+                            ? t('exams.dateSheetLocked')
+                            : undefined
+                    }
+                    canAnnounce={can.edit && !cancelled}
+                    announced={exam.announced}
+                />
+            </Part>
+            <Part name="marks" open={tab}>
+                <MarksTab
+                    url={`${url}/marks`}
+                    papers={papers}
+                    students={students}
+                    rules={rules}
+                    editable={can.enterMarks}
+                    published={published}
+                    cancelled={cancelled}
+                />
+            </Part>
+            <Part name="results" open={tab}>
+                {tab === 'results' && (
+                    <ResultsTab
+                        url={url}
+                        examId={exam.id}
+                        published={published}
+                        cancelled={cancelled}
+                        admin={base.startsWith('/admin')}
+                        canEdit={can.edit}
+                        readiness={readiness}
+                        analysis={analysis}
+                        students={students}
+                        lastPaper={lastPaper}
+                        today={today}
+                        processing={processing}
+                        onPublish={(done) => act('publish', {}, done)}
+                        onUnpublish={() => setAsking('unpublish')}
+                    />
+                )}
+            </Part>
+            <Part name="history" open={tab}>
+                {tab === 'history' && <HistoryTab entries={history} />}
+            </Part>
+
+            {asking === 'edit' && (
+                <ExamForm
+                    base={base}
+                    exam={exam}
+                    types={types}
+                    years={years}
+                    onClose={() => setAsking(null)}
+                />
+            )}
+            {asking === 'delete' && (
+                <ConfirmDialog
+                    title={t('exams.delete')}
+                    text={t('exams.deleteText', {
+                        name: `${exam.title} – ${exam.className ?? ''}`,
+                    })}
+                    action={t('exams.delete')}
+                    processing={processing}
+                    onConfirm={() =>
+                        router.delete(url, {
+                            ...options(),
+                            onError: () => setAsking(null),
+                        })
+                    }
+                    onClose={() => setAsking(null)}
+                />
+            )}
+            {(asking === 'cancel' || asking === 'unpublish') && (
                 <ReasonDialog
                     open
-                    title={
+                    title={t(
                         asking === 'cancel'
-                            ? t('exams.cancelExam')
-                            : t('exams.unpublish')
-                    }
-                    description={
+                            ? 'exams.cancelExam'
+                            : 'exams.unpublish',
+                    )}
+                    description={t(
                         asking === 'cancel'
-                            ? t('exams.cancelHint')
-                            : t('exams.unpublishHint')
-                    }
-                    confirmLabel={
+                            ? 'exams.cancelHint'
+                            : 'exams.unpublishHint',
+                    )}
+                    confirmLabel={t(
                         asking === 'cancel'
-                            ? t('exams.cancelExam')
-                            : t('exams.unpublish')
-                    }
+                            ? 'exams.cancelExam'
+                            : 'exams.unpublish',
+                    )}
                     error={errors.reason}
                     processing={processing}
                     onClose={() => setAsking(null)}
-                    onConfirm={(reason) => act(asking, { reason })}
+                    onConfirm={(reason) =>
+                        act(asking, { reason }, () => setAsking(null))
+                    }
                 />
             )}
-        </>
+            {tab !== 'results' && tab !== 'dateSheet' && tab !== 'marks' && (
+                <InputError message={errors.exam} />
+            )}
+        </AdminPageContent>
     );
 }
 
-function Missing({ title, lines }: { title: string; lines: string[] }) {
+function Fact({
+    icon: Icon,
+    children,
+}: {
+    icon: LucideIcon;
+    children: ReactNode;
+}) {
     return (
-        <details className="rounded-xl border border-border p-3" open>
-            <summary className="cursor-pointer text-sm font-semibold">
-                {title}
-            </summary>
-            <ul className="mt-2 max-h-48 overflow-y-auto text-sm text-muted-foreground">
-                {lines.map((line, index) => (
-                    <li key={index}>
-                        <bdi>{line}</bdi>
-                    </li>
-                ))}
-            </ul>
-        </details>
+        <li className="inline-flex items-center gap-1.5">
+            <Icon aria-hidden="true" className="size-4 shrink-0" />
+            <span>{children}</span>
+        </li>
+    );
+}
+
+function Part({
+    name,
+    open,
+    children,
+}: {
+    name: Tab;
+    open: Tab;
+    children: ReactNode;
+}) {
+    return (
+        <div
+            id={`exam-panel-${name}`}
+            role="tabpanel"
+            aria-labelledby={`exam-tab-${name}`}
+            hidden={open !== name}
+        >
+            {children}
+        </div>
     );
 }

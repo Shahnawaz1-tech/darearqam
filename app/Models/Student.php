@@ -4,13 +4,14 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToTenant;
 use App\Services\Admissions\AdmissionWorkflow;
-use App\Services\StudentLimit;
+use App\Services\PlanLimits;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -24,7 +25,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string|null $registration_number
  * @property string $status active|inactive|graduated|dropped
  * @property string|null $session
- * @property string|null $admission_date
+ * @property Carbon|null $admission_date
  */
 class Student extends Model
 {
@@ -34,7 +35,7 @@ class Student extends Model
     protected static function booted(): void
     {
         $check = function (Student $student): void {
-            app(StudentLimit::class)->ensureRoom((int) $student->tenant_id);
+            app(PlanLimits::class)->ensureRoom((int) $student->tenant_id, PlanLimits::STUDENT);
         };
 
         static::creating(function (Student $student) use ($check): void {
@@ -116,6 +117,12 @@ class Student extends Model
         return $this->belongsTo(User::class);
     }
 
+    /** The photo the student put on their own login, else the one the office took. */
+    public function photoUrl(): ?string
+    {
+        return $this->user->avatar ?? ($this->photo ? route('student-files.students.photo', ['student' => $this->id]) : null);
+    }
+
     /** @return HasMany<StudentFeeInvoice, $this> */
     public function feeInvoices(): HasMany
     {
@@ -176,6 +183,7 @@ class Student extends Model
         return $this->hasMany(StudentGuardian::class);
     }
 
+    /** @return HasMany<StudentDocument, $this> */
     public function documents(): HasMany
     {
         return $this->hasMany(StudentDocument::class);
@@ -205,11 +213,13 @@ class Student extends Model
             ->withTimestamps();
     }
 
+    /** @return HasMany<StudentStatusHistory, $this> */
     public function statusHistories(): HasMany
     {
         return $this->hasMany(StudentStatusHistory::class);
     }
 
+    /** @return HasMany<StudentActivityLog, $this> */
     public function activityLogs(): HasMany
     {
         return $this->hasMany(StudentActivityLog::class);

@@ -14,13 +14,13 @@ use App\Support\Homepage\EntryTypes;
 use App\Support\Homepage\PublicImage;
 use App\Support\Homepage\PublicTenant;
 use App\Support\Homepage\StarterContent;
+use App\Support\MadrasaAddress;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use RuntimeException;
@@ -85,14 +85,11 @@ class HomepageController extends Controller
     public function publish(Request $request): RedirectResponse
     {
         $tenant = $this->tenants->current() ?? abort(403);
-        $request->merge(['slug' => mb_strtolower(trim((string) $request->input('slug')))]);
+        $request->merge(['slug' => MadrasaAddress::clean($request->input('slug'))]);
         $data = $request->validate([
             'enabled' => ['required', 'boolean'],
-            'slug' => ['required', 'string', 'min:3', 'max:60', 'regex:/^[a-z0-9]+(-[a-z0-9]+)*$/', Rule::unique('tenants', 'slug')->ignore($tenant->id)],
-        ], [
-            'slug.regex' => __('Use small English letters, numbers and single hyphens only.'),
-            'slug.unique' => __('Another madrasa already uses this name.'),
-        ]);
+            'slug' => ['required', ...MadrasaAddress::rules($tenant)],
+        ], MadrasaAddress::messages());
 
         $tenant->forceFill(['website_enabled' => $data['enabled'], 'slug' => $data['slug']])->save();
 

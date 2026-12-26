@@ -1,8 +1,8 @@
 import { Link } from '@inertiajs/react';
 import { ChevronRight } from 'lucide-react';
 import { MobileAvatar } from '@/components/mobile/MobileAvatar';
+import { StudentStatus } from '@/components/students/student-identity';
 import { useI18n } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
 
 type Props = {
     href: string;
@@ -15,7 +15,6 @@ type Props = {
 
 export function MobileStudentCard({ href, name, className, roll, photo, status }: Props) {
     const { t } = useI18n();
-    const active = status.toLowerCase() === 'active';
 
     return (
         <Link
@@ -36,16 +35,7 @@ export function MobileStudentCard({ href, name, className, roll, photo, status }
                     </p>
                 )}
             </div>
-            <span
-                className={cn(
-                    'rounded-lg px-2.5 py-1 text-[11px] font-semibold',
-                    active
-                        ? 'bg-spring-green-100 text-spring-green-600'
-                        : 'bg-danger-soft text-danger-ink',
-                )}
-            >
-                {active ? t('mobile.active') : t('mobile.inactive')}
-            </span>
+            <StudentStatus status={status} />
             <ChevronRight className="size-4 text-foreground-faint rtl:rotate-180" aria-hidden />
         </Link>
     );

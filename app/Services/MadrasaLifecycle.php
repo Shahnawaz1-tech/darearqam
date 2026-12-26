@@ -2,21 +2,19 @@
 
 namespace App\Services;
 
-use App\Models\Plan;
-use App\Models\PlanPayment;
 use App\Models\PlatformAuditLog;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Notifications\MadrasaStatusNotification;
+use App\Support\Homepage\PublicTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
-use Throwable;
 
 /**
- * A madrasa's life on the platform: application, approval, suspension, plan,
- * and what it paid.
+ * A madrasa's life on the platform: application, approval, suspension and
+ * deletion. MadrasaRegistration writes down its details, MadrasaSubscriptions
+ * its plan, and PlanBilling what it pays.
  * Every step locks the madrasa and is written to the platform's own log.
  */
 class MadrasaLifecycle
@@ -24,9 +22,13 @@ class MadrasaLifecycle
     /** An end date the owner types, wherever it is typed. */
     public const END_DATE_RULES = ['date_format:Y-m-d', 'after:2020-01-01', 'before:2100-01-01'];
 
+    /** An application that still waits is approved or turned down first. */
+    public const DELETABLE = [Tenant::STATUS_ACTIVE, Tenant::STATUS_SUSPENDED, Tenant::STATUS_REJECTED];
+
     public function __construct(
         private readonly SubscriptionSettings $settings,
         private readonly AdmissionCatalogDefaults $catalogDefaults,
+        private readonly MadrasaSubscriptions $subscriptions,
     ) {}
 
     /**
@@ -59,7 +61,7 @@ class MadrasaLifecycle
             return $madrasa;
         });
 
-        $this->notify(User::query()->where('is_platform_admin', true)->get()->all(), $madrasa, 'applied');
+        MadrasaStatusNotification::tell(User::query()->onPlatform()->get(), $madrasa, 'applied');
 
         return $madrasa;
     }
@@ -68,7 +70,7 @@ class MadrasaLifecycle
     public function approve(Tenant $madrasa, User $actor): void
     {
         $madrasa = DB::transaction(function () use ($madrasa, $actor): Tenant {
-            $madrasa = $this->lock($madrasa, [Tenant::STATUS_PENDING, Tenant::STATUS_REJECTED]);
+            $madrasa = self::lock($madrasa, [Tenant::STATUS_PENDING, Tenant::STATUS_REJECTED]);
             $owner = $madrasa->applicant;
 
             if ($owner === null) {
@@ -86,18 +88,19 @@ class MadrasaLifecycle
             $madrasa->users()->syncWithoutDetaching([$owner->id => ['role' => Tenant::ROLE_OWNER]]);
             $this->settleRegistration($owner, $madrasa, $actor, 'approved', null);
             $this->catalogDefaults->seed($madrasa);
+            $this->subscriptions->begin($madrasa, $actor);
             $this->log($madrasa, $actor, 'approved', null, ['access_ends_on' => [null, $endsOn->toDateString()]]);
 
             return $madrasa;
         });
 
-        $this->notify([$madrasa->applicant], $madrasa, 'approved');
+        MadrasaStatusNotification::tell([$madrasa->applicant], $madrasa, 'approved');
     }
 
     public function reject(Tenant $madrasa, User $actor, string $reason): void
     {
         $madrasa = DB::transaction(function () use ($madrasa, $actor, $reason): Tenant {
-            $madrasa = $this->lock($madrasa, [Tenant::STATUS_PENDING]);
+            $madrasa = self::lock($madrasa, [Tenant::STATUS_PENDING]);
             $madrasa->forceFill(['status' => Tenant::STATUS_REJECTED, 'status_reason' => $reason])->save();
             if ($madrasa->applicant !== null) {
                 $this->settleRegistration($madrasa->applicant, $madrasa, $actor, 'rejected', $reason);
@@ -107,117 +110,72 @@ class MadrasaLifecycle
             return $madrasa;
         });
 
-        $this->notify([$madrasa->applicant], $madrasa, 'rejected', $reason);
+        MadrasaStatusNotification::tell([$madrasa->applicant], $madrasa, 'rejected', $reason);
     }
 
     public function suspend(Tenant $madrasa, User $actor, string $reason): void
     {
         $madrasa = $this->changeStatus($madrasa, $actor, Tenant::STATUS_ACTIVE, Tenant::STATUS_SUSPENDED, 'suspended', $reason);
-        $this->notify($this->owners($madrasa), $madrasa, 'suspended', $reason);
+        MadrasaStatusNotification::tell($madrasa->owners(), $madrasa, 'suspended', $reason);
     }
 
     public function reactivate(Tenant $madrasa, User $actor): void
     {
         $madrasa = $this->changeStatus($madrasa, $actor, Tenant::STATUS_SUSPENDED, Tenant::STATUS_ACTIVE, 'reactivated', null);
-        $this->notify($this->owners($madrasa), $madrasa, 'reactivated');
+        MadrasaStatusNotification::tell($madrasa->owners(), $madrasa, 'reactivated');
     }
 
     /**
-     * @param  array{plan_id: int|null, access_ends_on: string|null, student_limit_override: int|null, note?: string|null}  $data
+     * Closes the madrasa for everyone and takes it off the lists. No record is
+     * erased, so it can be restored exactly as it was.
      */
-    public function setSubscription(Tenant $madrasa, User $actor, array $data): void
+    public function delete(Tenant $madrasa, User $actor, string $reason): void
     {
-        DB::transaction(function () use ($madrasa, $actor, $data): void {
-            $madrasa = $this->lock($madrasa, [Tenant::STATUS_ACTIVE, Tenant::STATUS_SUSPENDED]);
-            $before = $this->subscription($madrasa);
+        if (PublicTenant::isConfigured($madrasa)) {
+            throw ValidationException::withMessages(['action' => __('The website of this madrasa is the home page of this server, so it cannot be deleted. Change that in the server settings first.')]);
+        }
+
+        $madrasa = DB::transaction(function () use ($madrasa, $actor, $reason): Tenant {
+            $madrasa = self::lock($madrasa, self::DELETABLE);
             $madrasa->forceFill([
-                'plan_id' => $data['plan_id'],
-                // A plan ends the trial. Without a plan it stays what it was.
-                'is_trial' => $data['plan_id'] === null && $madrasa->is_trial,
-                'access_ends_on' => $data['access_ends_on'],
-                'student_limit_override' => $data['student_limit_override'],
+                'status_before_deletion' => $madrasa->status,
+                'status' => Tenant::STATUS_DELETED,
+                'deleted_at' => now(),
             ])->save();
-            $after = $this->subscription($madrasa->unsetRelation('plan'));
+            $this->log($madrasa, $actor, 'deleted', $reason);
 
-            $changes = [];
-            foreach ($after as $key => $value) {
-                if ($before[$key] !== $value) {
-                    $changes[$key] = [$before[$key], $value];
-                }
-            }
-            if ($changes !== [] || filled($data['note'] ?? null)) {
-                $this->log($madrasa, $actor, 'subscription_changed', $data['note'] ?? null, $changes);
-            }
+            return $madrasa;
         });
+
+        MadrasaStatusNotification::tell($madrasa->owners(), $madrasa, 'deleted', $reason);
     }
 
-    /**
-     * Writes down a payment. The end date moves only when the owner gives a new
-     * one with it. The same form sent twice is saved once.
-     *
-     * @param  array{amount: int, paid_on: string, method: string, reference: string|null, note: string|null, request_key: string, access_ends_on: string|null}  $data
-     */
-    public function recordPayment(Tenant $madrasa, User $actor, array $data): PlanPayment
+    /** Brings a deleted madrasa back to the status it had. */
+    public function restore(Tenant $madrasa, User $actor): void
     {
-        return DB::transaction(function () use ($madrasa, $actor, $data): PlanPayment {
-            $madrasa = $this->lock($madrasa, [Tenant::STATUS_ACTIVE, Tenant::STATUS_SUSPENDED]);
-            ['access_ends_on' => $endsOn] = $data;
-            unset($data['access_ends_on']);
+        $madrasa = DB::transaction(function () use ($madrasa, $actor): Tenant {
+            $madrasa = self::lock($madrasa, [Tenant::STATUS_DELETED]);
+            $before = $madrasa->status_before_deletion;
+            $madrasa->forceFill([
+                // Without a known status it stays closed until someone opens it.
+                'status' => in_array($before, self::DELETABLE, true) ? $before : Tenant::STATUS_SUSPENDED,
+                'status_before_deletion' => null,
+                'deleted_at' => null,
+            ])->save();
+            $this->log($madrasa, $actor, 'restored');
 
-            $same = PlanPayment::query()->where('tenant_id', $madrasa->id)->where('request_key', $data['request_key'])->first();
-            if ($same !== null) {
-                return $same;
-            }
-
-            $payment = PlanPayment::query()->create([
-                ...$data, 'tenant_id' => $madrasa->id, 'recorded_by' => $actor->id, 'recorded_by_name' => $actor->name,
-            ]);
-
-            $changes = [];
-            $before = $madrasa->access_ends_on?->toDateString();
-            if ($endsOn !== null && $endsOn !== $before) {
-                $madrasa->forceFill(['access_ends_on' => $endsOn])->save();
-                $changes['access_ends_on'] = [$before, $endsOn];
-            }
-            $this->log($madrasa, $actor, 'payment_recorded', $this->describe($payment), $changes);
-
-            return $payment;
+            return $madrasa;
         });
-    }
 
-    /** A wrong payment stays in the list and stops counting. The end date is left alone. */
-    public function cancelPayment(PlanPayment $payment, User $actor, string $reason): void
-    {
-        DB::transaction(function () use ($payment, $actor, $reason): void {
-            $payment = PlanPayment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
-            if ($payment->cancelled_at !== null) {
-                return;
-            }
-            $payment->forceFill(['cancelled_at' => now(), 'cancelled_by_name' => $actor->name, 'cancel_reason' => $reason])->save();
-            $this->log($payment->madrasa()->firstOrFail(), $actor, 'payment_cancelled', "{$this->describe($payment)} · {$reason}");
-        });
-    }
-
-    private function describe(PlanPayment $payment): string
-    {
-        return $payment->number().' · Rs '.number_format($payment->amount);
-    }
-
-    /** @return array{plan: string|null, trial: bool, access_ends_on: string|null, student_limit_override: int|null} */
-    private function subscription(Tenant $madrasa): array
-    {
-        return [
-            'plan' => $madrasa->plan_id === null ? null : Plan::query()->find($madrasa->plan_id)?->name,
-            'trial' => (bool) $madrasa->is_trial,
-            'access_ends_on' => $madrasa->access_ends_on?->toDateString(),
-            'student_limit_override' => $madrasa->student_limit_override,
-        ];
+        if ($madrasa->status === Tenant::STATUS_ACTIVE) {
+            MadrasaStatusNotification::tell($madrasa->owners(), $madrasa, 'restored');
+        }
     }
 
     private function changeStatus(Tenant $madrasa, User $actor, string $from, string $to, string $action, ?string $reason): Tenant
     {
         return DB::transaction(function () use ($madrasa, $actor, $from, $to, $action, $reason): Tenant {
-            $madrasa = $this->lock($madrasa, [$from]);
+            $madrasa = self::lock($madrasa, [$from]);
             $madrasa->forceFill(['status' => $to, 'status_reason' => $reason])->save();
             $this->log($madrasa, $actor, $action, $reason);
 
@@ -225,8 +183,12 @@ class MadrasaLifecycle
         });
     }
 
-    /** @param list<string> $allowed */
-    private function lock(Tenant $madrasa, array $allowed): Tenant
+    /**
+     * The madrasa as it is now, locked until the transaction ends.
+     *
+     * @param  list<string>  $allowed
+     */
+    public static function lock(Tenant $madrasa, array $allowed): Tenant
     {
         $fresh = Tenant::query()->whereKey($madrasa->id)->lockForUpdate()->firstOrFail();
 
@@ -261,33 +223,10 @@ class MadrasaLifecycle
         ]);
     }
 
-    /** @param array<string, mixed> $changes */
+    /** @param array<string, array{0: mixed, 1: mixed}> $changes */
     private function log(Tenant $madrasa, User $actor, string $action, ?string $note = null, array $changes = []): void
     {
-        PlatformAuditLog::query()->create([
-            'tenant_id' => $madrasa->id,
-            'actor_id' => $actor->id,
-            'action' => $action,
-            'note' => $note,
-            'changes' => $changes ?: null,
-        ]);
-    }
-
-    /** @return list<User> */
-    private function owners(Tenant $madrasa): array
-    {
-        return array_values($madrasa->users()->wherePivot('role', Tenant::ROLE_OWNER)->get()->all());
-    }
-
-    /** @param array<int, User|null> $people */
-    private function notify(array $people, Tenant $madrasa, string $action, ?string $reason = null): void
-    {
-        try {
-            Notification::send(array_filter($people), new MadrasaStatusNotification($action, $madrasa->name, $reason));
-        } catch (Throwable $exception) {
-            // The change is saved; a mail problem must not undo or hide it.
-            report($exception);
-        }
+        PlatformAuditLog::record($actor, $action, $note, $changes, $madrasa);
     }
 
     private function today(Tenant $madrasa): CarbonImmutable

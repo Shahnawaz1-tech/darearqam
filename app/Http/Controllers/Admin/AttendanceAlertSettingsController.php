@@ -35,6 +35,7 @@ class AttendanceAlertSettingsController extends Controller
             'providers' => [
                 ...array_combine(AlertSettings::CHANNELS, array_map(AlertSettings::ready(...), AlertSettings::CHANNELS)),
                 'whatsapp_template' => (string) config('services.whatsapp_cloud.template'),
+                'whatsapp_report_template' => (string) config('services.whatsapp_cloud.report_template'),
                 'whatsapp_language' => (string) config('services.whatsapp_cloud.language'),
             ],
             'deliveries' => AttendanceAlertLog::query()->with('student:id,name,tenant_id')
@@ -59,7 +60,7 @@ class AttendanceAlertSettingsController extends Controller
     {
         Gate::authorize('update', Tenant::class);
         $switches = array_fill_keys([
-            'enabled', ...array_unique(array_values(AlertSettings::TYPES)), ...array_map(fn (string $channel): string => $channel.'_enabled', AlertSettings::CHANNELS),
+            'enabled', ...AlertSettings::REPORTS, ...array_unique(array_values(AlertSettings::TYPES)), ...array_map(fn (string $channel): string => $channel.'_enabled', AlertSettings::CHANNELS),
         ], ['required', 'boolean']);
         $settings = $request->validate([
             ...$switches,
@@ -72,10 +73,11 @@ class AttendanceAlertSettingsController extends Controller
         ]);
         $chosen = array_values(array_filter(AlertSettings::CHANNELS, fn (string $channel): bool => (bool) $settings[$channel.'_enabled']));
 
-        if ($settings['enabled'] && $chosen === []) {
+        $sends = $settings['enabled'] || $settings['report_weekly'] || $settings['report_monthly'];
+        if ($sends && $chosen === []) {
             throw ValidationException::withMessages(['channels' => __('Select at least one parent messaging channel.')]);
         }
-        foreach ($settings['enabled'] ? $chosen : [] as $channel) {
+        foreach ($sends ? $chosen : [] as $channel) {
             if (! AlertSettings::ready($channel)) {
                 throw ValidationException::withMessages([$channel.'_enabled' => match ($channel) {
                     'whatsapp' => __('Configure WhatsApp Cloud API credentials in the server environment before enabling these alerts.'),

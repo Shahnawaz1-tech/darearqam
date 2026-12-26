@@ -1,22 +1,47 @@
 import { Head, router } from '@inertiajs/react';
-import { Download, Lock, Plus, Printer } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
-import { AdminPageContent } from '@/components/admin/admin-page-content';
-import { AdminPageHeader } from '@/components/admin/admin-page-header';
 import {
-    EmptyCard,
+    CalendarDays,
+    Copy,
+    Download,
+    HandHeart,
+    History,
+    Lock,
+    PencilLine,
+    Plus,
+    Printer,
+    ReceiptText,
+    Scale,
+    Wallet,
+    XCircle,
+} from 'lucide-react';
+import { useState } from 'react';
+import { Empty } from '@/components/academics/empty';
+import { RowMenu } from '@/components/academics/row-menu';
+import {
     Field,
     FormButtons,
     Pager,
     type Option,
     type Paginated,
 } from '@/components/classwork/shared';
-import { cardClass, formatDate, inputClass } from '@/components/exams/shared';
+import { formatDate, inputClass } from '@/components/exams/shared';
 import {
     CancelDialog,
     FormDialog,
     useErrors,
 } from '@/components/finance/dialogs';
+import {
+    ClearFilters,
+    FilterCard,
+    FinancePage,
+    MonthPicker,
+    SearchBox,
+    SelectBox,
+    asOptions,
+    used,
+    useFilters,
+    useFunds,
+} from '@/components/finance/page';
 import {
     AmountInput,
     MethodSelect,
@@ -28,10 +53,12 @@ import {
     Table,
     newKey,
     today,
+    useMoney,
     useMoneySave,
     type Method,
 } from '@/components/finance/shared';
 import { Button } from '@/components/ui/button';
+import { useRefresh } from '@/hooks/use-refresh';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
 import {
     cancel,
@@ -39,6 +66,7 @@ import {
     index,
     receipt,
     store,
+    update,
 } from '@/routes/admin/donations';
 import { update as saveOpening } from '@/routes/admin/donations/opening';
 
@@ -54,6 +82,7 @@ type Row = {
     reference: string | null;
     note: string | null;
     branch: string | null;
+    branchId: number | null;
     by: string | null;
     cancelled: boolean;
     cancelledBy: string | null;
@@ -76,93 +105,95 @@ type Filters = {
 type Props = {
     rows: Paginated<Row>;
     total: number;
+    count: number;
+    months: { current: number; previous: number };
     filters: Filters;
     funds: Fund[] | null;
     kinds: string[];
     branches: Option[];
     canOpen: boolean;
 };
+/** An earlier donation to begin from, on its own day or on today. */
+type Start = { row: Row; date?: string };
+type Asking =
+    | { what: 'add'; start?: Start }
+    | { what: 'change'; row: Row }
+    | { what: 'opening'; fund: Fund }
+    | { what: 'cancel'; row: Row; again: boolean };
 
-const used = (filters: Filters) =>
-    Object.fromEntries(
-        Object.entries(filters).filter(([, value]) => value !== ''),
-    );
+const NOTHING = { search: '', fund: '', month: '', branch_id: '' };
 
 export default function Donations({
     rows,
     total,
+    count,
+    months,
     filters,
     funds,
     kinds,
     branches,
     canOpen,
 }: Props) {
-    const { t, locale } = useI18n();
-    const [draft, setDraft] = useState(filters);
-    const [adding, setAdding] = useState(false);
-    const [opening, setOpening] = useState<Fund | null>(null);
-    const [cancelling, setCancelling] = useState<Row | null>(null);
+    const { t, n, locale } = useI18n();
+    const money = useMoney();
+    const fund = useFunds();
+    const { chosen, loading, apply, type } = useFilters(index.url(), filters);
+    const [asking, setAsking] = useState<Asking | null>(null);
+    const close = () => setAsking(null);
     const filtered = Object.values(filters).some(Boolean);
-    const fundName = (fund: string) =>
-        t(`finance.fund.${fund}` as TranslationKey);
-
-    function apply(next: Filters) {
-        setDraft(next);
-        router.get(index.url(), used(next), {
-            preserveState: true,
-            preserveScroll: true,
-            replace: true,
-        });
-    }
+    const inHand = funds?.reduce((sum, row) => sum + row.balance, 0);
+    useRefresh(60000, ['rows', 'total', 'count', 'months', 'funds']);
 
     return (
-        <AdminPageContent>
+        <FinancePage
+            title={t('finance.donations.title')}
+            hint={t('finance.donations.description')}
+            actions={
+                <>
+                    <Button onClick={() => setAsking({ what: 'add' })}>
+                        <Plus aria-hidden="true" />
+                        {t('finance.donations.add')}
+                    </Button>
+                    <Button asChild variant="outline">
+                        <a href={exportMethod.url({ query: used(filters) })}>
+                            <Download aria-hidden="true" />
+                            {t('finance.download')}
+                        </a>
+                    </Button>
+                </>
+            }
+        >
             <Head title={t('finance.donations.title')} />
-            <AdminPageHeader
-                title={t('finance.donations.title')}
-                description={t('finance.donations.description')}
-                actions={
-                    <>
-                        <Button onClick={() => setAdding(true)}>
-                            <Plus className="size-4" />
-                            {t('finance.donations.add')}
-                        </Button>
-                        <Button asChild variant="outline">
-                            <a
-                                href={exportMethod.url({
-                                    query: used(filters),
-                                })}
-                            >
-                                <Download className="size-4" />
-                                {t('finance.download')}
-                            </a>
-                        </Button>
-                    </>
-                }
-            />
 
             {funds && (
                 <Panel
                     title={t('finance.donations.funds')}
                     hint={t('finance.donations.fundsHint')}
                 >
-                    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                        {funds.map((fund) => (
+                    <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+                        {funds.map((row) => (
                             <li
-                                key={fund.kind}
+                                key={row.kind}
                                 className="flex min-w-0 flex-col gap-1 rounded-xl border border-border p-3"
                             >
                                 <p className="text-sm text-muted-foreground">
-                                    {fundName(fund.kind)}
+                                    {fund.name(row.kind)}
                                 </p>
-                                <p className="text-xl font-bold">
-                                    <Money value={fund.balance} />
+                                <p
+                                    className={`text-xl font-bold ${row.balance < 0 ? 'text-danger-ink' : ''}`}
+                                >
+                                    <Money value={row.balance} />
                                 </p>
-                                {fund.locked && (
-                                    <p className="flex items-center gap-1 text-xs text-warning-ink">
+                                {row.balance < 0 && (
+                                    <p className="text-xs text-danger-ink">
+                                        {t('finance.donations.below')}
+                                    </p>
+                                )}
+                                {row.locked && (
+                                    <p className="flex items-start gap-1 text-xs text-warning-ink">
                                         <Lock
-                                            className="size-3.5"
-                                            aria-hidden
+                                            className="mt-0.5 size-3.5 shrink-0"
+                                            aria-hidden="true"
                                         />
                                         {t('finance.donations.locked')}
                                     </p>
@@ -171,8 +202,13 @@ export default function Donations({
                                     <Button
                                         size="sm"
                                         variant="outline"
-                                        className="self-start"
-                                        onClick={() => setOpening(fund)}
+                                        className="mt-auto self-start"
+                                        onClick={() =>
+                                            setAsking({
+                                                what: 'opening',
+                                                fund: row,
+                                            })
+                                        }
                                     >
                                         {t('finance.donations.opening')}
                                     </Button>
@@ -183,98 +219,110 @@ export default function Donations({
                 </Panel>
             )}
 
+            <MonthPicker
+                optional
+                value={chosen.month}
+                onChange={(month) => apply({ month })}
+            />
+
             <Stats>
                 <Stat
+                    icon={Scale}
                     label={t(
                         filtered
                             ? 'finance.expenses.totalShown'
                             : 'finance.donations.total',
                     )}
                     value={<Money value={total} />}
+                    hint={t('finance.entries', { count: n(count) })}
                 />
+                <Stat
+                    icon={CalendarDays}
+                    label={t('finance.thisMonth')}
+                    value={<Money value={months.current} />}
+                    hint={t('finance.lastMonth', {
+                        amount: money(months.previous),
+                    })}
+                />
+                <Stat
+                    icon={History}
+                    label={t('finance.average')}
+                    value={
+                        <Money
+                            value={count > 0 ? Math.round(total / count) : 0}
+                        />
+                    }
+                />
+                {inHand !== undefined && (
+                    <Stat
+                        icon={Wallet}
+                        label={t('finance.donations.inHand')}
+                        value={<Money value={inHand} />}
+                        hint={t('finance.donations.inHandHint')}
+                    />
+                )}
             </Stats>
 
-            <form
-                onSubmit={(event: FormEvent) => {
-                    event.preventDefault();
-                    apply(draft);
-                }}
-                className={`${cardClass} grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-5`}
-            >
-                <Field label={t('finance.search')}>
-                    <input
-                        type="search"
-                        maxLength={100}
-                        className={inputClass}
+            <FilterCard loading={loading}>
+                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                    <SearchBox
+                        value={chosen.search}
                         placeholder={t('finance.donations.searchHint')}
-                        value={draft.search}
-                        onChange={(event) =>
-                            setDraft({ ...draft, search: event.target.value })
-                        }
+                        onType={type}
                     />
-                </Field>
-                <Field label={t('finance.month')}>
-                    <input
-                        type="month"
-                        className={inputClass}
-                        value={draft.month}
-                        onChange={(event) =>
-                            apply({ ...draft, month: event.target.value })
-                        }
+                    <SelectBox
+                        label={t('finance.fundLabel')}
+                        all={t('finance.allFunds')}
+                        value={chosen.fund}
+                        options={fund.options(kinds)}
+                        onChange={(kind) => apply({ fund: kind })}
                     />
-                </Field>
-                <Field label={t('finance.fundLabel')}>
-                    <select
-                        className={inputClass}
-                        value={draft.fund}
-                        onChange={(event) =>
-                            apply({ ...draft, fund: event.target.value })
-                        }
-                    >
-                        <option value="">{t('finance.all')}</option>
-                        {kinds.map((fund) => (
-                            <option key={fund} value={fund}>
-                                {fundName(fund)}
-                            </option>
-                        ))}
-                    </select>
-                </Field>
-                {branches.length > 0 && (
-                    <Field label={t('finance.branch')}>
-                        <select
-                            className={inputClass}
-                            value={draft.branch_id}
-                            onChange={(event) =>
-                                apply({
-                                    ...draft,
-                                    branch_id: event.target.value,
-                                })
-                            }
-                        >
-                            <option value="">{t('finance.all')}</option>
-                            {branches.map((item) => (
-                                <option key={item.id} value={item.id}>
-                                    {item.name}
-                                </option>
-                            ))}
-                        </select>
-                    </Field>
-                )}
-                <div>
-                    <Button type="submit">{t('finance.show')}</Button>
+                    {branches.length > 0 && (
+                        <SelectBox
+                            label={t('finance.branch')}
+                            all={t('finance.allBranches')}
+                            value={chosen.branch_id}
+                            options={asOptions(branches)}
+                            onChange={(branch_id) => apply({ branch_id })}
+                        />
+                    )}
+                    {filtered && (
+                        <ClearFilters onClear={() => apply(NOTHING)} />
+                    )}
                 </div>
-            </form>
+            </FilterCard>
 
             {rows.data.length === 0 ? (
-                <EmptyCard>
-                    {t(
+                <Empty
+                    icon={HandHeart}
+                    title={t(
                         filtered
                             ? 'finance.noMatches'
                             : 'finance.donations.empty',
                     )}
-                </EmptyCard>
+                    text={t(
+                        filtered
+                            ? 'finance.noMatchesHint'
+                            : 'finance.donations.emptyHint',
+                    )}
+                >
+                    {filtered ? (
+                        <Button
+                            variant="outline"
+                            onClick={() => apply(NOTHING)}
+                        >
+                            {t('finance.clear')}
+                        </Button>
+                    ) : (
+                        <Button onClick={() => setAsking({ what: 'add' })}>
+                            <Plus aria-hidden="true" />
+                            {t('finance.donations.add')}
+                        </Button>
+                    )}
+                </Empty>
             ) : (
                 <Table
+                    wide
                     label={t('finance.donations.title')}
                     rows={rows.data}
                     faded={(row) => row.cancelled}
@@ -284,7 +332,7 @@ export default function Donations({
                             main: true,
                             cell: (row) => (
                                 <>
-                                    <bdi className="break-words">
+                                    <bdi className="font-semibold break-words">
                                         {row.donor ??
                                             t('finance.donations.anonymous')}
                                     </bdi>{' '}
@@ -308,6 +356,11 @@ export default function Donations({
                                             </>
                                         )}
                                     </p>
+                                    {row.note && (
+                                        <p className="text-xs font-normal break-words text-muted-foreground">
+                                            <bdi>{row.note}</bdi>
+                                        </p>
+                                    )}
                                     {row.cancelled && (
                                         <p className="text-xs font-normal text-muted-foreground">
                                             <bdi>{row.cancelledBy}</bdi>:{' '}
@@ -319,13 +372,17 @@ export default function Donations({
                         },
                         {
                             label: t('finance.date'),
-                            cell: (row) => formatDate(row.date, locale),
+                            cell: (row) => (
+                                <span className="whitespace-nowrap">
+                                    {formatDate(row.date, locale)}
+                                </span>
+                            ),
                         },
                         {
                             label: t('finance.fundLabel'),
                             cell: (row) => (
                                 <>
-                                    {fundName(row.fund)}
+                                    {fund.name(row.fund)}
                                     <p className="text-xs text-muted-foreground">
                                         {t(`finance.method.${row.method}`)}
                                     </p>
@@ -351,55 +408,134 @@ export default function Donations({
                                     target="_blank"
                                     rel="noreferrer"
                                 >
-                                    <Printer className="size-4" />
+                                    <Printer aria-hidden="true" />
                                     {t('finance.receipt')}
                                 </a>
                             </Button>
-                            {row.canCancel && (
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={() => setCancelling(row)}
-                                >
-                                    {t('finance.cancelEntry')}
-                                </Button>
-                            )}
+                            <RowMenu
+                                name={row.number}
+                                items={[
+                                    !row.cancelled && {
+                                        label: t('finance.expenses.change'),
+                                        icon: PencilLine,
+                                        onSelect: () =>
+                                            setAsking({ what: 'change', row }),
+                                    },
+                                    {
+                                        label: t(
+                                            row.cancelled
+                                                ? 'finance.again'
+                                                : 'finance.similar',
+                                        ),
+                                        icon: Copy,
+                                        onSelect: () =>
+                                            setAsking({
+                                                what: 'add',
+                                                start: {
+                                                    row,
+                                                    date: row.cancelled
+                                                        ? row.date
+                                                        : undefined,
+                                                },
+                                            }),
+                                    },
+                                    row.canCancel && {
+                                        label: t('finance.fixAmount'),
+                                        icon: ReceiptText,
+                                        onSelect: () =>
+                                            setAsking({
+                                                what: 'cancel',
+                                                row,
+                                                again: true,
+                                            }),
+                                    },
+                                    row.canCancel && {
+                                        label: t('finance.cancelEntry'),
+                                        icon: XCircle,
+                                        destructive: true,
+                                        onSelect: () =>
+                                            setAsking({
+                                                what: 'cancel',
+                                                row,
+                                                again: false,
+                                            }),
+                                    },
+                                ]}
+                            />
                         </>
                     )}
                 />
             )}
             <Pager links={rows.links} />
 
-            {adding && (
+            {asking?.what === 'add' && (
                 <DonationForm
+                    start={asking.start}
                     kinds={kinds}
                     branches={branches}
-                    onClose={() => setAdding(false)}
+                    onClose={close}
                 />
             )}
-            {opening && (
-                <OpeningForm fund={opening} onClose={() => setOpening(null)} />
+            {asking?.what === 'change' && (
+                <DonationForm
+                    row={asking.row}
+                    kinds={kinds}
+                    branches={branches}
+                    onClose={close}
+                />
             )}
-            {cancelling && (
+            {asking?.what === 'opening' && (
+                <OpeningForm fund={asking.fund} onClose={close} />
+            )}
+            {asking?.what === 'cancel' && (
                 <CancelDialog
-                    url={cancel.url(cancelling.id)}
-                    title={t('finance.cancelEntry')}
-                    text={t('finance.cancelEntryHint', {
-                        number: cancelling.number,
-                    })}
-                    action={t('finance.cancelEntry')}
-                    onClose={() => setCancelling(null)}
+                    url={cancel.url(asking.row.id)}
+                    title={t(
+                        asking.again
+                            ? 'finance.fixAmount'
+                            : 'finance.cancelEntry',
+                    )}
+                    text={t(
+                        asking.again
+                            ? 'finance.fixAmountHint'
+                            : 'finance.cancelEntryHint',
+                        { number: asking.row.number },
+                    )}
+                    action={t(
+                        asking.again
+                            ? 'finance.fixAmountGo'
+                            : 'finance.cancelEntry',
+                    )}
+                    onClose={close}
+                    onDone={
+                        asking.again
+                            ? () =>
+                                  setAsking({
+                                      what: 'add',
+                                      start: {
+                                          row: asking.row,
+                                          date: asking.row.date,
+                                      },
+                                  })
+                            : undefined
+                    }
                 />
             )}
-        </AdminPageContent>
+        </FinancePage>
     );
 }
 
 function DonationForm({
+    row,
+    start,
     kinds,
     branches,
     onClose,
 }: {
+    /** The donation whose details are changed; without it a new one is received. */
+    row?: Row;
+    /** What a new one begins with. */
+    start?: Start;
     kinds: string[];
     branches: Option[];
     onClose: () => void;
@@ -407,16 +543,17 @@ function DonationForm({
     const { t } = useI18n();
     const errors = useErrors();
     const { processing, options } = useMoneySave();
+    const from = row ?? start?.row;
     const [form, setForm] = useState({
-        fund: 'atiyat',
-        received_on: today(),
-        amount: '',
-        method: 'cash',
-        donor_name: '',
-        donor_phone: '',
-        reference: '',
-        note: '',
-        branch_id: '',
+        fund: start?.row.fund ?? 'atiyat',
+        received_on: start?.date ?? today(),
+        amount: start ? String(start.row.amount) : '',
+        method: start?.row.method ?? ('cash' as string),
+        donor_name: from?.donor ?? '',
+        donor_phone: from?.phone ?? '',
+        reference: row?.reference ?? '',
+        note: from?.note ?? '',
+        branch_id: String(start?.row.branchId ?? ''),
         request_key: newKey(),
     });
     const set = (change: Partial<typeof form>) =>
@@ -424,49 +561,87 @@ function DonationForm({
 
     return (
         <FormDialog
-            title={t('finance.donations.add')}
+            title={t(row ? 'finance.expenses.change' : 'finance.donations.add')}
+            text={
+                row
+                    ? t('finance.expenses.changeHint')
+                    : start && t('finance.againHint')
+            }
             onClose={onClose}
-            onSubmit={() => router.post(store.url(), form, options(onClose))}
+            onSubmit={() =>
+                row
+                    ? router.put(
+                          update.url(row.id),
+                          {
+                              donor_name: form.donor_name,
+                              donor_phone: form.donor_phone,
+                              reference: form.reference,
+                              note: form.note,
+                          },
+                          options(onClose),
+                      )
+                    : router.post(store.url(), form, options(onClose))
+            }
         >
             <div className="grid gap-3 sm:grid-cols-2">
-                <Field label={t('finance.fundLabel')} error={errors.fund}>
-                    <select
-                        className={inputClass}
-                        value={form.fund}
-                        onChange={(event) => set({ fund: event.target.value })}
-                    >
-                        {kinds.map((fund) => (
-                            <option key={fund} value={fund}>
-                                {t(`finance.fund.${fund}` as TranslationKey)}
-                            </option>
-                        ))}
-                    </select>
-                </Field>
-                <Field label={t('finance.amount')} error={errors.amount}>
-                    <AmountInput
-                        value={form.amount}
-                        invalid={Boolean(errors.amount)}
-                        onChange={(amount) => set({ amount })}
-                    />
-                </Field>
-                <Field label={t('finance.date')} error={errors.received_on}>
-                    <input
-                        type="date"
-                        required
-                        max={today()}
-                        className={inputClass}
-                        value={form.received_on}
-                        onChange={(event) =>
-                            set({ received_on: event.target.value })
-                        }
-                    />
-                </Field>
-                <Field label={t('finance.method')} error={errors.method}>
-                    <MethodSelect
-                        value={form.method}
-                        onChange={(method) => set({ method })}
-                    />
-                </Field>
+                {!row && (
+                    <>
+                        <Field
+                            label={t('finance.fundLabel')}
+                            error={errors.fund}
+                        >
+                            <select
+                                className={inputClass}
+                                value={form.fund}
+                                onChange={(event) =>
+                                    set({ fund: event.target.value })
+                                }
+                            >
+                                {kinds.map((fund) => (
+                                    <option key={fund} value={fund}>
+                                        {t(
+                                            `finance.fund.${fund}` as TranslationKey,
+                                        )}
+                                    </option>
+                                ))}
+                            </select>
+                        </Field>
+                        <Field
+                            label={t('finance.amount')}
+                            error={errors.amount}
+                        >
+                            <AmountInput
+                                value={form.amount}
+                                invalid={Boolean(errors.amount)}
+                                onChange={(amount) => set({ amount })}
+                            />
+                        </Field>
+                        <Field
+                            label={t('finance.date')}
+                            error={errors.received_on}
+                        >
+                            <input
+                                type="date"
+                                required
+                                max={today()}
+                                className={inputClass}
+                                value={form.received_on}
+                                onChange={(event) =>
+                                    set({ received_on: event.target.value })
+                                }
+                            />
+                        </Field>
+                        <Field
+                            label={t('finance.method')}
+                            error={errors.method}
+                        >
+                            <MethodSelect
+                                value={form.method}
+                                onChange={(method) => set({ method })}
+                            />
+                        </Field>
+                    </>
+                )}
                 <Field
                     label={t('finance.donations.donor')}
                     hint={t('finance.donations.donorHint')}
@@ -506,7 +681,7 @@ function DonationForm({
                         }
                     />
                 </Field>
-                {branches.length > 0 && (
+                {!row && branches.length > 0 && (
                     <Field label={t('finance.branch')} error={errors.branch_id}>
                         <select
                             className={inputClass}
@@ -536,7 +711,9 @@ function DonationForm({
                 />
             </Field>
             <FormButtons
-                label={t('finance.donations.save')}
+                label={t(
+                    row ? 'finance.saveChanges' : 'finance.donations.save',
+                )}
                 processing={processing}
                 onCancel={onClose}
             />

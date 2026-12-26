@@ -98,16 +98,21 @@ class StaffController extends Controller
             'subject_ids.*' => ['integer', 'distinct', Rule::exists('subjects', 'id')->where('tenant_id', $tenant->id)],
         ]);
 
-        $user = User::create([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'password' => Str::password(32),
-            'email_verified_at' => now(),
-        ]);
-        $tenant->users()->attach($user->id, ['role' => Tenant::ROLE_STAFF]);
+        // All or nothing: the plan may have no place for another login.
+        $user = DB::transaction(function () use ($tenant, $validated): User {
+            $user = User::create([
+                'name' => $validated['name'],
+                'email' => $validated['email'],
+                'password' => Str::password(32),
+                'email_verified_at' => now(),
+            ]);
+            $tenant->users()->attach($user->id, ['role' => Tenant::ROLE_STAFF]);
 
-        $this->syncAssignments($tenant, $user, $validated['class_ids']);
-        $this->syncSubjectAssignments($tenant, $user, $validated['subject_ids'] ?? [], $validated['class_ids']);
+            $this->syncAssignments($tenant, $user, $validated['class_ids']);
+            $this->syncSubjectAssignments($tenant, $user, $validated['subject_ids'] ?? [], $validated['class_ids']);
+
+            return $user;
+        });
 
         try {
             $status = Password::sendResetLink(['email' => $user->email]);

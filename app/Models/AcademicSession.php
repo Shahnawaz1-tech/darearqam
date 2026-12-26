@@ -76,7 +76,8 @@ class AcademicSession extends TenantOwnedModel
 
     /**
      * archived, completed (closed), inactive, upcoming, ended (the last day has
-     * passed but nobody closed it yet) or active.
+     * passed but nobody closed it yet) or active. Without a date it is today in
+     * the madrasa, not on the server, that counts.
      */
     public function operationalStatus(?Carbon $date = null): string
     {
@@ -90,7 +91,7 @@ class AcademicSession extends TenantOwnedModel
             return 'inactive';
         }
 
-        $date ??= today();
+        $date ??= Carbon::parse(app(TenantContext::class)->today()->toDateString());
 
         if ($this->starts_at !== null && $date->lessThan($this->starts_at)) {
             return 'upcoming';

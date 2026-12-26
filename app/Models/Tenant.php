@@ -2,14 +2,20 @@
 
 namespace App\Models;
 
+use App\Services\PlanLimits;
 use App\Services\SubscriptionSettings;
 use App\Support\Homepage\PublicImage;
 use App\Support\Homepage\PublicTenant;
+use App\Support\MadrasaAddress;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
@@ -27,10 +33,18 @@ use Illuminate\Support\Str;
  * @property bool $is_trial
  * @property Carbon|null $access_ends_on
  * @property int|null $student_limit_override
+ * @property int|null $staff_limit_override
+ * @property int|null $branch_limit_override
  * @property Carbon|null $setup_dismissed_at
+ * @property string|null $registration_number
+ * @property string|null $whatsapp
+ * @property string|null $country Two letters, as in ISO 3166.
+ * @property Carbon|null $deleted_at
+ * @property string|null $status_before_deletion
  * @property bool $website_enabled
  * @property bool $admissions_open
  * @property-read Plan|null $plan
+ * @property-read Subscription|null $lastSubscription
  * @property-read User|null $applicant
  * @property string|null $logo_path
  * @property string|null $default_locale
@@ -72,7 +86,10 @@ class Tenant extends Model
             'is_trial' => 'boolean',
             'access_ends_on' => 'date',
             'student_limit_override' => 'integer',
+            'staff_limit_override' => 'integer',
+            'branch_limit_override' => 'integer',
             'setup_dismissed_at' => 'datetime',
+            'deleted_at' => 'datetime',
             'website_enabled' => 'boolean',
             'admissions_open' => 'boolean',
         ];
@@ -96,6 +113,9 @@ class Tenant extends Model
             ?? (PublicTenant::isConfigured($this) ? '/madrasa-logo.png' : '/images/madrasa.svg');
     }
 
+    /** Where its day begins, unless it says otherwise. */
+    public const TIMEZONE = 'Asia/Karachi';
+
     /** Applied, waiting for the platform owner. Nobody can use it yet. */
     public const STATUS_PENDING = 'pending';
 
@@ -106,7 +126,13 @@ class Tenant extends Model
 
     public const STATUS_REJECTED = 'rejected';
 
-    public const STATUSES = [self::STATUS_PENDING, self::STATUS_ACTIVE, self::STATUS_SUSPENDED, self::STATUS_REJECTED];
+    /** Deleted by the platform owner. Every record is kept, so it can be restored. */
+    public const STATUS_DELETED = 'deleted';
+
+    public const STATUSES = [self::STATUS_PENDING, self::STATUS_ACTIVE, self::STATUS_SUSPENDED, self::STATUS_REJECTED, self::STATUS_DELETED];
+
+    /** Its people are treated as if they were not members. */
+    public const NOT_OPEN = [self::STATUS_PENDING, self::STATUS_REJECTED, self::STATUS_DELETED];
 
     /** Active, but the trial or plan ended and the grace days are running. */
     public const ACCESS_GRACE = 'grace';
@@ -146,7 +172,7 @@ class Tenant extends Model
         $base = mb_substr(Str::slug($name), 0, 60) ?: 'madrasa';
         $slug = $base;
 
-        for ($number = 2; static::query()->where('slug', $slug)->exists(); $number++) {
+        for ($number = 2; in_array($slug, MadrasaAddress::RESERVED, true) || static::query()->where('slug', $slug)->exists(); $number++) {
             $slug = "{$base}-{$number}";
         }
 
@@ -196,15 +222,27 @@ class Tenant extends Model
     /** Most active students allowed, or null for no limit. */
     public function studentLimit(): ?int
     {
-        return $this->student_limit_override
-            ?? ($this->plan_id !== null
-                ? $this->plan?->student_limit
-                : ($this->is_trial ? app(SubscriptionSettings::class)->get()['trial_student_limit'] : null));
+        return $this->planLimit(PlanLimits::STUDENT);
     }
 
-    private function today(): string
+    /**
+     * How many of one kind it may have, or null for no limit: its own number,
+     * else that of its plan, else that of the free trial.
+     *
+     * @param  value-of<PlanLimits::KINDS>  $kind
+     */
+    public function planLimit(string $kind): ?int
     {
-        return CarbonImmutable::now($this->timezone ?: 'Asia/Karachi')->toDateString();
+        return $this->getAttribute("{$kind}_limit_override")
+            ?? ($this->plan_id !== null
+                ? $this->plan?->getAttribute("{$kind}_limit")
+                : ($this->is_trial ? app(SubscriptionSettings::class)->get()["trial_{$kind}_limit"] : null));
+    }
+
+    /** The date where the madrasa is. */
+    public function today(): string
+    {
+        return CarbonImmutable::now($this->timezone ?: self::TIMEZONE)->toDateString();
     }
 
     /** @return BelongsTo<Plan, $this> */
@@ -213,10 +251,33 @@ class Tenant extends Model
         return $this->belongsTo(Plan::class);
     }
 
+    /** @return HasMany<Subscription, $this> */
+    public function subscriptions(): HasMany
+    {
+        return $this->hasMany(Subscription::class);
+    }
+
+    /**
+     * The period that runs now, or the one that comes after it.
+     *
+     * @return HasOne<Subscription, $this>
+     */
+    public function lastSubscription(): HasOne
+    {
+        return $this->hasOne(Subscription::class)
+            ->ofMany(['starts_on' => 'max', 'id' => 'max'], fn (Builder $query) => $query->whereIn('state', Subscription::LIVE));
+    }
+
     /** @return BelongsTo<User, $this> */
     public function applicant(): BelongsTo
     {
         return $this->belongsTo(User::class, 'applied_by_id');
+    }
+
+    /** @return Collection<int, User> */
+    public function owners(): Collection
+    {
+        return $this->users()->wherePivot('role', self::ROLE_OWNER)->get();
     }
 
     /**

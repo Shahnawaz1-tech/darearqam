@@ -9,6 +9,7 @@ import { AdminHeaderSearch } from '@/components/admin/admin-header-search';
 import { AdminBreadcrumb } from '@/components/admin/admin-breadcrumb';
 import { usePage } from '@inertiajs/react';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { useBrand } from '@/hooks/use-brand';
 import { useInitials } from '@/hooks/use-initials';
 import { useAppearance } from '@/hooks/use-appearance';
 import { Moon, Sun } from 'lucide-react';
@@ -59,6 +60,7 @@ function LayoutFrame({ children }: { children: React.ReactNode }) {
     const isDark = resolvedAppearance === 'dark';
     const can = page.props.auth.can ?? {};
     const { t, locale } = useI18n();
+    const brand = useBrand();
     const [now, setNow] = useState(() => new Date());
 
     useEffect(() => {
@@ -100,8 +102,7 @@ function LayoutFrame({ children }: { children: React.ReactNode }) {
                                 className="size-7 shrink-0 rounded-full object-contain"
                             />
                             <span className="max-w-[22vw] truncate text-xs font-bold text-foreground">
-                                {page.props.tenancy.current?.name ??
-                                    t('brand.name')}
+                                {brand.name}
                             </span>
                         </div>
                     </div>

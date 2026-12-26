@@ -1,26 +1,49 @@
-import { Head, router } from '@inertiajs/react';
-import { Download, Plus, Printer } from 'lucide-react';
+import { Head, router, usePage } from '@inertiajs/react';
+import {
+    Banknote,
+    CheckCircle2,
+    Download,
+    FilePlus2,
+    Pencil,
+    Plus,
+    Power,
+    PowerOff,
+    Printer,
+    SlidersHorizontal,
+    Trash2,
+    UserPlus,
+    Users,
+    Wallet,
+    XCircle,
+} from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { AdminPageContent } from '@/components/admin/admin-page-content';
-import { AdminPageHeader } from '@/components/admin/admin-page-header';
+import { Empty } from '@/components/academics/empty';
+import { RowMenu } from '@/components/academics/row-menu';
 import {
     ConfirmDialog,
-    EmptyCard,
     Field,
     FormButtons,
     type Option,
 } from '@/components/classwork/shared';
-import { formatDate, inputClass } from '@/components/exams/shared';
+import { formatDate, inputClass, percent } from '@/components/exams/shared';
 import {
     CancelDialog,
     FormDialog,
     useErrors,
 } from '@/components/finance/dialogs';
 import {
+    FinancePage,
+    MonthPicker,
+    MoreMenu,
+    PartTabs,
+    openTab,
+    useFunds,
+    usePart,
+} from '@/components/finance/page';
+import {
     AmountInput,
     MethodSelect,
     Money,
-    Panel,
     Pill,
     Stat,
     Stats,
@@ -32,6 +55,7 @@ import {
     type Method,
 } from '@/components/finance/shared';
 import { Button } from '@/components/ui/button';
+import { useRefresh } from '@/hooks/use-refresh';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
 import {
     exportMethod,
@@ -40,6 +64,7 @@ import {
     print,
 } from '@/routes/admin/salaries';
 import {
+    destroy as removePerson,
     store as storePerson,
     update as updatePerson,
 } from '@/routes/admin/salaries/people';
@@ -53,6 +78,7 @@ import {
 
 type Slip = {
     id: number;
+    personId: number;
     number: string;
     name: string | null;
     jobTitle: string | null;
@@ -81,6 +107,8 @@ type Person = {
     amount: number;
     active: boolean;
     canEdit: boolean;
+    /** Never had a slip, so nothing is lost with it. */
+    canRemove: boolean;
 };
 type Props = {
     month: string;
@@ -92,6 +120,8 @@ type Props = {
     funds: string[];
     branches: Option[];
 };
+
+const PARTS = ['slips', 'people'] as const;
 
 export default function Salaries({
     month,
@@ -106,398 +136,269 @@ export default function Salaries({
     const { t, n, locale } = useI18n();
     const money = useMoney();
     const { processing, options } = useMoneySave();
-    const errors = useErrors();
+    const { errors } = usePage().props;
+    const [part, setPart] = usePart(PARTS);
     const [dialog, setDialog] = useState<ReactNode>(null);
     const close = () => setDialog(null);
-    const [making, setMaking] = useState(false);
+    const [asking, setAsking] = useState<'make' | Person | null>(null);
+    useRefresh(60000, ['slips', 'totals', 'people']);
+
+    const live = slips.filter((slip) => slip.status !== 'cancelled');
+    const paid = live.filter((slip) => slip.status === 'paid');
     const payable = slips.filter((slip) => slip.canPay);
-    const statusPill = (slip: Slip) => (
-        <Pill
-            tone={
-                slip.status === 'paid'
-                    ? 'good'
-                    : slip.status === 'draft'
-                      ? 'wait'
-                      : 'quiet'
-            }
-        >
-            {t(
-                slip.status === 'draft'
-                    ? 'finance.status.pending'
-                    : slip.status === 'paid'
-                      ? 'finance.status.paid'
-                      : 'finance.status.cancelled',
-            )}
-        </Pill>
+    const active = people.filter((person) => person.active);
+    const waiting = active.filter(
+        (person) =>
+            person.amount > 0 &&
+            !live.some((slip) => slip.personId === person.id),
     );
+    const paidPart = percent(totals.paid, totals.net);
+    const addPerson = () =>
+        setDialog(
+            <PersonForm
+                accounts={accounts}
+                branches={branches}
+                taken={people.map((person) => person.userId)}
+                onClose={close}
+            />,
+        );
 
     return (
-        <AdminPageContent>
-            <Head title={t('finance.salaries.title')} />
-            <AdminPageHeader
-                title={t('finance.salaries.title')}
-                description={t('finance.salaries.description')}
-            />
-
-            <div className="flex flex-wrap items-end gap-3">
-                <Field label={t('finance.month')} error={errors.month}>
-                    <input
-                        type="month"
-                        className={inputClass}
-                        value={month}
-                        onChange={(event) =>
-                            event.target.value &&
-                            router.get(
-                                index.url(),
-                                { month: event.target.value },
-                                { preserveState: true, replace: true },
-                            )
-                        }
-                    />
-                </Field>
-                <Button
-                    onClick={() => setMaking(true)}
-                    disabled={people.length === 0}
-                >
-                    {t('finance.salaries.make')}
-                </Button>
-                {payable.length > 0 && (
-                    <Button
-                        variant="outline"
-                        onClick={() =>
-                            setDialog(
-                                <PayForm
-                                    url={payAll.url()}
-                                    extra={{ month }}
-                                    funds={funds}
-                                    text={t('finance.salaries.payAllHint', {
-                                        count: n(payable.length),
-                                        amount: money(
-                                            payable.reduce(
-                                                (sum, slip) => sum + slip.net,
-                                                0,
-                                            ),
-                                        ),
-                                    })}
-                                    onClose={close}
-                                />,
-                            )
-                        }
-                    >
-                        {t('finance.salaries.payAll')}
-                    </Button>
-                )}
-                {slips.length > 0 && (
-                    <>
-                        <Button asChild variant="outline">
-                            <a
-                                href={print.url({ query: { month } })}
-                                target="_blank"
-                                rel="noreferrer"
-                            >
-                                <Printer className="size-4" />
-                                {t('finance.salaries.printAll')}
-                            </a>
-                        </Button>
-                        <Button asChild variant="outline">
-                            <a href={exportMethod.url({ query: { month } })}>
-                                <Download className="size-4" />
-                                {t('finance.download')}
-                            </a>
-                        </Button>
-                    </>
-                )}
-            </div>
-
-            <Stats>
-                <Stat
-                    label={t('finance.salaries.net')}
-                    value={<Money value={totals.net} />}
-                />
-                <Stat
-                    label={t('finance.paid')}
-                    value={<Money value={totals.paid} />}
-                    tone="good"
-                />
-                <Stat
-                    label={t('finance.left')}
-                    value={<Money value={totals.unpaid} />}
-                />
-            </Stats>
-
-            <Panel title={monthName(month, locale)}>
-                {slips.length === 0 ? (
-                    <EmptyCard>{t('finance.salaries.noSlips')}</EmptyCard>
-                ) : (
-                    <Table
-                        label={t('finance.salaries.title')}
-                        rows={slips}
-                        faded={(slip) => slip.status === 'cancelled'}
-                        columns={[
-                            {
-                                label: t('finance.salaries.name'),
-                                main: true,
-                                cell: (slip) => (
-                                    <>
-                                        <bdi className="font-medium">
-                                            {slip.name}
-                                        </bdi>
-                                        <p className="text-xs font-normal text-muted-foreground">
-                                            <bdi dir="ltr">{slip.number}</bdi>
-                                            {slip.jobTitle && (
-                                                <>
-                                                    {' · '}
-                                                    <bdi>{slip.jobTitle}</bdi>
-                                                </>
-                                            )}
-                                        </p>
-                                    </>
-                                ),
-                            },
-                            {
-                                label: t('finance.salaries.salary'),
-                                amount: true,
-                                cell: (slip) => <Money value={slip.basic} />,
-                            },
-                            {
-                                label: t('finance.salaries.changes'),
-                                amount: true,
-                                cell: (slip) => (
-                                    <>
-                                        {slip.additions > 0 && (
-                                            <p>
-                                                +{' '}
-                                                <Money value={slip.additions} />
-                                                <span className="block text-xs text-muted-foreground">
-                                                    <bdi>
-                                                        {slip.additionsNote}
-                                                    </bdi>
-                                                </span>
-                                            </p>
-                                        )}
-                                        {slip.deductions > 0 && (
-                                            <p>
-                                                −{' '}
-                                                <Money
-                                                    value={slip.deductions}
-                                                />
-                                                <span className="block text-xs text-muted-foreground">
-                                                    <bdi>
-                                                        {slip.deductionsNote}
-                                                    </bdi>
-                                                </span>
-                                            </p>
-                                        )}
-                                        {!slip.additions &&
-                                            !slip.deductions &&
-                                            '—'}
-                                    </>
-                                ),
-                            },
-                            {
-                                label: t('finance.salaries.net'),
-                                amount: true,
-                                cell: (slip) => (
-                                    <Money
-                                        value={slip.net}
-                                        className="font-semibold"
-                                    />
-                                ),
-                            },
-                            {
-                                label: t('finance.statusLabel'),
-                                cell: (slip) => (
-                                    <>
-                                        {statusPill(slip)}
-                                        <p className="text-xs text-muted-foreground">
-                                            {slip.paidOn &&
-                                                formatDate(slip.paidOn, locale)}
-                                            {slip.fund &&
-                                                ` · ${t(`finance.fund.${slip.fund}` as TranslationKey)}`}
-                                            <bdi>{slip.cancelReason}</bdi>
-                                        </p>
-                                    </>
-                                ),
-                            },
-                        ]}
-                        actions={(slip) => (
-                            <>
-                                {slip.canPay && (
-                                    <Button
-                                        size="sm"
-                                        onClick={() =>
-                                            setDialog(
-                                                <PayForm
-                                                    url={pay.url(slip.id)}
-                                                    funds={funds}
-                                                    text={t(
-                                                        'finance.salaries.payHint',
-                                                        {
-                                                            name:
-                                                                slip.name ?? '',
-                                                            amount: money(
-                                                                slip.net,
-                                                            ),
-                                                        },
-                                                    )}
-                                                    onClose={close}
-                                                />,
-                                            )
-                                        }
-                                    >
-                                        {t('finance.salaries.pay')}
-                                    </Button>
-                                )}
-                                {slip.canChange && (
-                                    <Button
-                                        size="sm"
-                                        variant="outline"
-                                        onClick={() =>
-                                            setDialog(
-                                                <AdjustForm
-                                                    slip={slip}
-                                                    onClose={close}
-                                                />,
-                                            )
-                                        }
-                                    >
-                                        {t('finance.salaries.adjust')}
-                                    </Button>
-                                )}
-                                <Button asChild size="sm" variant="outline">
-                                    <a
-                                        href={printSlip.url(slip.id)}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                    >
-                                        {t('finance.print')}
-                                    </a>
-                                </Button>
-                                {slip.canCancel && (
-                                    <Button
-                                        size="sm"
-                                        variant="outline"
-                                        onClick={() =>
-                                            setDialog(
-                                                <CancelDialog
-                                                    url={cancel.url(slip.id)}
-                                                    title={t(
-                                                        'finance.cancelEntry',
-                                                    )}
-                                                    text={t(
-                                                        'finance.cancelEntryHint',
-                                                        {
-                                                            number: slip.number,
-                                                        },
-                                                    )}
-                                                    action={t(
-                                                        'finance.cancelEntry',
-                                                    )}
-                                                    onClose={close}
-                                                />,
-                                            )
-                                        }
-                                    >
-                                        {t('finance.cancelEntry')}
-                                    </Button>
-                                )}
-                            </>
-                        )}
-                    />
-                )}
-            </Panel>
-
-            <Panel
-                title={t('finance.salaries.people')}
-                hint={t('finance.salaries.peopleHint')}
-                actions={
+        <FinancePage
+            title={t('finance.salaries.title')}
+            hint={t('finance.salaries.description')}
+            actions={
+                part === 'people' ? (
                     canApprove && (
-                        <Button
-                            onClick={() =>
-                                setDialog(
-                                    <PersonForm
-                                        accounts={accounts}
-                                        branches={branches}
-                                        taken={people.map((p) => p.userId)}
-                                        onClose={close}
-                                    />,
-                                )
-                            }
-                        >
-                            <Plus className="size-4" />
+                        <Button onClick={addPerson}>
+                            <UserPlus aria-hidden="true" />
                             {t('finance.salaries.addPerson')}
                         </Button>
                     )
-                }
-            >
-                {people.length === 0 ? (
-                    <EmptyCard>{t('finance.salaries.noPeople')}</EmptyCard>
                 ) : (
-                    <Table
-                        label={t('finance.salaries.people')}
-                        rows={people}
-                        faded={(person) => !person.active}
-                        columns={[
-                            {
-                                label: t('finance.salaries.name'),
-                                main: true,
-                                cell: (person) => (
-                                    <>
-                                        <bdi>{person.name}</bdi>{' '}
-                                        {!person.active && (
-                                            <Pill tone="quiet">
-                                                {t('finance.setup.off')}
-                                            </Pill>
-                                        )}
-                                    </>
-                                ),
-                            },
-                            {
-                                label: t('finance.salaries.job'),
-                                cell: (person) => (
-                                    <bdi>
-                                        {[person.jobTitle, person.branch]
-                                            .filter(Boolean)
-                                            .join(' · ') || '—'}
-                                    </bdi>
-                                ),
-                            },
-                            {
-                                label: t('finance.salaries.monthly'),
-                                amount: true,
-                                cell: (person) => (
-                                    <Money value={person.amount} />
-                                ),
-                            },
-                        ]}
-                        actions={(person) =>
-                            person.canEdit && (
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={() =>
-                                        setDialog(
-                                            <PersonForm
-                                                person={person}
-                                                accounts={accounts}
-                                                branches={branches}
-                                                taken={people.map(
-                                                    (p) => p.userId,
-                                                )}
-                                                onClose={close}
-                                            />,
-                                        )
-                                    }
-                                >
-                                    {t('finance.setup.change')}
-                                </Button>
+                    <>
+                        {payable.length > 0 && (
+                            <Button
+                                onClick={() =>
+                                    setDialog(
+                                        <PayForm
+                                            url={payAll.url()}
+                                            extra={{ month }}
+                                            funds={funds}
+                                            text={t(
+                                                'finance.salaries.payAllHint',
+                                                {
+                                                    count: n(payable.length),
+                                                    amount: money(
+                                                        payable.reduce(
+                                                            (sum, slip) =>
+                                                                sum + slip.net,
+                                                            0,
+                                                        ),
+                                                    ),
+                                                },
+                                            )}
+                                            onClose={close}
+                                        />,
+                                    )
+                                }
+                            >
+                                <Banknote aria-hidden="true" />
+                                {t('finance.salaries.payAll')}
+                            </Button>
+                        )}
+                        {slips.length > 0 && (
+                            <MoreMenu
+                                items={[
+                                    {
+                                        label: t('finance.salaries.printAll'),
+                                        icon: Printer,
+                                        print: true,
+                                        file: print.url({ query: { month } }),
+                                    },
+                                    {
+                                        label: t('finance.download'),
+                                        icon: Download,
+                                        file: exportMethod.url({
+                                            query: { month },
+                                        }),
+                                    },
+                                ]}
+                            />
+                        )}
+                    </>
+                )
+            }
+        >
+            <Head title={t('finance.salaries.title')} />
+
+            <PartTabs
+                label={t('finance.salaries.title')}
+                value={part}
+                onChange={setPart}
+                parts={[
+                    {
+                        key: 'slips',
+                        label: t('finance.salaries.slips'),
+                        icon: Banknote,
+                        count: live.length,
+                    },
+                    {
+                        key: 'people',
+                        label: t('finance.salaries.people'),
+                        icon: Users,
+                        count: active.length,
+                    },
+                ]}
+            />
+
+            {part === 'slips' ? (
+                <>
+                    <MonthPicker
+                        value={month}
+                        ahead={1}
+                        onChange={(next) =>
+                            router.get(
+                                index.url(),
+                                { month: next, tab: 'slips' },
+                                {
+                                    preserveState: true,
+                                    preserveScroll: true,
+                                    replace: true,
+                                },
                             )
                         }
                     />
-                )}
-            </Panel>
+                    {errors.month && (
+                        <p role="alert" className="text-sm text-danger-ink">
+                            {errors.month}
+                        </p>
+                    )}
 
-            {making && (
+                    <Stats>
+                        <Stat
+                            icon={Wallet}
+                            label={t('finance.salaries.net')}
+                            value={<Money value={totals.net} />}
+                            hint={monthName(month, locale)}
+                        />
+                        <Stat
+                            icon={CheckCircle2}
+                            label={t('finance.paid')}
+                            value={<Money value={totals.paid} />}
+                            tone="good"
+                            bar={paidPart}
+                            hint={t('finance.salaries.paidOf', {
+                                paid: n(paid.length),
+                                total: n(live.length),
+                            })}
+                        />
+                        <Stat
+                            icon={Banknote}
+                            label={t('finance.left')}
+                            value={<Money value={totals.unpaid} />}
+                            hint={t('finance.entries', {
+                                count: n(live.length - paid.length),
+                            })}
+                        />
+                        <Stat
+                            icon={Users}
+                            label={t('finance.salaries.without')}
+                            value={n(waiting.length)}
+                            hint={monthName(month, locale)}
+                        />
+                    </Stats>
+
+                    {waiting.length > 0 && slips.length > 0 && (
+                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-warning-border bg-warning-soft p-4 text-sm text-warning-ink">
+                            <p className="min-w-0">
+                                {t('finance.salaries.withoutNames', {
+                                    count: n(waiting.length),
+                                })}{' '}
+                                <bdi className="font-semibold">
+                                    {waiting
+                                        .slice(0, 4)
+                                        .map((person) => person.name)
+                                        .join(', ')}
+                                    {waiting.length > 4 && '…'}
+                                </bdi>
+                            </p>
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setAsking('make')}
+                            >
+                                <FilePlus2 aria-hidden="true" />
+                                {t('finance.salaries.make')}
+                            </Button>
+                        </div>
+                    )}
+
+                    {slips.length === 0 ? (
+                        <Empty
+                            icon={Banknote}
+                            title={t('finance.salaries.noSlips')}
+                            text={
+                                active.length === 0
+                                    ? t('finance.salaries.noPeople')
+                                    : t('finance.salaries.makeHint', {
+                                          month: monthName(month, locale),
+                                      })
+                            }
+                        >
+                            {active.length > 0 ? (
+                                <Button onClick={() => setAsking('make')}>
+                                    <FilePlus2 aria-hidden="true" />
+                                    {t('finance.salaries.make')}
+                                </Button>
+                            ) : (
+                                canApprove && (
+                                    <Button
+                                        onClick={() => {
+                                            setPart('people');
+                                            addPerson();
+                                        }}
+                                    >
+                                        <Plus aria-hidden="true" />
+                                        {t('finance.salaries.addPerson')}
+                                    </Button>
+                                )
+                            )}
+                        </Empty>
+                    ) : (
+                        <Slips
+                            slips={slips}
+                            funds={funds}
+                            onDialog={setDialog}
+                            onClose={close}
+                        />
+                    )}
+                </>
+            ) : people.length === 0 ? (
+                <Empty
+                    icon={Users}
+                    title={t('finance.salaries.noOne')}
+                    text={t('finance.salaries.noPeople')}
+                >
+                    {canApprove && (
+                        <Button onClick={addPerson}>
+                            <UserPlus aria-hidden="true" />
+                            {t('finance.salaries.addPerson')}
+                        </Button>
+                    )}
+                </Empty>
+            ) : (
+                <People
+                    people={people}
+                    accounts={accounts}
+                    branches={branches}
+                    onDialog={setDialog}
+                    onClose={close}
+                    onRemove={setAsking}
+                />
+            )}
+
+            {asking === 'make' && (
                 <ConfirmDialog
                     title={t('finance.salaries.make')}
                     text={t('finance.salaries.makeHint', {
@@ -510,14 +411,357 @@ export default function Salaries({
                         router.post(
                             makeSlips.url(),
                             { month },
-                            options(() => setMaking(false)),
+                            options(() => setAsking(null)),
                         )
                     }
-                    onClose={() => setMaking(false)}
+                    onClose={() => setAsking(null)}
+                />
+            )}
+            {asking !== null && asking !== 'make' && (
+                <ConfirmDialog
+                    title={t('finance.salaries.remove')}
+                    text={t('finance.salaries.removeHint', {
+                        name: asking.name,
+                    })}
+                    action={t('finance.salaries.remove')}
+                    processing={processing}
+                    onConfirm={() =>
+                        router.delete(
+                            removePerson.url(asking.id),
+                            options(() => setAsking(null)),
+                        )
+                    }
+                    onClose={() => setAsking(null)}
                 />
             )}
             {dialog}
-        </AdminPageContent>
+        </FinancePage>
+    );
+}
+
+function Slips({
+    slips,
+    funds,
+    onDialog,
+    onClose,
+}: {
+    slips: Slip[];
+    funds: string[];
+    onDialog: (dialog: ReactNode) => void;
+    onClose: () => void;
+}) {
+    const { t, locale } = useI18n();
+    const money = useMoney();
+    const fund = useFunds();
+    const status = {
+        draft: { tone: 'wait', label: 'finance.status.pending' },
+        paid: { tone: 'good', label: 'finance.status.paid' },
+        cancelled: { tone: 'quiet', label: 'finance.status.cancelled' },
+    } as const;
+    const change = (sign: string, amount: number, note: string | null) =>
+        amount > 0 && (
+            <p>
+                {sign} <Money value={amount} />
+                <span className="block text-xs text-muted-foreground">
+                    <bdi>{note}</bdi>
+                </span>
+            </p>
+        );
+
+    return (
+        <Table
+            wide
+            label={t('finance.salaries.slips')}
+            rows={slips}
+            faded={(slip) => slip.status === 'cancelled'}
+            columns={[
+                {
+                    label: t('finance.salaries.name'),
+                    main: true,
+                    cell: (slip) => (
+                        <>
+                            <bdi className="font-semibold">{slip.name}</bdi>
+                            <p className="text-xs font-normal text-muted-foreground">
+                                <bdi dir="ltr">{slip.number}</bdi>
+                                {slip.jobTitle && (
+                                    <>
+                                        {' · '}
+                                        <bdi>{slip.jobTitle}</bdi>
+                                    </>
+                                )}
+                            </p>
+                        </>
+                    ),
+                },
+                {
+                    label: t('finance.salaries.salary'),
+                    amount: true,
+                    cell: (slip) => <Money value={slip.basic} />,
+                },
+                {
+                    label: t('finance.salaries.changes'),
+                    amount: true,
+                    cell: (slip) =>
+                        slip.additions || slip.deductions ? (
+                            <>
+                                {change(
+                                    '+',
+                                    slip.additions,
+                                    slip.additionsNote,
+                                )}
+                                {change(
+                                    '−',
+                                    slip.deductions,
+                                    slip.deductionsNote,
+                                )}
+                            </>
+                        ) : (
+                            '—'
+                        ),
+                },
+                {
+                    label: t('finance.salaries.net'),
+                    amount: true,
+                    cell: (slip) => (
+                        <Money value={slip.net} className="font-semibold" />
+                    ),
+                },
+                {
+                    label: t('finance.statusLabel'),
+                    cell: (slip) => (
+                        <>
+                            <Pill tone={status[slip.status].tone}>
+                                {t(status[slip.status].label)}
+                            </Pill>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                                {[
+                                    slip.paidOn &&
+                                        formatDate(slip.paidOn, locale),
+                                    slip.fund && fund.name(slip.fund),
+                                    slip.cancelReason,
+                                ]
+                                    .filter(Boolean)
+                                    .join(' · ')}
+                            </p>
+                        </>
+                    ),
+                },
+            ]}
+            actions={(slip) => (
+                <>
+                    {slip.canPay ? (
+                        <Button
+                            size="sm"
+                            onClick={() =>
+                                onDialog(
+                                    <PayForm
+                                        url={pay.url(slip.id)}
+                                        funds={funds}
+                                        text={t('finance.salaries.payHint', {
+                                            name: slip.name ?? '',
+                                            amount: money(slip.net),
+                                        })}
+                                        onClose={onClose}
+                                    />,
+                                )
+                            }
+                        >
+                            {t('finance.salaries.pay')}
+                        </Button>
+                    ) : (
+                        <Button asChild size="sm" variant="outline">
+                            <a
+                                href={printSlip.url(slip.id)}
+                                target="_blank"
+                                rel="noreferrer"
+                            >
+                                <Printer aria-hidden="true" />
+                                {t('finance.print')}
+                            </a>
+                        </Button>
+                    )}
+                    <RowMenu
+                        name={`${slip.name ?? ''} ${slip.number}`}
+                        items={[
+                            slip.canChange && {
+                                label: t('finance.salaries.adjust'),
+                                icon: SlidersHorizontal,
+                                onSelect: () =>
+                                    onDialog(
+                                        <AdjustForm
+                                            slip={slip}
+                                            onClose={onClose}
+                                        />,
+                                    ),
+                            },
+                            slip.canPay && {
+                                label: t('finance.print'),
+                                icon: Printer,
+                                onSelect: openTab(printSlip.url(slip.id)),
+                            },
+                            slip.canCancel && {
+                                label: t('finance.cancelEntry'),
+                                icon: XCircle,
+                                destructive: true,
+                                onSelect: () =>
+                                    onDialog(
+                                        <CancelDialog
+                                            url={cancel.url(slip.id)}
+                                            title={t('finance.cancelEntry')}
+                                            text={t('finance.cancelEntryHint', {
+                                                number: slip.number,
+                                            })}
+                                            action={t('finance.cancelEntry')}
+                                            onClose={onClose}
+                                        />,
+                                    ),
+                            },
+                        ]}
+                    />
+                </>
+            )}
+        />
+    );
+}
+
+function People({
+    people,
+    accounts,
+    branches,
+    onDialog,
+    onClose,
+    onRemove,
+}: {
+    people: Person[];
+    accounts: Option[];
+    branches: Option[];
+    onDialog: (dialog: ReactNode) => void;
+    onClose: () => void;
+    onRemove: (person: Person) => void;
+}) {
+    const { t } = useI18n();
+    const { processing, options } = useMoneySave();
+
+    /** On and off is one press; everything else about the person stays. */
+    function turn(person: Person) {
+        if (processing) return;
+        router.put(
+            updatePerson.url(person.id),
+            {
+                user_id: person.userId,
+                name: person.name,
+                job_title: person.jobTitle,
+                monthly_amount: person.amount,
+                branch_id: person.branchId,
+                is_active: !person.active,
+            },
+            options(),
+        );
+    }
+
+    return (
+        <>
+            <p className="text-sm text-muted-foreground">
+                {t('finance.salaries.peopleHint')}{' '}
+                <span className="font-semibold text-foreground">
+                    {t('finance.salaries.monthlyTotal')}{' '}
+                    <Money
+                        value={people
+                            .filter((person) => person.active)
+                            .reduce((sum, person) => sum + person.amount, 0)}
+                    />
+                </span>
+            </p>
+            <Table
+                label={t('finance.salaries.people')}
+                rows={people}
+                faded={(person) => !person.active}
+                columns={[
+                    {
+                        label: t('finance.salaries.name'),
+                        main: true,
+                        cell: (person) => (
+                            <>
+                                <bdi className="font-semibold">
+                                    {person.name}
+                                </bdi>{' '}
+                                {!person.active && (
+                                    <Pill tone="quiet">
+                                        {t('finance.setup.off')}
+                                    </Pill>
+                                )}
+                            </>
+                        ),
+                    },
+                    {
+                        label: t('finance.salaries.job'),
+                        cell: (person) => (
+                            <bdi>
+                                {[person.jobTitle, person.branch]
+                                    .filter(Boolean)
+                                    .join(' · ') || '—'}
+                            </bdi>
+                        ),
+                    },
+                    {
+                        label: t('finance.salaries.monthly'),
+                        amount: true,
+                        cell: (person) => (
+                            <Money
+                                value={person.amount}
+                                className="font-semibold"
+                            />
+                        ),
+                    },
+                ]}
+                actions={(person) =>
+                    person.canEdit && (
+                        <>
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() =>
+                                    onDialog(
+                                        <PersonForm
+                                            person={person}
+                                            accounts={accounts}
+                                            branches={branches}
+                                            taken={people.map(
+                                                (other) => other.userId,
+                                            )}
+                                            onClose={onClose}
+                                        />,
+                                    )
+                                }
+                            >
+                                <Pencil aria-hidden="true" />
+                                {t('finance.setup.change')}
+                            </Button>
+                            <RowMenu
+                                name={person.name}
+                                items={[
+                                    {
+                                        label: t(
+                                            person.active
+                                                ? 'finance.setup.switchOff'
+                                                : 'finance.setup.switchOn',
+                                        ),
+                                        icon: person.active ? PowerOff : Power,
+                                        onSelect: () => turn(person),
+                                    },
+                                    person.canRemove && {
+                                        label: t('finance.salaries.remove'),
+                                        icon: Trash2,
+                                        destructive: true,
+                                        onSelect: () => onRemove(person),
+                                    },
+                                ]}
+                            />
+                        </>
+                    )
+                }
+            />
+        </>
     );
 }
 

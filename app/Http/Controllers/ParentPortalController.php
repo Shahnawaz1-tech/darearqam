@@ -23,6 +23,7 @@ use App\Models\WifaqEntry;
 use App\Notifications\AttendanceAlertRaised;
 use App\Services\Attendance\AttendanceSettings;
 use App\Services\Attendance\Days;
+use App\Services\Attendance\ParentReports;
 use App\Services\Attendance\Rate;
 use App\Services\Attendance\SessionClock;
 use App\Services\ExamResultService;
@@ -63,7 +64,8 @@ class ParentPortalController extends Controller
                 'title' => $news->data['title'] ?? '',
                 'message' => $news->data['message'] ?? '',
                 // Only the child of this parent is opened; its page checks that again.
-                'child' => $students->contains('id', $news->data['student_id'] ?? null) ? (int) $news->data['student_id'] : null,
+                'child' => $child = $students->contains('id', $news->data['student_id'] ?? null) ? (int) $news->data['student_id'] : null,
+                'report' => $child !== null && str_starts_with((string) ($news->data['action_url'] ?? ''), "/parent/children/{$child}/attendance-report?") ? $news->data['action_url'] : null,
                 'at' => $news->created_at?->toIso8601String(),
                 'isNew' => $news->read_at === null,
             ])->values(),
@@ -238,6 +240,16 @@ class ParentPortalController extends Controller
         $this->authorizeChild($request, $student, $context->current());
 
         return $printer->cards($exam, [$student]);
+    }
+
+    /** The weekly or monthly report, as the madrasa sends it. */
+    public function attendanceReport(Request $request, Student $student, TenantContext $context, ParentReports $reports, SessionClock $clock): HttpResponse
+    {
+        $this->authorizeChild($request, $student, $context->current());
+        $asked = $request->validate(['kind' => ['required', 'in:week,month'], 'from' => ['nullable', 'date_format:Y-m-d']]);
+        $student->load(['class:id,name', 'section:id,name']);
+
+        return $reports->print(collect([$student]), $reports->period($asked['kind'], min($asked['from'] ?? $clock->today(), $clock->today())));
     }
 
     /** A parent may open only a child they are linked to as guardian. */

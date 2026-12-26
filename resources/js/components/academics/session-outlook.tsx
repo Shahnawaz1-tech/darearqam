@@ -8,44 +8,32 @@ import {
     type SessionDates,
     type SessionUse,
 } from '@/components/academics/session-dates';
-import { SessionPill, usePeriod } from '@/components/academics/shared';
-import { isolate } from '@/components/admissions/isolate';
+import {
+    SessionPill,
+    useHijriPeriod,
+    usePeriod,
+} from '@/components/academics/shared';
 import { formatDate } from '@/components/exams/shared';
 import { Pill } from '@/components/finance/shared';
 import { useI18n } from '@/lib/i18n';
 
 const tag = (locale: string) => `${locale}-PK`;
 
-/** The day in words, with its Hijri date. That one can be a day off: the moon decides. */
-export function useLongDate() {
-    const { t, locale } = useI18n();
-    const words = (date: string, calendar: string, weekday: boolean) =>
-        new Intl.DateTimeFormat(`${tag(locale)}-u-ca-${calendar}-nu-latn`, {
-            ...(weekday && { weekday: 'long' }),
-            day: 'numeric',
-            month: 'long',
-            year: 'numeric',
-            timeZone: 'UTC',
-        }).format(new Date(`${date}T00:00:00Z`));
-
-    return (date: string) =>
-        isDate(date)
-            ? t('academics.sessionForm.longDate', {
-                  date: isolate(words(date, 'gregory', true)),
-                  hijri: isolate(words(date, 'islamic-umalqura', false)),
-              })
-            : undefined;
-}
-
-/** How long a period is, in the grammar of the language. */
-function useLength() {
+/** A number of days or months, in the grammar of the language. */
+export function useCount() {
     const { locale } = useI18n();
-    const count = (value: number, unit: 'day' | 'month') =>
+
+    return (value: number, unit: 'day' | 'month') =>
         new Intl.NumberFormat(`${tag(locale)}-u-nu-latn`, {
             style: 'unit',
             unit,
             unitDisplay: 'long',
         }).format(value);
+}
+
+/** How long a period is. */
+function useLength() {
+    const count = useCount();
 
     return (from: string, until: string) => {
         const days = daysIn(from, until);
@@ -63,17 +51,21 @@ export function SessionOutlook({
     use,
     dates,
     today,
+    offset,
     counts,
 }: {
     name: string;
     use: SessionUse;
     dates: SessionDates;
     today: string;
+    /** How many days the moon of the madrasa is away from the calculated one. */
+    offset: number;
     /** What already hangs on a session that exists. */
     counts?: { classes: number; enrollments: number };
 }) {
     const { t, n, locale } = useI18n();
     const period = usePeriod();
+    const hijri = useHijriPeriod(offset);
     const length = useLength();
     const status = sessionStatus(use, dates, today);
     const admissions = admissionState(use, dates, today);
@@ -138,7 +130,8 @@ export function SessionOutlook({
             }
         >
             <Fact label={t('academics.sessionForm.study')} mark="bg-chart-1">
-                {period(known(starts_at), known(ends_at))}
+                {!wrong && hijri(known(starts_at), known(ends_at))}
+                <Small>{period(known(starts_at), known(ends_at))}</Small>
                 {whole(starts_at, ends_at)}
             </Fact>
             <Fact

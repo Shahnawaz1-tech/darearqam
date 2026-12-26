@@ -160,7 +160,7 @@ test('a platform admin without a madrasa can review demo requests', function () 
         ->assertInertia(fn (Assert $page) => $page
             ->component('platform/demo-requests')
             ->where('requests.total', 1)
-            ->where('auth.can', ['platform.manage' => true]));
+            ->where('auth.can', ['platform.view' => true, 'platform.manage' => true, 'platform.money' => true, 'platform.help' => true]));
 
     $this->patch(route('platform.demo-requests.update', $demo), ['status' => 'resolved']);
 

@@ -4,7 +4,9 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
+/** @property Carbon|null $issue_date */
 class StudentCertificate extends TenantOwnedModel
 {
     protected $fillable = [

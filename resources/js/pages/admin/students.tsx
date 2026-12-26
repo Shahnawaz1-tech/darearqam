@@ -1,25 +1,19 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     Check,
-    ChevronLeft,
-    ChevronRight,
     GraduationCap,
     Loader2,
     PlusCircle,
-    Search,
-    Trash2,
-    UserPen,
     UserPlus,
     UsersRound,
-    X,
 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { formatDate } from '@/components/exams/shared';
-import { useStatusWords } from '@/lib/status-words';
 import { useI18n } from '@/lib/i18n';
 import { isolate } from '@/components/admissions/isolate';
-import type { LoginLinks } from '@/components/students/login-links-dialog';
-import { LoginLinksDialog } from '@/components/students/login-links-dialog';
+import { StudentRecords } from '@/components/students/student-records';
+import type { PaginatedStudents, StudentFilters } from '@/components/students/student-records';
+import { useNewLogins } from '@/components/students/use-new-logins';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -32,15 +26,11 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { toast } from 'sonner';
-import { EmptyState } from '@/components/ui/empty-state';
 import {
-    destroy,
     index,
-    restore,
     store,
     update,
 } from '@/actions/App/Http/Controllers/Admin/StudentController';
-import { show } from '@/actions/App/Http/Controllers/Admin/StudentProfileController';
 import { bulkPromote } from '@/actions/App/Http/Controllers/Admin/StudentEnrollmentController';
 import { useOptionalSidebar } from '@/components/ui/sidebar';
 import { MobileStudents } from '@/components/mobile/screens/MobileStudents';
@@ -55,84 +45,9 @@ import type {
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-interface Student {
-    id: number;
-    name: string;
-    father_name: string | null;
-    date_of_birth?: string | null;
-    phone?: string | null;
-    address?: string | null;
-    previous_school?: string | null;
-    requested_class?: string | null;
-    admission_approved?: boolean | null;
-    mother_name?: string | null;
-    b_form?: string | null;
-    distinguishing_mark?: string | null;
-    study_program?: string | null;
-    previous_class?: string | null;
-    academic_qualification?: string | null;
-    city?: string | null;
-    district?: string | null;
-    has_two_photos?: boolean;
-    has_b_form_copy?: boolean;
-    has_father_cnic_copy?: boolean;
-    has_previous_certificate?: boolean;
-    monthly_fee?: string | null;
-    parent_declaration_accepted?: boolean;
-    parent_signature_name?: string | null;
-    declaration_date?: string | null;
-    admission_approved_by?: string | null;
-    madrasa_stamp_present?: boolean;
-    student_login?: { email: string; active: boolean } | null;
-    parent_login?: { email: string; active: boolean } | null;
-    roll_number: string | null;
-    admission_number: string | null;
-    gender: string;
-    status: string;
-    class: { id: number; name: string } | null;
-    admitted_at: string | null;
-    deleted_at: string | null;
-    photo_url: string | null;
-}
-
-
-
 interface StudentOverview {
     total_students: number;
     active_students: number;
-}
-
-
-
-
-
-
-interface PaginationLink {
-    url: string | null;
-    label: string;
-    active: boolean;
-}
-
-interface PaginatedStudents {
-    data: Student[];
-    current_page: number;
-    last_page: number;
-    per_page: number;
-    total: number;
-    links: PaginationLink[];
-}
-
-interface Filters {
-    search?: string;
-    class_id?: string;
-    status?: string;
-    gender?: string;
-    academic_year?: string;
-    hifz?: string;
-    trashed?: string;
-    branch_id?: string;
-    section_id?: string;
-    academic_session_id?: string;
 }
 
 interface BulkPromotionForm {
@@ -161,71 +76,11 @@ interface Props extends Record<string, unknown> {
     sections: SectionOption[];
     teachers: TeacherOption[];
     overview: StudentOverview;
-    filters: Filters;
+    filters: StudentFilters;
     canManageStudents: boolean;
     canOverrideCapacity: boolean;
     canArchive: boolean;
     admissionStudent: (StudentFormData & { id: number; admission_number: string | null }) | null;
-}
-
-
-
-
-
-
-
-// ─── Constants ────────────────────────────────────────────────────────────────
-
-const statusBadge: Record<string, string> = {
-    active: 'bg-success-soft text-success-ink',
-    pending_admission: 'bg-warning-soft text-warning-ink',
-    inactive: 'bg-subtle text-foreground-tertiary',
-    suspended: 'bg-warning-soft text-warning-ink',
-    transferred: 'bg-iris-soft text-iris-ink',
-    graduated: 'bg-info-soft text-info-ink',
-    dropped: 'bg-danger-soft text-danger-ink',
-    withdrawn: 'bg-danger-soft text-danger-ink',
-};
-
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-function formDataFromStudent(s: Student): StudentFormData {
-    return {
-        ...emptyForm,
-        name: s.name,
-        father_name: s.father_name ?? '',
-        date_of_birth: s.date_of_birth ?? '',
-        phone: s.phone ?? '',
-        address: s.address ?? '',
-        previous_school: s.previous_school ?? '',
-        requested_class: s.requested_class ?? '',
-        admission_approved: s.admission_approved === null || s.admission_approved === undefined ? '' : s.admission_approved ? '1' : '0',
-        mother_name: s.mother_name ?? '',
-        b_form: s.b_form ?? '',
-        distinguishing_mark: s.distinguishing_mark ?? '',
-        study_program: s.study_program ?? '',
-        previous_class: s.previous_class ?? '',
-        academic_qualification: s.academic_qualification ?? '',
-        city: s.city ?? '',
-        district: s.district ?? '',
-        has_two_photos: s.has_two_photos ? '1' : '0',
-        has_b_form_copy: s.has_b_form_copy ? '1' : '0',
-        has_father_cnic_copy: s.has_father_cnic_copy ? '1' : '0',
-        has_previous_certificate: s.has_previous_certificate ? '1' : '0',
-        monthly_fee: s.monthly_fee ?? '',
-        parent_declaration_accepted: s.parent_declaration_accepted ? '1' : '0',
-        parent_signature_name: s.parent_signature_name ?? '',
-        declaration_date: s.declaration_date ?? '',
-        admission_approved_by: s.admission_approved_by ?? '',
-        madrasa_stamp_present: s.madrasa_stamp_present ? '1' : '0',
-        class_id: s.class?.id.toString() ?? '',
-        roll_number: s.roll_number ?? '',
-        gender: s.gender,
-        status: s.status,
-        admission_date: s.admitted_at ? s.admitted_at.split('T')[0] : '',
-        session: '',
-        academic_session_id: '',
-    };
 }
 
 // ─── Form fields ──────────────────────────────────────────────────────────────
@@ -453,7 +308,6 @@ function StudentsDesktop({
 }: Props) {
     const { url } = usePage();
     const admissionMode = new URL(url, typeof window === 'undefined' ? 'http://localhost' : window.location.origin).pathname === '/admin/admission';
-    const word = useStatusWords();
     const { locale } = useAppLocale();
     const { t } = useI18n();
     const admissionLang: AdmissionLang = locale;
@@ -487,20 +341,10 @@ function StudentsDesktop({
         }
     }, [admissionMode, admissionStudent?.id]);
 
-    // Edit state — keyed by student id
-    const [editingId, setEditingId] = useState<number | null>(null);
-    const [editData, setEditData] = useState<StudentFormData>(emptyForm);
-    const [editErrors, setEditErrors] = useState<FormErrors>({});
-    const [editProcessing, setEditProcessing] = useState(false);
-
-    // Filter state (controlled locally, applied on change)
-    const [search, setSearch] = useState(filters.search ?? '');
-    const [classId, setClassId] = useState(filters.class_id ?? '');
-    const [branchId, setBranchId] = useState(filters.branch_id ?? '');
-    const [sectionId, setSectionId] = useState(filters.section_id ?? '');
-    const [sessionId, setSessionId] = useState(filters.academic_session_id ?? '');
-    const [status, setStatus] = useState(filters.status ?? '');
-    const [trashed, setTrashed] = useState(filters.trashed ?? '0');
+    // The class cards and the list narrow the same query, sent on every choice.
+    const [query, setQuery] = useState<StudentFilters>(filters);
+    const [loading, setLoading] = useState(false);
+    const classId = query.class_id ?? '';
     const [selectedIds, setSelectedIds] = useState<number[]>([]);
     const [bulkDialogOpen, setBulkDialogOpen] = useState(false);
     const [bulkForm, setBulkForm] = useState<BulkPromotionForm>({
@@ -515,67 +359,38 @@ function StudentsDesktop({
 
     // ── Filter helpers ──────────────────────────────────────────────────────
 
-    function applyFilters(overrides: Partial<Filters> = {}) {
-        const params: Filters = {
-            search: search || undefined,
-            class_id: classId || undefined,
-            branch_id: branchId || undefined,
-            section_id: sectionId || undefined,
-            academic_session_id: sessionId || undefined,
-            status: status || undefined,
-            trashed: trashed === '1' ? '1' : undefined,
-            ...overrides,
-        };
-        // Remove empty keys
-        const clean: Record<string, string> = {};
-        Object.entries(params).forEach(([k, v]) => {
-            if (v !== undefined && v !== '') clean[k] = v;
+    function load(next: StudentFilters) {
+        setQuery(next);
+        const usualOrder = next.sort === 'admission_number' && next.direction === 'asc';
+        const address = Object.entries(next).filter(([key, value]) =>
+            Boolean(value) &&
+            !(key === 'trashed' && value !== '1') &&
+            !(usualOrder && (key === 'sort' || key === 'direction')));
+        router.get(index['/admin/students'].url(), Object.fromEntries(address), {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+            onStart: () => setLoading(true),
+            onFinish: () => setLoading(false),
         });
-        router.get(index['/admin/students'].url(), clean, { preserveState: true, replace: true });
     }
 
-    function handleSearchChange(e: React.ChangeEvent<HTMLInputElement>) {
-        setSearch(e.target.value);
-    }
-
-    function handleSearchKey(e: React.KeyboardEvent<HTMLInputElement>) {
-        if (e.key === 'Enter') applyFilters({ search: search || undefined });
-    }
-
-    function handleClassChange(e: React.ChangeEvent<HTMLSelectElement>) {
-        const val = e.target.value;
-        setClassId(val);
-        applyFilters({ class_id: val || undefined });
-    }
-
-    function selectClass(id: string) {
-        setClassId(id);
-        applyFilters({ class_id: id || undefined });
-    }
-
-    function handleStatusChange(e: React.ChangeEvent<HTMLSelectElement>) {
-        const val = e.target.value;
-        setStatus(val);
-        applyFilters({ status: val || undefined });
+    function applyFilters(change: StudentFilters) {
+        const next = { ...query, ...change };
+        const section = sections.find((item) => String(item.id) === next.section_id);
+        // A section of another class would leave the list empty.
+        if (next.class_id && section && String(section.class_id) !== next.class_id) {
+            next.section_id = '';
+        }
+        load(next);
     }
 
     function clearFilters() {
-        setSearch('');
-        setClassId('');
-        setBranchId('');
-        setSectionId('');
-        setSessionId('');
-        setStatus('');
-        setTrashed('0');
-        router.get(index['/admin/students'].url(), {}, { preserveState: true, replace: true });
+        load({ sort: query.sort, direction: query.direction });
     }
 
-    function toggleSelected(id: number) {
-        setSelectedIds((ids) =>
-            ids.includes(id)
-                ? ids.filter((selectedId) => selectedId !== id)
-                : [...ids, id],
-        );
+    function selectClass(id: string) {
+        applyFilters({ class_id: id });
     }
 
     function openBulkPromotion() {
@@ -639,43 +454,6 @@ function StudentsDesktop({
             bulkTargetSection.capacity !== null &&
             bulkTargetSection.active_students_count + selectedIds.length > bulkTargetSection.capacity);
 
-    const hasFilters = search || classId || branchId || sectionId || sessionId || status || trashed === '1';
-
-    const groupedStudents = new Map<number | null, Student[]>();
-    students.data.forEach((student) => {
-        const key = student.class?.id ?? null;
-        groupedStudents.set(key, [
-            ...(groupedStudents.get(key) ?? []),
-            student,
-        ]);
-    });
-
-    const studentGroups: Array<{
-        id: number | string;
-        name: string;
-        students: Student[];
-    }> = [];
-
-    classes.forEach((classOption) => {
-        const classStudents = groupedStudents.get(classOption.id);
-        if (classStudents?.length) {
-            studentGroups.push({
-                id: classOption.id,
-                name: classOption.name,
-                students: classStudents,
-            });
-        }
-    });
-
-    const unassignedStudents = groupedStudents.get(null);
-    if (unassignedStudents?.length) {
-        studentGroups.push({
-            id: 'unassigned',
-            name: 'Unassigned',
-            students: unassignedStudents,
-        });
-    }
-
     // ── Add form ────────────────────────────────────────────────────────────
 
     function openAdd() {
@@ -733,71 +511,6 @@ function StudentsDesktop({
         });
     }
 
-    // ── Edit form ───────────────────────────────────────────────────────────
-
-    function startEdit(student: Student) {
-        router.visit(`/admin/students/${student.id}/edit`);
-    }
-
-    function cancelEdit() {
-        setEditingId(null);
-        setEditErrors({});
-    }
-
-    function handleEditField(key: keyof StudentFormData, value: string) {
-        setEditData((prev) => ({ ...prev, [key]: value }));
-    }
-
-    function submitEdit(e: React.FormEvent, id: number) {
-        e.preventDefault();
-        setEditProcessing(true);
-        router.patch(
-            update.url({ student: id }),
-            editData as unknown as Record<string, string>,
-            {
-                onSuccess: () => {
-                    setEditingId(null);
-                    setEditErrors({});
-                },
-                onError: (errs) => setEditErrors(errs as FormErrors),
-                onFinish: () => setEditProcessing(false),
-            },
-        );
-    }
-
-    // ── Delete ──────────────────────────────────────────────────────────────
-
-    function deleteStudent(id: number, name: string) {
-        if (
-            !window.confirm(
-                t('students.archiveStudentYouCanRestore', { name }),
-            )
-        )
-            return;
-        router.delete(destroy.url({ student: id }));
-    }
-
-    function restoreStudent(id: number) {
-        router.post(restore.url({ student: id }));
-    }
-
-    function accountAction(student: Student, account: 'student' | 'parent', action: 'enable' | 'disable' | 'reset') {
-        const question = {
-            reset: { student: 'students.confirmResetStudent', parent: 'students.confirmResetParent' },
-            disable: { student: 'students.confirmDisableStudent', parent: 'students.confirmDisableParent' },
-            enable: { student: 'students.confirmEnableStudent', parent: 'students.confirmEnableParent' },
-        } as const;
-        if (!window.confirm(t(question[action][account]))) return;
-        router.post(`/admin/students/${student.id}/account`, { account, action });
-    }
-
-    // ── Pagination ──────────────────────────────────────────────────────────
-
-    function goToPage(url: string | null) {
-        if (!url) return;
-        router.get(url, {}, { preserveState: true, replace: true });
-    }
-
     // ─── Render ──────────────────────────────────────────────────────────────
 
     return (
@@ -821,15 +534,6 @@ function StudentsDesktop({
                         </div>
                     </div>
                     <div className="flex gap-2">
-                        {canManageStudents && selectedIds.length > 0 && (
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={openBulkPromotion}
-                            >
-                                {t('students.promoteSelected', { count: selectedIds.length })}
-                            </Button>
-                        )}
                         {canManageStudents && (
                             <Button
                                 type="button"
@@ -1309,549 +1013,23 @@ function StudentsDesktop({
                 )}
 
                 {!admissionMode && <>
-                {/* ── Filter bar ───────────────────────────────────────────── */}
-                <div className="flex flex-wrap gap-3">
-                    {/* Search */}
-                    <div className="relative min-w-48 flex-1">
-                        <Search
-                            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-foreground-faint"
-                            aria-hidden="true"
-                        />
-                        <Input
-                            type="search"
-                            placeholder={t('students.searchNameRollNoOr')}
-                            value={search}
-                            onChange={handleSearchChange}
-                            onKeyDown={handleSearchKey}
-                            className="pl-9"
-                        />
-                    </div>
-
-                    {/* Class filter */}
-                    <select
-                        value={classId}
-                        onChange={handleClassChange}
-                        aria-label={t('attendance.page.filterClass')}
-                        className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs"
-                    >
-                        <option value="">{t('students.allClasses')}</option>
-                        {classes.map((c) => (
-                            <option key={c.id} value={c.id}>
-                                {c.name}
-                                {c.is_active ? '' : t('common.inactiveInBrackets')}
-                            </option>
-                        ))}
-                    </select>
-
-                    <select value={sectionId} onChange={(event) => { setSectionId(event.target.value); applyFilters({ section_id: event.target.value || undefined }); }} aria-label={t('attendance.page.filterSection')} className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs">
-                        <option value="">{t('students.allSections')}</option>{sections.filter((section) => !classId || section.class_id.toString() === classId).map((section) => <option key={section.id} value={section.id}>{section.name}</option>)}
-                    </select>
-                    <select value={sessionId} onChange={(event) => { setSessionId(event.target.value); applyFilters({ academic_session_id: event.target.value || undefined }); }} aria-label={t('sections.filterByAcademicSession')} className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs">
-                        <option value="">{t('students.allSessions')}</option>{academicSessions.map((session) => <option key={session.id} value={session.id}>{session.name}</option>)}
-                    </select>
-                    <select value={branchId} onChange={(event) => { setBranchId(event.target.value); applyFilters({ branch_id: event.target.value || undefined }); }} aria-label={t('dash.branchFilter')} className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs">
-                        <option value="">{t('students.allBranches')}</option>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
-                    </select>
-
-                    {/* Status filter */}
-                    <select
-                        value={status}
-                        onChange={handleStatusChange}
-                        aria-label={t('common.filterByStatus')}
-                        className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs"
-                    >
-                        <option value="">{t('students.allStatuses')}</option>
-                        <option value="active">{t('mobile.active')}</option>
-                        <option value="pending_admission">
-                            {t('students.pendingAdmission2')}
-                        </option>
-                        <option value="inactive">{t('mobile.inactive')}</option>
-                        <option value="suspended">{t('platform.count.suspended')}</option>
-                        <option value="transferred">{t('students.transferred')}</option>
-                        <option value="graduated">{t('students.graduated')}</option>
-                        <option value="dropped">{t('students.dropped')}</option>
-                        <option value="withdrawn">{t('library.status.withdrawn')}</option>
-                    </select>
-
-                    {canArchive && (
-                        <label className="flex h-9 items-center gap-2 rounded-md border border-input px-3 text-sm">
-                            <input
-                                type="checkbox"
-                                checked={trashed === '1'}
-                                onChange={(event) => {
-                                    const value = event.target.checked ? '1' : '0';
-                                    setTrashed(value);
-                                    applyFilters({
-                                        trashed: value === '1' ? '1' : undefined,
-                                    });
-                                }}
-                            />
-                            {t('mobile.archived')}
-                        </label>
-                    )}
-
-                    {/* Clear filters */}
-                    {hasFilters && (
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={clearFilters}
-                            className="h-9"
-                        >
-                            <X className="size-4" aria-hidden="true" />
-                            {t('classwork.clear')}
-                        </Button>
-                    )}
-
-                    {/* Search button */}
-                    <Button
-                        type="button"
-                        size="sm"
-                        onClick={() => applyFilters()}
-                        className="h-9 bg-brand text-white hover:bg-brand-hover"
-                    >
-                        <Search className="size-4" aria-hidden="true" />
-                        {t('scanner.search')}
-                    </Button>
-                </div>
-
-                {/* ── Students table ───────────────────────────────────────── */}
-                <div className="rounded-2xl border border-border/80 bg-card shadow-[0_2px_12px_rgba(15,23,42,0.03)]">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle px-5 py-3.5">
-                        <div>
-                            <h2 className="text-sm font-semibold text-brand-ink">
-                                {t('site.feature.students.title')}
-                            </h2>
-                            <p className="text-xs text-muted-foreground">
-                                {t('students.showingOfMatchingStudents', { count: students.data.length, total: students.total })}
-                            </p>
-                        </div>
-                        {classId && (
-                            <span className="rounded-full bg-brand/10 px-2.5 py-1 text-xs font-semibold text-brand-ink">
-                                {classes.find(
-                                    (classOption) =>
-                                        String(classOption.id) === classId,
-                                )?.name ?? t('students.selectedClass')}
-                            </span>
-                        )}
-                    </div>
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-sm">
-                            <thead>
-                                <tr className="border-b border-border-subtle bg-muted text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                                    <th className="w-10 px-3 py-3">
-                                        <span className="sr-only">{t('admission.form.select')}</span>
-                                    </th>
-                                    <th className="px-5 py-3">{t('students.roll')}</th>
-                                    <th className="px-4 py-3">{t('finance.salaries.name')}</th>
-                                    <th className="hidden px-4 py-3 md:table-cell">
-                                        {t('admission.form.father')}
-                                    </th>
-                                    <th className="px-4 py-3">{t('dash.status')}</th>
-                                    <th className="hidden px-4 py-3 lg:table-cell">
-                                        {t('students.admitted')}
-                                    </th>
-                                    <th className="px-4 py-3 text-right">
-                                        {t('dash.actions')}
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-border-subtle">
-                                {studentGroups.length === 0 ? (
-                                    <tr>
-                                        <td colSpan={7} className="px-5 py-6">
-                                            <EmptyState
-                                                icon={UsersRound}
-                                                title={t('dash.noStudents')}
-                                                description={
-                                                    hasFilters
-                                                        ? t('students.tryClearingTheActiveFilters')
-                                                        : t('students.addYourFirstStudentTo')
-                                                }
-                                                action={
-                                                    hasFilters ? (
-                                                        <Button
-                                                            type="button"
-                                                            variant="outline"
-                                                            size="sm"
-                                                            onClick={
-                                                                clearFilters
-                                                            }
-                                                        >
-                                                            {t('classes.clearFilters')}
-                                                        </Button>
-                                                    ) : undefined
-                                                }
-                                            />
-                                        </td>
-                                    </tr>
-                                ) : (
-                                    studentGroups.map((group) => (
-                                        <React.Fragment
-                                            key={`group-${group.id}`}
-                                        >
-                                            <tr className="bg-brand/[0.04]">
-                                                <th
-                                                    scope="rowgroup"
-                                                    colSpan={7}
-                                                    className="border-y border-brand/10 px-5 py-2.5 text-left"
-                                                >
-                                                    <div className="flex flex-wrap items-center justify-between gap-2">
-                                                        <span className="font-semibold text-brand-ink">
-                                                            {group.name}
-                                                        </span>
-                                                        <span className="text-xs font-medium text-muted-foreground">
-                                                            {t('students.shownOnThisPage', { count: group.students
-                                                                    .length })}
-                                                        </span>
-                                                    </div>
-                                                </th>
-                                            </tr>
-                                            {group.students.map((student) => (
-                                                <React.Fragment
-                                                    key={student.id}
-                                                >
-                                                    <tr
-                                                        className={`transition-colors hover:bg-muted/60 ${editingId === student.id ? 'bg-success-soft/40' : ''}`}
-                                                    >
-                                                        <td className="w-10 px-3 py-3">
-                                                            {canManageStudents && (
-                                                                <input
-                                                                    type="checkbox"
-                                                                    checked={selectedIds.includes(
-                                                                        student.id,
-                                                                    )}
-                                                                    disabled={
-                                                                        student.status !== 'active' ||
-                                                                        trashed === '1'
-                                                                    }
-                                                                    onChange={() =>
-                                                                        toggleSelected(
-                                                                            student.id,
-                                                                        )
-                                                                    }
-                                                                    aria-label={t('students.select', { name: student.name })}
-                                                                />
-                                                            )}
-                                                        </td>
-                                                        <td className="px-5 py-3 font-mono text-xs text-muted-foreground">
-                                                            {student.admission_number ??
-                                                                student.roll_number ??
-                                                                '—'}
-                                                        </td>
-                                                        <td className="px-4 py-3 font-medium text-brand-ink">
-                                                            <div className="flex items-center gap-3">
-                                                                {/* Student photo / avatar */}
-                                                                <div className="shrink-0">
-                                                                    {student.photo_url ? (
-                                                                        <img
-                                                                            src={student.photo_url}
-                                                                            alt={student.name}
-                                                                            className="size-9 rounded-full border border-border object-cover"
-                                                                            onError={(e) => {
-                                                                                const target = e.currentTarget as HTMLImageElement;
-                                                                                target.style.display = 'none';
-                                                                                const next = target.nextElementSibling as HTMLElement | null;
-                                                                                if (next) next.style.display = 'flex';
-                                                                            }}
-                                                                        />
-                                                                    ) : null}
-                                                                    <span
-                                                                        aria-hidden="true"
-                                                                        className="size-9 items-center justify-center rounded-full border border-border bg-muted text-sm font-semibold text-muted-foreground uppercase"
-                                                                        style={{ display: student.photo_url ? 'none' : 'flex' }}
-                                                                    >
-                                                                        {student.name.charAt(0)}
-                                                                    </span>
-                                                                </div>
-                                                                <div>
-                                                                    {student.deleted_at ? (
-                                                                        <span className="font-semibold">{student.name}</span>
-                                                                    ) : (
-                                                                        <Link
-                                                                            href={show.url({
-                                                                                student: student.id,
-                                                                            })}
-                                                                            className="font-semibold hover:underline"
-                                                                        >
-                                                                            {student.name}
-                                                                        </Link>
-                                                                    )}
-                                                                    <div className="mt-1 flex flex-wrap gap-1.5 text-[10px] font-medium">
-                                                                        <span className={`rounded-full px-2 py-0.5 ${student.student_login?.active ? 'bg-success-soft text-success-ink' : 'bg-subtle text-foreground-tertiary'}`}>{t('students.studentLogin')}{' '} {student.student_login ? t(student.student_login.active ? 'students.loginActive' : 'students.loginDisabled') : t('students.notCreated')}</span>
-                                                                        <span className={`rounded-full px-2 py-0.5 ${student.parent_login?.active ? 'bg-success-soft text-success-ink' : 'bg-subtle text-foreground-tertiary'}`}>{t('students.parentLogin')}{' '} {student.parent_login ? t(student.parent_login.active ? 'students.loginActive' : 'students.loginDisabled') : t('students.notCreated')}</span>
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-                                                        </td>
-                                                        <td className="hidden px-4 py-3 text-muted-foreground md:table-cell">
-                                                            {student.father_name ??
-                                                                '—'}
-                                                        </td>
-                                                        <td className="px-4 py-3">
-                                                            <span
-                                                                className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${statusBadge[student.status] ?? 'bg-subtle text-foreground-tertiary'}`}
-                                                            >
-                                                                {word(student.status)}
-                                                            </span>
-                                                        </td>
-                                                        <td className="hidden px-4 py-3 text-muted-foreground lg:table-cell">
-                                                            {formatDate(student.admitted_at, locale)}
-                                                        </td>
-                                                        <td className="px-4 py-3">
-                                                            <div className="flex items-center justify-end gap-2">
-                                                                {canManageStudents && (
-                                                                    <>
-                                                                        {!student.deleted_at && student.student_login && <><Button type="button" size="sm" variant="outline" onClick={() => accountAction(student, 'student', 'reset')}>{t('students.emailStudentPasswordLink')}</Button><Button type="button" size="sm" variant="ghost" onClick={() => accountAction(student, 'student', student.student_login?.active ? 'disable' : 'enable')}>{student.student_login.active ? t('students.disable') : t('students.enable')}</Button></>}
-                                                                        {!student.deleted_at && student.parent_login && <><Button type="button" size="sm" variant="outline" onClick={() => accountAction(student, 'parent', 'reset')}>{t('students.emailParentPasswordLink')}</Button><Button type="button" size="sm" variant="ghost" onClick={() => accountAction(student, 'parent', student.parent_login?.active ? 'disable' : 'enable')}>{student.parent_login.active ? t('students.disable') : t('students.enable')}</Button></>}
-                                                                        {!student.deleted_at &&
-                                                                            (editingId === student.id ? (
-                                                                                <Button
-                                                                                    type="button"
-                                                                                    size="sm"
-                                                                                    variant="outline"
-                                                                                    onClick={
-                                                                                        cancelEdit
-                                                                                    }
-                                                                                >
-                                                                                    <X
-                                                                                        className="size-3.5"
-                                                                                        aria-hidden="true"
-                                                                                    />
-                                                                                    {t('admission.form.copy.cancel')}
-                                                                                </Button>
-                                                                            ) : (
-                                                                                <Button
-                                                                                    type="button"
-                                                                                    size="sm"
-                                                                                    variant="outline"
-                                                                                    onClick={() =>
-                                                                                        startEdit(
-                                                                                            student,
-                                                                                        )
-                                                                                    }
-                                                                                >
-                                                                                    <UserPen
-                                                                                        className="size-3.5"
-                                                                                        aria-hidden="true"
-                                                                                    />
-                                                                                    {t('admission.form.edit')}
-                                                                                </Button>
-                                                                        ))}
-                                                                        {!canArchive ? null : student.deleted_at ? (
-                                                                            <Button
-                                                                                type="button"
-                                                                                size="sm"
-                                                                                variant="outline"
-                                                                                onClick={() =>
-                                                                                    restoreStudent(
-                                                                                        student.id,
-                                                                                    )
-                                                                                }
-                                                                            >
-                                                                                {t('mobile.restore')}
-                                                                            </Button>
-                                                                        ) : (
-                                                                            <Button
-                                                                                type="button"
-                                                                                size="sm"
-                                                                                variant="ghost"
-                                                                                onClick={() =>
-                                                                                    deleteStudent(
-                                                                                        student.id,
-                                                                                        student.name,
-                                                                                    )
-                                                                                }
-                                                                                className="text-red-500 hover:bg-danger-soft hover:text-danger-ink"
-                                                                            >
-                                                                                <Trash2
-                                                                                    className="size-3.5"
-                                                                                    aria-hidden="true"
-                                                                                />
-                                                                                <span className="sr-only">
-                                                                                    {t('students.archive', { name: student.name })}
-                                                                                </span>
-                                                                            </Button>
-                                                                        )}
-                                                                    </>
-                                                                )}
-                                                            </div>
-                                                        </td>
-                                                    </tr>
-
-                                                    {canManageStudents &&
-                                                        editingId ===
-                                                            student.id && (
-                                                            <tr>
-                                                                <td
-                                                                    colSpan={7}
-                                                                    className="border-t border-brand/10 bg-success-soft/60 px-5 py-5"
-                                                                >
-                                                                    <form
-                                                                        onSubmit={(
-                                                                            e,
-                                                                        ) =>
-                                                                            submitEdit(
-                                                                                e,
-                                                                                student.id,
-                                                                            )
-                                                                        }
-                                                                        noValidate
-                                                                    >
-                                                                        <p className="mb-3 text-xs font-semibold tracking-wide text-brand-ink uppercase">
-                                                                            {t('students.editing', { name: student.name })}
-                                                                        </p>
-                                                                        <StudentFormFields
-                                                                            data={
-                                                                                editData
-                                                                            }
-                                                                            errors={
-                                                                                editErrors
-                                                                            }
-                                                                            classes={
-                                                                                classes
-                                                                            }
-                                                                            academicSessions={
-                                                                                academicSessions
-                                                                            }
-                                                                            currentAcademicSessionId={currentAcademicSessionId}
-                                                                            branches={branches}
-                                                                            sections={sections}
-                                                                            onChange={
-                                                                                handleEditField
-                                                                            }
-                                                                            lang={admissionLang}
-                                                                        />
-                                                                        <div className="mt-4 flex gap-3">
-                                                                            <Button
-                                                                                type="submit"
-                                                                                disabled={
-                                                                                    editProcessing
-                                                                                }
-                                                                                className="bg-brand text-white hover:bg-brand-hover"
-                                                                            >
-                                                                                {editProcessing
-                                                                                    ? t('admission.form.saving')
-                                                                                    : t('students.saveChanges')}
-                                                                            </Button>
-                                                                            <Button
-                                                                                type="button"
-                                                                                variant="outline"
-                                                                                onClick={
-                                                                                    cancelEdit
-                                                                                }
-                                                                            >
-                                                                                {t('admission.form.copy.cancel')}
-                                                                            </Button>
-                                                                        </div>
-                                                                    </form>
-                                                                </td>
-                                                            </tr>
-                                                        )}
-                                                </React.Fragment>
-                                            ))}
-                                        </React.Fragment>
-                                    ))
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-
-                    {/* ── Pagination ──────────────────────────────────────── */}
-                    {students.last_page > 1 && (
-                        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle px-5 py-3.5">
-                            <p className="text-xs text-muted-foreground">
-                                {t('students.pageOf', { current_page: students.current_page, last_page: students.last_page })}
-                                <span className="ml-2 text-foreground-faint">
-                                    {t('students.total', { total: students.total })}
-                                </span>
-                            </p>
-
-                            <div className="flex items-center gap-1">
-                                {/* Prev */}
-                                <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="outline"
-                                    disabled={students.current_page === 1}
-                                    onClick={() => {
-                                        const prev = students.links.find(
-                                            (l) =>
-                                                l.label === '&laquo; Previous',
-                                        );
-                                        goToPage(prev?.url ?? null);
-                                    }}
-                                    aria-label={t('students.previousPage')}
-                                >
-                                    <ChevronLeft
-                                        className="size-4"
-                                        aria-hidden="true"
-                                    />
-                                </Button>
-
-                                {/* Page numbers */}
-                                {students.links
-                                    .filter(
-                                        (l) =>
-                                            l.label !== '&laquo; Previous' &&
-                                            l.label !== 'Next &raquo;',
-                                    )
-                                    .map((link, i) => (
-                                        <Button
-                                            key={i}
-                                            type="button"
-                                            size="sm"
-                                            variant={
-                                                link.active
-                                                    ? 'default'
-                                                    : 'outline'
-                                            }
-                                            disabled={!link.url}
-                                            onClick={() => goToPage(link.url)}
-                                            className={
-                                                link.active
-                                                    ? 'bg-brand text-white hover:bg-brand-hover'
-                                                    : ''
-                                            }
-                                            aria-current={
-                                                link.active ? 'page' : undefined
-                                            }
-                                        >
-                                            <span
-                                                dangerouslySetInnerHTML={{
-                                                    __html: link.label,
-                                                }}
-                                            />
-                                        </Button>
-                                    ))}
-
-                                {/* Next */}
-                                <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="outline"
-                                    disabled={
-                                        students.current_page ===
-                                        students.last_page
-                                    }
-                                    onClick={() => {
-                                        const next = students.links.find(
-                                            (l) => l.label === 'Next &raquo;',
-                                        );
-                                        goToPage(next?.url ?? null);
-                                    }}
-                                    aria-label={t('students.nextPage')}
-                                >
-                                    <ChevronRight
-                                        className="size-4"
-                                        aria-hidden="true"
-                                    />
-                                </Button>
-                            </div>
-                        </div>
-                    )}
-                </div>
+                <StudentRecords
+                    students={students}
+                    filters={query}
+                    classes={classes}
+                    sections={sections}
+                    sessions={academicSessions}
+                    branches={branches}
+                    loading={loading}
+                    selected={selectedIds}
+                    canManage={canManageStudents}
+                    canArchive={canArchive}
+                    onFilter={applyFilters}
+                    onClear={clearFilters}
+                    onSelect={setSelectedIds}
+                    onPromote={openBulkPromotion}
+                    onAdd={openAdd}
+                />
                 </>}
             </main>
         </>
@@ -1862,18 +1040,8 @@ export default function Students(props: Props) {
     const isMobile = useIsMobile();
     const { url } = usePage();
     const admissionMode = url.split('?')[0] === '/admin/admission';
-    const [newLogins, setNewLogins] = useState<LoginLinks | null>(null);
-
     // Kept here because saving on a phone swaps the form for the phone list.
-    useEffect(
-        () =>
-            router.on('flash', (event) => {
-                const data = (event as CustomEvent).detail?.flash
-                    ?.admissionAccountSetupSent;
-                if (data) setNewLogins(data);
-            }),
-        [],
-    );
+    const newLogins = useNewLogins();
 
     return (
         <>
@@ -1888,12 +1056,7 @@ export default function Students(props: Props) {
             ) : (
                 <StudentsDesktop {...props} />
             )}
-            {newLogins && (
-                <LoginLinksDialog
-                    {...newLogins}
-                    onClose={() => setNewLogins(null)}
-                />
-            )}
+            {newLogins}
         </>
     );
 }

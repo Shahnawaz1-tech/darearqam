@@ -133,5 +133,11 @@
     "admissionPrint_sources_advertisement": "An advertisement",
     "admissionPrint_sources_phone": "By phone",
     "admissionPrint_sources_other": "Something else",
-    "admissionPrint_department": "Department"
+    "admissionPrint_department": "Department",
+    "attendance.letter.present": "P",
+    "attendance.letter.late": "L",
+    "attendance.letter.half_day": "H",
+    "attendance.letter.absent": "A",
+    "attendance.letter.leave": "Lv",
+    "attendance.letter.excused": "E"
 }

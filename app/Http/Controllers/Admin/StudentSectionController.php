@@ -13,6 +13,7 @@ use App\Models\TeacherAssignment;
 use App\Services\Academics\AcademicLog;
 use App\Services\Academics\AcademicOptions;
 use App\Services\Academics\AcademicPresenter;
+use App\Services\Academics\ClassParts;
 use App\Services\Academics\StudentPlacements;
 use App\Services\Academics\TeacherAssignments;
 use App\Support\StudentAccess;
@@ -36,6 +37,7 @@ class StudentSectionController extends Controller
         private readonly AcademicLog $log,
         private readonly AcademicOptions $options,
         private readonly StudentAccess $access,
+        private readonly ClassParts $parts,
     ) {}
 
     public function index(Request $request): Response
@@ -156,14 +158,18 @@ class StudentSectionController extends Controller
         $validated = $request->validated();
         $user = $this->user($request);
         $section = DB::transaction(function () use ($validated, $user): StudentSection {
-            $section = StudentSection::create([...$validated, 'sort_order' => $validated['sort_order'] ?? 0]);
+            $class = MadrasaClass::query()->findOrFail((int) $validated['class_id']);
+            $section = StudentSection::create([...$validated, 'sort_order' => $validated['sort_order'] ?? $this->parts->lastOf($class) + 1]);
             $this->teachers->syncMany([$section->class_id], $user);
             $this->log->record('created', $section, $user);
 
             return $section;
         });
 
-        return to_route('admin.sections.show', $section)->with('success', __('Section created.'));
+        // The office often adds several, one after the other.
+        return ($request->boolean('another')
+            ? to_route('admin.sections.create', ['class_id' => $section->class_id])
+            : to_route('admin.sections.show', $section))->with('success', __('Section created.'));
     }
 
     public function update(SaveSectionRequest $request, StudentSection $section): RedirectResponse

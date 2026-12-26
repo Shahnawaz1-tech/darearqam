@@ -4,8 +4,11 @@ namespace App\Http\Controllers\Platform;
 
 use App\Http\Controllers\Controller;
 use App\Models\DemoRequest;
+use App\Models\PlatformAuditLog;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -32,13 +35,27 @@ class DemoRequestController extends Controller
             'status' => ['required', Rule::in(DemoRequest::STATUSES)],
         ]);
 
-        $handled = $validated['status'] !== 'new';
-        $demoRequest->update([
-            'status' => $validated['status'],
-            'handled_by_id' => $handled ? $request->user()->id : null,
-            'handled_at' => $handled ? now() : null,
-        ]);
+        /** @var User $actor */
+        $actor = $request->user();
 
-        return back();
+        DB::transaction(function () use ($demoRequest, $validated, $actor): void {
+            $demoRequest = DemoRequest::query()->whereKey($demoRequest->id)->lockForUpdate()->firstOrFail();
+            $before = $demoRequest->status;
+            if ($before === $validated['status']) {
+                return;
+            }
+
+            $handled = $validated['status'] !== 'new';
+            $demoRequest->update([
+                'status' => $validated['status'],
+                'handled_by_id' => $handled ? $actor->id : null,
+                'handled_at' => $handled ? now() : null,
+            ]);
+            PlatformAuditLog::record($actor, 'demo_request_changed', $demoRequest->madrasa_name, [
+                'demo_status' => [$before, $validated['status']],
+            ]);
+        });
+
+        return back()->with('success', __('The request is updated.'));
     }
 }

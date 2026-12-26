@@ -267,15 +267,21 @@ test('the workload counts the current session, and the classes of next year are 
     }
     sectionIn($next, 'A');
 
-    openAs($a['owner'], $a['tenant'])->get(route('admin.teacher-assignments.index'))->assertOk()
+    openAs($a['owner'], $a['tenant'])->get(route('admin.teacher-assignments.index', ['view' => 'workload']))->assertOk()
         ->assertInertia(fn (Page $page) => $page
             ->where('workload', function (Collection $rows) use ($a): bool {
                 $row = $rows->firstWhere('id', $a['teacher']->id);
 
                 return $row['classes'] === 1 && $row['planned'] === 4 && $row['class_teacher_of'] === ['Class 1'] && $row['subjects'] === ['Fiqh'];
             })
-            ->where('vacancies.sections.0.name', 'Class 1 (2027-28) · A')
             ->where('classes', fn (Collection $rows): bool => $rows->pluck('other_session', 'id')->all() === [$now->id => null, $next->id => '2027-28']));
+
+    // The section of next year still waits for a teacher, and its class is named with the year.
+    openAs($a['owner'], $a['tenant'])->get(route('admin.teacher-assignments.index'))->assertOk()
+        ->assertInertia(fn (Page $page) => $page
+            ->where('board.0.id', $now->id)->where('board.0.other_session', null)
+            ->where('board.1.id', $next->id)->where('board.1.other_session', '2027-28')
+            ->where('board.1.sections.0.name', 'A')->where('board.1.sections.0.teacher', null));
 });
 
 test('a role goes only to a teacher who may have it', function (Closure $who) {

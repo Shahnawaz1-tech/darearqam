@@ -131,6 +131,17 @@ class AdmissionOptions
         };
     }
 
+    /** @return array{open: bool, website_open: bool, url: string|null, reason: string|null} The form on the website, for the office. */
+    public function online(Tenant $madrasa): array
+    {
+        return [
+            'open' => $madrasa->admissions_open,
+            'website_open' => PublicTenant::isOpen($madrasa),
+            'url' => $madrasa->slug === null ? null : route('madrasa-site.apply', ['site' => $madrasa->slug]),
+            'reason' => $this->closedBecause($madrasa),
+        ];
+    }
+
     /** Applications from the website in the sessions that are open now. */
     public function received(): int
     {

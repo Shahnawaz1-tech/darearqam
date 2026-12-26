@@ -1,17 +1,35 @@
-import { Head, Link, router, usePage } from '@inertiajs/react';
-import { ArrowLeft, Download, Phone, Printer } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
-import { AdminPageContent } from '@/components/admin/admin-page-content';
-import { AdminPageHeader } from '@/components/admin/admin-page-header';
+import { Head, usePage } from '@inertiajs/react';
 import {
-    EmptyCard,
-    Field,
+    CalendarClock,
+    CheckCircle2,
+    Download,
+    FileText,
+    Phone,
+    Printer,
+    Users,
+    Wallet,
+} from 'lucide-react';
+import { useState } from 'react';
+import { Empty } from '@/components/academics/empty';
+import { RowMenu } from '@/components/academics/row-menu';
+import {
     Pager,
     type Option,
     type Paginated,
 } from '@/components/classwork/shared';
-import { cardClass, formatDate, inputClass } from '@/components/exams/shared';
+import { formatDate, percent } from '@/components/exams/shared';
 import { PaymentDialog } from '@/components/finance/dialogs';
+import {
+    Choices,
+    ClearFilters,
+    FilterCard,
+    FinancePage,
+    SearchBox,
+    SelectBox,
+    asOptions,
+    used,
+    useFilters,
+} from '@/components/finance/page';
 import {
     Money,
     Pill,
@@ -22,6 +40,7 @@ import {
 } from '@/components/finance/shared';
 import { Button } from '@/components/ui/button';
 import { WhatsAppButton } from '@/components/whatsapp-button';
+import { useRefresh } from '@/hooks/use-refresh';
 import { useI18n } from '@/lib/i18n';
 import { index } from '@/routes/admin/fees';
 import {
@@ -60,11 +79,6 @@ type Props = {
     branches: Option[];
 };
 
-const used = (filters: Filters) =>
-    Object.fromEntries(
-        Object.entries(filters).filter(([, value]) => value !== ''),
-    );
-
 export default function FeeDefaulters({
     rows,
     totals,
@@ -75,151 +89,148 @@ export default function FeeDefaulters({
     const { t, n, locale } = useI18n();
     const money = useMoney();
     const madrasa = usePage().props.tenancy?.current?.name ?? '';
-    const [draft, setDraft] = useState(filters);
+    const { chosen, loading, apply, type } = useFilters(
+        defaulters.url(),
+        filters,
+    );
     const [paying, setPaying] = useState<Row | null>(null);
-
-    function apply(next: Filters) {
-        setDraft(next);
-        router.get(defaulters.url(), used(next), {
-            preserveState: true,
-            preserveScroll: true,
-            replace: true,
-        });
-    }
+    const filtered =
+        filters.search !== '' ||
+        filters.class_id !== '' ||
+        filters.branch_id !== '';
+    const clear = () => apply({ search: '', class_id: '', branch_id: '' });
+    useRefresh(60000, ['rows', 'totals']);
 
     return (
-        <AdminPageContent>
+        <FinancePage
+            title={t('finance.owed.title')}
+            hint={t('finance.owed.description')}
+            actions={
+                <>
+                    <Button asChild variant="outline">
+                        <a
+                            href={print.url({ query: used(filters) })}
+                            target="_blank"
+                            rel="noreferrer"
+                        >
+                            <Printer aria-hidden="true" />
+                            {t('finance.print')}
+                        </a>
+                    </Button>
+                    <Button asChild variant="outline">
+                        <a href={exportMethod.url({ query: used(filters) })}>
+                            <Download aria-hidden="true" />
+                            {t('finance.download')}
+                        </a>
+                    </Button>
+                </>
+            }
+        >
             <Head title={t('finance.owed.title')} />
-            <Button asChild variant="ghost" size="sm" className="self-start">
-                <Link href={index.url()}>
-                    <ArrowLeft className="size-4 rtl:rotate-180" />
-                    {t('finance.bills.title')}
-                </Link>
-            </Button>
-            <AdminPageHeader
-                title={t('finance.owed.title')}
-                description={t('finance.owed.description')}
-                actions={
-                    <>
-                        <Button asChild variant="outline">
-                            <a
-                                href={print.url({ query: used(filters) })}
-                                target="_blank"
-                                rel="noreferrer"
-                            >
-                                <Printer className="size-4" />
-                                {t('finance.print')}
-                            </a>
-                        </Button>
-                        <Button asChild variant="outline">
-                            <a
-                                href={exportMethod.url({
-                                    query: used(filters),
-                                })}
-                            >
-                                <Download className="size-4" />
-                                {t('finance.download')}
-                            </a>
-                        </Button>
-                    </>
-                }
-            />
 
             <Stats>
                 <Stat
+                    icon={Users}
                     label={t('finance.owed.students')}
                     value={n(totals.students)}
+                    hint={t(
+                        filters.show === 'all'
+                            ? 'finance.owed.everyone'
+                            : 'finance.owed.onlyLate',
+                    )}
                 />
                 <Stat
+                    icon={Wallet}
                     label={t('finance.left')}
                     value={<Money value={totals.owed} />}
                 />
                 <Stat
+                    icon={CalendarClock}
                     label={t('finance.late')}
                     value={<Money value={totals.late} />}
                     tone={totals.late > 0 ? 'bad' : 'plain'}
+                    hint={t('finance.owed.latePart', {
+                        percent: n(percent(totals.late, totals.owed)),
+                    })}
+                />
+                <Stat
+                    icon={FileText}
+                    label={t('finance.owed.average')}
+                    value={
+                        <Money
+                            value={
+                                totals.students > 0
+                                    ? Math.round(totals.owed / totals.students)
+                                    : 0
+                            }
+                        />
+                    }
                 />
             </Stats>
 
-            <form
-                onSubmit={(event: FormEvent) => {
-                    event.preventDefault();
-                    apply(draft);
-                }}
-                className={`${cardClass} grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-5`}
-            >
-                <Field label={t('finance.search')}>
-                    <input
-                        type="search"
-                        maxLength={100}
-                        className={inputClass}
+            <FilterCard loading={loading}>
+                <Choices
+                    label={t('finance.owed.show')}
+                    value={chosen.show}
+                    options={[
+                        { value: '', label: t('finance.owed.onlyLate') },
+                        { value: 'all', label: t('finance.owed.everyone') },
+                    ]}
+                    onChange={(show) => apply({ show })}
+                />
+                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                    <SearchBox
+                        value={chosen.search}
                         placeholder={t('finance.searchHint')}
-                        value={draft.search}
-                        onChange={(event) =>
-                            setDraft({ ...draft, search: event.target.value })
-                        }
+                        onType={type}
                     />
-                </Field>
-                <Field label={t('finance.owed.show')}>
-                    <select
-                        className={inputClass}
-                        value={draft.show}
-                        onChange={(event) =>
-                            apply({ ...draft, show: event.target.value })
-                        }
-                    >
-                        <option value="">{t('finance.owed.onlyLate')}</option>
-                        <option value="all">
-                            {t('finance.owed.everyone')}
-                        </option>
-                    </select>
-                </Field>
-                <Field label={t('classwork.class')}>
-                    <select
-                        className={inputClass}
-                        value={draft.class_id}
-                        onChange={(event) =>
-                            apply({ ...draft, class_id: event.target.value })
-                        }
-                    >
-                        <option value="">{t('finance.all')}</option>
-                        {classes.map((item) => (
-                            <option key={item.id} value={item.id}>
-                                {item.name}
-                            </option>
-                        ))}
-                    </select>
-                </Field>
-                {branches.length > 0 && (
-                    <Field label={t('finance.branch')}>
-                        <select
-                            className={inputClass}
-                            value={draft.branch_id}
-                            onChange={(event) =>
-                                apply({
-                                    ...draft,
-                                    branch_id: event.target.value,
-                                })
-                            }
-                        >
-                            <option value="">{t('finance.all')}</option>
-                            {branches.map((item) => (
-                                <option key={item.id} value={item.id}>
-                                    {item.name}
-                                </option>
-                            ))}
-                        </select>
-                    </Field>
-                )}
-                <div>
-                    <Button type="submit">{t('finance.show')}</Button>
+                    <SelectBox
+                        label={t('classwork.class')}
+                        all={t('finance.setup.allClasses')}
+                        value={chosen.class_id}
+                        options={asOptions(classes)}
+                        onChange={(class_id) => apply({ class_id })}
+                    />
+                    {branches.length > 0 && (
+                        <SelectBox
+                            label={t('finance.branch')}
+                            all={t('finance.allBranches')}
+                            value={chosen.branch_id}
+                            options={asOptions(branches)}
+                            onChange={(branch_id) => apply({ branch_id })}
+                        />
+                    )}
+                    {filtered && <ClearFilters onClear={clear} />}
                 </div>
-            </form>
+            </FilterCard>
 
             {rows.data.length === 0 ? (
-                <EmptyCard>{t('finance.owed.none')}</EmptyCard>
+                <Empty
+                    icon={CheckCircle2}
+                    title={t('finance.owed.none')}
+                    text={
+                        filters.show === ''
+                            ? t('finance.owed.noneLate')
+                            : undefined
+                    }
+                >
+                    {filtered && (
+                        <Button variant="outline" onClick={clear}>
+                            {t('finance.clear')}
+                        </Button>
+                    )}
+                    {filters.show === '' && (
+                        <Button
+                            variant="outline"
+                            onClick={() => apply({ show: 'all' })}
+                        >
+                            {t('finance.owed.everyone')}
+                        </Button>
+                    )}
+                </Empty>
             ) : (
                 <Table
+                    wide
                     label={t('finance.owed.title')}
                     rows={rows.data}
                     columns={[
@@ -228,7 +239,7 @@ export default function FeeDefaulters({
                             main: true,
                             cell: (row) => (
                                 <>
-                                    <bdi className="font-medium">
+                                    <bdi className="font-semibold">
                                         {row.name}
                                     </bdi>{' '}
                                     {row.left && (
@@ -257,7 +268,7 @@ export default function FeeDefaulters({
                                         >
                                             <Phone
                                                 className="size-3.5"
-                                                aria-hidden
+                                                aria-hidden="true"
                                             />
                                             <bdi dir="ltr">{row.phone}</bdi>
                                         </a>
@@ -312,6 +323,9 @@ export default function FeeDefaulters({
                     ]}
                     actions={(row) => (
                         <>
+                            <Button size="sm" onClick={() => setPaying(row)}>
+                                {t('finance.takePayment')}
+                            </Button>
                             {row.whatsapp && (
                                 <WhatsAppButton
                                     number={row.whatsapp}
@@ -323,9 +337,21 @@ export default function FeeDefaulters({
                                     })}
                                 />
                             )}
-                            <Button size="sm" onClick={() => setPaying(row)}>
-                                {t('finance.takePayment')}
-                            </Button>
+                            <RowMenu
+                                name={row.name}
+                                items={[
+                                    {
+                                        label: t('finance.owed.seeBills'),
+                                        icon: FileText,
+                                        href: index.url({
+                                            query: {
+                                                search: row.number ?? row.name,
+                                                status: 'open',
+                                            },
+                                        }),
+                                    },
+                                ]}
+                            />
                         </>
                     )}
                 />
@@ -341,6 +367,6 @@ export default function FeeDefaulters({
                     onClose={() => setPaying(null)}
                 />
             )}
-        </AdminPageContent>
+        </FinancePage>
     );
 }

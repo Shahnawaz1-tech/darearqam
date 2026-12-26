@@ -45,7 +45,8 @@ class TenantInvitation extends Model
 
     public function scopePending(Builder $query): void
     {
-        $query->whereNull('accepted_at')->whereNull('declined_at')->where('expires_at', '>', now());
+        $query->whereNull('accepted_at')->whereNull('declined_at')->where('expires_at', '>', now())
+            ->whereHas('tenant', fn (Builder $tenant) => $tenant->where('status', '!=', Tenant::STATUS_DELETED));
     }
 
     public function scopeForUser(Builder $query, User $user): void

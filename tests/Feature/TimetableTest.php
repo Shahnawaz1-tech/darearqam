@@ -39,6 +39,7 @@ test('the owner sets, changes and removes periods', function () {
     $this->get('/admin/timetable?class_id='.$this->class->id)->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('timetable/index')
         ->where('canManage', true)
+        ->where('canSetUp', true)
         ->has('slots', 2)
         ->where('slots.0.weekday', 1)
         ->where('slots.0.subject', 'Nahw')
@@ -121,7 +122,7 @@ test('a branch admin sets the timetable of their own branch only', function () {
     $period = [...$this->period, 'class_id' => $mine->id, 'subject_id' => $subject->id];
 
     openAs($admin, $this->madrasa);
-    $this->get('/admin/timetable')->assertInertia(fn (Assert $page) => $page->has('classes', 1)->where('classId', $mine->id));
+    $this->get('/admin/timetable')->assertInertia(fn (Assert $page) => $page->has('classes', 1)->where('classId', $mine->id)->where('canSetUp', false));
     $this->post('/admin/timetable', $period)->assertSessionHasNoErrors();
     $this->post('/admin/timetable', [...$period, 'weekdays' => [3], 'teacher_id' => $villager->id])->assertSessionHasErrors('teacher_id');
     // Another branch's class, and one that has no branch.
@@ -138,6 +139,7 @@ test('teachers read their own periods and cannot set any', function () {
 
     openAs($this->teacher, $this->madrasa)->get('/teacher/timetable')->assertOk()->assertInertia(fn (Assert $page) => $page
         ->where('canManage', false)
+        ->where('canSetUp', false)
         ->has('slots', 2)
         ->where('slots.0.className', 'Ula'));
     $this->get('/admin/timetable')->assertForbidden();

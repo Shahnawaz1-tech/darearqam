@@ -64,6 +64,10 @@ class CashBookController extends Controller
             'month' => $month,
             'fund' => $fund,
             'kinds' => Fund::KINDS,
+            // What each fund holds today, so a transfer can be checked while it is typed.
+            'held' => $this->finance->limit($user) === null
+                ? $this->book->opening(CarbonImmutable::parse($this->today())->addDay()->toDateString())
+                : null,
             'transfers' => $this->finance->scope(CashTransfer::query(), $user)->with('fund:id,kind')
                 ->whereDate('moved_on', '>=', $first->toDateString())->whereDate('moved_on', '<=', $first->endOfMonth()->toDateString())
                 ->latest('moved_on')->latest('id')->get()->map(fn (CashTransfer $transfer): array => [
@@ -71,6 +75,7 @@ class CashBookController extends Controller
                     'date' => $transfer->moved_on->toDateString(),
                     'source' => $transfer->source,
                     'amount' => $transfer->amount,
+                    'reference' => $transfer->reference,
                     'fund' => $transfer->fund?->getAttribute('kind'),
                     'by' => $transfer->recorded_by_name,
                     'cancelled' => $transfer->cancelled_at !== null,

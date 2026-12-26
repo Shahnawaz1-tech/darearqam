@@ -232,12 +232,15 @@ export function CancelDialog({
     text,
     action,
     onClose,
+    onDone,
 }: {
     url: string;
     title: string;
     text: string;
     action: string;
     onClose: () => void;
+    /** What comes after it worked, such as entering it again. */
+    onDone?: () => void;
 }) {
     const { t } = useI18n();
     const errors = useErrors();
@@ -249,7 +252,16 @@ export function CancelDialog({
             title={title}
             text={text}
             onClose={onClose}
-            onSubmit={() => router.post(url, { reason }, options(onClose))}
+            onSubmit={() =>
+                router.post(
+                    url,
+                    { reason },
+                    options(() => {
+                        onClose();
+                        onDone?.();
+                    }),
+                )
+            }
         >
             <Field label={t('finance.reason')} error={errors.reason}>
                 <textarea

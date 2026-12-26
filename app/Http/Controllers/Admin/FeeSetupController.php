@@ -10,6 +10,7 @@ use App\Models\MadrasaClass;
 use App\Models\PaymentAccount;
 use App\Models\Student;
 use App\Models\StudentFeeConcession;
+use App\Models\StudentFeeInvoice;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Finance\FinanceAudit;
@@ -87,6 +88,7 @@ class FeeSetupController extends Controller
                 'startsOn' => $concession->starts_on->toDateString(),
                 'endsOn' => $concession->ends_on?->toDateString(),
                 'approvedBy' => $concession->approved_by_name,
+                'canEdit' => $canApprove && $concession->ended_at === null,
                 'ended' => $concession->ended_at !== null
                     || ($concession->ends_on !== null && $concession->ends_on->toDateString() < $this->today()->toDateString()),
                 'endedBy' => $concession->ended_by_name,
@@ -98,10 +100,18 @@ class FeeSetupController extends Controller
         return Inertia::render('admin/fee-setup', [
             'structures' => $structures,
             'concessions' => $concessions,
+            'standing' => $this->standing($user),
+            // Whether this month already has challans, for the first steps on the page.
+            'billed' => StudentFeeInvoice::query()->live()->where('billing_month', $this->today()->format('Y-m'))
+                ->whereHas('student', fn (Builder $student) => $this->students->scope($student, $user))->exists(),
             'filters' => ['search' => $search],
             'classes' => MadrasaClass::active()->when($limit !== null, fn (Builder $query) => $query->where('branch_id', $limit))
-                ->orderBy('name')->get(['id', 'name', 'branch_id'])
-                ->map(fn (MadrasaClass $class): array => ['id' => $class->id, 'name' => $class->name, 'branchId' => $class->branch_id]),
+                ->withCount(['students' => fn (Builder $students) => $students->where('status', 'active')])
+                ->orderBy('name')->get()
+                ->map(fn (MadrasaClass $class): array => [
+                    'id' => $class->id, 'name' => $class->name, 'branchId' => $class->branch_id,
+                    'students' => (int) $class->getAttribute('students_count'),
+                ]),
             'branches' => $this->finance->branches($user),
             'canApprove' => $canApprove,
             'canSettings' => $user->isMadrasaAdmin(),
@@ -176,37 +186,18 @@ class FeeSetupController extends Controller
     public function storeConcession(Request $request): RedirectResponse
     {
         $user = $this->user($request);
-        $data = $request->validate([
+        $chosen = $request->validate([
             'student_id' => ['required', 'integer', Rule::exists('students', 'id')->where('tenant_id', $this->tenant()->id)->whereNull('deleted_at')],
-            'kind' => ['required', Rule::in(StudentFeeConcession::KINDS)],
-            'value' => $request->input('kind') === 'full'
-                ? ['nullable']
-                : ($request->input('kind') === 'percent' ? ['required', 'integer', 'min:1', 'max:100'] : $this->amountRule()),
-            'applies_to' => ['required', Rule::in(['monthly', 'all'])],
-            'reason' => $this->reasonRule(),
-            'starts_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:2000-01-01', 'before:2100-01-01'],
-            'ends_on' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:starts_on', 'before:2100-01-01'],
         ]);
-        $student = Student::query()->findOrFail((int) $data['student_id']);
+        $data = $this->concession($request);
+        $student = Student::query()->findOrFail((int) $chosen['student_id']);
         Gate::authorize('approveFees', $student);
 
         DB::transaction(function () use ($data, $student, $user): void {
-            // One concession at a time, so it is clear what comes off.
-            $overlap = StudentFeeConcession::query()->standing()->where('student_id', $student->id)->lockForUpdate()
-                ->when($data['ends_on'] ?? null, fn (Builder $query, string $end) => $query->whereDate('starts_on', '<=', $end))
-                ->where(fn (Builder $query) => $query->whereNull('ends_on')->orWhereDate('ends_on', '>=', $data['starts_on']))
-                ->exists();
-            if ($overlap) {
-                throw ValidationException::withMessages(['student_id' => __('This student already has a concession for this time. End that one first.')]);
-            }
+            $this->mustBeAlone($student->id, $data);
             $concession = StudentFeeConcession::create([
+                ...$data,
                 'student_id' => $student->id,
-                'kind' => $data['kind'],
-                'value' => $data['kind'] === 'full' ? 0 : (int) $data['value'],
-                'applies_to' => $data['applies_to'],
-                'reason' => $data['reason'],
-                'starts_on' => $data['starts_on'],
-                'ends_on' => $data['ends_on'] ?? null,
                 'approved_by' => $user->id,
                 'approved_by_name' => $user->name,
             ]);
@@ -214,6 +205,31 @@ class FeeSetupController extends Controller
         });
 
         return back()->with('success', __('Concession saved. It comes off challans made from now on.'));
+    }
+
+    /** Challans already made keep what came off them; only the next ones follow the change. */
+    public function updateConcession(Request $request, StudentFeeConcession $concession): RedirectResponse
+    {
+        $user = $this->user($request);
+        Gate::authorize('approveFees', $concession->student);
+        $data = $this->concession($request);
+
+        DB::transaction(function () use ($concession, $data, $user): void {
+            $concession = StudentFeeConcession::query()->whereKey($concession->id)->lockForUpdate()->firstOrFail();
+            if ($concession->ended_at !== null) {
+                throw ValidationException::withMessages(['message' => __('This concession has ended. Give a new one instead.')]);
+            }
+            $this->mustBeAlone($concession->student_id, $data, $concession->id);
+            $before = [
+                ...$concession->only(['kind', 'value', 'applies_to', 'reason']),
+                'starts_on' => $concession->starts_on->toDateString(),
+                'ends_on' => $concession->ends_on?->toDateString(),
+            ];
+            $concession->update([...$data, 'approved_by' => $user->id, 'approved_by_name' => $user->name]);
+            $this->audit->record('concession.changed', $concession, $user, null, ['reason' => $data['reason'], 'before' => $before], $concession->student?->branch_id);
+        });
+
+        return back()->with('success', __('Concession updated. Bills already made are not changed.'));
     }
 
     public function endConcession(Request $request, StudentFeeConcession $concession): RedirectResponse
@@ -247,6 +263,60 @@ class FeeSetupController extends Controller
         ]])->save();
 
         return back()->with('success', __('Fee settings saved.'));
+    }
+
+    /** How many students pay less today. */
+    private function standing(User $user): int
+    {
+        $today = $this->today()->toDateString();
+
+        return StudentFeeConcession::query()->standing()->whereDate('starts_on', '<=', $today)
+            ->where(fn (Builder $query) => $query->whereNull('ends_on')->orWhereDate('ends_on', '>=', $today))
+            ->whereHas('student', fn (Builder $student) => $this->students->scope($student, $user))
+            ->distinct()->count('student_id');
+    }
+
+    /** @return array{kind: string, value: int, applies_to: string, reason: string, starts_on: string, ends_on: string|null} */
+    private function concession(Request $request): array
+    {
+        $data = $request->validate([
+            'kind' => ['required', Rule::in(StudentFeeConcession::KINDS)],
+            'value' => $request->input('kind') === 'full'
+                ? ['nullable']
+                : ($request->input('kind') === 'percent' ? ['required', 'integer', 'min:1', 'max:100'] : $this->amountRule()),
+            'applies_to' => ['required', Rule::in(['monthly', 'all'])],
+            'reason' => $this->reasonRule(),
+            'starts_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:2000-01-01', 'before:2100-01-01'],
+            'ends_on' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:starts_on', 'before:2100-01-01'],
+        ]);
+
+        return [
+            'kind' => (string) $data['kind'],
+            'value' => $data['kind'] === 'full' ? 0 : (int) $data['value'],
+            'applies_to' => (string) $data['applies_to'],
+            'reason' => (string) $data['reason'],
+            'starts_on' => (string) $data['starts_on'],
+            'ends_on' => $data['ends_on'] ?? null,
+        ];
+    }
+
+    /**
+     * One concession at a time, so it is clear what comes off.
+     *
+     * @param  array{starts_on: string, ends_on: string|null, ...}  $data
+     */
+    private function mustBeAlone(int $studentId, array $data, ?int $except = null): void
+    {
+        $overlap = StudentFeeConcession::query()->standing()->where('student_id', $studentId)->lockForUpdate()
+            ->when($except !== null, fn (Builder $query) => $query->whereKeyNot($except))
+            ->when($data['ends_on'], fn (Builder $query, string $end) => $query->whereDate('starts_on', '<=', $end))
+            ->where(fn (Builder $query) => $query->whereNull('ends_on')->orWhereDate('ends_on', '>=', $data['starts_on']))
+            ->exists();
+        if ($overlap) {
+            throw ValidationException::withMessages([
+                $except === null ? 'student_id' : 'starts_on' => __('This student already has a concession for this time. End that one first.'),
+            ]);
+        }
     }
 
     /**
