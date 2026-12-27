@@ -26,6 +26,7 @@ use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -44,6 +45,17 @@ class AdmissionSettingsController extends Controller
         'districts' => AdmissionDistrict::class,
         'cities' => AdmissionCity::class,
         'document-types' => AdmissionDocumentType::class,
+    ];
+
+    /** The longest name and the longest code of each list. */
+    private const LIMITS = [
+        'departments' => [100, 40],
+        'tajweed-levels' => [100, 40],
+        'blood-groups' => [10, 10],
+        'provinces' => [100, 20],
+        'districts' => [100, 40],
+        'cities' => [100, 40],
+        'document-types' => [120, 50],
     ];
 
     public function index(Request $request, AdmissionOptions $options, AdmissionForm $form): Response
@@ -82,7 +94,11 @@ class AdmissionSettingsController extends Controller
     public function store(Request $request, string $catalog): RedirectResponse
     {
         $model = $this->newCatalog($catalog);
-        $model->create($this->validated($request, $model));
+        $data = $this->validated($request, $model);
+        // Nobody has to think of these two: a code comes from the name, and a new entry goes last.
+        $data['code'] ??= $this->freeCode($model, $data['name'], self::LIMITS[$catalog][1]);
+        $data['sort_order'] ??= min(65535, (int) $model->newQuery()->max('sort_order') + ($model->newQuery()->exists() ? 1 : 0));
+        $model->create($data);
 
         return back()->with('success', __('Admission setting created.'));
     }
@@ -91,7 +107,9 @@ class AdmissionSettingsController extends Controller
     {
         $model = $this->newCatalog($catalog);
         $item = $model->newQuery()->findOrFail($record);
-        $item->update($this->validated($request, $model, $item->getKey()));
+        $data = $this->validated($request, $model, $item->getKey());
+        // Left empty, the code and the place stay as they are.
+        $item->update(array_diff_key($data, array_filter(['code' => ! isset($data['code']), 'sort_order' => ! isset($data['sort_order'])])));
 
         return back()->with('success', __('Admission setting updated.'));
     }
@@ -101,7 +119,7 @@ class AdmissionSettingsController extends Controller
         $model = $this->newCatalog($catalog);
         $item = $model->newQuery()->findOrFail($record);
 
-        abort_if($this->hasDependencies($catalog, $item), 422, __('This setting is in use and cannot be deleted. Deactivate it instead.'));
+        abort_if($this->hasDependencies($catalog, $item), 422, __('This is already in use, so it cannot be removed. Edit it and switch off “Shown in the form” instead.'));
 
         $item->delete();
 
@@ -120,7 +138,22 @@ class AdmissionSettingsController extends Controller
             ->orderBy('sort_order')
             ->orderBy('name')
             ->get()
-            ->toArray();
+            // The name as families read it, in the language of whoever looks at the page.
+            ->map(fn (AdmissionCatalog $record): array => [...$record->toArray(), 'label' => $record->localName()])
+            ->all();
+    }
+
+    /** A code made from the name, with a number behind it when that one is taken. */
+    private function freeCode(AdmissionCatalog $model, string $name, int $max): string
+    {
+        $base = rtrim(Str::limit(Str::upper(Str::slug($name, '_')) ?: 'ITEM', $max - 4, ''), '_');
+        $taken = $model->newQuery()->pluck('code')->map(fn (string $code): string => Str::upper($code));
+        $code = $base;
+        for ($number = 2; $taken->contains($code); $number++) {
+            $code = "{$base}_{$number}";
+        }
+
+        return $code;
     }
 
     private function newCatalog(string $catalog): AdmissionCatalog
@@ -143,20 +176,14 @@ class AdmissionSettingsController extends Controller
         $tenantId = app(TenantContext::class)->current()?->getKey();
         abort_unless($tenantId !== null, 403);
 
-        [$nameMax, $codeMax] = match ($catalog) {
-            'blood-groups' => [10, 10],
-            'provinces' => [100, 20],
-            'departments', 'tajweed-levels', 'districts', 'cities' => [100, 40],
-            'document-types' => [120, 50],
-            default => throw new LogicException('Admission catalog limits are not configured.'),
-        };
+        [$nameMax, $codeMax] = self::LIMITS[$catalog];
 
         $rules = [
             'name' => ['required', 'string', "max:{$nameMax}"],
             'name_ur' => ['nullable', 'string', 'max:150'],
             'name_ar' => ['nullable', 'string', 'max:150'],
             'code' => [
-                'required',
+                'nullable',
                 'string',
                 "max:{$codeMax}",
                 Rule::unique($model->getTable(), 'code')
@@ -164,7 +191,7 @@ class AdmissionSettingsController extends Controller
                     ->ignore($ignoreId),
             ],
             'is_active' => ['required', 'boolean'],
-            'sort_order' => ['required', 'integer', 'min:0', 'max:65535'],
+            'sort_order' => ['nullable', 'integer', 'min:0', 'max:65535'],
         ];
 
         if ($catalog === 'departments') {

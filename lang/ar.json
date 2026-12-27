@@ -630,7 +630,7 @@
     "This class is outside your branch access.": "هذا الصف خارج صلاحية فرعك.",
     "Your class assignment no longer permits attendance changes.": "لم يعد تكليفك بالصف يسمح بتعديل الحضور.",
     "Synchronization is still processing.": "المزامنة ما تزال جارية.",
-    "This setting is in use and cannot be deleted. Deactivate it instead.": "هذا الإعداد مستخدم ولا يمكن حذفه. عطّله بدلًا من ذلك.",
+    "This is already in use, so it cannot be removed. Edit it and switch off “Shown in the form” instead.": "هذا مستخدم بالفعل ولا يمكن إزالته. عدّله وأوقف «يظهر في النموذج» بدلًا من ذلك.",
     "Custom attendance ranges cannot exceed 93 days.": "لا يمكن أن تتجاوز مدة الحضور المخصصة 93 يومًا.",
     "Only the workspace owner can manage demo data.": "لا يدير البيانات التجريبية إلا مالك الحساب.",
     "A teacher can only be assigned subjects belonging to their assigned classes.": "لا تُسند للمعلم إلا مواد صفوفه المسندة إليه.",

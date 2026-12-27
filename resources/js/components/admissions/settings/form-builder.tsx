@@ -1,7 +1,14 @@
-import { router, usePage } from '@inertiajs/react';
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
-import { Field, formatDateTime, useSave } from '@/components/classwork/shared';
+import {
+    ArrowDown,
+    ArrowUp,
+    ChevronDown,
+    ExternalLink,
+    Pencil,
+    Plus,
+    Trash2,
+} from 'lucide-react';
+import { use, useState } from 'react';
+import { Field, formatDateTime } from '@/components/classwork/shared';
 import { cardClass, inputClass } from '@/components/exams/shared';
 import { Button } from '@/components/ui/button';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
@@ -9,7 +16,12 @@ import { form as saveForm } from '@/routes/admin/admission-settings';
 import {
     Check,
     NO_TEXTS,
+    SaveBar,
+    SettingsPage,
+    SizeSelect,
     ThreeTexts,
+    useEdited,
+    useSend,
     type Payload,
     type Texts,
 } from './shared';
@@ -64,20 +76,32 @@ const inLocale = (texts: Texts | null, locale: string) =>
 export function FormBuilder({
     saved,
     types,
-    canEdit,
+    seenAt,
 }: {
     saved: SavedForm;
     types: string[];
-    canEdit: boolean;
+    /** Where families see the form, while it is open. */
+    seenAt: string | null;
 }) {
-    const { t, locale } = useI18n();
-    const { errors } = usePage<{ errors: Record<string, string> }>().props;
-    const { processing, options } = useSave();
-    const [sections, setSections] = useState(saved.sections);
+    const { t, n, locale } = useI18n();
+    const { canEdit } = use(SettingsPage);
+    const {
+        values: sections,
+        setValues: setSections,
+        changed,
+        undo,
+        take,
+    } = useEdited('form', saved.sections);
+    const { processing, errors, clear, send } = useSend();
     const [open, setOpen] = useState<BuilderField | BuilderSection | null>(
         null,
     );
-    const changed = sections !== saved.sections;
+    /** Folded parts, by key. A new part has no key yet and stays open. */
+    const [folded, setFolded] = useState<(string | null)[]>(() =>
+        saved.sections.slice(1).map((section) => section.key),
+    );
+    const unfold = (key: string | null) =>
+        setFolded((now) => now.filter((one) => one !== key));
 
     const setSection = (at: number, change: Partial<BuilderSection>) => {
         const next = { ...sections[at], ...change };
@@ -101,6 +125,7 @@ export function FormBuilder({
     /** To the last place of another part. */
     const sendTo = (at: number, index: number, to: number) => {
         const field = sections[at].fields[index];
+        unfold(sections[to].key);
         setSections(
             sections.map((section, i) =>
                 i === at
@@ -139,362 +164,443 @@ export function FormBuilder({
             ? t(`apply.${field.key}` as TranslationKey)
             : t('admissionSetup.newQuestion'));
     const save = () =>
-        router.put(saveForm.url(), { sections } as unknown as Payload, {
-            ...options(),
+        send(
+            'put',
+            saveForm.url(),
+            { sections } as unknown as Payload,
             // The saved form has the keys of new questions.
-            preserveState: 'errors',
-        });
-    const saveBar = canEdit && (
-        <div className="flex flex-wrap items-center justify-end gap-3">
-            {errors.form && (
-                <p role="alert" className="text-sm text-destructive">
-                    {errors.form}
-                </p>
-            )}
-            {!errors.form && Object.keys(errors).length > 0 && (
-                <p role="alert" className="text-sm text-destructive">
-                    {Object.values(errors)[0]}
-                </p>
-            )}
-            {changed && (
-                <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setSections(saved.sections)}
-                >
-                    {t('admissionSetup.undo')}
-                </Button>
-            )}
-            <Button
-                type="button"
-                disabled={processing || !changed}
-                onClick={save}
-            >
-                {t(processing ? 'classwork.saving' : 'admissionSetup.saveForm')}
-            </Button>
-        </div>
-    );
+            (props) => take((props.form as SavedForm).sections),
+        );
 
     return (
         <div className="grid gap-4">
-            <section className={`${cardClass} grid gap-3`}>
-                <div>
-                    <h2 className="font-semibold">
-                        {t('admissionSetup.form')}
-                    </h2>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                        {t('admissionSetup.formHint')}
-                    </p>
-                    {saved.version !== null && saved.saved_at && (
-                        <p className="mt-1 text-sm text-muted-foreground">
-                            {t('admissionSetup.version', {
-                                version: saved.version,
-                                time: formatDateTime(saved.saved_at, locale),
-                            })}
-                        </p>
-                    )}
-                </div>
-                {saveBar}
-            </section>
-            {sections.map((section, at) => (
-                <section
-                    key={section.key ?? `new-${at}`}
-                    className={cardClass}
-                    aria-label={sectionName(section)}
-                >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h3 className="font-semibold">
-                            {sectionName(section)}
-                        </h3>
-                        {canEdit && (
-                            <div className="flex flex-wrap gap-1">
-                                <MoveButtons
-                                    name={sectionName(section)}
-                                    first={at === 0}
-                                    last={at === sections.length - 1}
-                                    onMove={(step) =>
-                                        setSections(
-                                            move(sections, at, at + step),
-                                        )
-                                    }
-                                />
-                                <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="outline"
-                                    aria-expanded={open === section}
-                                    onClick={() =>
-                                        setOpen(
-                                            open === section ? null : section,
-                                        )
-                                    }
-                                >
-                                    {t('admissionSetup.edit')}
-                                </Button>
-                                {!section.system &&
-                                    section.fields.length === 0 && (
-                                        <Button
-                                            type="button"
-                                            size="sm"
-                                            variant="outline"
-                                            className="text-destructive"
-                                            onClick={() =>
-                                                setSections(
-                                                    sections.filter(
-                                                        (one) =>
-                                                            one !== section,
-                                                    ),
-                                                )
-                                            }
-                                        >
-                                            {t('admissionSetup.remove')}
-                                        </Button>
-                                    )}
-                            </div>
-                        )}
-                    </div>
-                    {open === section && (
-                        <div className="mt-3 grid gap-3 rounded-lg border border-border p-3">
-                            <ThreeTexts
-                                label={t('admissionSetup.partTitle')}
-                                hint={
-                                    section.system
-                                        ? t('admissionSetup.emptyIsStandard')
-                                        : undefined
+            <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
+                <p>
+                    {saved.version !== null && saved.saved_at
+                        ? t('admissionSetup.version', {
+                              version: n(saved.version),
+                              time: formatDateTime(saved.saved_at, locale),
+                          })
+                        : t('admissionSetup.standardForm')}
+                </p>
+                {seenAt && (
+                    <Button asChild size="sm" variant="outline">
+                        <a href={seenAt} target="_blank" rel="noopener">
+                            <ExternalLink aria-hidden="true" />
+                            {t('admissionSetup.seeForm')}
+                        </a>
+                    </Button>
+                )}
+            </div>
+            {sections.map((section, at) => {
+                const shut =
+                    section.key !== null && folded.includes(section.key);
+                const asked = section.fields.filter(
+                    (field) => field.visibility !== 'hidden',
+                );
+
+                return (
+                    <section
+                        key={section.key ?? `new-${at}`}
+                        className={cardClass}
+                        aria-label={sectionName(section)}
+                    >
+                        <div className="flex flex-wrap items-center gap-2">
+                            <button
+                                type="button"
+                                aria-expanded={!shut}
+                                disabled={section.key === null}
+                                onClick={() =>
+                                    shut
+                                        ? unfold(section.key)
+                                        : setFolded([...folded, section.key])
                                 }
-                                max={120}
-                                value={section.title}
-                                onChange={(title) => setSection(at, { title })}
-                            />
-                            <ThreeTexts
-                                label={t('admissionSetup.partNote')}
-                                max={500}
-                                value={section.note}
-                                onChange={(note) => setSection(at, { note })}
-                            />
-                        </div>
-                    )}
-                    <ul className="mt-3 divide-y divide-border border-t border-border">
-                        {section.fields.map((field, index) => (
-                            <li
-                                key={field.key ?? `new-${index}`}
-                                className="py-2"
+                                className="flex min-h-10 min-w-0 flex-1 basis-32 items-center gap-2 rounded-lg text-start outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                             >
-                                <div
-                                    className={`flex flex-wrap items-center gap-2 ${field.visibility === 'hidden' ? 'text-muted-foreground' : ''}`}
-                                >
-                                    <div className="min-w-0 flex-1 basis-48">
-                                        <p className="font-medium break-words">
-                                            {fieldName(field)}
-                                            {field.required && (
-                                                <span className="text-destructive">
-                                                    {' '}
-                                                    *
-                                                </span>
-                                            )}
-                                        </p>
-                                        <p className="text-xs text-muted-foreground">
-                                            {[
-                                                t(
-                                                    `admissionSetup.type.${field.type}` as TranslationKey,
+                                <ChevronDown
+                                    aria-hidden="true"
+                                    className={`size-4 shrink-0 text-muted-foreground transition-transform ${shut ? '-rotate-90 rtl:rotate-90' : ''}`}
+                                />
+                                <span className="min-w-0">
+                                    <span className="block font-semibold break-words">
+                                        {sectionName(section)}
+                                    </span>
+                                    <span className="block text-xs text-muted-foreground">
+                                        {[
+                                            t('admissionSetup.now.questions', {
+                                                count: n(asked.length),
+                                            }),
+                                            t('admissionSetup.now.required', {
+                                                count: n(
+                                                    asked.filter(
+                                                        (field) =>
+                                                            field.required,
+                                                    ).length,
                                                 ),
-                                                field.fixed &&
-                                                    t(
-                                                        'admissionSetup.alwaysAsked',
-                                                    ),
-                                                field.auto &&
-                                                    t(
-                                                        'admissionSetup.askedWhenChoices',
-                                                    ),
-                                                !field.system &&
-                                                    t(
-                                                        'admissionSetup.ownQuestion',
-                                                    ),
-                                            ]
-                                                .filter(Boolean)
-                                                .map(isolate)
-                                                .join(' · ')}
-                                        </p>
-                                    </div>
-                                    {!field.fixed && (
-                                        <>
-                                            <div className="w-44">
-                                                <select
-                                                    aria-label={t(
-                                                        'admissionSetup.whoSees',
-                                                        {
-                                                            name: fieldName(
-                                                                field,
-                                                            ),
-                                                        },
-                                                    )}
-                                                    disabled={!canEdit}
-                                                    className={inputClass}
-                                                    value={field.visibility}
-                                                    onChange={(event) =>
-                                                        setField(at, index, {
-                                                            visibility: event
-                                                                .target
-                                                                .value as Visibility,
-                                                        })
-                                                    }
-                                                >
-                                                    {(
-                                                        [
-                                                            'everyone',
-                                                            'office',
-                                                            'hidden',
-                                                        ] as const
-                                                    ).map((value) => (
-                                                        <option
-                                                            key={value}
-                                                            value={value}
+                                            }),
+                                        ]
+                                            .map(isolate)
+                                            .join(' · ')}
+                                    </span>
+                                </span>
+                            </button>
+                            {canEdit && (
+                                <div className="flex flex-wrap gap-1">
+                                    <MoveButtons
+                                        name={sectionName(section)}
+                                        first={at === 0}
+                                        last={at === sections.length - 1}
+                                        onMove={(step) =>
+                                            setSections(
+                                                move(sections, at, at + step),
+                                            )
+                                        }
+                                    />
+                                    <EditButton
+                                        name={sectionName(section)}
+                                        open={open === section}
+                                        onClick={() => {
+                                            unfold(section.key);
+                                            setOpen(
+                                                open === section
+                                                    ? null
+                                                    : section,
+                                            );
+                                        }}
+                                    />
+                                    {!section.system &&
+                                        section.fields.length === 0 && (
+                                            <Button
+                                                type="button"
+                                                size="icon"
+                                                variant="ghost"
+                                                className="size-10 text-danger-ink hover:bg-danger-soft hover:text-danger-ink"
+                                                aria-label={`${t('admissionSetup.remove')}: ${sectionName(section)}`}
+                                                onClick={() =>
+                                                    setSections(
+                                                        sections.filter(
+                                                            (one) =>
+                                                                one !== section,
+                                                        ),
+                                                    )
+                                                }
+                                            >
+                                                <Trash2 aria-hidden="true" />
+                                            </Button>
+                                        )}
+                                </div>
+                            )}
+                        </div>
+                        <div hidden={shut}>
+                            {open === section && (
+                                <div className="mt-3 grid gap-4 rounded-xl border border-border bg-subtle/50 p-3">
+                                    <ThreeTexts
+                                        label={t('admissionSetup.partTitle')}
+                                        hint={
+                                            section.system
+                                                ? t(
+                                                      'admissionSetup.emptyIsStandard',
+                                                  )
+                                                : undefined
+                                        }
+                                        max={120}
+                                        value={section.title}
+                                        onChange={(title) =>
+                                            setSection(at, { title })
+                                        }
+                                    />
+                                    <ThreeTexts
+                                        label={t('admissionSetup.partNote')}
+                                        max={500}
+                                        value={section.note}
+                                        onChange={(note) =>
+                                            setSection(at, { note })
+                                        }
+                                    />
+                                </div>
+                            )}
+                            <ul className="mt-3 divide-y divide-border border-t border-border">
+                                {section.fields.map((field, index) => (
+                                    <li
+                                        key={field.key ?? `new-${index}`}
+                                        className="py-2.5"
+                                    >
+                                        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                                            <div
+                                                className={`min-w-0 flex-1 basis-32 ${field.visibility === 'hidden' ? 'text-muted-foreground' : ''}`}
+                                            >
+                                                <p className="font-medium break-words">
+                                                    {fieldName(field)}
+                                                    {field.required && (
+                                                        <span
+                                                            aria-hidden="true"
+                                                            className="text-destructive"
                                                         >
-                                                            {t(
-                                                                `admissionSetup.see.${value}`,
-                                                            )}
-                                                        </option>
-                                                    ))}
-                                                </select>
+                                                            {' *'}
+                                                        </span>
+                                                    )}
+                                                </p>
+                                                <p className="text-xs text-muted-foreground">
+                                                    {[
+                                                        t(
+                                                            `admissionSetup.type.${field.type}` as TranslationKey,
+                                                        ),
+                                                        field.fixed &&
+                                                            t(
+                                                                'admissionSetup.alwaysAsked',
+                                                            ),
+                                                        field.auto &&
+                                                            t(
+                                                                'admissionSetup.askedWhenChoices',
+                                                            ),
+                                                        !field.system &&
+                                                            t(
+                                                                'admissionSetup.ownQuestion',
+                                                            ),
+                                                    ]
+                                                        .filter(Boolean)
+                                                        .map(isolate)
+                                                        .join(' · ')}
+                                                </p>
                                             </div>
-                                            {field.type !== 'yesno' && (
-                                                <label className="flex min-h-9 items-center gap-2 text-sm">
-                                                    <input
-                                                        type="checkbox"
-                                                        className="size-4"
+                                            {!field.fixed && (
+                                                <div className="flex items-center gap-3 max-sm:order-last max-sm:w-full">
+                                                    <select
+                                                        aria-label={t(
+                                                            'admissionSetup.whoSees',
+                                                            {
+                                                                name: fieldName(
+                                                                    field,
+                                                                ),
+                                                            },
+                                                        )}
                                                         disabled={
                                                             !canEdit ||
-                                                            field.visibility ===
-                                                                'hidden'
+                                                            processing
                                                         }
-                                                        checked={field.required}
+                                                        className={`${inputClass} min-w-0 max-sm:flex-1 sm:w-44`}
+                                                        value={field.visibility}
                                                         onChange={(event) =>
                                                             setField(
                                                                 at,
                                                                 index,
                                                                 {
-                                                                    required:
+                                                                    visibility:
                                                                         event
                                                                             .target
-                                                                            .checked,
+                                                                            .value as Visibility,
                                                                 },
                                                             )
                                                         }
-                                                    />
-                                                    {t(
-                                                        'admissionSetup.required',
-                                                    )}
-                                                    <span className="sr-only">
-                                                        {fieldName(field)}
+                                                    >
+                                                        {(
+                                                            [
+                                                                'everyone',
+                                                                'office',
+                                                                'hidden',
+                                                            ] as const
+                                                        ).map((value) => (
+                                                            <option
+                                                                key={value}
+                                                                value={value}
+                                                            >
+                                                                {t(
+                                                                    `admissionSetup.see.${value}`,
+                                                                )}
+                                                            </option>
+                                                        ))}
+                                                    </select>
+                                                    <span className="sm:w-24">
+                                                        {field.type !==
+                                                            'yesno' && (
+                                                            <label className="flex min-h-10 items-center gap-2 text-sm">
+                                                                <input
+                                                                    type="checkbox"
+                                                                    className="size-4.5 shrink-0 accent-brand"
+                                                                    disabled={
+                                                                        !canEdit ||
+                                                                        processing ||
+                                                                        field.visibility ===
+                                                                            'hidden'
+                                                                    }
+                                                                    checked={
+                                                                        field.required
+                                                                    }
+                                                                    onChange={(
+                                                                        event,
+                                                                    ) =>
+                                                                        setField(
+                                                                            at,
+                                                                            index,
+                                                                            {
+                                                                                required:
+                                                                                    event
+                                                                                        .target
+                                                                                        .checked,
+                                                                            },
+                                                                        )
+                                                                    }
+                                                                />
+                                                                {t(
+                                                                    'admissionSetup.required',
+                                                                )}
+                                                                <span className="sr-only">
+                                                                    {fieldName(
+                                                                        field,
+                                                                    )}
+                                                                </span>
+                                                            </label>
+                                                        )}
                                                     </span>
-                                                </label>
+                                                </div>
                                             )}
-                                        </>
-                                    )}
-                                    {canEdit && (
-                                        <div className="flex gap-1">
-                                            <MoveButtons
-                                                name={fieldName(field)}
-                                                first={index === 0}
-                                                last={
-                                                    index ===
-                                                    section.fields.length - 1
+                                            {canEdit && (
+                                                <div className="flex shrink-0 gap-1">
+                                                    <MoveButtons
+                                                        name={fieldName(field)}
+                                                        first={index === 0}
+                                                        last={
+                                                            index ===
+                                                            section.fields
+                                                                .length -
+                                                                1
+                                                        }
+                                                        onMove={(step) =>
+                                                            setSection(at, {
+                                                                fields: move(
+                                                                    section.fields,
+                                                                    index,
+                                                                    index +
+                                                                        step,
+                                                                ),
+                                                            })
+                                                        }
+                                                    />
+                                                    <EditButton
+                                                        name={fieldName(field)}
+                                                        open={open === field}
+                                                        onClick={() =>
+                                                            setOpen(
+                                                                open === field
+                                                                    ? null
+                                                                    : field,
+                                                            )
+                                                        }
+                                                    />
+                                                </div>
+                                            )}
+                                        </div>
+                                        {open === field && (
+                                            <FieldEditor
+                                                field={field}
+                                                types={types}
+                                                sections={sections.map(
+                                                    sectionName,
+                                                )}
+                                                at={at}
+                                                onChange={(change) =>
+                                                    setField(at, index, change)
                                                 }
-                                                onMove={(step) =>
-                                                    setSection(at, {
-                                                        fields: move(
-                                                            section.fields,
-                                                            index,
-                                                            index + step,
-                                                        ),
-                                                    })
+                                                onSendTo={(to) =>
+                                                    sendTo(at, index, to)
+                                                }
+                                                onRemove={
+                                                    field.system
+                                                        ? undefined
+                                                        : () => {
+                                                              setOpen(null);
+                                                              setSection(at, {
+                                                                  fields: section.fields.filter(
+                                                                      (one) =>
+                                                                          one !==
+                                                                          field,
+                                                                  ),
+                                                              });
+                                                          }
                                                 }
                                             />
-                                            <Button
-                                                type="button"
-                                                size="sm"
-                                                variant="outline"
-                                                aria-expanded={open === field}
-                                                aria-label={`${t('admissionSetup.edit')} ${fieldName(field)}`}
-                                                onClick={() =>
-                                                    setOpen(
-                                                        open === field
-                                                            ? null
-                                                            : field,
-                                                    )
-                                                }
-                                            >
-                                                {t('admissionSetup.edit')}
-                                            </Button>
-                                        </div>
-                                    )}
-                                </div>
-                                {open === field && (
-                                    <FieldEditor
-                                        field={field}
-                                        types={types}
-                                        sections={sections.map(sectionName)}
-                                        at={at}
-                                        onChange={(change) =>
-                                            setField(at, index, change)
-                                        }
-                                        onSendTo={(to) => sendTo(at, index, to)}
-                                        onRemove={
-                                            field.system
-                                                ? undefined
-                                                : () => {
-                                                      setOpen(null);
-                                                      setSection(at, {
-                                                          fields: section.fields.filter(
-                                                              (one) =>
-                                                                  one !== field,
-                                                          ),
-                                                      });
-                                                  }
-                                        }
-                                    />
-                                )}
-                            </li>
-                        ))}
-                    </ul>
-                    {canEdit && (
+                                        )}
+                                    </li>
+                                ))}
+                            </ul>
+                            {canEdit && (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    className="mt-3"
+                                    onClick={() => add(at)}
+                                >
+                                    <Plus aria-hidden="true" />
+                                    {t('admissionSetup.addQuestion')}
+                                </Button>
+                            )}
+                        </div>
+                    </section>
+                );
+            })}
+            {canEdit && (
+                <>
+                    <div>
                         <Button
                             type="button"
-                            size="sm"
                             variant="outline"
-                            className="mt-3"
-                            onClick={() => add(at)}
+                            onClick={() => {
+                                const section: BuilderSection = {
+                                    key: null,
+                                    system: false,
+                                    title: NO_TEXTS,
+                                    note: null,
+                                    fields: [],
+                                };
+                                setSections([...sections, section]);
+                                setOpen(section);
+                            }}
                         >
-                            <Plus className="size-4" aria-hidden="true" />
-                            {t('admissionSetup.addQuestion')}
+                            <Plus aria-hidden="true" />
+                            {t('admissionSetup.addPartOfForm')}
                         </Button>
-                    )}
-                </section>
-            ))}
-            {canEdit && (
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => {
-                            const section: BuilderSection = {
-                                key: null,
-                                system: false,
-                                title: NO_TEXTS,
-                                note: null,
-                                fields: [],
-                            };
-                            setSections([...sections, section]);
-                            setOpen(section);
+                    </div>
+                    <SaveBar
+                        changed={changed}
+                        processing={processing}
+                        problem={errors.form ?? Object.values(errors)[0]}
+                        label={t('admissionSetup.saveForm')}
+                        onUndo={() => {
+                            undo();
+                            clear();
+                            setOpen(null);
                         }}
-                    >
-                        <Plus className="size-4" aria-hidden="true" />
-                        {t('admissionSetup.addPartOfForm')}
-                    </Button>
-                    {saveBar}
-                </div>
+                        onSave={save}
+                    />
+                </>
             )}
         </div>
+    );
+}
+
+function EditButton({
+    name,
+    open,
+    onClick,
+}: {
+    name: string;
+    open: boolean;
+    onClick: () => void;
+}) {
+    const { t } = useI18n();
+
+    return (
+        <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className={`size-10 ${open ? 'bg-subtle' : ''}`}
+            aria-expanded={open}
+            aria-label={t('common.editName', { name })}
+            onClick={onClick}
+        >
+            <Pencil aria-hidden="true" />
+        </Button>
     );
 }
 
@@ -515,23 +621,25 @@ function MoveButtons({
         <>
             <Button
                 type="button"
-                size="sm"
-                variant="outline"
+                size="icon"
+                variant="ghost"
+                className="size-10"
                 disabled={first}
                 aria-label={t('admissionSetup.moveUp', { name })}
                 onClick={() => onMove(-1)}
             >
-                <ArrowUp className="size-4" aria-hidden="true" />
+                <ArrowUp aria-hidden="true" />
             </Button>
             <Button
                 type="button"
-                size="sm"
-                variant="outline"
+                size="icon"
+                variant="ghost"
+                className="size-10"
                 disabled={last}
                 aria-label={t('admissionSetup.moveDown', { name })}
                 onClick={() => onMove(1)}
             >
-                <ArrowDown className="size-4" aria-hidden="true" />
+                <ArrowDown aria-hidden="true" />
             </Button>
         </>
     );
@@ -562,7 +670,7 @@ function FieldEditor({
     const choices = field.options ?? [];
 
     return (
-        <div className="mt-2 grid gap-3 rounded-lg border border-border p-3">
+        <div className="mt-2 grid gap-4 rounded-xl border border-border bg-subtle/50 p-3">
             <ThreeTexts
                 label={t('admissionSetup.question')}
                 hint={
@@ -683,18 +791,10 @@ function FieldEditor({
                                 ))}
                             </div>
                         </fieldset>
-                        <Field label={t('admissionSettings.maximumSizeKb')}>
-                            <input
-                                type="number"
-                                min={100}
-                                max={10240}
-                                className={inputClass}
+                        <Field label={t('admissionSetup.largestFile')}>
+                            <SizeSelect
                                 value={field.max_kb ?? 5120}
-                                onChange={(event) =>
-                                    onChange({
-                                        max_kb: Number(event.target.value),
-                                    })
-                                }
+                                onChange={(max_kb) => onChange({ max_kb })}
                             />
                         </Field>
                     </>

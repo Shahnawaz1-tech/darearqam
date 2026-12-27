@@ -80,11 +80,6 @@ const groups: { label: TranslationKey; tabs: Tab[] }[] = [
                 href: '/admin/promotions',
                 requires: 'classes.view',
             },
-            {
-                label: 'academicTabs.admissionSettings',
-                href: '/admin/admission-settings',
-                requires: 'admission.manage',
-            },
         ],
     },
     {

@@ -650,7 +650,7 @@
     "This class is outside your branch access.": "یہ درجہ آپ کی شاخ کے دائرے سے باہر ہے۔",
     "Your class assignment no longer permits attendance changes.": "آپ کی درجے کی ذمہ داری اب حاضری بدلنے کی اجازت نہیں دیتی۔",
     "Synchronization is still processing.": "مطابقت ابھی جاری ہے۔",
-    "This setting is in use and cannot be deleted. Deactivate it instead.": "یہ ترتیب استعمال میں ہے اور حذف نہیں ہو سکتی۔ اسے غیر فعال کر دیں۔",
+    "This is already in use, so it cannot be removed. Edit it and switch off “Shown in the form” instead.": "یہ پہلے سے استعمال میں ہے، اس لیے ہٹایا نہیں جا سکتا۔ اس کے بجائے ترمیم کر کے “فارم میں دکھائیں” بند کر دیں۔",
     "Custom attendance ranges cannot exceed 93 days.": "حاضری کی منتخب مدت 93 دن سے زیادہ نہیں ہو سکتی۔",
     "Only the workspace owner can manage demo data.": "نمونہ ڈیٹا صرف مالک سنبھال سکتا ہے۔",
     "A teacher can only be assigned subjects belonging to their assigned classes.": "استاد کو صرف اپنے مقررہ درجوں کے مضامین دیے جا سکتے ہیں۔",

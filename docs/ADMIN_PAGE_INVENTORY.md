@@ -23,7 +23,7 @@ This inventory covers the admin React/Inertia pages currently present in `resour
 | Sections | `GET /admin/sections` | `StudentSectionController`; sections and class/session relations | Admin role group; assignment and list clarity |
 | Subjects | `GET /admin/subjects` | `SubjectController`; subjects with class/session assignments | Admin role group; consistent filters and assignment forms |
 | Academic sessions | `GET /admin/academic-sessions` | `AcademicSessionController`; tenant sessions and lifecycle actions | Admin role group; active/current state and confirmations |
-| Admission settings | `GET /admin/admission-settings` | `AdmissionSettingsController`; admission catalogs | Admin role group; settings grouped by catalog |
+| Admission settings | `GET /admin/admission-settings` (`?tab=` names the open part) | `AdmissionSettingsController`, `AdmissionSetupController`; admission catalogs, form versions, tests | In the Settings group of the menu. Owner and admin change them; a branch admin reads |
 | All settings | `GET /admin/settings` | `SettingsController`; how every setting stands now, and what is not filled in | Owner and admin only; one card per setting |
 | Madrasa profile | `GET /admin/settings/madrasa` | `BrandingController`; name, logo, contact, language and prayer times | Owner and admin only; one form in groups, saved together |
 | Attendance alert settings | `GET /admin/settings/attendance-alerts` | `AttendanceAlertSettingsController`; persisted alert settings | Admin role group; accessible toggles and save feedback |

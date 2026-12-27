@@ -1,13 +1,9 @@
-import { router, usePage } from '@inertiajs/react';
-import { Plus, Trash2 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
-import {
-    ConfirmDialog,
-    Field,
-    FormButtons,
-    useSave,
-} from '@/components/classwork/shared';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { use, useState, type FormEvent } from 'react';
+import { useQuestion } from '@/components/academics/form';
+import { Field, FormButtons } from '@/components/classwork/shared';
 import { cardClass, inputClass } from '@/components/exams/shared';
+import { Pill } from '@/components/finance/shared';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -19,7 +15,7 @@ import {
 import { useI18n, type TranslationKey } from '@/lib/i18n';
 import { destroy, store, update } from '@/routes/admin/admission-tests';
 import type { CatalogItem } from './catalogs';
-import { Check } from './shared';
+import { Check, SettingsPage, useSend } from './shared';
 import { isolate } from '@/components/admissions/isolate';
 
 export type Template = {
@@ -42,57 +38,63 @@ export function Tests({
     templates,
     categories,
     departments,
-    canEdit,
 }: {
     templates: Template[];
     categories: string[];
     departments: CatalogItem[];
-    canEdit: boolean;
 }) {
-    const { t } = useI18n();
-    const { processing, options } = useSave();
+    const { t, n, locale } = useI18n();
+    const { canEdit } = use(SettingsPage);
     const [editing, setEditing] = useState<Template | 'new' | null>(null);
-    const [removing, setRemoving] = useState<Template | null>(null);
+    const { ask, dialog } = useQuestion();
+    const nameOf = (template: Template) =>
+        (locale === 'ur'
+            ? template.name_ur
+            : locale === 'ar'
+              ? template.name_ar
+              : null) || template.name;
 
     return (
         <section className={cardClass}>
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                    <h2 className="font-semibold">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 flex-1 basis-56">
+                    <h3 className="text-lg font-semibold">
                         {t('admissionSetup.tests')}
-                    </h2>
-                    <p className="text-sm text-muted-foreground">
+                    </h3>
+                    <p className="mt-1 text-sm text-muted-foreground">
                         {t('admissionSetup.testsHint')}
                     </p>
                 </div>
                 {canEdit && (
-                    <Button size="sm" onClick={() => setEditing('new')}>
-                        <Plus className="size-4" aria-hidden="true" />
+                    <Button onClick={() => setEditing('new')}>
+                        <Plus aria-hidden="true" />
                         {t('admissionSetup.addTest')}
                     </Button>
                 )}
             </div>
             {templates.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
+                <p className="py-8 text-center text-sm text-muted-foreground">
                     {t('admissionSetup.noTests')}
                 </p>
             ) : (
-                <ul className="divide-y divide-border">
+                <ul className="mt-3 divide-y divide-border border-t border-border">
                     {templates.map((template) => (
                         <li
                             key={template.id}
-                            className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
+                            className="flex items-center gap-3 py-2.5 last:pb-0"
                         >
-                            <div className="min-w-0">
-                                <p className="font-medium">
-                                    {template.name}{' '}
+                            <div className="min-w-0 flex-1">
+                                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
+                                    <bdi className="break-words">
+                                        {nameOf(template)}
+                                    </bdi>
                                     {!template.is_active && (
-                                        <span className="rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+                                        <Pill tone="quiet">
                                             {t('mobile.inactive')}
-                                        </span>
+                                        </Pill>
                                     )}
                                 </p>
-                                <p className="text-muted-foreground">
+                                <p className="text-sm text-muted-foreground">
                                     {[
                                         t(
                                             `admissionSetup.category.${template.category}` as TranslationKey,
@@ -101,10 +103,10 @@ export function Tests({
                                             (item) =>
                                                 item.id ===
                                                 template.department_id,
-                                        )?.name,
+                                        )?.label,
                                         t('applications.passFrom', {
-                                            passing: template.passing_marks,
-                                            total: template.total_marks,
+                                            passing: n(template.passing_marks),
+                                            total: n(template.total_marks),
                                         }),
                                     ]
                                         .filter(Boolean)
@@ -113,21 +115,44 @@ export function Tests({
                                 </p>
                             </div>
                             {canEdit && (
-                                <div className="flex gap-2">
+                                <div className="flex shrink-0 gap-1">
                                     <Button
-                                        size="sm"
-                                        variant="outline"
+                                        size="icon"
+                                        variant="ghost"
+                                        className="size-10"
+                                        aria-label={t('common.editName', {
+                                            name: nameOf(template),
+                                        })}
                                         onClick={() => setEditing(template)}
                                     >
-                                        {t('admissionSetup.edit')}
+                                        <Pencil aria-hidden="true" />
                                     </Button>
                                     <Button
-                                        size="sm"
-                                        variant="outline"
-                                        className="text-destructive"
-                                        onClick={() => setRemoving(template)}
+                                        size="icon"
+                                        variant="ghost"
+                                        className="size-10 text-danger-ink hover:bg-danger-soft hover:text-danger-ink"
+                                        aria-label={t('common.deleteName', {
+                                            name: nameOf(template),
+                                        })}
+                                        onClick={() =>
+                                            ask({
+                                                title: t(
+                                                    'admissionSetup.removeTest',
+                                                    { name: nameOf(template) },
+                                                ),
+                                                text: t(
+                                                    'admissionSetup.removeTestText',
+                                                ),
+                                                action: t(
+                                                    'admissionSetup.remove',
+                                                ),
+                                                url: destroy.url(template.id),
+                                                method: 'delete',
+                                                destructive: true,
+                                            })
+                                        }
                                     >
-                                        {t('admissionSetup.remove')}
+                                        <Trash2 aria-hidden="true" />
                                     </Button>
                                 </div>
                             )}
@@ -143,23 +168,7 @@ export function Tests({
                     onClose={() => setEditing(null)}
                 />
             )}
-            {removing && (
-                <ConfirmDialog
-                    title={t('admissionSetup.removeTest', {
-                        name: removing.name,
-                    })}
-                    text={t('admissionSetup.removeTestText')}
-                    action={t('admissionSetup.remove')}
-                    processing={processing}
-                    onClose={() => setRemoving(null)}
-                    onConfirm={() =>
-                        router.delete(
-                            destroy.url(removing.id),
-                            options(() => setRemoving(null)),
-                        )
-                    }
-                />
-            )}
+            {dialog}
         </section>
     );
 }
@@ -176,8 +185,7 @@ function TestDialog({
     onClose: () => void;
 }) {
     const { t } = useI18n();
-    const { errors } = usePage<{ errors: Record<string, string> }>().props;
-    const { processing, options } = useSave();
+    const { processing, errors, send } = useSend();
     const [form, setForm] = useState({
         name: template?.name ?? '',
         name_ur: template?.name_ur ?? '',
@@ -204,9 +212,8 @@ function TestDialog({
     function submit(event: FormEvent) {
         event.preventDefault();
         const data = { ...form, department_id: form.department_id || null };
-        if (template)
-            router.put(update.url(template.id), data, options(onClose));
-        else router.post(store.url(), data, options(onClose));
+        if (template) send('put', update.url(template.id), data, onClose);
+        else send('post', store.url(), data, onClose);
     }
 
     const text = (key: 'name' | 'name_ur' | 'name_ar', dir: string) => (
@@ -293,7 +300,7 @@ function TestDialog({
                                 </option>
                                 {departments.map((item) => (
                                     <option key={item.id} value={item.id}>
-                                        {item.name}
+                                        {item.label}
                                     </option>
                                 ))}
                             </select>

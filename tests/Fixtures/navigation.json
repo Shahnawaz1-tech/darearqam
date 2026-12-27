@@ -37,8 +37,7 @@
                 "/admin/admission-applications",
                 "/admin/admission",
                 "/admin/enrollments",
-                "/admin/promotions",
-                "/admin/admission-settings"
+                "/admin/promotions"
             ],
             "academics": [
                 "/admin/academics",
@@ -100,6 +99,7 @@
                 "/admin/plan",
                 "/admin/users",
                 "/admin/user-approvals",
+                "/admin/admission-settings",
                 "/admin/settings/attendance-alerts"
             ],
             "account": ["/settings/profile", "/offline/setup"]
@@ -143,8 +143,7 @@
                 "/admin/admission-applications",
                 "/admin/admission",
                 "/admin/enrollments",
-                "/admin/promotions",
-                "/admin/admission-settings"
+                "/admin/promotions"
             ],
             "academics": [
                 "/admin/academics",
@@ -206,6 +205,7 @@
                 "/admin/plan",
                 "/admin/users",
                 "/admin/user-approvals",
+                "/admin/admission-settings",
                 "/admin/settings/attendance-alerts"
             ],
             "account": ["/settings/profile", "/offline/setup"]
@@ -243,8 +243,7 @@
                 "/admin/admission-applications",
                 "/admin/admission",
                 "/admin/enrollments",
-                "/admin/promotions",
-                "/admin/admission-settings"
+                "/admin/promotions"
             ],
             "academics": [
                 "/admin/academics",
@@ -297,7 +296,7 @@
                 "/admin/messages",
                 "/admin/contact-inquiries"
             ],
-            "settings": ["/admin/users"],
+            "settings": ["/admin/users", "/admin/admission-settings"],
             "account": ["/settings/profile", "/offline/setup"]
         }
     },

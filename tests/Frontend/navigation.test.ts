@@ -181,6 +181,8 @@ describe('the open page', () => {
         ['/admin/settings', 'settings/all-settings'],
         ['/admin/settings/madrasa', 'settings/branding'],
         ['/admin/homepage', 'settings/homepage'],
+        ['/admin/admission-settings', 'settings/admission-settings'],
+        ['/admin/admission-settings?tab=form', 'settings/admission-settings'],
         ['/settings/appearance', 'account/profile'],
     ])('%s belongs to %s', (url, item) => {
         expect(activeFor('owner', url)).toBe(item);
@@ -250,6 +252,7 @@ describe('one step back', () => {
         ['/admin/students', '/admin/dashboard'],
         ['/admin/students/7?tab=fees', '/admin/students'],
         ['/admin/homepage', '/admin/settings'],
+        ['/admin/admission-settings?tab=form', '/admin/settings'],
         ['/admin/dashboard', null],
     ])('from %s to %s', (from, to) => {
         expect(back('owner', from)).toBe(to);
