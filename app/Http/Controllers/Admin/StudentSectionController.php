@@ -6,9 +6,11 @@ use App\Http\Controllers\Concerns\ActsInMadrasa;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\Academics\SaveSectionRequest;
 use App\Models\MadrasaClass;
+use App\Models\SectionSubject;
 use App\Models\Student;
 use App\Models\StudentPlacement;
 use App\Models\StudentSection;
+use App\Models\Subject;
 use App\Models\TeacherAssignment;
 use App\Services\Academics\AcademicLog;
 use App\Services\Academics\AcademicOptions;
@@ -180,6 +182,10 @@ class StudentSectionController extends Controller
         DB::transaction(function () use ($section, $validated, $user, $classBefore): void {
             $section->update([...$validated, 'sort_order' => $validated['sort_order'] ?? $section->sort_order]);
             $changed = array_values(array_diff(array_keys($section->getChanges()), ['updated_at']));
+            if ($section->class_id !== $classBefore) {
+                // The other class has other subjects.
+                SectionSubject::query()->where('section_id', $section->id)->delete();
+            }
             $this->teachers->syncMany([$classBefore, (int) $section->class_id], $user);
             $this->log->record('updated', $section->unsetRelation('class'), $user, ['changed' => $changed]);
         });
@@ -266,6 +272,8 @@ class StudentSectionController extends Controller
                 || DB::table('teaching_entries')->where('section_id', $section->id)->exists(),
             __('This section cannot be deleted while students, enrollment history, timetable or attendance records are assigned. Archive it instead.'),
         );
+        $limits = Subject::sectionsByClass([$section->class_id])[$section->class_id] ?? [];
+        $this->refuseIf(in_array([$section->id], $limits, true), __('A subject is taught only in this section. Change that subject first.'));
 
         $user = $this->user($request);
         DB::transaction(function () use ($section, $user): void {

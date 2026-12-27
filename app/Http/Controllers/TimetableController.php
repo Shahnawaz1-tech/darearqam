@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ExamSubject;
 use App\Models\MadrasaClass;
+use App\Models\Subject;
 use App\Models\Tenant;
 use App\Models\TimetableSlot;
 use App\Models\User;
+use App\Services\Academics\AcademicOptions;
 use App\Support\ClassAccess;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
@@ -28,23 +31,48 @@ class TimetableController extends Controller
         Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN, Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER,
     ];
 
-    public function __construct(private readonly ClassAccess $access) {}
+    public function __construct(private readonly ClassAccess $access, private readonly AcademicOptions $options) {}
 
     public function index(Request $request): Response
     {
-        $classes = $this->access->query($request->user())->active()->orderBy('name')->get();
-        $class = $request->filled('class_id')
-            ? $classes->firstWhere('id', $request->integer('class_id'))
-            : $classes->first();
-        abort_if($class === null && $request->filled('class_id'), 404);
+        $all = $this->access->query($request->user())->active()->with('academicSessions:id')->orderBy('name')->get();
+        $asked = $request->filled('class_id') ? $all->firstWhere('id', $request->integer('class_id')) : null;
+        abort_if($asked === null && $request->filled('class_id'), 404);
+        // Next year's classes carry the same names, so the session comes first: the asked one, that of the class, or the current one.
+        $sessions = $this->options->sessions();
+        $sessionId = match (true) {
+            $request->has('academic_session_id') => $request->integer('academic_session_id') ?: null,
+            $asked !== null => $this->options->sessionIds($asked)[0] ?? null,
+            default => $sessions->firstWhere('is_current', true)['id'] ?? null,
+        };
+        $classes = $sessionId === null ? $all : $all->filter(fn (MadrasaClass $class): bool => in_array($sessionId, $this->options->sessionIds($class), true));
+        if ($classes->isEmpty() && ! $request->has('academic_session_id')) {
+            [$sessionId, $classes] = [null, $all];
+        }
+        $class = $asked ?? $classes->first();
+        $sections = $class === null ? collect() : $this->access->sections($class->id)->get(['id', 'name']);
+        $sectionId = $sections->firstWhere('id', $request->integer('section_id'))?->id;
+        $learning = $class === null ? [] : Subject::sectionsByClass([$class->id])[$class->id] ?? [];
 
         return Inertia::render('timetable/index', [
-            'classes' => $classes->map(fn (MadrasaClass $item): array => ['id' => $item->id, 'name' => $item->name])->values(),
+            'classes' => $all->map(fn (MadrasaClass $item): array => [
+                'id' => $item->id, 'name' => $item->name, 'session_ids' => $this->options->sessionIds($item), 'other_session' => $this->options->otherSession($item),
+            ])->values(),
+            'academicSessions' => $sessions,
+            'sessionId' => $sessionId,
             'classId' => $class?->id,
-            'slots' => $class === null ? [] : $this->slots(TimetableSlot::query()->where('class_id', $class->id)),
-            'sections' => $class === null ? [] : $this->access->sections($class->id)->get(['id', 'name']),
-            'subjects' => $class === null ? [] : $this->access->subjects($class->id)->get(['id', 'name', 'teacher_id']),
+            'sectionId' => $sectionId,
+            'slots' => $class === null ? [] : $this->slots(TimetableSlot::query()->where('class_id', $class->id)
+                ->when($sectionId !== null, fn (Builder $query) => $query->where(fn (Builder $own) => $own->whereNull('section_id')->orWhere('section_id', $sectionId)))),
+            'sections' => $sections,
+            // "sections": which of them learn the subject, or null for all.
+            'subjects' => $class === null ? [] : $this->access->subjects($class->id)->with('sectionLinks:id,subject_id,section_id,teacher_id')->get(['id', 'name', 'teacher_id'])
+                ->map(fn (Subject $subject): array => [
+                    'id' => $subject->id, 'name' => $subject->name, 'teacher_id' => $subject->teacher_id, 'sections' => $learning[$subject->id] ?? null,
+                    'section_teachers' => (object) $subject->sectionLinks->whereNotNull('teacher_id')->pluck('teacher_id', 'section_id')->all(),
+                ]),
             'teachers' => $class === null ? [] : $this->teachers($class)->values(),
+            'duties' => [],
             'canManage' => true,
             // A branch admin plans the week, but the office adds classes and subjects.
             'canSetUp' => Gate::allows('create', MadrasaClass::class),
@@ -54,9 +82,24 @@ class TimetableController extends Controller
     /** A teacher's own periods in every class. */
     public function mine(Request $request): Response
     {
+        $today = app(TenantContext::class)->today()->toDateString();
+
         return Inertia::render('timetable/index', [
             'classes' => [],
+            'academicSessions' => [],
+            'sessionId' => null,
             'classId' => null,
+            'sectionId' => null,
+            // The papers this teacher watches over.
+            'duties' => ExamSubject::query()->join('exams', 'exams.id', '=', 'exam_subjects.exam_id')->join('classes', 'classes.id', '=', 'exams.class_id')
+                ->where('exam_subjects.supervisor_id', $request->user()->id)->whereNull('exams.cancelled_at')->whereDate('exam_subjects.date', '>=', $today)
+                ->orderBy('exam_subjects.date')->orderBy('exam_subjects.time')->limit(20)
+                ->get(['exam_subjects.*', 'exams.title', 'exams.hall as exam_hall', 'classes.name as class_name'])
+                ->map(fn (ExamSubject $paper): array => [
+                    'id' => $paper->id, 'exam' => $paper->getAttribute('title'), 'className' => $paper->getAttribute('class_name'), 'subject' => $paper->subject,
+                    'date' => $paper->date?->toDateString(), 'time' => substr((string) $paper->time, 0, 5) ?: null, 'endsAt' => substr((string) $paper->ends_at, 0, 5) ?: null,
+                    'hall' => $paper->hall ?: $paper->getAttribute('exam_hall'),
+                ]),
             'slots' => $this->slots(TimetableSlot::query()
                 ->where('teacher_id', $request->user()->id)
                 ->whereHas('class', fn (Builder $class) => $class->where('is_active', true))),
@@ -74,7 +117,7 @@ class TimetableController extends Controller
         $weekdays = $request->validate([
             'weekdays' => ['required', 'array', 'min:1'],
             'weekdays.*' => ['integer', 'between:0,6', 'distinct'],
-        ])['weekdays'];
+        ], ['weekdays.required' => __('Choose at least one day.')])['weekdays'];
 
         DB::transaction(function () use ($data, $weekdays): void {
             $this->lock();
@@ -129,6 +172,10 @@ class TimetableController extends Controller
             'room' => ['nullable', 'string', 'max:60'],
             'live_url' => ['nullable', 'url:http,https', 'max:2048'],
         ]);
+        $sections = Subject::sectionsByClass([$class->id])[$class->id][(int) $data['subject_id']] ?? null;
+        if ($sections !== null && ! in_array((int) ($data['section_id'] ?? 0), $sections, true)) {
+            throw ValidationException::withMessages(['section_id' => __('Only some sections learn this subject. Choose one of them.')]);
+        }
 
         return [
             'class_id' => $class->id,
@@ -171,11 +218,19 @@ class TimetableController extends Controller
         }
 
         $teacherBusy = $slot->teacher_id !== null && $overlapping()->where('teacher_id', $slot->teacher_id)
-            ->whereHas('class', fn (Builder $class) => $class->where('is_active', true))
-            ->exists();
+            ->with('class.academicSessions:id')->whereHas('class', fn (Builder $class) => $class->where('is_active', true))
+            ->get()->contains(fn (TimetableSlot $other): bool => $other->class !== null && $slot->class !== null && $this->sameYear($slot->class, $other->class));
         if ($teacherBusy) {
             throw ValidationException::withMessages(['teacher_id' => __('This teacher already has a class on :day at :time.', $when)]);
         }
+    }
+
+    /** Next year's timetable is made while this year's still runs. A class without a session may be taught in any. */
+    private function sameYear(MadrasaClass $one, MadrasaClass $two): bool
+    {
+        [$first, $second] = [$this->options->sessionIds($one), $this->options->sessionIds($two)];
+
+        return $first === [] || $second === [] || array_intersect($first, $second) !== [];
     }
 
     /**

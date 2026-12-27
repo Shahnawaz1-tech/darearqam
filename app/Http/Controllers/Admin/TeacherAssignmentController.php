@@ -5,24 +5,20 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Concerns\ActsInMadrasa;
 use App\Http\Controllers\Controller;
 use App\Models\MadrasaClass;
-use App\Models\StudentSection;
-use App\Models\Subject;
 use App\Models\TeacherAssignment;
 use App\Models\User;
-use App\Services\Academics\AcademicLog;
 use App\Services\Academics\AcademicOptions;
 use App\Services\Academics\AcademicPresenter;
 use App\Services\Academics\TeacherAssignments;
+use App\Services\Academics\TeacherRoles;
 use App\Services\Academics\TeacherWorkload;
 use App\Support\ClassAccess;
 use App\Support\StudentAccess;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -31,9 +27,11 @@ class TeacherAssignmentController extends Controller
 {
     use ActsInMadrasa;
 
-    private const NAMED = ['class_teacher', 'section_teacher', 'assistant_teacher', 'subject_teacher'];
-
-    public function __construct(private readonly TeacherAssignments $teachers, private readonly StudentAccess $access) {}
+    public function __construct(
+        private readonly TeacherAssignments $teachers,
+        private readonly TeacherRoles $roles,
+        private readonly StudentAccess $access,
+    ) {}
 
     public function index(Request $request, TeacherWorkload $workload, AcademicOptions $options, ClassAccess $classes): Response
     {
@@ -71,75 +69,56 @@ class TeacherAssignmentController extends Controller
     }
 
     /** Gives a role to a teacher, or takes it away when no teacher is chosen. */
-    public function store(Request $request, AcademicLog $log): RedirectResponse
+    public function store(Request $request): RedirectResponse
     {
         Gate::authorize('create', MadrasaClass::class);
         $tenantId = $this->tenant()->id;
         $data = $request->validate([
-            'role' => ['required', Rule::in(self::NAMED)],
+            'role' => ['required', Rule::in(TeacherRoles::NAMED)],
             'class_id' => ['required', 'integer', Rule::exists('classes', 'id')->where('tenant_id', $tenantId)->where('is_active', true)],
             'section_id' => ['required_if:role,section_teacher,assistant_teacher', 'nullable', 'integer', Rule::exists('student_sections', 'id')
                 ->where('tenant_id', $tenantId)->where('class_id', $request->input('class_id'))->where('is_active', true)],
             'subject_id' => ['required_if:role,subject_teacher', 'nullable', 'integer', Rule::exists('subjects', 'id')->where('tenant_id', $tenantId)->where('is_active', true)],
             'user_id' => ['nullable', 'integer'],
         ]);
-        $by = $this->user($request);
         $teacherId = isset($data['user_id']) ? (int) $data['user_id'] : null;
-
-        DB::transaction(function () use ($data, $teacherId, $by, $log): void {
-            $class = MadrasaClass::query()->whereKey($data['class_id'])->lockForUpdate()->firstOrFail();
-            $refusal = $teacherId === null ? null : $this->teachers->refuse($teacherId, $class->branch_id);
-            if ($refusal !== null) {
-                throw ValidationException::withMessages(['user_id' => $refusal]);
-            }
-
-            $record = match ($data['role']) {
-                'class_teacher' => $class,
-                'subject_teacher' => Subject::query()->findOrFail((int) $data['subject_id']),
-                default => StudentSection::query()->findOrFail((int) $data['section_id']),
-            };
-            $classIds = [$class->id];
-            if ($record instanceof MadrasaClass) {
-                $record->update(['class_teacher_id' => $teacherId]);
-            } elseif ($record instanceof Subject) {
-                $classIds = [...$classIds, ...$this->subjectTeacher($record, $class, $teacherId)];
-            } else {
-                $this->sectionTeacher($record, (string) $data['role'], $teacherId);
-            }
-            $this->teachers->syncMany($classIds, $by);
-            $log->record($teacherId === null ? 'teacher_removed' : 'teacher_assigned', $record, $by, ['role' => $data['role'], 'teacher_id' => $teacherId]);
-        });
+        $id = fn (string $field): ?int => isset($data[$field]) ? (int) $data[$field] : null;
+        $this->roles->set((string) $data['role'], (int) $data['class_id'], $id('section_id'), $id('subject_id'), $teacherId, $this->user($request));
 
         return back()->with('success', $teacherId === null ? __('The role is free now.') : __('Teacher assigned.'));
     }
 
-    private function sectionTeacher(StudentSection $section, string $role, ?int $teacherId): void
+    /** One teacher, in several classes, sections and subjects at once. */
+    public function assign(Request $request): RedirectResponse
     {
-        [$column, $other] = $role === 'section_teacher' ? ['teacher_id', 'assistant_teacher_id'] : ['assistant_teacher_id', 'teacher_id'];
-        if ($teacherId !== null && $section->getAttribute($other) === $teacherId) {
-            throw ValidationException::withMessages(['user_id' => __('This teacher already has the other role in this section.')]);
-        }
-        $section->update([$column => $teacherId]);
+        Gate::authorize('create', MadrasaClass::class);
+        $data = $request->validate([
+            'role' => ['required', Rule::in(TeacherAssignment::ROLES)],
+            'user_id' => ['required', 'integer'],
+            'places' => ['required', 'array', 'min:1', 'max:50'],
+            'places.*.class_id' => ['required', 'integer', 'distinct', Rule::exists('classes', 'id')->where('tenant_id', $this->tenant()->id)->where('is_active', true)],
+            'places.*.section_ids' => ['nullable', 'array', 'max:50'],
+            'places.*.section_ids.*' => ['integer'],
+            'places.*.subject_ids' => ['nullable', 'array', 'max:50'],
+            'places.*.subject_ids.*' => ['integer'],
+            // Set once the office has seen who has the work now.
+            'replace' => ['sometimes', 'boolean'],
+        ], ['places.required' => __('Choose at least one class.')]);
+        $ids = fn (mixed $list): array => array_values(array_unique(array_map(intval(...), (array) $list)));
+
+        $count = $this->roles->give((string) $data['role'], (int) $data['user_id'], array_values(array_map(fn (array $place): array => [
+            'class_id' => (int) $place['class_id'], 'section_ids' => $ids($place['section_ids'] ?? []), 'subject_ids' => $ids($place['subject_ids'] ?? []),
+        ], $data['places'])), $request->boolean('replace'), $this->user($request));
+
+        return back()->with('success', __('Teacher assigned in :count places.', ['count' => $count]));
     }
 
-    /** @return list<int> The classes the subject is taught in. */
-    private function subjectTeacher(Subject $subject, MadrasaClass $class, ?int $teacherId): array
+    /** Takes away the plain right to work in a class. Roles are taken away on the board. */
+    public function withdraw(Request $request, MadrasaClass $class, User $teacher): RedirectResponse
     {
-        $classIds = array_values(array_unique([$subject->class_id, ...$subject->classes()->pluck('classes.id')->map(intval(...))->all()]));
-        if (! in_array($class->id, $classIds, true)) {
-            throw ValidationException::withMessages(['subject_id' => __('This subject is not taught in the chosen class.')]);
-        }
-        $before = $subject->teacher_id;
-        $subject->update(['teacher_id' => $teacherId]);
-        if ($before !== null && $before !== $teacherId) {
-            DB::table('teacher_subject')->where('tenant_id', $subject->tenant_id)->where('subject_id', $subject->id)->where('teacher_id', $before)->delete();
-        }
-        if ($teacherId !== null) {
-            DB::table('teacher_subject')->insertOrIgnore([
-                'tenant_id' => $subject->tenant_id, 'teacher_id' => $teacherId, 'subject_id' => $subject->id, 'created_at' => now(), 'updated_at' => now(),
-            ]);
-        }
+        Gate::authorize('create', MadrasaClass::class);
+        $this->teachers->removeExtraTeacher($class, $teacher->id, $this->user($request));
 
-        return $classIds;
+        return back()->with('success', __('The role is free now.'));
     }
 }

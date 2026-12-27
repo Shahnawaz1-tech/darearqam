@@ -450,6 +450,7 @@ export function TeacherSelect({
     teachers,
     branchId = null,
     without = '',
+    nobody,
     current,
     className,
 }: {
@@ -462,6 +463,8 @@ export function TeacherSelect({
     branchId?: number | null;
     /** Someone who already has the other role. */
     without?: string;
+    /** What it means when nobody is chosen. */
+    nobody?: string;
     /** The teacher now, who may no longer be on the list. */
     current?: { id: number | null; name: string | null };
     className?: string;
@@ -496,7 +499,9 @@ export function TeacherSelect({
                 value={value}
                 onChange={(event) => onChange(event.target.value)}
             >
-                <option value="">{t('academics.form.nobodyYet')}</option>
+                <option value="">
+                    {nobody ?? t('academics.form.nobodyYet')}
+                </option>
                 {missing && <option value={value}>{current?.name}</option>}
                 {offered.map((teacher) => (
                     <option key={teacher.id} value={teacher.id}>

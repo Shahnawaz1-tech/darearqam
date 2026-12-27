@@ -1,5 +1,5 @@
 import { Link, router } from '@inertiajs/react';
-import { Check, ChevronDown, LoaderCircle, Search } from 'lucide-react';
+import { Check, ChevronDown, LoaderCircle, Search, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { TeacherSelect } from '@/components/academics/form';
 import { linkClass } from '@/components/academics/shared';
@@ -8,14 +8,19 @@ import type {
     TeacherOption,
 } from '@/components/academics/types';
 import { isolate } from '@/components/admissions/isolate';
-import { EmptyCard, type Option } from '@/components/classwork/shared';
+import {
+    ConfirmDialog,
+    EmptyCard,
+    useSave,
+    type Option,
+} from '@/components/classwork/shared';
 import { inputClass } from '@/components/exams/shared';
 import { Pill } from '@/components/finance/shared';
 import { useI18n } from '@/lib/i18n';
 import { show as showClass } from '@/routes/admin/classes';
 import { create as addSection } from '@/routes/admin/sections';
 import { create as addSubject } from '@/routes/admin/subjects';
-import { store } from '@/routes/admin/teacher-assignments';
+import { store, withdraw } from '@/routes/admin/teacher-assignments';
 
 type Holder = Option | null;
 export type BoardClass = {
@@ -41,7 +46,13 @@ export type BoardClass = {
         periods: number | null;
         /** Other classes that share the subject, and so its teacher. */
         also_in: string[];
+        /** The sections that learn it. Null: all of them. */
+        only: number[] | null;
+        /** Sections with a teacher of their own. */
+        own: { section_id: number; teacher: Holder }[];
     }[];
+    /** Who may work in the class without a role in it. */
+    extra: Option[];
 };
 
 /** Which role of which class a teacher gets. */
@@ -65,11 +76,24 @@ type Mark = {
 const keyOf = (post: Post) =>
     [post.role, post.class_id, post.section_id, post.subject_id].join('-');
 
+/** Nobody is missing where every section has a teacher of its own. */
+const withoutTeacher = (
+    item: BoardClass,
+    one: BoardClass['subjects'][number],
+) =>
+    one.teacher === null &&
+    (one.own.length === 0 ||
+        item.sections.some(
+            (section) =>
+                (one.only === null || one.only.includes(section.id)) &&
+                !one.own.some((row) => row.section_id === section.id),
+        ));
+
 /** An assistant is a help, so only the other roles count as open. */
 const openRoles = (item: BoardClass) =>
     [item.teacher, ...item.sections.map((one) => one.teacher)].filter(
         (one) => one === null,
-    ).length + item.subjects.filter((one) => one.teacher === null).length;
+    ).length + item.subjects.filter((one) => withoutTeacher(item, one)).length;
 
 /**
  * Saves each choice at once, one after the other: a second choice never stops
@@ -144,6 +168,11 @@ export function TeacherBoard({
 }) {
     const { t, n } = useI18n();
     const { marks, assign } = useAssign();
+    const { processing, options } = useSave();
+    const [leaving, setLeaving] = useState<{
+        item: BoardClass;
+        teacher: Option;
+    } | null>(null);
     const asked = classes.find((item) => String(item.id) === start);
     const [filter, setFilter] = useState(() => ({
         words: '',
@@ -182,7 +211,9 @@ export function TeacherBoard({
                     ...item.subjects.flatMap((one) => [
                         one.name,
                         one.teacher?.name,
+                        ...one.own.map((row) => row.teacher?.name),
                     ]),
+                    ...item.extra.map((one) => one.name),
                 ].some((name) => name?.toLowerCase().includes(words))),
     );
     const [unfolded, setUnfolded] = useState<number[]>(() => {
@@ -302,7 +333,11 @@ export function TeacherBoard({
                         label: string,
                         post: Omit<Post, 'class_id'>,
                         holder: Holder,
-                        more: { without?: Holder; hint?: string } = {},
+                        more: {
+                            without?: Holder;
+                            hint?: string;
+                            nobody?: string;
+                        } = {},
                     ) => {
                         const full = { ...post, class_id: item.id };
 
@@ -311,6 +346,7 @@ export function TeacherBoard({
                                 key={keyOf(full)}
                                 label={label}
                                 hint={more.hint}
+                                nobody={more.nobody}
                                 holder={holder}
                                 without={more.without ?? null}
                                 mark={marks[keyOf(full)]}
@@ -479,46 +515,126 @@ export function TeacherBoard({
                                     >
                                         {item.subjects.length > 0 ? (
                                             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                                                {item.subjects.map((one) =>
-                                                    role(
-                                                        one.periods === null
-                                                            ? one.name
-                                                            : t(
-                                                                  'academics.board.subjectPeriods',
-                                                                  {
-                                                                      name: isolate(
-                                                                          one.name,
-                                                                      ),
-                                                                      count: n(
-                                                                          one.periods,
-                                                                      ),
-                                                                  },
-                                                              ),
-                                                        {
-                                                            role: 'subject_teacher',
-                                                            subject_id: one.id,
-                                                        },
-                                                        one.teacher,
-                                                        {
-                                                            hint:
-                                                                one.also_in
-                                                                    .length > 0
-                                                                    ? t(
-                                                                          'academics.board.alsoIn',
-                                                                          {
-                                                                              names: one.also_in
-                                                                                  .map(
-                                                                                      isolate,
-                                                                                  )
-                                                                                  .join(
-                                                                                      ', ',
-                                                                                  ),
-                                                                          },
-                                                                      )
-                                                                    : undefined,
-                                                        },
-                                                    ),
-                                                )}
+                                                {item.subjects.map((one) => (
+                                                    <div
+                                                        key={one.id}
+                                                        className="grid min-w-0 content-start gap-2"
+                                                    >
+                                                        {role(
+                                                            one.periods === null
+                                                                ? one.name
+                                                                : t(
+                                                                      'academics.board.subjectPeriods',
+                                                                      {
+                                                                          name: isolate(
+                                                                              one.name,
+                                                                          ),
+                                                                          count: n(
+                                                                              one.periods,
+                                                                          ),
+                                                                      },
+                                                                  ),
+                                                            {
+                                                                role: 'subject_teacher',
+                                                                subject_id:
+                                                                    one.id,
+                                                            },
+                                                            one.teacher,
+                                                            {
+                                                                hint:
+                                                                    [
+                                                                        one.only &&
+                                                                            t(
+                                                                                'subjects.onlySections',
+                                                                                {
+                                                                                    names: item.sections
+                                                                                        .filter(
+                                                                                            (
+                                                                                                section,
+                                                                                            ) =>
+                                                                                                one.only?.includes(
+                                                                                                    section.id,
+                                                                                                ),
+                                                                                        )
+                                                                                        .map(
+                                                                                            (
+                                                                                                section,
+                                                                                            ) =>
+                                                                                                isolate(
+                                                                                                    section.name,
+                                                                                                ),
+                                                                                        )
+                                                                                        .join(
+                                                                                            ', ',
+                                                                                        ),
+                                                                                },
+                                                                            ),
+                                                                        one
+                                                                            .also_in
+                                                                            .length >
+                                                                            0 &&
+                                                                            t(
+                                                                                'academics.board.alsoIn',
+                                                                                {
+                                                                                    names: one.also_in
+                                                                                        .map(
+                                                                                            isolate,
+                                                                                        )
+                                                                                        .join(
+                                                                                            ', ',
+                                                                                        ),
+                                                                                },
+                                                                            ),
+                                                                    ]
+                                                                        .filter(
+                                                                            Boolean,
+                                                                        )
+                                                                        .join(
+                                                                            ' ',
+                                                                        ) ||
+                                                                    undefined,
+                                                            },
+                                                        )}
+                                                        {one.own.length > 0 && (
+                                                            <div className="grid gap-2 border-s-2 border-border ps-3">
+                                                                {one.own.map(
+                                                                    (row) =>
+                                                                        role(
+                                                                            t(
+                                                                                'academics.board.inSection',
+                                                                                {
+                                                                                    name: isolate(
+                                                                                        item.sections.find(
+                                                                                            (
+                                                                                                section,
+                                                                                            ) =>
+                                                                                                section.id ===
+                                                                                                row.section_id,
+                                                                                        )
+                                                                                            ?.name ??
+                                                                                            '—',
+                                                                                    ),
+                                                                                },
+                                                                            ),
+                                                                            {
+                                                                                role: 'subject_teacher',
+                                                                                subject_id:
+                                                                                    one.id,
+                                                                                section_id:
+                                                                                    row.section_id,
+                                                                            },
+                                                                            row.teacher,
+                                                                            {
+                                                                                nobody: t(
+                                                                                    'academics.form.sameTeacher',
+                                                                                ),
+                                                                            },
+                                                                        ),
+                                                                )}
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                ))}
                                             </div>
                                         ) : (
                                             <p className="text-sm text-muted-foreground">
@@ -526,6 +642,49 @@ export function TeacherBoard({
                                             </p>
                                         )}
                                     </Part>
+                                    {item.extra.length > 0 && (
+                                        <Part
+                                            title={t('academics.role.teacher')}
+                                            add={false}
+                                        >
+                                            <ul className="flex flex-wrap gap-2">
+                                                {item.extra.map((one) => (
+                                                    <li
+                                                        key={one.id}
+                                                        className="flex min-h-9 items-center gap-1 rounded-lg border border-border ps-3 pe-1 text-sm"
+                                                    >
+                                                        <bdi className="pe-2">
+                                                            {one.name}
+                                                        </bdi>
+                                                        {canManage && (
+                                                            <button
+                                                                type="button"
+                                                                aria-label={t(
+                                                                    'academics.board.withdraw',
+                                                                    {
+                                                                        name: one.name,
+                                                                    },
+                                                                )}
+                                                                onClick={() =>
+                                                                    setLeaving({
+                                                                        item,
+                                                                        teacher:
+                                                                            one,
+                                                                    })
+                                                                }
+                                                                className="grid size-7 place-items-center rounded-md text-muted-foreground outline-none hover:bg-subtle hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
+                                                            >
+                                                                <X
+                                                                    aria-hidden="true"
+                                                                    className="size-4"
+                                                                />
+                                                            </button>
+                                                        )}
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </Part>
+                                    )}
                                     <p className="text-sm">
                                         <Link
                                             href={showClass.url(item.id)}
@@ -540,6 +699,29 @@ export function TeacherBoard({
                     );
                 })}
             </ul>
+            {leaving && (
+                <ConfirmDialog
+                    title={t('academics.board.withdraw', {
+                        name: isolate(leaving.teacher.name),
+                    })}
+                    text={t('academics.board.withdrawText', {
+                        name: isolate(leaving.teacher.name),
+                        class: isolate(leaving.item.name),
+                    })}
+                    action={t('academics.board.withdrawDo')}
+                    processing={processing}
+                    onClose={() => setLeaving(null)}
+                    onConfirm={() =>
+                        router.delete(
+                            withdraw.url({
+                                class: leaving.item.id,
+                                teacher: leaving.teacher.id,
+                            }),
+                            options(() => setLeaving(null)),
+                        )
+                    }
+                />
+            )}
         </div>
     );
 }
@@ -577,6 +759,7 @@ function Part({
 function Role({
     label,
     hint,
+    nobody,
     holder,
     without,
     mark,
@@ -587,6 +770,8 @@ function Role({
 }: {
     label: string;
     hint?: string;
+    /** What it means when nobody is chosen. */
+    nobody?: string;
     holder: Holder;
     without: Holder;
     mark?: Mark;
@@ -605,7 +790,7 @@ function Role({
                     {holder ? (
                         <bdi>{holder.name}</bdi>
                     ) : (
-                        t('academics.form.nobodyYet')
+                        (nobody ?? t('academics.form.nobodyYet'))
                     )}
                 </p>
             </div>
@@ -620,6 +805,7 @@ function Role({
             <TeacherSelect
                 label={label}
                 hint={hint}
+                nobody={nobody}
                 error={
                     mark?.state === 'failed'
                         ? mark.reason || t('academics.board.notSaved')

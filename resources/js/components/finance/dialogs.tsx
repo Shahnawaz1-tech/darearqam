@@ -35,19 +35,24 @@ export function useForgetErrors(): () => void {
 export function FormDialog({
     title,
     text,
+    wide = false,
     children,
     onClose,
     onSubmit,
 }: {
     title: string;
     text?: string;
+    /** For a form with parts of its own. */
+    wide?: boolean;
     children: ReactNode;
     onClose: () => void;
     onSubmit: () => void;
 }) {
     return (
         <Dialog open onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="max-h-[90svh] overflow-y-auto">
+            <DialogContent
+                className={`max-h-[90svh] overflow-y-auto ${wide ? 'sm:max-w-2xl' : ''}`}
+            >
                 <DialogHeader>
                     <DialogTitle>{title}</DialogTitle>
                     <DialogDescription className={text ? '' : 'sr-only'}>

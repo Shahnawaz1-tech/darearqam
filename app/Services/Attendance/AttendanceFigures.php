@@ -10,6 +10,7 @@ use App\Models\Student;
 use App\Models\StudentAttendanceHistory;
 use App\Models\StudentSection;
 use App\Models\User;
+use App\Support\ClassAccess;
 use App\Support\StudentAccess;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -118,7 +119,7 @@ class AttendanceFigures
     {
         $session = $filters['session'] !== 'all' ? $filters['session'] : ($this->clock->current()['key'] ?? AttendanceSettings::LEGACY);
         $branchId = $this->access->branchLimit($user) ?? ($filters['branch'] === '' ? null : (int) $filters['branch']);
-        $places = $this->submissions->board($this->query->classes($user, $filters), $filters['to'], $session, $filters['section'] === '' ? null : (int) $filters['section'], $branchId);
+        $places = $this->submissions->board($this->query->classes($user, $filters), $filters['to'], $session, $filters['section'] === '' ? null : (int) $filters['section'], $branchId, app(ClassAccess::class)->sectionLimits($user));
         $missing = fn (array $place): bool => in_array($place['state'], ['none', 'partial'], true);
 
         $assignments = AttendanceQuery::assignments()->whereIn('class_id', array_column($places, 'class_id'))->unique()

@@ -28,6 +28,8 @@ declare module '@inertiajs/core' {
             } | null;
             sidebarOpen: boolean;
             pendingInvitations: number;
+            /** People who registered and wait for this person's answer. */
+            waitingRegistrations: number;
             [key: string]: unknown;
         };
     }

@@ -10,7 +10,7 @@ test('madrasas that already work get one line of history each, and nothing about
     $this->usual = DB::getDefaultConnection();
     DB::setDefaultConnection('upgrade');
     Artisan::call('migrate', ['--force' => true]);
-    $steps = count(array_filter(glob(database_path('migrations/*.php')), fn (string $file): bool => basename($file, '.php') >= '2028_01_06_000001_add_subscriptions'));
+    $steps = count(array_filter([...glob(database_path('migrations/*.php')), ...glob(database_path('migrations/madrasa/*.php'))], fn (string $file): bool => basename($file, '.php') >= '2028_01_06_000001_add_subscriptions'));
     $rollback = ['--step' => $steps, '--force' => true];
     Artisan::call('migrate:rollback', $rollback);
     expect(Schema::hasTable('subscriptions'))->toBeFalse()->and(Schema::hasColumn('plans', 'yearly_price'))->toBeFalse();

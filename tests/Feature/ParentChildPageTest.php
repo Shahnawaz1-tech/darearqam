@@ -5,6 +5,7 @@ use App\Models\Homework;
 use App\Models\HomeworkSubmission;
 use App\Models\Student;
 use App\Models\StudentGuardian;
+use App\Models\StudentRemark;
 use App\Models\StudentSection;
 use App\Models\Subject;
 use App\Models\Tenant;
@@ -98,4 +99,34 @@ test('attendance of the child is listed day by day, the newest first', function 
     ($this->open)()->assertInertia(fn (Assert $page) => $page->has('attendance', 2)
         ->where('attendance.0.date', '2026-03-10')->where('attendance.0.status', 'present')->where('attendance.0.check_in', '08:01')
         ->where('attendance.1.status', 'absent'));
+});
+
+test('a parent goes from child to child, and each page holds that child only', function () {
+    ($this->link)($this->here['stranger']);
+    $this->child->update(['admission_number' => 'DEA-1448-001', 'admission_date' => '2026-01-05']);
+    owned($this->madrasa, Subject::class, ['name' => 'Nahw', 'class_id' => $this->here['class']->id, 'is_active' => true, 'total_marks' => 100, 'passing_marks' => 40]);
+    owned($this->madrasa, Subject::class, ['name' => 'Sarf', 'class_id' => $this->here['other']->id, 'is_active' => true, 'total_marks' => 100, 'passing_marks' => 40]);
+    owned($this->madrasa, StudentRemark::class, ['student_id' => $this->child->id, 'teacher_id' => $this->here['teacher']->id, 'category' => 'praise', 'body' => 'ABOUT_THE_FIRST', 'date' => '2026-03-09']);
+    $ids = collect([$this->child, $this->here['stranger']])->sortBy('name')->pluck('id')->all();
+
+    ($this->open)(null, '?view=timetable')->assertOk()->assertInertia(fn (Assert $page) => $page->where('view', 'timetable')
+        // Both children, and nobody else's.
+        ->has('children', 2)->where('children.0.id', $ids[0])->where('children.1.id', $ids[1])
+        ->where('admission.number', 'DEA-1448-001')->where('admission.date', '2026-01-05')
+        ->has('subjects', 1)->where('subjects.0.name', 'Nahw')->has('remarks', 1));
+    ($this->open)($this->here['stranger'])->assertOk()->assertDontSee('ABOUT_THE_FIRST')->assertInertia(fn (Assert $page) => $page
+        ->where('child.id', $this->here['stranger']->id)->has('subjects', 1)->where('subjects.0.name', 'Sarf')->has('remarks', 0));
+    // A child of another family stays closed.
+    ($this->open)($this->classmate)->assertNotFound();
+});
+
+test('a student reads the own remarks, and only those', function () {
+    $login = member($this->madrasa, Tenant::ROLE_STUDENT);
+    $this->child->update(['user_id' => $login->id]);
+    foreach ([[$this->child, 'Good reading'], [$this->classmate, 'NOT_FOR_THIS_STUDENT']] as [$student, $body]) {
+        owned($this->madrasa, StudentRemark::class, ['student_id' => $student->id, 'teacher_id' => $this->here['teacher']->id, 'category' => 'praise', 'body' => $body, 'date' => '2026-03-09']);
+    }
+    openAs($login, $this->madrasa)->get('/student/remarks')->assertOk()->assertDontSee('NOT_FOR_THIS_STUDENT')
+        ->assertInertia(fn (Assert $page) => $page->where('section', 'remarks')->has('remarks', 1)->where('remarks.0.body', 'Good reading'));
+    openAs($this->father, $this->madrasa)->get('/student/remarks')->assertForbidden();
 });

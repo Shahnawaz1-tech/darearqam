@@ -19,11 +19,15 @@ This inventory covers the admin React/Inertia pages currently present in `resour
 | Notices | `GET /admin/notices` | `NoticeController`; tenant notices and announcement CRUD | Admin role group; readable publishing state and forms |
 | Reports | `GET /admin/reports` | `ReportsController`; server-generated report datasets/exports | Admin role group; filter and export clarity |
 | Hifz report | `GET /admin/hifz` | `HifzController`; tenant-scoped Hifz enrollment and progress records | Existing Hifz permissions; progress/report readability |
-| Classes | `GET /admin/classes` | `ClassController`; classes, academic sessions, subjects and scoped counts | Admin role group; consistent forms, session context and class summaries |
-| Sections | `GET /admin/sections` | `StudentSectionController`; sections and class/session relations | Admin role group; assignment and list clarity |
-| Subjects | `GET /admin/subjects` | `SubjectController`; subjects with class/session assignments | Admin role group; consistent filters and assignment forms |
+| Classes | `GET /admin/classes` | `ClassController`; classes, academic sessions, subjects and scoped counts | In the Settings group of the menu, like the six rows below. Admin role group; consistent forms, session context and class summaries |
+| Sections | `GET /admin/sections` | `StudentSectionController`; sections of a class, each with its own number of places | Admin role group; admission offers only sections with room |
+| Subjects | `GET /admin/subjects` | `SubjectController`; session, class, sections and name. A subject belongs to the whole class or to some of its sections | Admin role group; consistent filters and assignment forms |
 | Academic sessions | `GET /admin/academic-sessions` | `AcademicSessionController`; tenant sessions and lifecycle actions | Admin role group; active/current state and confirmations |
-| Admission settings | `GET /admin/admission-settings` | `AdmissionSettingsController`; admission catalogs | Admin role group; settings grouped by catalog |
+| Teacher assignments | `GET /admin/teacher-assignments` | `TeacherAssignmentController`; who is in charge of a class or section and who teaches which subject where | Admin role group; one form for several classes, sections and subjects; a post that is taken is replaced only when asked |
+| Class timetable | `GET /admin/timetable` | `TimetableController`; weekly lessons and other fixed times | Admin role group; no overlap of a class, section or teacher |
+| Examination timetable | `GET /admin/exam-timetable` | `ExamTimetableController`; day, time, hall and supervisor of every paper | Admin role group; the same papers as the date sheet of an exam; no overlap of a class or supervisor |
+| Homework, class diary, remarks | `GET /admin/homework`, `/admin/class-diary`, `/admin/remarks` | `HomeworkController`, `ClassDiaryController`, `RemarkController`; the office sees all, a teacher changes only the own entries | Staff of the class; the same pages under `/teacher` |
+| Admission settings | `GET /admin/admission-settings` (`?tab=` names the open part) | `AdmissionSettingsController`, `AdmissionSetupController`; admission catalogs, form versions, tests | In the Settings group of the menu. Owner and admin change them; a branch admin reads |
 | All settings | `GET /admin/settings` | `SettingsController`; how every setting stands now, and what is not filled in | Owner and admin only; one card per setting |
 | Madrasa profile | `GET /admin/settings/madrasa` | `BrandingController`; name, logo, contact, language and prayer times | Owner and admin only; one form in groups, saved together |
 | Attendance alert settings | `GET /admin/settings/attendance-alerts` | `AttendanceAlertSettingsController`; persisted alert settings | Admin role group; accessible toggles and save feedback |

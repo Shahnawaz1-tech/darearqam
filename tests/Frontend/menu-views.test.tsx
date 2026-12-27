@@ -49,7 +49,12 @@ vi.mock('@/components/ui/sheet', () => ({
     SheetTitle: ({ children }: { children: ReactNode }) => <h2>{children}</h2>,
 }));
 
-async function openAs(role: Role, url: string, locale: 'en' | 'ur' = 'en') {
+async function openAs(
+    role: Role,
+    url: string,
+    locale: 'en' | 'ur' = 'en',
+    waitingRegistrations = 0,
+) {
     await i18n.changeLanguage(locale);
     page.current = {
         url,
@@ -63,6 +68,7 @@ async function openAs(role: Role, url: string, locale: 'en' | 'ur' = 'en') {
             tenancy: {
                 current: { id: 1, name: 'Test Madrasa', role, logo_url: null },
             },
+            waitingRegistrations,
             sidebarOpen: true,
         },
     };
@@ -133,6 +139,23 @@ describe('sidebar, drawer and bottom bar', () => {
         }
     });
 
+    test('say how many wait for an answer, also while the group is closed', async () => {
+        const waits = (html: string) => html.split('Waiting: 3').length - 1;
+
+        await openAs('owner', '/admin/dashboard', 'en', 3);
+        for (const html of [sidebar(), drawer()]) expect(waits(html)).toBe(1);
+
+        // Open, it stands beside the page and not a second time on the group.
+        await openAs('owner', '/admin/users', 'en', 3);
+        for (const html of [sidebar(), drawer()]) {
+            expect(waits(html)).toBe(1);
+            expect(marked(html)).toEqual(['/admin/users']);
+        }
+
+        await openAs('owner', '/admin/users');
+        expect(sidebar()).not.toContain('Waiting:');
+    });
+
     test('open from the left in English and from the right in Urdu', async () => {
         expect(sidebar()).toContain('data-side="left"');
         expect(drawer()).toContain('data-drawer="left"');
@@ -143,6 +166,24 @@ describe('sidebar, drawer and bottom bar', () => {
         expect(drawer()).toContain('data-drawer="right"');
         expect(sidebar()).toContain('شناختی کارڈ');
     });
+
+    test.each([
+        ['owner', '/admin/attendance'],
+        ['staff', '/teacher/attendance'],
+        ['student', '/student/attendance'],
+    ] as const)(
+        'the register of %s has a name of its own, short on the phone bar',
+        async (role, page) => {
+            await openAs(role, page);
+
+            for (const html of [sidebar(), drawer()]) {
+                expect(html).toContain('Daily attendance');
+                expect(marked(html)).toEqual([page]);
+            }
+            expect(bottomBar()).toContain('>Attendance<');
+            expect(bottomBar()).not.toContain('Daily attendance');
+        },
+    );
 
     test('the narrow sidebar has one named button for each group', () => {
         const html = sidebar(false);

@@ -278,7 +278,8 @@ class StudentController extends Controller
         $sections = StudentSection::query()
             ->when($authorizedBranchId !== null, fn ($query) => app(StudentAccess::class)->scopeSections($query, (int) $authorizedBranchId))
             ->withCount(['students as active_students_count' => fn ($query) => $query->where('status', 'active')])
-            ->where('is_active', true)->orderBy('name')->get(['id', 'name', 'class_id', 'branch_id', 'capacity'])
+            // In the order they fill up at admission.
+            ->where('is_active', true)->orderBy('sort_order')->orderBy('name')->orderBy('id')->get(['id', 'name', 'class_id', 'branch_id', 'capacity'])
             ->map(fn (StudentSection $section) => ['id' => $section->id, 'name' => $section->name, 'class_id' => $section->class_id, 'branch_id' => $section->branch_id, 'capacity' => $section->capacity, 'active_students_count' => $section->active_students_count])->values();
         $teacherClassAssignments = DB::table('teacher_class')->where('tenant_id', $tenant->id)->get(['user_id', 'class_id'])->groupBy('user_id');
         $teachers = $tenant->users()
@@ -452,17 +453,17 @@ class StudentController extends Controller
         $parentInvited = false;
         try {
             DB::transaction(function () use ($tenant, $validated, $photoPath, $request, $generator, &$newLogins, &$parentInvited): void {
-                if (
-                    $request->boolean('admission_mode')
-                    && ($validated['status'] ?? 'active') === 'active'
-                    && isset($validated['class_id'])
-                ) {
-                    app(StudentPlacementCapacity::class)->ensureAvailable(
-                        (int) $validated['class_id'],
-                        isset($validated['section_id']) ? (int) $validated['section_id'] : null,
-                        null,
-                        (bool) ($validated['capacity_override'] ?? false),
-                    );
+                $branchId = $request->user()->isBranchAdmin()
+                    ? app(StudentAccess::class)->authorizedBranchId($request->user())
+                    : ($validated['branch_id'] ?? null);
+                if (($validated['status'] ?? 'active') === 'active' && isset($validated['class_id'])) {
+                    $place = [(int) $validated['class_id'], isset($validated['section_id']) ? (int) $validated['section_id'] : null];
+                    $override = (bool) ($validated['capacity_override'] ?? false);
+                    if ($request->boolean('admission_mode')) {
+                        $validated['section_id'] = app(StudentPlacementCapacity::class)->takePlace(...$place, branchId: $branchId === null ? null : (int) $branchId, override: $override);
+                    } else {
+                        app(StudentPlacementCapacity::class)->ensureAvailable(...$place, override: $override);
+                    }
                 }
 
                 $createStudentAccount = (bool) ($validated['create_student_account'] ?? false);
@@ -485,9 +486,7 @@ class StudentController extends Controller
                 $student = Student::create([
                     ...$studentData,
                     'tenant_id' => $tenant->id,
-                    'branch_id' => $request->user()->isBranchAdmin()
-                        ? app(StudentAccess::class)->authorizedBranchId($request->user())
-                        : ($validated['branch_id'] ?? null),
+                    'branch_id' => $branchId,
                     'admission_number' => $generator->handle($tenant, $validated['academic_year'] ?? $validated['session'] ?? null),
                     'photo' => $photoPath,
                     'created_by' => $request->user()->id,
@@ -696,6 +695,11 @@ class StudentController extends Controller
                 $targetStatus = $validated['status'] ?? $student->status;
                 $targetClassId = isset($validated['class_id']) ? (int) $validated['class_id'] : null;
                 $targetSectionId = isset($validated['section_id']) ? (int) $validated['section_id'] : null;
+                $onForm = $request->boolean('admission_mode');
+                if ($onForm && $targetSectionId === null && $oldSectionId !== null && $targetClassId === (int) $oldClassId) {
+                    // Left open for a student who already has one: the section stays.
+                    $targetSectionId = $validated['section_id'] = (int) $oldSectionId;
+                }
                 if (
                     $targetStatus === 'active'
                     && $targetClassId !== null
@@ -703,12 +707,14 @@ class StudentController extends Controller
                         || $targetClassId !== (int) $oldClassId
                         || $targetSectionId !== (int) $oldSectionId)
                 ) {
-                    app(StudentPlacementCapacity::class)->ensureAvailable(
-                        $targetClassId,
-                        $targetSectionId,
-                        $student->id,
-                        (bool) ($validated['capacity_override'] ?? false),
-                    );
+                    $override = (bool) ($validated['capacity_override'] ?? false);
+                    $branchId = $validated['branch_id'] ?? $student->branch_id;
+                    if ($onForm) {
+                        $validated['section_id'] = app(StudentPlacementCapacity::class)
+                            ->takePlace($targetClassId, $targetSectionId, $branchId === null ? null : (int) $branchId, (int) $student->id, $override);
+                    } else {
+                        app(StudentPlacementCapacity::class)->ensureAvailable($targetClassId, $targetSectionId, (int) $student->id, $override);
+                    }
                 }
 
                 $studentData = collect($validated)->except([

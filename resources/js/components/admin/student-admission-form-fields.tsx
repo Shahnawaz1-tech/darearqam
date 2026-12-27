@@ -8,6 +8,8 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useSeatLabel } from '@/components/academics/place-fields';
+import { SectionOptions } from '@/components/admin/section-options';
 import { Field } from '@/components/classwork/shared';
 import { Input } from '@/components/ui/input';
 import {
@@ -26,6 +28,7 @@ import type {
     StudentFormData,
     StudentSelectField,
 } from '@/components/admin/admission-form-data';
+import { nextSection, seatsLeft, sectionsOf } from '@/lib/section-seats';
 
 /** Boxes to type in and lists to choose from look the same. */
 const control =
@@ -72,6 +75,8 @@ export function StudentFormFields({
     hasLogin = false,
     className = 'grid min-w-0 gap-4 grid-cols-1 sm:grid-cols-2 [&>div]:min-w-0',
     lang = 'en',
+    ownClass,
+    ownSection,
 }: {
     data: StudentFormData;
     errors: FormErrors;
@@ -88,28 +93,31 @@ export function StudentFormFields({
     hasLogin?: boolean;
     className?: string;
     lang?: AdmissionLang;
+    /** Where this student already sits, so that a full place stays open to them. */
+    ownClass?: string;
+    ownSection?: string;
 }) {
+    const seatLabel = useSeatLabel();
     const selectedClass = classes.find(
         (item) => String(item.id) === data.class_id,
     );
-    const eligibleSections = sections.filter(
-        (section) =>
-            String(section.class_id) === data.class_id &&
-            (!section.branch_id ||
-                String(section.branch_id) === data.branch_id),
+    const eligibleSections = sectionsOf(
+        sections,
+        data.class_id,
+        data.branch_id,
     );
+    const allFull =
+        eligibleSections.length > 0 &&
+        eligibleSections.every(
+            (section) =>
+                seatsLeft(section) === 0 && String(section.id) !== ownSection,
+        );
     const copy = admissionCopy[lang];
 
     const changeField = (key: keyof StudentFormData, value: string) => {
         onChange(key, value);
         if (key === 'class_id') {
             const selected = classes.find((item) => String(item.id) === value);
-            const nextSections = sections.filter(
-                (section) =>
-                    String(section.class_id) === value &&
-                    (!section.branch_id ||
-                        String(section.branch_id) === data.branch_id),
-            );
             const sessionId = selected?.academic_session_ids.includes(
                 currentAcademicSessionId ?? -1,
             )
@@ -121,19 +129,11 @@ export function StudentFormFields({
             onChange('session', selected?.session ?? '');
             onChange(
                 'section_id',
-                nextSections.length === 1 ? String(nextSections[0].id) : '',
+                nextSection(sections, value, data.branch_id),
             );
         }
         if (key === 'branch_id') {
-            const nextSections = sections.filter(
-                (section) =>
-                    String(section.class_id) === data.class_id &&
-                    (!section.branch_id || String(section.branch_id) === value),
-            );
-            onChange(
-                'section_id',
-                nextSections.length === 1 ? String(nextSections[0].id) : '',
-            );
+            onChange('section_id', nextSection(sections, data.class_id, value));
         }
     };
 
@@ -411,9 +411,16 @@ export function StudentFormFields({
                                 <option
                                     key={item.id}
                                     value={item.id}
-                                    disabled={!item.is_active}
+                                    disabled={
+                                        !item.is_active ||
+                                        (seatsLeft(item) === 0 &&
+                                            String(item.id) !== ownClass)
+                                    }
                                 >
-                                    {item.name}
+                                    {seatLabel({
+                                        name: item.name,
+                                        seats: seatsLeft(item),
+                                    })}
                                 </option>
                             ))}
                         </select>
@@ -438,7 +445,17 @@ export function StudentFormFields({
                     <Field
                         label={admissionText(lang, 'section')}
                         needed={eligibleSections.length > 0}
-                        error={errors.section_id}
+                        error={
+                            errors.section_id ??
+                            (allFull
+                                ? admissionText(lang, 'sectionsFull')
+                                : undefined)
+                        }
+                        hint={
+                            eligibleSections.length > 0
+                                ? admissionText(lang, 'sectionAuto')
+                                : undefined
+                        }
                     >
                         <select
                             required={eligibleSections.length > 0}
@@ -449,11 +466,10 @@ export function StudentFormFields({
                             <option value="">
                                 {admissionText(lang, 'selectSection')}
                             </option>
-                            {eligibleSections.map((section) => (
-                                <option key={section.id} value={section.id}>
-                                    {section.name}
-                                </option>
-                            ))}
+                            <SectionOptions
+                                sections={eligibleSections}
+                                ownId={ownSection}
+                            />
                         </select>
                     </Field>
                 </div>

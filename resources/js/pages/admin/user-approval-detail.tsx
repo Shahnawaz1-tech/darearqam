@@ -1,13 +1,18 @@
 import { Head, Link } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, MailWarning } from 'lucide-react';
 import { AdminPageContent } from '@/components/admin/admin-page-content';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
-import { AccountStatus, useReview } from '@/components/admin/user-parts';
-import { formatDate, formatDateTime } from '@/components/exams/shared';
+import {
+    AccountStatus,
+    Identity,
+    RoleChip,
+    useReview,
+} from '@/components/admin/user-parts';
+import { formatDateTime } from '@/components/classwork/shared';
+import { cardClass, formatDate } from '@/components/exams/shared';
 import { Panel } from '@/components/finance/shared';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
-import { useStatusWords } from '@/lib/status-words';
 import { index } from '@/routes/admin/user-approvals';
 
 type Props = {
@@ -16,18 +21,21 @@ type Props = {
         name: string;
         email: string;
         phone: string | null;
+        avatar: string | null;
         registration_role: string;
         registration_status: string;
         created_at: string;
-        rejection_reason: string | null;
-        suspension_reason: string | null;
+        email_confirmed: boolean;
+        /** Why this person was turned down or stopped. */
+        reason: string | null;
     };
     history: {
         action: string;
-        previous_status: string | null;
         new_status: string;
         reason: string | null;
         created_at: string;
+        /** Who did it, unless that account is gone. */
+        by: string | null;
     }[];
     canSuspend: boolean;
 };
@@ -38,15 +46,9 @@ export default function UserApprovalDetail({
     canSuspend,
 }: Props) {
     const { t, locale } = useI18n();
-    const word = useStatusWords();
     const review = useReview();
     const status = user.registration_status;
-    const reason =
-        status === 'rejected'
-            ? user.rejection_reason
-            : status === 'suspended'
-              ? user.suspension_reason
-              : null;
+    const person = { ...user, role: user.registration_role };
 
     return (
         <>
@@ -57,8 +59,8 @@ export default function UserApprovalDetail({
             />
             <AdminPageContent>
                 <AdminPageHeader
-                    title={user.name}
-                    description={t('userApprovalDetail.registrationDetails')}
+                    title={t('userApprovalDetail.registrationDetails')}
+                    description={t('userApprovals.description')}
                     actions={
                         <div className="flex flex-wrap gap-2">
                             <Button asChild variant="outline">
@@ -74,12 +76,12 @@ export default function UserApprovalDetail({
                                 <>
                                     <Button
                                         variant="outline"
-                                        onClick={() => review.reject(user)}
+                                        onClick={() => review.reject(person)}
                                     >
                                         {t('common.reject')}
                                     </Button>
                                     <Button
-                                        onClick={() => review.approve(user)}
+                                        onClick={() => review.approve(person)}
                                     >
                                         {t('leave.approve')}
                                     </Button>
@@ -88,82 +90,112 @@ export default function UserApprovalDetail({
                             {canSuspend && status === 'approved' && (
                                 <Button
                                     variant="outline"
-                                    onClick={() => review.suspend(user)}
+                                    onClick={() => review.suspend(person)}
                                 >
                                     {t('platform.action.suspend')}
                                 </Button>
                             )}
                             {canSuspend && status === 'suspended' && (
-                                <Button onClick={() => review.reactivate(user)}>
+                                <Button onClick={() => review.reactivate(person)}>
                                     {t('userApprovalDetail.reactivate')}
                                 </Button>
                             )}
                         </div>
                     }
                 />
-                <Panel title={t('userApprovalDetail.registrationDetails')}>
-                    <dl className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
-                        <Fact label={t('dash.status')}>
-                            <AccountStatus status={status} />
-                        </Fact>
-                        <Fact label={t('userApprovals.accountType')}>
-                            {word(user.registration_role)}
-                        </Fact>
-                        <Fact label={t('userApprovals.registered')}>
-                            {formatDate(user.created_at, locale)}
-                        </Fact>
-                        <Fact label={t('common.email')}>
-                            <bdi dir="ltr" className="break-all">
-                                {user.email}
-                            </bdi>
-                        </Fact>
-                        <Fact label={t('studentProfile.phone')}>
-                            <bdi dir="ltr">
-                                {user.phone ||
-                                    t('userApprovalDetail.notProvided')}
-                            </bdi>
-                        </Fact>
-                        {reason && (
-                            <Fact label={t('exams.reason')}>
-                                <bdi>{reason}</bdi>
-                            </Fact>
-                        )}
-                    </dl>
-                    {!canSuspend &&
-                        (status === 'approved' || status === 'suspended') && (
-                            <p className="mt-4 text-sm text-muted-foreground">
-                                {t('users.adminOnlyChanges')}
-                            </p>
-                        )}
-                </Panel>
-                <Panel title={t('userApprovalDetail.approvalHistory')}>
-                    {history.length === 0 ? (
-                        <p className="text-sm text-muted-foreground">
-                            {t('userApprovalDetail.noReviewActionsRecorded')}
-                        </p>
-                    ) : (
-                        <ol className="divide-y divide-border text-sm">
-                            {history.map((item, position) => (
-                                <li key={position} className="py-2.5">
-                                    <p className="font-medium">
-                                        {word(item.new_status)}
+                <div className="@container">
+                    <div className="grid items-start gap-6 @4xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                        <section className={`${cardClass} min-w-0`}>
+                            <h2 className="sr-only">
+                                {t('userApprovalDetail.registrationDetails')}
+                            </h2>
+                            <Identity
+                                name={{ text: user.name }}
+                                avatar={user.avatar}
+                                beside={<AccountStatus status={status} />}
+                            >
+                                <div className="mt-1.5">
+                                    <RoleChip role={user.registration_role} />
+                                </div>
+                            </Identity>
+                            <dl className="mt-4 grid gap-4 border-t border-border pt-4 text-sm sm:grid-cols-2">
+                                <Fact label={t('common.email')}>
+                                    <bdi dir="ltr" className="break-all">
+                                        {user.email}
+                                    </bdi>
+                                </Fact>
+                                <Fact label={t('studentProfile.phone')}>
+                                    <bdi dir="ltr">
+                                        {user.phone ||
+                                            t('userApprovalDetail.notProvided')}
+                                    </bdi>
+                                </Fact>
+                                <Fact label={t('userApprovals.registered')}>
+                                    {formatDate(user.created_at, locale)}
+                                </Fact>
+                                {user.reason && (
+                                    <Fact label={t('exams.reason')}>
+                                        <bdi>{user.reason}</bdi>
+                                    </Fact>
+                                )}
+                            </dl>
+                            {!user.email_confirmed && (
+                                <p className="mt-4 flex items-start gap-2 rounded-xl bg-warning-soft p-3 text-sm text-warning-ink">
+                                    <MailWarning
+                                        aria-hidden="true"
+                                        className="mt-0.5 size-4 shrink-0"
+                                    />
+                                    {t('userApprovals.emailNotConfirmed')}
+                                </p>
+                            )}
+                            {!canSuspend &&
+                                (status === 'approved' ||
+                                    status === 'suspended') && (
+                                    <p className="mt-4 text-sm text-muted-foreground">
+                                        {t('users.adminOnlyChanges')}
                                     </p>
-                                    <p className="text-xs text-muted-foreground">
-                                        {formatDateTime(
-                                            item.created_at,
-                                            locale,
-                                        )}
-                                    </p>
-                                    {item.reason && (
-                                        <p className="mt-1 break-words">
-                                            <bdi>{item.reason}</bdi>
-                                        </p>
+                                )}
+                        </section>
+                        <Panel title={t('userApprovalDetail.approvalHistory')}>
+                            {history.length === 0 ? (
+                                <p className="text-sm text-muted-foreground">
+                                    {t(
+                                        'userApprovalDetail.noReviewActionsRecorded',
                                     )}
-                                </li>
-                            ))}
-                        </ol>
-                    )}
-                </Panel>
+                                </p>
+                            ) : (
+                                <ol className="grid gap-4 border-s-2 border-border ps-4 text-sm">
+                                    {history.map((item, position) => (
+                                        <li key={position} className="grid gap-1">
+                                            <div>
+                                                <AccountStatus
+                                                    status={item.new_status}
+                                                />
+                                            </div>
+                                            <p className="text-xs text-muted-foreground">
+                                                {formatDateTime(
+                                                    item.created_at,
+                                                    locale,
+                                                )}
+                                                {item.by && (
+                                                    <>
+                                                        {' · '}
+                                                        <bdi>{item.by}</bdi>
+                                                    </>
+                                                )}
+                                            </p>
+                                            {item.reason && (
+                                                <p className="break-words">
+                                                    <bdi>{item.reason}</bdi>
+                                                </p>
+                                            )}
+                                        </li>
+                                    ))}
+                                </ol>
+                            )}
+                        </Panel>
+                    </div>
+                </div>
             </AdminPageContent>
             {review.dialogs}
         </>

@@ -25,6 +25,7 @@ import {
     gradeFor,
     inputClass,
     percent,
+    writesPaper,
     type ExamStudent,
     type Paper,
     type Rules,
@@ -124,7 +125,11 @@ export function MarksTab({
         return <Empty text={t('exams.noStudents')} />;
     }
 
-    const done = students.filter((student) =>
+    /** The students who write this paper: not every section learns every subject. */
+    const sitting = (id: number) =>
+        students.filter((student) => writesPaper(student, id));
+    const writers = sitting(paper.subject_id);
+    const done = writers.filter((student) =>
         isDone(student, paper.subject_id),
     ).length;
 
@@ -151,6 +156,7 @@ export function MarksTab({
         row: number,
         column: number,
         columns: Paper[],
+        rows: ExamStudent[],
     ) {
         const lines = event.clipboardData
             .getData('text')
@@ -162,10 +168,12 @@ export function MarksTab({
         write(
             lines.flatMap((cells, down) =>
                 cells.flatMap((cell, across) => {
-                    const student = students[row + down];
+                    const student = rows[row + down];
                     const target = columns[column + across];
 
-                    return student && target
+                    return student &&
+                        target &&
+                        writesPaper(student, target.subject_id)
                         ? [
                               [student, target.subject_id, read(cell)] as [
                                   ExamStudent,
@@ -195,11 +203,22 @@ export function MarksTab({
         }[event.key];
         if (!step) return;
         event.preventDefault();
-        const next = box.current?.querySelector<HTMLInputElement>(
-            `[data-cell="${row + step[0]}:${column + step[1]}"]`,
-        );
-        next?.focus();
-        next?.select();
+        // Past the papers that a student does not write.
+        for (
+            let [down, across] = [row + step[0], column + step[1]];
+            down in students && across in papers;
+            down += step[0], across += step[1]
+        ) {
+            const next = box.current?.querySelector<HTMLInputElement>(
+                `[data-cell="${down}:${across}"]`,
+            );
+            if (next) {
+                next.focus();
+                next.select();
+
+                return;
+            }
+        }
     }
 
     function save() {
@@ -310,7 +329,8 @@ export function MarksTab({
                             className="flex gap-2 overflow-x-auto border-b border-border p-3 sm:flex-wrap"
                         >
                             {papers.map((item) => {
-                                const count = students.filter((student) =>
+                                const group = sitting(item.subject_id);
+                                const count = group.filter((student) =>
                                     isDone(student, item.subject_id),
                                 ).length;
                                 const on = item.subject_id === paper.subject_id;
@@ -326,7 +346,7 @@ export function MarksTab({
                                         className={`inline-flex min-h-9 shrink-0 items-center gap-2 rounded-xl border px-3 text-sm font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${on ? 'border-brand bg-brand text-brand-foreground' : 'border-border bg-background hover:border-brand/40'}`}
                                     >
                                         <bdi>{item.name}</bdi>
-                                        {count === students.length ? (
+                                        {count === group.length ? (
                                             <CheckCircle2
                                                 className={`size-4 ${on ? '' : 'text-success-ink'}`}
                                                 aria-label={t(
@@ -338,7 +358,7 @@ export function MarksTab({
                                                 dir="ltr"
                                                 className={`text-xs font-medium tabular-nums ${on ? 'text-white/80' : 'text-muted-foreground'}`}
                                             >
-                                                {n(count)}/{n(students.length)}
+                                                {n(count)}/{n(group.length)}
                                             </bdi>
                                         )}
                                     </button>
@@ -352,7 +372,7 @@ export function MarksTab({
                             >
                                 {t('exams.entered', {
                                     done: n(done),
-                                    total: n(students.length),
+                                    total: n(writers.length),
                                 })}{' '}
                                 ·{' '}
                                 {t('exams.outOf', {
@@ -365,13 +385,13 @@ export function MarksTab({
                             </p>
                             {open && (
                                 <span className="flex flex-wrap gap-2">
-                                    {done < students.length && (
+                                    {done < writers.length && (
                                         <Button
                                             size="sm"
                                             variant="ghost"
                                             onClick={() =>
                                                 write(
-                                                    students
+                                                    writers
                                                         .filter(
                                                             (student) =>
                                                                 !isDone(
@@ -400,7 +420,7 @@ export function MarksTab({
                                             variant="ghost"
                                             onClick={() =>
                                                 write(
-                                                    students.map((student) => [
+                                                    writers.map((student) => [
                                                         student,
                                                         paper.subject_id,
                                                         {
@@ -418,8 +438,13 @@ export function MarksTab({
                                 </span>
                             )}
                         </div>
+                        {writers.length === 0 && (
+                            <p className="px-4 py-8 text-center text-sm text-muted-foreground">
+                                {t('exams.nobodyWrites')}
+                            </p>
+                        )}
                         <ul className="divide-y divide-border pb-1">
-                            {students.map((student, row) => {
+                            {writers.map((student, row) => {
                                 const value = current(
                                     student,
                                     paper.subject_id,
@@ -488,7 +513,13 @@ export function MarksTab({
                                             }
                                             onKeyDown={move}
                                             onPaste={(event) =>
-                                                paste(event, row, 0, [paper])
+                                                paste(
+                                                    event,
+                                                    row,
+                                                    0,
+                                                    [paper],
+                                                    writers,
+                                                )
                                             }
                                         />
                                         <button
@@ -569,99 +600,149 @@ export function MarksTab({
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {students.map((student, row) => (
-                                        <tr key={student.id}>
-                                            <th
-                                                scope="row"
-                                                className="sticky start-0 z-[1] border-b border-border bg-card px-2 py-1.5 text-start font-medium"
-                                            >
-                                                <span className="block break-words">
-                                                    <bdi>{student.name}</bdi>
-                                                </span>
-                                                <bdi className="text-xs font-normal text-muted-foreground">
-                                                    {student.number ?? '—'}
-                                                </bdi>
-                                            </th>
-                                            {papers.map((item, column) => {
-                                                const value = current(
-                                                    student,
-                                                    item.subject_id,
-                                                );
-                                                const failed =
-                                                    value.absent ||
-                                                    (value.marks !== '' &&
-                                                        Number(value.marks) <
-                                                            item.passing_marks);
+                                    {students.map((student, row) => {
+                                        const own = papers.filter((item) =>
+                                            writesPaper(
+                                                student,
+                                                item.subject_id,
+                                            ),
+                                        );
 
-                                                return (
-                                                    <td
-                                                        key={item.subject_id}
-                                                        className="border-b border-border px-1 py-1.5 text-center"
-                                                    >
-                                                        <input
-                                                            className={`${inputClass} !h-9 !w-16 !px-1 text-center tabular-nums ${failed ? '!text-danger-ink' : ''}`}
-                                                            autoComplete="off"
-                                                            data-cell={`${row}:${column}`}
-                                                            aria-label={`${student.name}: ${item.name}`}
-                                                            aria-invalid={bad(
-                                                                value,
-                                                                item.total_marks,
-                                                            )}
-                                                            disabled={!open}
-                                                            value={
-                                                                value.absent
-                                                                    ? t(
-                                                                          'exams.absentLetter',
-                                                                      )
-                                                                    : value.marks
-                                                            }
-                                                            onFocus={(event) =>
-                                                                event.target.select()
-                                                            }
-                                                            onChange={(event) =>
-                                                                write([
-                                                                    [
-                                                                        student,
-                                                                        item.subject_id,
-                                                                        read(
-                                                                            event
-                                                                                .target
-                                                                                .value,
-                                                                        ),
-                                                                    ],
-                                                                ])
-                                                            }
-                                                            onKeyDown={move}
-                                                            onPaste={(event) =>
-                                                                paste(
-                                                                    event,
-                                                                    row,
-                                                                    column,
-                                                                    papers,
-                                                                )
-                                                            }
-                                                        />
-                                                    </td>
-                                                );
-                                            })}
-                                            <td className="border-b border-border px-2 py-1.5 text-end whitespace-nowrap">
-                                                <Sum
-                                                    values={papers.map((item) =>
-                                                        current(
+                                        return (
+                                            <tr key={student.id}>
+                                                <th
+                                                    scope="row"
+                                                    className="sticky start-0 z-[1] border-b border-border bg-card px-2 py-1.5 text-start font-medium"
+                                                >
+                                                    <span className="block break-words">
+                                                        <bdi>
+                                                            {student.name}
+                                                        </bdi>
+                                                    </span>
+                                                    <bdi className="text-xs font-normal text-muted-foreground">
+                                                        {student.number ?? '—'}
+                                                    </bdi>
+                                                </th>
+                                                {papers.map((item, column) => {
+                                                    if (
+                                                        !writesPaper(
                                                             student,
                                                             item.subject_id,
-                                                        ),
-                                                    )}
-                                                    total={papers.reduce(
-                                                        (sum, item) =>
-                                                            sum +
-                                                            item.total_marks,
-                                                        0,
-                                                    )}
-                                                />
-                                            </td>
-                                        </tr>
-                                    ))}
+                                                        )
+                                                    ) {
+                                                        return (
+                                                            <td
+                                                                key={
+                                                                    item.subject_id
+                                                                }
+                                                                title={t(
+                                                                    'exams.otherSection',
+                                                                )}
+                                                                className="border-b border-border px-1 py-1.5 text-center text-muted-foreground"
+                                                            >
+                                                                <span aria-hidden="true">
+                                                                    —
+                                                                </span>
+                                                                <span className="sr-only">
+                                                                    {t(
+                                                                        'exams.otherSection',
+                                                                    )}
+                                                                </span>
+                                                            </td>
+                                                        );
+                                                    }
+                                                    const value = current(
+                                                        student,
+                                                        item.subject_id,
+                                                    );
+                                                    const failed =
+                                                        value.absent ||
+                                                        (value.marks !== '' &&
+                                                            Number(
+                                                                value.marks,
+                                                            ) <
+                                                                item.passing_marks);
+
+                                                    return (
+                                                        <td
+                                                            key={
+                                                                item.subject_id
+                                                            }
+                                                            className="border-b border-border px-1 py-1.5 text-center"
+                                                        >
+                                                            <input
+                                                                className={`${inputClass} !h-9 !w-16 !px-1 text-center tabular-nums ${failed ? '!text-danger-ink' : ''}`}
+                                                                autoComplete="off"
+                                                                data-cell={`${row}:${column}`}
+                                                                aria-label={`${student.name}: ${item.name}`}
+                                                                aria-invalid={bad(
+                                                                    value,
+                                                                    item.total_marks,
+                                                                )}
+                                                                disabled={!open}
+                                                                value={
+                                                                    value.absent
+                                                                        ? t(
+                                                                              'exams.absentLetter',
+                                                                          )
+                                                                        : value.marks
+                                                                }
+                                                                onFocus={(
+                                                                    event,
+                                                                ) =>
+                                                                    event.target.select()
+                                                                }
+                                                                onChange={(
+                                                                    event,
+                                                                ) =>
+                                                                    write([
+                                                                        [
+                                                                            student,
+                                                                            item.subject_id,
+                                                                            read(
+                                                                                event
+                                                                                    .target
+                                                                                    .value,
+                                                                            ),
+                                                                        ],
+                                                                    ])
+                                                                }
+                                                                onKeyDown={move}
+                                                                onPaste={(
+                                                                    event,
+                                                                ) =>
+                                                                    paste(
+                                                                        event,
+                                                                        row,
+                                                                        column,
+                                                                        papers,
+                                                                        students,
+                                                                    )
+                                                                }
+                                                            />
+                                                        </td>
+                                                    );
+                                                })}
+                                                <td className="border-b border-border px-2 py-1.5 text-end whitespace-nowrap">
+                                                    <Sum
+                                                        values={own.map(
+                                                            (item) =>
+                                                                current(
+                                                                    student,
+                                                                    item.subject_id,
+                                                                ),
+                                                        )}
+                                                        total={own.reduce(
+                                                            (sum, item) =>
+                                                                sum +
+                                                                item.total_marks,
+                                                            0,
+                                                        )}
+                                                    />
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
                                 </tbody>
                             </table>
                         </div>

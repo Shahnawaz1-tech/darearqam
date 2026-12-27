@@ -158,6 +158,24 @@ describe('ID cards', () => {
     });
 });
 
+describe('users and approvals', () => {
+    test.each(['owner', 'admin', 'branch_admin', 'staff', 'member'] as const)(
+        '%s finds them under the account, not under the settings',
+        (role) => {
+            const menu = links(buildNavigation(can(role)));
+            const found = Object.keys(menu).filter((key) =>
+                menu[key].some((href) => href.startsWith('/admin/user')),
+            );
+
+            expect(found).toEqual(['account']);
+            // A registration has no branch yet, so a branch admin does not decide.
+            expect(menu.account.includes('/admin/user-approvals')).toBe(
+                role !== 'branch_admin',
+            );
+        },
+    );
+});
+
 describe('the open page', () => {
     test.each([
         ['/admin/dashboard', 'overview/admin-dashboard'],
@@ -181,6 +199,12 @@ describe('the open page', () => {
         ['/admin/settings', 'settings/all-settings'],
         ['/admin/settings/madrasa', 'settings/branding'],
         ['/admin/homepage', 'settings/homepage'],
+        ['/admin/admission-settings', 'settings/admission-settings'],
+        ['/admin/admission-settings?tab=form', 'settings/admission-settings'],
+        ['/admin/users', 'account/users'],
+        ['/admin/users?role=parent&page=2', 'account/users'],
+        ['/admin/user-approvals', 'account/user-approvals'],
+        ['/admin/user-approvals/7', 'account/user-approvals'],
         ['/settings/appearance', 'account/profile'],
     ])('%s belongs to %s', (url, item) => {
         expect(activeFor('owner', url)).toBe(item);
@@ -250,6 +274,10 @@ describe('one step back', () => {
         ['/admin/students', '/admin/dashboard'],
         ['/admin/students/7?tab=fees', '/admin/students'],
         ['/admin/homepage', '/admin/settings'],
+        ['/admin/admission-settings?tab=form', '/admin/settings'],
+        ['/admin/users', '/admin/dashboard'],
+        ['/admin/user-approvals', '/admin/users'],
+        ['/admin/user-approvals/7', '/admin/user-approvals'],
         ['/admin/dashboard', null],
     ])('from %s to %s', (from, to) => {
         expect(back('owner', from)).toBe(to);

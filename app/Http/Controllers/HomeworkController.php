@@ -36,19 +36,24 @@ class HomeworkController extends Controller
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
             'class_id' => ['nullable', 'integer'],
+            'section_id' => ['nullable', 'integer'],
+            'subject_id' => ['nullable', 'integer'],
             'state' => ['nullable', Rule::in(['open', 'past'])],
         ]);
         $user = $request->user();
+        $isTeacher = $this->access->isTeacher($user);
 
-        $homework = Homework::query()
-            ->with(['class:id,name,tenant_id', 'section:id,name,tenant_id', 'subject:id,name,tenant_id'])
+        $homework = $this->access->scopeWork(Homework::query(), $user)
+            ->with(['class:id,name,tenant_id', 'section:id,name,tenant_id', 'subject:id,name,tenant_id', 'creator:id,name'])
             ->withCount([
                 'submissions as waiting' => fn (Builder $query) => $query->whereIn('status', ['submitted', 'late']),
                 'submissions as checked' => fn (Builder $query) => $query->where('status', 'graded'),
             ])
-            ->whereIn('class_id', $this->access->query($user)->select('classes.id'))
             ->when($filters['search'] ?? null, fn (Builder $query, string $search) => $query->where('title', 'like', '%'.$search.'%'))
             ->when($filters['class_id'] ?? null, fn (Builder $query, $classId) => $query->where('class_id', $classId))
+            // What the whole class got is also for the section.
+            ->when($filters['section_id'] ?? null, fn (Builder $query, $sectionId) => $query->where(fn (Builder $for) => $for->whereNull('section_id')->orWhere('section_id', $sectionId)))
+            ->when($filters['subject_id'] ?? null, fn (Builder $query, $subjectId) => $query->where('subject_id', $subjectId))
             ->when($filters['state'] ?? null, fn (Builder $query, string $state) => $state === 'past'
                 ? $query->where('due_at', '<', now())
                 : $query->where(fn (Builder $open) => $open->whereNull('due_at')->orWhere('due_at', '>=', now())))
@@ -62,7 +67,7 @@ class HomeworkController extends Controller
 
         return Inertia::render('homework/index', [
             'homework' => $homework->through(fn (Homework $item): array => [
-                ...$this->header($item),
+                ...$this->header($item, $user, $isTeacher),
                 'students' => (int) $sizes->where('class_id', $item->class_id)
                     ->when($item->section_id !== null, fn ($rows) => $rows->where('section_id', $item->section_id))
                     ->sum('total'),
@@ -73,6 +78,8 @@ class HomeworkController extends Controller
             'filters' => [
                 'search' => $filters['search'] ?? '',
                 'class_id' => isset($filters['class_id']) ? (string) $filters['class_id'] : '',
+                'section_id' => isset($filters['section_id']) ? (string) $filters['section_id'] : '',
+                'subject_id' => isset($filters['subject_id']) ? (string) $filters['subject_id'] : '',
                 'state' => $filters['state'] ?? '',
             ],
             'today' => CarbonImmutable::now($this->timezone())->toDateString(),
@@ -87,7 +94,7 @@ class HomeworkController extends Controller
         $base = $this->base($request);
 
         return Inertia::render('homework/show', [
-            'homework' => $this->header($homework->load(['class', 'section', 'subject'])),
+            'homework' => $this->header($homework->load(['class', 'section', 'subject', 'creator:id,name']), $request->user(), $this->access->isTeacher($request->user())),
             'students' => $this->roster($homework, $request->user())->orderBy('students.name')->get()
                 ->map(function (Student $student) use ($submissions, $request): array {
                     $work = $submissions->get($student->id);
@@ -120,8 +127,11 @@ class HomeworkController extends Controller
         }
 
         $section = $request->validate([
-            'section_id' => ['nullable', 'integer', Rule::in($this->access->sections($class->id)->pluck('id'))],
-        ])['section_id'] ?? null;
+            'section_id' => [
+                isset($this->access->sectionLimits($request->user())[$class->id]) ? 'required' : 'nullable',
+                'integer', Rule::in($this->access->sections($class->id, $request->user())->pluck('id')),
+            ],
+        ], ['section_id.required' => __('Choose your section.')])['section_id'] ?? null;
 
         $this->save(new Homework([
             'class_id' => $class->id,
@@ -161,7 +171,7 @@ class HomeworkController extends Controller
      */
     public function check(Request $request, Homework $homework): RedirectResponse
     {
-        Gate::authorize('update', $homework);
+        Gate::authorize('check', $homework);
         $rows = $request->validate([
             'students' => ['required', 'array', 'max:500'],
             'students.*.id' => ['required', 'integer', 'distinct'],
@@ -208,7 +218,7 @@ class HomeworkController extends Controller
     {
         $highest = $homework->exists ? (int) $homework->submissions()->max('marks') : 0;
         $data = $request->validate([
-            'subject_id' => ['nullable', 'integer', Rule::in($this->access->subjects($homework->class_id)->pluck('id'))],
+            'subject_id' => ['nullable', 'integer', $this->subjectRule($homework, $request->user())],
             'title' => ['required', 'string', 'max:180'],
             'description' => ['nullable', 'string', 'max:5000'],
             'due_date' => ['nullable', 'date_format:Y-m-d', ...($homework->exists ? [] : ['after_or_equal:'.CarbonImmutable::now($this->timezone())->toDateString()])],
@@ -246,6 +256,22 @@ class HomeworkController extends Controller
         }
     }
 
+    /** Taught to these students, and by this teacher. A subject that was saved before may stay. */
+    private function subjectRule(Homework $homework, User $user): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail) use ($homework, $user): void {
+            $subjectId = (int) $value;
+            if ($homework->exists && $homework->subject_id === $subjectId) {
+                return;
+            }
+            if (! $this->access->subjects($homework->class_id, $homework->section_id)->whereKey($subjectId)->exists()) {
+                $fail(__('Choose a subject that these students learn.'));
+            } elseif (! $this->access->mayTeach($user, $homework->class_id, $homework->section_id, $subjectId)) {
+                $fail(__('Choose a subject that you teach there.'));
+            }
+        };
+    }
+
     private function forget(?string $path): void
     {
         if ($path !== null && str_starts_with($path, 'tenants/'.$this->tenant()->id.'/homework/')) {
@@ -263,7 +289,7 @@ class HomeworkController extends Controller
     }
 
     /** @return array<string, mixed> */
-    private function header(Homework $homework): array
+    private function header(Homework $homework, User $user, bool $isTeacher): array
     {
         return [
             'id' => $homework->id,
@@ -279,6 +305,8 @@ class HomeworkController extends Controller
             'past' => $homework->due_at !== null && $homework->due_at->isPast(),
             'totalMarks' => $homework->total_marks,
             'hasAttachment' => $homework->attachment_path !== null,
+            'teacher' => $homework->creator?->name,
+            'canChange' => ! $isTeacher || $homework->isBy($user),
         ];
     }
 

@@ -7,7 +7,10 @@ use App\Models\User;
 use App\Support\ClassAccess;
 use App\Tenancy\TenantContext;
 
-/** Whoever may work in the class may set and check its homework. */
+/**
+ * Whoever may work in the class or section may read and check its homework. A
+ * teacher changes and deletes only what they set; the office may correct any.
+ */
 class HomeworkPolicy
 {
     public function __construct(private readonly ClassAccess $classes) {}
@@ -15,16 +18,22 @@ class HomeworkPolicy
     public function view(User $user, Homework $homework): bool
     {
         return $homework->tenant_id === app(TenantContext::class)->current()?->getKey()
-            && $this->classes->allows($user, $homework->class_id);
+            && $this->classes->scopeWork(Homework::query()->whereKey($homework->id), $user)->exists();
+    }
+
+    public function check(User $user, Homework $homework): bool
+    {
+        return $this->view($user, $homework);
     }
 
     public function update(User $user, Homework $homework): bool
     {
-        return $this->view($user, $homework);
+        return $this->view($user, $homework)
+            && (! $this->classes->isTeacher($user) || $homework->isBy($user));
     }
 
     public function delete(User $user, Homework $homework): bool
     {
-        return $this->view($user, $homework);
+        return $this->update($user, $homework);
     }
 }

@@ -80,11 +80,12 @@ class Submissions
      *
      * @param  Collection<int, MadrasaClass>  $classes
      * @param  int|null  $branchId  Only students of this branch.
+     * @param  array<int, list<int>>  $only  Classes of which the reader has some sections only.
      * @return list<Place>
      */
-    public function board(Collection $classes, string $date, string $session, ?int $sectionId = null, ?int $branchId = null): array
+    public function board(Collection $classes, string $date, string $session, ?int $sectionId = null, ?int $branchId = null, array $only = []): array
     {
-        return $this->boards($classes, $date, [$session], $sectionId, $branchId)[$session];
+        return $this->boards($classes, $date, [$session], $sectionId, $branchId, $only)[$session];
     }
 
     /**
@@ -93,11 +94,12 @@ class Submissions
      *
      * @param  Collection<int, MadrasaClass>  $classes
      * @param  list<string>  $sessions
+     * @param  array<int, list<int>>  $only
      * @return array{board: list<array<string, mixed>>, day: list<array{key: string, counts: object, percentage: float|null, places: int, open: int, students: int, marked: int}>}
      */
-    public function day(Collection $classes, string $date, string $session, array $sessions, ?int $sectionId = null, ?int $branchId = null): array
+    public function day(Collection $classes, string $date, string $session, array $sessions, ?int $sectionId = null, ?int $branchId = null, array $only = []): array
     {
-        $boards = $this->boards($classes, $date, array_values(array_unique([...$sessions, $session])), $sectionId, $branchId);
+        $boards = $this->boards($classes, $date, array_values(array_unique([...$sessions, $session])), $sectionId, $branchId, $only);
         $states = [];
         $day = [];
         foreach ($boards as $key => $places) {
@@ -126,16 +128,18 @@ class Submissions
     /**
      * @param  Collection<int, MadrasaClass>  $classes
      * @param  list<string>  $sessions
+     * @param  array<int, list<int>>  $only
      * @return array<string, list<Place>>
      */
-    private function boards(Collection $classes, string $date, array $sessions, ?int $sectionId, ?int $branchId): array
+    private function boards(Collection $classes, string $date, array $sessions, ?int $sectionId, ?int $branchId, array $only): array
     {
         $students = Student::query()->where('students.status', 'active')->whereIn('students.class_id', $classes->pluck('id'))
             ->when($sectionId !== null, fn ($query) => $query->where('students.section_id', $sectionId))
             ->when($branchId !== null, fn ($query) => $query->where('students.branch_id', $branchId));
         $rows = (clone $students)->leftJoin('student_sections', 'student_sections.id', '=', 'students.section_id')
             ->toBase()->selectRaw('students.class_id, students.section_id, student_sections.name as section, COUNT(*) as students')
-            ->groupBy('students.class_id', 'students.section_id', 'student_sections.name')->orderBy('student_sections.name')->get();
+            ->groupBy('students.class_id', 'students.section_id', 'student_sections.name')->orderBy('student_sections.name')->get()
+            ->filter(fn (stdClass $row): bool => ! isset($only[(int) $row->class_id]) || in_array((int) $row->section_id, $only[(int) $row->class_id], true));
         $place = fn (stdClass $row): string => $row->session.':'.$row->class_id.':'.$row->section_id;
         $marks = $students->join('attendances', function (JoinClause $join) use ($date, $sessions): void {
             $join->on('attendances.student_id', '=', 'students.id')->whereIn('attendances.session', $sessions);

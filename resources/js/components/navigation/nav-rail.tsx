@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { Fragment, useEffect, useRef } from 'react';
 import { NavAnchor } from '@/components/navigation/nav-anchor';
+import { NavWaiting } from '@/components/navigation/nav-label';
 import type { ActiveNav } from '@/components/navigation/nav-tree';
 import {
     DropdownMenu,
@@ -14,7 +15,7 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { useI18n } from '@/lib/i18n';
-import type { NavGroup } from '@/lib/navigation';
+import { partAbove, type NavGroup } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 
 /** One size for every button of the narrow sidebar: 44px, enough for a finger. */
@@ -99,28 +100,45 @@ export function NavRail({
                                     <DropdownMenuLabel>
                                         {label}
                                     </DropdownMenuLabel>
-                                    {group.items.map((item) => {
+                                    {group.items.map((item, index) => {
                                         const isActive =
                                             active?.item.key === item.key;
+                                        const part = partAbove(
+                                            group.items,
+                                            index,
+                                        );
 
                                         return (
-                                            <DropdownMenuItem
-                                                key={item.key}
-                                                asChild
-                                                className={cn(
-                                                    'min-h-10 cursor-pointer gap-3 rounded-lg px-3',
-                                                    isActive &&
-                                                        'bg-accent font-semibold text-accent-foreground',
+                                            <Fragment key={item.key}>
+                                                {part && (
+                                                    <DropdownMenuLabel className="px-3 pt-2 pb-1 text-xs text-muted-foreground">
+                                                        {t(part)}
+                                                    </DropdownMenuLabel>
                                                 )}
-                                            >
-                                                <NavAnchor
-                                                    item={item}
-                                                    active={isActive}
+                                                <DropdownMenuItem
+                                                    asChild
+                                                    className={cn(
+                                                        'min-h-10 cursor-pointer gap-3 rounded-lg px-3',
+                                                        isActive &&
+                                                            'bg-accent font-semibold text-accent-foreground',
+                                                    )}
                                                 >
-                                                    <item.icon aria-hidden />
-                                                    <span>{t(item.label)}</span>
-                                                </NavAnchor>
-                                            </DropdownMenuItem>
+                                                    <NavAnchor
+                                                        item={item}
+                                                        active={isActive}
+                                                    >
+                                                        <item.icon
+                                                            aria-hidden
+                                                        />
+                                                        <span className="flex-1">
+                                                            {t(item.label)}
+                                                        </span>
+                                                        <NavWaiting
+                                                            count={item.waiting}
+                                                        />
+                                                    </NavAnchor>
+                                                </DropdownMenuItem>
+                                            </Fragment>
                                         );
                                     })}
                                 </DropdownMenuContent>

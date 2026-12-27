@@ -25,11 +25,12 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class HifzController extends Controller
 {
-    public function index(Request $request, StudentAccess $access): Response
+    public function index(Request $request, StudentAccess $access, TenantContext $context): Response
     {
         Gate::authorize('viewAny', Student::class);
         $validated = $request->validate(['month' => ['nullable', 'date_format:Y-m']]);
-        $month = $validated['month'] ?? now()->format('Y-m');
+        // The month where the madrasa is: after midnight there, the server may still be in the month before.
+        $month = $validated['month'] ?? $context->today()->format('Y-m');
         $students = $access->scopeStudents($request->user())
             ->whereHas('hifzEnrollment', fn ($query) => $query->where(fn ($program) => $program->where('hifz_program', true)->orWhere('nazra_program', true)))
             ->orderBy('name')->get(['id', 'name', 'roll_number', 'branch_id']);
@@ -51,7 +52,7 @@ class HifzController extends Controller
                 'at_risk' => ($sabaq < 10) || ($completed->isNotEmpty() && $needsWork / $completed->count() > 0.5),
             ];
         })->values();
-        $tenant = app(TenantContext::class)->current();
+        $tenant = $context->current();
         abort_unless($tenant instanceof Tenant, 403);
 
         return Inertia::render('admin/hifz-report', [
@@ -98,6 +99,8 @@ class HifzController extends Controller
             'sabqi_window_days' => ['required', 'integer', 'in:7,0'],
             'grade_thresholds.excellent' => ['required', 'integer', 'between:1,100'],
             'grade_thresholds.good' => ['required', 'integer', 'between:0,99', 'lt:grade_thresholds.excellent'],
+        ], [
+            'grade_thresholds.good.lt' => __('The score for Good must be lower than the score for Excellent.'),
         ]);
         $tenant->forceFill(['hifz_settings' => $validated])->save();
 

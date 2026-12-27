@@ -10,7 +10,7 @@ No migration, no new package, no change to `.env`.
 | Group | Administrator | Others |
 |---|---|---|
 | Overview | Dashboard | Each role's own dashboard |
-| Student management | Students, admissions, applications, new admission, enrollments, promotions, admission settings | Accountant: students. Teacher: admission tests, while one is theirs |
+| Student management | Students, admissions, applications, new admission, enrollments, promotions | Accountant: students. Teacher: admission tests, while one is theirs |
 | Academic management | Overview, sessions, departments, classes, sections, subjects, timetable, Miqdar-e-Khawandagi, term targets | Teacher, student and operator: their own |
 | Classwork *(new group)* | Homework, class diary, remarks | Teacher, student |
 | Staff & teachers | Teachers and staff, teacher assignments | |
@@ -21,7 +21,7 @@ No migration, no new package, no change to `.env`.
 | **Documents & reports** | **ID cards**, result cards, certificates, fee vouchers, fee receipts, student reports, reports | |
 | Darul Iqama, Library | As before | As before |
 | Communication | Notices, messages, inquiries | Teacher, student |
-| Website, Settings | As before | |
+| Website, Settings | As before. Since 27 December 2026 the admission settings are here, not under Student management | |
 | Account | Profile, offline mode | Student and staff: **My ID card** |
 | Platform | Only for the platform owner, in place of the madrasa's menu | |
 

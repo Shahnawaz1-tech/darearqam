@@ -1,10 +1,11 @@
-import { Link, router, usePage, usePoll } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { Send, X } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { formatDateTime, useSave } from '@/components/classwork/shared';
 import { cardClass, inputClass } from '@/components/exams/shared';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import { useRefresh } from '@/hooks/use-refresh';
 import { useI18n } from '@/lib/i18n';
 
 export type Message = {
@@ -36,7 +37,7 @@ export function Conversation({
     const errors = usePage().props.errors as Record<string, string>;
     const { processing, options } = useSave();
     const [body, setBody] = useState('');
-    usePoll(20000, { only: ['messages'] });
+    useRefresh(20000, ['messages']);
 
     function send(event: FormEvent) {
         event.preventDefault();

@@ -349,6 +349,7 @@ class SyllabusBuilder
             $sectionId = empty($data['section_id']) ? null : (int) $data['section_id'];
             $this->refuseIf($sectionId !== null && ! $this->classes->sections($class->id)->whereKey($sectionId)->exists(), __('This section is not in the chosen class.'), 'section_id');
             $bySection = $sectionId === null && ($data['by_section'] ?? false);
+            $this->refuseIf($sectionId !== null && ! $this->classes->subjects($class->id, $sectionId)->whereKey($subjectId)->exists(), __('The chosen section does not learn this subject.'), 'section_id');
             $this->refuseIf($bySection && ! $this->classes->sections($class->id)->exists(), __('This class has no sections.'), 'by_section');
 
             $sessionId = (int) $syllabus->academic_session_id;

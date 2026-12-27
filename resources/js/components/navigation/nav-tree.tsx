@@ -1,14 +1,14 @@
 import { ChevronDown } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { NavAnchor } from '@/components/navigation/nav-anchor';
-import { NavLabel } from '@/components/navigation/nav-label';
+import { NavLabel, NavWaiting } from '@/components/navigation/nav-label';
 import {
     Collapsible,
     CollapsibleContent,
     CollapsibleTrigger,
 } from '@/components/ui/collapsible';
 import { useI18n } from '@/lib/i18n';
-import type { NavGroup, NavLink } from '@/lib/navigation';
+import { partAbove, type NavGroup, type NavLink } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 
 export type ActiveNav = { group: NavGroup; item: NavLink } | null;
@@ -96,6 +96,7 @@ export function NavTree({
                     <span className="min-w-0 flex-1 break-words">
                         <NavLabel text={t(item.label)} query={query} />
                     </span>
+                    <NavWaiting count={item.waiting} />
                 </NavAnchor>
             </li>
         );
@@ -110,6 +111,10 @@ export function NavTree({
 
                 const isHere = here === group.key;
                 const isOpen = searching || Boolean(open[group.key]);
+                const waiting = group.items.reduce(
+                    (sum, item) => sum + (item.waiting ?? 0),
+                    0,
+                );
                 const heading = (
                     <>
                         <group.icon className="size-4 shrink-0" aria-hidden />
@@ -120,7 +125,20 @@ export function NavTree({
                 );
                 const items = (
                     <ul className="ms-5 grid gap-0.5 border-s border-sidebar-border py-1 ps-2">
-                        {group.items.map((item) => link(item, true))}
+                        {group.items.map((item, index) => {
+                            const part = partAbove(group.items, index);
+
+                            return (
+                                <Fragment key={item.key}>
+                                    {part && (
+                                        <li className="px-3 pt-2.5 pb-1 text-[11px] font-semibold text-sidebar-foreground/60">
+                                            {t(part)}
+                                        </li>
+                                    )}
+                                    {link(item, true)}
+                                </Fragment>
+                            );
+                        })}
                     </ul>
                 );
 
@@ -161,6 +179,7 @@ export function NavTree({
                                 )}
                             >
                                 {heading}
+                                {!isOpen && <NavWaiting count={waiting} />}
                                 {isHere && !isOpen && (
                                     <span
                                         aria-hidden

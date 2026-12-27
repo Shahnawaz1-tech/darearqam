@@ -29,7 +29,7 @@ use Illuminate\Support\Str;
 const MENU = [
     'admin.dashboard' => ['/admin/dashboard', '/admin/reports', '/admin/documents/result-cards', '/admin/documents/fee-vouchers', '/admin/documents/fee-receipts', '/admin/documents/student-reports', '/admin/documents/certificates'],
     'staff.dashboard' => ['/staff/dashboard', '/teacher/attendance', '/staff/attendance', '/teacher/timetable', '/teacher/homework', '/teacher/leave-requests', '/teacher/messages', '/teacher/discussions', '/teacher/class-diary', '/teacher/remarks', '/teacher/classes', '/teacher/subjects', '/teacher/performance', '/teacher/notices', '/teacher/miqdar/teach', '/teacher/hifz', '/staff/id-card'],
-    'student.portal' => ['/student/dashboard', '/student/courses', '/student/timetable', '/student/homework', '/student/attendance', '/student/leave-requests', '/student/discussions', '/student/class-diary', '/student/id-card', '/student/results', '/student/fees', '/student/notices', '/student/profile'],
+    'student.portal' => ['/student/dashboard', '/student/courses', '/student/timetable', '/student/homework', '/student/attendance', '/student/leave-requests', '/student/discussions', '/student/class-diary', '/student/remarks', '/student/id-card', '/student/results', '/student/fees', '/student/notices', '/student/profile'],
     'parent.dashboard' => ['/parent/dashboard'],
     'admission.manage' => ['/admin/admission', '/admin/hifz', '/admin/admissions', '/admin/admissions/reports', '/admin/admission-applications'],
     'admission.examine' => ['/admission-meetings'],
@@ -42,7 +42,7 @@ const MENU = [
     'miqdar.read' => ['/operator/miqdar/dashboard'],
     'attendance.view' => ['/admin/attendance', '/admin/attendance/dashboard', '/admin/attendance/parent-reports', '/admin/attendance/id-cards'],
     'attendance.scan' => ['/attendance/scan'],
-    'exams.manage' => ['/admin/exams'],
+    'exams.manage' => ['/admin/exams', '/admin/exam-timetable'],
     'exams.teach' => ['/teacher/exams'],
     'fees.view' => ['/admin/fees', '/admin/fees/setup', '/admin/fees/defaulters'],
     'money.record' => ['/admin/expenses', '/admin/salaries', '/admin/donations', '/admin/cash-book'],

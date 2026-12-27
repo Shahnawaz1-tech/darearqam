@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AcademicSession;
 use App\Models\Attendance;
 use App\Models\Branch;
 use App\Models\MadrasaClass;
@@ -205,4 +206,21 @@ test('a parent reads the timetable of their own child, without the other section
 
     $elsewhere = Tenant::create(['name' => 'Another Madrasa']);
     openAs(member($elsewhere, Tenant::ROLE_PARENT), $elsewhere)->get("/parent/children/{$child->id}")->assertNotFound();
+});
+
+test('the page opens on the running session, or on the session of the class that is asked for', function () {
+    $session = fn (string $name, bool $current) => owned($this->madrasa, AcademicSession::class, [
+        'name' => $name, 'code' => $name, 'starts_at' => $current ? '2026-06-17' : '2025-06-27', 'ends_at' => $current ? '2027-06-05' : '2026-06-16', 'is_active' => true, 'is_current' => $current,
+    ]);
+    $past = $session('1447-1448', false);
+    $current = $session('1448-1449', true);
+    $old = owned($this->madrasa, MadrasaClass::class, ['name' => 'Aula', 'type' => 'dars_e_nizami', 'academic_session_id' => $past->id, 'session' => $past->name, 'is_active' => true]);
+    $this->class->forceFill(['academic_session_id' => $current->id])->saveQuietly();
+
+    openAs($this->owner, $this->madrasa)->get('/admin/timetable')->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('sessionId', $current->id)->where('classId', $this->class->id));
+    $this->get("/admin/timetable?class_id={$old->id}")->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('sessionId', $past->id)->where('classId', $old->id));
+
+    $this->post('/admin/timetable', [...$this->period, 'weekdays' => []])->assertSessionHasErrors(['weekdays' => 'Choose at least one day.']);
 });

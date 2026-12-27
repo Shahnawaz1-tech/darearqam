@@ -8,6 +8,8 @@ use App\Models\Student;
 use App\Models\Tenant;
 use App\Services\Attendance\AttendanceSettings;
 use App\Services\Attendance\SessionClock;
+use App\Support\StudentAccess;
+use App\Support\TeacherScope;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -123,10 +125,7 @@ class OfflineAccessController extends Controller
             $query->where('branch_id', $request->user()->branch_id ?? -1);
         } elseif (in_array($role, [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER], true)) {
             $user = $request->user();
-            $assigned = DB::table('teacher_class')->where('tenant_id', $tenant->id)->where('user_id', $user->id)->select('class_id')
-                ->union(DB::table('timetable_slots')->where('tenant_id', $tenant->id)->where('teacher_id', $user->id)->select('class_id'))
-                ->union(DB::table('courses')->where('tenant_id', $tenant->id)->where('teacher_id', $user->id)->select('class_id'));
-            $query->whereIn('id', $assigned)->when($user->branch_id !== null, fn ($classes) => $classes->where('branch_id', $user->branch_id));
+            $query->whereIn('id', app(TeacherScope::class)->lessons($user)->pluck('class')->unique()->all())->when($user->branch_id !== null, fn ($classes) => $classes->where('branch_id', $user->branch_id));
         } elseif (in_array($role, [Tenant::ROLE_STUDENT, Tenant::ROLE_PARENT], true)) {
             $query->whereRaw('1 = 0');
         }
@@ -190,6 +189,9 @@ class OfflineAccessController extends Controller
 
         $students = DB::table('students')->where('tenant_id', $tenant->id)->where('status', 'active')->whereNull('deleted_at')
             ->whereIn('class_id', $classIds)->orderBy('name')->limit(5000)
+            // A teacher of one section takes only that section along.
+            ->when(in_array($role, [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER], true), fn ($query) => $query
+                ->whereIn('id', app(StudentAccess::class)->scopeStudents($request->user())->toBase()->select('students.id')))
             ->get(['id', 'name', 'roll_number', 'admission_number', 'class_id', 'section_id']);
         abort_if($students->count() >= 5000, 422, __('Choose fewer classes so the offline roster stays manageable.'));
         $snapshot['students'] = $students->map(fn ($row): array => [

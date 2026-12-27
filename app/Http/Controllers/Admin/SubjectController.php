@@ -7,11 +7,13 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreSubjectRequest;
 use App\Http\Requests\Admin\UpdateSubjectRequest;
 use App\Models\MadrasaClass;
+use App\Models\SectionSubject;
 use App\Models\Subject;
 use App\Models\User;
 use App\Services\Academics\AcademicLog;
 use App\Services\Academics\AcademicOptions;
 use App\Services\Academics\AcademicPresenter;
+use App\Services\Academics\SectionSubjects;
 use App\Services\Academics\TeacherAssignments;
 use App\Support\StudentAccess;
 use Illuminate\Database\Eloquent\Builder;
@@ -32,6 +34,7 @@ class SubjectController extends Controller
 
     public function __construct(
         private readonly TeacherAssignments $teachers,
+        private readonly SectionSubjects $sections,
         private readonly AcademicLog $log,
         private readonly AcademicOptions $options,
         private readonly StudentAccess $access,
@@ -58,7 +61,7 @@ class SubjectController extends Controller
         ];
 
         $subjects = AcademicPresenter::withStatus(Subject::query(), $filters['status'])
-            ->with(['class:id,name,type,academic_session_id,session,branch_id', 'class.academicSession:id,name', 'classes:id,name,branch_id', 'teacher:id,name'])
+            ->with(['class:id,name,type,academic_session_id,session,branch_id', 'class.academicSession:id,name', 'classes:id,name,branch_id', 'teacher:id,name', 'sectionLinks.section:id,name,class_id', 'sectionLinks.teacher:id,name'])
             ->when($branchId !== null, fn (Builder $query) => $this->taughtIn($query, fn (Builder $class) => $class->where('classes.branch_id', $branchId)))
             ->when($filters['search'] !== '', fn (Builder $query) => $query->where(fn (Builder $match) => $match
                 ->where('name', 'like', $this->like($filters['search']))->orWhere('code', 'like', $this->like($filters['search']))
@@ -68,7 +71,8 @@ class SubjectController extends Controller
             ->when($filters['academic_session_id'] !== '', fn (Builder $query) => $this->taughtIn($query, fn (Builder $class) => $class
                 ->where(fn (Builder $session) => $session->where('classes.academic_session_id', $filters['academic_session_id'])
                     ->orWhereHas('academicSessions', fn (Builder $other) => $other->whereKey($filters['academic_session_id'])))))
-            ->when($filters['teacher_id'] !== '', fn (Builder $query) => $query->where('teacher_id', $filters['teacher_id']))
+            ->when($filters['teacher_id'] !== '', fn (Builder $query) => $query->where(fn (Builder $either) => $either->where('teacher_id', $filters['teacher_id'])
+                ->orWhereHas('sectionLinks', fn (Builder $link) => $link->where('teacher_id', $filters['teacher_id']))))
             ->when($filters['kind'] !== '', fn (Builder $query) => $query->where('is_compulsory', $filters['kind'] === 'compulsory'))
             ->orderBy('sort_order')->orderBy('name')->orderBy('id')
             ->paginate(20)->withQueryString()
@@ -105,7 +109,7 @@ class SubjectController extends Controller
         $user = $this->user($request);
         DB::transaction(function () use ($request, $user): void {
             $subject = Subject::create($this->fields($request->validated()));
-            $this->teach($subject, $request->classIds(), $user);
+            $this->teach($subject, $request->classIds(), $user, sections: $request->sectionIds() ?? [], teachers: $request->sectionTeachers() ?? []);
             $this->log->record('created', $subject, $user);
         });
 
@@ -123,7 +127,7 @@ class SubjectController extends Controller
             $teacherBefore = $subject->teacher_id;
             $subject->update($this->fields($request->validated(), $subject));
             $changed = array_values(array_diff(array_keys($subject->getChanges()), ['updated_at']));
-            $this->teach($subject, $classIds, $user, $teacherBefore);
+            $this->teach($subject, $classIds, $user, $teacherBefore, $request->sectionIds(), $request->sectionTeachers());
             $this->log->record('updated', $subject, $user, ['changed' => $changed]);
         });
 
@@ -187,12 +191,14 @@ class SubjectController extends Controller
     }
 
     /**
-     * The classes and the teacher of a subject. Other classes and other
-     * teachers of the subject are only changed when the form says so.
+     * The classes, sections and teachers of a subject. Other classes, sections
+     * and teachers of the subject are only changed when the form says so.
      *
      * @param  list<int>  $classIds
+     * @param  list<int>|null  $sections  The sections that learn it.
+     * @param  array<int, int>|null  $teachers  Section => who teaches it there.
      */
-    private function teach(Subject $subject, array $classIds, User $by, ?int $teacherBefore = null): void
+    private function teach(Subject $subject, array $classIds, User $by, ?int $teacherBefore = null, ?array $sections = null, ?array $teachers = null): void
     {
         $before = $this->classIdsOf($subject);
         DB::table('class_subject')->where('tenant_id', $subject->tenant_id)->where('subject_id', $subject->id)->whereNotIn('class_id', $classIds)->delete();
@@ -211,6 +217,18 @@ class SubjectController extends Controller
                 'tenant_id' => $subject->tenant_id, 'teacher_id' => $teacherId, 'subject_id' => $subject->id, 'created_at' => now(), 'updated_at' => now(),
             ]);
         }
+        $this->sections->keepOnly($subject, $classIds);
+        foreach (MadrasaClass::query()->whereKey($classIds)->get() as $class) {
+            if ($sections !== null) {
+                $this->sections->limitTo($subject, $class, $sections);
+            }
+            if ($teachers !== null) {
+                $this->sections->clearTeachers($subject, $class);
+            }
+        }
+        foreach ($teachers ?? [] as $sectionId => $other) {
+            $this->sections->setTeacher($subject, $sectionId, $other);
+        }
         $this->teachers->syncMany([...$before, ...$classIds], $by);
     }
 
@@ -226,7 +244,7 @@ class SubjectController extends Controller
      */
     private function fields(array $validated, ?Subject $subject = null): array
     {
-        unset($validated['class_ids']);
+        unset($validated['class_ids'], $validated['section_ids'], $validated['section_teachers']);
 
         return [...$validated, 'sort_order' => $validated['sort_order'] ?? $subject->sort_order ?? 0];
     }
@@ -235,7 +253,10 @@ class SubjectController extends Controller
     {
         return Inertia::render('admin/subject-form', [
             'subject' => $subject === null ? null : [
-                ...$this->row($subject->load(['class.academicSession', 'classes', 'teacher']), null),
+                ...$this->row($subject->load(['class.academicSession', 'classes', 'teacher', 'sectionLinks.section:id,name,class_id', 'sectionLinks.teacher:id,name']), null),
+                'section_ids' => $subject->sectionLinks->where('is_limit', true)->pluck('section_id')->values(),
+                'section_teachers' => $subject->sectionLinks->whereNotNull('teacher_id')
+                    ->map(fn (SectionSubject $link): array => ['section_id' => $link->section_id, 'teacher_id' => $link->teacher_id, 'teacher_name' => $link->teacher?->name])->values(),
                 'has_results' => $subject->results()->exists(),
                 'has_syllabus' => $subject->syllabusTargets()->exists(),
             ],
@@ -260,8 +281,18 @@ class SubjectController extends Controller
         $classes = $subject->classes->push($subject->class)->filter()->unique('id')
             ->when($branchId !== null, fn ($all) => $all->where('branch_id', $branchId))->sortBy('name');
 
+        // Only the classes named here have their sections told.
+        $links = $subject->sectionLinks->filter(fn (SectionSubject $link): bool => $classes->contains('id', $link->section->class_id))->sortBy('section.name');
+        $names = $classes->pluck('name', 'id');
+        $section = fn (SectionSubject $link): string => ($names->count() > 1 ? $names[$link->section->class_id].' ' : '').$link->section->name;
+
         return [
             'id' => $subject->id,
+            // Null: all sections of its classes.
+            'only_sections' => $links->contains('is_limit', true)
+                ? $links->where('is_limit', true)->map($section)->values() : null,
+            'other_teachers' => $links->whereNotNull('teacher_id')
+                ->map(fn (SectionSubject $link): array => ['section' => $section($link), 'teacher' => $link->teacher?->name])->values(),
             'name' => $subject->name,
             'code' => $subject->code,
             'description' => $subject->description,

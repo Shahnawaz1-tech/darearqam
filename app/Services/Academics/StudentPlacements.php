@@ -311,6 +311,8 @@ class StudentPlacements
 
     private function lock(Student $student): Student
     {
+        $this->capacity->queue();
+
         return Student::query()->whereKey($student->id)->lockForUpdate()->firstOrFail();
     }
 

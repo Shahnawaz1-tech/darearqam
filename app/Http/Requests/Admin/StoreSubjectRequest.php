@@ -4,6 +4,7 @@ namespace App\Http\Requests\Admin;
 
 use App\Http\Requests\Admin\Academics\AcademicRequest;
 use App\Models\MadrasaClass;
+use App\Models\StudentSection;
 use App\Models\Subject;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -29,6 +30,13 @@ class StoreSubjectRequest extends AcademicRequest
             // Other classes that share the subject with the first one.
             'class_ids' => ['sometimes', 'array', 'max:100'],
             'class_ids.*' => ['integer', 'distinct', $this->ours('classes')],
+            // The sections that learn it. A class with none of them named learns it as a whole.
+            'section_ids' => ['sometimes', 'array', 'max:200'],
+            'section_ids.*' => ['integer', 'distinct', $this->ours('student_sections')],
+            // Sections where somebody else teaches it.
+            'section_teachers' => ['sometimes', 'array', 'max:200'],
+            'section_teachers.*.section_id' => ['required', 'integer', 'distinct', $this->ours('student_sections')],
+            'section_teachers.*.teacher_id' => ['required', 'integer'],
             'name' => ['required', 'string', 'max:100'],
             'code' => ['nullable', 'string', 'max:30', Rule::unique('subjects', 'code')
                 ->where('tenant_id', $this->tenantId())
@@ -72,7 +80,24 @@ class StoreSubjectRequest extends AcademicRequest
             $branchId = $branches->isEmpty() ? null : (int) $branches->first();
             $this->checkTeacher($validator, 'teacher_id', $this->idOrNull('teacher_id'), $branchId, $this->keptTeacher($branchId));
             $this->checkName($validator, $classes);
+            $this->checkSections($validator, $branchId);
         }];
+    }
+
+    /** @return list<int>|null Null when the form does not say. */
+    public function sectionIds(): ?array
+    {
+        return $this->has('section_ids') ? array_values(array_map(intval(...), (array) $this->input('section_ids'))) : null;
+    }
+
+    /** @return array<int, int>|null Section => teacher. Null when the form does not say. */
+    public function sectionTeachers(): ?array
+    {
+        if (! $this->has('section_teachers')) {
+            return null;
+        }
+
+        return collect((array) $this->input('section_teachers'))->mapWithKeys(fn (array $row): array => [(int) $row['section_id'] => (int) $row['teacher_id']])->all();
     }
 
     /**
@@ -102,6 +127,33 @@ class StoreSubjectRequest extends AcademicRequest
     protected function keptTeacher(?int $branchId): ?int
     {
         return null;
+    }
+
+    /** The sections are in the chosen classes, and nobody teaches a section that does not learn it. */
+    private function checkSections(Validator $validator, ?int $branchId): void
+    {
+        $errors = $validator->errors();
+        if ($errors->hasAny(['section_ids', 'section_ids.*', 'section_teachers', 'section_teachers.*'])) {
+            return;
+        }
+        $here = StudentSection::query()->whereIn('class_id', $this->classIds())->pluck('class_id', 'id');
+        $chosen = $this->sectionIds();
+        if ($chosen !== null && $here->only($chosen)->count() !== count($chosen)) {
+            $errors->add('section_ids', __('Choose sections of the chosen classes.'));
+
+            return;
+        }
+
+        $kept = $this->record()?->sectionLinks()->pluck('teacher_id', 'section_id');
+        $limited = $here->only($chosen ?? [])->unique();
+        foreach ($this->sectionTeachers() ?? [] as $sectionId => $teacherId) {
+            if (! $here->has($sectionId) || ($chosen !== null && $limited->contains($here[$sectionId]) && ! in_array($sectionId, $chosen, true))) {
+                $errors->add('section_teachers', __('Choose teachers only for sections that learn this subject.'));
+
+                return;
+            }
+            $this->checkTeacher($validator, 'section_teachers', $teacherId, $branchId, $kept?->get($sectionId));
+        }
     }
 
     /** @return Collection<int, MadrasaClass> */

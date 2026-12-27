@@ -36,6 +36,9 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { WeekGrid } from '@/components/timetable/week-grid';
+import { useSessionLabel } from '@/components/academics/class-picker';
+import type { SessionOption } from '@/components/academics/types';
+import { WatchDuties, type Duty } from '@/components/exams/watch-duties';
 import { useI18n } from '@/lib/i18n';
 import { create as addClass } from '@/routes/admin/classes';
 import { create as addSubject } from '@/routes/admin/subjects';
@@ -56,12 +59,26 @@ type Slot = {
     room: string | null;
     liveUrl: string | null;
 };
+type SubjectChoice = Option & {
+    teacher_id: number | null;
+    /** The sections that learn it. Null: all of them. */
+    sections: number[] | null;
+    /** Section => its own teacher for this subject. */
+    section_teachers: Record<string, number>;
+};
 type Props = {
-    classes: Option[];
+    classes: (Option & {
+        session_ids: number[];
+        other_session: string | null;
+    })[];
+    academicSessions: SessionOption[];
+    sessionId: number | null;
     classId: number | null;
+    sectionId: number | null;
+    duties: Duty[];
     slots: Slot[];
     sections: Option[];
-    subjects: (Option & { teacher_id: number | null })[];
+    subjects: SubjectChoice[];
     teachers: Option[];
     canManage: boolean;
     /** Whether this person may also add classes and subjects. */
@@ -83,7 +100,11 @@ const base = '/admin/timetable';
 
 export default function Timetable({
     classes,
+    academicSessions,
+    sessionId,
     classId,
+    sectionId,
+    duties,
     slots,
     sections,
     subjects,
@@ -93,6 +114,7 @@ export default function Timetable({
 }: Props) {
     const { t, locale } = useI18n();
     const errors = usePage().props.errors as Record<string, string>;
+    const sessionLabel = useSessionLabel();
     const { processing, options } = useSave();
     const [form, setForm] = useState<Form | null>(null);
     const [removing, setRemoving] = useState<Slot | null>(null);
@@ -100,6 +122,57 @@ export default function Timetable({
         weekday,
         slots: slots.filter((slot) => slot.weekday === weekday),
     })).filter((day) => day.slots.length > 0);
+
+    const offered = classes.filter(
+        (item) =>
+            sessionId === null ||
+            item.id === classId ||
+            item.session_ids.includes(sessionId),
+    );
+    const place = sections.find((item) => item.id === sectionId);
+    // Only the subjects that the chosen section learns, and only the sections that learn the chosen subject.
+    const chosen = subjects.find(
+        (item) => String(item.id) === form?.subject_id,
+    );
+    const learnt = subjects.filter(
+        (item) =>
+            !form?.section_id ||
+            item.sections === null ||
+            item.sections.includes(Number(form.section_id)) ||
+            item === chosen,
+    );
+    const learning = sections.filter(
+        (item) =>
+            !chosen?.sections ||
+            chosen.sections.includes(item.id) ||
+            String(item.id) === form?.section_id,
+    );
+
+    /** Shows another session, class or section. */
+    function show(query: {
+        academic_session_id?: string | number | null;
+        class_id?: string | number | null;
+        section_id?: string;
+    }) {
+        router.get(
+            base,
+            Object.fromEntries(
+                Object.entries(query).filter(([, value]) => value != null),
+            ) as Record<string, string | number>,
+            { preserveState: true, preserveScroll: true },
+        );
+    }
+
+    /** Who teaches this subject in this section, if that person is on the list. */
+    function usualTeacher(subjectId: string, section: string): string {
+        const subject = subjects.find((item) => String(item.id) === subjectId);
+        const teacher =
+            subject?.section_teachers[section] ?? subject?.teacher_id;
+
+        return teachers.some((item) => item.id === teacher)
+            ? String(teacher)
+            : '';
+    }
 
     function openCreate(place?: {
         weekday: number;
@@ -111,7 +184,7 @@ export default function Timetable({
         setForm({
             id: null,
             weekdays: place ? [place.weekday] : [],
-            section_id: '',
+            section_id: String(sectionId ?? ''),
             subject_id: '',
             teacher_id: '',
             starts_at: place?.startsAt ?? last?.endsAt ?? '08:00',
@@ -146,17 +219,18 @@ export default function Timetable({
         setForm({ ...form, weekdays });
     }
 
-    function chooseSubject(value: string) {
+    /** The usual teacher comes along, unless somebody else was chosen by hand. */
+    function choose(change: { subject_id?: string; section_id?: string }) {
         if (!form) return;
-        const teacher = subjects.find(
-            (subject) => String(subject.id) === value,
-        )?.teacher_id;
-        const known = teachers.some((item) => item.id === teacher);
+        const next = { ...form, ...change };
+        const byHand =
+            form.teacher_id !== '' &&
+            form.teacher_id !== usualTeacher(form.subject_id, form.section_id);
         setForm({
-            ...form,
-            subject_id: value,
-            teacher_id:
-                form.teacher_id || (known ? String(teacher) : form.teacher_id),
+            ...next,
+            teacher_id: byHand
+                ? form.teacher_id
+                : usualTeacher(next.subject_id, next.section_id),
         });
     }
 
@@ -182,7 +256,7 @@ export default function Timetable({
                 {canManage && <AcademicTabs />}
                 <AdminPageHeader
                     eyebrow={
-                        canManage ? t('common.academicManagement') : undefined
+                        canManage ? t('nav.group.administration') : undefined
                     }
                     title={t(canManage ? 'timetable.title' : 'timetable.mine')}
                     description={t(
@@ -203,32 +277,86 @@ export default function Timetable({
                     }
                 />
 
-                {canManage && classes.length > 0 && (
-                    <section className={cardClass}>
-                        <Field
-                            label={t('classwork.class')}
-                            className="max-w-md"
-                        >
+                {canManage && academicSessions.length > 0 && (
+                    <section
+                        className={`${cardClass} grid gap-3 sm:grid-cols-3`}
+                    >
+                        <Field label={t('academics.session')}>
                             <select
                                 className={inputClass}
-                                value={classId ?? ''}
+                                value={sessionId ?? ''}
                                 onChange={(event) =>
-                                    router.get(
-                                        base,
-                                        { class_id: event.target.value },
-                                        { preserveState: true },
-                                    )
+                                    show({
+                                        academic_session_id: event.target.value,
+                                    })
                                 }
                             >
-                                {classes.map((item) => (
+                                {academicSessions.map((item) => (
                                     <option key={item.id} value={item.id}>
-                                        {item.name}
+                                        {sessionLabel(item)}
+                                    </option>
+                                ))}
+                                <option value="">
+                                    {t('academics.form.allSessions')}
+                                </option>
+                            </select>
+                        </Field>
+                        <Field label={t('classwork.class')}>
+                            <select
+                                className={inputClass}
+                                disabled={offered.length === 0}
+                                value={classId ?? ''}
+                                onChange={(event) =>
+                                    show({
+                                        academic_session_id: sessionId ?? '',
+                                        class_id: event.target.value,
+                                    })
+                                }
+                            >
+                                {offered.length === 0 && (
+                                    <option value="">
+                                        {t('academics.noClassForChoice')}
+                                    </option>
+                                )}
+                                {offered.map((item) => (
+                                    <option key={item.id} value={item.id}>
+                                        {sessionId === null &&
+                                        item.other_session
+                                            ? `${item.name} — ${item.other_session}`
+                                            : item.name}
                                     </option>
                                 ))}
                             </select>
                         </Field>
+                        {sections.length > 0 && (
+                            <Field label={t('classwork.section')}>
+                                <select
+                                    className={inputClass}
+                                    value={sectionId ?? ''}
+                                    onChange={(event) =>
+                                        show({
+                                            academic_session_id:
+                                                sessionId ?? '',
+                                            class_id: classId,
+                                            section_id: event.target.value,
+                                        })
+                                    }
+                                >
+                                    <option value="">
+                                        {t('academics.allSections')}
+                                    </option>
+                                    {sections.map((item) => (
+                                        <option key={item.id} value={item.id}>
+                                            {item.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </Field>
+                        )}
                     </section>
                 )}
+
+                {duties.length > 0 && <WatchDuties duties={duties} />}
 
                 {canManage && classId === null ? (
                     <Empty
@@ -445,8 +573,13 @@ export default function Timetable({
                                 )}
                             </DialogTitle>
                             <DialogDescription>
-                                {classes.find((item) => item.id === classId)
-                                    ?.name ?? ''}
+                                {[
+                                    classes.find((item) => item.id === classId)
+                                        ?.name,
+                                    place?.name,
+                                ]
+                                    .filter(Boolean)
+                                    .join(' · ')}
                             </DialogDescription>
                         </DialogHeader>
                         <form onSubmit={save} className="grid gap-4">
@@ -518,6 +651,40 @@ export default function Timetable({
                                         }
                                     />
                                 </Field>
+                                {sections.length > 0 && (
+                                    <Field
+                                        label={t('classwork.section')}
+                                        error={errors.section_id}
+                                    >
+                                        <select
+                                            className={inputClass}
+                                            required={Boolean(chosen?.sections)}
+                                            value={form.section_id}
+                                            onChange={(event) =>
+                                                choose({
+                                                    section_id:
+                                                        event.target.value,
+                                                })
+                                            }
+                                        >
+                                            <option value="">
+                                                {t(
+                                                    chosen?.sections
+                                                        ? 'classwork.choose'
+                                                        : 'classwork.wholeClass',
+                                                )}
+                                            </option>
+                                            {learning.map((item) => (
+                                                <option
+                                                    key={item.id}
+                                                    value={item.id}
+                                                >
+                                                    {item.name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </Field>
+                                )}
                                 <Field
                                     label={t('classwork.subject')}
                                     error={errors.subject_id}
@@ -527,13 +694,15 @@ export default function Timetable({
                                         className={inputClass}
                                         value={form.subject_id}
                                         onChange={(event) =>
-                                            chooseSubject(event.target.value)
+                                            choose({
+                                                subject_id: event.target.value,
+                                            })
                                         }
                                     >
                                         <option value="">
                                             {t('classwork.choose')}
                                         </option>
-                                        {subjects.map((item) => (
+                                        {learnt.map((item) => (
                                             <option
                                                 key={item.id}
                                                 value={item.id}
@@ -570,36 +739,6 @@ export default function Timetable({
                                         ))}
                                     </select>
                                 </Field>
-                                {sections.length > 0 && (
-                                    <Field
-                                        label={t('classwork.section')}
-                                        error={errors.section_id}
-                                    >
-                                        <select
-                                            className={inputClass}
-                                            value={form.section_id}
-                                            onChange={(event) =>
-                                                setForm({
-                                                    ...form,
-                                                    section_id:
-                                                        event.target.value,
-                                                })
-                                            }
-                                        >
-                                            <option value="">
-                                                {t('classwork.wholeClass')}
-                                            </option>
-                                            {sections.map((item) => (
-                                                <option
-                                                    key={item.id}
-                                                    value={item.id}
-                                                >
-                                                    {item.name}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </Field>
-                                )}
                                 <Field
                                     label={t('timetable.room')}
                                     error={errors.room}

@@ -1,12 +1,12 @@
-import { useState } from 'react';
 import { inputClass } from '@/components/exams/shared';
 import { Button } from '@/components/ui/button';
+import { useClipboard } from '@/hooks/use-clipboard';
 import { useI18n } from '@/lib/i18n';
 
 /** Something to paste into another website, with a button that copies it. */
 export function CopyLine({ label, value }: { label: string; value: string }) {
     const { t } = useI18n();
-    const [copied, setCopied] = useState(false);
+    const [copied, copy] = useClipboard();
 
     return (
         <div className="grid gap-1">
@@ -24,15 +24,14 @@ export function CopyLine({ label, value }: { label: string; value: string }) {
                     type="button"
                     variant="outline"
                     className="h-10"
-                    onClick={() => {
-                        // Where the clipboard is blocked, the field can still be selected.
-                        navigator.clipboard
-                            ?.writeText(value)
-                            .then(() => setCopied(true))
-                            .catch(() => undefined);
-                    }}
+                    // Where the clipboard is blocked, the field can still be selected.
+                    onClick={() => void copy(value)}
                 >
-                    {t(copied ? 'logins.copied' : 'platform.domains.copy')}
+                    {t(
+                        copied === value
+                            ? 'logins.copied'
+                            : 'platform.domains.copy',
+                    )}
                 </Button>
             </span>
         </div>

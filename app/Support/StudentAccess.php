@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\DB;
 /** Centralizes student visibility rules for tenant and branch access. */
 class StudentAccess
 {
+    public function __construct(private readonly TeacherScope $teaching) {}
+
     /** @return Builder<Student> */
     public function scopeStudents(User $user): Builder
     {
@@ -47,14 +49,11 @@ class StudentAccess
             return $query->whereRaw('1 = 0');
         }
 
-        $classIds = DB::table('teacher_class')
-            ->where('tenant_id', $tenantId)
-            ->where('user_id', $user->id)
-            ->select('class_id')
-            ->union(DB::table('timetable_slots')->where('tenant_id', $tenantId)->where('teacher_id', $user->id)->select('class_id'))
-            ->union(DB::table('courses')->where('tenant_id', $tenantId)->where('teacher_id', $user->id)->select('class_id'));
+        // Whole classes, and only the own section where they teach no more than that.
+        $places = $this->teaching->places($user);
 
-        return $query->whereIn('students.class_id', $classIds)
+        return $query
+            ->where(fn (Builder $q) => $q->whereIn('students.class_id', $places['classes'])->orWhereIn('students.section_id', $places['sections']))
             ->when($user->branch_id !== null, fn (Builder $q) => $q->where('students.branch_id', $user->branch_id));
     }
 

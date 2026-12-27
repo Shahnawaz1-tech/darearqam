@@ -24,7 +24,7 @@ use Illuminate\Validation\ValidationException;
  *
  * @phpstan-import-type Rules from ResultRules
  *
- * @phpstan-type Paper array{id: int|null, subject_id: int, name: string, total_marks: int, passing_marks: int, date: string|null, time: string|null, hall: string|null}
+ * @phpstan-type Paper array{id: int|null, subject_id: int, name: string, total_marks: int, passing_marks: int, date: string|null, time: string|null, ends_at: string|null, hall: string|null, sections: list<int>|null}
  * @phpstan-type Mark array{student_id: int, subject_id: int, marks: int|null, absent: bool}
  * @phpstan-type Standing array{student_id: int, total_marks: int, obtained_marks: int, percentage: float, grade: string|null, passed: bool, position: int|null}
  * @phpstan-type SubjectAnalysis array{subject_id: int, name: string, total_marks: int, appeared: int, absent: int, passed: int, average: float|null, highest: int|null, lowest: int|null}
@@ -70,6 +70,8 @@ class ExamResultService
     /**
      * The exam's saved papers. An exam without any yet takes the class's
      * subjects; one already published keeps to the subjects that have marks.
+     * "sections" tells which sections write a paper, null for the whole class: as
+     * the subject is taught today, or as it was when the results were published.
      *
      * @return Collection<int, Paper>
      */
@@ -84,6 +86,8 @@ class ExamResultService
             ->orderBy('subject')
             ->get();
 
+        $limits = $exam->is_published ? [] : Subject::sectionsByClass([$exam->class_id])[$exam->class_id] ?? [];
+
         if ($saved->isNotEmpty()) {
             /** @var list<Paper> $rows */
             $rows = array_values(array_map(fn (ExamSubject $paper): array => [
@@ -94,7 +98,9 @@ class ExamResultService
                 'passing_marks' => (int) ($paper->passing_marks ?? 0),
                 'date' => $paper->date?->toDateString(),
                 'time' => $paper->time === null ? null : substr((string) $paper->time, 0, 5),
+                'ends_at' => $paper->ends_at === null ? null : substr($paper->ends_at, 0, 5),
                 'hall' => $paper->hall,
+                'sections' => $exam->is_published ? $paper->section_ids : $limits[(int) $paper->subject_id] ?? null,
             ], $saved->all()));
 
             return collect($rows);
@@ -117,10 +123,38 @@ class ExamResultService
             'passing_marks' => (int) $subject->passing_marks,
             'date' => null,
             'time' => null,
+            'ends_at' => null,
             'hall' => null,
+            'sections' => $limits[(int) $subject->id] ?? null,
         ], $subjects->all()));
 
         return collect($rows);
+    }
+
+    /**
+     * Whether the section of a student learns the subject of this paper.
+     *
+     * @param  Paper  $paper
+     */
+    public function learns(array $paper, ?int $sectionId): bool
+    {
+        return $paper['sections'] === null || in_array($sectionId, $paper['sections'], true);
+    }
+
+    /**
+     * The papers that count for one student. A paper of other sections does not,
+     * unless a mark is there. Published results have every mark in, so there the
+     * mark alone tells: the student may have changed the section since.
+     *
+     * @param  Collection<int, Paper>  $papers
+     * @param  array<int, int>  $marked  Subject ids with a mark.
+     * @return Collection<int, Paper>
+     */
+    private function papersOf(Exam $exam, Collection $papers, ?int $sectionId, array $marked): Collection
+    {
+        return $papers->filter(fn (array $paper): bool => in_array($paper['subject_id'], $marked, true)
+            || $paper['sections'] === null
+            || (! $exam->is_published && $this->learns($paper, $sectionId)))->values();
     }
 
     /**
@@ -194,9 +228,7 @@ class ExamResultService
             $papers = $this->savePapers($exam)->keyBy('subject_id');
             $allowed = $this->rosterFor($exam, $user)
                 ->whereIn('students.id', array_column($marks, 'student_id'))
-                ->pluck('students.id')
-                ->map(fn ($id): int => (int) $id)
-                ->flip();
+                ->pluck('students.section_id', 'students.id');
             $rules = $this->rules($exam);
             $changed = 0;
 
@@ -225,6 +257,9 @@ class ExamResultService
 
                 if ($old === $new) {
                     continue;
+                }
+                if ($old === null && ! $this->learns($paper, $allowed[$mark['student_id']])) {
+                    throw ValidationException::withMessages(['marks' => __(':subject is not taught in the section of this student.', ['subject' => $paper['name']])]);
                 }
                 if ($new === null) {
                     if ($exam->is_published) {
@@ -266,7 +301,7 @@ class ExamResultService
     public function readiness(Exam $exam): array
     {
         $papers = $this->papers($exam);
-        $students = $this->roster($exam)->orderBy('students.name')->get(['students.id', 'students.name']);
+        $students = $this->roster($exam)->orderBy('students.name')->get(['students.id', 'students.name', 'students.section_id']);
         $marked = Result::query()->where('exam_id', $exam->id)->get(['student_id', 'subject_id'])->groupBy('student_id');
         $complete = 0;
         $without = [];
@@ -274,7 +309,7 @@ class ExamResultService
 
         foreach ($students as $student) {
             $done = $marked->get($student->id)?->pluck('subject_id')->map(fn ($id): int => (int) $id)->all() ?? [];
-            $missing = array_values($papers->reject(fn (array $paper): bool => in_array($paper['subject_id'], $done, true))->pluck('name')->all());
+            $missing = array_values($this->papersOf($exam, $papers, $student->section_id, $done)->reject(fn (array $paper): bool => in_array($paper['subject_id'], $done, true))->pluck('name')->all());
 
             if ($done === []) {
                 $without[] = ['id' => (int) $student->id, 'name' => (string) $student->name];
@@ -315,6 +350,12 @@ class ExamResultService
             }
             if ($readiness['complete'] === 0) {
                 throw ValidationException::withMessages(['exam' => __('Enter marks before publishing.')]);
+            }
+
+            // Sections may learn other subjects next year; these results stay as they are.
+            $sections = $this->papers($exam)->pluck('sections', 'subject_id');
+            foreach (ExamSubject::query()->where('exam_id', $exam->id)->whereNotNull('subject_id')->get() as $paper) {
+                $paper->update(['section_ids' => $sections[$paper->subject_id] ?? null]);
             }
 
             $exam->forceFill([
@@ -366,7 +407,6 @@ class ExamResultService
     {
         $rules = $this->rules($exam);
         $papers = $this->papers($exam);
-        $total = (int) $papers->sum('total_marks');
         $results = Result::query()->where('exam_id', $exam->id)->get()->groupBy('student_id');
         $sections = Student::withTrashed()->whereIn('id', $results->keys())->pluck('section_id', 'id');
         $rows = [];
@@ -376,8 +416,10 @@ class ExamResultService
             $obtained = 0;
             $passed = true;
             $complete = true;
+            $own = $this->papersOf($exam, $papers, $sections[$studentId] ?? null, $marks->keys()->all());
+            $total = (int) $own->sum('total_marks');
 
-            foreach ($papers as $paper) {
+            foreach ($own as $paper) {
                 $result = $marks->get($paper['subject_id']);
                 $complete = $complete && $result !== null;
                 $obtained += $result === null ? 0 : (int) $result->marks_obtained;
@@ -537,6 +579,8 @@ class ExamResultService
             ->groupBy('student_exam_summaries.exam_id')
             ->selectRaw('student_exam_summaries.exam_id, count(*) as total, sum(case when passed then 1 else 0 end) as passed')
             ->toBase()->get()->keyBy('exam_id');
+        $limits = Subject::sectionsByClass($exams->pluck('class_id')->map(intval(...))->unique()->values()->all());
+        $limited = ExamSubject::query()->whereIn('exam_id', $ids)->whereNotNull('section_ids')->distinct()->pluck('exam_id')->flip();
         $progress = [];
 
         foreach ($exams as $exam) {
@@ -547,14 +591,17 @@ class ExamResultService
             $entered = (int) ($marks->get($exam->id)->entered ?? 0);
             $marked = (int) ($marks->get($exam->id)->marked ?? 0);
             $summary = $exam->is_published ? $summaries->get($exam->id) : null;
+            // Every student who has any mark has all of them.
+            [$expected, $complete] = ($exam->is_published ? $limited->has($exam->id) : isset($limits[$exam->class_id]))
+                ? $this->needed($exam, $user)
+                : [$students * $count, $entered > 0 && $entered >= $marked * $count];
 
             $progress[(int) $exam->id] = [
                 'papers' => $count,
                 'students' => $students,
                 'entered' => $entered,
-                'expected' => $students * $count,
-                // Every student who has any mark has all of them.
-                'complete' => $entered > 0 && $entered >= $marked * $count,
+                'expected' => $expected,
+                'complete' => $complete,
                 'firstDate' => $own?->first_date === null ? null : substr((string) $own->first_date, 0, 10),
                 'lastDate' => $own?->last_date === null ? null : substr((string) $own->last_date, 0, 10),
                 'results' => $summary === null ? null : (int) $summary->total,
@@ -563,6 +610,31 @@ class ExamResultService
         }
 
         return $progress;
+    }
+
+    /**
+     * How many marks belong in an exam whose papers are not all for the whole
+     * class, and whether every student who has any mark has all of them.
+     *
+     * @return array{int, bool}
+     */
+    private function needed(Exam $exam, User $user): array
+    {
+        $papers = $this->papers($exam);
+        $marked = Result::query()->where('exam_id', $exam->id)->get(['student_id', 'subject_id'])->groupBy('student_id');
+        $expected = 0;
+        $started = false;
+        $whole = true;
+
+        foreach ($this->rosterFor($exam, $user)->get(['students.id', 'students.section_id']) as $student) {
+            $done = $marked->get($student->id)?->pluck('subject_id')->map(fn ($id): int => (int) $id)->all() ?? [];
+            $own = $this->papersOf($exam, $papers, $student->section_id, $done);
+            $expected += $own->count();
+            $started = $started || $done !== [];
+            $whole = $whole && ($done === [] || $own->whereNotIn('subject_id', $done)->isEmpty());
+        }
+
+        return [$expected, $started && $whole];
     }
 
     /**
@@ -609,7 +681,7 @@ class ExamResultService
         $rules = $this->rules($exam);
         $results = Result::query()->where('exam_id', $exam->id)->where('student_id', $student->id)->get()->keyBy('subject_id');
 
-        return array_values($this->papers($exam)->map(function (array $paper) use ($results, $rules, $exam): array {
+        return array_values($this->papersOf($exam, $this->papers($exam), $student->section_id, $results->keys()->all())->map(function (array $paper) use ($results, $rules, $exam): array {
             $result = $results->get($paper['subject_id']);
             $absent = (bool) ($result?->is_absent);
             $obtained = $result === null || $absent ? null : (int) $result->marks_obtained;

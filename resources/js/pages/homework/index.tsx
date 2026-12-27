@@ -4,8 +4,11 @@ import { useState, type FormEvent } from 'react';
 import { AdminPageContent } from '@/components/admin/admin-page-content';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
 import {
-    SelectField,
-    type ClassChoice,
+    movedTo,
+    WorkFields,
+    WorkFilters,
+    type WorkClass,
+    type WorkPlace,
 } from '@/components/classwork/class-fields';
 import {
     ConfirmDialog,
@@ -41,25 +44,26 @@ export type HomeworkHeader = {
     past: boolean;
     totalMarks: number | null;
     hasAttachment: boolean;
+    /** Who set it. */
+    teacher: string | null;
+    /** A teacher changes only the own homework. */
+    canChange: boolean;
 };
 type Homework = HomeworkHeader & {
     students: number;
     waiting: number;
     checked: number;
 };
-type Filters = { search: string; class_id: string; state: string };
+type Filters = WorkPlace & { search: string; state: string };
 type Props = {
     homework: Paginated<Homework>;
-    classes: ClassChoice[];
+    classes: WorkClass[];
     filters: Filters;
     today: string;
     base: string;
 };
-type Form = {
+type Form = WorkPlace & {
     id: number | null;
-    class_id: string;
-    section_id: string;
-    subject_id: string;
     title: string;
     description: string;
     due_date: string;
@@ -82,7 +86,6 @@ export default function HomeworkIndex({
     const [query, setQuery] = useState(filters);
     const [form, setForm] = useState<Form | null>(null);
     const [removing, setRemoving] = useState<Homework | null>(null);
-    const chosen = classes.find((item) => String(item.id) === form?.class_id);
     const filtered = Object.values(filters).some(Boolean);
 
     function applyFilters(event: FormEvent) {
@@ -98,12 +101,18 @@ export default function HomeworkIndex({
 
     function openCreate() {
         setForm({
+            ...movedTo(
+                classes,
+                { class_id: '', section_id: '', subject_id: '' },
+                {
+                    class_id:
+                        filters.class_id ||
+                        (classes.length === 1 ? String(classes[0].id) : ''),
+                    section_id: filters.section_id,
+                    subject_id: filters.subject_id,
+                },
+            ),
             id: null,
-            class_id:
-                filters.class_id ||
-                (classes.length === 1 ? String(classes[0].id) : ''),
-            section_id: '',
-            subject_id: '',
             title: '',
             description: '',
             due_date: '',
@@ -166,46 +175,50 @@ export default function HomeworkIndex({
 
                 <form
                     onSubmit={applyFilters}
-                    className={`${cardClass} grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto]`}
+                    className={`${cardClass} grid grid-cols-2 items-end gap-3 lg:grid-cols-3 [&>*]:min-w-0`}
                 >
-                    <input
-                        type="search"
-                        className={inputClass}
-                        aria-label={t('homework.search')}
-                        placeholder={t('homework.search')}
-                        value={query.search}
-                        onChange={(event) =>
-                            setQuery({ ...query, search: event.target.value })
-                        }
+                    <Field
+                        label={t('homework.search')}
+                        className="col-span-2 sm:col-span-1"
+                    >
+                        <input
+                            type="search"
+                            className={inputClass}
+                            value={query.search}
+                            onChange={(event) =>
+                                setQuery({
+                                    ...query,
+                                    search: event.target.value,
+                                })
+                            }
+                        />
+                    </Field>
+                    <WorkFilters
+                        classes={classes}
+                        value={query}
+                        onChange={(place) => setQuery({ ...query, ...place })}
                     />
-                    <select
-                        className={inputClass}
-                        aria-label={t('classwork.class')}
-                        value={query.class_id}
-                        onChange={(event) =>
-                            setQuery({ ...query, class_id: event.target.value })
-                        }
+                    <Field label={t('dash.status')}>
+                        <select
+                            className={inputClass}
+                            value={query.state}
+                            onChange={(event) =>
+                                setQuery({
+                                    ...query,
+                                    state: event.target.value,
+                                })
+                            }
+                        >
+                            <option value="">{t('homework.all')}</option>
+                            <option value="open">{t('homework.open')}</option>
+                            <option value="past">{t('homework.past')}</option>
+                        </select>
+                    </Field>
+                    <Button
+                        type="submit"
+                        variant="outline"
+                        className="col-span-2 sm:col-span-1"
                     >
-                        <option value="">{t('classwork.allClasses')}</option>
-                        {classes.map((item) => (
-                            <option key={item.id} value={item.id}>
-                                {item.name}
-                            </option>
-                        ))}
-                    </select>
-                    <select
-                        className={inputClass}
-                        aria-label={t('homework.dueDate')}
-                        value={query.state}
-                        onChange={(event) =>
-                            setQuery({ ...query, state: event.target.value })
-                        }
-                    >
-                        <option value="">{t('homework.all')}</option>
-                        <option value="open">{t('homework.open')}</option>
-                        <option value="past">{t('homework.past')}</option>
-                    </select>
-                    <Button type="submit" variant="outline">
                         <Search className="size-4" />
                         {t('classwork.show')}
                     </Button>
@@ -270,36 +283,49 @@ export default function HomeworkIndex({
                                             {t('homework.openWork')}
                                         </Link>
                                     </Button>
-                                    <Button
-                                        size="sm"
-                                        variant="outline"
-                                        onClick={() => openEdit(item)}
-                                    >
-                                        <Pencil className="size-4" />
-                                        {t('classwork.edit')}
-                                    </Button>
-                                    <Button
-                                        size="sm"
-                                        variant="outline"
-                                        disabled={
-                                            item.waiting + item.checked > 0
-                                        }
-                                        title={
-                                            item.waiting + item.checked > 0
-                                                ? t('homework.deleteBlocked')
-                                                : undefined
-                                        }
-                                        onClick={() => setRemoving(item)}
-                                    >
-                                        <Trash2 className="size-4" />
-                                        {t('classwork.delete')}
-                                    </Button>
+                                    {item.canChange && (
+                                        <>
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                onClick={() => openEdit(item)}
+                                            >
+                                                <Pencil className="size-4" />
+                                                {t('classwork.edit')}
+                                            </Button>
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                disabled={
+                                                    item.waiting +
+                                                        item.checked >
+                                                    0
+                                                }
+                                                title={
+                                                    item.waiting +
+                                                        item.checked >
+                                                    0
+                                                        ? t(
+                                                              'homework.deleteBlocked',
+                                                          )
+                                                        : undefined
+                                                }
+                                                onClick={() =>
+                                                    setRemoving(item)
+                                                }
+                                            >
+                                                <Trash2 className="size-4" />
+                                                {t('classwork.delete')}
+                                            </Button>
+                                        </>
+                                    )}
                                 </div>
-                                {item.waiting + item.checked > 0 && (
-                                    <p className="text-xs text-muted-foreground">
-                                        {t('homework.deleteBlocked')}
-                                    </p>
-                                )}
+                                {item.canChange &&
+                                    item.waiting + item.checked > 0 && (
+                                        <p className="text-xs text-muted-foreground">
+                                            {t('homework.deleteBlocked')}
+                                        </p>
+                                    )}
                             </li>
                         ))}
                     </ul>
@@ -328,43 +354,14 @@ export default function HomeworkIndex({
                         </DialogHeader>
                         <form onSubmit={save} className="grid gap-4">
                             <div className="grid gap-4 sm:grid-cols-2">
-                                <SelectField
-                                    label={t('classwork.class')}
-                                    value={form.class_id}
-                                    options={classes}
-                                    required
-                                    disabled={form.id !== null}
-                                    error={errors.class_id}
-                                    onChange={(class_id) =>
-                                        setForm({
-                                            ...form,
-                                            class_id,
-                                            section_id: '',
-                                            subject_id: '',
-                                        })
-                                    }
-                                />
-                                {(chosen?.sections.length ?? 0) > 0 && (
-                                    <SelectField
-                                        label={t('classwork.section')}
-                                        value={form.section_id}
-                                        options={chosen?.sections ?? []}
-                                        empty={t('classwork.wholeClass')}
-                                        disabled={form.id !== null}
-                                        error={errors.section_id}
-                                        onChange={(section_id) =>
-                                            setForm({ ...form, section_id })
-                                        }
-                                    />
-                                )}
-                                <SelectField
-                                    label={t('classwork.subject')}
-                                    value={form.subject_id}
-                                    options={chosen?.subjects ?? []}
-                                    empty={t('homework.noSubject')}
-                                    error={errors.subject_id}
-                                    onChange={(subject_id) =>
-                                        setForm({ ...form, subject_id })
+                                <WorkFields
+                                    classes={classes}
+                                    value={form}
+                                    errors={errors}
+                                    noSubject={t('homework.noSubject')}
+                                    fixed={form.id !== null}
+                                    onChange={(place) =>
+                                        setForm({ ...form, ...place })
                                     }
                                 />
                             </div>
@@ -513,7 +510,7 @@ export default function HomeworkIndex({
 export function HomeworkMeta({ item }: { item: HomeworkHeader }) {
     return (
         <p className="flex flex-wrap items-center gap-x-1 text-sm text-muted-foreground">
-            {[item.className, item.section, item.subject]
+            {[item.className, item.section, item.subject, item.teacher]
                 .filter(Boolean)
                 .map((text, index) => (
                     <span key={index}>

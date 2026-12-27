@@ -5,6 +5,7 @@ import { AttendanceDays } from '@/components/attendance/day-list';
 import { DiaryList } from '@/components/classwork/diary-list';
 import { LeavePanel } from '@/components/classwork/leave-panel';
 import { NoticeList } from '@/components/classwork/notice-list';
+import { RemarkList } from '@/components/classwork/remark-list';
 import { EmptyCard } from '@/components/classwork/shared';
 import { WeekTimetable } from '@/components/classwork/week-timetable';
 import { cardClass, inputClass } from '@/components/exams/shared';
@@ -30,6 +31,7 @@ export type StudentSection =
     | 'results'
     | 'fees'
     | 'diary'
+    | 'remarks'
     | 'leave'
     | 'notices';
 
@@ -41,6 +43,7 @@ const TITLES: Record<StudentSection, TranslationKey> = {
     results: 'parent.tab.results',
     fees: 'nav.fees',
     diary: 'diary.title',
+    remarks: 'remarks.title',
     leave: 'leave.title',
     notices: 'nav.notices',
 };
@@ -68,6 +71,7 @@ export default function StudentSectionPage(
             'howToPay',
             'upcomingExams',
             'diary',
+            'remarks',
             'leave',
             'notices',
         ],
@@ -243,6 +247,12 @@ function Content({
             return (
                 <section className={cardClass}>
                     <DiaryList entries={props.diary} />
+                </section>
+            );
+        case 'remarks':
+            return (
+                <section className={cardClass}>
+                    <RemarkList remarks={props.remarks} />
                 </section>
             );
         case 'leave':

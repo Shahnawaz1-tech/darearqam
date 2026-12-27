@@ -54,6 +54,9 @@ export type SubjectRow = {
     class_session: string | null;
     teacher_id: number | null;
     teacher_name: string | null;
+    /** Null: all sections of its classes. */
+    only_sections: string[] | null;
+    other_teachers: { section: string; teacher: string | null }[];
     is_compulsory: boolean;
     sort_order: number;
     is_active: boolean;
@@ -298,6 +301,15 @@ export default function SubjectsPage({
                                         {row.classes
                                             .map((item) => item.name)
                                             .join(', ')}
+                                        {row.only_sections && (
+                                            <span className="block text-xs text-muted-foreground">
+                                                {t('subjects.onlySections', {
+                                                    names: row.only_sections
+                                                        .map(isolate)
+                                                        .join(', '),
+                                                })}
+                                            </span>
+                                        )}
                                         {row.class_session && (
                                             <span className="block text-xs text-muted-foreground">
                                                 {row.class_session}
@@ -308,7 +320,19 @@ export default function SubjectsPage({
                             },
                             {
                                 label: t('academics.teacher'),
-                                cell: (row) => row.teacher_name ?? '—',
+                                cell: (row) => (
+                                    <>
+                                        {row.teacher_name ?? '—'}
+                                        {row.other_teachers.map((item) => (
+                                            <span
+                                                key={item.section}
+                                                className="block text-xs text-muted-foreground"
+                                            >
+                                                {`${isolate(item.section)}: ${isolate(item.teacher ?? '—')}`}
+                                            </span>
+                                        ))}
+                                    </>
+                                ),
                             },
                             {
                                 label: t('subjects.weeklyPeriods'),

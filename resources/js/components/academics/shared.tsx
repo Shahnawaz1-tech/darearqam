@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import type {
     Activity,
@@ -7,7 +7,10 @@ import type {
     RecordStatus,
 } from '@/components/academics/types';
 import { isolate } from '@/components/admissions/isolate';
-import { AcademicTabs } from '@/components/admin/academic-tabs';
+import {
+    AcademicTabs,
+    isAcademicSetup,
+} from '@/components/admin/academic-tabs';
 import { AdminPageContent } from '@/components/admin/admin-page-content';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
 import { formatDateTime } from '@/components/classwork/shared';
@@ -42,12 +45,17 @@ export function AcademicPage({
     children: ReactNode;
 }) {
     const { t } = useI18n();
+    const setup = isAcademicSetup(usePage().url);
 
     return (
         <AdminPageContent className="max-w-7xl">
             <AcademicTabs />
             <AdminPageHeader
-                eyebrow={t('common.academicManagement')}
+                eyebrow={t(
+                    setup
+                        ? 'nav.group.administration'
+                        : 'common.academicManagement',
+                )}
                 title={title}
                 description={hint}
                 actions={actions}

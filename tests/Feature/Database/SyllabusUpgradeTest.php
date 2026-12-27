@@ -17,7 +17,7 @@ test('the syllabus tables are added beside the old records, and can be taken awa
     DB::setDefaultConnection('upgrade');
     Artisan::call('migrate', ['--force' => true]);
     // Later migrations build on this one, so they go first.
-    $steps = count(array_filter(glob(database_path('migrations/*.php')), fn (string $file): bool => basename($file, '.php') >= '2028_01_02_000001_create_syllabus_progress_tables'));
+    $steps = count(array_filter([...glob(database_path('migrations/*.php')), ...glob(database_path('migrations/madrasa/*.php'))], fn (string $file): bool => basename($file, '.php') >= '2028_01_02_000001_create_syllabus_progress_tables'));
     $rollback = ['--step' => $steps, '--force' => true];
     Artisan::call('migrate:rollback', $rollback);
     $new = ['syllabus_programs', 'syllabi', 'syllabus_versions', 'syllabus_items', 'syllabus_assignments', 'teaching_entries', 'lesson_plans', 'teaching_holidays', 'syllabus_audits', 'syllabus_alerts'];

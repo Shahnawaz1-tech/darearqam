@@ -35,6 +35,9 @@ import { bulkPromote } from '@/actions/App/Http/Controllers/Admin/StudentEnrollm
 import { useOptionalSidebar } from '@/components/ui/sidebar';
 import { MobileStudents } from '@/components/mobile/screens/MobileStudents';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { useRefresh } from '@/hooks/use-refresh';
+import { nextSection, seatsLeft, sectionsOf } from '@/lib/section-seats';
+import { SectionOptions } from '@/components/admin/section-options';
 import { useAppLocale } from '@/hooks/use-app-locale';
 import { StudentFormFields } from '@/components/admin/student-admission-form-fields';
 import { admissionCopy, admissionText, emptyForm, classAccents } from '@/components/admin/admission-form-data';
@@ -106,11 +109,7 @@ function QuickStudentFormFields({
 }) {
     const { t } = useI18n();
     const selectedClass = classes.find((item) => String(item.id) === data.class_id);
-    const eligibleSections = sections.filter(
-        (section) =>
-            String(section.class_id) === data.class_id &&
-            (!section.branch_id || String(section.branch_id) === data.branch_id),
-    );
+    const eligibleSections = sectionsOf(sections, data.class_id, data.branch_id);
     const field = (key: keyof StudentFormData) => ({
         value: data[key],
         onChange: (
@@ -121,26 +120,16 @@ function QuickStudentFormFields({
 
             if (key === 'class_id') {
                 const nextClass = classes.find((item) => String(item.id) === value);
-                const nextSections = sections.filter(
-                    (section) =>
-                        String(section.class_id) === value &&
-                        (!section.branch_id || String(section.branch_id) === data.branch_id),
-                );
                 onChange(
                     'academic_session_id',
                     nextClass?.academic_session_id ? String(nextClass.academic_session_id) : '',
                 );
                 onChange('session', nextClass?.session ?? '');
-                onChange('section_id', nextSections.length === 1 ? String(nextSections[0].id) : '');
+                onChange('section_id', nextSection(sections, value, data.branch_id));
             }
 
             if (key === 'branch_id') {
-                const nextSections = sections.filter(
-                    (section) =>
-                        String(section.class_id) === data.class_id &&
-                        (!section.branch_id || String(section.branch_id) === value),
-                );
-                onChange('section_id', nextSections.length === 1 ? String(nextSections[0].id) : '');
+                onChange('section_id', nextSection(sections, data.class_id, value));
             }
         },
     });
@@ -204,7 +193,7 @@ function QuickStudentFormFields({
                         <label className="mb-1.5 block text-sm font-medium">{t('dash.section')}</label>
                         <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" disabled={!data.class_id} {...field('section_id')}>
                             <option value="">{t('students.noSectionAssigned')}</option>
-                            {eligibleSections.map((section) => <option key={section.id} value={section.id}>{section.name}</option>)}
+                            <SectionOptions sections={eligibleSections} />
                         </select>
                         <InputError message={errors.section_id} className="mt-1" />
                     </div>
@@ -344,6 +333,22 @@ function StudentsDesktop({
         }
     }, [admissionMode, admissionStudent?.id]);
 
+    // Others admit students too: the free seats stay fresh while the form is open.
+    const seats = useRefresh(20_000, ['sections', 'classes'], { autoStart: false });
+    useEffect(() => {
+        if (!showAdd) return;
+        seats.start();
+        return () => seats.stop();
+    }, [showAdd]);
+    useEffect(() => {
+        const chosen = sections.find((section) => String(section.id) === addData.section_id);
+        if (!showAdd || !chosen || seatsLeft(chosen) !== 0 || addData.section_id === admissionStudent?.section_id) return;
+        // The last seat went to somebody else: the next section with room is taken.
+        const next = nextSection(sections, addData.class_id, addData.branch_id);
+        setAddData((current) => ({ ...current, section_id: next }));
+        toast.info(t('students.sectionFilledUp', { section: chosen.name }));
+    }, [sections]);
+
     // The class cards and the list narrow the same query, sent on every choice.
     const [query, setQuery] = useState<StudentFilters>(filters);
     const [loading, setLoading] = useState(false);
@@ -463,10 +468,9 @@ function StudentsDesktop({
         // Pre-select the class being browsed: the most likely target.
         const selectedClass = classes.find((item) => String(item.id) === classId);
         const branch = branches.length === 1 ? String(branches[0].id) : '';
-        const eligibleSections = sections.filter((section) => String(section.class_id) === classId && (!section.branch_id || String(section.branch_id) === branch));
         const today = new Date();
         const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-        setAddData({ ...emptyForm, admission_date: todayIso, declaration_date: todayIso, create_student_account: admissionMode ? '1' : emptyForm.create_student_account, requested_class: selectedClass?.name ?? '', class_id: classId, branch_id: branch, roll_number: '', academic_session_id: currentAcademicSessionId ? String(currentAcademicSessionId) : '', session: '', section_id: eligibleSections.length === 1 ? String(eligibleSections[0].id) : '' });
+        setAddData({ ...emptyForm, admission_date: todayIso, declaration_date: todayIso, create_student_account: admissionMode ? '1' : emptyForm.create_student_account, requested_class: selectedClass?.name ?? '', class_id: classId, branch_id: branch, roll_number: '', academic_session_id: currentAcademicSessionId ? String(currentAcademicSessionId) : '', session: '', section_id: nextSection(sections, classId, branch) });
         setAddErrors({});
         setShowAdd(true);
     }
@@ -928,6 +932,8 @@ function StudentsDesktop({
                                                 onChange={handleAddField}
                                                 admissionNumber={admissionStudent?.admission_number}
                                                 nextNumber={nextAdmissionNumbers?.[addData.academic_session_id]}
+                                                ownClass={admissionStudent?.class_id}
+                                                ownSection={admissionStudent?.section_id}
                                                 hasLogin={admissionStudent?.create_student_account === '1'}
                                                 className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 [&>div]:min-w-0"
                                                 lang={admissionLang}

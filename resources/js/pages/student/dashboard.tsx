@@ -44,6 +44,7 @@ import {
     homework,
     idCard,
     notices,
+    remarks,
     results,
     timetable,
 } from '@/routes/student';
@@ -377,7 +378,10 @@ export default function StudentDashboard(props: Props) {
                         </Panel>
                     )}
                     {props.remarks.length > 0 && (
-                        <Panel title={t('remarks.title')}>
+                        <Panel
+                            title={t('remarks.title')}
+                            actions={<More href={remarks.url()} />}
+                        >
                             <RemarkList remarks={props.remarks} />
                         </Panel>
                     )}

@@ -177,6 +177,66 @@ test('admission setting parent records must belong to the current tenant', funct
         ]);
 });
 
+test('a new entry needs no code and no place: the code comes from the name and it goes last', function () {
+    $admin = User::factory()->create();
+    // Another madrasa already uses the same code. That is none of this one's business.
+    $other = Tenant::create(['name' => 'Another Admission Settings Madrasa']);
+    app(TenantContext::class)->initialize(new Collection([$other]), $other);
+    AdmissionDepartment::create(['name' => 'Night Hifz', 'code' => 'NIGHT_HIFZ', 'sort_order' => 90]);
+    $tenant = admissionSettingsTenant($admin);
+    $add = fn (string $catalog, array $data) => $this->actingAs($admin)
+        ->withSession(['current_tenant_id' => $tenant->id])
+        ->post(route('admin.admission-settings.store', ['catalog' => $catalog]), ['code' => null, 'sort_order' => null, 'is_active' => true, ...$data])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $add('departments', ['name' => 'Night Hifz']);
+    $add('departments', ['name' => 'Night  hifz!']);
+    $add('departments', ['name' => 'حفظ']);
+    $add('departments', ['name' => str_repeat('Long name ', 10)]);
+    $add('blood-groups', ['name' => 'A+']);
+    $add('blood-groups', ['name' => 'A-']);
+
+    $departments = AdmissionDepartment::query()->orderBy('id')->get();
+    expect($departments->pluck('sort_order')->all())->toBe([0, 1, 2, 3])
+        ->and($departments->take(2)->pluck('code')->all())->toBe(['NIGHT_HIFZ', 'NIGHT_HIFZ_2'])
+        ->and($departments->pluck('code')->filter()->unique())->toHaveCount(4)
+        ->and(strlen($departments->last()->code))->toBeLessThanOrEqual(40)
+        ->and(AdmissionBloodGroup::query()->orderBy('id')->pluck('code')->all())->toBe(['A', 'A_2']);
+});
+
+test('leaving the code and the place empty while changing an entry keeps them', function () {
+    $admin = User::factory()->create();
+    $tenant = admissionSettingsTenant($admin);
+    $department = AdmissionDepartment::create(['name' => 'Hifz', 'code' => 'HIFZ', 'sort_order' => 7]);
+
+    $this->actingAs($admin)
+        ->withSession(['current_tenant_id' => $tenant->id])
+        ->patch(route('admin.admission-settings.update', ['catalog' => 'departments', 'record' => $department->id]), [
+            'name' => 'Hifz Programme', 'code' => '', 'sort_order' => '', 'is_active' => true,
+        ])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    expect($department->refresh()->only(['name', 'code', 'sort_order']))
+        ->toBe(['name' => 'Hifz Programme', 'code' => 'HIFZ', 'sort_order' => 7]);
+});
+
+test('the lists carry the name in the language of the reader', function () {
+    $admin = User::factory()->create();
+    $admin->forceFill(['locale' => 'ur'])->save();
+    $tenant = admissionSettingsTenant($admin);
+    AdmissionDepartment::create(['name' => 'Night class', 'name_ur' => 'رات کی کلاس', 'code' => 'NIGHT']);
+
+    $this->actingAs($admin)
+        ->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.admission-settings.index'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('catalogs.departments.0.name', 'Night class')
+            ->where('catalogs.departments.0.label', 'رات کی کلاس'));
+});
+
 test('non-admin tenant members cannot access admission settings', function () {
     $staff = User::factory()->create();
     $tenant = admissionSettingsTenant($staff, Tenant::ROLE_STAFF);

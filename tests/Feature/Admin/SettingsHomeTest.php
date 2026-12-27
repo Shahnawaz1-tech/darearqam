@@ -3,6 +3,7 @@
 use App\Models\Branch;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\Academics\TeacherAssignments;
 use App\Services\HomepageSettings;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -14,6 +15,10 @@ beforeEach(function () {
 test('the settings page counts what belongs to this madrasa only', function () {
     Branch::query()->withoutGlobalScopes()->whereKey($this->here['south']->id)->update(['is_active' => false]);
     User::factory()->create(['registration_status' => 'pending', 'registration_role' => Tenant::ROLE_PARENT, 'registration_tenant_id' => $this->madrasa->id]);
+    $class = classIn($this->here, 'Hifz', ['class_teacher_id' => $this->here['teacher']->id]);
+    sectionIn($class, 'A');
+    subjectIn($class, 'Tajweed');
+    app(TeacherAssignments::class)->sync($class, null);
     $elsewhere = Tenant::create(['name' => 'Elsewhere']);
     member($elsewhere, Tenant::ROLE_STAFF);
     Branch::query()->create(['tenant_id' => $elsewhere->id, 'name' => 'Not ours', 'is_active' => true]);
@@ -22,6 +27,7 @@ test('the settings page counts what belongs to this madrasa only', function () {
     openAs($this->here['owner'], $this->madrasa)->get(route('admin.settings.index'))->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('admin/settings/index')
             ->where('now.branches', 1)->where('now.users', 4)->where('now.waiting', 1)->where('now.session', '2026-27')
+            ->where('now.classes', 1)->where('now.sections', 1)->where('now.subjects', 1)->where('now.teachers', 1)->where('now.lessons', 0)->where('now.papers', 0)
             ->where('missing', ['logo', 'phone', 'address', 'city', 'prayer']));
 });
 

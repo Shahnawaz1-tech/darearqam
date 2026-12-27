@@ -35,7 +35,7 @@ export function OnlineSwitch({ online }: { online: Online }) {
             <div className="min-w-0 flex-1 basis-64">
                 <h2 className="font-semibold">
                     {t(
-                        online.open && !held
+                        reachable
                             ? 'applications.onlineOpen'
                             : 'applications.onlineClosed',
                     )}
@@ -65,7 +65,9 @@ export function OnlineSwitch({ online }: { online: Online }) {
                             href={
                                 held === 'session'
                                     ? sessions.url()
-                                    : admissionSettings.url()
+                                    : admissionSettings.url({
+                                          query: { tab: 'online' },
+                                      })
                             }
                             className="text-brand-ink underline"
                         >

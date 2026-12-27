@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Student;
 use App\Http\Controllers\Controller;
 use App\Models\Attendance;
 use App\Models\ClassDiary;
+use App\Models\Exam;
 use App\Models\LeaveRequest;
 use App\Models\PaymentAccount;
 use App\Models\Student;
@@ -15,7 +16,6 @@ use App\Models\StudentHifzMonthlySummary;
 use App\Models\Subject;
 use App\Models\Tenant;
 use App\Models\TimetableSlot;
-use App\Models\User;
 use App\Models\WifaqEntry;
 use App\Services\Attendance\AlertSettings;
 use App\Services\Attendance\Rate;
@@ -73,6 +73,11 @@ class DashboardController extends Controller
     public function diary(Request $request, TenantContext $context): Response
     {
         return $this->renderPage($request, $context, 'diary');
+    }
+
+    public function remarks(Request $request, TenantContext $context): Response
+    {
+        return $this->renderPage($request, $context, 'remarks');
     }
 
     public function leave(Request $request, TenantContext $context): Response
@@ -138,32 +143,8 @@ class DashboardController extends Controller
             : null;
         $currentDarja = $currentEnrollment?->class;
         $subjects = $includeSubjects && $currentDarja !== null
-            ? Subject::query()
-                ->active()
-                ->where('class_id', $currentDarja->id)
-                ->with([
-                    'teacher' => fn ($query) => $query->whereHas(
-                        'tenants',
-                        fn ($tenantQuery) => $tenantQuery->where('tenants.id', $tenantId),
-                    ),
-                ])
-                ->orderBy('name')
-                ->get(['id', 'class_id', 'name', 'code', 'description', 'teacher_id', 'is_active', 'total_marks', 'passing_marks'])
-                ->map(function (Subject $subject): array {
-                    $teacher = $subject->getRelation('teacher');
-
-                    return [
-                        'id' => (int) $subject->id,
-                        'name' => $subject->name,
-                        'code' => $subject->code ?? '',
-                        'description' => $subject->description ?? '',
-                        'status' => $subject->is_active ? 'active' : 'inactive',
-                        'totalMarks' => (int) $subject->total_marks,
-                        'passingMarks' => (int) $subject->passing_marks,
-                        'teacher' => $teacher instanceof User ? $teacher->name : '',
-                    ];
-                })
-                ->values()
+            // The section belongs to the class of the student, not to an older one.
+            ? collect(Subject::forFamily((int) $currentDarja->id, (int) $currentDarja->id === $classId ? $student->section_id : null))
             : collect();
 
         // A period without a section is for the whole class.
@@ -315,13 +296,7 @@ class DashboardController extends Controller
         $feePaid = (int) $feeTotals->paid;
         $dueDate = (clone $bills)->owing()->whereNotNull('due_date')->orderBy('due_date')->first()?->due_date?->toDateString();
 
-        $upcomingExams = $classId ? DB::table('exams as e')->leftJoin('exam_subjects as es', fn ($join) => $join->on('es.exam_id', '=', 'e.id')->where('es.tenant_id', '=', $tenantId))
-            ->where('e.tenant_id', $tenantId)->where('e.class_id', $classId)->whereNull('e.cancelled_at')
-            ->where(fn ($query) => $query->whereNotNull('e.datesheet_announced_at')->orWhere('e.is_published', true))
-            ->whereRaw('date(COALESCE(es.date, e.exam_date)) >= ?', [$today->toDateString()])
-            ->orderByRaw('COALESCE(es.date, e.exam_date)')->orderBy('es.time')->limit(12)
-            ->get(['e.id', 'e.title', DB::raw('COALESCE(es.date, e.exam_date) as exam_date'), 'es.subject', 'es.time', 'es.hall'])
-            ->map(fn ($exam): array => ['id' => (int) $exam->id, 'title' => $exam->title, 'date' => $exam->exam_date, 'subject' => $exam->subject, 'time' => $exam->time, 'hall' => $exam->hall])->values() : collect();
+        $upcomingExams = collect(Exam::comingFor($student, $today->toDateString()));
 
         $hifzEnrollment = StudentHifzEnrollment::query()
             ->where('student_id', $studentId)
@@ -380,7 +355,7 @@ class DashboardController extends Controller
                 $q->whereIn('audience', ['all', 'students'])->orWhere(fn ($sub) => $sub->where('audience', 'class')->where('class_id', $classId));
             })
             ->orderByDesc('published_at')->orderByDesc('id')->limit($section === 'notices' ? 50 : 6)->get(['id', 'title', 'body', 'type', 'published_at'])->map(fn ($notice): array => ['id' => (int) $notice->id, 'title' => $notice->title, 'body' => $notice->body ?? '', 'type' => $notice->type, 'date' => $notice->published_at, 'isNew' => $notice->published_at !== null && CarbonImmutable::parse($notice->published_at)->greaterThanOrEqualTo($today->subDays(7))])->values();
-        $remarks = DB::table('student_remarks as r')->leftJoin('users as u', 'u.id', '=', 'r.teacher_id')->where('r.tenant_id', $tenantId)->where('r.student_id', $studentId)->orderByDesc('r.date')->limit(5)->get(['r.id', 'r.category', 'r.body', 'r.date', 'u.name as teacher'])->map(fn ($remark): array => ['id' => (int) $remark->id, 'category' => $remark->category, 'body' => $remark->body, 'date' => $remark->date, 'teacher' => $remark->teacher ?? ''])->values();
+        $remarks = DB::table('student_remarks as r')->leftJoin('users as u', 'u.id', '=', 'r.teacher_id')->where('r.tenant_id', $tenantId)->where('r.student_id', $studentId)->orderByDesc('r.date')->orderByDesc('r.id')->limit($section === 'remarks' ? 100 : 5)->get(['r.id', 'r.category', 'r.body', 'r.date', 'u.name as teacher'])->map(fn ($remark): array => ['id' => (int) $remark->id, 'category' => $remark->category, 'body' => $remark->body, 'date' => $remark->date, 'teacher' => $remark->teacher ?? ''])->values();
         $leave = LeaveRequest::query()->where('student_id', $studentId)->orderByDesc('id')->limit(20)->get()->map(fn (LeaveRequest $item): array => $item->forFamily())->values();
         $attendancePct = Rate::here($attendanceRows->groupBy('status')->map(fn ($rows): int => (int) $rows->sum('total'))->all());
         $attendanceLimit = app(AlertSettings::class)->all()['low_percent'];
@@ -419,7 +394,7 @@ class DashboardController extends Controller
             'remarks' => $remarks,
             'leave' => $leave,
             'notices' => $notices,
-            'diary' => ClassDiary::forFamily($student->class_id),
+            'diary' => ClassDiary::forFamily($student),
             'prayer' => app(MadrasaPrayerTimes::class)->on($today, $tenant),
         ];
     }
