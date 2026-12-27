@@ -1,35 +1,347 @@
-import { useForm } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
+import { BookOpen, Download, Printer } from 'lucide-react';
+import { useState } from 'react';
+import { Empty } from '@/components/academics/empty';
+import { AdminPageContent } from '@/components/admin/admin-page-content';
+import { AdminPageHeader } from '@/components/admin/admin-page-header';
+import { Field, useSave } from '@/components/classwork/shared';
+import { inputClass } from '@/components/exams/shared';
+import { useErrors } from '@/components/finance/dialogs';
+import { MonthPicker } from '@/components/finance/page';
+import { Panel, Pill, Table, monthName } from '@/components/finance/shared';
+import { tabUrl } from '@/components/students/profile/shared';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { useI18n } from '@/lib/i18n';
+import { useI18n, type TranslationKey } from '@/lib/i18n';
+import { exportMethod, index } from '@/routes/admin/hifz';
+import { update as updateSettings } from '@/routes/admin/hifz/settings';
+import { index as studentsIndex } from '@/routes/admin/students';
 
-type StudentReport = { student_id: number; name: string; roll: string | null; sabaq: number; sabqi: number; manzil: number; paras: number; needs_work: number; at_risk: boolean };
-type Settings = { lines_per_page?: number; sabqi_window_days?: number; grade_thresholds?: { excellent?: number; good?: number } } | null;
+type StudentReport = {
+    student_id: number;
+    name: string;
+    roll: string | null;
+    sabaq: number;
+    sabqi: number;
+    manzil: number;
+    paras: number;
+    needs_work: number;
+    at_risk: boolean;
+};
+type Settings = {
+    lines_per_page?: number;
+    sabqi_window_days?: number;
+    grade_thresholds?: { excellent?: number; good?: number };
+} | null;
 
-export default function HifzReport({ month, students, settings, canEditSettings }: { month: string; students: StudentReport[]; settings: Settings; canEditSettings: boolean }) {
+/** What each column counts, in the order of the table. */
+const COLUMNS: [TranslationKey, TranslationKey][] = [
+    ['hifzReport.sabaq', 'hifzReport.sabaqMeans'],
+    ['hifzReport.sabqi', 'hifzReport.sabqiMeans'],
+    ['hifzReport.manzil', 'hifzReport.manzilMeans'],
+    ['hifzReport.parasDone', 'hifzReport.parasDoneMeans'],
+    ['hifzReport.needsPractice', 'hifzReport.needsPracticeMeans'],
+    ['hifzReport.atRisk', 'hifzReport.atRiskMeans'],
+];
+
+export default function HifzReport({
+    month,
+    students,
+    settings,
+    canEditSettings,
+}: {
+    month: string;
+    students: StudentReport[];
+    settings: Settings;
+    canEditSettings: boolean;
+}) {
+    const { t, n, locale } = useI18n();
+    const nothingHeard = students.every(
+        (student) => student.sabaq + student.sabqi + student.manzil === 0,
+    );
+
+    return (
+        <AdminPageContent className="finance-page print:p-0">
+            <Head title={t('hifzReport.monthly')} />
+            <AdminPageHeader
+                title={t('hifzReport.monthly')}
+                description={t('hifzReport.about')}
+                actions={
+                    students.length > 0 && (
+                        <div className="flex flex-wrap gap-2 print:hidden">
+                            <Button asChild variant="outline">
+                                <a href={exportMethod.url({ query: { month } })}>
+                                    <Download aria-hidden="true" />
+                                    {t('hifzReport.downloadCsv')}
+                                </a>
+                            </Button>
+                            <Button onClick={() => window.print()}>
+                                <Printer aria-hidden="true" />
+                                {t('hifzReport.print')}
+                            </Button>
+                        </div>
+                    )
+                }
+            />
+            {canEditSettings && (
+                <div className="print:hidden">
+                    <Rules settings={settings} />
+                </div>
+            )}
+            <section className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h2 className="text-lg font-semibold">
+                        {monthName(month, locale)}
+                    </h2>
+                    <div className="print:hidden">
+                        <MonthPicker
+                            value={month}
+                            onChange={(next) =>
+                                router.get(
+                                    index.url(),
+                                    { month: next },
+                                    // Rules that are not saved yet stay as typed.
+                                    { preserveScroll: true, preserveState: true },
+                                )
+                            }
+                        />
+                    </div>
+                </div>
+                {students.length === 0 ? (
+                    <Empty
+                        icon={BookOpen}
+                        title={t('hifzReport.emptyTitle')}
+                        text={t('hifzReport.emptyText', {
+                            tab: t('studentProfile.hifz'),
+                            button: t('classwork.edit'),
+                            section: t('studentProfile.hifzEnrollment'),
+                            hifz: t('studentProfile.hifzEnrolled'),
+                            nazra: t('studentProfile.nazraEnrolled'),
+                        })}
+                    >
+                        <Button asChild>
+                            <Link href={studentsIndex.url()}>
+                                {t('hifzReport.openStudents')}
+                            </Link>
+                        </Button>
+                    </Empty>
+                ) : (
+                    <>
+                        {nothingHeard && (
+                            <p className="rounded-xl bg-info-soft px-4 py-3 text-sm text-info-ink">
+                                {t('hifzReport.nothingHeard', {
+                                    month: monthName(month, locale),
+                                    log: t('nav.hifzLog'),
+                                })}
+                            </p>
+                        )}
+                        <Table
+                            label={t('hifzReport.monthly')}
+                            rows={students.map((student) => ({
+                                ...student,
+                                id: student.student_id,
+                            }))}
+                            columns={[
+                                {
+                                    label: t('hifzReport.student'),
+                                    main: true,
+                                    cell: (student) => (
+                                        <>
+                                            <Link
+                                                href={tabUrl(
+                                                    student.student_id,
+                                                    'hifz',
+                                                )}
+                                                className="font-medium underline-offset-4 hover:underline"
+                                            >
+                                                <bdi>{student.name}</bdi>
+                                            </Link>
+                                            {student.roll && (
+                                                <span className="block text-xs font-normal text-muted-foreground"><bdi>{student.roll}</bdi></span>
+                                            )}
+                                        </>
+                                    ),
+                                },
+                                ...(
+                                    [
+                                        ['hifzReport.sabaq', 'sabaq'],
+                                        ['hifzReport.sabqi', 'sabqi'],
+                                        ['hifzReport.manzil', 'manzil'],
+                                        ['hifzReport.parasDone', 'paras'],
+                                        [
+                                            'hifzReport.needsPractice',
+                                            'needs_work',
+                                        ],
+                                    ] as const
+                                ).map(([label, key]) => ({
+                                    label: t(label),
+                                    cell: (student: StudentReport) => (
+                                        <span className="tabular-nums">
+                                            {n(student[key])}
+                                        </span>
+                                    ),
+                                })),
+                                {
+                                    label: t('hifzReport.status'),
+                                    cell: (student) => (
+                                        <Pill
+                                            tone={
+                                                student.at_risk ? 'wait' : 'good'
+                                            }
+                                        >
+                                            {t(
+                                                student.at_risk
+                                                    ? 'hifzReport.atRisk'
+                                                    : 'hifzReport.steady',
+                                            )}
+                                        </Pill>
+                                    ),
+                                },
+                            ]}
+                        />
+                        <div className="print:hidden">
+                            <Panel
+                                title={t('hifzReport.meaning')}
+                                hint={t('hifzReport.meaningHint')}
+                            >
+                                <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                                    {COLUMNS.map(([label, means]) => (
+                                        <div key={label}>
+                                            <dt className="font-medium">
+                                                {t(label)}
+                                            </dt>
+                                            <dd className="text-muted-foreground">
+                                                {t(means)}
+                                            </dd>
+                                        </div>
+                                    ))}
+                                </dl>
+                            </Panel>
+                        </div>
+                    </>
+                )}
+            </section>
+        </AdminPageContent>
+    );
+}
+
+/** The rules every teacher of the madrasa writes lessons by. */
+function Rules({ settings }: { settings: Settings }) {
     const { t } = useI18n();
-    const form = useForm({
-        month,
+    const errors = useErrors();
+    const { processing, options } = useSave();
+    const [form, setForm] = useState({
         lines_per_page: String(settings?.lines_per_page ?? 15),
         sabqi_window_days: String(settings?.sabqi_window_days ?? 7),
-        grade_thresholds: { excellent: String(settings?.grade_thresholds?.excellent ?? 90), good: String(settings?.grade_thresholds?.good ?? 70) },
+        excellent: String(settings?.grade_thresholds?.excellent ?? 90),
+        good: String(settings?.grade_thresholds?.good ?? 70),
     });
-    return <main className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6 print:p-0">
-        <header className="flex flex-wrap items-center justify-between gap-3">
-            <div><h1 className="text-2xl font-semibold">{t('hifzReport.monthly')}</h1><p className="text-muted-foreground">{month}</p></div>
-            <div className="flex gap-2 print:hidden"><a className="rounded-md border px-4 py-2" href={`/admin/hifz/export?month=${month}`}>{t('hifzReport.downloadCsv')}</a><Button onClick={() => window.print()}>{t('hifzReport.print')}</Button></div>
-        </header>
-        {canEditSettings && <form className="grid gap-3 rounded-lg border p-4 sm:grid-cols-5 print:hidden" onSubmit={(event) => { event.preventDefault(); form.patch('/admin/hifz/settings'); }}>
-            <label>{t('hifzReport.linesPerPage')}<Input type="number" min="15" max="16" value={form.data.lines_per_page} onChange={(event) => form.setData('lines_per_page', event.target.value)} /></label>
-            <label>{t('hifzReport.sabqiWindow')}<select className="h-10 w-full rounded-md border px-3" value={form.data.sabqi_window_days} onChange={(event) => form.setData('sabqi_window_days', event.target.value)}><option value="7">{t('hifzReport.lastSevenDays')}</option><option value="0">{t('hifzReport.currentParaOnly')}</option></select></label>
-            <label>{t('hifzReport.excellentFrom')}<Input type="number" min="1" max="100" value={form.data.grade_thresholds.excellent} onChange={(event) => form.setData('grade_thresholds', { ...form.data.grade_thresholds, excellent: event.target.value })} /></label>
-            <label>{t('hifzReport.goodFrom')}<Input type="number" min="0" max="99" value={form.data.grade_thresholds.good} onChange={(event) => form.setData('grade_thresholds', { ...form.data.grade_thresholds, good: event.target.value })} /></label>
-            <Button disabled={form.processing}>{t('hifzReport.saveSettings')}</Button>
-        </form>}
-        <div className="overflow-x-auto rounded-lg border">
-            <table className="w-full text-start text-sm"><thead><tr className="border-b bg-muted/40"><th className="p-3">{t('hifzReport.student')}</th><th className="p-3">{t('hifzReport.sabaq')}</th><th className="p-3">{t('hifzReport.sabqi')}</th><th className="p-3">{t('hifzReport.manzil')}</th><th className="p-3">{t('hifzReport.parasDone')}</th><th className="p-3">{t('hifzReport.needsPractice')}</th><th className="p-3">{t('hifzReport.status')}</th></tr></thead>
-                <tbody>{students.map((student) => <tr key={student.student_id} className="border-b last:border-0"><td className="p-3">{student.name} <span className="text-muted-foreground">{student.roll}</span></td><td className="p-3">{student.sabaq}</td><td className="p-3">{student.sabqi}</td><td className="p-3">{student.manzil}</td><td className="p-3">{student.paras}</td><td className="p-3">{student.needs_work}</td><td className="p-3">{student.at_risk ? t('hifzReport.atRisk') : t('hifzReport.steady')}</td></tr>)}</tbody>
-            </table>
-        </div>
-    </main>;
+    const set = (change: Partial<typeof form>) =>
+        setForm((now) => ({ ...now, ...change }));
+    const score = (
+        key: 'excellent' | 'good',
+        label: TranslationKey,
+        hint: TranslationKey,
+        [min, max]: [number, number],
+    ) => {
+        const error = errors[`grade_thresholds.${key}`];
+
+        return (
+            <Field label={t(label)} hint={t(hint)} error={error}>
+                <input
+                    type="number"
+                    inputMode="numeric"
+                    dir="ltr"
+                    required
+                    min={min}
+                    max={max}
+                    className={inputClass}
+                    aria-invalid={error ? true : undefined}
+                    value={form[key]}
+                    onChange={(event) => set({ [key]: event.target.value })}
+                />
+            </Field>
+        );
+    };
+
+    return (
+        <Panel
+            title={t('hifzReport.rules')}
+            hint={t('hifzReport.rulesHint')}
+        >
+            <form
+                className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    router.patch(
+                        updateSettings.url(),
+                        {
+                            lines_per_page: form.lines_per_page,
+                            sabqi_window_days: form.sabqi_window_days,
+                            grade_thresholds: {
+                                excellent: form.excellent,
+                                good: form.good,
+                            },
+                        },
+                        options(),
+                    );
+                }}
+            >
+                <Field
+                    label={t('hifzReport.linesPerPage')}
+                    hint={t('hifzReport.linesPerPageHint')}
+                    error={errors.lines_per_page}
+                >
+                    <select
+                        className={inputClass}
+                        value={form.lines_per_page}
+                        onChange={(event) =>
+                            set({ lines_per_page: event.target.value })
+                        }
+                    >
+                        <option value="15">15</option>
+                        <option value="16">16</option>
+                    </select>
+                </Field>
+                <Field
+                    label={t('hifzReport.sabqiWindow')}
+                    hint={t('hifzReport.sabqiWindowHint')}
+                    error={errors.sabqi_window_days}
+                >
+                    <select
+                        className={inputClass}
+                        value={form.sabqi_window_days}
+                        onChange={(event) =>
+                            set({ sabqi_window_days: event.target.value })
+                        }
+                    >
+                        <option value="7">
+                            {t('hifzReport.lastSevenDays')}
+                        </option>
+                        <option value="0">
+                            {t('hifzReport.currentParaOnly')}
+                        </option>
+                    </select>
+                </Field>
+                {score(
+                    'excellent',
+                    'hifzReport.excellentFrom',
+                    'hifzReport.excellentFromHint',
+                    [1, 100],
+                )}
+                {score(
+                    'good',
+                    'hifzReport.goodFrom',
+                    'hifzReport.goodFromHint',
+                    [0, 99],
+                )}
+                <div className="flex justify-end sm:col-span-full">
+                    <Button disabled={processing} className="w-full sm:w-auto">
+                        {processing
+                            ? t('classwork.saving')
+                            : t('hifzReport.saveSettings')}
+                    </Button>
+                </div>
+            </form>
+        </Panel>
+    );
 }

@@ -9,6 +9,7 @@ use App\Models\StudentHifzMonthlySummary;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Tenancy\TenantContext;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -117,6 +118,58 @@ test('admin can review monthly Hifz summaries and download a CSV', function () {
     $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])
         ->get(route('admin.hifz.export', ['month' => '2026-12']))
         ->assertOk()->assertHeader('content-type', 'text/csv; charset=UTF-8');
+});
+
+test('the Hifz report opens on the month of the madrasa and counts only the chosen month', function () {
+    $admin = User::factory()->create();
+    $tenant = hifzManagementTenant($admin);
+    $student = Student::create(['name' => 'Month Student', 'gender' => 'male', 'status' => 'active']);
+    StudentHifzEnrollment::create(['student_id' => $student->id, 'hifz_program' => true]);
+    foreach (['2026-11-29', '2026-11-30', '2026-12-01'] as $date) {
+        HifzLog::create([
+            'student_id' => $student->id, 'date' => $date, 'type' => 'sabaq',
+            'from_ref' => 'p1', 'to_ref' => 'p2', 'status' => 'completed', 'grade' => 'good',
+        ]);
+    }
+    $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id]);
+
+    // Already the first of December in Karachi, still November on the server.
+    $this->travelTo(CarbonImmutable::parse('2026-11-30 20:30:00', 'UTC'));
+    $this->get(route('admin.hifz.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('month', '2026-12')->where('students.0.sabaq', 1));
+    $this->get(route('admin.hifz.index', ['month' => '2026-11']))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('month', '2026-11')->where('students.0.sabaq', 2));
+    $this->get(route('admin.hifz.index', ['month' => 'November']))->assertSessionHasErrors('month');
+});
+
+test('a student who is in neither program is not in the Hifz report', function () {
+    $admin = User::factory()->create();
+    $tenant = hifzManagementTenant($admin);
+    Student::create(['name' => 'Never Enrolled', 'gender' => 'male', 'status' => 'active']);
+    $left = Student::create(['name' => 'Taken Out', 'gender' => 'male', 'status' => 'active']);
+    StudentHifzEnrollment::create(['student_id' => $left->id, 'hifz_program' => false, 'nazra_program' => false]);
+    $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id]);
+
+    $this->get(route('admin.hifz.index'))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->has('students', 0)->where('canEditSettings', true));
+
+    $this->patch(route('admin.students.hifz.enrollment', $left), ['hifz_program' => false, 'nazra_program' => true])
+        ->assertSessionHasNoErrors();
+    $this->get(route('admin.hifz.index'))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->has('students', 1)->where('students.0.name', 'Taken Out'));
+});
+
+test('the score for Good must stay below the score for Excellent', function () {
+    $owner = User::factory()->create();
+    $tenant = hifzManagementTenant($owner);
+
+    $this->actingAs($owner)->withSession(['current_tenant_id' => $tenant->id])
+        ->patch(route('admin.hifz.settings.update'), [
+            'lines_per_page' => 15, 'sabqi_window_days' => 7,
+            'grade_thresholds' => ['excellent' => 70, 'good' => 70],
+        ])->assertSessionHasErrors(['grade_thresholds.good' => 'The score for Good must be lower than the score for Excellent.']);
+
+    expect($tenant->fresh()->hifz_settings)->toBeNull();
 });
 
 test('Hifz report and export respect branch scope and reject foreign student log writes', function () {

@@ -1,9 +1,10 @@
-import { Head, router, usePoll } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
 import { formatDate } from '@/components/exams/shared';
 import { BookOpenCheck, LockKeyhole, Save } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { useRefresh } from '@/hooks/use-refresh';
 
 type Item = {
     id: number;
@@ -44,7 +45,7 @@ export default function TeacherSyllabusPage({
     selectedTeacherId = null,
 }: Props) {
     const { t, i18n } = useTranslation();
-    usePoll(30000, { only: ['targets'] }, { background: 'pause' });
+    useRefresh(30000, ['targets'], { background: 'pause' });
     const [busyId, setBusyId] = useState<number | null>(null);
     const [errors, setErrors] = useState<
         Record<number, Record<string, string>>

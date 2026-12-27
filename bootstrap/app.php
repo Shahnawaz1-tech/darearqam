@@ -6,6 +6,7 @@ use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\EnsureStorageRoom;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\KeepMessageForPage;
 use App\Http\Middleware\RequireTenantRole;
 use App\Http\Middleware\ResolveMadrasaHost;
 use App\Http\Middleware\SecurityHeaders;
@@ -30,6 +31,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Env;
 
 // Apache with PHP as a module (Laragon on Windows) runs requests as threads of one
@@ -126,6 +128,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->api(prepend: [ResolveMadrasaHost::class]);
         $middleware->web(prepend: [ResolveMadrasaHost::class], append: [
+            KeepMessageForPage::class,
             HandleAppearance::class,
             SetTenantContext::class,
             SetLocale::class,
@@ -137,6 +140,8 @@ return Application::configure(basePath: dirname(__DIR__))
             AddLinkHeadersForPreloadedAssets::using(10),
         ]);
         $middleware->appendToPriorityList(AuthenticatesRequests::class, SetTenantContext::class);
+        // Around all the others, so that it also sees what they refuse.
+        $middleware->appendToPriorityList(StartSession::class, KeepMessageForPage::class);
 
         // A single alias() call is required: Laravel's Middleware::alias()
         // REPLACES the alias map (it does not merge). Splitting aliases across
