@@ -5909,6 +5909,7 @@
     "students.onlyActiveSelectable": "Only active students can be selected for promotion.",
     "students.moreActions": "More actions for {name}",
     "students.viewProfile": "View profile",
+    "students.admissionFormPdf": "Admission form (PDF)",
     "students.emailPasswordLink": "Email password link",
     "students.disableLogin": "Disable login",
     "students.enableLogin": "Enable login",

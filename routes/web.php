@@ -313,6 +313,7 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         // Students
         Route::post('admin/students', [StudentController::class, 'store'])->name('admin.students.store');
         Route::get('admin/students/{student}/edit', [StudentController::class, 'edit'])->name('admin.students.edit');
+        Route::get('admin/students/{student}/admission-form', [StudentProfileController::class, 'printAdmissionForm'])->name('admin.students.admission-form');
         Route::post('admin/students/{student}/account', [StudentController::class, 'account'])->name('admin.students.account');
         Route::get('admin/students/{student}/logins', [StudentLoginController::class, 'index'])->middleware('throttle:60,1')->name('admin.students.logins.index');
         Route::post('admin/students/{student}/logins', [StudentLoginController::class, 'store'])->middleware('throttle:30,1')->name('admin.students.logins.store');

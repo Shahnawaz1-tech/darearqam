@@ -6238,6 +6238,7 @@
     "students.onlyActiveSelectable": "يمكن تحديد الطلاب النشطين فقط للترفيع.",
     "students.moreActions": "إجراءات أخرى لـ {name}",
     "students.viewProfile": "عرض الملف",
+    "students.admissionFormPdf": "نموذج القبول (PDF)",
     "students.emailPasswordLink": "إرسال رابط كلمة المرور",
     "students.disableLogin": "تعطيل الدخول",
     "students.enableLogin": "تمكين الدخول",

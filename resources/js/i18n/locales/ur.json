@@ -5909,6 +5909,7 @@
     "students.onlyActiveSelectable": "ترقی کے لیے صرف فعال طلبہ چنے جا سکتے ہیں۔",
     "students.moreActions": "{name} کے لیے مزید اختیارات",
     "students.viewProfile": "پروفائل دیکھیں",
+    "students.admissionFormPdf": "داخلہ فارم (PDF)",
     "students.emailPasswordLink": "پاس ورڈ کا لنک ای میل کریں",
     "students.disableLogin": "لاگ ان بند کریں",
     "students.enableLogin": "لاگ ان چالو کریں",
