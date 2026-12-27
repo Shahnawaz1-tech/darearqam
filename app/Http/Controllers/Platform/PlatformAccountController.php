@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Platform;
 
 use App\Http\Controllers\Controller;
+use App\Models\PaymentGateway;
+use App\Models\PlanCheckout;
 use App\Models\PlatformAccount;
 use App\Models\PlatformAuditLog;
 use App\Models\User;
@@ -20,9 +22,25 @@ use Inertia\Response;
  */
 class PlatformAccountController extends Controller
 {
-    public function index(): Response
+    public function index(Request $request): Response
     {
+        $came = $request->query('online');
+
         return Inertia::render('platform/accounts', [
+            'gateways' => PaymentGatewayController::rows(),
+            // The last attempts to pay online. The one that was just made comes with its number.
+            'online' => PaymentGateway::ready()
+                ? PlanCheckout::query()->with(['madrasa:id,name', 'invoice'])->latest('id')->limit(10)->get()->map(fn (PlanCheckout $checkout): array => [
+                    ...$checkout->toRow(),
+                    'live' => $checkout->live,
+                    'madrasa' => $checkout->madrasa?->only(['id', 'name']),
+                    'by' => $checkout->started_by_name,
+                    'problem' => $checkout->problem,
+                    'on' => $checkout->created_at->toImmutable()->setTimezone(OverviewController::TIMEZONE)->toDateString(),
+                    'now' => $checkout->reference === $came,
+                ])->all()
+                : [],
+            'ready' => PaymentGateway::ready(),
             'accounts' => PlatformAccount::query()->orderBy('id')->get()->map(fn (PlatformAccount $account): array => [
                 ...$account->only(['id', ...PlatformAccount::DETAILS]),
                 'by' => $account->updated_by_name,

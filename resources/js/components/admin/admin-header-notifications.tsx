@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { router, usePage } from '@inertiajs/react';
 import {
-    AlertTriangle,
     Bell,
     CalendarCheck,
     Check,
     CheckCheck,
     ChevronRight,
     GraduationCap,
-    Info,
     RotateCw,
     Sparkles,
     Trash2,
@@ -114,12 +112,12 @@ export function AdminHeaderNotifications() {
 
     // Initial load and periodic real-time polling every 20 seconds
     useEffect(() => {
-        fetchNotifications(true);
+        void fetchNotifications(true);
 
         const interval = setInterval(() => {
             // Only poll if document is visible
             if (document.visibilityState === 'visible') {
-                fetchNotifications(true);
+                void fetchNotifications(true);
             }
         }, 20000);
 

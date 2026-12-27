@@ -8,6 +8,7 @@ use App\Models\Subject;
 use App\Models\TeacherAssignment;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Tenancy\PlatformDatabase;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
@@ -148,7 +149,7 @@ class TeacherAssignments
     /** People who teach here and whose access is not stopped. */
     public function members(): Builder
     {
-        return DB::table('tenant_user')
+        return PlatformDatabase::table('tenant_user')
             ->join('users', 'users.id', '=', 'tenant_user.user_id')
             ->where('tenant_user.tenant_id', $this->tenant()->id)
             ->whereNull('tenant_user.suspended_at')

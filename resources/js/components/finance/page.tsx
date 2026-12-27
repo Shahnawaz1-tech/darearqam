@@ -331,6 +331,14 @@ export function useFilters<F extends Record<string, string>>(
         });
     }
 
+    /** For what is typed, such as words or a date: waits for the last key. */
+    function later(change: Record<string, string>) {
+        const next = { ...chosen, ...change };
+        setChosen(next);
+        clearTimeout(timer.current);
+        timer.current = setTimeout(() => visit(next), 450);
+    }
+
     return {
         chosen,
         loading,
@@ -339,12 +347,8 @@ export function useFilters<F extends Record<string, string>>(
             setChosen(next);
             visit(next);
         },
-        type: (search: string) => {
-            const next = { ...chosen, search };
-            setChosen(next);
-            clearTimeout(timer.current);
-            timer.current = setTimeout(() => visit(next), 450);
-        },
+        type: (search: string) => later({ search }),
+        later,
     };
 }
 

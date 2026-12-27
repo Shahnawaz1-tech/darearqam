@@ -1,0 +1,51 @@
+name: packages
+
+# Known security problems in what the live site runs. They are found in versions that
+# are already installed, so it also looks every week when nothing has changed here.
+on:
+  schedule:
+    - cron: '0 4 * * 1'
+  push:
+    branches:
+      - main
+    paths:
+      - composer.lock
+      - package-lock.json
+  pull_request:
+    paths:
+      - composer.lock
+      - package-lock.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: PHP packages
+        run: composer audit --locked
+
+      - name: Packages of the pages
+        if: always()
+        run: npm audit --omit=dev

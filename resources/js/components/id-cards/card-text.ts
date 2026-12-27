@@ -35,14 +35,18 @@ export type CardField = { label: string; value: string };
 
 /** The words of one card, the same on the screen, on paper and in the picture. */
 export type CardText = {
+    type: CardType;
     kind: string;
-    under: string;
-    place: string | null;
+    role: string;
+    /** Beside the photo. */
     front: CardField[];
+    /** In a bar over the whole width, because these are long and must not be cut. */
+    numbers: CardField[];
     back: CardField[];
     address: CardField | null;
     scan: string;
     holder: string;
+    found: string;
     signature: string;
 };
 
@@ -80,8 +84,11 @@ export function cardText(
     });
     const day = (value: string | null) => (value ? date(value) : null);
     const words = {
+        type,
+        role: t(`role.${person.role}` as TranslationKey),
         scan: t('idCards.scanForAttendance'),
         holder: t('idCards.cardholder'),
+        found: t('idCards.returnIfFound'),
         signature: t('idCards.signature'),
         address: person.address
             ? { label: t('mobile.address'), value: person.address }
@@ -92,9 +99,11 @@ export function cardText(
         return {
             ...words,
             kind: t('idCards.staffIdCard'),
-            under: t(`role.${person.role}` as TranslationKey),
-            place: person.branch_name,
-            front: [always('common.email', person.email)],
+            front: [
+                ...field('finance.branch', person.branch_name),
+                ...field('idCards.issuedOn', day(person.issued_at)),
+            ],
+            numbers: [always('common.email', person.email)],
             back: [
                 ...field('mobile.phone', person.phone),
                 ...field('finance.branch', person.branch_name),
@@ -106,11 +115,12 @@ export function cardText(
     return {
         ...words,
         kind: t('idCards.studentIdCard'),
-        under: person.father_name
-            ? t('idCards.fatherName', { name: person.father_name })
-            : t('role.student'),
-        place: placeOf(person),
         front: [
+            ...field('studentProfile.fatherName', person.father_name),
+            always('dash.class', placeOf(person)),
+            ...field('finance.branch', person.branch_name),
+        ],
+        numbers: [
             always('dash.admissionNumber', person.admission_number),
             always('mobile.rollNo', person.roll_number),
             always('academics.session', person.session_name),
@@ -120,7 +130,6 @@ export function cardText(
             ...field('studentProfile.bloodGroup', person.blood_group),
             ...field('mobile.admissionDate', day(person.admission_date)),
             ...field('mobile.phone', person.phone),
-            ...field('finance.branch', person.branch_name),
             ...field('idCards.issuedOn', day(person.issued_at)),
         ],
     };

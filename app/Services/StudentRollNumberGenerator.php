@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Tenant;
+use App\Tenancy\PlatformDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -13,7 +14,7 @@ class StudentRollNumberGenerator
         // This tenant row lock serializes allocation and is held until the admission
         // transaction inserts the student, including on engines without row locks
         // for a not-yet-existing sequence row.
-        DB::table('tenants')->where('id', $tenant->id)->lockForUpdate()->first();
+        PlatformDatabase::table('tenants')->where('id', $tenant->id)->lockForUpdate()->first();
 
         DB::table('student_roll_sequences')->insertOrIgnore([
             'tenant_id' => $tenant->id,

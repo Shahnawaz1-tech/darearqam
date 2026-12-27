@@ -2,7 +2,12 @@ import { Link } from '@inertiajs/react';
 import { formatDateTime } from '@/components/classwork/shared';
 import { formatDate } from '@/components/exams/shared';
 import { useMoney } from '@/components/finance/shared';
-import { useCountryName, type Billing } from '@/components/platform/shared';
+import {
+    fileSize,
+    MB,
+    useCountryName,
+    type Billing,
+} from '@/components/platform/shared';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
 import { show } from '@/routes/platform/madrasas';
 
@@ -29,6 +34,7 @@ const LABELS: Record<string, TranslationKey> = {
     'plan.student_limit': 'platform.plans.limitLabel',
     'plan.staff_limit': 'platform.plans.staffLimitLabel',
     'plan.branch_limit': 'platform.plans.branchLimitLabel',
+    'plan.storage_limit': 'platform.plans.storageLimitLabel',
     'plan.monthly_price': 'platform.plans.priceLabel',
     'plan.yearly_price': 'platform.plans.yearlyLabel',
     'plan.is_active': 'platform.plans.canChoose',
@@ -37,14 +43,38 @@ const LABELS: Record<string, TranslationKey> = {
     'trial.trial_student_limit': 'platform.rules.trialLimit',
     'trial.trial_staff_limit': 'platform.rules.trialStaffLimit',
     'trial.trial_branch_limit': 'platform.rules.trialBranchLimit',
+    'trial.trial_storage_limit': 'platform.rules.trialStorageLimit',
     'site.announcement_enabled': 'platform.site.announcementEnabled',
     'site.contact_email': 'platform.site.contactEmail',
     'site.contact_phone': 'platform.site.contactPhone',
     'demo.demo_status': 'platform.field.status',
 };
 
+/** Done by the software or on the server's command line, not by someone on a page. */
+const BY_ITSELF = [
+    'database_own',
+    'database_shared',
+    'database_failed',
+    'records_erased',
+    'erase_failed',
+    'erased',
+    'brought_back',
+    'reminded_month',
+    'reminded_week',
+    'reminded_day',
+    'reminded_ended',
+    'reminded_read_only',
+    'reminded_invoice',
+    'reminded_storage',
+];
+
 const YES_NO = ['trial', 'logo', 'is_active', 'announcement_enabled'];
 const MONEY = ['price', 'monthly_price', 'yearly_price'];
+const MEGABYTES = [
+    'storage_limit',
+    'trial_storage_limit',
+    'storage_limit_override',
+];
 
 /** The name of a changed field, and how its old and new value are written. */
 function useWords() {
@@ -73,6 +103,8 @@ function useWords() {
                 return t(value ? 'platform.yes' : 'platform.no');
             if (value === null || value === '') return t('platform.none');
             if (MONEY.includes(key)) return money(Number(value));
+            if (MEGABYTES.includes(key))
+                return fileSize(Number(value) * MB, locale);
             if (key === 'access_ends_on')
                 return formatDate(String(value), locale);
             if (key === 'country') return countryName(String(value)) ?? '';
@@ -131,11 +163,23 @@ export function LogList({ entries }: { entries: LogEntry[] }) {
                     )}
                     {entry.note && (
                         <p>
-                            <bdi>{entry.note}</bdi>
+                            <bdi>
+                                {/* A reminder notes the last day it was about. */}
+                                {/^\d{4}-\d{2}-\d{2}$/.test(entry.note)
+                                    ? formatDate(entry.note, locale)
+                                    : entry.note}
+                            </bdi>
                         </p>
                     )}
                     <p className="text-xs text-muted-foreground">
-                        <bdi>{entry.by ?? t('platform.removedUser')}</bdi>
+                        <bdi>
+                            {entry.by ??
+                                t(
+                                    BY_ITSELF.includes(entry.action)
+                                        ? 'platform.bySystem'
+                                        : 'platform.removedUser',
+                                )}
+                        </bdi>
                         {entry.at && ` · ${formatDateTime(entry.at, locale)}`}
                     </p>
                 </li>

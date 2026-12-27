@@ -19,6 +19,11 @@ class MadrasaRulesServiceTest extends TestCase
     {
         parent::setUp();
 
+        // They make tables of their own, so they never touch a database that stays.
+        if (config('database.default') === 'mysql') {
+            $this->markTestSkipped('These tests run on in-memory SQLite only.');
+        }
+
         if (config('database.default') !== 'sqlite'
             || config('database.connections.sqlite.database') !== ':memory:'
             || config('database.connections.sqlite.url')) {

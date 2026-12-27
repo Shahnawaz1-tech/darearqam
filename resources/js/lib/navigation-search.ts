@@ -79,7 +79,7 @@ export function highlight(
     query: string,
 ): { text: string; hit: boolean }[] {
     const { plain, from } = fold(text);
-    const hits = new Array<boolean>(text.length).fill(false);
+    const hits = Array.from({ length: text.length }, () => false);
 
     for (const word of wordsOf(query)) {
         for (

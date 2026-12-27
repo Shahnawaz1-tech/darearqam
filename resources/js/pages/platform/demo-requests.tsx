@@ -1,11 +1,19 @@
 import { Head, router } from '@inertiajs/react';
 import { Inbox, Mail, Phone } from 'lucide-react';
-import { Pager } from '@/components/classwork/shared';
+import { EmptyCard, Pager, useSave } from '@/components/classwork/shared';
+import {
+    Choices,
+    ClearFilters,
+    FilterCard,
+    SearchBox,
+    useFilters,
+} from '@/components/finance/page';
 import { PlatformPage } from '@/components/platform/shared';
 import { Button } from '@/components/ui/button';
+import { useRefresh } from '@/hooks/use-refresh';
 import { useI18n } from '@/lib/i18n';
 import type { TranslationKey } from '@/lib/i18n';
-import { update } from '@/routes/platform/demo-requests';
+import { index, update } from '@/routes/platform/demo-requests';
 
 type Status = 'new' | 'in_progress' | 'resolved';
 
@@ -29,7 +37,12 @@ type Props = {
         links: { url: string | null; label: string; active: boolean }[];
         total: number;
     };
+    filters: { search: string; status: '' | Status };
+    /** Of all requests, whatever the list below is showing. */
+    counts: Partial<Record<Status, number>>;
 };
+
+const STATUSES: Status[] = ['new', 'in_progress', 'resolved'];
 
 const NEXT: Record<Status, { status: Status; label: TranslationKey }[]> = {
     new: [
@@ -40,8 +53,13 @@ const NEXT: Record<Status, { status: Status; label: TranslationKey }[]> = {
     resolved: [{ status: 'new', label: 'platform.demo.reopen' }],
 };
 
-export default function DemoRequests({ requests }: Props) {
-    const { t, locale } = useI18n();
+export default function DemoRequests({ requests, filters, counts }: Props) {
+    const { t, n, locale } = useI18n();
+    const { processing, options } = useSave();
+    const list = useFilters(index.url(), filters);
+    const filtered = filters.search !== '' || filters.status !== '';
+    const all = STATUSES.reduce((sum, item) => sum + (counts[item] ?? 0), 0);
+    useRefresh(60000, ['requests', 'counts']);
 
     return (
         <>
@@ -51,11 +69,51 @@ export default function DemoRequests({ requests }: Props) {
                 description={t('platform.demo.description')}
                 action={
                     <span className="rounded-full border border-border bg-card px-3 py-1 text-sm text-muted-foreground">
-                        {t('platform.demo.total', { count: requests.total })}
+                        {t('platform.demo.total', { count: n(all) })}
                     </span>
                 }
             >
-                {requests.data.length === 0 ? (
+                {all > 0 && (
+                    <FilterCard loading={list.loading}>
+                        <Choices<'' | Status>
+                            label={t('platform.status')}
+                            value={list.chosen.status}
+                            onChange={(status) => list.apply({ status })}
+                            options={[
+                                {
+                                    value: '',
+                                    label: t('madrasa.all'),
+                                    count: all,
+                                },
+                                ...STATUSES.map((status) => ({
+                                    value: status,
+                                    label: t(
+                                        `platform.demo.status.${status}` as TranslationKey,
+                                    ),
+                                    count: counts[status] ?? 0,
+                                })),
+                            ]}
+                        />
+                        <div className="flex flex-col gap-2 sm:flex-row">
+                            <SearchBox
+                                value={list.chosen.search}
+                                placeholder={t('platform.demo.search')}
+                                onType={list.type}
+                            />
+                            {filtered && (
+                                <ClearFilters
+                                    onClear={() =>
+                                        list.apply({ search: '', status: '' })
+                                    }
+                                />
+                            )}
+                        </div>
+                    </FilterCard>
+                )}
+
+                {requests.data.length === 0 && all > 0 ? (
+                    <EmptyCard>{t('finance.noMatches')}</EmptyCard>
+                ) : requests.data.length === 0 ? (
                     <section className="rounded-2xl border border-dashed border-border-strong bg-card px-6 py-16 text-center">
                         <Inbox
                             className="mx-auto size-10 text-foreground-faint"
@@ -69,7 +127,10 @@ export default function DemoRequests({ requests }: Props) {
                         </p>
                     </section>
                 ) : (
-                    <ul className="grid gap-4 lg:grid-cols-2">
+                    <ul
+                        aria-busy={list.loading}
+                        className={`grid gap-4 transition-opacity lg:grid-cols-2 ${list.loading ? 'opacity-60' : ''}`}
+                    >
                         {requests.data.map((item) => (
                             <li
                                 key={item.id}
@@ -83,7 +144,7 @@ export default function DemoRequests({ requests }: Props) {
                                         <p className="text-sm break-words text-muted-foreground">
                                             {item.contact_name} · {item.city} ·{' '}
                                             {t('platform.demo.branches', {
-                                                count: item.branches,
+                                                count: n(item.branches),
                                             })}
                                         </p>
                                     </div>
@@ -112,7 +173,7 @@ export default function DemoRequests({ requests }: Props) {
                                     <a
                                         href={`mailto:${item.email}`}
                                         dir="ltr"
-                                        className="inline-flex items-center gap-1.5 break-all text-brand-ink hover:underline"
+                                        className="inline-flex min-h-6 items-center gap-1.5 break-all text-brand-ink hover:underline"
                                     >
                                         <Mail className="size-4" aria-hidden />
                                         {item.email}
@@ -120,7 +181,7 @@ export default function DemoRequests({ requests }: Props) {
                                     <a
                                         href={`tel:${item.phone.replace(/[^+\d]/g, '')}`}
                                         dir="ltr"
-                                        className="inline-flex items-center gap-1.5 text-brand-ink hover:underline"
+                                        className="inline-flex min-h-6 items-center gap-1.5 text-brand-ink hover:underline"
                                     >
                                         <Phone className="size-4" aria-hidden />
                                         {item.phone}
@@ -132,11 +193,12 @@ export default function DemoRequests({ requests }: Props) {
                                             key={action.status}
                                             size="sm"
                                             variant="outline"
+                                            disabled={processing}
                                             onClick={() =>
                                                 router.patch(
                                                     update.url(item.id),
                                                     { status: action.status },
-                                                    { preserveScroll: true },
+                                                    options(),
                                                 )
                                             }
                                         >

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Tenancy\TenantContext;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -31,7 +32,11 @@ class DashboardController extends Controller
             }
 
             return Inertia::render('dashboard', [
-                'removed' => $user?->tenants()->where('tenants.status', Tenant::STATUS_DELETED)->pluck('tenants.name') ?? [],
+                'removed' => $user?->tenants()->whereIn('tenants.status', Tenant::GONE)->pluck('tenants.name') ?? [],
+                // Open, but its database is not ready yet.
+                'preparing' => ($user?->tenants()->wherePivotNull('suspended_at')->get() ?? new Collection)
+                    ->filter(fn (Tenant $madrasa): bool => ! in_array($madrasa->status, Tenant::NOT_OPEN, true) && $madrasa->waitsForDatabase())
+                    ->pluck('name')->values(),
                 'applications' => Tenant::query()->where('applied_by_id', $user?->id)
                     ->whereIn('status', [Tenant::STATUS_PENDING, Tenant::STATUS_REJECTED])
                     ->latest('id')->limit(5)->get()

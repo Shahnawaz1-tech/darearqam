@@ -9,10 +9,12 @@ use App\Http\Controllers\Auth\NeutralPasswordResetLinkResponse;
 use App\Http\Controllers\Auth\RegisteredPendingResponse;
 use App\Http\Controllers\Auth\RoleBasedLoginResponse;
 use App\Models\Tenant;
+use App\Models\TenantInvitation;
 use App\Models\User;
 use App\Services\TwoFactorNotices;
 use App\Support\FormThrottle;
 use App\Support\Homepage\PublicTenant;
+use App\Tenancy\MadrasaHost;
 use App\Tenancy\TenantContext;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -117,6 +119,11 @@ class FortifyServiceProvider extends ServiceProvider
                 return null;
             }
 
+            // Told only after the right password, so it does not reveal who has an account.
+            if (! $this->belongsHere($user)) {
+                throw ValidationException::withMessages(['email' => __('This login does not belong to this madrasa. Sign in at the address of your own madrasa.')]);
+            }
+
             return $user;
         });
     }
@@ -137,13 +144,23 @@ class FortifyServiceProvider extends ServiceProvider
         });
     }
 
+    /** At a madrasa's own address: its people, and whoever it has invited. */
+    private function belongsHere(User $user): bool
+    {
+        $madrasa = MadrasaHost::current();
+
+        return $madrasa === null
+            || $user->tenants()->whereKey($madrasa->getKey())->exists()
+            || TenantInvitation::query()->forUser($user)->pending()->where('tenant_id', $madrasa->getKey())->exists();
+    }
+
     /** @return array{name: string, slug: string|null}|null */
     private function registrationMadrasa(Request $request): ?array
     {
         $code = $request->query('madrasa');
-        $madrasa = is_string($code)
+        $madrasa = MadrasaHost::current() ?? (is_string($code)
             ? Tenant::query()->where('slug', mb_strtolower($code))->first()
-            : PublicTenant::find();
+            : PublicTenant::find());
 
         return $madrasa?->status === Tenant::STATUS_ACTIVE ? ['name' => $madrasa->name, 'slug' => $madrasa->slug] : null;
     }

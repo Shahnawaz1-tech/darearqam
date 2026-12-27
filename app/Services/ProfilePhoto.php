@@ -3,11 +3,11 @@
 namespace App\Services;
 
 use App\Models\User;
+use App\Support\PhotoName;
 use GdImage;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Throwable;
@@ -24,7 +24,7 @@ class ProfilePhoto
     /** @param  string  $field  The form field that a refusal is shown under. */
     public function replace(User $user, UploadedFile $file, string $field): void
     {
-        $path = 'avatars/'.Str::uuid().'.jpg';
+        $path = 'avatars/'.PhotoName::make('jpg');
 
         if (! Storage::disk('public')->put($path, $this->jpeg($file, $field))) {
             throw new RuntimeException('Unable to store the profile photo.');

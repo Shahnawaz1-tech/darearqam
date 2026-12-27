@@ -135,6 +135,25 @@ test('teacher can view students in an assigned Darja but not another Darja', fun
         ->assertForbidden();
 });
 
+test('the number of students is the same as in the register', function () {
+    $teacher = User::factory()->create();
+    $tenant = teacherSubjectTenant($teacher);
+    [$class, $other] = [teacherSubjectClass('Darja Awla'), teacherSubjectClass('Darja Saniya')];
+    $subject = teacherSubject('Hadith', $class, $teacher->id);
+    // Only the first has a record of enrolment.
+    foreach (['Zaid', 'Ahmad'] as $name) {
+        $students[] = Student::create(['name' => $name, 'status' => 'active', 'class_id' => $class->id, 'academic_year' => '2026']);
+    }
+    StudentEnrollment::create(['student_id' => $students[0]->id, 'class_id' => $class->id, 'academic_year' => '2026', 'started_at' => '2026-01-01', 'status' => 'active']);
+    Student::create(['name' => 'Has left', 'status' => 'left', 'class_id' => $class->id, 'academic_year' => '2026']);
+    Student::create(['name' => 'Elsewhere', 'status' => 'active', 'class_id' => $other->id, 'academic_year' => '2026']);
+
+    openAs($teacher, $tenant)->get(route('teacher.subjects.index'))->assertOk()
+        ->assertInertia(fn ($page) => $page->has('subjects.data', 1)->where('subjects.data.0.student_count', 2));
+    $this->get(route('teacher.subjects.students', $subject))->assertOk()
+        ->assertInertia(fn ($page) => $page->has('students.data', 2)->where('students.data.0.name', 'Ahmad')->where('students.data.1.name', 'Zaid'));
+});
+
 test('teacher cannot create or delete subjects', function () {
     $teacher = User::factory()->create();
     $tenant = teacherSubjectTenant($teacher);

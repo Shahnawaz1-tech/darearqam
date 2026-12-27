@@ -43,7 +43,7 @@ type Props = {
     templates: Template[];
     received: number;
     online: Online;
-    numbering: { prefix: string; madrasa: number };
+    numbering: { prefix: string; year: string };
     channels: { key: string; ready: boolean }[];
     sessions: { id: number; name: string; current: boolean; open: boolean }[];
     branches: Option[];

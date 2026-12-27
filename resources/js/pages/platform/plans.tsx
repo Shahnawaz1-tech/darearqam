@@ -10,6 +10,9 @@ import {
 } from '@/components/classwork/shared';
 import { cardClass, inputClass } from '@/components/exams/shared';
 import {
+    GIGABYTES,
+    inGigabytes,
+    inMegabytes,
     PlatformPage,
     useAllowed,
     usePrice,
@@ -47,6 +50,8 @@ type Props = {
         trial_student_limit: number | null;
         trial_staff_limit: number | null;
         trial_branch_limit: number | null;
+        /** In MB. */
+        trial_storage_limit: number | null;
     };
 };
 
@@ -178,6 +183,7 @@ const LIMITS = [
     ['student_limit', 'platform.plans.limitLabel'],
     ['staff_limit', 'platform.plans.staffLimitLabel'],
     ['branch_limit', 'platform.plans.branchLimitLabel'],
+    ['storage_limit', 'platform.plans.storageLimitLabel'],
 ] as const;
 
 function PlanDialog({
@@ -195,6 +201,7 @@ function PlanDialog({
         student_limit: plan?.student_limit?.toString() ?? '',
         staff_limit: plan?.staff_limit?.toString() ?? '',
         branch_limit: plan?.branch_limit?.toString() ?? '',
+        storage_limit: inGigabytes(plan?.storage_limit ?? null),
         monthly_price: plan?.monthly_price ?? '',
         yearly_price: plan?.yearly_price ?? '',
         is_active: plan?.is_active ?? true,
@@ -202,6 +209,10 @@ function PlanDialog({
 
     function save(event: FormEvent) {
         event.preventDefault();
+        form.transform((data) => ({
+            ...data,
+            storage_limit: inMegabytes(data.storage_limit),
+        }));
         if (plan) form.patch(update.url(plan.id), options(onClose));
         else form.post(store.url(), options(onClose));
     }
@@ -270,7 +281,7 @@ function PlanDialog({
                     <p className="-mt-1 text-xs text-muted-foreground">
                         {t('platform.plans.priceHint')}
                     </p>
-                    <div className="grid gap-3 sm:grid-cols-3">
+                    <div className="grid gap-3 sm:grid-cols-2">
                         {LIMITS.map(([name, label]) => (
                             <Field
                                 key={name}
@@ -281,6 +292,7 @@ function PlanDialog({
                                     type="number"
                                     min={1}
                                     inputMode="numeric"
+                                    {...(name === 'storage_limit' && GIGABYTES)}
                                     dir="ltr"
                                     className={`${inputClass} text-start`}
                                     value={form.data[name]}
@@ -325,6 +337,7 @@ function TrialRules({ settings }: Pick<Props, 'settings'>) {
         trial_student_limit: settings.trial_student_limit?.toString() ?? '',
         trial_staff_limit: settings.trial_staff_limit?.toString() ?? '',
         trial_branch_limit: settings.trial_branch_limit?.toString() ?? '',
+        trial_storage_limit: inGigabytes(settings.trial_storage_limit),
     });
     const fields = [
         ['trial_days', 'platform.rules.trialDays', 1],
@@ -332,10 +345,15 @@ function TrialRules({ settings }: Pick<Props, 'settings'>) {
         ['trial_student_limit', 'platform.rules.trialLimit', 1],
         ['trial_staff_limit', 'platform.rules.trialStaffLimit', 1],
         ['trial_branch_limit', 'platform.rules.trialBranchLimit', 1],
+        ['trial_storage_limit', 'platform.rules.trialStorageLimit', 1],
     ] as const;
 
     function save(event: FormEvent) {
         event.preventDefault();
+        form.transform((data) => ({
+            ...data,
+            trial_storage_limit: inMegabytes(data.trial_storage_limit),
+        }));
         form.put(rules.url(), {
             ...options(),
             onSuccess: (page) => {
@@ -365,6 +383,7 @@ function TrialRules({ settings }: Pick<Props, 'settings'>) {
                             type="number"
                             min={min}
                             inputMode="numeric"
+                            {...(name === 'trial_storage_limit' && GIGABYTES)}
                             required={!name.endsWith('_limit')}
                             className={inputClass}
                             value={form.data[name]}

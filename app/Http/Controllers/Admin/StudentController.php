@@ -26,7 +26,9 @@ use App\Services\PasswordSetupLink;
 use App\Services\StudentPlacementCapacity;
 use App\Services\StudentRollNumberGenerator;
 use App\Support\AccountProtection;
+use App\Support\PhotoName;
 use App\Support\StudentAccess;
+use App\Tenancy\PlatformDatabase;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -208,7 +210,7 @@ class StudentController extends Controller
             ->orderBy($sortColumns[$sort], $direction)
             ->orderBy('id');
         // Logins whose access to this madrasa was stopped.
-        $stopped = DB::table('tenant_user')->where('tenant_id', $tenant->id)->whereNotNull('suspended_at')->pluck('role', 'user_id');
+        $stopped = PlatformDatabase::table('tenant_user')->where('tenant_id', $tenant->id)->whereNotNull('suspended_at')->pluck('role', 'user_id');
         $students = $studentQuery
             ->paginate(25)
             ->withQueryString()
@@ -381,6 +383,10 @@ class StudentController extends Controller
             'canOverrideCapacity' => $request->user()->isMadrasaAdmin(),
             'canArchive' => $canArchive,
             'admissionStudent' => $admissionStudent,
+            // By session, for the head of the admission form. The number itself is given when the form is saved.
+            'nextAdmissionNumbers' => $request->routeIs('admin.admission.create') && Gate::allows('create', Student::class)
+                ? $academicSessions->mapWithKeys(fn (AcademicSession $session): array => [$session->id => app(GenerateAdmissionNumber::class)->next($tenant, $session->name)])
+                : null,
             'overview' => [
                 'total_students' => app(StudentAccess::class)->scope(Student::query(), $request->user())->count(),
                 'active_students' => app(StudentAccess::class)->scope(Student::query(), $request->user())->where('status', 'active')->count(),
@@ -439,7 +445,7 @@ class StudentController extends Controller
         }
         $photo = $request->file('photo');
 
-        $photoPath = $photo?->store("tenants/{$tenant->id}/students/photos", 'private');
+        $photoPath = $photo?->storeAs("tenants/{$tenant->id}/students/photos", PhotoName::make($photo->extension()), 'private');
 
         /** @var list<User> $newLogins */
         $newLogins = [];
@@ -661,7 +667,7 @@ class StudentController extends Controller
         $oldAcademicSessionId = $student->academic_session_id;
         $photo = $request->file('photo');
 
-        $photoPath = $photo?->store("tenants/{$student->tenant_id}/students/photos", 'private');
+        $photoPath = $photo?->storeAs("tenants/{$student->tenant_id}/students/photos", PhotoName::make($photo->extension()), 'private');
         /** @var list<User> $newLogins */
         $newLogins = [];
         $parentInvited = false;

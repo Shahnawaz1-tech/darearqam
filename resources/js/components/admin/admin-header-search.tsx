@@ -7,7 +7,6 @@ import {
     Command,
     CornerDownLeft,
     GraduationCap,
-    LayoutDashboard,
     Loader2,
     Search,
     Sparkles,
@@ -74,7 +73,7 @@ export function AdminHeaderSearch() {
         notices: [],
     });
     const [selectedIndex, setSelectedIndex] = useState(0);
-    const debounceRef = useRef<NodeJS.Timeout | null>(null);
+    const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const inputRef = useRef<HTMLInputElement>(null);
 
     // Flatten visible items based on current category tab for keyboard navigation
@@ -128,7 +127,7 @@ export function AdminHeaderSearch() {
         }
 
         debounceRef.current = setTimeout(() => {
-            performSearch(query, activeTab);
+            void performSearch(query, activeTab);
         }, 200);
 
         return () => {

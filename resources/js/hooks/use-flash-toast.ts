@@ -22,12 +22,21 @@ export function useFlashToast(): void {
         return router.on('error', (event) => {
             const { errors } = event.detail;
             const message =
+                errors.refused ??
                 errors.madrasa ??
                 errors.student_limit ??
                 errors.staff_limit ??
                 errors.branch_limit;
 
-            if (message) toast.error(message);
+            // After the form's own words: some forms show their first error themselves.
+            setTimeout(() => {
+                const said = toast
+                    .getToasts()
+                    .some(
+                        (shown) => 'title' in shown && shown.title === message,
+                    );
+                if (message && !said) toast.error(message);
+            });
         });
     }, []);
 }

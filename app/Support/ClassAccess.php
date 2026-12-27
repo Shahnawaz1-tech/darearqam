@@ -8,6 +8,7 @@ use App\Models\StudentSection;
 use App\Models\Subject;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Tenancy\PlatformDatabase;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -124,7 +125,7 @@ class ClassAccess
     {
         $tenantId = app(TenantContext::class)->current()?->getKey();
 
-        return $tenantId === null ? null : DB::table('tenant_user')
+        return $tenantId === null ? null : PlatformDatabase::table('tenant_user')
             ->where('tenant_id', $tenantId)->where('user_id', $user->id)->value('role');
     }
 }

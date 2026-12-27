@@ -187,7 +187,7 @@ test('accepting carries every answer over, with the father and another guardian 
     expect($student->only(['name_ur', 'b_form', 'city', 'district', 'previous_school', 'previous_class', 'class_id', 'status', 'emergency_contact']))->toBe([
         'name_ur' => 'علی خان', 'b_form' => '35202-1234567-1', 'city' => 'Lahore', 'district' => 'Kasur', 'previous_school' => 'Town School / Old Madrasa',
         'previous_class' => '5', 'class_id' => null, 'status' => 'pending_admission', 'emergency_contact' => '03335555555',
-    ])->and($student->admission_number)->toMatch('/-\d{4}$/')
+    ])->and($student->admission_number)->toBe('ADM-2027-001')
         ->and(DB::table('student_hifz_enrollments')->where('student_id', $student->id)->value('hifz_program'))->toBeTruthy();
     [$guardian, $father] = StudentGuardian::query()->withoutGlobalScopes()->orderByDesc('is_primary')->get()->all();
     expect($guardian->only(['name', 'relationship', 'phone', 'email', 'cnic', 'whatsapp_number', 'address', 'is_primary', 'can_receive_attendance_alerts', 'can_receive_fee_alerts']))->toBe([

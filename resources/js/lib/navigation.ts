@@ -23,7 +23,6 @@ import {
     CloudDownload,
     FileBadge,
     FileText,
-    FlaskConical,
     FolderOpen,
     Gauge,
     Globe,
@@ -51,6 +50,7 @@ import {
     School,
     Send,
     ScrollText,
+    Server,
     Settings,
     Settings2,
     ShieldCheck,
@@ -93,8 +93,10 @@ import { index as libraryLoans } from '@/routes/library/loans';
 import { hostel as myHostel, library as myLibrary } from '@/routes/my';
 import { index as adminHifz } from '@/routes/admin/hifz';
 import { index as adminNotices } from '@/routes/admin/notices';
-import { edit as adminSettings } from '@/routes/admin/settings';
-import demoData from '@/routes/admin/settings/demo-data';
+import {
+    edit as madrasaDetails,
+    index as adminSettings,
+} from '@/routes/admin/settings';
 import { index as madrasaPlan } from '@/routes/admin/plan';
 import { index as adminStaff } from '@/routes/admin/staff';
 import { index as adminStudents } from '@/routes/admin/students';
@@ -104,8 +106,10 @@ import { dashboard as parentDashboard } from '@/routes/parent';
 import {
     activity as platformActivity,
     home as platformHome,
+    server as platformServer,
 } from '@/routes/platform';
 import { index as platformDemoRequests } from '@/routes/platform/demo-requests';
+import { index as platformDomains } from '@/routes/platform/domains';
 import { index as platformInvoices } from '@/routes/platform/invoices';
 import { index as platformMadrasas } from '@/routes/platform/madrasas';
 import { index as platformPayments } from '@/routes/platform/payments';
@@ -127,6 +131,11 @@ import {
     timetable as studentTimetable,
 } from '@/routes/student';
 import { dashboard as staffDashboard } from '@/routes/staff';
+import {
+    notices as teacherNotices,
+    performance as teacherPerformance,
+} from '@/routes/teacher';
+import { index as teacherClasses } from '@/routes/teacher/classes';
 import { index as teacherHifz } from '@/routes/teacher/hifz';
 import { index as teacherSubjects } from '@/routes/teacher/subjects';
 
@@ -308,7 +317,7 @@ const GROUPS: NavGroup[] = [
             {
                 key: 'teacher-classes',
                 label: 'nav.myClasses',
-                href: `${staffDashboardUrl}#classes`,
+                href: teacherClasses.url(),
                 icon: School,
                 requires: ['staff.dashboard'],
                 tab: 2,
@@ -613,7 +622,7 @@ const GROUPS: NavGroup[] = [
             {
                 key: 'teacher-performance',
                 label: 'nav.subjectPerformance',
-                href: `${staffDashboardUrl}#performance`,
+                href: teacherPerformance.url(),
                 icon: TrendingUp,
                 requires: ['staff.dashboard'],
             },
@@ -830,7 +839,7 @@ const GROUPS: NavGroup[] = [
             {
                 key: 'teacher-announcements',
                 label: 'nav.announcements',
-                href: `${staffDashboardUrl}#announcements`,
+                href: teacherNotices.url(),
                 icon: Megaphone,
                 requires: ['staff.dashboard'],
             },
@@ -867,29 +876,22 @@ const GROUPS: NavGroup[] = [
         ],
     },
     {
-        key: 'website',
-        label: 'nav.group.website',
-        icon: Globe,
-        items: [
-            {
-                key: 'homepage',
-                label: 'nav.homepage',
-                href: '/admin/homepage',
-                icon: Globe,
-                requires: ['homepage.manage'],
-            },
-        ],
-    },
-    {
         key: 'settings',
         label: 'nav.group.administration',
         icon: Settings,
         items: [
             {
+                key: 'all-settings',
+                label: 'nav.allSettings',
+                href: adminSettings.url(),
+                icon: SlidersHorizontal,
+                requires: ['branding.update'],
+            },
+            {
                 key: 'branding',
                 label: 'nav.settings',
-                href: adminSettings.url(),
-                icon: Palette,
+                href: madrasaDetails.url(),
+                icon: School,
                 requires: ['branding.update'],
             },
             {
@@ -898,6 +900,13 @@ const GROUPS: NavGroup[] = [
                 href: '/admin/branches',
                 icon: Building2,
                 requires: ['branches.manage'],
+            },
+            {
+                key: 'homepage',
+                label: 'nav.homepage',
+                href: '/admin/homepage',
+                icon: Globe,
+                requires: ['homepage.manage'],
             },
             {
                 key: 'madrasa-plan',
@@ -925,13 +934,6 @@ const GROUPS: NavGroup[] = [
                 label: 'nav.attendanceAlerts',
                 href: '/admin/settings/attendance-alerts',
                 icon: BellRing,
-                requires: ['branding.update'],
-            },
-            {
-                key: 'demo-data',
-                label: 'nav.demoData',
-                href: demoData.index.url(),
-                icon: FlaskConical,
                 requires: ['branding.update'],
             },
         ],
@@ -1061,6 +1063,13 @@ const PLATFORM_GROUPS: NavGroup[] = [
                 requires: ['platform.manage'],
             },
             {
+                key: 'platform-domains',
+                label: 'nav.platformDomains',
+                href: platformDomains.url(),
+                icon: Globe,
+                requires: ['platform.manage'],
+            },
+            {
                 key: 'platform-staff',
                 label: 'nav.platformStaff',
                 href: platformStaff.url(),
@@ -1072,6 +1081,13 @@ const PLATFORM_GROUPS: NavGroup[] = [
                 label: 'nav.platformActivity',
                 href: platformActivity.url(),
                 icon: ScrollText,
+                requires: ['platform.manage'],
+            },
+            {
+                key: 'platform-server',
+                label: 'nav.platformServer',
+                href: platformServer.url(),
+                icon: Server,
                 requires: ['platform.manage'],
             },
         ],
@@ -1139,18 +1155,11 @@ export function homeHref(can: Partial<Record<Permission, boolean>>): string {
 
 /** How closely an item fits the address: 0 is not at all, more is closer. */
 function closeness(item: NavLink, url: string): number {
-    const [address, hash = ''] = url.split('#');
-    const path = address.split('?')[0].replace(/(.)\/+$/, '$1');
-    const [itemPath, itemHash] = item.href.split('#');
-
-    // A part of a page, such as "My classes" on the teacher's dashboard.
-    if (itemHash) {
-        return path === itemPath && hash === itemHash ? itemPath.length + 1 : 0;
-    }
+    const path = url.split(/[?#]/)[0].replace(/(.)\/+$/, '$1');
 
     return Math.max(
         0,
-        ...[itemPath, ...(item.match ?? [])]
+        ...[item.href, ...(item.match ?? [])]
             .filter((own) => path === own || path.startsWith(`${own}/`))
             .map((own) => own.length),
     );

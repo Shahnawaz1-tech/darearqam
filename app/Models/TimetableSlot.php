@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
@@ -48,11 +49,30 @@ class TimetableSlot extends TenantOwnedModel
             return [];
         }
 
-        return array_values(self::query()
-            ->with(['subject:id,name,tenant_id', 'course:id,title,tenant_id', 'teacher:id,name'])
+        return self::week(self::query()
             ->where('class_id', $student->class_id)
             ->where(fn ($query) => $query->whereNull('section_id')
-                ->when($student->section_id !== null, fn ($own) => $own->orWhere('section_id', $student->section_id)))
+                ->when($student->section_id !== null, fn ($own) => $own->orWhere('section_id', $student->section_id))));
+    }
+
+    /**
+     * The whole week of a class, with the section where a period is for one only.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function forClass(int $classId): array
+    {
+        return self::week(self::query()->where('class_id', $classId));
+    }
+
+    /**
+     * @param  Builder<self>  $query
+     * @return list<array<string, mixed>>
+     */
+    private static function week(Builder $query): array
+    {
+        return array_values($query
+            ->with(['subject:id,name,tenant_id', 'course:id,title,tenant_id', 'teacher:id,name', 'section:id,name,tenant_id'])
             ->orderBy('weekday')->orderBy('starts_at')->get()
             ->map(fn (self $slot): array => [
                 'id' => $slot->id,
@@ -60,6 +80,7 @@ class TimetableSlot extends TenantOwnedModel
                 'startsAt' => substr($slot->starts_at, 0, 5),
                 'endsAt' => substr($slot->ends_at, 0, 5),
                 'subject' => $slot->subject->name ?? $slot->course?->title,
+                'section' => $slot->section?->name,
                 'teacher' => $slot->teacher?->name,
                 'room' => $slot->room,
                 'liveUrl' => in_array(parse_url((string) $slot->live_url, PHP_URL_SCHEME), ['http', 'https'], true) ? $slot->live_url : null,

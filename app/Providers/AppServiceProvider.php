@@ -38,14 +38,17 @@ use App\Policies\SyllabusPlanPolicy;
 use App\Policies\SyllabusPolicy;
 use App\Policies\TeachingHolidayPolicy;
 use App\Policies\TenantPolicy;
+use App\Services\ServerWatch;
 use App\Services\SubscriptionSettings;
 use App\Support\Admissions\ApplicationRules;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Foundation\Events\DiagnosingHealth;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -69,6 +72,8 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
         $this->registerPolicies();
+        // The address /up is for a service outside, which notices when this whole server is gone.
+        Event::listen(DiagnosingHealth::class, fn () => app(ServerWatch::class)->mustBeWell());
         Gate::define('review-registrations', function (User $user): bool {
             $tenant = app(TenantContext::class)->current();
 

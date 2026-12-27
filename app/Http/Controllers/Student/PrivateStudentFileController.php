@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Homework;
 use App\Models\HomeworkSubmission;
 use App\Models\Student;
+use App\Models\StudentGuardian;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -31,6 +32,17 @@ class PrivateStudentFileController extends Controller
             (int) $homework->tenant_id === (int) $student->tenant_id && $homework->isFor($student),
             404,
         );
+
+        return $this->homeworkFile($homework);
+    }
+
+    /** A parent opens the file of homework that was given to their own child. */
+    public function childHomeworkAttachment(Request $request, Student $student, Homework $homework): Response
+    {
+        abort_unless(StudentGuardian::query()->where('tenant_id', $student->tenant_id)->where('student_id', $student->id)
+            ->where('user_id', $request->user()->id)->exists(), 404);
+        Gate::authorize('view', $student);
+        abort_unless((int) $homework->tenant_id === (int) $student->tenant_id && $homework->isFor($student), 404);
 
         return $this->homeworkFile($homework);
     }

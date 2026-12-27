@@ -8,6 +8,7 @@ import {
     ChevronLeft,
     ChevronRight,
     Eye,
+    FileText,
     KeyRound,
     Loader2,
     MoreHorizontal,
@@ -24,7 +25,10 @@ import {
     destroy,
     restore,
 } from '@/actions/App/Http/Controllers/Admin/StudentController';
-import { show } from '@/actions/App/Http/Controllers/Admin/StudentProfileController';
+import {
+    printAdmissionForm,
+    show,
+} from '@/actions/App/Http/Controllers/Admin/StudentProfileController';
 import { useQuestion } from '@/components/academics/form';
 import type {
     AcademicSessionOption,
@@ -915,6 +919,18 @@ function Actions({
                             <Eye aria-hidden="true" />
                             {t('students.viewProfile')}
                         </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                        <a
+                            href={printAdmissionForm.url({
+                                student: student.id,
+                            })}
+                            target="_blank"
+                            rel="noopener"
+                        >
+                            <FileText aria-hidden="true" />
+                            {t('students.admissionFormPdf')}
+                        </a>
                     </DropdownMenuItem>
                     {logins.map(
                         ([account, label, login]) =>

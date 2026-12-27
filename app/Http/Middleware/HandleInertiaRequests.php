@@ -5,8 +5,10 @@ namespace App\Http\Middleware;
 use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\TenantInvitation;
+use App\Support\Homepage\PublicTenant;
 use App\Support\LocaleManager;
 use App\Support\NavigationPermissions;
+use App\Tenancy\MadrasaHost;
 use App\Tenancy\TenantContext;
 use Closure;
 use Illuminate\Http\Request;
@@ -131,6 +133,10 @@ class HandleInertiaRequests extends Middleware
                     ]
                     : null,
             ],
+            // The madrasa whose own address this is, known also before signing in.
+            'madrasaHost' => ($madrasa = MadrasaHost::current()) === null
+                ? null
+                : ['name' => $madrasa->name, 'logo_url' => $madrasa->logoUrl(), 'website' => PublicTenant::isOpen($madrasa)],
             'pendingInvitations' => fn (): int => $request->user()
                 ? TenantInvitation::query()->forUser($request->user())->pending()->count()
                 : 0,

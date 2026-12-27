@@ -78,6 +78,28 @@ test('handling a demo request is written to the platform log once', function () 
         ->and($request->fresh()->handled_by_id)->toBe($this->platform->id);
 });
 
+test('demo requests can be filtered and searched, and the counts stay those of all requests', function () {
+    $ask = fn (string $madrasa, string $status, array $change = []) => DemoRequest::query()->create([
+        'type' => 'demo', 'madrasa_name' => $madrasa, 'contact_name' => 'Umer', 'email' => 'a@example.com', 'phone' => '03001234567', 'city' => 'Karak', 'status' => $status, ...$change,
+    ]);
+    $ask('Jamia North', 'new');
+    $ask('Jamia South', 'resolved', ['city' => 'Lahore', 'contact_name' => 'Bilal']);
+    $ask('Madrasa 100% Online', 'new', ['email' => 'online@example.com']);
+    $this->actingAs($this->platform);
+    $names = fn (array $filters): array => collect($this->get(route('platform.demo-requests.index', $filters))->assertOk()
+        ->assertInertia(fn ($page) => $page->where('counts', ['new' => 2, 'resolved' => 1])->etc())
+        ->inertiaProps('requests.data'))->pluck('madrasa_name')->all();
+
+    expect($names([]))->toBe(['Madrasa 100% Online', 'Jamia South', 'Jamia North'])
+        ->and($names(['status' => 'resolved']))->toBe(['Jamia South'])
+        ->and($names(['search' => 'bilal']))->toBe(['Jamia South'])
+        ->and($names(['search' => 'jamia', 'status' => 'new']))->toBe(['Jamia North'])
+        ->and($names(['search' => 'online@']))->toBe(['Madrasa 100% Online'])
+        // A wildcard is only a character, and an unknown status is no filter.
+        ->and($names(['search' => '_amia']))->toBe([])
+        ->and($names(['status' => 'anything']))->toHaveCount(3);
+});
+
 test('website changes are written to the platform log without a copy of long texts', function () {
     $content = app(SiteContent::class)->all();
     $content['contact_email'] = 'office@example.com';

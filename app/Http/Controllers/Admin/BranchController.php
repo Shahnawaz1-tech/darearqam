@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\BranchService;
 use App\Support\AccountProtection;
 use App\Support\BranchMembership;
+use App\Tenancy\PlatformDatabase;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -41,7 +42,7 @@ class BranchController extends Controller
             ->selectRaw('branch_id, count(*) as total')->groupBy('branch_id')->pluck('total', 'branch_id');
         $studentCounts = Student::query()->whereNotNull('branch_id')
             ->selectRaw('branch_id, count(*) as total')->groupBy('branch_id')->pluck('total', 'branch_id');
-        $staffCounts = DB::table('tenant_user')->where('tenant_id', $tenant->id)->whereNotNull('branch_id')
+        $staffCounts = PlatformDatabase::table('tenant_user')->where('tenant_id', $tenant->id)->whereNotNull('branch_id')
             ->selectRaw('branch_id, count(*) as total')->groupBy('branch_id')->pluck('total', 'branch_id');
 
         return Inertia::render('admin/branches', [

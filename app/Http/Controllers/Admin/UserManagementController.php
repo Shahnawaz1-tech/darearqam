@@ -11,7 +11,11 @@ use App\Services\AccountSuspension;
 use App\Support\AccountProtection;
 use App\Support\BranchMembership;
 use App\Support\StudentAccess;
+use App\Tenancy\MadrasaDatabases;
+use App\Tenancy\MadrasaHost;
+use App\Tenancy\PlatformDatabase;
 use App\Tenancy\TenantContext;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -26,9 +30,22 @@ class UserManagementController
 {
     private const EDITABLE_ROLES = [Tenant::ROLE_MEMBER, Tenant::ROLE_STAFF, Tenant::ROLE_STUDENT, Tenant::ROLE_PARENT, Tenant::ROLE_ACCOUNTANT, Tenant::ROLE_COMPUTER_OPERATOR];
 
+    /** The tabs of the list, each with the roles in it. */
+    private const GROUPS = [
+        'student' => [Tenant::ROLE_STUDENT],
+        'staff' => [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER],
+        'parent' => [Tenant::ROLE_PARENT],
+        'accountant' => [Tenant::ROLE_ACCOUNTANT],
+        'computer_operator' => [Tenant::ROLE_COMPUTER_OPERATOR],
+        'management' => [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN],
+    ];
+
     public function index(Request $request, TenantContext $context): Response
     {
         $tenant = $this->adminTenant($context);
+        $search = $this->text($request, 'search');
+        $role = $this->text($request, 'role', array_keys(self::GROUPS));
+        $status = $this->text($request, 'status', ['pending', 'approved', 'rejected', 'suspended']);
         $teacher = $this->isTeacher($request, $tenant);
         $baseQuery = User::query()
             ->where(function ($query) use ($tenant): void {
@@ -48,23 +65,26 @@ class UserManagementController
             $branchId = app(StudentAccess::class)->branchLimit($request->user()) ?? 0;
             $baseQuery->where(fn ($visible) => $visible
                 ->where(fn ($members) => app(BranchMembership::class)->limit($members, $branchId, 'users.id', (int) $tenant->id))
-                ->orWhereIn('users.id', Student::query()->where('tenant_id', $tenant->id)
-                    ->where('branch_id', $branchId)->whereNotNull('user_id')->select('user_id')));
+                ->orWhereIn('users.id', app(MadrasaDatabases::class)->values(Student::query()->where('tenant_id', $tenant->id)
+                    ->where('branch_id', $branchId)->whereNotNull('user_id'), 'user_id')));
         }
         $query = clone $baseQuery;
 
-        if ($search = trim((string) $request->query('search', ''))) {
+        if ($search !== '') {
             $query->where(fn ($users) => $users->where('name', 'like', "%{$search}%")
-                ->orWhere('email', 'like', "%{$search}%"));
+                ->orWhere('email', 'like', "%{$search}%")
+                ->orWhere('phone', 'like', "%{$search}%"));
         }
-        if ($role = $request->query('role')) {
-            $query->where(function ($users) use ($role, $tenant): void {
-                $users->whereHas('tenants', fn ($members) => $members->where('tenants.id', $tenant->id)->where('tenant_user.role', $role))
-                    ->orWhere('registration_role', $role);
-            });
-        }
-        if ($status = $request->query('status')) {
+        if ($status !== '') {
             $query->where('registration_status', $status);
+        }
+        // Counted for the whole list, not for the page that is open.
+        $groups = ['all' => (clone $query)->count()];
+        foreach (self::GROUPS as $group => $roles) {
+            $groups[$group] = $this->holding(clone $query, $tenant, $roles)->count();
+        }
+        if ($role !== '') {
+            $this->holding($query, $tenant, self::GROUPS[$role]);
         }
 
         $users = $query->orderBy('name')->paginate(20)->withQueryString();
@@ -74,9 +94,11 @@ class UserManagementController
             ->where('status', 'pending_admission')
             ->get(['id', 'user_id', 'branch_id'])
             ->keyBy('user_id');
-        $users->through(function (User $user) use ($request, $tenant, $pendingAdmissionStudents): array {
+        $isOwner = $request->user()->tenants()->whereKey($tenant->id)->wherePivot('role', Tenant::ROLE_OWNER)->exists();
+        $users->through(function (User $user) use ($request, $tenant, $pendingAdmissionStudents, $teacher, $isOwner): array {
             $membership = $user->tenants->first();
             $isSelf = $user->is($request->user());
+            $isProtected = ! $isSelf && AccountProtection::isProtected($user, $membership?->pivot?->role);
             $pendingStudent = $pendingAdmissionStudents->get($user->id);
 
             return [
@@ -92,7 +114,10 @@ class UserManagementController
                 'has_registration' => (int) $user->registration_tenant_id === (int) $tenant->id,
                 'is_privileged' => $membership !== null && in_array($membership->pivot->role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN], true),
                 'is_self' => $isSelf,
-                'is_protected' => ! $isSelf && AccountProtection::isProtected($user, $membership?->pivot?->role),
+                'is_protected' => $isProtected,
+                // Only an owner stops or removes an admin; the actions check this again.
+                'can_remove' => ! $teacher && ! $isSelf && ! $isProtected
+                    && ($isOwner || ! in_array($membership?->pivot?->role, [Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN], true)),
                 'is_shared' => ! $isSelf && AccountProtection::isShared($user, $tenant),
                 'created_at' => $user->created_at?->toISOString(),
                 'admission_student_id' => $user->registration_role === Tenant::ROLE_STUDENT
@@ -105,7 +130,8 @@ class UserManagementController
 
         return Inertia::render('admin/users', [
             'users' => $users,
-            'filters' => $request->only('search', 'role', 'status'),
+            'filters' => ['search' => $search, 'role' => $role, 'status' => $status],
+            'groups' => $groups,
             'counts' => [
                 'total' => (clone $baseQuery)->count(),
                 'pending' => (clone $baseQuery)->where('registration_status', 'pending')->count(),
@@ -115,7 +141,8 @@ class UserManagementController
             ],
             'canManageAdmissions' => Gate::allows('create', Student::class),
             'canEditAccounts' => ! $teacher,
-            'registrationLink' => $tenant->slug === null ? null : route('register', ['madrasa' => $tenant->slug]),
+            'registrationLink' => MadrasaHost::url($tenant, 'register')
+                ?? ($tenant->slug === null ? null : route('register', ['madrasa' => $tenant->slug])),
             'invitations' => $teacher || $request->user()->isBranchAdmin() ? [] : TenantInvitation::query()->where('tenant_id', $tenant->id)->pending()
                 ->latest('id')->get()
                 ->map(fn (TenantInvitation $invitation): array => [
@@ -133,7 +160,7 @@ class UserManagementController
         $this->authorizeUserManagement($request, $tenant, 'create');
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
+            'email' => ['required', 'email', 'max:255', Rule::unique(User::class, 'email')],
             'phone' => ['nullable', 'string', 'max:32'],
             'role' => ['required', Rule::in($this->isTeacher($request, $tenant) ? [Tenant::ROLE_STUDENT, Tenant::ROLE_PARENT] : self::EDITABLE_ROLES)],
             'password' => ['required', 'string', 'confirmed', Password::default()],
@@ -156,7 +183,7 @@ class UserManagementController
             $user->must_change_password = true;
             $user->save();
             $tenant->users()->attach($user->id, ['role' => $data['role']]);
-            DB::table('user_approval_logs')->insert([
+            PlatformDatabase::table('user_approval_logs')->insert([
                 'user_id' => $user->id, 'performed_by' => $request->user()->id, 'action' => 'created', 'tenant_id' => $tenant->id,
                 'previous_status' => null, 'new_status' => 'approved', 'created_at' => now(), 'updated_at' => now(),
             ]);
@@ -176,7 +203,7 @@ class UserManagementController
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'email' => ['required', 'email', 'max:255', Rule::unique(User::class, 'email')->ignore($user->id)],
             'phone' => ['nullable', 'string', 'max:32'],
             'role' => ['nullable', Rule::in(self::EDITABLE_ROLES)],
         ]);
@@ -244,7 +271,7 @@ class UserManagementController
                 }
             }
             $user->save();
-            DB::table('user_approval_logs')->insert([
+            PlatformDatabase::table('user_approval_logs')->insert([
                 'user_id' => $user->id, 'performed_by' => $request->user()->id, 'action' => 'removed', 'tenant_id' => $tenant->id,
                 'previous_status' => $previous, 'new_status' => 'removed', 'created_at' => now(), 'updated_at' => now(),
             ]);
@@ -293,6 +320,36 @@ class UserManagementController
         $invitation->delete();
 
         return to_route('admin.users.index')->with('success', __('Invitation cancelled.'));
+    }
+
+    /**
+     * People with one of these roles here. The role somebody asked for when registering
+     * counts only until they belong to the madrasa: the list shows it the same way.
+     *
+     * @param  Builder<User>  $users
+     * @param  list<string>  $roles
+     * @return Builder<User>
+     */
+    private function holding(Builder $users, Tenant $tenant, array $roles): Builder
+    {
+        return $users->where(fn (Builder $match) => $match
+            ->whereHas('tenants', fn ($members) => $members->where('tenants.id', $tenant->id)->whereIn('tenant_user.role', $roles))
+            ->orWhere(fn (Builder $waiting) => $waiting
+                ->whereIn('registration_role', $roles)
+                ->whereDoesntHave('tenants', fn ($members) => $members->where('tenants.id', $tenant->id))));
+    }
+
+    /**
+     * A word from the address of the list. One that means nothing here is left out.
+     *
+     * @param  list<string>|null  $allowed
+     */
+    private function text(Request $request, string $key, ?array $allowed = null): string
+    {
+        $value = $request->query($key);
+        $value = is_string($value) ? mb_substr(trim($value), 0, 100) : '';
+
+        return $allowed === null || in_array($value, $allowed, true) ? $value : '';
     }
 
     private function adminTenant(TenantContext $context): Tenant

@@ -1,7 +1,7 @@
 <?php
 
-use App\Models\Tenant;
 use App\Models\Student;
+use App\Models\Tenant;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -195,4 +195,37 @@ test('the user list can be filtered by the role held in this madrasa', function 
         ->assertInertia(fn (Assert $page) => $page
             ->has('users.data', 1)
             ->where('users.data.0.email', 'filtered-parent@example.com'));
+});
+
+test('each tab of the user list says how many it holds', function () {
+    [$tenant, $owner] = userManagementContext();
+    foreach ([Tenant::ROLE_ADMIN, Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER, Tenant::ROLE_PARENT, Tenant::ROLE_STUDENT] as $role) {
+        member($tenant, $role);
+    }
+    // Asked to be a student, and was taken in as a teacher: counted once, as a teacher.
+    $teacher = member($tenant, Tenant::ROLE_STAFF);
+    $teacher->forceFill(['registration_role' => Tenant::ROLE_STUDENT, 'registration_status' => 'approved', 'registration_tenant_id' => $tenant->id])->save();
+    User::factory()->create(['registration_status' => 'pending', 'registration_role' => Tenant::ROLE_PARENT, 'registration_tenant_id' => $tenant->id]);
+    member(Tenant::create(['name' => 'Elsewhere']), Tenant::ROLE_STUDENT);
+
+    openAs($owner, $tenant)->get(route('admin.users.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('groups.all', 8)->where('groups.management', 2)->where('groups.staff', 3)->where('groups.parent', 2)->where('groups.student', 1));
+    $this->get(route('admin.users.index', ['role' => 'staff']))->assertInertia(fn (Assert $page) => $page->has('users.data', 3)->where('groups.all', 8));
+    // A word that means nothing here shows everybody.
+    $this->get(route('admin.users.index', ['role' => 'king', 'status' => 'gone']))->assertInertia(fn (Assert $page) => $page
+        ->has('users.data', 8)->where('filters', ['search' => '', 'role' => '', 'status' => '']));
+});
+
+test('only an owner is offered to remove an admin, and nobody to remove themselves', function () {
+    [$tenant, $owner] = userManagementContext();
+    [$admin, $second, $teacher] = [member($tenant, Tenant::ROLE_ADMIN), member($tenant, Tenant::ROLE_ADMIN), member($tenant, Tenant::ROLE_STAFF)];
+    $offered = function (User $by) use ($tenant): array {
+        $page = openAs($by, $tenant)->get(route('admin.users.index'))->assertOk()->viewData('page');
+
+        return collect($page['props']['users']['data'])->where('can_remove', true)->pluck('id')->sort()->values()->all();
+    };
+
+    expect($offered($owner))->toBe([$admin->id, $second->id, $teacher->id])
+        ->and($offered($admin))->toBe([$teacher->id])
+        ->and($offered($teacher))->toBe([]);
 });

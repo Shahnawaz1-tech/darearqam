@@ -224,11 +224,11 @@ class AttendanceFigures
         return array_values($students->concat($staff)->sortByDesc('at')->take(self::LIST)->all());
     }
 
-    /** @return array{leave: int, staff_leave: int|null, corrections: int} What waits for an answer. */
-    public function waiting(User $user, bool $isOffice): array
+    /** @return array{leave: int, staff_leave: int|null, corrections: int} What waits for an answer, of one branch if asked. */
+    public function waiting(User $user, bool $isOffice, ?int $branchId = null): array
     {
-        $students = $this->access->scopeStudents($user)->select('students.id');
-        $staff = $this->query->seesStaff($user) ? $this->query->staff($user, AttendanceQuery::NO_FILTERS)->pluck('users.id') : null;
+        $students = $this->access->scopeStudents($user)->when($branchId !== null, fn ($query) => $query->where('students.branch_id', $branchId))->select('students.id');
+        $staff = $this->query->seesStaff($user) ? $this->query->staff($user, [...AttendanceQuery::NO_FILTERS, 'branch' => (string) $branchId])->pluck('users.id') : null;
 
         return [
             'leave' => LeaveRequest::query()->where('status', 'pending')->whereIn('student_id', $students)->count(),

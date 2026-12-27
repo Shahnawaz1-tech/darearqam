@@ -50,7 +50,7 @@ test('teacher can review registrations for their own tenant', function () {
 
     $this->actingAs($teacher)->withSession(['current_tenant_id' => $tenant->id])
         ->patch(route('admin.user-approvals.update', $user), ['action' => 'approve'])
-        ->assertRedirect(route('admin.users.index', absolute: false));
+        ->assertRedirect(route('admin.user-approvals.index', absolute: false));
 
     $this->assertDatabaseHas('users', ['id' => $user->id, 'registration_status' => 'approved']);
 });
@@ -157,4 +157,23 @@ test('non administrators cannot view or change tenant registrations', function (
     $tenant->users()->attach($ordinary->id, ['role' => Tenant::ROLE_STUDENT]);
     $this->actingAs($ordinary)->withSession(['current_tenant_id' => $tenant->id])
         ->get(route('admin.user-approvals.index'))->assertForbidden();
+});
+
+test('the approvals page opens with those who wait, and counts the others', function () {
+    [$tenant, $admin, $waiting] = userApprovalContext();
+    $registered = fn (string $status, int $madrasa) => User::factory()->create([
+        'registration_status' => $status, 'registration_role' => Tenant::ROLE_STUDENT, 'registration_tenant_id' => $madrasa, 'phone' => $status === 'rejected' ? '03001112223' : null,
+    ]);
+    $approved = $registered('approved', $tenant->id);
+    $rejected = $registered('rejected', $tenant->id);
+    $registered('pending', Tenant::create(['name' => 'Elsewhere'])->id);
+    $shown = fn (array $query = []): array => collect($this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.user-approvals.index', $query))->assertOk()->viewData('page')['props']['users']['data'])->pluck('id')->sort()->values()->all();
+
+    expect($shown())->toBe([$waiting->id])
+        ->and($shown(['status' => 'all']))->toBe([$waiting->id, $approved->id, $rejected->id])
+        ->and($shown(['status' => 'all', 'search' => '0300111']))->toBe([$rejected->id])
+        ->and($shown(['status' => 'all', 'role' => Tenant::ROLE_PARENT]))->toBe([$waiting->id]);
+    $this->get(route('admin.user-approvals.index'))->assertInertia(fn ($page) => $page
+        ->where('counts', ['all' => 3, 'pending' => 1, 'approved' => 1, 'rejected' => 1, 'suspended' => 0]));
 });

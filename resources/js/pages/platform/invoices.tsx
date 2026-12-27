@@ -1,16 +1,20 @@
-import { Head, router } from '@inertiajs/react';
-import { useState, type FormEvent } from 'react';
+import { Head } from '@inertiajs/react';
 import {
     EmptyCard,
-    Field,
     Pager,
     type Paginated,
 } from '@/components/classwork/shared';
-import { cardClass, inputClass } from '@/components/exams/shared';
+import {
+    ClearFilters,
+    FilterCard,
+    SearchBox,
+    SelectBox,
+    useFilters,
+} from '@/components/finance/page';
 import { Money, Stat, Stats } from '@/components/finance/shared';
 import { InvoiceTable, type PlanInvoice } from '@/components/platform/invoices';
 import { PlatformPage } from '@/components/platform/shared';
-import { Button } from '@/components/ui/button';
+import { useRefresh } from '@/hooks/use-refresh';
 import { useI18n } from '@/lib/i18n';
 import { index } from '@/routes/platform/invoices';
 
@@ -27,7 +31,7 @@ type Props = {
 
 export default function PlanInvoices({ rows, owed, late, filters }: Props) {
     const { t } = useI18n();
-    const [search, setSearch] = useState(filters.search);
+    const list = useFilters(index.url(), filters);
     const filtered = filters.search !== '' || filters.status !== '';
     const words = {
         open: t('finance.status.open'),
@@ -36,17 +40,7 @@ export default function PlanInvoices({ rows, owed, late, filters }: Props) {
         cancelled: t('finance.status.cancelled'),
     };
 
-    function apply(status: string) {
-        router.get(
-            index.url(),
-            Object.fromEntries(
-                Object.entries({ search, status }).filter(
-                    ([, value]) => value !== '',
-                ),
-            ),
-            { preserveState: true, preserveScroll: true, replace: true },
-        );
-    }
+    useRefresh(60000, ['rows', 'owed', 'late']);
 
     return (
         <>
@@ -67,40 +61,36 @@ export default function PlanInvoices({ rows, owed, late, filters }: Props) {
                     />
                 </Stats>
 
-                <form
-                    onSubmit={(event: FormEvent) => {
-                        event.preventDefault();
-                        apply(filters.status);
-                    }}
-                    className={`${cardClass} grid items-end gap-3 sm:grid-cols-[1fr_auto_auto]`}
-                >
-                    <Field label={t('platform.invoices.search')}>
-                        <input
-                            type="search"
-                            maxLength={100}
-                            className={inputClass}
-                            value={search}
-                            onChange={(event) => setSearch(event.target.value)}
+                <FilterCard loading={list.loading}>
+                    <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                        <SearchBox
+                            value={list.chosen.search}
+                            placeholder={t('platform.invoices.search')}
+                            onType={list.type}
                         />
-                    </Field>
-                    <Field label={t('finance.statusLabel')}>
-                        <select
-                            className={inputClass}
-                            value={filters.status}
-                            onChange={(event) => apply(event.target.value)}
-                        >
-                            <option value="">{t('madrasa.all')}</option>
-                            {STATUSES.map((status) => (
-                                <option key={status} value={status}>
-                                    {words[status]}
-                                </option>
-                            ))}
-                        </select>
-                    </Field>
-                    <Button type="submit" className="h-10">
-                        {t('platform.searchButton')}
-                    </Button>
-                </form>
+                        <SelectBox
+                            label={t('finance.statusLabel')}
+                            all={t('platform.allStatuses')}
+                            value={list.chosen.status}
+                            options={STATUSES.map((status) => ({
+                                value: status,
+                                label: words[status],
+                            }))}
+                            onChange={(status) =>
+                                list.apply({
+                                    status: status as Filters['status'],
+                                })
+                            }
+                        />
+                        {filtered && (
+                            <ClearFilters
+                                onClear={() =>
+                                    list.apply({ search: '', status: '' })
+                                }
+                            />
+                        )}
+                    </div>
+                </FilterCard>
 
                 {rows.data.length === 0 ? (
                     <EmptyCard>
@@ -111,7 +101,12 @@ export default function PlanInvoices({ rows, owed, late, filters }: Props) {
                         )}
                     </EmptyCard>
                 ) : (
-                    <InvoiceTable rows={rows.data} />
+                    <div
+                        aria-busy={list.loading}
+                        className={`transition-opacity ${list.loading ? 'opacity-60' : ''}`}
+                    >
+                        <InvoiceTable rows={rows.data} />
+                    </div>
                 )}
                 <Pager links={rows.links} />
             </PlatformPage>

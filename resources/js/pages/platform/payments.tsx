@@ -1,17 +1,23 @@
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { Landmark } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
 import {
     EmptyCard,
-    Field,
     Pager,
     type Paginated,
 } from '@/components/classwork/shared';
-import { cardClass, inputClass } from '@/components/exams/shared';
+import { inputClass } from '@/components/exams/shared';
+import {
+    ClearFilters,
+    FilterCard,
+    SearchBox,
+    SelectBox,
+    useFilters,
+} from '@/components/finance/page';
 import { Money, Stat, Stats } from '@/components/finance/shared';
 import { PaymentTable, type PlanPayment } from '@/components/platform/payments';
 import { PlatformPage } from '@/components/platform/shared';
 import { Button } from '@/components/ui/button';
+import { useRefresh } from '@/hooks/use-refresh';
 import { useI18n } from '@/lib/i18n';
 import type { TranslationKey } from '@/lib/i18n';
 import { index as accounts } from '@/routes/platform/accounts';
@@ -36,21 +42,11 @@ type Props = {
 export default function PlanPayments({ rows, total, waiting, filters }: Props) {
     const { t, n } = useI18n();
     const isOwner = usePage().props.auth.can['platform.manage'] === true;
-    const [search, setSearch] = useState(filters.search);
+    const list = useFilters(index.url(), filters);
     const filtered =
         filters.search !== '' || filters.month !== '' || filters.state !== '';
-
-    function apply(changes: Partial<Record<keyof Filters, string>>) {
-        router.get(
-            index.url(),
-            Object.fromEntries(
-                Object.entries({ ...filters, search, ...changes }).filter(
-                    ([, value]) => value !== '',
-                ),
-            ),
-            { preserveState: true, preserveScroll: true, replace: true },
-        );
-    }
+    // A madrasa can send a payment at any moment.
+    useRefresh(60000, ['rows', 'total', 'waiting']);
 
     return (
         <>
@@ -88,14 +84,13 @@ export default function PlanPayments({ rows, total, waiting, filters }: Props) {
                                 <button
                                     type="button"
                                     className="min-h-6 font-medium text-brand-ink underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
-                                    onClick={() => {
-                                        setSearch('');
-                                        apply({
+                                    onClick={() =>
+                                        list.apply({
                                             search: '',
                                             month: '',
                                             state: 'waiting',
-                                        });
-                                    }}
+                                        })
+                                    }
                                 >
                                     {t('platform.payments.showWaiting')}
                                 </button>
@@ -104,56 +99,52 @@ export default function PlanPayments({ rows, total, waiting, filters }: Props) {
                     />
                 </Stats>
 
-                <form
-                    onSubmit={(event: FormEvent) => {
-                        event.preventDefault();
-                        apply({});
-                    }}
-                    className={`${cardClass} grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_auto_auto_auto]`}
-                >
-                    <Field label={t('platform.payments.search')}>
-                        <input
-                            type="search"
-                            maxLength={100}
-                            className={inputClass}
-                            value={search}
-                            onChange={(event) => setSearch(event.target.value)}
+                <FilterCard loading={list.loading}>
+                    <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                        <SearchBox
+                            value={list.chosen.search}
+                            placeholder={t('platform.payments.search')}
+                            onType={list.type}
                         />
-                    </Field>
-                    <Field label={t('finance.month')}>
                         <input
                             type="month"
-                            className={inputClass}
-                            value={filters.month}
+                            min="2000-01"
+                            className={`${inputClass} sm:!w-44`}
+                            aria-label={t('finance.month')}
+                            value={list.chosen.month}
                             onChange={(event) =>
-                                apply({ month: event.target.value })
+                                list.later({ month: event.target.value })
                             }
                         />
-                    </Field>
-                    <Field label={t('finance.statusLabel')}>
-                        <select
-                            className={inputClass}
-                            value={filters.state}
-                            onChange={(event) =>
-                                apply({ state: event.target.value })
+                        <SelectBox
+                            label={t('finance.statusLabel')}
+                            all={t('platform.allStatuses')}
+                            value={list.chosen.state}
+                            options={STATES.map((state) => ({
+                                value: state,
+                                label: t(
+                                    (state === 'cancelled'
+                                        ? 'finance.status.cancelled'
+                                        : `platform.payments.state.${state}`) as TranslationKey,
+                                ),
+                            }))}
+                            onChange={(state) =>
+                                list.apply({ state: state as Filters['state'] })
                             }
-                        >
-                            <option value="">{t('madrasa.all')}</option>
-                            {STATES.map((state) => (
-                                <option key={state} value={state}>
-                                    {t(
-                                        (state === 'cancelled'
-                                            ? 'finance.status.cancelled'
-                                            : `platform.payments.state.${state}`) as TranslationKey,
-                                    )}
-                                </option>
-                            ))}
-                        </select>
-                    </Field>
-                    <Button type="submit" className="h-10">
-                        {t('platform.searchButton')}
-                    </Button>
-                </form>
+                        />
+                        {filtered && (
+                            <ClearFilters
+                                onClear={() =>
+                                    list.apply({
+                                        search: '',
+                                        month: '',
+                                        state: '',
+                                    })
+                                }
+                            />
+                        )}
+                    </div>
+                </FilterCard>
 
                 {rows.data.length === 0 ? (
                     <EmptyCard>
@@ -164,7 +155,12 @@ export default function PlanPayments({ rows, total, waiting, filters }: Props) {
                         )}
                     </EmptyCard>
                 ) : (
-                    <PaymentTable rows={rows.data} />
+                    <div
+                        aria-busy={list.loading}
+                        className={`transition-opacity ${list.loading ? 'opacity-60' : ''}`}
+                    >
+                        <PaymentTable rows={rows.data} />
+                    </div>
                 )}
                 <Pager links={rows.links} />
             </PlatformPage>

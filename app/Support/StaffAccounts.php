@@ -3,8 +3,8 @@
 namespace App\Support;
 
 use App\Models\Tenant;
+use App\Tenancy\PlatformDatabase;
 use App\Tenancy\TenantContext;
-use Illuminate\Support\Facades\DB;
 
 /** The accounts of the people who work in the open madrasa: everyone but students and parents. */
 class StaffAccounts
@@ -17,7 +17,7 @@ class StaffAccounts
     {
         $tenantId = app(TenantContext::class)->current()?->getKey();
 
-        return array_values(DB::table('tenant_user')->join('users', 'users.id', '=', 'tenant_user.user_id')
+        return array_values(PlatformDatabase::table('tenant_user')->join('users', 'users.id', '=', 'tenant_user.user_id')
             ->where('tenant_user.tenant_id', $tenantId)
             ->whereNotIn('tenant_user.role', [Tenant::ROLE_STUDENT, Tenant::ROLE_PARENT])
             ->when($branchId !== null, fn ($query) => $query->where('tenant_user.branch_id', $branchId))

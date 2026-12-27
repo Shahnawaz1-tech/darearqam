@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Schema;
 test('madrasas that already work get one line of history each, and nothing about them changes', function () {
     // A database of its own, see SyllabusUpgradeTest.
     config(['database.connections.upgrade' => [...config('database.connections.sqlite'), 'database' => ':memory:', 'foreign_key_constraints' => true]]);
+    $this->usual = DB::getDefaultConnection();
     DB::setDefaultConnection('upgrade');
     Artisan::call('migrate', ['--force' => true]);
     $steps = count(array_filter(glob(database_path('migrations/*.php')), fn (string $file): bool => basename($file, '.php') >= '2028_01_06_000001_add_subscriptions'));
@@ -36,12 +37,12 @@ test('madrasas that already work get one line of history each, and nothing about
         ->and($line($odd))->toEqual([null, null, 0, null, null, '2026-01-01', '2026-01-01', 'running', null])
         ->and($line($gone))->toEqual([null, null, 0, null, null, '2026-10-01', null, 'running', null]);
     $old = fn (object $row, array $new): array => collect((array) $row)->except($new)->all();
-    expect([DB::table('tenants')->orderBy('id')->get()->map(fn ($row): array => $old($row, ['staff_limit_override', 'branch_limit_override']))->all(), $old(DB::table('plans')->first(), ['yearly_price', 'staff_limit', 'branch_limit'])])->toBe($before);
+    expect([DB::table('tenants')->orderBy('id')->get()->map(fn ($row): array => $old($row, ['staff_limit_override', 'branch_limit_override', 'database_state', 'database_name', 'database_note', 'database_since', 'students_count', 'branches_count', 'storage_limit_override', 'storage_bytes', 'storage_counted_at']))->all(), $old(DB::table('plans')->first(), ['yearly_price', 'staff_limit', 'branch_limit', 'storage_limit'])])->toBe($before);
 
     Artisan::call('migrate:rollback', $rollback);
     expect(Schema::hasTable('subscriptions'))->toBeFalse()
         ->and([DB::table('tenants')->orderBy('id')->get()->map(fn ($row): array => (array) $row)->all(), (array) DB::table('plans')->first()])->toBe($before);
 })->after(function () {
-    DB::setDefaultConnection('sqlite');
+    DB::setDefaultConnection($this->usual);
     DB::purge('upgrade');
 });

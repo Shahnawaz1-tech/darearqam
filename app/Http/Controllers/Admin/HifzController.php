@@ -8,6 +8,7 @@ use App\Models\Student;
 use App\Models\StudentHifzEnrollment;
 use App\Models\StudentHifzMonthlySummary;
 use App\Models\Tenant;
+use App\Models\TenantMembership;
 use App\Models\User;
 use App\Support\BranchMembership;
 use App\Support\SafeCsv;
@@ -114,7 +115,7 @@ class HifzController extends Controller
             'nazra_program' => ['required', 'boolean'],
             'hifz_start_date' => ['nullable', 'date'],
             'quran_learning_level' => ['nullable', 'string', 'max:80'],
-            'assigned_hifz_teacher_id' => ['nullable', 'integer', Rule::exists('tenant_user', 'user_id')->where(
+            'assigned_hifz_teacher_id' => ['nullable', 'integer', Rule::exists(TenantMembership::class, 'user_id')->where(
                 fn ($query) => $query->where('tenant_id', app(TenantContext::class)->current()?->id)
                     ->whereIn('role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER]),
             )],

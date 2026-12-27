@@ -2,6 +2,9 @@
 
 namespace App\Models;
 
+use App\Tenancy\MadrasaDatabases;
+use App\Tenancy\PlatformDatabase;
+use App\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -30,10 +33,13 @@ class StudentGuardian extends TenantOwnedModel
      */
     public function scopeWithAccount(Builder $query): void
     {
-        $query->whereExists(fn ($member) => $member->from('tenant_user')
-            ->whereColumn('tenant_user.user_id', 'student_guardians.user_id')
-            ->whereColumn('tenant_user.tenant_id', 'student_guardians.tenant_id')
-            ->where('tenant_user.role', Tenant::ROLE_PARENT));
+        $query->whereIn('student_guardians.user_id', app(MadrasaDatabases::class)->values(
+            PlatformDatabase::table('tenant_user')
+                // An unknown madrasa has no members.
+                ->where('tenant_user.tenant_id', app(TenantContext::class)->current()?->getKey() ?? 0)
+                ->where('tenant_user.role', Tenant::ROLE_PARENT),
+            'tenant_user.user_id',
+        ));
     }
 
     /** @return BelongsTo<Student, $this> */

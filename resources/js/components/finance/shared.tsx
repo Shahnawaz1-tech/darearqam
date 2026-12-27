@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react';
 import { ArrowDown, ArrowUp, ArrowUpDown, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { toast } from 'sonner';
@@ -141,6 +142,7 @@ export function Stat({
     tone = 'plain',
     icon: Icon,
     bar,
+    href,
 }: {
     label: string;
     value: ReactNode;
@@ -149,6 +151,8 @@ export function Stat({
     icon?: LucideIcon;
     /** From 0 to 100. The hint says the same in words. */
     bar?: number;
+    /** The page that explains the figure. The whole card opens it. */
+    href?: string;
 }) {
     const color = {
         plain: 'text-foreground',
@@ -157,9 +161,21 @@ export function Stat({
     }[tone];
 
     return (
-        <div className={`${cardClass} min-w-0`}>
+        <div
+            data-slot="stat"
+            className={`${cardClass} min-w-0 ${href ? 'relative transition-colors focus-within:outline-2 focus-within:outline-brand hover:bg-subtle' : ''}`}
+        >
             <dt className="flex items-start justify-between gap-2 text-xs text-muted-foreground">
-                {label}
+                {href ? (
+                    <Link
+                        href={href}
+                        className="outline-none after:absolute after:inset-0"
+                    >
+                        {label}
+                    </Link>
+                ) : (
+                    label
+                )}
                 {Icon && (
                     <Icon
                         className="size-4 shrink-0 text-brand-ink"
@@ -174,7 +190,7 @@ export function Stat({
             </dd>
             {bar !== undefined && (
                 <dd className="mt-2 mb-1">
-                    <Bar value={bar} tone="good" />
+                    <Bar value={bar} tone={tone === 'bad' ? 'bad' : 'good'} />
                 </dd>
             )}
             {hint && (

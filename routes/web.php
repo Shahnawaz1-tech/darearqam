@@ -38,9 +38,11 @@ use App\Http\Controllers\Admin\MadrasaPlanController;
 use App\Http\Controllers\Admin\NoticeController;
 use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\Admin\PaymentAccountController;
+use App\Http\Controllers\Admin\PlanCheckoutController;
 use App\Http\Controllers\Admin\PromotionController;
 use App\Http\Controllers\Admin\ReportsController;
 use App\Http\Controllers\Admin\SalaryController;
+use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\StaffAttendanceController;
 use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Admin\StudentController;
@@ -89,15 +91,20 @@ use App\Http\Controllers\ParentMessageController;
 use App\Http\Controllers\ParentPortalController;
 use App\Http\Controllers\Platform\ActivityController;
 use App\Http\Controllers\Platform\DemoRequestController as PlatformDemoRequestController;
+use App\Http\Controllers\Platform\DomainController;
 use App\Http\Controllers\Platform\MadrasaAdministratorController;
 use App\Http\Controllers\Platform\MadrasaController as PlatformMadrasaController;
+use App\Http\Controllers\Platform\MadrasaDatabaseController;
+use App\Http\Controllers\Platform\MadrasaErasureController;
 use App\Http\Controllers\Platform\OverviewController;
+use App\Http\Controllers\Platform\PaymentGatewayController;
 use App\Http\Controllers\Platform\PlanController;
 use App\Http\Controllers\Platform\PlanInvoiceController;
 use App\Http\Controllers\Platform\PlanPaymentController;
 use App\Http\Controllers\Platform\PlatformAccountController;
 use App\Http\Controllers\Platform\PlatformStaffController;
 use App\Http\Controllers\Platform\ReportController as PlatformReportController;
+use App\Http\Controllers\Platform\ServerController;
 use App\Http\Controllers\Platform\SiteSettingsController;
 use App\Http\Controllers\Platform\SubscriptionController;
 use App\Http\Controllers\Public\AdmissionApplyController;
@@ -106,6 +113,7 @@ use App\Http\Controllers\Public\DemoRequestController as PublicDemoRequestContro
 use App\Http\Controllers\Public\HomeController;
 use App\Http\Controllers\Public\LegalController;
 use App\Http\Controllers\Public\MadrasaSiteController;
+use App\Http\Controllers\Public\ManifestController;
 use App\Http\Controllers\RemarkController;
 use App\Http\Controllers\ResultController;
 use App\Http\Controllers\SharedAttendanceReportController;
@@ -125,8 +133,11 @@ use App\Http\Controllers\Syllabus\SyllabusSettingsController;
 use App\Http\Controllers\Syllabus\TeachingEntryController;
 use App\Http\Controllers\SyllabusCoverageController;
 use App\Http\Controllers\Teacher\ActionController as TeacherActionController;
+use App\Http\Controllers\Teacher\ClassController as TeacherClassController;
 use App\Http\Controllers\Teacher\DashboardController as TeacherDashboardController;
 use App\Http\Controllers\Teacher\HifzController as TeacherHifzController;
+use App\Http\Controllers\Teacher\NoticeController as TeacherNoticeController;
+use App\Http\Controllers\Teacher\PerformanceController as TeacherPerformanceController;
 use App\Http\Controllers\Teacher\SubjectController as TeacherSubjectController;
 use App\Http\Controllers\TenantController;
 use App\Http\Controllers\TimetableController;
@@ -181,6 +192,7 @@ Route::prefix('m/{site}')->where(['site' => '[a-z0-9-]+'])->middleware(OpenMadra
 });
 Route::get('robots.txt', [CrawlerController::class, 'robots'])->name('robots');
 Route::get('sitemap.xml', [CrawlerController::class, 'sitemap'])->name('sitemap');
+Route::get('app.webmanifest', ManifestController::class)->name('madrasa.manifest');
 Route::middleware('guest')->group(function (): void {
     Route::get('register/madrasa', [MadrasaApplicationController::class, 'create'])->name('madrasa-application.create');
     Route::post('register/madrasa', [MadrasaApplicationController::class, 'store'])
@@ -245,7 +257,8 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::get('admin/dashboard', DashboardStatsController::class)
             ->name('admin.dashboard');
         Route::post('admin/setup/dismiss', DismissSetupController::class)->name('admin.setup.dismiss');
-        Route::get('admin/settings', [BrandingController::class, 'edit'])
+        Route::get('admin/settings', SettingsController::class)->name('admin.settings.index');
+        Route::get('admin/settings/madrasa', [BrandingController::class, 'edit'])
             ->name('admin.settings.edit');
         Route::get('admin/admission-settings', [AdmissionSettingsController::class, 'index'])
             ->name('admin.admission-settings.index');
@@ -263,7 +276,7 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
             Route::put('admin/admission-tests/{template}', [AdmissionSetupController::class, 'updateTemplate'])->name('admin.admission-tests.update');
             Route::delete('admin/admission-tests/{template}', [AdmissionSetupController::class, 'destroyTemplate'])->name('admin.admission-tests.destroy');
         });
-        Route::patch('admin/settings', [BrandingController::class, 'update'])
+        Route::patch('admin/settings/madrasa', [BrandingController::class, 'update'])
             ->name('admin.settings.update');
         Route::post('admin/settings/logo', [BrandingController::class, 'updateLogo'])
             ->name('admin.settings.logo.update');
@@ -300,6 +313,7 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         // Students
         Route::post('admin/students', [StudentController::class, 'store'])->name('admin.students.store');
         Route::get('admin/students/{student}/edit', [StudentController::class, 'edit'])->name('admin.students.edit');
+        Route::get('admin/students/{student}/admission-form', [StudentProfileController::class, 'printAdmissionForm'])->name('admin.students.admission-form');
         Route::post('admin/students/{student}/account', [StudentController::class, 'account'])->name('admin.students.account');
         Route::get('admin/students/{student}/logins', [StudentLoginController::class, 'index'])->middleware('throttle:60,1')->name('admin.students.logins.index');
         Route::post('admin/students/{student}/logins', [StudentLoginController::class, 'store'])->middleware('throttle:30,1')->name('admin.students.logins.store');
@@ -515,6 +529,9 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
             Route::post('payments', [MadrasaPlanController::class, 'pay'])->middleware('throttle:10,1')->name('pay');
             Route::get('payments/{payment}/proof', [MadrasaPlanController::class, 'proof'])->whereNumber('payment')->name('proof');
             Route::get('invoices/{invoice}/print', [MadrasaPlanController::class, 'invoice'])->whereNumber('invoice')->name('invoice');
+            Route::post('invoices/{invoice}/online', [PlanCheckoutController::class, 'store'])->whereNumber('invoice')->middleware('throttle:10,1')->name('online.store');
+            Route::get('online/{reference}', [PlanCheckoutController::class, 'open'])->name('online.open');
+            Route::post('online/{reference}/check', [PlanCheckoutController::class, 'check'])->middleware('throttle:20,1')->name('online.check');
         });
 
         // Weekly timetable
@@ -840,6 +857,10 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::get('teacher/exams/{exam}/result-sheet/print', [ExamController::class, 'printResultSheet'])->name('teacher.exams.result-sheet.print');
         Route::get('teacher/exams/{exam}/marks-sheet/print', [ExamController::class, 'printMarksSheet'])->name('teacher.exams.marks-sheet.print');
         Route::get('teacher/timetable', [TimetableController::class, 'mine'])->name('teacher.timetable.index');
+        Route::get('teacher/classes', [TeacherClassController::class, 'index'])->name('teacher.classes.index');
+        Route::get('teacher/classes/{class}', [TeacherClassController::class, 'show'])->whereNumber('class')->name('teacher.classes.show');
+        Route::get('teacher/performance', TeacherPerformanceController::class)->name('teacher.performance');
+        Route::get('teacher/notices', TeacherNoticeController::class)->name('teacher.notices');
         Route::get('teacher/hifz', [TeacherHifzController::class, 'index'])->name('teacher.hifz.index');
         Route::get('teacher/subjects', [TeacherSubjectController::class, 'index'])->name('teacher.subjects.index');
         Route::get('teacher/syllabus', [SyllabusCoverageController::class, 'teacher'])->middleware(RequireTenantRole::class.':staff')->name('teacher.syllabus.index');
@@ -945,6 +966,9 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
     Route::get('parent/children/{student}/attendance-report', [ParentPortalController::class, 'attendanceReport'])
         ->middleware([RequireTenantRole::class.':parent', 'throttle:30,1'])
         ->name('parent.children.attendance-report');
+    Route::get('parent/children/{student}/homework/{homework}/attachment', [PrivateStudentFileController::class, 'childHomeworkAttachment'])
+        ->middleware(RequireTenantRole::class.':parent')
+        ->name('parent.children.homework.attachment');
     Route::post('parent/children/{student}/leave-requests', [ParentPortalController::class, 'askLeave'])
         ->middleware(RequireTenantRole::class.':parent')
         ->name('parent.children.leave.store');
@@ -996,9 +1020,12 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::patch('madrasas/{tenant}', [PlatformMadrasaController::class, 'update'])->name('madrasas.update');
         Route::delete('madrasas/{tenant}', [PlatformMadrasaController::class, 'destroy'])->name('madrasas.destroy');
         Route::post('madrasas/{tenant}/restore', [PlatformMadrasaController::class, 'restore'])->name('madrasas.restore');
+        Route::post('madrasas/{tenant}/erase', [MadrasaErasureController::class, 'store'])->middleware('throttle:10,1')->name('madrasas.erase');
+        Route::post('madrasas/{tenant}/erase/again', [MadrasaErasureController::class, 'again'])->middleware('throttle:10,1')->name('madrasas.erase.again');
         Route::post('madrasas/{tenant}/administrator', [MadrasaAdministratorController::class, 'store'])->middleware('throttle:30,1')->name('madrasas.administrator.store');
         Route::post('madrasas/{tenant}/administrator/{user}/link', [MadrasaAdministratorController::class, 'link'])->middleware('throttle:30,1')->name('madrasas.administrator.link');
         Route::patch('madrasas/{tenant}/status', [PlatformMadrasaController::class, 'status'])->name('madrasas.status');
+        Route::post('madrasas/{tenant}/database', MadrasaDatabaseController::class)->middleware('throttle:10,1')->name('madrasas.database');
         Route::put('madrasas/{tenant}/subscription', [SubscriptionController::class, 'update'])->name('madrasas.subscription');
         Route::post('madrasas/{tenant}/subscription/renew', [SubscriptionController::class, 'renew'])->name('madrasas.subscription.renew');
         Route::post('madrasas/{tenant}/subscription/cancel', [SubscriptionController::class, 'cancel'])->name('madrasas.subscription.cancel');
@@ -1019,6 +1046,11 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::post('payment-accounts', [PlatformAccountController::class, 'store'])->middleware('throttle:10,1')->name('accounts.store');
         Route::patch('payment-accounts/{platformAccount}', [PlatformAccountController::class, 'update'])->middleware('throttle:10,1')->name('accounts.update');
         Route::delete('payment-accounts/{platformAccount}', [PlatformAccountController::class, 'destroy'])->middleware('throttle:10,1')->name('accounts.destroy');
+        Route::put('payment-gateways/{gateway}', [PaymentGatewayController::class, 'update'])->middleware('throttle:10,1')->name('accounts.gateways.update');
+        Route::patch('payment-gateways/{gateway}', [PaymentGatewayController::class, 'toggle'])->middleware('throttle:10,1')->name('accounts.gateways.toggle');
+        Route::post('payment-gateways/{gateway}/test', [PaymentGatewayController::class, 'test'])->middleware('throttle:10,1')->name('accounts.gateways.test');
+        Route::get('online-payments/{reference}', [PaymentGatewayController::class, 'open'])->name('accounts.gateways.open');
+        Route::post('online-payments/{reference}/check', [PaymentGatewayController::class, 'check'])->middleware('throttle:20,1')->name('accounts.gateways.check');
         Route::get('plans', [PlanController::class, 'index'])->name('plans.index');
         Route::post('plans', [PlanController::class, 'store'])->name('plans.store');
         Route::put('plans/settings', [PlanController::class, 'settings'])->name('plans.settings');
@@ -1030,7 +1062,16 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::put('site', [SiteSettingsController::class, 'update'])->name('site.update');
         Route::get('reports', [PlatformReportController::class, 'index'])->name('reports.index');
         Route::get('reports/export', [PlatformReportController::class, 'export'])->middleware('throttle:20,1')->name('reports.export');
+        Route::get('domains', [DomainController::class, 'index'])->name('domains.index');
+        Route::post('domains', [DomainController::class, 'store'])->middleware('throttle:20,1')->name('domains.store');
+        // Each check asks a DNS server, which can take seconds.
+        Route::post('domains/{tenantDomain}/check', [DomainController::class, 'check'])->middleware('throttle:10,1')->name('domains.check');
+        Route::patch('domains/{tenantDomain}', [DomainController::class, 'update'])->name('domains.update');
+        Route::delete('domains/{tenantDomain}', [DomainController::class, 'destroy'])->name('domains.destroy');
         Route::get('activity', ActivityController::class)->name('activity');
+        Route::get('server', [ServerController::class, 'index'])->name('server');
+        Route::post('server/backup', [ServerController::class, 'backup'])->middleware('throttle:10,1')->name('server.backup');
+        Route::post('server/email', [ServerController::class, 'email'])->middleware('throttle:5,1')->name('server.email');
         Route::get('staff', [PlatformStaffController::class, 'index'])->name('staff.index');
         Route::post('staff', [PlatformStaffController::class, 'store'])->middleware('throttle:10,1')->name('staff.store');
         Route::patch('staff/{user}', [PlatformStaffController::class, 'update'])->middleware('throttle:10,1')->name('staff.update');

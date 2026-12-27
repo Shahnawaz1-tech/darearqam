@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Teacher;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Teacher\UpdateSubjectRequest;
-use App\Models\StudentEnrollment;
+use App\Models\Student;
 use App\Models\Subject;
 use App\Models\Tenant;
 use App\Tenancy\TenantContext;
@@ -54,17 +54,9 @@ class SubjectController extends Controller
             ->paginate(15)
             ->withQueryString();
 
-        $pageClassIds = $subjects->getCollection()->pluck('class_id')->unique()->all();
-        $branchId = $request->user()->branch_id;
-        $studentCounts = $pageClassIds === [] ? collect() : StudentEnrollment::query()
-            ->where('status', 'active')
-            ->whereIn('class_id', $pageClassIds)
-            ->whereHas('student', fn (Builder $query) => $query
-                ->active()
-                ->when($branchId !== null, fn (Builder $studentQuery) => $studentQuery->where('branch_id', $branchId)))
-            ->selectRaw('class_id, COUNT(*) as aggregate')
-            ->groupBy('class_id')
-            ->pluck('aggregate', 'class_id');
+        $pageClassIds = $subjects->getCollection()->map(fn (Subject $subject): int => (int) $subject->class_id)->unique()->all();
+        $studentCounts = $pageClassIds === [] ? collect() : $this->learning($request, $pageClassIds)
+            ->toBase()->selectRaw('class_id, COUNT(*) as aggregate')->groupBy('class_id')->pluck('aggregate', 'class_id');
 
         $subjects->through(fn (Subject $subject): array => [
             'id' => $subject->id,
@@ -98,22 +90,15 @@ class SubjectController extends Controller
         Gate::authorize('view', $subject);
 
         $class = $subject->class;
-        $branchId = $request->user()->branch_id;
 
-        $students = StudentEnrollment::query()
-            ->where('status', 'active')
-            ->where('class_id', $class->id)
-            ->whereHas('student', fn (Builder $query) => $query
-                ->active()
-                ->when($branchId !== null, fn (Builder $studentQuery) => $studentQuery->where('branch_id', $branchId)))
-            ->with('student:id,name,roll_number')
-            ->orderBy('student_id')
-            ->paginate(25)
+        $students = $this->learning($request, [$class->id])
+            ->orderBy('name')->orderBy('id')
+            ->paginate(25, ['id', 'name', 'roll_number'])
             ->withQueryString()
-            ->through(fn (StudentEnrollment $enrollment): array => [
-                'id' => $enrollment->student_id,
-                'name' => $enrollment->student->name,
-                'roll_number' => $enrollment->student->roll_number,
+            ->through(fn (Student $student): array => [
+                'id' => $student->id,
+                'name' => $student->name,
+                'roll_number' => $student->roll_number,
             ]);
 
         return Inertia::render('teacher/subject-students', [
@@ -129,5 +114,19 @@ class SubjectController extends Controller
             ],
             'students' => $students,
         ]);
+    }
+
+    /**
+     * The students in these classes now: the same ones as in the register of the teacher.
+     *
+     * @param  array<int, int>  $classIds
+     * @return Builder<Student>
+     */
+    private function learning(Request $request, array $classIds): Builder
+    {
+        $branchId = $request->user()->branch_id;
+
+        return Student::query()->active()->whereIn('class_id', $classIds)
+            ->when($branchId !== null, fn (Builder $query) => $query->where('branch_id', $branchId));
     }
 }

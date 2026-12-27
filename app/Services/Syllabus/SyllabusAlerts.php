@@ -9,10 +9,10 @@ use App\Models\TeachingEntry;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Notifications\SyllabusAlertRaised;
+use App\Tenancy\PlatformDatabase;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use stdClass;
 
 /**
@@ -301,7 +301,7 @@ class SyllabusAlerts
     /** @return Collection<int, int|null> Manager => the branch they are limited to. */
     private function managers(): Collection
     {
-        return DB::table('tenant_user')->where('tenant_id', $this->context->current()?->getKey())->whereNull('suspended_at')
+        return PlatformDatabase::table('tenant_user')->where('tenant_id', $this->context->current()?->getKey())->whereNull('suspended_at')
             ->whereIn('role', [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN])->get(['user_id', 'role', 'branch_id'])
             // A branch admin without a branch manages nothing.
             ->mapWithKeys(fn (stdClass $row): array => [(int) $row->user_id => $row->role === Tenant::ROLE_BRANCH_ADMIN ? (int) $row->branch_id : null]);

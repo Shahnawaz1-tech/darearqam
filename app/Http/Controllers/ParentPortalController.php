@@ -21,7 +21,6 @@ use App\Models\Tenant;
 use App\Models\TimetableSlot;
 use App\Models\WifaqEntry;
 use App\Notifications\AttendanceAlertRaised;
-use App\Services\Attendance\AttendanceSettings;
 use App\Services\Attendance\Days;
 use App\Services\Attendance\ParentReports;
 use App\Services\Attendance\Rate;
@@ -30,6 +29,8 @@ use App\Services\ExamResultService;
 use App\Services\LeaveRequestService;
 use App\Services\ParentMessageService;
 use App\Services\ResultCardPrinter;
+use App\Services\StudentProfile;
+use App\Tenancy\PlatformDatabase;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -43,6 +44,9 @@ use Inertia\Response;
 
 class ParentPortalController extends Controller
 {
+    /** The tabs of the page of a child. */
+    private const VIEWS = ['overview', 'attendance', 'studies', 'results', 'fees', 'notices'];
+
     public function index(Request $request, TenantContext $context, ParentMessageService $messages): Response
     {
         $tenant = $context->current();
@@ -85,20 +89,23 @@ class ParentPortalController extends Controller
     /** @return Builder<DatabaseNotification> What this madrasa told this parent about attendance. */
     private function attendanceNews(Request $request, Tenant $tenant): Builder
     {
-        return DatabaseNotification::query()
+        return DatabaseNotification::on(PlatformDatabase::name())
             ->where('notifiable_type', $request->user()->getMorphClass())->where('notifiable_id', $request->user()->id)
             ->where('type', AttendanceAlertRaised::class)->where('data->tenant_id', $tenant->id);
     }
 
-    public function show(Request $request, Student $student, TenantContext $context, ExamResultService $examResults, ParentMessageService $messages): Response
+    public function show(Request $request, Student $student, TenantContext $context, ExamResultService $examResults, ParentMessageService $messages, StudentProfile $profile): Response
     {
         $tenant = $context->current();
         $this->authorizeChild($request, $student, $tenant);
 
         $student->load(['class:id,name', 'section:id,name', 'academicSession:id,name']);
         $summary = $this->childSummary($student);
+        $today = $context->today();
+        $view = $request->query('view');
 
         return Inertia::render('parent/child', [
+            'view' => in_array($view, self::VIEWS, true) ? $view : 'overview',
             'child' => [...$summary, 'unreadMessages' => $messages->unreadForParent($student, $request->user())],
             'profile' => [
                 'fatherName' => $student->father_name,
@@ -108,13 +115,8 @@ class ParentPortalController extends Controller
                 'address' => $student->address,
                 'phone' => $student->phone,
             ],
-            'attendance' => Attendance::query()->where('student_id', $student->id)
-                ->orderByDesc('date')->orderBy('id')->limit(30)
-                ->get(['date', 'session', 'status', 'check_in', 'check_out'])
-                ->map(fn (Attendance $day): array => [
-                    'date' => $day->date->toDateString(), 'session' => app(AttendanceSettings::class)->name($day->session), 'status' => $day->status,
-                    'check_in' => $day->check_in === null ? null : substr($day->check_in, 0, 5), 'check_out' => $day->check_out === null ? null : substr($day->check_out, 0, 5),
-                ]),
+            'attendance' => Attendance::forFamily((int) $student->id),
+            'homework' => $this->homework($student, $profile),
             'results' => $this->publishedResults($student, $examResults),
             'howToPay' => PaymentAccount::forOwing((int) $student->id),
             'wifaqResults' => WifaqEntry::publishedFor($student->id),
@@ -135,7 +137,7 @@ class ParentPortalController extends Controller
                 ])->values(),
             'exams' => Exam::query()->where('class_id', $student->class_id)->notCancelled()
                 ->where(fn ($query) => $query->whereNotNull('datesheet_announced_at')->orWhere('is_published', true))
-                ->whereDate('exam_date', '>=', now()->toDateString())->orderBy('exam_date')->limit(20)->get()
+                ->whereDate('exam_date', '>=', $today->toDateString())->orderBy('exam_date')->limit(20)->get()
                 ->map(fn (Exam $exam): array => [
                     'id' => $exam->id, 'title' => $exam->title, 'type' => $exam->type,
                     'exam_date' => $exam->exam_date?->toDateString(), 'hall' => $exam->hall,
@@ -150,7 +152,7 @@ class ParentPortalController extends Controller
                 ])->values(),
             'diary' => ClassDiary::forFamily($student->class_id),
             'timetable' => TimetableSlot::forFamily($student),
-            'hifz' => HifzLog::query()->where('student_id', $student->id)->where('status', 'completed')->whereDate('date', '>=', now()->subDays(6)->toDateString())->orderByDesc('date')->get(['date', 'type', 'surah', 'sabaq_para', 'sabaq_revision', 'remarks', 'grade', 'total_lines', 'mistakes', 'prompts']),
+            'hifz' => HifzLog::query()->where('student_id', $student->id)->where('status', 'completed')->whereDate('date', '>=', $today->subDays(6)->toDateString())->orderByDesc('date')->orderByDesc('id')->get(['id', 'date', 'type', 'para', 'page_from', 'page_to', 'surah', 'sabaq_para', 'sabaq_revision', 'remarks', 'grade', 'total_lines', 'mistakes', 'prompts']),
             'notices' => Notice::query()->published()
                 // A notice for one class is not for the parents of another.
                 ->where(fn ($query) => $query->whereIn('audience', ['all', 'students'])
@@ -292,6 +294,22 @@ class ParentPortalController extends Controller
         }
 
         return $rows;
+    }
+
+    /**
+     * The homework of the class, and how far this child is with it.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function homework(Student $student, StudentProfile $profile): array
+    {
+        return array_map(function (array $work) use ($student): array {
+            $file = $work['has_file'] ? route('parent.children.homework.attachment', [$student, $work['id']], false) : null;
+            // The page behind this address is for the office.
+            unset($work['url'], $work['has_file']);
+
+            return [...$work, 'file' => $file];
+        }, $profile->homework($student));
     }
 
     /** @return array<string, mixed> */

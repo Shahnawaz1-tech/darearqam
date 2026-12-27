@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\OnPlatform;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -15,16 +16,19 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $student_limit
  * @property int|null $staff_limit
  * @property int|null $branch_limit
+ * @property int|null $storage_limit In MB.
  * @property string|null $monthly_price
  * @property string|null $yearly_price
  * @property bool $is_active
  */
 class Plan extends Model
 {
+    use OnPlatform;
+
     protected $fillable = ['name', 'description', ...self::TERMS, 'is_active'];
 
     /** What a madrasa gets, and for how much. */
-    public const TERMS = ['student_limit', 'staff_limit', 'branch_limit', 'monthly_price', 'yearly_price'];
+    public const TERMS = ['student_limit', 'staff_limit', 'branch_limit', 'storage_limit', 'monthly_price', 'yearly_price'];
 
     protected function casts(): array
     {
@@ -32,6 +36,7 @@ class Plan extends Model
             'student_limit' => 'integer',
             'staff_limit' => 'integer',
             'branch_limit' => 'integer',
+            'storage_limit' => 'integer',
             'monthly_price' => 'decimal:2',
             'yearly_price' => 'decimal:2',
             'is_active' => 'boolean',

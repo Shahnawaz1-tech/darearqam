@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\KeepsMoneyRecords;
 use App\Models\Concerns\NumberedById;
+use App\Models\Concerns\OnPlatform;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,8 +14,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Money a madrasa paid the platform owner. It belongs to the platform, not to
- * the madrasa's own books, and never moves the end date by itself. One that the
- * madrasa sent waits until the platform has seen the money, and counts only then.
+ * the madrasa's own books. One that the madrasa sent waits until the platform, or
+ * a payment gateway, has seen the money, and counts only then.
  *
  * @property int $id
  * @property int $tenant_id
@@ -43,7 +44,7 @@ use Illuminate\Support\Facades\DB;
  */
 class PlanPayment extends Model
 {
-    use KeepsMoneyRecords, NumberedById;
+    use KeepsMoneyRecords, NumberedById, OnPlatform;
 
     /** The madrasa says it has paid. */
     public const WAITING = 'waiting';

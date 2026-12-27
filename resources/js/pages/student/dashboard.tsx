@@ -1,45 +1,54 @@
-import { Head, usePage, usePoll } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
+import { FileText, IdCard, MessageCircle } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { AdminPageContent } from '@/components/admin/admin-page-content';
+import { AdminPageHeader } from '@/components/admin/admin-page-header';
+import type { AttendanceDay } from '@/components/attendance/day-list';
+import type { DiaryEntry } from '@/components/classwork/diary-list';
 import {
-    ArrowLeft,
-    ArrowRight,
-    Bell,
-    CalendarCheck,
-    CalendarDays,
-    FileText,
-    GraduationCap,
-    Search,
-    Wallet,
-} from 'lucide-react';
-import { useStudentShell } from '@/layouts/student-layout';
+    HifzLessons,
+    type HifzLesson,
+} from '@/components/classwork/hifz-lessons';
+import type { Leave } from '@/components/classwork/leave-panel';
+import { NoticeList, type NoticeItem } from '@/components/classwork/notice-list';
+import { RemarkList, type Remark } from '@/components/classwork/remark-list';
+import { formatClock } from '@/components/classwork/shared';
+import { TodayLessons } from '@/components/classwork/today-lessons';
+import type { Period } from '@/components/classwork/week-timetable';
+import { Panels } from '@/components/dashboard/parts';
+import { Bar, formatDate } from '@/components/exams/shared';
+import type { WifaqResult } from '@/components/exams/wifaq-results';
+import type { PayAccount } from '@/components/finance/how-to-pay';
+import { Money, Panel, Stat, Stats } from '@/components/finance/shared';
 import {
+    ExamDates,
+    HoursChart,
+    PrayerStrip,
+    ResultCard,
+    type Prayer,
+    type StudentExam,
+    type StudentResult,
+    type StudentSubject,
+    type StudyDay,
+} from '@/components/student/dashboard-widgets';
+import {
+    HomeworkList,
+    type StudentHomework,
+} from '@/components/student/homework-list';
+import { Button } from '@/components/ui/button';
+import { useRefresh } from '@/hooks/use-refresh';
+import { useI18n } from '@/lib/i18n';
+import {
+    attendance,
     fees,
-    homework as homeworkRoute,
-    notices as noticesRoute,
+    homework,
+    idCard,
+    notices,
     results,
     timetable,
 } from '@/routes/student';
-import {
-    AttendanceGauge,
-    Discussion,
-    ExamResult,
-    FeeWidget,
-    HifzDiary,
-    HomeworkList,
-    HoursChart,
-    KpiCard,
-    Notices,
-    PrayerStrip,
-    QuickActions,
-    SectionTitle,
-    UpcomingClasses,
-} from '@/components/student/dashboard-widgets';
-import type { WifaqResult } from '@/components/exams/wifaq-results';
-import type { PayAccount } from '@/components/finance/how-to-pay';
-import type { DiaryEntry } from '@/components/classwork/diary-list';
-import { LeavePanel, type Leave } from '@/components/classwork/leave-panel';
-import { RemarkCategory } from '@/components/classwork/remark-list';
 
-export type Props = Record<string, unknown> & {
+export type Props = {
     student: {
         id: number;
         name: string;
@@ -50,14 +59,11 @@ export type Props = Record<string, unknown> & {
         photo: string | null;
     };
     kpis: {
-        student: string;
-        class: string;
-        roll: string;
         average: number;
         grade: string;
+        /** Against the exam before; none after the first exam. */
         trend: number | null;
         todayClasses: number;
-        nextClassMinutes: number | null;
         dueHomework: number;
         overdueHomework: number;
     };
@@ -66,88 +72,34 @@ export type Props = Record<string, unknown> & {
         name: string;
         academicYear: string | null;
     } | null;
-    subjects: {
-        id: number;
-        name: string;
-        code: string;
-        description: string;
-        status: string;
-        totalMarks: number;
-        passingMarks: number;
-        teacher: string;
-    }[];
-    upcoming: {
-        id: number;
-        subject: string;
-        topic: string;
-        teacher: string;
-        startsAt: string;
-        endsAt: string;
-        room: string;
-        liveUrl: string | null;
+    subjects: StudentSubject[];
+    upcoming: (Period & {
         isPast: boolean;
+        isCurrent: boolean;
         minutesUntil: number;
-    }[];
-    timetable: {
-        id: number;
-        weekday: number;
-        subject: string;
-        teacher: string;
-        startsAt: string;
-        endsAt: string;
-        room: string;
-        liveUrl: string | null;
-    }[];
-    homework: {
-        id: number;
-        title: string;
-        description: string;
-        course: string;
-        dueAt: string | null;
-        status: string;
-        attachment: string | null;
-        submissionText: string | null;
-        submissionFile: string | null;
-        feedback: string | null;
-        marks: number | null;
-        totalMarks: number | null;
-        overdue: boolean;
-    }[];
-    studyHours: {
-        thisWeek: number;
-        lastWeek: number;
-        days: {
-            label: string;
-            date: string;
-            hours: number;
-            lastWeekHours: number;
-        }[];
-    };
+    })[];
+    timetable: Period[];
+    homework: StudentHomework[];
+    studyHours: { thisWeek: number; lastWeek: number; days: StudyDay[] };
     attendance: {
         percent: number | null;
         present: number;
         absent: number;
+        /** Half days, leave and excused. */
         other: number;
         total: number;
+        /** Only on the attendance page. */
+        days: AttendanceDay[];
+        /** Only when the madrasa has set a limit. */
         trend: 'steady' | 'dropping' | null;
     };
     threads: {
         id: number;
         title: string;
-        tag: string;
         author: string;
-        createdAt: string;
-        messages: {
-            id: number;
-            author: string;
-            body: string;
-            tag: string;
-            createdAt: string;
-        }[];
+        messages: { id: number; author: string; body: string }[];
     }[];
-    messages: Props['threads'];
     fees: {
-        month: string;
         amount: number;
         paid: number;
         balance: number;
@@ -158,480 +110,328 @@ export type Props = Record<string, unknown> & {
             title: string;
             amount: number;
             paid: number;
+            balance: number;
+            late: boolean;
             dueDate: string | null;
-            status: string;
             receipts: { number: string; amount: number; paidOn: string }[];
         }[];
     };
-    latestResult: {
-        exam: string;
-        date: string | null;
-        marks: number;
-        total: number;
-        percent: number;
-        grade: string;
-        examId: number;
-        subjects: { name: string; marks: number; total: number }[];
-    } | null;
-    resultsHistory: {
-        exam: string;
-        date: string | null;
-        marks: number;
-        total: number;
-        percent: number;
-        grade: string;
-        examId: number;
-        subjects: { name: string; marks: number; total: number }[];
-    }[];
+    latestResult: StudentResult | null;
+    resultsHistory: StudentResult[];
     wifaqResults: WifaqResult[];
     howToPay: PayAccount | null;
-    upcomingExams: {
-        id: number;
-        title: string;
-        date: string | null;
-        subject: string | null;
-        time: string | null;
-        hall: string | null;
-    }[];
+    upcomingExams: StudentExam[];
     hifz: {
         enrolled: boolean;
         parasDone: number;
-        today: {
-            id: number;
-            date: string;
-            type: string;
-            from: string;
-            to: string;
-            rating: string | null;
-            remarks: string | null;
-            teacher: string;
-        }[];
-        recent: Props['hifz']['today'];
+        today: HifzLesson[];
+        recent: HifzLesson[];
     };
-    remarks: {
-        id: number;
-        category: string;
-        body: string;
-        date: string;
-        teacher: string;
-    }[];
+    remarks: Remark[];
     leave: Leave[];
     diary: DiaryEntry[];
-    notices: {
-        id: number;
-        title: string;
-        body: string;
-        type: string;
-        date: string | null;
-        isNew: boolean;
-    }[];
-    prayer: {
-        city: string | null;
-        hijri: string | null;
-        times: { name: string; time: string }[];
-    };
-    flash?: { student_success?: string };
+    notices: NoticeItem[];
+    prayer: Prayer;
 };
 
 export default function StudentDashboard(props: Props) {
-    const { t, search, setSearch, lang } = useStudentShell();
-    const page = usePage<Props>();
-    usePoll(
+    const { student, kpis, currentDarja, upcoming, hifz } = props;
+    const { t, n, locale } = useI18n();
+    useRefresh(
         30000,
-        {
-            only: [
-                'student',
-                'kpis',
-                'upcoming',
-                'timetable',
-                'homework',
-                'studyHours',
-                'attendance',
-                'threads',
-                'messages',
-                'fees',
-                'latestResult',
-                'resultsHistory',
-                'wifaqResults',
-                'howToPay',
-                'upcomingExams',
-                'hifz',
-                'remarks',
-                'leave',
-                'notices',
-                'prayer',
-            ],
-        },
+        [
+            'student',
+            'kpis',
+            'upcoming',
+            'homework',
+            'studyHours',
+            'attendance',
+            'threads',
+            'fees',
+            'latestResult',
+            'upcomingExams',
+            'hifz',
+            'remarks',
+            'notices',
+            'prayer',
+        ],
         { background: 'pause' },
     );
-
-    const query = search.trim().toLocaleLowerCase();
-    const matches = (values: (string | null | undefined)[]) =>
-        !query ||
-        values.some((value) => value?.toLocaleLowerCase().includes(query));
-    const homework = props.homework.filter((item) =>
-        matches([item.title, item.description, item.course, item.status]),
-    );
-    const notices = props.notices.filter((item) =>
-        matches([item.title, item.body, item.type]),
-    );
-    const threads = page.props.messages ?? props.threads;
-    const nextClassText =
-        props.kpis.nextClassMinutes === null
-            ? '—'
-            : props.kpis.nextClassMinutes <= 0
-              ? t.past
-              : `${props.kpis.nextClassMinutes} min`;
-    const trendText = !props.latestResult
-        ? t.noResult
-        : props.kpis.trend === null
-          ? t.average
-          : `${props.kpis.trend >= 0 ? '+' : ''}${props.kpis.trend}% ${t.trend}`;
-    const shortcutItems = [
-        [CalendarDays, t.timetableNav, timetable.url()],
-        [FileText, t.homeworkNav, homeworkRoute.url()],
-        [GraduationCap, t.examsNav, results.url()],
-        [Wallet, t.feesNav, fees.url()],
-        [Bell, t.noticesNav, noticesRoute.url()],
-    ] as const;
-    const DirectionIcon = lang !== 'en' ? ArrowLeft : ArrowRight;
+    const next = upcoming.find((lesson) => lesson.minutesUntil > 0);
+    const waiting = props.homework.filter((work) => work.status === 'pending');
+    const className = currentDarja?.name || student.class;
 
     return (
         <>
-            <Head title={t.dashboardTitle} />
-            <main
-                id="dashboard"
-                className="w-full min-w-0 overflow-x-clip bg-[var(--page)] p-3 sm:p-5 xl:p-6"
-            >
-                <div className="mx-auto flex w-full max-w-[1680px] min-w-0 flex-col gap-4">
-                    <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                        <div className="flex items-center gap-3">
-                            <span className="flex size-11 items-center justify-center rounded-xl border border-[var(--student-border)] bg-card text-[var(--brand)]">
-                                <GraduationCap className="size-5" />
-                            </span>
-                            <div>
-                                <h1 className="text-xl font-bold text-foreground sm:text-2xl">
-                                    {t.dashboardTitle}
-                                </h1>
-                                <p className="text-xs text-muted-foreground">
-                                    {t.breadcrumb}{' '}
-                                    <DirectionIcon className="mx-1 inline size-3" />{' '}
-                                    {t.dashboardTitle}
-                                </p>
-                            </div>
+            <Head title={t('studentHome.title')} />
+            <AdminPageContent>
+                <AdminPageHeader
+                    title={t('teacherHome.welcome', { name: student.name })}
+                    description={
+                        [
+                            className,
+                            currentDarja?.academicYear ?? student.academicYear,
+                            student.roll &&
+                                t('studentHome.roll', { roll: student.roll }),
+                        ]
+                            .filter(Boolean)
+                            .join(' · ') || t('studentHome.noClass')
+                    }
+                    actions={
+                        <div className="flex flex-wrap gap-2">
+                            <Button asChild variant="outline">
+                                <Link href={idCard.url()}>
+                                    <IdCard aria-hidden="true" />
+                                    {t('nav.myIdCard')}
+                                </Link>
+                            </Button>
+                            <Button asChild variant="outline">
+                                <Link href="/student/leave-requests">
+                                    <FileText aria-hidden="true" />
+                                    {t('studentHome.askLeave')}
+                                </Link>
+                            </Button>
+                            <Button asChild>
+                                <Link href="/student/discussions">
+                                    <MessageCircle aria-hidden="true" />
+                                    {t('messages.classes')}
+                                </Link>
+                            </Button>
                         </div>
-                        <label className="flex h-10 min-w-0 items-center gap-2 rounded-xl border border-[var(--student-border)] bg-card px-3 text-muted-foreground shadow-sm sm:max-w-xs sm:flex-1">
-                            <Search
-                                className="size-4 shrink-0"
-                                aria-hidden="true"
-                            />
-                            <input
-                                value={search}
-                                onChange={(event) =>
-                                    setSearch(event.target.value)
-                                }
-                                placeholder={t.search}
-                                aria-label={t.search}
-                                className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-muted-foreground"
-                            />
-                        </label>
-                        <div className="flex flex-wrap items-center gap-2">
-                            {shortcutItems.map(([Icon, label, href], i) => (
-                                <a
-                                    key={href}
-                                    href={href}
-                                    title={label}
-                                    aria-label={label}
-                                    className="flex size-9 items-center justify-center rounded-full border bg-card shadow-sm transition hover:-translate-y-0.5 hover:shadow"
-                                    style={{
-                                        borderColor: [
-                                            'var(--info)',
-                                            'var(--warn)',
-                                            'var(--ok)',
-                                            'var(--danger)',
-                                            'var(--brand)',
-                                        ][i],
-                                        color: [
-                                            'var(--info)',
-                                            '#a56a00',
-                                            'var(--ok)',
-                                            'var(--danger)',
-                                            'var(--brand)',
-                                        ][i],
-                                    }}
-                                >
-                                    <Icon className="size-4" />
-                                </a>
-                            ))}
-                        </div>
-                    </div>
-
-                    <PrayerStrip prayer={props.prayer} t={t} />
-
-                    <section className={panel}>
-                        <SectionTitle>{t.classPlacement}</SectionTitle>
-                        <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-                            <p>
-                                <span className="text-muted-foreground">
-                                    {t.classesNav}:{' '}
-                                </span>
-                                <strong>
-                                    {(props.currentDarja?.name ??
-                                        props.student.class) ||
-                                        t.noClass}
-                                </strong>
-                            </p>
-                            <p>
-                                <span className="text-muted-foreground">
-                                    {t.academicSession}:{' '}
-                                </span>
-                                <strong>
-                                    {props.currentDarja?.academicYear ??
-                                        props.student.academicYear ??
-                                        '—'}
-                                </strong>
-                            </p>
-                            <p>
-                                <span className="text-muted-foreground">
-                                    {t.subjectsTitle}:{' '}
-                                </span>
-                                <strong>
-                                    {props.subjects.length
-                                        ? props.subjects
-                                              .map((subject) => subject.name)
-                                              .join(', ')
-                                        : t.noSubjects}
-                                </strong>
-                            </p>
-                        </div>
-                    </section>
-
-                    {props.flash?.student_success && (
-                        <p
-                            role="status"
-                            aria-live="polite"
-                            className="rounded-lg bg-success-soft px-4 py-3 text-sm text-success-ink"
-                        >
-                            {props.flash.student_success}
-                        </p>
-                    )}
-
-                    <section aria-labelledby="student-kpis-title">
-                        <h2 id="student-kpis-title" className="sr-only">
-                            {t.today}
-                        </h2>
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                            <KpiCard
-                                label={t.gpa}
-                                value={
-                                    props.latestResult
-                                        ? `${props.kpis.average}% · ${props.kpis.grade}`
-                                        : '—'
-                                }
-                                detail={t.average}
-                                trend={trendText}
-                                Icon={GraduationCap}
-                                tone="brand"
-                            />
-                            <KpiCard
-                                label={t.classesToday}
-                                value={props.kpis.todayClasses}
-                                detail={`${t.nextClass}: ${nextClassText}`}
-                                Icon={CalendarDays}
-                                tone="ok"
-                            />
-                            <KpiCard
-                                label={t.dueHomework}
-                                value={props.kpis.dueHomework}
-                                detail={`${t.overdue}: ${props.kpis.overdueHomework}`}
-                                Icon={FileText}
-                                tone="warn"
-                            />
-                            <KpiCard
-                                label={t.attendance}
-                                value={
-                                    props.attendance.percent !== null
-                                        ? `${props.attendance.percent}%`
-                                        : '—'
-                                }
-                                detail={`${t.present}: ${props.attendance.present} · ${t.absent}: ${props.attendance.absent}`}
-                                Icon={CalendarCheck}
-                                tone="info"
-                            />
-                        </div>
-                    </section>
-
-                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                        <section id="timetable" className={panel}>
-                            <SectionTitle>{t.upcomingClasses}</SectionTitle>
-                            <UpcomingClasses items={props.upcoming} t={t} />
-                        </section>
-                        <section id="homework" className={panel}>
-                            <SectionTitle>{t.assignments}</SectionTitle>
-                            <HomeworkList items={homework} t={t} />
-                        </section>
-                        <section className={panel}>
-                            <SectionTitle>{t.hours}</SectionTitle>
-                            <HoursChart
-                                data={props.studyHours.days}
-                                thisWeek={props.studyHours.thisWeek}
-                                lastWeek={props.studyHours.lastWeek}
-                                t={t}
-                            />
-                        </section>
-                    </div>
-
-                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                        <section id="discussions" className={panel}>
-                            <SectionTitle
-                                action={
-                                    <a
-                                        href="/student/discussions"
-                                        className="text-xs font-semibold text-[var(--brand)]"
-                                    >
-                                        {t.viewAll}
-                                    </a>
-                                }
-                            >
-                                {t.discussions}
-                            </SectionTitle>
-                            <Discussion items={threads} t={t} />
-                        </section>
-                        <section id="attendance" className={panel}>
-                            <SectionTitle>{t.attendance}</SectionTitle>
-                            <AttendanceGauge
-                                value={props.attendance.percent}
-                                present={props.attendance.present}
-                                absent={props.attendance.absent}
-                                other={props.attendance.other}
-                                total={props.attendance.total}
-                                trend={props.attendance.trend}
-                                t={t}
-                            />
-                        </section>
-                        <section className={panel}>
-                            <SectionTitle>{t.quickActions}</SectionTitle>
-                            <QuickActions t={t} />
-                        </section>
-                    </div>
-
-                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                        <section id="results" className={panel}>
-                            <SectionTitle>{t.results}</SectionTitle>
-                            <ExamResult
-                                result={props.latestResult}
-                                exams={props.upcomingExams}
-                                t={t}
-                            />
-                        </section>
-                        <section id="fees" className={panel}>
-                            <SectionTitle>{t.fees}</SectionTitle>
-                            <FeeWidget fees={props.fees} t={t} />
-                        </section>
-                        {props.hifz.enrolled && (
-                            <section id="hifz" className={panel}>
-                                <SectionTitle>{t.hifz}</SectionTitle>
-                                <HifzDiary hifz={props.hifz} t={t} />
-                            </section>
-                        )}
-                    </div>
-
-                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                        <section className={panel}>
-                            <SectionTitle>{t.teacherRemarks}</SectionTitle>
-                            {props.remarks.length ? (
-                                <ul className="space-y-3">
-                                    {props.remarks.map((remark) => (
-                                        <li
-                                            key={remark.id}
-                                            className="border-s-2 border-[var(--brand)] ps-3"
-                                        >
-                                            <div className="flex justify-between gap-2">
-                                                <strong className="text-xs">
-                                                    <RemarkCategory
-                                                        value={remark.category}
-                                                    />
-                                                </strong>
-                                                <span className="text-[10px] text-muted-foreground">
-                                                    {new Date(
-                                                        remark.date,
-                                                    ).toLocaleDateString(
-                                                        lang === 'en' ? 'en-PK' : `${lang}-PK`,
-                                                    )}
-                                                </span>
-                                            </div>
-                                            <p className="mt-1 text-xs text-foreground/80">
-                                                {remark.body}
-                                            </p>
-                                            <p className="text-[10px] text-muted-foreground">
-                                                {t.teacher}: {remark.teacher}
-                                            </p>
-                                        </li>
-                                    ))}
-                                </ul>
+                    }
+                />
+                {!className && (
+                    <p className="rounded-xl bg-warning-soft px-4 py-3 text-sm text-warning-ink">
+                        {t('studentHome.noClassHint')}
+                    </p>
+                )}
+                <PrayerStrip prayer={props.prayer} />
+                <Stats>
+                    <Stat
+                        label={t('teacherHome.lessonsToday')}
+                        value={n(kpis.todayClasses)}
+                        href={timetable.url()}
+                        hint={
+                            next &&
+                            t('studentHome.nextLesson', {
+                                time: formatClock(next.startsAt, locale),
+                            })
+                        }
+                    />
+                    <Stat
+                        label={t('parent.homeworkLeft')}
+                        value={n(kpis.dueHomework)}
+                        href={homework.url()}
+                        tone={kpis.overdueHomework > 0 ? 'bad' : 'plain'}
+                        hint={
+                            kpis.overdueHomework > 0
+                                ? t('parent.homeworkLate', {
+                                      count: n(kpis.overdueHomework),
+                                  })
+                                : undefined
+                        }
+                    />
+                    <Stat
+                        label={t('nav.attendance')}
+                        href={attendance.url()}
+                        value={
+                            props.attendance.percent === null ? (
+                                '—'
                             ) : (
-                                <p className="py-5 text-center text-sm text-muted-foreground">
-                                    {t.noRemarks}
+                                <bdi>{n(props.attendance.percent)}%</bdi>
+                            )
+                        }
+                        tone={
+                            props.attendance.trend === 'dropping'
+                                ? 'bad'
+                                : 'plain'
+                        }
+                        hint={
+                            props.attendance.trend === 'dropping'
+                                ? t('studentHome.attendanceLow')
+                                : props.attendance.total > 0
+                                  ? t('studentHome.presentAbsent', {
+                                        present: n(props.attendance.present),
+                                        absent: n(props.attendance.absent),
+                                    })
+                                  : t('parent.noAttendance')
+                        }
+                    />
+                    <Stat
+                        label={t('studentHome.latestResult')}
+                        href={results.url()}
+                        value={
+                            props.latestResult ? (
+                                <bdi>
+                                    {n(kpis.average)}% · {kpis.grade}
+                                </bdi>
+                            ) : (
+                                '—'
+                            )
+                        }
+                        hint={
+                            kpis.trend === null ? undefined : (
+                                <>
+                                    <bdi dir="ltr">
+                                        {kpis.trend > 0 ? '+' : ''}
+                                        {n(kpis.trend)}%
+                                    </bdi>{' '}
+                                    {t('studentHome.sinceLastExam')}
+                                </>
+                            )
+                        }
+                    />
+                </Stats>
+
+                <Panels>
+                    <Panel
+                        title={t('teacherHome.today')}
+                        actions={<More href={timetable.url()} />}
+                    >
+                        <TodayLessons
+                            empty={t('studentHome.noLessons')}
+                            lessons={upcoming.map((lesson) => ({
+                                ...lesson,
+                                title: lesson.subject ?? '',
+                                details: [lesson.teacher, lesson.room],
+                            }))}
+                        />
+                    </Panel>
+                    <Panel
+                        title={t('homework.title')}
+                        actions={<More href={homework.url()} />}
+                    >
+                        <HomeworkList
+                            items={waiting.slice(0, 4)}
+                            empty={t('parent.homeworkDone')}
+                        />
+                    </Panel>
+                    {hifz.enrolled && (
+                        <Panel title={t('studentHome.hifz')}>
+                            <div>
+                                <p className="mb-1.5 text-sm">
+                                    {t('studentHome.parasDone', {
+                                        count: n(hifz.parasDone),
+                                    })}
+                                </p>
+                                <Bar
+                                    value={(hifz.parasDone / 30) * 100}
+                                    tone="good"
+                                />
+                            </div>
+                            <HifzLessons
+                                lessons={
+                                    hifz.today.length > 0
+                                        ? hifz.today
+                                        : hifz.recent.slice(0, 4)
+                                }
+                            />
+                        </Panel>
+                    )}
+                    <Panel
+                        title={t('nav.notices')}
+                        actions={<More href={notices.url()} />}
+                    >
+                        <NoticeList short notices={props.notices.slice(0, 4)} />
+                    </Panel>
+                    <Panel
+                        title={t('parent.nextExams')}
+                        actions={<More href={results.url()} />}
+                    >
+                        <ExamDates exams={props.upcomingExams.slice(0, 5)} />
+                    </Panel>
+                    {props.latestResult && (
+                        <Panel title={t('studentHome.latestResult')}>
+                            <ResultCard result={props.latestResult} />
+                        </Panel>
+                    )}
+                    {props.fees.amount > 0 && (
+                        <Panel
+                            title={t('nav.fees')}
+                            actions={<More href={fees.url()} />}
+                        >
+                            <p className="text-sm">
+                                {t('finance.left')}:{' '}
+                                <Money
+                                    value={props.fees.balance}
+                                    className="text-lg font-bold"
+                                />
+                            </p>
+                            {props.fees.balance > 0 && props.fees.dueDate && (
+                                <p
+                                    className={`text-sm ${props.fees.overdue ? 'font-medium text-danger-ink' : 'text-muted-foreground'}`}
+                                >
+                                    {t(
+                                        props.fees.overdue
+                                            ? 'homework.wasDue'
+                                            : 'homework.due',
+                                        {
+                                            date: formatDate(
+                                                props.fees.dueDate,
+                                                locale,
+                                            ),
+                                        },
+                                    )}
                                 </p>
                             )}
-                        </section>
-                        <section id="leave" className={panel}>
-                            <SectionTitle>{t.leaveRequests}</SectionTitle>
-                            <LeavePanel
-                                compact
-                                leave={props.leave}
-                                url="/student/leave-requests"
-                            />
-                        </section>
-                        <section id="notices" className={panel}>
-                            <SectionTitle>{t.notices}</SectionTitle>
-                            <Notices items={notices} t={t} />
-                        </section>
-                    </div>
-
-                    <section className={panel}>
-                        <SectionTitle>{t.exams}</SectionTitle>
-                        {props.upcomingExams.length ? (
-                            <div className="grid gap-2 sm:grid-cols-2">
-                                {props.upcomingExams.slice(0, 4).map((exam) => (
-                                    <div
-                                        key={`exam-${exam.id}-${exam.subject}`}
-                                        className="rounded-lg border border-border p-3"
-                                    >
-                                        <p className="text-xs font-semibold">
-                                            {exam.subject || exam.title}
-                                        </p>
-                                        <p className="mt-1 text-[10px] text-muted-foreground">
-                                            {exam.date
-                                                ? new Date(
-                                                      exam.date,
-                                                  ).toLocaleDateString(
-                                                      lang === 'en' ? 'en-PK' : `${lang}-PK`,
-                                                  )
-                                                : '—'}{' '}
-                                            {exam.time ?? ''}
-                                        </p>
-                                    </div>
-                                ))}
-                            </div>
-                        ) : (
-                            <p className="py-4 text-center text-sm text-muted-foreground">
-                                {t.noExams}
-                            </p>
-                        )}
-                    </section>
-
-                    <footer className="flex flex-col justify-between gap-1 border-t border-[var(--student-border)] px-1 py-4 text-[11px] text-muted-foreground sm:flex-row">
-                        <span>{page.props.tenancy.current?.name}</span>
-                        <span>
-                            © {new Date().getFullYear()} · {t.year}
-                        </span>
-                    </footer>
-                </div>
-            </main>
+                        </Panel>
+                    )}
+                    {props.remarks.length > 0 && (
+                        <Panel title={t('remarks.title')}>
+                            <RemarkList remarks={props.remarks} />
+                        </Panel>
+                    )}
+                    {props.threads.length > 0 && (
+                        <Panel
+                            title={t('messages.classes')}
+                            actions={<More href="/student/discussions" />}
+                        >
+                            <Discussions threads={props.threads} />
+                        </Panel>
+                    )}
+                    <Panel
+                        title={t('studentHome.hours')}
+                        hint={t('studentHome.hoursHint')}
+                        actions={<More href={attendance.url()} />}
+                    >
+                        <HoursChart {...props.studyHours} />
+                    </Panel>
+                </Panels>
+            </AdminPageContent>
         </>
     );
 }
 
-const panel =
-    'scroll-mt-24 rounded-xl border border-[var(--student-border)] bg-[var(--student-card)] p-4 shadow-[var(--student-shadow)] sm:p-5';
+function Discussions({ threads }: Pick<Props, 'threads'>) {
+    return (
+        <ul className="divide-y divide-border text-sm">
+            {threads.map((thread) => (
+                <li key={thread.id} className="py-2.5 first:pt-0">
+                    <Link
+                        href={`/student/discussions/${thread.id}`}
+                        className="font-medium break-words text-brand-ink underline-offset-4 hover:underline"
+                    >
+                        <bdi>{thread.title}</bdi>
+                    </Link>
+                    {thread.messages[0] && (
+                        <p className="mt-0.5 line-clamp-2 text-xs break-words text-muted-foreground">
+                            <bdi>{thread.messages[0].author}</bdi>
+                            {': '}
+                            <bdi>{thread.messages[0].body}</bdi>
+                        </p>
+                    )}
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+function More({ href }: { href: string }): ReactNode {
+    const { t } = useI18n();
+
+    return (
+        <Button asChild size="sm" variant="outline">
+            <Link href={href}>{t('studentProfile.seeAll')}</Link>
+        </Button>
+    );
+}

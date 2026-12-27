@@ -6,6 +6,7 @@ use App\Models\AcademicSession;
 use App\Models\MadrasaClass;
 use App\Models\Student;
 use App\Models\StudentSection;
+use App\Models\User;
 use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
 use Illuminate\Foundation\Http\FormRequest;
@@ -86,7 +87,7 @@ class StoreStudentRequest extends FormRequest
             ],
             'roll_number' => ['nullable', 'string', 'max:30'],
             'phone' => ['nullable', 'string', 'regex:/^(?:\+92|0)3\d{2}[- ]?\d{7}$/', 'max:32'],
-            'email' => [Rule::requiredIf(fn (): bool => $this->boolean('create_student_account')), 'nullable', 'email', 'max:150', Rule::unique('users', 'email')->ignore($this->route('student')?->user_id)],
+            'email' => [Rule::requiredIf(fn (): bool => $this->boolean('create_student_account')), 'nullable', 'email', 'max:150', Rule::unique(User::class, 'email')->ignore($this->route('student')?->user_id)],
             'gender' => ['required', Rule::in(['male', 'female', 'other'])],
             'date_of_birth' => [Rule::requiredIf(fn (): bool => $this->boolean('admission_mode')), 'nullable', 'date', 'before_or_equal:today'],
             'b_form' => ['nullable', 'string', 'regex:/^\d{5}-\d{7}-\d$/', 'max:20'],

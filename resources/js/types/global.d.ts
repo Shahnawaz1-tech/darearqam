@@ -20,6 +20,12 @@ declare module '@inertiajs/core' {
             }[];
             auth: Auth;
             tenancy: Tenancy;
+            /** The madrasa whose own address this is, known also before signing in. */
+            madrasaHost: {
+                name: string;
+                logo_url: string;
+                website: boolean;
+            } | null;
             sidebarOpen: boolean;
             pendingInvitations: number;
             [key: string]: unknown;

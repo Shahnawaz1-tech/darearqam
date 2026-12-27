@@ -204,6 +204,10 @@ html[lang='ur'] :is(.truncate, [class*='line-clamp-'], [data-slot='label']) {
 html[lang='ur'] :is(.finance-page, .platform-page) :is(.text-xs, .text-sm) {
     line-height: 1.9;
 }
+/* And in the figures at the top of a page. */
+html[lang='ur'] [data-slot='stat'] :is(dt, dd) {
+    line-height: 1.9;
+}
 /* The same in a dialog, which stands outside its page. */
 html[lang='ur']
     :is([data-slot='dialog-description'], [data-slot='dialog-content'] form p) {
@@ -229,6 +233,14 @@ html[lang='ar'] :is(h1, h2) {
 html[lang='ar'] body {
     font-family: 'Noto Naskh Arabic', serif;
     line-height: 1.8;
+}
+
+/* ID cards: numbers and English names in narrow letters, so that none is cut. */
+html[lang='ur'] .id-card {
+    font-family: 'Instrument Sans', 'Noto Nastaliq Urdu', serif;
+}
+html[lang='ar'] .id-card {
+    font-family: 'Instrument Sans', 'Noto Naskh Arabic', serif;
 }
 
 /* ── Light theme (default) ─────────────────────────────────────── */

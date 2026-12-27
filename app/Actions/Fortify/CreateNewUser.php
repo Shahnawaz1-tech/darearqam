@@ -7,6 +7,8 @@ use App\Enums\RegistrationAccountType;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Notifications\RegistrationStatusNotification;
+use App\Tenancy\MadrasaHost;
+use App\Tenancy\PlatformDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Validator;
@@ -34,6 +36,8 @@ class CreateNewUser implements CreatesNewUsers
         RateLimiter::hit($key, 3600);
 
         $input['madrasa_code'] = is_string($input['madrasa_code'] ?? null) ? mb_strtolower(trim($input['madrasa_code'])) : null;
+        // At a madrasa's own address nobody registers with another one.
+        $input['madrasa_code'] = MadrasaHost::current()->slug ?? $input['madrasa_code'];
         $validated = Validator::make($input, [
             'name' => ['required', 'string', 'max:255'],
             'email' => [
@@ -45,7 +49,7 @@ class CreateNewUser implements CreatesNewUsers
             ],
             'phone' => ['nullable', 'string', 'max:32'],
             'account_type' => ['required', Rule::in(RegistrationAccountType::values())],
-            'madrasa_code' => ['required', 'string', 'max:80', Rule::exists('tenants', 'slug')->where('status', Tenant::STATUS_ACTIVE)],
+            'madrasa_code' => ['required', 'string', 'max:80', Rule::exists(Tenant::class, 'slug')->where('status', Tenant::STATUS_ACTIVE)],
             'password' => $this->passwordRules(),
         ], ['madrasa_code.exists' => __('No madrasa has this code. Ask the madrasa office for it.')])->validate();
 
@@ -64,7 +68,7 @@ class CreateNewUser implements CreatesNewUsers
             $user->registration_tenant_id = $tenant->id;
             $user->save();
 
-            DB::table('user_approval_logs')->insert([
+            PlatformDatabase::table('user_approval_logs')->insert([
                 'user_id' => $user->id, 'performed_by' => null, 'action' => 'submitted', 'tenant_id' => $tenant->id,
                 'previous_status' => null, 'new_status' => 'pending',
                 'created_at' => now(), 'updated_at' => now(),

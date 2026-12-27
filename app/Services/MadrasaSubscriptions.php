@@ -21,7 +21,7 @@ class MadrasaSubscriptions
 {
     private const OPENED = [Tenant::STATUS_ACTIVE, Tenant::STATUS_SUSPENDED];
 
-    private const LIMITS = ['student_limit_override', 'staff_limit_override', 'branch_limit_override'];
+    private const LIMITS = ['student_limit_override', 'staff_limit_override', 'branch_limit_override', 'storage_limit_override'];
 
     /** The first period of a madrasa that opens, from the plan and last day it was just given. */
     public function begin(Tenant $madrasa, User $actor, ?string $billing = null): Subscription
@@ -37,7 +37,7 @@ class MadrasaSubscriptions
      * another way of paying begins a new period today. A new last day only
      * corrects the period there is; renew() adds one.
      *
-     * @param  array{plan_id: int|null, billing?: string|null, price?: string|null, access_ends_on: string|null, student_limit_override: int|null, staff_limit_override?: int|null, branch_limit_override?: int|null, note?: string|null}  $data
+     * @param  array{plan_id: int|null, billing?: string|null, price?: string|null, access_ends_on: string|null, student_limit_override: int|null, staff_limit_override?: int|null, branch_limit_override?: int|null, storage_limit_override?: int|null, note?: string|null}  $data
      */
     public function change(Tenant $madrasa, User $actor, array $data): void
     {
@@ -158,7 +158,7 @@ class MadrasaSubscriptions
      * A new last day that came with a payment. For a plan that is a renewal; a
      * trial, or an earlier day, only moves. The caller holds the lock and logs it.
      */
-    public function paidUntil(Tenant $madrasa, User $actor, string $endsOn): void
+    public function paidUntil(Tenant $madrasa, ?User $actor, string $endsOn): void
     {
         $last = $this->last($madrasa);
         $startsOn = $this->renewsFrom($madrasa);
@@ -222,7 +222,7 @@ class MadrasaSubscriptions
         ];
     }
 
-    private function extend(Tenant $madrasa, User $actor, string $startsOn, string $endsOn, string $billing, ?string $price, ?string $key = null): Subscription
+    private function extend(Tenant $madrasa, ?User $actor, string $startsOn, string $endsOn, string $billing, ?string $price, ?string $key = null): Subscription
     {
         $last = $this->last($madrasa);
         if ($last->isOpen($madrasa->today())) {
@@ -235,7 +235,7 @@ class MadrasaSubscriptions
         return $this->open($madrasa, $actor, $plan, $billing, $price ?? $plan->price($billing), $startsOn, $key);
     }
 
-    private function open(Tenant $madrasa, User $actor, ?Plan $plan, ?string $billing, ?string $price, string $startsOn, ?string $key = null): Subscription
+    private function open(Tenant $madrasa, ?User $actor, ?Plan $plan, ?string $billing, ?string $price, string $startsOn, ?string $key = null): Subscription
     {
         $endsOn = $madrasa->access_ends_on?->toDateString();
 
@@ -250,8 +250,9 @@ class MadrasaSubscriptions
             'ends_on' => $endsOn,
             'state' => Subscription::RUNNING,
             'request_key' => $key,
-            'created_by' => $actor->id,
-            'created_by_name' => $actor->name,
+            // Nobody, when someone paid online and the account is gone since.
+            'created_by' => $actor?->id,
+            'created_by_name' => $actor?->name,
         ]);
     }
 

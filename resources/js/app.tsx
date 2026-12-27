@@ -24,7 +24,9 @@ void createInertiaApp({
         const tenancy = page.props.tenancy as
             | { current: { name: string } | null }
             | undefined;
-        const name = site?.name || tenancy?.current?.name || appName;
+        const host = page.props.madrasaHost as { name: string } | null;
+        const name =
+            site?.name || tenancy?.current?.name || host?.name || appName;
 
         return title && title !== name ? `${title} - ${name}` : name;
     },

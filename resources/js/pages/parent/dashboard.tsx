@@ -1,11 +1,19 @@
 import { Head, Link } from '@inertiajs/react';
-import { GraduationCap } from 'lucide-react';
+import {
+    Award,
+    Bell,
+    BookOpenCheck,
+    CalendarCheck,
+    GraduationCap,
+    MessageCircle,
+    Wallet,
+} from 'lucide-react';
 import { AdminPageContent } from '@/components/admin/admin-page-content';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
 import { Badge } from '@/components/classwork/conversation';
 import { EmptyCard, formatDateTime } from '@/components/classwork/shared';
 import { cardClass } from '@/components/exams/shared';
-import { Panel } from '@/components/finance/shared';
+import { Money, Panel } from '@/components/finance/shared';
 import { Button } from '@/components/ui/button';
 import { useRefresh } from '@/hooks/use-refresh';
 import { useI18n } from '@/lib/i18n';
@@ -33,6 +41,16 @@ type News = {
     isNew: boolean;
 };
 
+/** What parents come for most, one click away. */
+const LINKS = [
+    { label: 'nav.attendance', to: '?view=attendance', icon: CalendarCheck },
+    { label: 'nav.homework', to: '?view=studies', icon: BookOpenCheck },
+    { label: 'nav.results', to: '?view=results', icon: Award },
+    { label: 'nav.fees', to: '?view=fees', icon: Wallet },
+    { label: 'nav.notices', to: '?view=notices', icon: Bell },
+    { label: 'messages.title', to: '/messages', icon: MessageCircle },
+] as const;
+
 export default function ParentDashboard({
     children,
     news,
@@ -40,8 +58,11 @@ export default function ParentDashboard({
     children: ChildSummary[];
     news: News[];
 }) {
-    const { t } = useI18n();
+    const { t, n } = useI18n();
     useRefresh(60000, ['children', 'news']);
+    // What the parents have not seen yet comes first; the rest waits below the children.
+    const fresh = news.filter((item) => item.isNew);
+    const seen = news.filter((item) => !item.isNew);
 
     return (
         <>
@@ -51,16 +72,24 @@ export default function ParentDashboard({
                     title={t('parent.title')}
                     description={t('parent.description')}
                 />
-                {news.length > 0 && <AttendanceNews news={news} />}
+                {fresh.length > 0 && (
+                    <AttendanceNews
+                        title={t('parent.attendanceNews')}
+                        news={fresh}
+                    />
+                )}
                 {children.length === 0 ? (
                     <EmptyCard>{t('parent.noChildren')}</EmptyCard>
                 ) : (
                     <ul className="grid gap-4 md:grid-cols-2">
                         {children.map((child) => (
-                            <li key={child.id}>
+                            <li
+                                key={child.id}
+                                className={`${cardClass} flex min-w-0 flex-col`}
+                            >
                                 <Link
                                     href={`/parent/children/${child.id}`}
-                                    className={`${cardClass} block h-full transition hover:border-brand focus-visible:outline-2 focus-visible:outline-brand`}
+                                    className="block rounded-lg hover:text-brand-ink focus-visible:outline-2 focus-visible:outline-brand"
                                 >
                                     <div className="flex items-center gap-4">
                                         {child.photo ? (
@@ -70,8 +99,11 @@ export default function ParentDashboard({
                                                 className="size-14 rounded-full object-cover"
                                             />
                                         ) : (
-                                            <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-brand/10 text-brand">
-                                                <GraduationCap className="size-6" />
+                                            <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-brand/10 text-brand-ink">
+                                                <GraduationCap
+                                                    className="size-6"
+                                                    aria-hidden="true"
+                                                />
                                             </span>
                                         )}
                                         <div className="min-w-0 flex-1">
@@ -93,7 +125,9 @@ export default function ParentDashboard({
                                         {child.unreadMessages > 0 && (
                                             <Badge>
                                                 {t('parent.newMessages', {
-                                                    count: child.unreadMessages,
+                                                    count: n(
+                                                        child.unreadMessages,
+                                                    ),
                                                 })}
                                             </Badge>
                                         )}
@@ -108,7 +142,7 @@ export default function ParentDashboard({
                                                     {child.attendance
                                                         .percent === null
                                                         ? '—'
-                                                        : `${child.attendance.percent}%`}
+                                                        : `${n(child.attendance.percent)}%`}
                                                 </bdi>
                                             </dd>
                                         </div>
@@ -117,19 +151,46 @@ export default function ParentDashboard({
                                                 {t('parent.feesLeft')}
                                             </dt>
                                             <dd className="mt-0.5 font-medium">
-                                                <bdi>
-                                                    {(
+                                                <Money
+                                                    value={
                                                         child.fees.total -
                                                         child.fees.paid
-                                                    ).toLocaleString('en-PK')}
-                                                </bdi>
+                                                    }
+                                                />
                                             </dd>
                                         </div>
                                     </dl>
                                 </Link>
+                                <nav
+                                    aria-label={child.name}
+                                    className="mt-4 grid grid-cols-2 gap-2"
+                                >
+                                    {LINKS.map(({ label, to, icon: Icon }) => (
+                                        <Button
+                                            key={to}
+                                            asChild
+                                            size="sm"
+                                            variant="outline"
+                                            className="justify-start"
+                                        >
+                                            <Link
+                                                href={`/parent/children/${child.id}${to}`}
+                                            >
+                                                <Icon aria-hidden="true" />
+                                                {t(label)}
+                                            </Link>
+                                        </Button>
+                                    ))}
+                                </nav>
                             </li>
                         ))}
                     </ul>
+                )}
+                {seen.length > 0 && (
+                    <AttendanceNews
+                        title={t('parent.earlierNews')}
+                        news={seen}
+                    />
                 )}
             </AdminPageContent>
         </>
@@ -146,12 +207,12 @@ function directionOf(text: string): 'rtl' | 'ltr' {
 }
 
 /** What the madrasa told this parent about attendance. */
-function AttendanceNews({ news }: { news: News[] }) {
+function AttendanceNews({ title, news }: { title: string; news: News[] }) {
     const { t, locale } = useI18n();
 
     return (
         <Panel
-            title={t('parent.attendanceNews')}
+            title={title}
             actions={
                 news.some((item) => item.isNew) && (
                     <Button asChild size="sm" variant="outline">
@@ -195,7 +256,7 @@ function AttendanceNews({ news }: { news: News[] }) {
                             )}
                             {item.child !== null && (
                                 <Link
-                                    href={`/parent/children/${item.child}`}
+                                    href={`/parent/children/${item.child}?view=attendance`}
                                     className="font-medium text-brand-ink underline-offset-4 hover:underline"
                                 >
                                     {t('parent.openChild')}

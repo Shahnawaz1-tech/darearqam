@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\OnPlatform;
 use Database\Factories\MadrasaFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Madrasa extends Model
 {
     /** @use HasFactory<MadrasaFactory> */
-    use HasFactory;
+    use HasFactory, OnPlatform;
 
     protected function casts(): array
     {

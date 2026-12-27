@@ -14,6 +14,7 @@ use App\Services\AttendanceQrCredentialService;
 use App\Services\Finance\FeePrinter;
 use App\Services\ResultCardPrinter;
 use App\Support\StudentAccess;
+use App\Tenancy\MadrasaHost;
 use App\Tenancy\TenantContext;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
@@ -48,7 +49,7 @@ class DocumentController extends Controller
         $tenant = app(TenantContext::class)->current();
         abort_unless($tenant !== null, 403);
 
-        $studentQuery = app(StudentAccess::class)->scope(Student::with(['class:id,name', 'section:id,name', 'academicSession:id,name']), $request->user());
+        $studentQuery = app(StudentAccess::class)->scope(Student::with(['class:id,name', 'section:id,name', 'academicSession:id,name', 'user:id,avatar_path']), $request->user());
         $students = $studentQuery
             ->when($request->filled('search'), function ($query) use ($request): void {
                 $search = trim((string) $request->string('search'));
@@ -76,7 +77,7 @@ class DocumentController extends Controller
             'section_name' => $student->section?->name,
             'session_name' => $student->academicSession?->name,
             'status' => $student->status,
-            'photo' => $student->photo ? route('student-files.students.photo', $student) : null,
+            'photo' => $student->photoUrl(),
             'card_issued_at' => $cards->get($student->id)?->issued_at->toIso8601String(),
         ]);
 
@@ -272,7 +273,7 @@ class DocumentController extends Controller
             new SvgImageBackEnd
         );
         $writer = new Writer($renderer);
-        $qrSvg = $writer->writeString(route('documents.verify-certificate', ['token' => $certificate->verification_token]));
+        $qrSvg = $writer->writeString(MadrasaHost::lastingRoute('documents.verify-certificate', ['token' => $certificate->verification_token]));
 
         return response()->view('documents.certificate', [
             'tenant' => $tenant,

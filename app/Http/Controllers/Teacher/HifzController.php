@@ -8,74 +8,78 @@ use App\Models\Student;
 use App\Models\Tenant;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class HifzController extends Controller
 {
+    private const LOG = ['id', 'student_id', 'type', 'para', 'page_from', 'page_to', 'line_from', 'line_to', 'total_lines', 'mistakes', 'prompts', 'grade', 'grade_overridden', 'status', 'not_done_reason', 'remarks', 'para_completed'];
+
     public function index(Request $request, TenantContext $context): Response
     {
         $tenant = $context->current();
         abort_unless($tenant instanceof Tenant, 403);
-        $date = $request->validate(['date' => ['nullable', 'date']])['date'] ?? now()->toDateString();
+        $today = $context->today()->toDateString();
+        // A lesson cannot be heard before its day.
+        $asked = $request->validate(['date' => ['nullable', 'date']])['date'] ?? null;
+        $date = $asked === null ? $today : min(CarbonImmutable::parse($asked)->toDateString(), $today);
         $settings = $tenant->hifz_settings ?? [];
-        $sabqiWindowDays = (int) ($settings['sabqi_window_days'] ?? 7);
-        $classIds = DB::table('teacher_class')->where('tenant_id', $tenant->id)->where('user_id', $request->user()->id)->select('class_id')
-            ->union(DB::table('timetable_slots')->where('tenant_id', $tenant->id)->where('teacher_id', $request->user()->id)->select('class_id'))
-            ->union(DB::table('courses')->where('tenant_id', $tenant->id)->where('teacher_id', $request->user()->id)->select('class_id'));
-        $students = Student::query()->whereIn('class_id', $classIds)
+        $teacherId = (int) $request->user()->id;
+        $classIds = DB::table('teacher_class')->where('tenant_id', $tenant->id)->where('user_id', $teacherId)->select('class_id')
+            ->union(DB::table('timetable_slots')->where('tenant_id', $tenant->id)->where('teacher_id', $teacherId)->select('class_id'))
+            ->union(DB::table('courses')->where('tenant_id', $tenant->id)->where('teacher_id', $teacherId)->select('class_id'));
+        $students = Student::query()->where('status', 'active')
+            // The students of their classes, and those they were given for Hifz.
+            ->where(fn (Builder $mine) => $mine->whereIn('class_id', $classIds)
+                ->orWhereHas('hifzEnrollment', fn ($query) => $query->where('assigned_hifz_teacher_id', $teacherId)))
             ->when($request->user()->branch_id !== null, fn ($query) => $query->where('branch_id', $request->user()->branch_id))
             ->whereHas('hifzEnrollment', fn ($query) => $query->where(fn ($program) => $program->where('hifz_program', true)->orWhere('nazra_program', true)))
-            ->with('hifzEnrollment:id,student_id,hifz_program,nazra_program')
+            ->with(['hifzEnrollment:id,student_id,hifz_program,nazra_program', 'class:id,name'])
             ->orderBy('name')->get(['id', 'name', 'roll_number', 'class_id', 'branch_id']);
+        $logs = HifzLog::query()->whereIn('student_id', $students->modelKeys())->whereDate('date', $date)
+            ->orderBy('id')->get(self::LOG)->groupBy('student_id');
+        $sabqi = $this->sabqi($students->modelKeys(), $date, (int) ($settings['sabqi_window_days'] ?? 7));
 
         return Inertia::render('teacher/hifz', [
             'date' => $date,
+            'today' => $today,
             'linesPerPage' => (int) ($settings['lines_per_page'] ?? 15),
             'gradeThresholds' => $settings['grade_thresholds'] ?? ['excellent' => 90, 'good' => 70],
             'students' => $students->map(fn (Student $student): array => [
                 'id' => (int) $student->id,
                 'name' => $student->name,
                 'roll' => $student->roll_number,
+                'class' => $student->class === null ? null : ['id' => (int) $student->class->id, 'name' => $student->class->name],
                 'hifz' => (bool) $student->hifzEnrollment?->hifz_program,
-                'sabqiSuggestions' => $this->sabqiSuggestions($student, $date, $sabqiWindowDays),
-                'logs' => HifzLog::query()->where('student_id', $student->id)->whereDate('date', $date)->orderBy('id')
-                    ->get(['id', 'type', 'page_from', 'page_to', 'line_from', 'line_to', 'total_lines', 'mistakes', 'prompts', 'grade', 'status'])
-                    ->map(fn (HifzLog $log): array => [
-                        'id' => (int) $log->id,
-                        'type' => $log->type,
-                        'page_from' => $log->page_from,
-                        'page_to' => $log->page_to,
-                        'line_from' => $log->line_from,
-                        'line_to' => $log->line_to,
-                        'total_lines' => $log->total_lines,
-                        'mistakes' => $log->mistakes,
-                        'prompts' => $log->prompts,
-                        'grade' => $log->grade,
-                        'status' => $log->status,
-                    ])->all(),
+                'sabqiSuggestions' => $sabqi->get($student->id, collect())->take(5)
+                    ->map(fn (HifzLog $log): array => $log->only(['para', 'page_from', 'page_to']))->values()->all(),
+                'logs' => $logs->get($student->id, collect())->map(fn (HifzLog $log): array => $log->only(self::LOG))->values()->all(),
             ])->values()->all(),
         ]);
     }
 
-    /** @return array<int, array{para: int|null, page_from: int|null, page_to: int|null}> */
-    private function sabqiSuggestions(Student $student, string $date, int $windowDays): array
+    /**
+     * What each student learnt lately and has to repeat, the newest first.
+     *
+     * @param  array<int, int|string>  $studentIds
+     * @return Collection<int|string, covariant Collection<int, HifzLog>>
+     */
+    private function sabqi(array $studentIds, string $date, int $windowDays): Collection
     {
-        $logs = HifzLog::query()->where('student_id', $student->id)->where('status', 'completed')->where('type', 'sabaq');
-        if ($windowDays === 0) {
-            $currentPara = (clone $logs)->whereDate('date', '<=', $date)->orderByDesc('date')->value('para');
-            if ($currentPara === null) {
-                return [];
-            }
-            $logs->where('para', $currentPara);
-        } else {
-            $logs->whereBetween('date', [CarbonImmutable::parse($date)->subDays($windowDays)->toDateString(), $date]);
-        }
-
-        return $logs->orderByDesc('date')->limit(5)->get(['para', 'page_from', 'page_to'])
-            ->map(fn (HifzLog $log): array => ['para' => $log->para, 'page_from' => $log->page_from, 'page_to' => $log->page_to])
-            ->all();
+        return HifzLog::query()->whereIn('student_id', $studentIds)->where('status', 'completed')->where('type', 'sabaq')
+            ->whereDate('date', '<=', $date)
+            ->when(
+                $windowDays === 0,
+                // Only the para the student is in now.
+                fn (Builder $logs) => $logs->where('para', fn ($para) => $para->select('last.para')->from('hifz_logs as last')
+                    ->whereColumn('last.student_id', 'hifz_logs.student_id')->where('last.status', 'completed')->where('last.type', 'sabaq')
+                    ->whereDate('last.date', '<=', $date)->orderByDesc('last.date')->orderByDesc('last.id')->limit(1)),
+                fn (Builder $logs) => $logs->whereDate('date', '>=', CarbonImmutable::parse($date)->subDays($windowDays)->toDateString()),
+            )
+            ->orderByDesc('date')->orderByDesc('id')->get(['id', 'student_id', 'para', 'page_from', 'page_to'])->groupBy('student_id');
     }
 }

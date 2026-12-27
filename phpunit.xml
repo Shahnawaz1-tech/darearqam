@@ -33,5 +33,8 @@
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
         <env name="MADRASA_PUBLIC_TENANT_ID" value=""/>
+        <env name="PLATFORM_DOMAIN" value=""/>
+        <env name="KNOWN_HOSTS_ONLY" value="false"/>
+        <env name="MADRASA_OWN_DATABASES" value="false"/>
     </php>
 </phpunit>

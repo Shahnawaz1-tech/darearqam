@@ -13,7 +13,7 @@ Visitors see the madrasa website in Urdu until they choose another language.
 2. Set `MADRASA_PUBLIC_TENANT_ID` in the server environment to the madrasa's tenant id.
    Without it `/` shows the product page and `/madrasa` shows "The website is not set up yet".
 3. Run `php artisan storage:link` if `public/storage` does not exist, and `npm run build`.
-4. Sign in as an owner or admin and open **Website** (`/admin/homepage`).
+4. Sign in as an owner or admin and open **Settings → Website** (`/admin/homepage`).
    **Add starter content** fills only empty fields with the text the previous page had
    written into its code (contact details, founders, admission steps), six service
    cards and one department per active class type. Review it before going live.

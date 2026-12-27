@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\OnPlatform;
 use App\Services\PlanLimits;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 
@@ -15,6 +16,8 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
  */
 class TenantMembership extends Pivot
 {
+    use OnPlatform;
+
     protected $table = 'tenant_user';
 
     /**

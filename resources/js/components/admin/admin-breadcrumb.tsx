@@ -60,7 +60,7 @@ export function AdminBreadcrumb({ phone = false }: { phone?: boolean }) {
                     <Link
                         href={home}
                         aria-label={t('nav.dashboard')}
-                        className={`${link} block p-1`}
+                        className={`${link} block p-1.5`}
                     >
                         <Home className="size-3.5" aria-hidden="true" />
                     </Link>
@@ -75,7 +75,7 @@ export function AdminBreadcrumb({ phone = false }: { phone?: boolean }) {
                         ) : (
                             <Link
                                 href={start.href}
-                                className={`${link} truncate`}
+                                className={`${link} truncate py-1`}
                             >
                                 {t(group.label)}
                             </Link>
@@ -92,7 +92,10 @@ export function AdminBreadcrumb({ phone = false }: { phone?: boolean }) {
                             {t(item.label)}
                         </span>
                     ) : (
-                        <Link href={item.href} className={`${link} truncate`}>
+                        <Link
+                            href={item.href}
+                            className={`${link} truncate py-1`}
+                        >
                             {t(item.label)}
                         </Link>
                     )}

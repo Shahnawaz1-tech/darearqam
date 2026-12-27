@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import {
     ArrowLeft,
     CalendarCheck,
@@ -26,13 +26,29 @@ const FEATURES: { icon: typeof Users; key: TranslationKey }[] = [
     { icon: ShieldCheck, key: 'auth.feature.secure' },
 ];
 
+/** At a madrasa's own address: its name and logo. Elsewhere the software's. */
+function useHostBrand() {
+    const { t } = useI18n();
+    const { madrasaHost } = usePage().props;
+
+    return {
+        name: madrasaHost?.name ?? t('brand.name'),
+        place: madrasaHost ? '' : t('brand.place'),
+        logo: madrasaHost?.logo_url ?? '/images/logo.webp',
+        // A closed website only leads back to the sign-in page.
+        website: madrasaHost?.website ?? true,
+    };
+}
+
 function Logo({ className }: { className: string }) {
+    const { logo } = useHostBrand();
+
     return (
         <span
             className={`flex shrink-0 items-center justify-center rounded-2xl bg-[#f7f4e8] p-1 shadow-md ring-1 ring-black/5 ${className}`}
         >
             <img
-                src="/images/logo.webp"
+                src={logo}
                 alt=""
                 width={179}
                 height={192}
@@ -54,6 +70,7 @@ export default function AuthSimpleLayout({
     wide = false,
 }: AuthLayoutProps) {
     const { t, locale, setLocale } = useI18n();
+    const brand = useHostBrand();
     const { resolvedAppearance, updateAppearance } = useAppearance();
     const isDark = resolvedAppearance === 'dark';
     const label = (value: string) =>
@@ -87,10 +104,10 @@ export default function AuthSimpleLayout({
                     <Logo className="size-12" />
                     <span>
                         <span className="block text-base font-bold">
-                            {t('brand.name')}
+                            <bdi>{brand.name}</bdi>
                         </span>
                         <span className="block text-xs text-white/75">
-                            {t('brand.place')}
+                            {brand.place}
                         </span>
                     </span>
                 </Link>
@@ -130,24 +147,26 @@ export default function AuthSimpleLayout({
                 </div>
 
                 <p className="relative text-xs text-white/60">
-                    © {new Date().getFullYear()} {t('brand.name')}.{' '}
+                    © {new Date().getFullYear()} <bdi>{brand.name}</bdi>.{' '}
                     {t('auth.rights')}
                 </p>
             </aside>
 
             <div className="flex min-w-0 flex-1 flex-col">
                 <header className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-8">
-                    <Link
-                        href={home()}
-                        className="inline-flex min-h-10 items-center gap-2 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-                    >
-                        <ArrowLeft
-                            className="size-4 rtl:rotate-180"
-                            aria-hidden
-                        />
-                        {t('auth.homeLink')}
-                    </Link>
-                    <div className="flex items-center gap-2">
+                    {brand.website && (
+                        <Link
+                            href={home()}
+                            className="inline-flex min-h-10 items-center gap-2 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                        >
+                            <ArrowLeft
+                                className="size-4 rtl:rotate-180"
+                                aria-hidden
+                            />
+                            {t('auth.homeLink')}
+                        </Link>
+                    )}
+                    <div className="ms-auto flex items-center gap-2">
                         <label className="relative flex items-center">
                             <span className="sr-only">
                                 {t('header.language')}
@@ -206,10 +225,10 @@ export default function AuthSimpleLayout({
                             <Logo className="size-14" />
                             <span className="leading-tight">
                                 <span className="block text-base font-bold text-brand-ink">
-                                    {t('brand.name')}
+                                    <bdi>{brand.name}</bdi>
                                 </span>
                                 <span className="block text-xs text-muted-foreground">
-                                    {t('brand.place')}
+                                    {brand.place}
                                 </span>
                             </span>
                         </div>

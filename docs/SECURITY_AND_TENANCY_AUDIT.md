@@ -38,6 +38,8 @@ Basic isolation between madrasas is good. Ten direct attempts by one madrasa's o
 
 **Update, phase 1c (part):** SEC-03 and SEC-04 are fixed in the working tree. Teachers can no longer edit, remove, suspend or reactivate accounts, or change published marks. They can still add student and parent accounts and review new sign-ups; the project owner decided to keep this.
 
+**Update, 26 December 2026:** SEC-12 is fixed in the working tree. While checking it, a worse gap was confirmed and closed: the site answered to any host name, so a password-reset email asked for under a foreign name carried a link to that name, which would have handed over the reset code. In production only the address in `APP_URL` and the madrasas' own addresses are answered now, a forwarded host name is never believed, and visitors' addresses are taken only from the proxies in `TRUSTED_PROXIES`. Every page carries a content security policy, so a script that gets into a page as text does not run. Settings are in `config/security.php`; tests in `SecurityHeadersTest`.
+
 ## Findings
 
 ### SEC-01 Critical: cross-madrasa account takeover

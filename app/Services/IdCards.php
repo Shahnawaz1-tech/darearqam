@@ -8,6 +8,7 @@ use App\Models\Student;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\StudentAccess;
+use App\Tenancy\MadrasaHost;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -20,6 +21,9 @@ use Illuminate\Support\Collection;
 class IdCards
 {
     private const PER_PAGE = 50;
+
+    /** Teachers and other staff. */
+    private const STAFF = [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER];
 
     public function __construct(
         private readonly AttendanceQrCredentialService $credentials,
@@ -71,7 +75,7 @@ class IdCards
     {
         $search = $filters['search'];
         $page = Student::query()->where('tenant_id', $tenant->id)->where('status', 'active')
-            ->with(['class:id,name', 'section:id,name', 'academicSession:id,name'])
+            ->with(['class:id,name', 'section:id,name', 'academicSession:id,name', 'user:id,avatar_path'])
             ->when($filters['person_id'] !== null, fn (Builder $query) => $query->whereKey($filters['person_id']))
             ->when($filters['branch_id'] !== null, fn (Builder $query) => $query->where('branch_id', $filters['branch_id']))
             ->when($filters['class_id'] !== null, fn (Builder $query) => $query->where('class_id', $filters['class_id']))
@@ -110,14 +114,14 @@ class IdCards
         );
     }
 
-    /** @return array{name: string, phone: string|null, address: string|null, logo: string|null} The madrasa, as named on a card. */
+    /** @return array{name: string, phone: string|null, address: string|null, logo: string} The madrasa, as named on a card. */
     public function school(Tenant $tenant): array
     {
         return [
             'name' => $tenant->name,
             'phone' => $tenant->contact_phone,
             'address' => $tenant->address,
-            'logo' => $tenant->logo_path ? asset('storage/'.$tenant->logo_path) : null,
+            'logo' => $tenant->logoUrl(),
         ];
     }
 
@@ -141,10 +145,10 @@ class IdCards
             'phone' => $student->phone,
             'address' => $student->address,
             'admission_date' => $student->admission_date?->toDateString(),
-            'photo' => $student->photo ? route('student-files.students.photo', $student) : null,
+            'photo' => $student->photoUrl(),
             'issued_at' => $credential->issued_at->toIso8601String(),
             // Anyone can scan a student's card to check that it is real.
-            'qrSvg' => $this->credentials->svg(route('documents.verify-id-card', ['token' => $this->credentials->token($credential)])),
+            'qrSvg' => $this->credentials->svg(MadrasaHost::lastingRoute('documents.verify-id-card', ['token' => $this->credentials->token($credential)])),
         ];
     }
 
@@ -155,7 +159,7 @@ class IdCards
     private function staff(Tenant $tenant, array $filters): LengthAwarePaginator
     {
         $search = $filters['search'];
-        $page = $tenant->users()->wherePivotIn('role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])
+        $page = $tenant->users()->wherePivotIn('role', self::STAFF)
             ->when($filters['person_id'] !== null, fn (Builder $query) => $query->where('users.id', $filters['person_id']))
             ->when($filters['branch_id'] !== null, fn (Builder $query) => $query->where('tenant_user.branch_id', $filters['branch_id']))
             ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $match) => $match
@@ -166,31 +170,54 @@ class IdCards
         $issued = $this->credentials->issueFor((int) $tenant->id, 'user', $page->getCollection()->modelKeys());
         $branches = $this->branchNames($tenant);
 
-        return $page->through(function (User $user) use ($issued, $branches): array {
-            $credential = $issued[$user->id];
+        return $page->through(fn (User $user): array => $this->staffCard(
+            $user,
+            $issued[$user->id],
+            $branches[$user->pivot->branch_id] ?? null,
+        ));
+    }
 
-            return [
-                'id' => $user->id,
-                'name' => $user->name,
-                'role' => $user->pivot->role,
-                'email' => $user->email,
-                'father_name' => null,
-                'admission_number' => null,
-                'roll_number' => null,
-                'class_name' => null,
-                'section_name' => null,
-                'session_name' => null,
-                'branch_name' => $branches[$user->pivot->branch_id] ?? null,
-                'date_of_birth' => null,
-                'blood_group' => null,
-                'phone' => $user->phone,
-                'address' => null,
-                'admission_date' => null,
-                'photo' => $user->avatar,
-                'issued_at' => $credential->issued_at->toIso8601String(),
-                'qrSvg' => $this->credentials->svg($this->credentials->token($credential)),
-            ];
-        });
+    /**
+     * The card of one teacher or staff member, as the office prints it. Nobody
+     * else in the madrasa has one.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function forStaff(Tenant $tenant, User $user): ?array
+    {
+        $member = $tenant->users()->whereKey($user->id)->wherePivotIn('role', self::STAFF)->first();
+
+        return $member === null ? null : $this->staffCard(
+            $member,
+            $this->credentials->issue((int) $tenant->id, 'user', (int) $member->id),
+            $this->branchNames($tenant)[$member->pivot->branch_id] ?? null,
+        );
+    }
+
+    /** @return array<string, mixed> */
+    private function staffCard(User $member, AttendanceQrCredential $credential, ?string $branch): array
+    {
+        return [
+            'id' => $member->id,
+            'name' => $member->name,
+            'role' => $member->pivot->role,
+            'email' => $member->email,
+            'father_name' => null,
+            'admission_number' => null,
+            'roll_number' => null,
+            'class_name' => null,
+            'section_name' => null,
+            'session_name' => null,
+            'branch_name' => $branch,
+            'date_of_birth' => null,
+            'blood_group' => null,
+            'phone' => $member->phone,
+            'address' => null,
+            'admission_date' => null,
+            'photo' => $member->avatar,
+            'issued_at' => $credential->issued_at->toIso8601String(),
+            'qrSvg' => $this->credentials->svg($this->credentials->token($credential)),
+        ];
     }
 
     /** @return Collection<int, string> by branch id */

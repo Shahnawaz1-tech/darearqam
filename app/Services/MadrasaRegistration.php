@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\PlatformAuditLog;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Tenancy\PlatformDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -27,6 +28,7 @@ class MadrasaRegistration
         private readonly TenantInvitations $invitations,
         private readonly MadrasaLogo $logos,
         private readonly MadrasaSubscriptions $subscriptions,
+        private readonly MadrasaMove $databases,
     ) {}
 
     /**
@@ -64,6 +66,7 @@ class MadrasaRegistration
                     'access_ends_on' => [null, $plan['access_ends_on']],
                 ], $madrasa);
                 $person = $this->giveAdministrator($madrasa, $actor, $administrator);
+                $this->databases->begin($madrasa);
 
                 return ['madrasa' => $madrasa, ...$person];
             });
@@ -176,7 +179,7 @@ class MadrasaRegistration
             'approved_at' => now(),
         ])->save();
         $madrasa->users()->attach($user->id, ['role' => Tenant::ROLE_OWNER]);
-        DB::table('user_approval_logs')->insert([
+        PlatformDatabase::table('user_approval_logs')->insert([
             'user_id' => $user->id, 'performed_by' => $actor->id, 'action' => 'created', 'tenant_id' => $madrasa->id,
             'previous_status' => null, 'new_status' => 'approved', 'created_at' => now(), 'updated_at' => now(),
         ]);
@@ -189,7 +192,7 @@ class MadrasaRegistration
     {
         $fresh = Tenant::query()->whereKey($madrasa->id)->lockForUpdate()->firstOrFail();
 
-        if ($fresh->status === Tenant::STATUS_DELETED) {
+        if ($fresh->isGone()) {
             throw ValidationException::withMessages(['action' => __('This madrasa is deleted. Restore it first.')]);
         }
 

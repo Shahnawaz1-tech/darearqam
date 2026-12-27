@@ -92,7 +92,7 @@ class QrCheckInService
     private function student(Tenant $tenant, User $actor, int $studentId, array $desk, ?int $credentialId): array
     {
         // Permission first, so a refusal says nothing about the person.
-        $student = $this->access->scopeStudents($actor)->whereKey($studentId)->with(['class:id,name', 'section:id,name'])->first();
+        $student = $this->access->scopeStudents($actor)->whereKey($studentId)->with(['class:id,name', 'section:id,name', 'user:id,avatar_path'])->first();
         if ($student === null || Gate::forUser($actor)->denies('manageAttendance', $student)) {
             $this->refuse($actor, $desk, 'not_allowed', __('You are not allowed to record attendance for this person.'), $credentialId);
         }
@@ -128,7 +128,8 @@ class QrCheckInService
             'identifier' => $student->admission_number ?? $student->roll_number,
             'className' => $student->class?->name,
             'sectionName' => $student->section?->name,
-            'photo' => $student->photo ? route('student-files.students.photo', $student) : null,
+            // The same photo as on the card, so the two can be compared.
+            'photo' => $student->photoUrl(),
             'onLeave' => $this->leave->ofStudents([$student->id], $desk['date']) !== [],
         ];
     }

@@ -6,11 +6,16 @@ import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import laravel from 'laravel-vite-plugin';
 import { bunny } from 'laravel-vite-plugin/fonts';
 import { defineConfig, lazyPlugins } from 'vite-plus';
+import { formatLater } from './format-later';
 
 export default defineConfig({
     plugins: lazyPlugins(() => [
         laravel({
-            input: ['resources/css/app.css', 'resources/js/app.tsx', 'resources/js/offline.tsx'],
+            input: [
+                'resources/css/app.css',
+                'resources/js/app.tsx',
+                'resources/js/offline.tsx',
+            ],
             refresh: true,
             fonts: [
                 bunny('Instrument Sans', {
@@ -26,7 +31,6 @@ export default defineConfig({
         tailwindcss(),
         wayfinder({
             formVariants: true,
-            phpBinary: 'C:/laragon/bin/php/php-8.4.27-1-Win32-vs17-x64/php.exe',
         }),
     ]),
     server: {
@@ -73,6 +77,7 @@ export default defineConfig({
             'composer.json',
             'resources/js/components/ui/*',
             'resources/views/mail/*',
+            ...formatLater,
         ],
         sortTailwindcss: {
             functions: ['clsx', 'cn', 'cva'],

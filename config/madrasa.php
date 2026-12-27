@@ -6,6 +6,9 @@ return [
     // With a public madrasa configured, its website is also the home page (/) and
     // the software sales page is at /software. False keeps the sales page at /.
     'site_is_home' => env('MADRASA_SITE_IS_HOME', true),
+    // The platform's main domain, such as "example.com". Each madrasa is then also
+    // at name.example.com, and at a verified domain of its own. Empty: only /m/name.
+    'domain' => env('PLATFORM_DOMAIN'),
     'roll_number_prefix' => env('MADRASA_ROLL_NUMBER_PREFIX', 'R'),
     'roll_number_format' => env('MADRASA_ROLL_NUMBER_FORMAT', '{prefix}-{session}-{class}-{sequence}'),
     'roll_number_digits' => env('MADRASA_ROLL_NUMBER_DIGITS', 4),
@@ -34,7 +37,7 @@ return [
         'dirasat_2' => [],
     ],
     // A deleted madrasa keeps its records for at least this many days. Nothing is
-    // erased by itself when they are over.
+    // erased by itself when they are over; the platform's owner decides that on its page.
     'deleted_keep_days' => 90,
     'finance' => [
         // The largest single amount accepted, in whole rupees: ten crore.

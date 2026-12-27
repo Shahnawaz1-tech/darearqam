@@ -8,13 +8,22 @@ export type Period = {
     startsAt: string;
     endsAt: string;
     subject: string | null;
+    /** Only where a period is for one section of the class. */
+    section?: string | null;
     teacher: string | null;
     room: string | null;
     liveUrl: string | null;
 };
 
-/** The week of one student, to read. Days without a period are left out. */
-export function WeekTimetable({ periods }: { periods: Period[] }) {
+/** A week to read, of one student or a class. Days without a period are left out. */
+export function WeekTimetable({
+    periods,
+    sections = false,
+}: {
+    periods: Period[];
+    /** Say which section a period is for. A student knows the own one. */
+    sections?: boolean;
+}) {
     const { t, locale } = useI18n();
     const days = WEEK.map((weekday) => ({
         weekday,
@@ -49,7 +58,11 @@ export function WeekTimetable({ periods }: { periods: Period[] }) {
                                     <bdi>{period.subject ?? '—'}</bdi>
                                 </p>
                                 <p className="text-xs break-words text-muted-foreground">
-                                    {[period.teacher, period.room]
+                                    {[
+                                        sections ? period.section : null,
+                                        period.teacher,
+                                        period.room,
+                                    ]
                                         .filter(Boolean)
                                         .map((text, index) => (
                                             <span key={index}>

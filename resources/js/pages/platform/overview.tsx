@@ -8,6 +8,7 @@ import {
     Inbox,
     Plus,
     Receipt,
+    ServerCrash,
     type LucideIcon,
 } from 'lucide-react';
 import { StudentBars } from '@/components/academics/bars';
@@ -18,15 +19,17 @@ import { Money, Pill, Stat, Stats } from '@/components/finance/shared';
 import { LogList, type LogEntry } from '@/components/platform/history';
 import type { MadrasaState } from '@/components/platform/shared';
 import {
+    fileSize,
     PlatformPage,
     StateBadge,
     usePlanName,
 } from '@/components/platform/shared';
 import { TwoFactorNotice } from '@/components/platform/two-factor-notice';
 import { Button } from '@/components/ui/button';
+import { useRefresh } from '@/hooks/use-refresh';
 import { useI18n } from '@/lib/i18n';
 import type { TranslationKey } from '@/lib/i18n';
-import { activity } from '@/routes/platform';
+import { activity, server } from '@/routes/platform';
 import { index as demoRequests } from '@/routes/platform/demo-requests';
 import { create, index, show } from '@/routes/platform/madrasas';
 import { index as planPayments } from '@/routes/platform/payments';
@@ -65,6 +68,8 @@ type Props = {
     } | null;
     /** The last steps of everyone, only for the owner. */
     recent: LogEntry[] | null;
+    /** What must be put right on the server. Zero for everyone but the owner. */
+    serverProblems: number;
     needsTwoFactor: boolean;
     waiting: {
         id: number;
@@ -82,7 +87,14 @@ type Props = {
     }[];
     joined: { month: string; total: number }[];
     largest: Usage[];
-    nearLimit: Usage[];
+    /** Files in bytes. */
+    nearLimit: {
+        id: number;
+        name: string;
+        kind: 'student' | 'storage';
+        used: number;
+        limit: number;
+    }[];
     plans: {
         id: number | null;
         plan: string | null;
@@ -146,6 +158,7 @@ export default function Overview({
     payments,
     money,
     recent,
+    serverProblems,
     needsTwoFactor,
     waiting,
     ending,
@@ -157,6 +170,19 @@ export default function Overview({
     const { t, n, locale } = useI18n();
     const { can } = usePage().props.auth;
     const planName = usePlanName();
+    useRefresh(60000, [
+        'counts',
+        'payments',
+        'money',
+        'recent',
+        'serverProblems',
+        'waiting',
+        'ending',
+        'joined',
+        'largest',
+        'nearLimit',
+        'plans',
+    ]);
 
     return (
         <>
@@ -177,6 +203,20 @@ export default function Overview({
             >
                 {needsTwoFactor && (
                     <TwoFactorNotice text={t('platform.home.twoFactor')} />
+                )}
+                {serverProblems > 0 && (
+                    <Link
+                        href={server()}
+                        className="flex items-center gap-3 rounded-2xl border border-danger-border bg-danger-soft p-4 text-sm font-medium text-danger-ink underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                        <ServerCrash
+                            className="size-5 shrink-0"
+                            aria-hidden="true"
+                        />
+                        {t('platform.home.server', {
+                            count: n(serverProblems),
+                        })}
+                    </Link>
                 )}
                 {payments > 0 && (
                     <Link
@@ -214,7 +254,7 @@ export default function Overview({
                             </h2>
                             <Link
                                 href={reports()}
-                                className="text-sm font-medium text-brand-ink underline-offset-4 hover:underline"
+                                className="py-1 text-sm font-medium text-brand-ink underline-offset-4 hover:underline"
                             >
                                 {t('platform.reports.title')}
                             </Link>
@@ -346,20 +386,30 @@ export default function Overview({
                         ) : (
                             <ul className="divide-y divide-border">
                                 {nearLimit.map((item) => (
-                                    <li key={item.id}>
+                                    <li key={`${item.id} ${item.kind}`}>
                                         <Link
                                             href={show(item.id)}
                                             className="flex items-center justify-between gap-2 py-3 text-sm hover:underline"
                                         >
-                                            <span className="min-w-0 font-medium break-words">
-                                                {item.name}
+                                            <span className="min-w-0 break-words">
+                                                <span className="font-medium">
+                                                    {item.name}
+                                                </span>
+                                                <span className="block text-xs text-muted-foreground">
+                                                    {t(
+                                                        item.kind === 'storage'
+                                                            ? 'platform.usage.storage'
+                                                            : 'platform.usage.students',
+                                                    )}
+                                                </span>
                                             </span>
                                             <bdi
                                                 dir="ltr"
                                                 className="whitespace-nowrap text-muted-foreground tabular-nums"
                                             >
-                                                {n(item.students)} /{' '}
-                                                {n(item.limit ?? 0)}
+                                                {item.kind === 'storage'
+                                                    ? `${fileSize(item.used, locale)} / ${fileSize(item.limit, locale)}`
+                                                    : `${n(item.used)} / ${n(item.limit)}`}
                                             </bdi>
                                         </Link>
                                     </li>
@@ -406,7 +456,7 @@ export default function Overview({
                             </h2>
                             <Link
                                 href={activity()}
-                                className="text-sm font-medium text-brand-ink underline-offset-4 hover:underline"
+                                className="py-1 text-sm font-medium text-brand-ink underline-offset-4 hover:underline"
                             >
                                 {t('platform.home.allActivity')}
                             </Link>

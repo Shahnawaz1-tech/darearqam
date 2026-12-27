@@ -9,7 +9,6 @@ use App\Models\User;
 use App\Support\BranchMembership;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Database\QueryException;
 use Inertia\Testing\AssertableInertia as Assert;
 
 function actingInBranchMadrasa(Tenant $tenant): void
@@ -91,7 +90,10 @@ test('a branch of another madrasa cannot be assigned', function () {
 });
 
 test('a branch with people in it cannot be deleted from under them', function () {
-    expect(fn () => $this->data['north']['branch']->delete())->toThrow(QueryException::class);
+    // Refused by the model, not by the database: memberships can be in another one than the branch.
+    expect(fn () => $this->data['north']['branch']->delete())->toThrow(LogicException::class);
+    expect(DB::table('branches')->where('id', $this->data['north']['branch']->id)->exists())->toBeTrue()
+        ->and(DB::table('tenant_user')->where('user_id', $this->data['northAdmin']->id)->value('branch_id'))->toBe($this->data['north']['branch']->id);
 });
 
 dataset('branch screens', [

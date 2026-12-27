@@ -5,10 +5,14 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Concerns\SendsPaymentProof;
 use App\Http\Controllers\Concerns\WorksWithMoney;
 use App\Http\Controllers\Controller;
+use App\Models\PaymentGateway;
+use App\Models\PlanCheckout;
 use App\Models\PlanInvoice;
 use App\Models\PlanPayment;
 use App\Models\PlatformAccount;
+use App\Services\MadrasaStorage;
 use App\Services\MadrasaSubscriptions;
+use App\Services\OnlinePayments;
 use App\Services\PlanBilling;
 use App\Services\PlanInvoicePrinter;
 use App\Services\PlanLimits;
@@ -28,7 +32,7 @@ class MadrasaPlanController extends Controller
 {
     use SendsPaymentProof, WorksWithMoney;
 
-    public function index(MadrasaSubscriptions $subscriptions, PlanLimits $limits, PlanBilling $billing): Response
+    public function index(Request $request, MadrasaSubscriptions $subscriptions, PlanLimits $limits, MadrasaStorage $storage, PlanBilling $billing, OnlinePayments $online): Response
     {
         $madrasa = $this->tenant()->loadMissing(['plan', 'lastSubscription']);
         $overview = $subscriptions->overview($madrasa);
@@ -45,9 +49,12 @@ class MadrasaPlanController extends Controller
                 'billing' => $overview['now']['billing'] ?? null,
                 'price' => $overview['now']['price'] ?? null,
             ],
-            'usage' => array_map(fn (string $kind): array => [
-                'kind' => $kind, 'used' => $limits->used($madrasa->id, $kind), 'limit' => $madrasa->planLimit($kind),
-            ], [PlanLimits::STUDENT, PlanLimits::STAFF, PlanLimits::BRANCH]),
+            'usage' => [
+                ...array_map(fn (string $kind): array => [
+                    'kind' => $kind, 'used' => $limits->used($madrasa->id, $kind), 'limit' => $madrasa->planLimit($kind),
+                ], PlanLimits::KINDS),
+                ['kind' => PlanLimits::STORAGE, 'used' => $storage->used($madrasa), 'limit' => $storage->limit($madrasa)],
+            ],
             'owed' => PlanInvoice::owed($invoices),
             'invoices' => (clone $invoices)->withPaid()->latest('issued_on')->latest('id')->paginate(10, pageName: 'invoices')
                 ->withQueryString()->through(fn (PlanInvoice $invoice): array => $invoice->toMadrasaRow($today)),
@@ -56,6 +63,11 @@ class MadrasaPlanController extends Controller
                 ->withQueryString()->through(fn (PlanPayment $payment): array => $payment->toMadrasaRow()),
             'openInvoices' => $billing->openInvoices($madrasa),
             'accounts' => PlatformAccount::forPayer(),
+            'gateways' => $online->forPayer(),
+            // The online payment this person just came back from.
+            'checkout' => ($number = $this->text($request, 'online', 20)) !== '' && PaymentGateway::ready()
+                ? PlanCheckout::query()->with('invoice')->where('tenant_id', $madrasa->id)->where('reference', $number)->first()?->toRow()
+                : null,
         ]);
     }
 

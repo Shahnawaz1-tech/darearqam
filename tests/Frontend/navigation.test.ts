@@ -70,8 +70,10 @@ describe('the menu of each role', () => {
                 '/platform/reports',
                 '/platform/demo-requests',
                 '/platform/site',
+                '/platform/domains',
                 '/platform/staff',
                 '/platform/activity',
+                '/platform/server',
             ],
             account: ['/settings/profile'],
         });
@@ -176,7 +178,9 @@ describe('the open page', () => {
         ['/admin/documents/id-cards', 'documents/id-cards'],
         ['/admin/documents/result-cards', 'documents/result-cards'],
         ['/admin/settings/attendance-alerts', 'settings/attendance-alerts'],
-        ['/admin/settings/demo-data', 'settings/demo-data'],
+        ['/admin/settings', 'settings/all-settings'],
+        ['/admin/settings/madrasa', 'settings/branding'],
+        ['/admin/homepage', 'settings/homepage'],
         ['/settings/appearance', 'account/profile'],
     ])('%s belongs to %s', (url, item) => {
         expect(activeFor('owner', url)).toBe(item);
@@ -193,13 +197,27 @@ describe('the open page', () => {
         }
     });
 
-    test('a part of a page is marked by its hash, another hash by its page', () => {
-        const at = (hash: string) =>
-            activeFor('staff', `/staff/dashboard${hash}`);
+    test('each item of a teacher is a page of its own, not a place on the dashboard', () => {
+        for (const role of ['staff', 'member'] as const) {
+            const items = buildNavigation(can(role)).flatMap(
+                (group) => group.items,
+            );
 
-        expect(at('')).toBe('overview/staff-dashboard');
-        expect(at('#classes')).toMatch(/^academics\//);
-        expect(at('#unknown')).toBe('overview/staff-dashboard');
+            expect(items.filter(({ href }) => href.includes('#'))).toEqual([]);
+        }
+        expect(activeFor('staff', '/teacher/classes/7?view=exams')).toBe(
+            'academics/teacher-classes',
+        );
+        expect(activeFor('staff', '/teacher/performance?class_id=7')).toBe(
+            'exams/teacher-performance',
+        );
+        expect(activeFor('staff', '/teacher/notices?page=2')).toBe(
+            'communication/teacher-announcements',
+        );
+        // An old bookmark still opens the dashboard.
+        expect(activeFor('staff', '/staff/dashboard#classes')).toBe(
+            'overview/staff-dashboard',
+        );
     });
 
     test('a name that only begins the same is another page', () => {
@@ -231,6 +249,7 @@ describe('one step back', () => {
         ['/admin/admission-applications/5', '/admin/admission-applications'],
         ['/admin/students', '/admin/dashboard'],
         ['/admin/students/7?tab=fees', '/admin/students'],
+        ['/admin/homepage', '/admin/settings'],
         ['/admin/dashboard', null],
     ])('from %s to %s', (from, to) => {
         expect(back('owner', from)).toBe(to);

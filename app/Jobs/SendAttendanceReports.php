@@ -31,7 +31,7 @@ class SendAttendanceReports implements ShouldQueue
     public function handle(): void
     {
         Tenant::query()->where('status', Tenant::STATUS_ACTIVE)->orderBy('id')->each(function (Tenant $madrasa): void {
-            if (! $madrasa->isWritable()) {
+            if (! $madrasa->isWritable() || $madrasa->waitsForDatabase()) {
                 return;
             }
             try {

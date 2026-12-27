@@ -23,6 +23,15 @@ export function useErrors(): Record<string, string> {
     return usePage().props.errors as Record<string, string>;
 }
 
+/** For closing a form, when another one on the page would show the same errors. */
+export function useForgetErrors(): () => void {
+    const errors = useErrors();
+
+    return () => {
+        if (Object.keys(errors).length > 0) router.replaceProp('errors', {});
+    };
+}
+
 export function FormDialog({
     title,
     text,

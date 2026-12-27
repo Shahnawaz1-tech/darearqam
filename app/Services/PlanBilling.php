@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\PlatformRole;
+use App\Models\PlanCheckout;
 use App\Models\PlanInvoice;
 use App\Models\PlanPayment;
 use App\Models\PlanRefund;
@@ -17,13 +18,15 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Ramsey\Uuid\Uuid;
 use Throwable;
 
 /**
  * Money between a madrasa and the platform owner: invoices, payments, the check
  * of payments the madrasa sent, and refunds. Nothing here is the madrasa's own
- * books. The plan's last day moves only when the owner gives a new one.
- * Every step locks the madrasa and is written to the platform's own log.
+ * books. The plan's last day moves only when the owner gives a new one, or when a
+ * payment gateway confirmed that an invoice is paid. Every step locks the madrasa
+ * and is written to the platform's own log.
  */
 class PlanBilling
 {
@@ -155,6 +158,37 @@ class PlanBilling
         PlanMoneyNotification::tell(User::query()->onPlatform(PlatformRole::Billing)->get(), 'payment_sent', $madrasa, $payment->number(), $payment->amount);
 
         return $payment;
+    }
+
+    /**
+     * Money that a payment gateway confirmed to this server. It counts at once, and
+     * an invoice that is fully paid gives the plan until the end of its period.
+     * When the invoice was cancelled or paid in the meantime, the money waits for a
+     * person instead. The caller holds the lock on the madrasa.
+     *
+     * @return array{PlanPayment, string|null} the payment, and the plan's new last day if it moved
+     */
+    public function online(Tenant $madrasa, PlanCheckout $checkout, string $receipt): array
+    {
+        $invoice = PlanInvoice::query()->withPaid()->where('tenant_id', $madrasa->id)->findOrFail($checkout->invoice_id);
+        $left = $invoice->cancelled_at === null ? $invoice->amount - (int) $invoice->getAttribute('paid') : 0;
+        $counts = $checkout->amount <= $left;
+        $gateway = $checkout->gateway->label();
+
+        $payment = PlanPayment::query()->create([
+            'tenant_id' => $madrasa->id, 'invoice_id' => $counts ? $invoice->id : null, 'amount' => $checkout->amount,
+            'paid_on' => $madrasa->today(), 'method' => $checkout->gateway->method(), 'reference' => mb_substr($receipt, 0, 100),
+            'note' => "{$gateway} · {$invoice->number()}", 'recorded_by' => $checkout->started_by, 'recorded_by_name' => $checkout->started_by_name,
+            // Always the same for this attempt, so the table itself refuses a second payment for it.
+            'request_key' => Uuid::uuid5(Uuid::NAMESPACE_URL, "plan-checkout:{$checkout->reference}")->toString(),
+            'state' => $counts ? PlanPayment::VERIFIED : PlanPayment::WAITING, 'from_madrasa' => true,
+            'checked_at' => $counts ? now() : null, 'checked_by_name' => $counts ? $gateway : null,
+        ]);
+        $endsOn = $counts && $checkout->amount === $left ? $this->suggestedEnd($madrasa, $invoice) : null;
+        $changes = $this->moveEnd($madrasa, $checkout->starter, $endsOn);
+        $this->log($madrasa, $checkout->starter, $counts ? 'payment_online' : 'payment_online_extra', $payment, $payment->note, $changes);
+
+        return [$payment, $changes === [] ? null : $endsOn];
     }
 
     /** The money is there. It counts from now on, for the invoice given here. */
@@ -343,7 +377,7 @@ class PlanBilling
     }
 
     /** @return array<string, array{0: string|null, 1: string}> the change for the log, if there is one */
-    private function moveEnd(Tenant $madrasa, User $actor, ?string $endsOn): array
+    private function moveEnd(Tenant $madrasa, ?User $actor, ?string $endsOn): array
     {
         $before = $madrasa->access_ends_on?->toDateString();
         if ($endsOn === null || $endsOn === $before) {
@@ -363,13 +397,13 @@ class PlanBilling
     {
         $madrasa = Tenant::query()->findOrFail($row->tenant_id);
         // Nobody can sign in to a deleted one, so there is nothing to open.
-        if ($madrasa->status !== Tenant::STATUS_DELETED) {
+        if (! $madrasa->isGone()) {
             PlanMoneyNotification::tell($madrasa->owners(), $event, $madrasa, $row->number(), $row->amount, $reason);
         }
     }
 
     /** @param array<string, array{0: mixed, 1: mixed}> $changes */
-    private function log(Tenant $madrasa, User $actor, string $action, PlanInvoice|PlanPayment|PlanRefund $row, ?string $note = null, array $changes = []): void
+    private function log(Tenant $madrasa, ?User $actor, string $action, PlanInvoice|PlanPayment|PlanRefund $row, ?string $note = null, array $changes = []): void
     {
         $words = $row->number().' · Rs '.number_format($row->amount);
         PlatformAuditLog::record($actor, $action, $note === null ? $words : "{$words} · {$note}", $changes, $madrasa);

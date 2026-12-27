@@ -3,7 +3,9 @@ import { useAttendanceWords } from '@/components/attendance/shared';
 import type { Counts } from '@/components/attendance/types';
 import { useI18n } from '@/lib/i18n';
 
-export type Point = Counts & { period: string };
+export type Point = Omit<Counts, 'people' | 'expected' | 'unmarked'> & {
+    period: string;
+};
 
 /**
  * Attendance in percent, one column per day or month, always from 0 to 100.

@@ -7,6 +7,7 @@ use App\Models\SyllabusCoverageLog;
 use App\Models\SyllabusTarget;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Tenancy\PlatformDatabase;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -46,7 +47,7 @@ class SyllabusCoverageService
         }
 
         $allIds = $targetTeacherIds->flatten()->unique()->values();
-        $tenantTeacherIds = DB::table('tenant_user')->where('tenant_id', $tenantId)
+        $tenantTeacherIds = PlatformDatabase::table('tenant_user')->where('tenant_id', $tenantId)
             ->where('role', Tenant::ROLE_STAFF)->pluck('user_id');
         $teachers = User::query()->whereIn('id', $allIds->intersect($tenantTeacherIds))
             ->orderBy('name')->get(['id', 'name', 'email'])->keyBy('id');

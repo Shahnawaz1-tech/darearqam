@@ -12,8 +12,10 @@ use App\Services\Attendance\Days;
 use App\Services\Attendance\MarkingRules;
 use App\Services\Attendance\SessionClock;
 use App\Services\AttendanceService;
+use App\Services\MadrasaCodes;
 use App\Support\ClassAccess;
 use App\Support\StudentAccess;
+use App\Tenancy\PlatformDatabase;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
@@ -38,6 +40,7 @@ class OfflineAttendanceSyncController extends Controller
         private readonly ApprovedLeave $leave,
         private readonly ClassAccess $classes,
         private readonly StudentAccess $students,
+        private readonly MadrasaCodes $codes,
     ) {}
 
     public function __invoke(Request $request, TenantContext $context): JsonResponse
@@ -55,25 +58,27 @@ class OfflineAttendanceSyncController extends Controller
             'operations.*.client_recorded_at' => ['nullable', 'date'],
         ]);
 
-        $device = OfflineAccessDevice::query()->where('secret_hash', hash('sha256', $validated['device_token']))
-            ->whereNull('revoked_at')->where('expires_at', '>', now())->first();
-        abort_unless($device !== null, 401, __('This device permission has expired or been revoked.'));
-        $tenant = Tenant::query()->find($device->tenant_id);
-        $user = User::query()->find($device->user_id);
-        abort_unless($tenant !== null && $user !== null && $user->is_active
-            && ! in_array($user->registration_status, ['pending', 'rejected', 'suspended'], true), 401);
-        // The device keeps its records and can send them again later.
-        abort_unless($tenant->isWritable(), 423, __('This school cannot receive records at the moment.'));
-        $role = DB::table('tenant_user')->where('tenant_id', $tenant->id)->where('user_id', $user->id)
-            ->whereNull('suspended_at')->value('role');
-        abort_unless(is_string($role), 403, __('Your account no longer has access to this school.'));
-
         // This route has no session, so the enrolled device decides the madrasa.
-        // Tenant-scoped models return nothing until that context is set.
+        // Its records, the device's own included, are only open once that is known.
+        $tenant = $this->codes->madrasa(MadrasaCodes::DEVICE, $validated['device_token']);
+        abort_unless($tenant !== null, 401, __('This device permission has expired or been revoked.'));
         [$previousTenants, $previousTenant] = [$context->tenants(), $context->current()];
         $context->initialize(new Collection([$tenant]), $tenant);
 
         try {
+            $device = OfflineAccessDevice::query()->where('tenant_id', $tenant->id)
+                ->where('secret_hash', hash('sha256', $validated['device_token']))
+                ->whereNull('revoked_at')->where('expires_at', '>', now())->first();
+            abort_unless($device !== null, 401, __('This device permission has expired or been revoked.'));
+            $user = User::query()->find($device->user_id);
+            abort_unless($user !== null && $user->is_active
+                && ! in_array($user->registration_status, ['pending', 'rejected', 'suspended'], true), 401);
+            // The device keeps its records and can send them again later.
+            abort_unless($tenant->isWritable(), 423, __('This school cannot receive records at the moment.'));
+            $role = PlatformDatabase::table('tenant_user')->where('tenant_id', $tenant->id)->where('user_id', $user->id)
+                ->whereNull('suspended_at')->value('role');
+            abort_unless(is_string($role), 403, __('Your account no longer has access to this school.'));
+
             abort_unless($this->settings->all()['offline_enabled'], 423, __('Offline attendance is switched off in the attendance settings.'));
             $results = [];
             foreach ($validated['operations'] as $operation) {

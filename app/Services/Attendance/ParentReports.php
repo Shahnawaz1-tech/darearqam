@@ -170,7 +170,8 @@ class ParentReports
     public function link(Student $student, string $kind, string $from): string
     {
         return url(URL::temporarySignedRoute('attendance.shared-report', now()->addDays(self::LINK_DAYS),
-            ['student' => $student->id, 'kind' => $kind, 'from' => $from], absolute: false));
+            // Two madrasas can have a student with the same number, so the link says which one.
+            ['student' => $student->id, 'kind' => $kind, 'from' => $from, 'madrasa' => $student->tenant_id], absolute: false));
     }
 
     public static function title(string $kind, ?string $locale = null): string

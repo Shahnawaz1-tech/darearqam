@@ -259,7 +259,7 @@ test('the menu of each role leads only to pages it may open', function (string $
 })->with([
     'owner' => ['owner', ['platform.view', 'platform.manage', 'platform.money', 'platform.help'], [
         '/platform', '/platform/madrasas', '/platform/plans', '/platform/invoices', '/platform/payments', '/platform/reports',
-        '/platform/demo-requests', '/platform/site', '/platform/staff', '/platform/activity', '/settings/profile',
+        '/platform/demo-requests', '/platform/site', '/platform/staff', '/platform/activity', '/platform/server', '/settings/profile',
     ]],
     'billing' => ['billing', ['platform.view', 'platform.money'], ['/platform', '/platform/madrasas', '/platform/invoices', '/platform/payments', '/platform/reports', '/settings/profile']],
     'support' => ['support', ['platform.view', 'platform.help'], ['/platform', '/platform/madrasas', '/platform/demo-requests', '/settings/profile']],

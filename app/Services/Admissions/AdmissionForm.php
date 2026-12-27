@@ -244,9 +244,10 @@ class AdmissionForm
     /**
      * The answers of one application beside the questions as they were asked.
      *
+     * @param  bool  $forFamily  For a paper the family signs: without the questions only the office sees.
      * @return list<array{key: string, title: string|null, answers: list<array{key: string, label: string|null, type: string, value: mixed, choice: string|null}>}>
      */
-    public function read(AdmissionApplication $application): array
+    public function read(AdmissionApplication $application, bool $forFamily = false): array
     {
         $application->loadMissing(['department', 'branch', 'academicSession', 'madrasaClass', 'section', 'bloodGroup', 'province', 'tajweedLevel', 'formVersion']);
         $names = [
@@ -269,7 +270,7 @@ class AdmissionForm
                 $answers = [];
                 foreach ($section['fields'] as $field) {
                     $key = $field['key'];
-                    if (isset($told[$key]) || $field['type'] === 'file' || ($round === 1 && $field['system'])) {
+                    if (isset($told[$key]) || $field['type'] === 'file' || ($round === 1 && $field['system']) || ($forFamily && $field['visibility'] === 'office')) {
                         continue;
                     }
                     $value = match (true) {

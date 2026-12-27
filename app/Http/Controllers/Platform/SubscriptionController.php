@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Platform;
 
 use App\Http\Controllers\Controller;
+use App\Models\Plan;
 use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\User;
@@ -20,7 +21,7 @@ class SubscriptionController extends Controller
     public function update(Request $request, Tenant $tenant): RedirectResponse
     {
         $data = $request->validate([
-            'plan_id' => ['nullable', 'integer', Rule::exists('plans', 'id')->where(
+            'plan_id' => ['nullable', 'integer', Rule::exists(Plan::class, 'id')->where(
                 fn ($query) => $query->where(fn ($either) => $either->where('is_active', true)->orWhere('id', $tenant->plan_id)),
             )],
             'billing' => ['nullable', Rule::in(Subscription::BILLING)],
@@ -29,6 +30,7 @@ class SubscriptionController extends Controller
             'student_limit_override' => PlanController::LIMIT_RULES,
             'staff_limit_override' => PlanController::LIMIT_RULES,
             'branch_limit_override' => PlanController::LIMIT_RULES,
+            'storage_limit_override' => PlanController::LIMIT_RULES,
             'note' => ['nullable', 'string', 'max:500'],
         ]);
 
@@ -37,6 +39,7 @@ class SubscriptionController extends Controller
             'student_limit_override' => PlanController::number($data, 'student_limit_override'),
             'staff_limit_override' => PlanController::number($data, 'staff_limit_override'),
             'branch_limit_override' => PlanController::number($data, 'branch_limit_override'),
+            'storage_limit_override' => PlanController::number($data, 'storage_limit_override'),
             'billing' => $data['billing'] ?? null,
             'price' => $this->price($data),
             'access_ends_on' => $data['access_ends_on'] ?? null,

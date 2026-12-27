@@ -10,7 +10,12 @@ import { newKey, Panel, Pill, Table } from '@/components/finance/shared';
 import InputError from '@/components/input-error';
 import {
     Detail,
+    fileSize,
+    GIGABYTES,
+    inGigabytes,
+    inMegabytes,
     lastDay,
+    MB,
     usePeriods,
     usePlanName,
     usePrice,
@@ -62,7 +67,7 @@ export type Subscription = {
     periods: Period[];
 };
 
-const KINDS = ['student', 'staff', 'branch'] as const;
+const KINDS = ['student', 'staff', 'branch', 'storage'] as const;
 export type LimitKind = (typeof KINDS)[number];
 
 export type PlanOption = { id: number; name: string } & PlanTerms;
@@ -76,7 +81,7 @@ type Props = {
     madrasa: Madrasa;
     subscription: Subscription;
     plans: PlanOption[];
-    /** What it has now, to compare with the limits of another plan. */
+    /** What it has now, to compare with the limits of another plan. Files in MB. */
     used: Record<LimitKind, number>;
     /** The date where the madrasa is. */
     today: string;
@@ -372,7 +377,7 @@ function ChangePlan({
     onClose: () => void;
 }) {
     const { madrasa, subscription, plans, used, today } = props;
-    const { t, n } = useI18n();
+    const { t, n, locale } = useI18n();
     const { options } = useSave();
     const errors = useErrors();
     const saved = {
@@ -387,6 +392,7 @@ function ChangePlan({
             madrasa.student_limit_override?.toString() ?? '',
         staff_limit_override: madrasa.staff_limit_override?.toString() ?? '',
         branch_limit_override: madrasa.branch_limit_override?.toString() ?? '',
+        storage_limit_override: inGigabytes(madrasa.storage_limit_override),
         note: '',
     });
     const { data } = form;
@@ -415,14 +421,18 @@ function ChangePlan({
     }
 
     const over = KINDS.flatMap((kind) => {
+        const own = data[`${kind}_limit_override`];
         const limit =
-            Number(data[`${kind}_limit_override`]) || plan?.[`${kind}_limit`];
+            Number(kind === 'storage' ? inMegabytes(own) : own) ||
+            plan?.[`${kind}_limit`];
+        const said = (amount: number) =>
+            kind === 'storage' ? fileSize(amount * MB, locale) : n(amount);
 
         return limit && used[kind] > limit
             ? [
                   t(`platform.sub.over.${kind}` as TranslationKey, {
-                      used: n(used[kind]),
-                      limit: n(limit),
+                      used: said(used[kind]),
+                      limit: said(limit),
                   }),
               ]
             : [];
@@ -437,12 +447,18 @@ function ChangePlan({
             )}
             text={isolate(madrasa.name)}
             onClose={onClose}
-            onSubmit={() =>
+            onSubmit={() => {
+                form.transform((values) => ({
+                    ...values,
+                    storage_limit_override: inMegabytes(
+                        values.storage_limit_override,
+                    ),
+                }));
                 form.put(change.url(madrasa.id), {
                     ...options(onClose),
                     preserveScroll: true,
-                })
-            }
+                });
+            }}
         >
             <div className="grid gap-3 sm:grid-cols-2">
                 <Field label={t('platform.plan')} error={form.errors.plan_id}>
@@ -509,7 +525,7 @@ function ChangePlan({
                     {t('platform.sub.newPeriod')}
                 </p>
             )}
-            <fieldset className="grid gap-3 sm:grid-cols-3">
+            <fieldset className="grid gap-3 sm:grid-cols-2">
                 <legend className="mb-1 text-sm font-semibold">
                     {t('platform.sub.ownLimits')}
                 </legend>
@@ -528,6 +544,7 @@ function ChangePlan({
                                 type="number"
                                 min={1}
                                 inputMode="numeric"
+                                {...(kind === 'storage' && GIGABYTES)}
                                 dir="ltr"
                                 className={`${inputClass} text-start`}
                                 value={data[name]}

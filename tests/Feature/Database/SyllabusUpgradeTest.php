@@ -13,6 +13,7 @@ test('the syllabus tables are added beside the old records, and can be taken awa
     // A database of its own: the tests' one is inside a transaction, where
     // SQLite cannot rebuild a table without touching the rows that point to it.
     config(['database.connections.upgrade' => [...config('database.connections.sqlite'), 'database' => ':memory:', 'foreign_key_constraints' => true]]);
+    $this->usual = DB::getDefaultConnection();
     DB::setDefaultConnection('upgrade');
     Artisan::call('migrate', ['--force' => true]);
     // Later migrations build on this one, so they go first.
@@ -46,7 +47,7 @@ test('the syllabus tables are added beside the old records, and can be taken awa
     expect($madrasaNow)->toHaveKey('attendance_settings', null);
     unset($madrasaNow['syllabus_settings'], $madrasaNow['attendance_settings']);
     // So did what the platform writes down about a madrasa.
-    foreach (['registration_number', 'whatsapp', 'country', 'deleted_at', 'status_before_deletion', 'staff_limit_override', 'branch_limit_override'] as $column) {
+    foreach (['registration_number', 'whatsapp', 'country', 'deleted_at', 'status_before_deletion', 'staff_limit_override', 'branch_limit_override', 'database_state', 'database_name', 'database_note', 'database_since', 'students_count', 'branches_count', 'storage_limit_override', 'storage_bytes', 'storage_counted_at'] as $column) {
         expect($madrasaNow)->toHaveKey($column, null);
         unset($madrasaNow[$column]);
     }
@@ -59,6 +60,6 @@ test('the syllabus tables are added beside the old records, and can be taken awa
     Artisan::call('migrate:rollback', $rollback);
     expect(Schema::hasTable('syllabi'))->toBeFalse()->and((array) DB::table('syllabus_targets')->find($target))->toBe($before[1]);
 })->after(function () {
-    DB::setDefaultConnection('sqlite');
+    DB::setDefaultConnection($this->usual);
     DB::purge('upgrade');
 });

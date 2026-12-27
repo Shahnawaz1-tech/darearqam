@@ -8,7 +8,11 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Services\AttendanceQrCredentialService;
 use App\Services\IdCards;
+use App\Support\PhotoName;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /*
@@ -199,11 +203,120 @@ test('a person opens their own card, and an administrator none of these', functi
     openAs($teacher, $madrasa)->get('/staff/id-card')->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('staff/id-card')
-            ->where('idCard.name', $teacher->name)
-            ->where('idCard.role', Tenant::ROLE_STAFF));
+            ->where('card.name', $teacher->name)
+            ->where('card.role', Tenant::ROLE_STAFF));
+    expect(openAs($teacher, $madrasa)->get('/staff/id-card')->inertiaProps('card'))
+        ->toEqual(openAs($owner, $madrasa)->get(route('admin.attendance.id-cards', ['type' => 'staff', 'person_id' => $teacher->id]))->assertOk()->inertiaProps('people.data.0'));
 
     openAs($owner, $madrasa)->get(route('student.id-card'))->assertForbidden();
     openAs($owner, $madrasa)->get('/staff/id-card')->assertForbidden();
     openAs($pupil, $madrasa)->get('/staff/id-card')->assertForbidden();
     openAs($teacher, $madrasa)->get(route('student.id-card'))->assertForbidden();
+});
+
+/** @return array<string, string|null> The photo of a student on every card and list that the card is checked against. */
+function cardPhotos(User $owner, User $pupil, Tenant $madrasa, Student $student): array
+{
+    $desk = openAs($owner, $madrasa)->post(route('attendance.qr.manual'), ['type' => 'student', 'id' => $student->id])
+        ->assertSessionHasNoErrors()->getSession()->get('scan');
+
+    return [
+        'own card' => openAs($pupil, $madrasa)->get(route('student.id-card'))->assertOk()->inertiaProps('card.photo'),
+        'own profile' => openAs($pupil, $madrasa)->get(route('student.id-card'))->inertiaProps('student.photo'),
+        'office card' => openAs($owner, $madrasa)->get(route('admin.attendance.id-cards', ['person_id' => $student->id]))->assertOk()->inertiaProps('people.data.0.photo'),
+        'documents' => openAs($owner, $madrasa)->get(route('admin.documents.index', ['section' => 'id-cards', 'search' => $student->name]))->assertOk()->inertiaProps('students.data.0.photo'),
+        'attendance desk' => $desk['photo'],
+    ];
+}
+
+test('the newest photo is on the ID card, whether the student or the office put it up', function () {
+    Storage::fake('public');
+    Storage::fake('private');
+    // A school day, while the attendance desk is open.
+    $this->travelTo(CarbonImmutable::parse('2026-03-10 09:00', 'Asia/Karachi'));
+    ['madrasa' => $madrasa, 'ali' => $ali] = cardMadrasa();
+    $owner = member($madrasa, Tenant::ROLE_OWNER);
+    $pupil = member($madrasa, Tenant::ROLE_STUDENT);
+    $ali->forceFill(['user_id' => $pupil->id, 'gender' => 'male'])->saveQuietly();
+    $photos = fn (): array => array_values(array_unique(cardPhotos($owner, $pupil, $madrasa, $ali)));
+    $byStudent = fn () => openAs($pupil, $madrasa)
+        ->post(route('student.profile.photo.store'), ['photo' => UploadedFile::fake()->image('me.jpg', 300, 300)])->assertSessionHasNoErrors();
+    $byOffice = fn () => openAs($owner, $madrasa)->patch(route('admin.students.update', $ali), [
+        'name' => 'Ali', 'gender' => 'male', 'status' => 'active', 'class_id' => $ali->class_id, 'branch_id' => $ali->branch_id,
+        'photo' => UploadedFile::fake()->image('office.jpg', 300, 300),
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    expect($photos())->toBe([null]);
+
+    $byStudent();
+    expect($photos())->toBe([$pupil->fresh()->avatar]);
+
+    $this->travel(1)->minutes();
+    $byOffice();
+    $office = $ali->fresh()->photoUrl();
+    expect($office)->toStartWith(route('student-files.students.photo', $ali))
+        ->and($photos())->toBe([$office])
+        // The photo on the login is the student's: it stays.
+        ->and($pupil->fresh()->avatar_path)->not->toBeNull();
+    openAs($pupil, $madrasa)->get($office)->assertOk();
+
+    // Another photo has another address, so an open page loads it.
+    $this->travel(1)->minutes();
+    $byOffice();
+    expect($photos())->toBe([$ali->fresh()->photoUrl()])->not->toBe([$office]);
+
+    $this->travel(1)->minutes();
+    $byStudent();
+    expect($photos())->toBe([$pupil->fresh()->avatar]);
+
+    openAs($pupil, $madrasa)->delete(route('student.profile.photo.destroy'))->assertSessionHasNoErrors();
+    expect($photos())->toBe([$ali->fresh()->photoUrl()]);
+});
+
+test('photos from before their names held the time: the student\'s own is shown, and any new one replaces it', function () {
+    ['madrasa' => $madrasa, 'ali' => $ali] = cardMadrasa();
+    $pupil = member($madrasa, Tenant::ROLE_STUDENT);
+    $folder = "tenants/{$madrasa->id}/students/photos";
+    $shown = function (string $own, string $office) use ($pupil, $ali): string {
+        $pupil->forceFill(['avatar_path' => $own])->save();
+        $ali->forceFill(['user_id' => $pupil->id, 'photo' => $office])->saveQuietly();
+
+        return $ali->fresh()->photoUrl() === $pupil->fresh()->avatar ? 'own' : 'office';
+    };
+    $old = 'avatars/0b0f4d5e-1c2d-4e3f-8a9b-0c1d2e3f4a5b.jpg';
+
+    expect($shown($old, "{$folder}/random-name.jpg"))->toBe('own')
+        ->and($shown($old, "{$folder}/".PhotoName::make('jpg')))->toBe('office')
+        ->and($shown('avatars/'.PhotoName::make('jpg'), "{$folder}/random-name.jpg"))->toBe('own');
+});
+
+test('a teacher\'s profile photo is on their card, there and in the office', function () {
+    Storage::fake('public');
+    ['madrasa' => $madrasa, 'city' => $city] = cardMadrasa();
+    $owner = member($madrasa, Tenant::ROLE_OWNER);
+    $teacher = member($madrasa, Tenant::ROLE_STAFF, $city);
+    $photos = fn (): array => [
+        openAs($teacher, $madrasa)->get(route('staff.id-card'))->assertOk()->inertiaProps('card.photo'),
+        openAs($owner, $madrasa)->get(route('admin.attendance.id-cards', ['type' => 'staff', 'person_id' => $teacher->id]))->inertiaProps('people.data.0.photo'),
+    ];
+    expect($photos())->toBe([null, null]);
+
+    openAs($teacher, $madrasa)->patch(route('profile.update'), [
+        'name' => $teacher->name, 'email' => $teacher->email, 'avatar' => UploadedFile::fake()->image('me.jpg', 300, 300),
+    ])->assertSessionHasNoErrors();
+    $photo = $teacher->fresh()->avatar;
+
+    expect($photo)->not->toBeNull()
+        ->and($photos())->toBe([$photo, $photo])
+        ->and(openAs($teacher, $madrasa)->get(route('staff.id-card'))->inertiaProps('card.branch_name'))->toBe('City');
+});
+
+test('a card carries the same logo as the rest of the office', function () {
+    ['madrasa' => $madrasa] = cardMadrasa();
+    $teacher = member($madrasa, Tenant::ROLE_STAFF);
+    $logo = fn () => openAs($teacher, $madrasa)->get(route('staff.id-card'))->inertiaProps('school.logo');
+
+    expect($logo())->toBe($madrasa->logoUrl());
+    $madrasa->update(['logo_path' => 'tenants/logo.png']);
+    expect($logo())->toBe($madrasa->fresh()->logoUrl())->toContain('logo.png');
 });

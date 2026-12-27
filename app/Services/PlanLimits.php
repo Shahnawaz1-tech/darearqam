@@ -2,9 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\Branch;
-use App\Models\Scopes\TenantScope;
-use App\Models\Student;
 use App\Models\Tenant;
 use App\Models\TenantMembership;
 use App\Models\User;
@@ -22,6 +19,12 @@ class PlanLimits
     public const STAFF = 'staff';
 
     public const BRANCH = 'branch';
+
+    /** Room for files, in MB. Not something to be counted here: see MadrasaStorage. */
+    public const STORAGE = 'storage';
+
+    /** From this share of a limit on, the platform sees that it is nearly full. */
+    public const NEARLY_FULL = 0.9;
 
     public const KINDS = [self::STUDENT, self::STAFF, self::BRANCH];
 
@@ -72,10 +75,8 @@ class PlanLimits
             self::STAFF => TenantMembership::query()->where('tenant_id', $tenantId)
                 ->whereIn('role', self::STAFF_ROLES)->whereNull('suspended_at')
                 ->whereIn('user_id', User::query()->where('is_active', true)->select('id'))->count(),
-            self::BRANCH => Branch::query()->withoutGlobalScope(TenantScope::class)
-                ->where('tenant_id', $tenantId)->where('is_active', true)->count(),
-            default => Student::query()->withoutGlobalScope(TenantScope::class)
-                ->where('tenant_id', $tenantId)->where('status', 'active')->count(),
+            self::BRANCH => app(MadrasaCounts::class)->now($tenantId, 'branches'),
+            default => app(MadrasaCounts::class)->now($tenantId, 'students'),
         };
     }
 }

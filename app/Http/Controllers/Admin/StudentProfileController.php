@@ -9,6 +9,7 @@ use App\Models\StudentActivityLog;
 use App\Models\StudentDocument;
 use App\Models\StudentGuardian;
 use App\Models\Tenant;
+use App\Services\Admissions\AdmissionFormPrinter;
 use App\Services\StudentLoginLinks;
 use App\Services\StudentProfile;
 use App\Support\SafeOriginalFilename;
@@ -93,6 +94,14 @@ class StudentProfileController extends Controller
                 default => [],
             },
         ]);
+    }
+
+    /** The whole admission form on A4 paper, to print, sign or save as PDF. It shows identity numbers, as the documents do. */
+    public function printAdmissionForm(Request $request, Student $student, AdmissionFormPrinter $printer): SymfonyResponse
+    {
+        Gate::authorize('viewSensitiveDocuments', $student);
+
+        return $printer->page($student, $this->user($request));
     }
 
     public function storeDocument(Request $request, Student $student): RedirectResponse

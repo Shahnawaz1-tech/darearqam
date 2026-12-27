@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\KeepsMoneyRecords;
+use App\Models\Concerns\OnPlatform;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -31,7 +32,7 @@ use Illuminate\Support\Carbon;
  */
 class Subscription extends Model
 {
-    use KeepsMoneyRecords;
+    use KeepsMoneyRecords, OnPlatform;
 
     public const MONTHLY = 'monthly';
 

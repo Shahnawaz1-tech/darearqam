@@ -356,6 +356,8 @@ class StudentProfile
                 return [
                     'id' => $work->id,
                     'title' => $work->title,
+                    'details' => $work->description,
+                    'has_file' => filled($work->attachment_path),
                     'subject' => $work->subject->name ?? $work->course->title ?? null,
                     'due' => $work->due_at?->setTimezone($zone)->toDateString(),
                     'status' => $status,
