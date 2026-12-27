@@ -146,6 +146,12 @@ class HomepageSettings
         return $rules;
     }
 
+    /** @return array<string, mixed> The rules for the prayer place alone, which the madrasa's own details also hold. */
+    public function prayerRules(): array
+    {
+        return array_filter($this->rules(), fn (string $field): bool => str_starts_with($field, 'prayer.'), ARRAY_FILTER_USE_KEY);
+    }
+
     /** @return list<array<string, mixed>> */
     private function defaultNav(): array
     {

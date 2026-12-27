@@ -42,6 +42,7 @@ use App\Http\Controllers\Admin\PlanCheckoutController;
 use App\Http\Controllers\Admin\PromotionController;
 use App\Http\Controllers\Admin\ReportsController;
 use App\Http\Controllers\Admin\SalaryController;
+use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\StaffAttendanceController;
 use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Admin\StudentController;
@@ -253,7 +254,8 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::get('admin/dashboard', DashboardStatsController::class)
             ->name('admin.dashboard');
         Route::post('admin/setup/dismiss', DismissSetupController::class)->name('admin.setup.dismiss');
-        Route::get('admin/settings', [BrandingController::class, 'edit'])
+        Route::get('admin/settings', SettingsController::class)->name('admin.settings.index');
+        Route::get('admin/settings/madrasa', [BrandingController::class, 'edit'])
             ->name('admin.settings.edit');
         Route::get('admin/admission-settings', [AdmissionSettingsController::class, 'index'])
             ->name('admin.admission-settings.index');
@@ -271,7 +273,7 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
             Route::put('admin/admission-tests/{template}', [AdmissionSetupController::class, 'updateTemplate'])->name('admin.admission-tests.update');
             Route::delete('admin/admission-tests/{template}', [AdmissionSetupController::class, 'destroyTemplate'])->name('admin.admission-tests.destroy');
         });
-        Route::patch('admin/settings', [BrandingController::class, 'update'])
+        Route::patch('admin/settings/madrasa', [BrandingController::class, 'update'])
             ->name('admin.settings.update');
         Route::post('admin/settings/logo', [BrandingController::class, 'updateLogo'])
             ->name('admin.settings.logo.update');
@@ -956,6 +958,9 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
     Route::get('parent/children/{student}/attendance-report', [ParentPortalController::class, 'attendanceReport'])
         ->middleware([RequireTenantRole::class.':parent', 'throttle:30,1'])
         ->name('parent.children.attendance-report');
+    Route::get('parent/children/{student}/homework/{homework}/attachment', [PrivateStudentFileController::class, 'childHomeworkAttachment'])
+        ->middleware(RequireTenantRole::class.':parent')
+        ->name('parent.children.homework.attachment');
     Route::post('parent/children/{student}/leave-requests', [ParentPortalController::class, 'askLeave'])
         ->middleware(RequireTenantRole::class.':parent')
         ->name('parent.children.leave.store');

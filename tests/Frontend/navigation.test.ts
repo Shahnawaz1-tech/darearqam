@@ -178,7 +178,9 @@ describe('the open page', () => {
         ['/admin/documents/id-cards', 'documents/id-cards'],
         ['/admin/documents/result-cards', 'documents/result-cards'],
         ['/admin/settings/attendance-alerts', 'settings/attendance-alerts'],
-        ['/admin/settings/demo-data', 'settings/demo-data'],
+        ['/admin/settings', 'settings/all-settings'],
+        ['/admin/settings/madrasa', 'settings/branding'],
+        ['/admin/homepage', 'settings/homepage'],
         ['/settings/appearance', 'account/profile'],
     ])('%s belongs to %s', (url, item) => {
         expect(activeFor('owner', url)).toBe(item);
@@ -233,6 +235,7 @@ describe('one step back', () => {
         ['/admin/admission-applications/5', '/admin/admission-applications'],
         ['/admin/students', '/admin/dashboard'],
         ['/admin/students/7?tab=fees', '/admin/students'],
+        ['/admin/homepage', '/admin/settings'],
         ['/admin/dashboard', null],
     ])('from %s to %s', (from, to) => {
         expect(back('owner', from)).toBe(to);

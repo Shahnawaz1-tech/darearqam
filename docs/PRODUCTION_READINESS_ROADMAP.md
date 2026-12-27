@@ -179,6 +179,8 @@ the shared service, BUG-10, and tests for every role and for two users saving at
 
 **Current status:** attendance and Hifz work; many buttons do nothing.
 
+**Update, 27 December 2026:** the teacher, parent and student home pages, the daily Hifz page and the teacher's subjects were rebuilt on the shared components. Parents now follow homework. Tests: `TeacherPortalTest`, `ParentChildPageTest`, `Student/StudentPortalTest`. Not yet tried by staff or families.
+
 **Required improvements:** first hide unconnected controls; then add homework creation and grading, leave decisions, remarks, class diary and message replies, one workflow at a time; add timetable management.
 
 **Dependencies:** phase 3.

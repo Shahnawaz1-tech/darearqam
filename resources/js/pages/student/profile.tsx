@@ -77,7 +77,7 @@ export default function StudentProfile({
             <Head title={copy.profile} />
             <main className="min-h-[calc(100svh-64px)] w-full bg-(--page) p-3 sm:p-5 xl:p-6">
                 <div className="mx-auto flex w-full max-w-7xl flex-col gap-5">
-                    <header className="flex flex-col gap-5 rounded-2xl bg-linear-to-br from-violet-700 via-violet-600 to-indigo-600 p-5 text-white shadow-md sm:flex-row sm:items-center sm:justify-between sm:p-7">
+                    <header className="flex flex-col gap-5 rounded-2xl bg-brand p-5 text-white shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-7">
                         <div className="flex min-w-0 items-center gap-4 sm:gap-6">
                             <PhotoEditor
                                 name={user.name}
@@ -87,14 +87,14 @@ export default function StudentProfile({
                                 removeUrl={destroy.url()}
                             />
                             <div className="min-w-0">
-                                <p className="text-sm font-medium text-violet-100">
+                                <p className="text-sm font-medium text-white/80">
                                     {copy.profile}
                                 </p>
                                 <h1 className="text-xl font-bold break-words sm:text-2xl">
                                     <bdi>{student.name}</bdi>
                                 </h1>
                                 {place.length > 0 && (
-                                    <p className="mt-0.5 text-sm text-violet-100">
+                                    <p className="mt-0.5 text-sm text-white/80">
                                         <bdi>{place.join(' · ')}</bdi>
                                     </p>
                                 )}

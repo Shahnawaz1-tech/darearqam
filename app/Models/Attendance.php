@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToTenant;
+use App\Services\Attendance\AttendanceSettings;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -62,6 +63,28 @@ class Attendance extends Model
     protected function date(): Attribute
     {
         return Attribute::set(fn (\DateTimeInterface|string $date): string => Carbon::parse($date)->toDateString());
+    }
+
+    /**
+     * What a student and the parents read, the newest day first.
+     *
+     * @return list<array{id: int, date: string, session: string, status: string, check_in: string|null, check_out: string|null}>
+     */
+    public static function forFamily(int $studentId, int $limit = 30): array
+    {
+        $settings = app(AttendanceSettings::class);
+
+        return array_values(self::query()->where('student_id', $studentId)
+            ->orderByDesc('date')->orderBy('id')->limit($limit)
+            ->get(['id', 'date', 'session', 'status', 'check_in', 'check_out'])
+            ->map(fn (self $day): array => [
+                'id' => $day->id,
+                'date' => $day->date->toDateString(),
+                'session' => $settings->name($day->session),
+                'status' => $day->status,
+                'check_in' => $day->check_in === null ? null : substr($day->check_in, 0, 5),
+                'check_out' => $day->check_out === null ? null : substr($day->check_out, 0, 5),
+            ])->all());
     }
 
     public function student(): BelongsTo

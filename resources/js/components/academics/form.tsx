@@ -637,7 +637,7 @@ export type Question = {
     text: string;
     action: string;
     url: string;
-    method?: 'post' | 'delete';
+    method?: 'post' | 'patch' | 'delete';
     data?: Record<string, string | number | boolean | string[]>;
     destructive?: boolean;
 };

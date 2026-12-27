@@ -20,48 +20,45 @@ use Inertia\Response;
 
 class UserApprovalController
 {
+    private const STATUSES = ['pending', 'approved', 'rejected', 'suspended'];
+
+    /** What people can register as. */
+    private const ROLES = [Tenant::ROLE_STUDENT, Tenant::ROLE_PARENT, Tenant::ROLE_STAFF];
+
     public function index(Request $request, TenantContext $context): Response
     {
         $tenant = $context->current();
         abort_unless($tenant instanceof Tenant, 403);
         Gate::authorize('review-registrations');
 
-        $query = User::query()->where('registration_tenant_id', $tenant->id)
-            ->whereIn('registration_status', ['pending', 'approved', 'rejected', 'suspended']);
+        $registrations = User::query()->where('registration_tenant_id', $tenant->id)->whereIn('registration_status', self::STATUSES);
         if ($this->isTeacher($request, $tenant)) {
-            $query->whereIn('registration_role', [Tenant::ROLE_STUDENT, Tenant::ROLE_PARENT])
+            $registrations->whereIn('registration_role', [Tenant::ROLE_STUDENT, Tenant::ROLE_PARENT])
                 ->whereDoesntHave('tenants', fn ($members) => $members->where('tenants.id', $tenant->id)
                     ->whereIn('tenant_user.role', [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN, Tenant::ROLE_ACCOUNTANT, Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER]));
         }
-        if ($search = trim((string) $request->query('search', ''))) {
-            $query->where(fn ($q) => $q->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"));
-        }
-        if ($role = $request->query('role')) {
-            $query->where('registration_role', $role);
-        }
-        if ($status = $request->query('status')) {
-            $query->where('registration_status', $status);
-        }
+        $counts = (clone $registrations)->toBase()->groupBy('registration_status')
+            ->selectRaw('registration_status, COUNT(*) as total')->pluck('total', 'registration_status')
+            ->map(fn (mixed $total): int => (int) $total);
 
-        $countsQuery = User::query()->where('registration_tenant_id', $tenant->id)
-            ->whereIn('registration_status', ['pending', 'approved', 'rejected', 'suspended']);
-        if ($this->isTeacher($request, $tenant)) {
-            $countsQuery->whereIn('registration_role', [Tenant::ROLE_STUDENT, Tenant::ROLE_PARENT])
-                ->whereDoesntHave('tenants', fn ($members) => $members->where('tenants.id', $tenant->id)
-                    ->whereIn('tenant_user.role', [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN, Tenant::ROLE_ACCOUNTANT, Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER]));
-        }
-        $counts = $countsQuery
-            ->selectRaw("COUNT(*) as total, SUM(registration_status = 'pending') as pending, SUM(registration_status = 'approved') as approved, SUM(registration_status = 'rejected') as rejected, SUM(registration_status = 'suspended') as suspended")
-            ->first();
+        $search = is_string($search = $request->query('search')) ? trim($search) : '';
+        $role = in_array($role = $request->query('role'), self::ROLES, true) ? $role : '';
+        // The page is for those who wait, until somebody asks for the others.
+        $status = in_array($status = $request->query('status'), [...self::STATUSES, 'all'], true) ? $status : 'pending';
+        $query = $registrations
+            ->when($search !== '', fn ($found) => $found->where(fn ($words) => $words->where('name', 'like', "%{$search}%")
+                ->orWhere('email', 'like', "%{$search}%")->orWhere('phone', 'like', "%{$search}%")))
+            ->when($role !== '', fn ($found) => $found->where('registration_role', $role))
+            ->when($status !== 'all', fn ($found) => $found->where('registration_status', $status));
 
         return Inertia::render('admin/user-approvals', [
-            'users' => $query->orderByDesc('created_at')->paginate(15)->withQueryString()->through(fn (User $user): array => [
+            'users' => $query->orderByDesc('created_at')->orderByDesc('id')->paginate(15)->withQueryString()->through(fn (User $user): array => [
                 'id' => $user->id, 'name' => $user->name, 'email' => $user->email,
                 'phone' => $user->phone, 'role' => $user->registration_role,
                 'status' => $user->registration_status, 'created_at' => $user->created_at?->toISOString(),
             ]),
-            'counts' => $counts,
-            'filters' => $request->only('search', 'role', 'status'),
+            'counts' => ['all' => $counts->sum(), ...collect(self::STATUSES)->mapWithKeys(fn (string $one): array => [$one => $counts->get($one, 0)])],
+            'filters' => ['search' => $search, 'role' => $role, 'status' => $status],
         ]);
     }
 
@@ -165,7 +162,10 @@ class UserApprovalController
             report($exception);
         }
 
-        return to_route('admin.users.index')->with('success', __('Registration status updated.'));
+        // Back to the list it was answered from, to go on with the next one.
+        $answered = str_starts_with(url()->previousPath(), '/admin/user') ? back() : to_route('admin.users.index');
+
+        return $answered->with('success', __('Registration status updated.'));
     }
 
     private function authorizeTenant(Request $request, User $user, TenantContext $context): void

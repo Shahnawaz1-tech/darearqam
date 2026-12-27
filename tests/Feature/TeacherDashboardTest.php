@@ -245,7 +245,8 @@ test('teacher dashboard survives a reload and shows attendance as soon as it is 
 
     $this->get(route('staff.dashboard'))->assertOk()->assertInertia(fn (Assert $page) => $page
         ->where('attendanceWeek.classes.0.name', 'Reload Class')
-        ->where('attendanceRoster.0.morningStatus', null));
+        ->where('attendanceWeek.classes.0.today.0.key', 'morning')
+        ->where('attendanceWeek.classes.0.today.0.marked', 0));
 
     $this->post(route('teacher.attendance.store'), [
         'class_id' => $class->id,
@@ -256,7 +257,10 @@ test('teacher dashboard survives a reload and shows attendance as soon as it is 
 
     $this->get(route('staff.dashboard'))->assertOk()->assertInertia(fn (Assert $page) => $page
         ->where('attendanceWeek.classes.0.name', 'Reload Class')
-        ->where('attendanceRoster.0.morningStatus', 'present'));
+        ->where('attendanceWeek.classes.0.today.0.marked', 1)
+        ->where('kpis.attendanceToday', 100));
+    $this->get(route('teacher.attendance.index', ['class_id' => $class->id, 'session' => 'morning']))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('students.0.name', 'Reload Student')->where('students.0.status', 'present'));
 });
 
 test('archived students are left off the teacher roster so attendance can be saved', function () {
@@ -266,17 +270,22 @@ test('archived students are left off the teacher roster so attendance can be sav
     app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
     $class = MadrasaClass::create(['name' => 'Roster Class', 'type' => 'general', 'session' => '2026', 'is_active' => true]);
     DB::table('teacher_class')->insert(['tenant_id' => $tenant->id, 'user_id' => $teacher->id, 'class_id' => $class->id]);
-    Student::create(['class_id' => $class->id, 'name' => 'Present Student', 'status' => 'active']);
-    Student::create(['class_id' => $class->id, 'name' => 'Archived Student', 'status' => 'active'])->delete();
+    $present = Student::create(['class_id' => $class->id, 'name' => 'Present Student', 'status' => 'active']);
+    $archived = Student::create(['class_id' => $class->id, 'name' => 'Archived Student', 'status' => 'active']);
+    foreach ([$present, $archived] as $student) {
+        StudentHifzEnrollment::create(['student_id' => $student->id, 'hifz_program' => true]);
+    }
+    $archived->delete();
 
     $this->actingAs($teacher)->withSession(['current_tenant_id' => $tenant->id])
         ->get(route('staff.dashboard'))->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->has('attendanceRoster', 1)
-            ->where('attendanceRoster.0.name', 'Present Student')
             ->where('kpis.totalStudents', 1)
             ->where('attendanceWeek.classes.0.studentCount', 1)
-            ->has('hifzPending', 1));
+            ->has('hifzPending', 1)
+            ->where('hifzPending.0.name', 'Present Student'));
+    $this->get(route('teacher.attendance.index', ['class_id' => $class->id]))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->has('students', 1)->where('students.0.name', 'Present Student'));
 });
 
 test('a refused Hifz entry tells the teacher why', function () {

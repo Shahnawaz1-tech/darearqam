@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Student;
 
 use App\Http\Controllers\Controller;
+use App\Models\Attendance;
 use App\Models\ClassDiary;
 use App\Models\LeaveRequest;
 use App\Models\PaymentAccount;
@@ -13,10 +14,12 @@ use App\Models\StudentHifzEnrollment;
 use App\Models\StudentHifzMonthlySummary;
 use App\Models\Subject;
 use App\Models\Tenant;
+use App\Models\TimetableSlot;
 use App\Models\User;
 use App\Models\WifaqEntry;
 use App\Services\Attendance\AlertSettings;
 use App\Services\Attendance\Rate;
+use App\Services\MadrasaPrayerTimes;
 use App\Services\StudentAccountProvisioner;
 use App\Tenancy\MadrasaDatabases;
 use App\Tenancy\PlatformDatabase;
@@ -102,7 +105,7 @@ class DashboardController extends Controller
         $props = $this->normalizeDashboardPayload($this->dashboardData(
             $student,
             $tenant,
-            $section === null || $section === 'courses',
+            $section,
         ));
 
         return Inertia::render(
@@ -112,8 +115,9 @@ class DashboardController extends Controller
     }
 
     /** @return array<string, mixed> */
-    private function dashboardData(Student $student, Tenant $tenant, bool $includeSubjects = false): array
+    private function dashboardData(Student $student, Tenant $tenant, ?string $section): array
     {
+        $includeSubjects = $section === null || $section === 'courses';
         $tenantId = (int) $tenant->id;
         $studentId = (int) $student->id;
         $classId = $student->class_id ? (int) $student->class_id : null;
@@ -166,51 +170,20 @@ class DashboardController extends Controller
         $forSection = fn (string $column) => fn ($query) => $query->whereNull($column)
             ->when($student->section_id !== null, fn ($own) => $own->orWhere($column, $student->section_id));
 
-        $upcoming = $classId ? DB::table('timetable_slots as s')
-            ->leftJoin('courses as c', 'c.id', '=', 's.course_id')
-            ->leftJoin('subjects as sub', 'sub.id', '=', 's.subject_id')
-            ->leftJoin('users as u', 'u.id', '=', 's.teacher_id')
-            ->where('s.tenant_id', $tenantId)->where('s.class_id', $classId)->where('s.weekday', $today->dayOfWeek)
-            ->where($forSection('s.section_id'))
-            ->select('s.id', 's.starts_at', 's.ends_at', 's.room', 's.live_url', DB::raw('COALESCE(sub.name, c.title) as subject'), 'u.name as teacher')
-            ->orderBy('s.starts_at')->limit(10)->get()->map(function ($slot) use ($today): array {
-                $start = CarbonImmutable::parse($today->toDateString().' '.$slot->starts_at, $today->timezone);
-                $end = CarbonImmutable::parse($today->toDateString().' '.$slot->ends_at, $today->timezone);
-                $now = CarbonImmutable::now($today->timezone);
+        // The same week that the parents see.
+        $timetable = TimetableSlot::forFamily($student);
+        $now = CarbonImmutable::now($timezone);
+        $upcoming = collect($timetable)->where('weekday', $today->dayOfWeek)->map(function (array $slot) use ($today, $now): array {
+            $start = CarbonImmutable::parse($today->toDateString().' '.$slot['startsAt'], $today->timezone);
+            $end = CarbonImmutable::parse($today->toDateString().' '.$slot['endsAt'], $today->timezone);
 
-                return [
-                    'id' => (int) $slot->id, 'subject' => $slot->subject ?? '', 'topic' => '',
-                    'teacher' => $slot->teacher ?? '', 'startsAt' => $start->toIso8601String(),
-                    'endsAt' => $end->toIso8601String(), 'room' => $slot->room ?? '',
-                    'liveUrl' => $slot->live_url, 'isPast' => $end->lessThan($now),
-                    'minutesUntil' => max(0, (int) $now->diffInMinutes($start, false)),
-                ];
-            })->values() : collect();
-
-        $weeklyTimetable = $classId ? DB::table('timetable_slots as s')
-            ->leftJoin('courses as c', 'c.id', '=', 's.course_id')
-            ->leftJoin('subjects as sub', 'sub.id', '=', 's.subject_id')
-            ->leftJoin('users as u', 'u.id', '=', 's.teacher_id')
-            ->where('s.tenant_id', $tenantId)->where('s.class_id', $classId)
-            ->where($forSection('s.section_id'))
-            ->select('s.id', 's.weekday', 's.starts_at', 's.ends_at', 's.room', 's.live_url', DB::raw('COALESCE(sub.name, c.title) as subject'), 'u.name as teacher')
-            ->orderBy('s.weekday')->orderBy('s.starts_at')->limit(70)->get()
-            ->map(function ($slot) use ($today): array {
-                $slotDate = $today->subDays($today->dayOfWeek)->addDays((int) $slot->weekday);
-                $start = CarbonImmutable::parse($slotDate->toDateString().' '.$slot->starts_at, $today->timezone);
-                $end = CarbonImmutable::parse($slotDate->toDateString().' '.$slot->ends_at, $today->timezone);
-
-                return [
-                    'id' => (int) $slot->id,
-                    'weekday' => (int) $slot->weekday,
-                    'subject' => $slot->subject ?? '',
-                    'teacher' => $slot->teacher ?? '',
-                    'startsAt' => $start->toIso8601String(),
-                    'endsAt' => $end->toIso8601String(),
-                    'room' => $slot->room ?? '',
-                    'liveUrl' => $slot->live_url,
-                ];
-            })->values() : collect();
+            return [
+                ...$slot,
+                'isPast' => $end->lessThanOrEqualTo($now),
+                'isCurrent' => $now->betweenIncluded($start, $end) && $end->greaterThan($now),
+                'minutesUntil' => max(0, (int) $now->diffInMinutes($start, false)),
+            ];
+        })->values();
 
         $homework = $classId ? DB::table('homework as h')
             ->leftJoin('courses as c', 'c.id', '=', 'h.course_id')
@@ -353,7 +326,8 @@ class DashboardController extends Controller
         $hifzEnrollment = StudentHifzEnrollment::query()
             ->where('student_id', $studentId)
             ->first();
-        $hifzEnrolled = (bool) ($hifzEnrollment?->hifz_program);
+        // A Nazra student has a diary too.
+        $hifzEnrolled = $hifzEnrollment !== null && ($hifzEnrollment->hifz_program || $hifzEnrollment->nazra_program);
         $hifzLogs = collect();
         $hifzMonthly = collect();
 
@@ -362,7 +336,7 @@ class DashboardController extends Controller
                 ->where('hifz_logs.tenant_id', $tenantId)
                 ->where('hifz_logs.student_id', $studentId)
                 ->where('hifz_logs.status', 'completed')
-                ->orderByDesc('hifz_logs.date')
+                ->orderByDesc('hifz_logs.date')->orderByDesc('hifz_logs.id')
                 ->limit(12)
                 ->get([
                     'hifz_logs.id', 'hifz_logs.date', 'hifz_logs.type',
@@ -370,7 +344,7 @@ class DashboardController extends Controller
                     'hifz_logs.sabaq_para', 'hifz_logs.sabaq_revision',
                     'hifz_logs.from_ref', 'hifz_logs.to_ref', 'hifz_logs.rating',
                     'hifz_logs.remarks', 'u.name as teacher',
-                    'hifz_logs.page_from', 'hifz_logs.page_to', 'hifz_logs.line_from', 'hifz_logs.line_to',
+                    'hifz_logs.para', 'hifz_logs.page_from', 'hifz_logs.page_to', 'hifz_logs.line_from', 'hifz_logs.line_to',
                     'hifz_logs.total_lines', 'hifz_logs.mistakes', 'hifz_logs.prompts', 'hifz_logs.grade',
                 ]);
             $hifzMonthly = StudentHifzMonthlySummary::where('student_id', $studentId)
@@ -380,28 +354,24 @@ class DashboardController extends Controller
         }
 
         $paras = (int) ($student->completed_para_count ?? 0);
+        $lessons = $hifzLogs->map(fn ($log): array => [
+            'id' => (int) $log->id,
+            'date' => substr((string) $log->date, 0, 10),
+            'type' => $log->type,
+            'para' => $log->para === null ? null : (int) $log->para,
+            'page_from' => $log->page_from === null ? null : (int) $log->page_from,
+            'page_to' => $log->page_to === null ? null : (int) $log->page_to,
+            // How it was written down before pages had their own fields.
+            'surah' => $log->surah, 'sabaq_para' => $log->sabaq_para, 'sabaq_revision' => $log->sabaq_revision,
+            'grade' => $log->grade ?? $log->rating,
+            'remarks' => $log->remarks,
+            'teacher' => $log->teacher ?? '',
+        ])->values();
         $hifz = [
             'enrolled' => $hifzEnrolled,
             'parasDone' => $paras,
-            'today' => $hifzLogs->filter(fn ($log) => $log->date === $today->toDateString())->map(fn ($log): array => [
-                'id' => (int) $log->id,
-                'type' => $log->type,
-                'from' => $log->from_ref ?? $log->sabaq_para ?? $log->surah ?? '',
-                'to' => $log->to_ref ?? $log->ayat_to ?? '',
-                'rating' => $log->rating,
-                'remarks' => $log->remarks,
-                'teacher' => $log->teacher ?? '',
-            ])->values(),
-            'recent' => $hifzLogs->map(fn ($log): array => [
-                'id' => (int) $log->id,
-                'date' => $log->date,
-                'type' => $log->type,
-                'from' => $log->from_ref ?? $log->sabaq_para ?? $log->surah ?? '',
-                'to' => $log->to_ref ?? $log->ayat_to ?? '',
-                'rating' => $log->rating,
-                'remarks' => $log->remarks,
-                'teacher' => $log->teacher ?? '',
-            ])->values(),
+            'today' => $lessons->where('date', $today->toDateString())->values(),
+            'recent' => $lessons,
             'monthly' => $hifzMonthly,
         ];
 
@@ -409,12 +379,12 @@ class DashboardController extends Controller
             ->where(function ($q) use ($classId): void {
                 $q->whereIn('audience', ['all', 'students'])->orWhere(fn ($sub) => $sub->where('audience', 'class')->where('class_id', $classId));
             })
-            ->orderByDesc('published_at')->limit(6)->get(['id', 'title', 'body', 'type', 'published_at'])->map(fn ($notice): array => ['id' => (int) $notice->id, 'title' => $notice->title, 'body' => $notice->body ?? '', 'type' => $notice->type, 'date' => $notice->published_at, 'isNew' => $notice->published_at !== null && CarbonImmutable::parse($notice->published_at)->greaterThanOrEqualTo($today->subDays(7))])->values();
+            ->orderByDesc('published_at')->orderByDesc('id')->limit($section === 'notices' ? 50 : 6)->get(['id', 'title', 'body', 'type', 'published_at'])->map(fn ($notice): array => ['id' => (int) $notice->id, 'title' => $notice->title, 'body' => $notice->body ?? '', 'type' => $notice->type, 'date' => $notice->published_at, 'isNew' => $notice->published_at !== null && CarbonImmutable::parse($notice->published_at)->greaterThanOrEqualTo($today->subDays(7))])->values();
         $remarks = DB::table('student_remarks as r')->leftJoin('users as u', 'u.id', '=', 'r.teacher_id')->where('r.tenant_id', $tenantId)->where('r.student_id', $studentId)->orderByDesc('r.date')->limit(5)->get(['r.id', 'r.category', 'r.body', 'r.date', 'u.name as teacher'])->map(fn ($remark): array => ['id' => (int) $remark->id, 'category' => $remark->category, 'body' => $remark->body, 'date' => $remark->date, 'teacher' => $remark->teacher ?? ''])->values();
         $leave = LeaveRequest::query()->where('student_id', $studentId)->orderByDesc('id')->limit(20)->get()->map(fn (LeaveRequest $item): array => $item->forFamily())->values();
         $attendancePct = Rate::here($attendanceRows->groupBy('status')->map(fn ($rows): int => (int) $rows->sum('total'))->all());
         $attendanceLimit = app(AlertSettings::class)->all()['low_percent'];
-        $stats = ['student' => $student->name, 'class' => $student->class->name ?? '', 'roll' => $student->roll_number ?? '', 'average' => $latestPct, 'grade' => $resultGrade, 'trend' => $previousExamRows->isEmpty() ? null : round($latestPct - $previousPct, 1), 'todayClasses' => $upcoming->count(), 'nextClassMinutes' => $upcoming->first()['minutesUntil'] ?? null, 'dueHomework' => $homeworkPending->count(), 'overdueHomework' => $overdueHomework];
+        $stats = ['student' => $student->name, 'class' => $student->class->name ?? '', 'roll' => $student->roll_number ?? '', 'average' => $latestPct, 'grade' => $resultGrade, 'trend' => $previousExamRows->isEmpty() ? null : round($latestPct - $previousPct, 1), 'todayClasses' => $upcoming->count(), 'nextClassMinutes' => $upcoming->first(fn (array $class): bool => $class['minutesUntil'] > 0)['minutesUntil'] ?? null, 'dueHomework' => $homeworkPending->count(), 'overdueHomework' => $overdueHomework];
 
         return [
             'student' => [
@@ -434,10 +404,10 @@ class DashboardController extends Controller
             'kpis' => $stats,
             'subjects' => $subjects,
             'upcoming' => $upcoming,
-            'timetable' => $weeklyTimetable,
+            'timetable' => $timetable,
             'homework' => $homework,
             'studyHours' => ['thisWeek' => round($thisWeekHours, 1), 'lastWeek' => round($lastWeekHours, 1), 'days' => $days],
-            'attendance' => ['percent' => $attendancePct, 'present' => $present, 'absent' => $absent, 'other' => $attendanceTotal - $present - $absent, 'total' => $attendanceTotal, 'trend' => $attendanceLimit === null || $attendancePct === null ? null : ($attendancePct < $attendanceLimit ? 'dropping' : 'steady')],
+            'attendance' => ['percent' => $attendancePct, 'present' => $present, 'absent' => $absent, 'other' => $attendanceTotal - $present - $absent, 'total' => $attendanceTotal, 'days' => $section === 'attendance' ? Attendance::forFamily($studentId, 60) : [], 'trend' => $attendanceLimit === null || $attendancePct === null ? null : ($attendancePct < $attendanceLimit ? 'dropping' : 'steady')],
             'threads' => $discussion, 'messages' => $discussion,
             'fees' => ['month' => $month, 'amount' => $feeAmount, 'paid' => $feePaid, 'balance' => max(0, $feeAmount - $feePaid), 'dueDate' => $dueDate, 'overdue' => (clone $bills)->overdue()->exists(), 'history' => StudentFeeInvoice::forFamily($studentId, 24)],
             'latestResult' => $latestResult,
@@ -450,7 +420,7 @@ class DashboardController extends Controller
             'leave' => $leave,
             'notices' => $notices,
             'diary' => ClassDiary::forFamily($student->class_id),
-            'prayer' => $this->prayerTimes($tenant, $today),
+            'prayer' => app(MadrasaPrayerTimes::class)->on($today, $tenant),
         ];
     }
 
@@ -484,40 +454,5 @@ class DashboardController extends Controller
         }
 
         return $value;
-    }
-
-    /** @return array{city:?string,hijri:?string,times:array<int,array{name:string,time:string}>} */
-    private function prayerTimes(Tenant $tenant, CarbonImmutable $date): array
-    {
-        $hijri = null;
-        if (class_exists(\IntlDateFormatter::class)) {
-            $formatter = new \IntlDateFormatter(app()->getLocale().'_PK@calendar=islamic-umalqura;numbers=latn', \IntlDateFormatter::LONG, \IntlDateFormatter::NONE, $date->timezone->getName(), \IntlDateFormatter::TRADITIONAL, 'd MMMM yyyy');
-            $hijri = $formatter->format($date);
-        }
-        if ($tenant->prayer_latitude === null || $tenant->prayer_longitude === null) {
-            return ['city' => $tenant->prayer_city, 'hijri' => $hijri, 'times' => []];
-        }
-
-        $lat = deg2rad((float) $tenant->prayer_latitude);
-        $lon = (float) $tenant->prayer_longitude;
-        $day = (int) $date->format('z') + 1;
-        $gamma = (2 * M_PI / 365) * ($day - 1);
-        $eq = 229.18 * (0.000075 + 0.001868 * cos($gamma) - 0.032077 * sin($gamma) - 0.014615 * cos(2 * $gamma) - 0.040849 * sin(2 * $gamma));
-        $decl = 0.006918 - 0.399912 * cos($gamma) + 0.070257 * sin($gamma) - 0.006758 * cos(2 * $gamma) + 0.000907 * sin(2 * $gamma) - 0.002697 * cos(3 * $gamma) + 0.00148 * sin(3 * $gamma);
-        $offset = $date->getOffset() / 60;
-        $noon = 720 - (4 * $lon) - $eq + $offset;
-        $hourAngle = static function (float $altitude) use ($lat, $decl): float {
-            $cosH = (sin(deg2rad($altitude)) - sin($lat) * sin($decl)) / (cos($lat) * cos($decl));
-
-            return rad2deg(acos(max(-1, min(1, $cosH)))) * 4;
-        };
-        $asrAltitude = rad2deg(atan(1 / (1 + tan(abs($lat - $decl)))));
-        $minutes = ['Fajr' => $noon - $hourAngle(-18), 'Dhuhr' => $noon, 'Asr' => $noon + $hourAngle($asrAltitude), 'Maghrib' => $noon + $hourAngle(-0.833), 'Isha' => $noon + $hourAngle(-18)];
-        $times = [];
-        foreach ($minutes as $name => $value) {
-            $times[] = ['name' => $name, 'time' => $date->startOfDay()->addMinutes((int) round($value))->format('H:i')];
-        }
-
-        return ['city' => $tenant->prayer_city, 'hijri' => $hijri, 'times' => $times];
     }
 }

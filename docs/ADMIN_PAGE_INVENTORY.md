@@ -24,7 +24,8 @@ This inventory covers the admin React/Inertia pages currently present in `resour
 | Subjects | `GET /admin/subjects` | `SubjectController`; subjects with class/session assignments | Admin role group; consistent filters and assignment forms |
 | Academic sessions | `GET /admin/academic-sessions` | `AcademicSessionController`; tenant sessions and lifecycle actions | Admin role group; active/current state and confirmations |
 | Admission settings | `GET /admin/admission-settings` | `AdmissionSettingsController`; admission catalogs | Admin role group; settings grouped by catalog |
-| Branding settings | `GET /admin/settings` | `BrandingController`; tenant branding and logo storage | Admin role group; grouped form fields and upload feedback |
+| All settings | `GET /admin/settings` | `SettingsController`; how every setting stands now, and what is not filled in | Owner and admin only; one card per setting |
+| Madrasa profile | `GET /admin/settings/madrasa` | `BrandingController`; name, logo, contact, language and prayer times | Owner and admin only; one form in groups, saved together |
 | Attendance alert settings | `GET /admin/settings/attendance-alerts` | `AttendanceAlertSettingsController`; persisted alert settings | Admin role group; accessible toggles and save feedback |
 | Documents & cards | `GET /admin/documents/{section}` | `DocumentController`; scoped student records and print/download actions | Admin role group; document workflows and print layouts |
 

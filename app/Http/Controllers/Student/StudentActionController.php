@@ -27,6 +27,7 @@ class StudentActionController extends Controller
     {
         $student = Student::query()->where('user_id', auth()->id())->first();
         abort_unless($student !== null, 403);
+
         return $student;
     }
 
@@ -80,7 +81,8 @@ class StudentActionController extends Controller
         }
 
         $this->clearDashboard($student);
-        return back()->with('student_success', 'Your homework was submitted.');
+
+        return back()->with('success', __('Your homework was sent.'));
     }
 
     public function downloadHomeworkSubmission(HomeworkSubmission $submission): StreamedResponse
@@ -134,7 +136,7 @@ class StudentActionController extends Controller
         $thread->messages()->create(['author_id' => auth()->id(), 'body' => $request->validated('body'), 'tag' => ThreadMessage::STUDENT]);
         $thread->touch();
         $this->clearDashboard($student);
-        
+
         return back()->with('success', __('Message sent.'));
     }
 }

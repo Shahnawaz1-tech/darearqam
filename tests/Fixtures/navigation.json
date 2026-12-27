@@ -92,15 +92,15 @@
                 "/admin/messages",
                 "/admin/contact-inquiries"
             ],
-            "website": ["/admin/homepage"],
             "settings": [
                 "/admin/settings",
+                "/admin/settings/madrasa",
                 "/admin/branches",
+                "/admin/homepage",
                 "/admin/plan",
                 "/admin/users",
                 "/admin/user-approvals",
-                "/admin/settings/attendance-alerts",
-                "/admin/settings/demo-data"
+                "/admin/settings/attendance-alerts"
             ],
             "account": ["/settings/profile", "/offline/setup"]
         }
@@ -198,15 +198,15 @@
                 "/admin/messages",
                 "/admin/contact-inquiries"
             ],
-            "website": ["/admin/homepage"],
             "settings": [
                 "/admin/settings",
+                "/admin/settings/madrasa",
                 "/admin/branches",
+                "/admin/homepage",
                 "/admin/plan",
                 "/admin/users",
                 "/admin/user-approvals",
-                "/admin/settings/attendance-alerts",
-                "/admin/settings/demo-data"
+                "/admin/settings/attendance-alerts"
             ],
             "account": ["/settings/profile", "/offline/setup"]
         }

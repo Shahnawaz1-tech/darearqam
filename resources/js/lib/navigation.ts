@@ -23,7 +23,6 @@ import {
     CloudDownload,
     FileBadge,
     FileText,
-    FlaskConical,
     FolderOpen,
     Gauge,
     Globe,
@@ -94,8 +93,10 @@ import { index as libraryLoans } from '@/routes/library/loans';
 import { hostel as myHostel, library as myLibrary } from '@/routes/my';
 import { index as adminHifz } from '@/routes/admin/hifz';
 import { index as adminNotices } from '@/routes/admin/notices';
-import { edit as adminSettings } from '@/routes/admin/settings';
-import demoData from '@/routes/admin/settings/demo-data';
+import {
+    edit as madrasaDetails,
+    index as adminSettings,
+} from '@/routes/admin/settings';
 import { index as madrasaPlan } from '@/routes/admin/plan';
 import { index as adminStaff } from '@/routes/admin/staff';
 import { index as adminStudents } from '@/routes/admin/students';
@@ -870,29 +871,22 @@ const GROUPS: NavGroup[] = [
         ],
     },
     {
-        key: 'website',
-        label: 'nav.group.website',
-        icon: Globe,
-        items: [
-            {
-                key: 'homepage',
-                label: 'nav.homepage',
-                href: '/admin/homepage',
-                icon: Globe,
-                requires: ['homepage.manage'],
-            },
-        ],
-    },
-    {
         key: 'settings',
         label: 'nav.group.administration',
         icon: Settings,
         items: [
             {
+                key: 'all-settings',
+                label: 'nav.allSettings',
+                href: adminSettings.url(),
+                icon: SlidersHorizontal,
+                requires: ['branding.update'],
+            },
+            {
                 key: 'branding',
                 label: 'nav.settings',
-                href: adminSettings.url(),
-                icon: Palette,
+                href: madrasaDetails.url(),
+                icon: School,
                 requires: ['branding.update'],
             },
             {
@@ -901,6 +895,13 @@ const GROUPS: NavGroup[] = [
                 href: '/admin/branches',
                 icon: Building2,
                 requires: ['branches.manage'],
+            },
+            {
+                key: 'homepage',
+                label: 'nav.homepage',
+                href: '/admin/homepage',
+                icon: Globe,
+                requires: ['homepage.manage'],
             },
             {
                 key: 'madrasa-plan',
@@ -928,13 +929,6 @@ const GROUPS: NavGroup[] = [
                 label: 'nav.attendanceAlerts',
                 href: '/admin/settings/attendance-alerts',
                 icon: BellRing,
-                requires: ['branding.update'],
-            },
-            {
-                key: 'demo-data',
-                label: 'nav.demoData',
-                href: demoData.index.url(),
-                icon: FlaskConical,
                 requires: ['branding.update'],
             },
         ],

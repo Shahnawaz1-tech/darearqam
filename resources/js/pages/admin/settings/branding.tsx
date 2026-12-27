@@ -1,742 +1,754 @@
-import { useEffect, useRef, useState } from 'react';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
-import {
-    ArrowUpRight,
-    Building2,
-    Check,
-    CheckCircle2,
-    Clock3,
-    ImagePlus,
-    Mail,
-    MapPin,
-    Phone,
-    Save,
-    Settings2,
-    ShieldCheck,
-    Sparkles,
-    Trash2,
-} from 'lucide-react';
+import { ImagePlus, LocateFixed, Lock, Trash2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import {
     removeLogo,
     update as updateSettings,
     updateLogo,
 } from '@/actions/App/Http/Controllers/Admin/BrandingController';
+import {
+    FormBody,
+    FormSection,
+    MoreFields,
+    PageForm,
+    useQuestion,
+} from '@/components/academics/form';
+import { AdminPageContent } from '@/components/admin/admin-page-content';
+import { AdminPageHeader } from '@/components/admin/admin-page-header';
+import { Field, formatClock, useSave } from '@/components/classwork/shared';
+import { cardClass, inputClass } from '@/components/exams/shared';
+import { useLeaveGuard } from '@/components/exams/use-leave-guard';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { CITIES, cityAt } from '@/lib/cities';
+import { useI18n, type TranslationKey } from '@/lib/i18n';
+import { index as allSettings } from '@/routes/admin/settings';
 import type { Tenancy } from '@/types';
-import { useI18n } from '@/lib/i18n';
 
-interface WorkspaceSettings {
+type Locale = 'en' | 'ur' | 'ar';
+type Names = Record<Locale, string | null>;
+
+type Details = {
     name: string;
     tagline: string;
     contact_email: string;
     contact_phone: string;
+    whatsapp: string;
+    city: string;
     address: string;
     timezone: string;
-    default_locale: 'en' | 'ur' | 'ar';
-}
+    default_locale: Locale;
+};
 
-interface PageProps extends Record<string, unknown> {
+type Prayer = {
+    city: Names;
+    latitude: number | string | null;
+    longitude: number | string | null;
+    method: string;
+    asr: string;
+    hijri_offset: number;
+};
+
+type Props = {
     tenancy: Tenancy;
     tenantName: string;
     hasCustomLogo: boolean;
-    settings: WorkspaceSettings;
-}
+    settings: Details;
+    prayer: Prayer;
+    today: {
+        city: string | null;
+        hijri: string | null;
+        times: { name: string; time: string }[];
+    };
+    registrationNumber: string | null;
+    loginLink: string | null;
+};
 
-const timezoneOptions = [
-    { value: 'Asia/Karachi', labelKey: 'branding.pakistanStandardTimeUtc05' as const },
-    { value: 'Asia/Dubai', labelKey: 'branding.gulfStandardTimeUtc04' as const },
-    { value: 'Asia/Riyadh', labelKey: 'branding.arabiaStandardTimeUtc03' as const },
-    { value: 'Asia/Kolkata', labelKey: 'branding.indiaStandardTimeUtc05' as const },
-    { value: 'Asia/Dhaka', labelKey: 'branding.bangladeshStandardTimeUtc06' as const },
-    { value: 'Europe/Istanbul', labelKey: 'branding.turkeyTimeUtc0300' as const },
-    { value: 'Europe/London', labelKey: 'branding.unitedKingdomTime' as const },
-    { value: 'Africa/Cairo', labelKey: 'branding.egyptTime' as const },
-    { value: 'America/New_York', labelKey: 'branding.easternTimeNorthAmerica' as const },
-    { value: 'UTC', labelKey: 'branding.coordinatedUniversalTimeUtc' as const },
+const ZONES: [string, TranslationKey][] = [
+    ['Asia/Karachi', 'branding.pakistanStandardTimeUtc05'],
+    ['Asia/Dubai', 'branding.gulfStandardTimeUtc04'],
+    ['Asia/Riyadh', 'branding.arabiaStandardTimeUtc03'],
+    ['Asia/Kolkata', 'branding.indiaStandardTimeUtc05'],
+    ['Asia/Dhaka', 'branding.bangladeshStandardTimeUtc06'],
+    ['Europe/Istanbul', 'branding.turkeyTimeUtc0300'],
+    ['Europe/London', 'branding.unitedKingdomTime'],
+    ['Africa/Cairo', 'branding.egyptTime'],
+    ['America/New_York', 'branding.easternTimeNorthAmerica'],
+    ['UTC', 'branding.coordinatedUniversalTimeUtc'],
 ];
 
-export default function BrandingSettings() {
+const METHODS: [string, TranslationKey | null, string?][] = [
+    ['karachi', 'homepage.methodKarachi'],
+    ['mwl', 'homepage.methodMwl'],
+    ['isna', null, 'ISNA'],
+    ['egypt', 'homepage.methodEgypt'],
+    ['makkah', 'homepage.methodMakkah'],
+];
+
+const HIJRI: [number, TranslationKey][] = [
+    [-2, 'homepage.minusTwo'],
+    [-1, 'homepage.minusOne'],
+    [0, 'homepage.noAdjustment'],
+    [1, 'homepage.plusOne'],
+    [2, 'homepage.plusTwo'],
+];
+
+/** Who the madrasa is: its name, logo, contact, language and prayer place. */
+export default function MadrasaProfile(props: Props) {
     const { t } = useI18n();
-    const { tenancy, tenantName, hasCustomLogo, settings } =
-        usePage<PageProps>().props;
-    const logoUrl = tenancy.current?.logo_url ?? '/madrasa-logo.png';
-    const inputRef = useRef<HTMLInputElement>(null);
-    const [previewUrl, setPreviewUrl] = useState(logoUrl);
-    const [removing, setRemoving] = useState(false);
-    const {
-        data,
-        setData,
-        patch,
-        processing,
-        errors,
-        recentlySuccessful,
-        isDirty,
-    } = useForm<WorkspaceSettings>(settings);
-    const logoForm = useForm<{ logo: File | null }>({ logo: null });
-    const completedFields = [
-        data.name,
-        data.tagline,
-        data.contact_email,
-        data.contact_phone,
-        data.address,
-    ].filter((value) => value.trim().length > 0).length;
-    const completion = Math.round((completedFields / 5) * 100);
+    const { settings, prayer } = props;
+    const form = useForm({ ...settings, prayer });
+    const { data, setData } = form;
+    const errors = form.errors as Record<string, string | undefined>;
+    const fields = useRef<HTMLDivElement>(null);
+    const { processing, options } = useSave();
+    useLeaveGuard(form.isDirty && !processing);
 
+    // Leads to the first box that was refused, wherever it is on the page.
     useEffect(() => {
-        if (!logoForm.data.logo) {
-            setPreviewUrl(logoUrl);
+        fields.current
+            ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+            ?.focus();
+    }, [form.errors]);
 
-            return;
-        }
+    const { onStart, onFinish, onSuccess } = options();
 
-        const objectUrl = URL.createObjectURL(logoForm.data.logo);
-        setPreviewUrl(objectUrl);
-
-        return () => URL.revokeObjectURL(objectUrl);
-    }, [logoForm.data.logo, logoUrl]);
-
-    function submitSettings(event: React.FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-        patch(updateSettings.url(), { preserveScroll: true });
-    }
-
-    function submitLogo(event: React.FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-        logoForm.post(updateLogo.url(), {
-            preserveScroll: true,
-            onSuccess: () => {
-                logoForm.reset();
-                if (inputRef.current) {
-                    inputRef.current.value = '';
-                }
-            },
-        });
-    }
-
-    function handleRemoveLogo() {
-        setRemoving(true);
-        router.delete(removeLogo.url(), {
-            preserveScroll: true,
-            onFinish: () => setRemoving(false),
-        });
+    function text(
+        key: Exclude<keyof Details, 'timezone' | 'default_locale'>,
+        label: TranslationKey,
+        more: React.InputHTMLAttributes<HTMLInputElement> = {},
+        hint?: TranslationKey,
+    ) {
+        return (
+            <Field
+                label={t(label)}
+                error={errors[key]}
+                hint={hint && t(hint)}
+                needed={more.required}
+            >
+                <input
+                    className={inputClass}
+                    aria-invalid={Boolean(errors[key])}
+                    value={data[key]}
+                    onChange={(event) => setData(key, event.target.value)}
+                    {...more}
+                />
+            </Field>
+        );
     }
 
     return (
         <>
-            <Head
-                title={
-                    data.name
-                        ? t('branding.workspaceSettingsName', { name: data.name })
-                        : t('branding.workspaceSettings')
-                }
-            />
-            <main className="min-h-full bg-muted/30 px-4 py-7 sm:px-6 sm:py-9 lg:px-8">
-                <div className="mx-auto max-w-7xl space-y-8">
-                    <header className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-                        <div className="space-y-3">
-                            <div className="inline-flex items-center gap-2 rounded-full border border-primary/15 bg-primary/5 px-3 py-1 text-xs font-semibold tracking-wide text-primary">
-                                <Settings2
-                                    className="size-3.5"
-                                    aria-hidden="true"
+            <Head title={t('nav.settings')} />
+            <AdminPageContent>
+                <AdminPageHeader
+                    title={t('nav.settings')}
+                    description={t('madrasaProfile.description')}
+                />
+                <PageForm
+                    processing={processing}
+                    label={t('platform.site.save')}
+                    cancel={allSettings.url()}
+                    changed={form.isDirty}
+                    onSubmit={() =>
+                        form.patch(updateSettings.url(), {
+                            preserveScroll: true,
+                            onStart,
+                            onFinish,
+                            onSuccess: (page) => {
+                                form.setDefaults();
+                                onSuccess(page);
+                            },
+                        })
+                    }
+                >
+                    <FormBody fields={fields} summary={<Summary {...props} />}>
+                        <Part id="name">
+                            <FormSection
+                                title={t('madrasaProfile.nameAndLogo')}
+                                hint={t('madrasaProfile.nameAndLogoHint')}
+                            >
+                                <Logo
+                                    url={
+                                        props.tenancy.current?.logo_url ??
+                                        '/images/madrasa.svg'
+                                    }
+                                    name={data.name || props.tenantName}
+                                    own={props.hasCustomLogo}
                                 />
-                                {t('branding.workspaceSettings2')}
-                            </div>
-                            <div className="space-y-1.5">
-                                <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-                                    {t('branding.makeItYours')}
-                                </h1>
-                                <p className="max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
-                                    {t('branding.manageTheIdentityContactDetailsTenantName', { tenantName })}
-                                </p>
-                            </div>
-                        </div>
-                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                            <ShieldCheck
-                                className="size-4 text-emerald-600"
-                                aria-hidden="true"
-                            />
-                            {t('branding.onlyWorkspaceAdminsCanMake')}
-                        </div>
-                    </header>
+                                {text('name', 'madrasaProfile.name', {
+                                    required: true,
+                                    maxLength: 120,
+                                    autoComplete: 'organization',
+                                })}
+                                {text(
+                                    'tagline',
+                                    'madrasaProfile.tagline',
+                                    { maxLength: 180 },
+                                    'madrasaProfile.taglineHint',
+                                )}
+                            </FormSection>
+                        </Part>
 
-                    <section
-                        aria-label={t('branding.liveWorkspacePreview')}
-                        className="relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-[#171b4b] via-[#252b68] to-[#176b58] p-6 text-white shadow-lg shadow-slate-950/10 sm:p-8"
-                    >
-                        <div
-                            aria-hidden="true"
-                            className="absolute -top-24 -right-14 -z-10 size-72 rounded-full border border-white/10"
-                        />
-                        <div
-                            aria-hidden="true"
-                            className="absolute right-28 -bottom-36 -z-10 size-72 rounded-full border border-white/10"
-                        />
-                        <div className="flex flex-col gap-7 sm:flex-row sm:items-center sm:justify-between">
-                            <div className="flex min-w-0 items-center gap-4 sm:gap-5">
-                                <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/20 bg-white/10 p-2 shadow-inner sm:size-20">
-                                    <img
-                                        src={previewUrl}
-                                        alt={t('branding.logoPreviewValue', { value: data.name || tenantName })}
-                                        className="size-full object-contain"
-                                    />
-                                </div>
-                                <div className="min-w-0 space-y-1">
-                                    <p className="flex items-center gap-2 text-xs font-semibold tracking-[0.18em] text-white/65 uppercase">
-                                        <Sparkles
-                                            className="size-3.5"
-                                            aria-hidden="true"
-                                        />
-                                        {t('branding.liveIdentityPreview')}
-                                    </p>
-                                    <h2 className="truncate text-xl font-bold sm:text-2xl">
-                                        {data.name || t('branding.yourInstitutionName')}
-                                    </h2>
-                                    <p className="max-w-xl text-sm text-white/75">
-                                        {data.tagline ||
-                                            t('branding.yourMottoOrAShort')}
-                                    </p>
-                                </div>
-                            </div>
-                            <div className="flex items-center gap-2 self-start rounded-full border border-white/15 bg-white/10 px-3 py-2 text-xs font-medium text-white/85 sm:self-center">
-                                <span className="size-2 rounded-full bg-emerald-300" />
-                                {t('branding.changesPreviewInstantly')}
-                            </div>
-                        </div>
-                    </section>
-
-                    <div className="grid gap-7 xl:grid-cols-[230px_minmax(0,1fr)]">
-                        <aside className="space-y-5 xl:sticky xl:top-6 xl:self-start">
-                            <nav
-                                aria-label={t('branding.workspaceSettingsSections')}
-                                className="grid grid-cols-2 gap-2 rounded-2xl border border-border bg-card p-2 shadow-sm sm:grid-cols-4 xl:flex xl:flex-col"
+                        <Part id="contact">
+                            <FormSection
+                                title={t('branding.contactInformation')}
+                                hint={t('madrasaProfile.contactHint')}
                             >
-                                <a
-                                    href="#institution"
-                                    className="flex items-center gap-2.5 rounded-xl bg-primary/8 px-3 py-3 text-sm font-semibold text-primary transition-colors hover:bg-primary/12"
+                                {text('contact_phone', 'mobile.phone', {
+                                    type: 'tel',
+                                    dir: 'ltr',
+                                    maxLength: 40,
+                                    placeholder: '0300 1234567',
+                                })}
+                                {text(
+                                    'whatsapp',
+                                    'madrasaProfile.whatsapp',
+                                    {
+                                        type: 'tel',
+                                        dir: 'ltr',
+                                        maxLength: 40,
+                                        placeholder: '0300 1234567',
+                                    },
+                                    'madrasaProfile.whatsappHint',
+                                )}
+                                {text('contact_email', 'common.email', {
+                                    type: 'email',
+                                    dir: 'ltr',
+                                    maxLength: 255,
+                                })}
+                                {text('city', 'madrasaProfile.city', {
+                                    maxLength: 100,
+                                })}
+                                <Field
+                                    label={t('mobile.address')}
+                                    error={errors.address}
+                                    className="sm:col-span-2"
                                 >
-                                    <Building2
-                                        className="size-4 shrink-0"
-                                        aria-hidden="true"
+                                    <textarea
+                                        rows={2}
+                                        maxLength={500}
+                                        className={`${inputClass} h-auto py-2`}
+                                        aria-invalid={Boolean(errors.address)}
+                                        value={data.address}
+                                        onChange={(event) =>
+                                            setData(
+                                                'address',
+                                                event.target.value,
+                                            )
+                                        }
                                     />
-                                    {t('branding.institution')}
-                                </a>
-                                <a
-                                    href="#branding"
-                                    className="flex items-center gap-2.5 rounded-xl px-3 py-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                                >
-                                    <ImagePlus
-                                        className="size-4 shrink-0"
-                                        aria-hidden="true"
-                                    />
-                                    {t('branding.logoBrand')}
-                                </a>
-                                <a
-                                    href="#contact"
-                                    className="flex items-center gap-2.5 rounded-xl px-3 py-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                                >
-                                    <MapPin
-                                        className="size-4 shrink-0"
-                                        aria-hidden="true"
-                                    />
-                                    {t('site.nav.contact')}
-                                </a>
-                                <a
-                                    href="#regional"
-                                    className="flex items-center gap-2.5 rounded-xl px-3 py-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                                >
-                                    <Clock3
-                                        className="size-4 shrink-0"
-                                        aria-hidden="true"
-                                    />
-                                    {t('branding.regional')}
-                                </a>
-                            </nav>
+                                </Field>
+                            </FormSection>
+                        </Part>
 
-                            <section className="hidden rounded-2xl border border-border bg-card p-5 shadow-sm xl:block">
-                                <div className="flex items-center justify-between gap-3">
-                                    <div>
-                                        <p className="text-sm font-semibold text-foreground">
-                                            {t('branding.profileCompleteness')}
-                                        </p>
-                                        <p className="mt-1 text-xs text-muted-foreground">
-                                            {t('branding.of5DetailsAddedCompletedFields', { completedFields })}
-                                        </p>
-                                    </div>
-                                    <span className="text-lg font-bold text-primary">
-                                        {completion}%
-                                    </span>
-                                </div>
-                                <div
-                                    className="mt-4 h-2 overflow-hidden rounded-full bg-muted"
-                                    role="progressbar"
-                                    aria-label={t('branding.workspaceProfileCompleteness')}
-                                    aria-valuenow={completion}
-                                    aria-valuemin={0}
-                                    aria-valuemax={100}
-                                >
-                                    <div
-                                        className="h-full rounded-full bg-primary transition-[width]"
-                                        style={{ width: `${completion}%` }}
-                                    />
-                                </div>
-                                <p className="mt-3 text-xs leading-5 text-muted-foreground">
-                                    {completion === 100
-                                        ? t('branding.yourWorkspaceProfileIsReady')
-                                        : t('branding.addYourContactDetailsTo')}
-                                </p>
-                            </section>
-                        </aside>
-
-                        <div className="min-w-0 space-y-6">
-                            <form
-                                onSubmit={submitSettings}
-                                className="space-y-6"
+                        <Part id="language">
+                            <FormSection
+                                title={t('madrasaProfile.languageAndTime')}
+                                hint={t('madrasaProfile.languageAndTimeHint')}
                             >
-                                <section
-                                    id="institution"
-                                    className="scroll-mt-6 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-7"
+                                <Field
+                                    label={t('branding.madrasaDefaultLanguage')}
+                                    error={errors.default_locale}
+                                    hint={t('madrasaProfile.languageHint')}
                                 >
-                                    <div className="mb-6 flex items-start gap-3">
-                                        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/8 text-primary">
-                                            <Building2
-                                                className="size-5"
-                                                aria-hidden="true"
-                                            />
-                                        </div>
-                                        <div>
-                                            <h2 className="font-semibold text-foreground">
-                                                {t('branding.institutionDetails')}
-                                            </h2>
-                                            <p className="mt-1 text-sm leading-5 text-muted-foreground">
-                                                {t('branding.theseDetailsPersonalizeYourWorkspace')}
-                                            </p>
-                                        </div>
-                                    </div>
-
-                                    <div className="grid gap-5 sm:grid-cols-2">
-                                        <div className="space-y-2 sm:col-span-2">
-                                            <Label htmlFor="name">
-                                                {t('branding.institutionName')}
-                                            </Label>
-                                            <Input
-                                                id="name"
-                                                value={data.name}
-                                                maxLength={120}
-                                                aria-invalid={Boolean(
-                                                    errors.name,
-                                                )}
-                                                onChange={(event) =>
-                                                    setData(
-                                                        'name',
-                                                        event.target.value,
-                                                    )
-                                                }
-                                                placeholder={t('branding.eGDarEArqam')}
-                                            />
-                                            <InputError message={errors.name} />
-                                        </div>
-                                        <div className="space-y-2 sm:col-span-2">
-                                            <Label htmlFor="tagline">
-                                                {t('branding.mottoOrShortDescription')}
-                                                <span className="ml-1 font-normal text-muted-foreground">
-                                                    {t('subjects.optional2')}
-                                                </span>
-                                            </Label>
-                                            <Input
-                                                id="tagline"
-                                                value={data.tagline}
-                                                maxLength={180}
-                                                aria-invalid={Boolean(
-                                                    errors.tagline,
-                                                )}
-                                                onChange={(event) =>
-                                                    setData(
-                                                        'tagline',
-                                                        event.target.value,
-                                                    )
-                                                }
-                                                placeholder={t('branding.aShortLineThatReflects')}
-                                            />
-                                            <InputError
-                                                message={errors.tagline}
-                                            />
-                                        </div>
-                                    </div>
-                                </section>
-
-                                <section
-                                    id="contact"
-                                    className="scroll-mt-6 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-7"
-                                >
-                                    <div className="mb-6 flex items-start gap-3">
-                                        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-sky-500/10 text-sky-700 dark:text-sky-300">
-                                            <MapPin
-                                                className="size-5"
-                                                aria-hidden="true"
-                                            />
-                                        </div>
-                                        <div>
-                                            <h2 className="font-semibold text-foreground">
-                                                {t('branding.contactInformation')}
-                                            </h2>
-                                            <p className="mt-1 text-sm leading-5 text-muted-foreground">
-                                                {t('branding.keepYourAdministrationContactDetails')}
-                                            </p>
-                                        </div>
-                                    </div>
-
-                                    <div className="grid gap-5 sm:grid-cols-2">
-                                        <div className="space-y-2">
-                                            <Label htmlFor="contact_email">
-                                                {t('site.form.email')}
-                                            </Label>
-                                            <div className="relative">
-                                                <Mail
-                                                    className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                                                    aria-hidden="true"
-                                                />
-                                                <Input
-                                                    id="contact_email"
-                                                    type="email"
-                                                    value={data.contact_email}
-                                                    aria-invalid={Boolean(
-                                                        errors.contact_email,
-                                                    )}
-                                                    className="pl-9"
-                                                    onChange={(event) =>
-                                                        setData(
-                                                            'contact_email',
-                                                            event.target.value,
-                                                        )
-                                                    }
-                                                    placeholder="office@example.com"
-                                                />
-                                            </div>
-                                            <InputError
-                                                message={errors.contact_email}
-                                            />
-                                        </div>
-                                        <div className="space-y-2">
-                                            <Label htmlFor="contact_phone">
-                                                {t('site.form.phone')}
-                                            </Label>
-                                            <div className="relative">
-                                                <Phone
-                                                    className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                                                    aria-hidden="true"
-                                                />
-                                                <Input
-                                                    id="contact_phone"
-                                                    type="tel"
-                                                    value={data.contact_phone}
-                                                    aria-invalid={Boolean(
-                                                        errors.contact_phone,
-                                                    )}
-                                                    className="pl-9"
-                                                    onChange={(event) =>
-                                                        setData(
-                                                            'contact_phone',
-                                                            event.target.value,
-                                                        )
-                                                    }
-                                                    placeholder="+92 300 1234567"
-                                                />
-                                            </div>
-                                            <InputError
-                                                message={errors.contact_phone}
-                                            />
-                                        </div>
-                                        <div className="space-y-2 sm:col-span-2">
-                                            <Label htmlFor="address">
-                                                {t('branding.campusAddress')}
-                                            </Label>
-                                            <textarea
-                                                id="address"
-                                                rows={3}
-                                                maxLength={500}
-                                                value={data.address}
-                                                aria-invalid={Boolean(
-                                                    errors.address,
-                                                )}
-                                                onChange={(event) =>
-                                                    setData(
-                                                        'address',
-                                                        event.target.value,
-                                                    )
-                                                }
-                                                placeholder={t('branding.streetAreaCityAndCountry')}
-                                                className="flex w-full min-w-0 resize-y rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30"
-                                            />
-                                            <InputError
-                                                message={errors.address}
-                                            />
-                                        </div>
-                                    </div>
-                                </section>
-
-                                <section
-                                    id="regional"
-                                    className="scroll-mt-6 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-7"
-                                >
-                                    <div className="mb-6 flex items-start gap-3">
-                                        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-300">
-                                            <Clock3
-                                                className="size-5"
-                                                aria-hidden="true"
-                                            />
-                                        </div>
-                                        <div>
-                                            <h2 className="font-semibold text-foreground">
-                                                {t('branding.regionalSettings')}
-                                            </h2>
-                                            <p className="mt-1 text-sm leading-5 text-muted-foreground">
-                                                {t('branding.usedForLocalDatesSchedules')}
-                                            </p>
-                                        </div>
-                                    </div>
-
-                                    <div className="max-w-xl space-y-2">
-                                        <Label htmlFor="default_locale">
-                                            {t('branding.madrasaDefaultLanguage')}
-                                        </Label>
-                                        <select
-                                            id="default_locale"
-                                            value={data.default_locale}
-                                            aria-invalid={Boolean(
-                                                errors.default_locale,
-                                            )}
-                                            onChange={(event) => {
-                                                const locale =
-                                                    event.target.value;
-                                                if (
-                                                    locale === 'en' ||
-                                                    locale === 'ur' ||
-                                                    locale === 'ar'
-                                                ) {
-                                                    setData(
-                                                        'default_locale',
-                                                        locale,
-                                                    );
-                                                }
-                                            }}
-                                            className="flex h-10 w-full appearance-none rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20"
-                                        >
-                                            <option value="en">{t('rules.language.en')}</option>
-                                            <option value="ur">اردو</option>
-                                            <option value="ar">العربية</option>
-                                        </select>
-                                        <InputError message={errors.default_locale} />
-                                    </div>
-                                    <div className="max-w-xl space-y-2">
-                                        <Label htmlFor="timezone">
-                                            {t('branding.workspaceTimeZone')}
-                                        </Label>
-                                        <select
-                                            id="timezone"
-                                            value={data.timezone}
-                                            aria-invalid={Boolean(
-                                                errors.timezone,
-                                            )}
-                                            onChange={(event) =>
-                                                setData(
-                                                    'timezone',
-                                                    event.target.value,
-                                                )
-                                            }
-                                            className="flex h-10 w-full appearance-none rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20"
-                                        >
-                                            {timezoneOptions.map((option) => (
-                                                <option
-                                                    key={option.value}
-                                                    value={option.value}
-                                                >
-                                                    {t(option.labelKey)}
-                                                </option>
-                                            ))}
-                                            {!timezoneOptions.some(
-                                                (option) =>
-                                                    option.value ===
-                                                    data.timezone,
-                                            ) && (
-                                                <option value={data.timezone}>
-                                                    {data.timezone}
-                                                </option>
-                                            )}
-                                        </select>
-                                        <p className="text-xs leading-5 text-muted-foreground">
-                                            {t('branding.chooseTheTimeZoneUsed')}
-                                        </p>
-                                        <InputError message={errors.timezone} />
-                                    </div>
-                                </section>
-
-                                <div className="sticky bottom-3 z-10 flex flex-col gap-3 rounded-2xl border border-border/80 bg-card/95 p-3 shadow-lg backdrop-blur-md sm:flex-row sm:items-center sm:justify-between sm:px-5">
-                                    <div className="min-h-5 text-sm">
-                                        {recentlySuccessful ? (
-                                            <p
-                                                role="status"
-                                                className="flex items-center gap-2 font-medium text-emerald-700 dark:text-emerald-400"
-                                            >
-                                                <CheckCircle2
-                                                    className="size-4"
-                                                    aria-hidden="true"
-                                                />
-                                                {t('branding.workspaceSettingsSaved')}
-                                            </p>
-                                        ) : isDirty ? (
-                                            <p className="text-amber-700 dark:text-amber-300">
-                                                {t('branding.youHaveUnsavedChanges')}
-                                            </p>
-                                        ) : (
-                                            <p className="text-muted-foreground">
-                                                {t('branding.yourWorkspaceIsUpTo')}
-                                            </p>
+                                    <select
+                                        className={inputClass}
+                                        aria-invalid={Boolean(
+                                            errors.default_locale,
                                         )}
-                                    </div>
-                                    <Button
-                                        type="submit"
-                                        disabled={!isDirty || processing}
-                                        className="w-full sm:w-auto"
+                                        value={data.default_locale}
+                                        onChange={(event) =>
+                                            setData(
+                                                'default_locale',
+                                                event.target.value as Locale,
+                                            )
+                                        }
                                     >
-                                        {processing ? (
-                                            t('branding.savingChanges')
-                                        ) : (
-                                            <>
-                                                <Save aria-hidden="true" />
-                                                {t('platform.site.save')}
-                                            </>
-                                        )}
-                                    </Button>
-                                </div>
-                            </form>
-
-                            <section
-                                id="branding"
-                                className="scroll-mt-6 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-7"
-                            >
-                                <div className="mb-6 flex items-start gap-3">
-                                    <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-violet-500/10 text-violet-700 dark:text-violet-300">
-                                        <ImagePlus
-                                            className="size-5"
-                                            aria-hidden="true"
-                                        />
-                                    </div>
-                                    <div>
-                                        <h2 className="font-semibold text-foreground">
-                                            {t('branding.logoBrand')}
-                                        </h2>
-                                        <p className="mt-1 text-sm leading-5 text-muted-foreground">
-                                            {t('branding.yourLogoAppearsInThe')}
-                                        </p>
-                                    </div>
-                                </div>
-
-                                <form
-                                    onSubmit={submitLogo}
-                                    className="flex flex-col gap-6 sm:flex-row sm:items-center"
+                                        <option value="ur">اردو</option>
+                                        <option value="en">English</option>
+                                        <option value="ar">العربية</option>
+                                    </select>
+                                </Field>
+                                <Field
+                                    label={t('homepage.timeZone')}
+                                    error={errors.timezone}
+                                    hint={t('madrasaProfile.timeZoneHint')}
                                 >
-                                    <div className="flex size-28 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-border bg-muted/50 p-3 sm:size-32">
-                                        <img
-                                            src={previewUrl}
-                                            alt={t('branding.logoValue', { value: data.name || tenantName })}
-                                            className="size-full object-contain"
-                                        />
-                                    </div>
-                                    <div className="min-w-0 flex-1 space-y-4">
-                                        <div className="space-y-1">
-                                            <p className="text-sm font-semibold text-foreground">
-                                                {t('branding.uploadANewLogo')}
-                                            </p>
-                                            <p className="text-sm text-muted-foreground">
-                                                {t('branding.pngJpgOrWebpMaximum')}
-                                            </p>
-                                        </div>
-                                        <input
-                                            ref={inputRef}
-                                            id="logo"
-                                            type="file"
-                                            accept="image/jpeg,image/png,image/webp"
-                                            className="sr-only"
-                                            aria-describedby="logo-error"
-                                            onChange={(event) =>
-                                                logoForm.setData(
-                                                    'logo',
-                                                    event.currentTarget
-                                                        .files?.[0] ?? null,
-                                                )
-                                            }
-                                        />
-                                        <div className="flex flex-wrap items-center gap-3">
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                onClick={() =>
-                                                    inputRef.current?.click()
-                                                }
-                                            >
-                                                <ImagePlus aria-hidden="true" />
-                                                {t('branding.chooseImage')}
-                                            </Button>
-                                            <span className="max-w-full truncate text-xs text-muted-foreground">
-                                                {logoForm.data.logo?.name ??
-                                                    t('branding.noNewImageSelected')}
-                                            </span>
-                                        </div>
-                                        <InputError
-                                            id="logo-error"
-                                            message={logoForm.errors.logo}
-                                        />
-                                        <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
-                                            {hasCustomLogo && (
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    disabled={removing}
-                                                    onClick={handleRemoveLogo}
-                                                >
-                                                    <Trash2 aria-hidden="true" />
-                                                    {removing
-                                                        ? t('branding.removing')
-                                                        : t('branding.useDefaultLogo')}
-                                                </Button>
-                                            )}
-                                            <Button
-                                                type="submit"
-                                                disabled={
-                                                    !logoForm.data.logo ||
-                                                    logoForm.processing
-                                                }
-                                            >
-                                                {logoForm.processing ? (
-                                                    t('branding.uploading')
-                                                ) : (
-                                                    <>
-                                                        <Check aria-hidden="true" />
-                                                        {t('branding.saveLogo')}
-                                                    </>
-                                                )}
-                                            </Button>
-                                        </div>
-                                    </div>
-                                </form>
-                            </section>
+                                    <select
+                                        className={inputClass}
+                                        aria-invalid={Boolean(errors.timezone)}
+                                        value={data.timezone}
+                                        onChange={(event) =>
+                                            setData(
+                                                'timezone',
+                                                event.target.value,
+                                            )
+                                        }
+                                    >
+                                        {ZONES.map(([value, label]) => (
+                                            <option key={value} value={value}>
+                                                {t(label)}
+                                            </option>
+                                        ))}
+                                        {!ZONES.some(
+                                            ([value]) =>
+                                                value === data.timezone,
+                                        ) && (
+                                            <option value={data.timezone}>
+                                                {data.timezone}
+                                            </option>
+                                        )}
+                                    </select>
+                                </Field>
+                            </FormSection>
+                        </Part>
 
-                            <div className="flex items-start gap-3 rounded-2xl border border-primary/15 bg-primary/5 p-4 text-sm text-muted-foreground">
-                                <ArrowUpRight
-                                    className="mt-0.5 size-4 shrink-0 text-primary"
-                                    aria-hidden="true"
-                                />
-                                <p className="leading-6">
-                                    {t('branding.workspaceNameAndLogoUpdate')}
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </main>
+                        <Part id="prayer">
+                            <PrayerPlace
+                                value={data.prayer}
+                                onChange={(next) => setData('prayer', next)}
+                                errors={errors}
+                            />
+                        </Part>
+                    </FormBody>
+                </PageForm>
+            </AdminPageContent>
         </>
+    );
+}
+
+/** A section other pages can lead to. */
+function Part({ id, children }: { id: string; children: React.ReactNode }) {
+    return (
+        <div id={id} className="min-w-0 scroll-mt-24">
+            {children}
+        </div>
+    );
+}
+
+/** A new picture is shown first and saved only when that is asked for. */
+function Logo({ url, name, own }: { url: string; name: string; own: boolean }) {
+    const { t } = useI18n();
+    const errors = usePage().props.errors as Record<string, string>;
+    const input = useRef<HTMLInputElement>(null);
+    const [picked, setPicked] = useState<{ file: File; url: string } | null>(
+        null,
+    );
+    const { processing, options } = useSave();
+    const { ask, dialog } = useQuestion();
+    const drop = () => {
+        setPicked(null);
+        if (input.current) input.current.value = '';
+    };
+    useEffect(() => {
+        const shown = picked?.url;
+
+        return () => {
+            if (shown) URL.revokeObjectURL(shown);
+        };
+    }, [picked]);
+
+    return (
+        <div className="col-span-full flex flex-wrap items-center gap-4">
+            <span className="flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-border bg-white p-2">
+                <img
+                    src={picked?.url ?? url}
+                    alt={t('branding.logoValue', { value: name })}
+                    className="size-full object-contain"
+                />
+            </span>
+            <div className="min-w-0 flex-1 basis-56">
+                <p className="text-sm font-medium">{t('madrasaProfile.logo')}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                    {t('branding.pngJpgOrWebpMaximum')}
+                </p>
+                <input
+                    ref={input}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="sr-only"
+                    tabIndex={-1}
+                    aria-hidden="true"
+                    onChange={(event) => {
+                        const file = event.currentTarget.files?.[0];
+                        setPicked(
+                            file
+                                ? { file, url: URL.createObjectURL(file) }
+                                : null,
+                        );
+                    }}
+                />
+                <div className="mt-2 flex flex-wrap gap-2">
+                    {picked ? (
+                        <>
+                            <Button
+                                type="button"
+                                size="sm"
+                                disabled={processing}
+                                onClick={() =>
+                                    router.post(
+                                        updateLogo.url(),
+                                        { logo: picked.file },
+                                        options(drop),
+                                    )
+                                }
+                            >
+                                {processing
+                                    ? t('branding.uploading')
+                                    : t('branding.saveLogo')}
+                            </Button>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                disabled={processing}
+                                onClick={drop}
+                            >
+                                {t('classwork.cancel')}
+                            </Button>
+                        </>
+                    ) : (
+                        <>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => input.current?.click()}
+                            >
+                                <ImagePlus aria-hidden="true" />
+                                {t('branding.chooseImage')}
+                            </Button>
+                            {own && (
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() =>
+                                        ask({
+                                            title: t('madrasaProfile.removeLogo'),
+                                            text: t('madrasaProfile.removeLogoText'),
+                                            action: t('madrasaProfile.removeLogo'),
+                                            url: removeLogo.url(),
+                                            method: 'delete',
+                                            destructive: true,
+                                        })
+                                    }
+                                >
+                                    <Trash2 aria-hidden="true" />
+                                    {t('madrasaProfile.removeLogo')}
+                                </Button>
+                            )}
+                        </>
+                    )}
+                </div>
+                <InputError message={errors.logo} className="mt-1" />
+            </div>
+            {dialog}
+        </div>
+    );
+}
+
+/** A city is enough. Coordinates are only for a place that is not on the list. */
+function PrayerPlace({
+    value,
+    onChange,
+    errors,
+}: {
+    value: Prayer;
+    onChange: (value: Prayer) => void;
+    errors: Record<string, string | undefined>;
+}) {
+    const { t, locale } = useI18n();
+    const found = cityAt(value.latitude, value.longitude);
+    const placed =
+        value.latitude !== null &&
+        value.latitude !== '' &&
+        value.longitude !== null &&
+        value.longitude !== '';
+    const [other, setOther] = useState(
+        (placed && !found) ||
+            Boolean(
+                errors['prayer.latitude'] ?? errors['prayer.longitude'],
+            ),
+    );
+    const [locating, setLocating] = useState<'no' | 'yes' | 'failed'>('no');
+    const cities = [...CITIES].sort((a, b) =>
+        a[locale].localeCompare(b[locale], locale),
+    );
+    const refused = ['method', 'asr', 'hijri_offset'].some(
+        (key) => errors[`prayer.${key}`],
+    );
+
+    function locate() {
+        setLocating('yes');
+        navigator.geolocation.getCurrentPosition(
+            ({ coords }) => {
+                setLocating('no');
+                onChange({
+                    ...value,
+                    latitude: Number(coords.latitude.toFixed(4)),
+                    longitude: Number(coords.longitude.toFixed(4)),
+                });
+            },
+            () => setLocating('failed'),
+            { timeout: 15000 },
+        );
+    }
+
+    return (
+        <FormSection
+            title={t('madrasaProfile.prayerTimes')}
+            hint={t('madrasaProfile.prayerTimesHint')}
+        >
+            <Field
+                label={t('madrasaProfile.prayerCity')}
+                className="sm:col-span-2"
+                hint={other ? undefined : t('madrasaProfile.prayerCityHint')}
+            >
+                <select
+                    className={inputClass}
+                    value={other ? 'other' : (found?.en ?? '')}
+                    onChange={(event) => {
+                        const picked = CITIES.find(
+                            (city) => city.en === event.target.value,
+                        );
+                        setOther(event.target.value === 'other');
+                        if (event.target.value === 'other') return;
+                        onChange({
+                            ...value,
+                            city: {
+                                en: picked?.en ?? '',
+                                ur: picked?.ur ?? '',
+                                ar: picked?.ar ?? '',
+                            },
+                            latitude: picked?.latitude ?? null,
+                            longitude: picked?.longitude ?? null,
+                        });
+                    }}
+                >
+                    <option value="">{t('madrasaProfile.noPrayerTimes')}</option>
+                    {cities.map((city) => (
+                        <option key={city.en} value={city.en}>
+                            {city[locale]}
+                        </option>
+                    ))}
+                    <option value="other">{t('madrasaProfile.otherPlace')}</option>
+                </select>
+            </Field>
+            {other && (
+                <>
+                    <Field
+                        label={t('homepage.cityName')}
+                        error={errors[`prayer.city.${locale}`]}
+                        className="sm:col-span-2"
+                    >
+                        <input
+                            className={inputClass}
+                            maxLength={80}
+                            value={value.city[locale] ?? ''}
+                            onChange={(event) =>
+                                onChange({
+                                    ...value,
+                                    city: {
+                                        ...value.city,
+                                        [locale]: event.target.value,
+                                    },
+                                })
+                            }
+                        />
+                    </Field>
+                    {(['latitude', 'longitude'] as const).map((axis) => (
+                        <Field
+                            key={axis}
+                            label={t(`homepage.${axis}`)}
+                            error={errors[`prayer.${axis}`]}
+                        >
+                            <input
+                                type="number"
+                                step="any"
+                                dir="ltr"
+                                className={`${inputClass} text-start`}
+                                aria-invalid={Boolean(errors[`prayer.${axis}`])}
+                                value={value[axis] ?? ''}
+                                onChange={(event) =>
+                                    onChange({
+                                        ...value,
+                                        [axis]: event.target.value,
+                                    })
+                                }
+                            />
+                        </Field>
+                    ))}
+                    {'geolocation' in navigator && (
+                        <div className="col-span-full">
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                disabled={locating === 'yes'}
+                                onClick={locate}
+                            >
+                                <LocateFixed aria-hidden="true" />
+                                {t(
+                                    locating === 'yes'
+                                        ? 'madrasaProfile.locating'
+                                        : 'madrasaProfile.locate',
+                                )}
+                            </Button>
+                            {locating === 'failed' && (
+                                <p
+                                    role="alert"
+                                    className="mt-1 text-sm text-destructive"
+                                >
+                                    {t('madrasaProfile.locateFailed')}
+                                </p>
+                            )}
+                        </div>
+                    )}
+                </>
+            )}
+            <MoreFields
+                inside
+                title={t('madrasaProfile.howCalculated')}
+                hint={t('madrasaProfile.howCalculatedHint')}
+                refused={refused}
+            >
+                <Field
+                    label={t('homepage.asrMethod')}
+                    error={errors['prayer.asr']}
+                >
+                    <select
+                        className={inputClass}
+                        value={value.asr}
+                        onChange={(event) =>
+                            onChange({ ...value, asr: event.target.value })
+                        }
+                    >
+                        <option value="hanafi">{t('homepage.hanafi')}</option>
+                        <option value="standard">
+                            {t('homepage.otherSchools')}
+                        </option>
+                    </select>
+                </Field>
+                <Field
+                    label={t('homepage.calculationMethod')}
+                    error={errors['prayer.method']}
+                >
+                    <select
+                        className={inputClass}
+                        value={value.method}
+                        onChange={(event) =>
+                            onChange({ ...value, method: event.target.value })
+                        }
+                    >
+                        {METHODS.map(([key, label, name]) => (
+                            <option key={key} value={key}>
+                                {label ? t(label) : name}
+                            </option>
+                        ))}
+                    </select>
+                </Field>
+                <Field
+                    label={t('homepage.hijriAdjustment')}
+                    error={errors['prayer.hijri_offset']}
+                >
+                    <select
+                        className={inputClass}
+                        value={value.hijri_offset}
+                        onChange={(event) =>
+                            onChange({
+                                ...value,
+                                hijri_offset: Number(event.target.value),
+                            })
+                        }
+                    >
+                        {HIJRI.map(([days, label]) => (
+                            <option key={days} value={days}>
+                                {t(label)}
+                            </option>
+                        ))}
+                    </select>
+                </Field>
+            </MoreFields>
+        </FormSection>
+    );
+}
+
+/** What is saved now, and what only the software office can change. */
+function Summary({ today, registrationNumber, loginLink }: Props) {
+    const { t, locale } = useI18n();
+
+    return (
+        <div className="grid gap-4">
+            <section className={cardClass}>
+                <h2 className="font-semibold">
+                    {t('madrasaProfile.prayerToday')}
+                    {today.city && (
+                        <>
+                            {' · '}
+                            <bdi>{today.city}</bdi>
+                        </>
+                    )}
+                </h2>
+                {today.hijri && (
+                    <p className="mt-0.5 text-sm text-muted-foreground">
+                        <bdi>{today.hijri}</bdi>
+                    </p>
+                )}
+                {today.times.length === 0 ? (
+                    <p className="mt-2 text-sm text-muted-foreground">
+                        {t('madrasaProfile.prayerNotSet')}
+                    </p>
+                ) : (
+                    <dl className="mt-3 divide-y divide-border text-sm">
+                        {today.times.map(({ name, time }) => (
+                            <div
+                                key={name}
+                                className="flex justify-between gap-3 py-1.5"
+                            >
+                                <dt>{t(`madrasa.prayer.${name}` as TranslationKey)}</dt>
+                                <dd className="font-medium">
+                                    <bdi>{formatClock(time, locale)}</bdi>
+                                </dd>
+                            </div>
+                        ))}
+                    </dl>
+                )}
+            </section>
+            {(registrationNumber || loginLink) && (
+                <section className={cardClass}>
+                    <h2 className="flex items-center gap-2 font-semibold">
+                        <Lock className="size-4" aria-hidden="true" />
+                        {t('madrasaProfile.byOffice')}
+                    </h2>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                        {t('madrasaProfile.byOfficeHint')}
+                    </p>
+                    <dl className="mt-3 grid gap-3 text-sm">
+                        {registrationNumber && (
+                            <div>
+                                <dt className="text-xs text-muted-foreground">
+                                    {t('madrasaProfile.registrationNumber')}
+                                </dt>
+                                <dd className="font-medium break-words">
+                                    <bdi>{registrationNumber}</bdi>
+                                </dd>
+                            </div>
+                        )}
+                        {loginLink && (
+                            <div>
+                                <dt className="text-xs text-muted-foreground">
+                                    {t('madrasaProfile.loginLink')}
+                                </dt>
+                                <dd className="font-medium break-all select-all">
+                                    <bdi dir="ltr">{loginLink}</bdi>
+                                </dd>
+                            </div>
+                        )}
+                    </dl>
+                </section>
+            )}
+        </div>
     );
 }
