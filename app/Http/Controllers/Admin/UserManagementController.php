@@ -18,6 +18,7 @@ use App\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -40,12 +41,15 @@ class UserManagementController
         'management' => [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN],
     ];
 
+    /** How an account stands here. See standing(). */
+    private const STANDINGS = ['pending', 'approved', 'rejected', 'suspended'];
+
     public function index(Request $request, TenantContext $context): Response
     {
         $tenant = $this->adminTenant($context);
         $search = $this->text($request, 'search');
         $role = $this->text($request, 'role', array_keys(self::GROUPS));
-        $status = $this->text($request, 'status', ['pending', 'approved', 'rejected', 'suspended']);
+        $status = $this->text($request, 'status', self::STANDINGS);
         $teacher = $this->isTeacher($request, $tenant);
         $baseQuery = User::query()
             ->where(function ($query) use ($tenant): void {
@@ -76,7 +80,7 @@ class UserManagementController
                 ->orWhere('phone', 'like', "%{$search}%"));
         }
         if ($status !== '') {
-            $query->where('registration_status', $status);
+            $this->standing($query, $tenant, $status);
         }
         // Counted for the whole list, not for the page that is open.
         $groups = ['all' => (clone $query)->count()];
@@ -95,29 +99,40 @@ class UserManagementController
             ->get(['id', 'user_id', 'branch_id'])
             ->keyBy('user_id');
         $isOwner = $request->user()->tenants()->whereKey($tenant->id)->wherePivot('role', Tenant::ROLE_OWNER)->exists();
-        $users->through(function (User $user) use ($request, $tenant, $pendingAdmissionStudents, $teacher, $isOwner): array {
+        // Only what the actions below accept is offered, so nobody presses a button that is refused.
+        $manages = $request->user()->isMadrasaAdmin();
+        $reviews = Gate::allows('review-registrations');
+        $users->through(function (User $user) use ($request, $tenant, $pendingAdmissionStudents, $teacher, $isOwner, $manages, $reviews): array {
             $membership = $user->tenants->first();
             $isSelf = $user->is($request->user());
             $isProtected = ! $isSelf && AccountProtection::isProtected($user, $membership?->pivot?->role);
             $pendingStudent = $pendingAdmissionStudents->get($user->id);
+            $role = $membership?->pivot?->role ?? $user->registration_role;
+            $registeredHere = (int) $user->registration_tenant_id === (int) $tenant->id;
 
             return [
                 'id' => $user->id,
                 'name' => $user->name,
                 'email' => $user->email,
                 'phone' => $user->phone,
-                'role' => $membership?->pivot?->role ?? $user->registration_role,
+                'avatar' => $user->avatar,
+                'role' => $role,
                 'status' => $user->registration_status,
                 'is_active' => (bool) $user->is_active,
                 'is_member' => $membership !== null,
                 'access_stopped' => $membership?->pivot?->suspended_at !== null,
-                'has_registration' => (int) $user->registration_tenant_id === (int) $tenant->id,
+                'stop_reason' => $membership?->pivot->suspension_reason
+                    ?? ($registeredHere && $user->registration_status === 'suspended' ? $user->suspension_reason : null),
+                'has_registration' => $registeredHere && $reviews,
+                'can_review' => $reviews && $registeredHere && $user->registration_status === 'pending' && ! $isSelf && ! $isProtected
+                    && (! $teacher || in_array($role, [Tenant::ROLE_STUDENT, Tenant::ROLE_PARENT], true)),
+                'can_edit' => $manages && $membership !== null && ! $isProtected,
                 'is_privileged' => $membership !== null && in_array($membership->pivot->role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN], true),
                 'is_self' => $isSelf,
                 'is_protected' => $isProtected,
                 // Only an owner stops or removes an admin; the actions check this again.
-                'can_remove' => ! $teacher && ! $isSelf && ! $isProtected
-                    && ($isOwner || ! in_array($membership?->pivot?->role, [Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN], true)),
+                'can_remove' => $manages && $membership !== null && ! $isSelf && ! $isProtected
+                    && ($isOwner || ! in_array($membership->pivot->role, [Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN], true)),
                 'is_shared' => ! $isSelf && AccountProtection::isShared($user, $tenant),
                 'created_at' => $user->created_at?->toISOString(),
                 'admission_student_id' => $user->registration_role === Tenant::ROLE_STUDENT
@@ -134,15 +149,13 @@ class UserManagementController
             'groups' => $groups,
             'counts' => [
                 'total' => (clone $baseQuery)->count(),
-                'pending' => (clone $baseQuery)->where('registration_status', 'pending')->count(),
-                'approved' => (clone $baseQuery)->where('registration_status', 'approved')->count(),
-                'rejected' => (clone $baseQuery)->where('registration_status', 'rejected')->count(),
-                'suspended' => (clone $baseQuery)->where('registration_status', 'suspended')->count(),
+                ...collect(self::STANDINGS)->mapWithKeys(fn (string $one): array => [$one => $this->standing(clone $baseQuery, $tenant, $one)->count()]),
             ],
             'canManageAdmissions' => Gate::allows('create', Student::class),
-            'canEditAccounts' => ! $teacher,
-            'registrationLink' => MadrasaHost::url($tenant, 'register')
-                ?? ($tenant->slug === null ? null : route('register', ['madrasa' => $tenant->slug])),
+            'canEditAccounts' => $manages,
+            'canCreate' => $manages || $teacher,
+            'canReview' => $reviews,
+            'registrationLink' => MadrasaHost::registration($tenant),
             'invitations' => $teacher || $request->user()->isBranchAdmin() ? [] : TenantInvitation::query()->where('tenant_id', $tenant->id)->pending()
                 ->latest('id')->get()
                 ->map(fn (TenantInvitation $invitation): array => [
@@ -166,7 +179,7 @@ class UserManagementController
             'password' => ['required', 'string', 'confirmed', Password::default()],
         ]);
 
-        DB::transaction(function () use ($data, $tenant, $request): void {
+        $user = DB::transaction(function () use ($data, $tenant, $request): User {
             $user = new User([
                 'name' => $data['name'],
                 'email' => mb_strtolower($data['email']),
@@ -181,15 +194,23 @@ class UserManagementController
             $user->approved_by = $request->user()->id;
             $user->approved_at = now();
             $user->must_change_password = true;
+            // The office vouches for the address, as it does for a student or a teacher it adds.
+            // An address given by a teacher is confirmed by its owner: an admission record is linked by it.
+            $user->forceFill(['email_verified_at' => $request->user()->isMadrasaAdmin() ? now() : null]);
             $user->save();
             $tenant->users()->attach($user->id, ['role' => $data['role']]);
             PlatformDatabase::table('user_approval_logs')->insert([
                 'user_id' => $user->id, 'performed_by' => $request->user()->id, 'action' => 'created', 'tenant_id' => $tenant->id,
                 'previous_status' => null, 'new_status' => 'approved', 'created_at' => now(), 'updated_at' => now(),
             ]);
-        });
 
-        return to_route('admin.users.index')->with('success', __('User created. They will be asked to change their password at first sign in.'));
+            return $user;
+        });
+        if (! $user->hasVerifiedEmail()) {
+            rescue(fn () => $user->sendEmailVerificationNotification());
+        }
+
+        return $this->toList()->with('success', __('User created. They will be asked to change their password at first sign in.'));
     }
 
     public function update(Request $request, User $user, TenantContext $context): RedirectResponse
@@ -238,7 +259,7 @@ class UserManagementController
             }
         });
 
-        return to_route('admin.users.index')->with('success', __('User details updated.'));
+        return $this->toList(samePage: true)->with('success', __('User details updated.'));
     }
 
     public function destroy(Request $request, User $user, TenantContext $context): RedirectResponse
@@ -277,7 +298,7 @@ class UserManagementController
             ]);
         });
 
-        return to_route('admin.users.index')->with('success', __('User removed from this school.'));
+        return $this->toList()->with('success', __('User removed from this school.'));
     }
 
     /** Stops or restores a person's access to this madrasa only. */
@@ -319,7 +340,7 @@ class UserManagementController
 
         $invitation->delete();
 
-        return to_route('admin.users.index')->with('success', __('Invitation cancelled.'));
+        return $this->toList()->with('success', __('Invitation cancelled.'));
     }
 
     /**
@@ -337,6 +358,26 @@ class UserManagementController
             ->orWhere(fn (Builder $waiting) => $waiting
                 ->whereIn('registration_role', $roles)
                 ->whereDoesntHave('tenants', fn ($members) => $members->where('tenants.id', $tenant->id))));
+    }
+
+    /**
+     * People whose account stands like this in the madrasa. Whoever cannot open it counts
+     * as stopped, whether the account or only the access to this madrasa was stopped.
+     *
+     * @param  Builder<User>  $users
+     * @return Builder<User>
+     */
+    private function standing(Builder $users, Tenant $tenant, string $standing): Builder
+    {
+        $stopped = fn (Builder $match): Builder => $match->where('users.is_active', false)
+            ->orWhereHas('tenants', fn ($members) => $members->where('tenants.id', $tenant->id)->whereNotNull('tenant_user.suspended_at'));
+
+        return match ($standing) {
+            'approved' => $users->where('registration_status', 'approved')->whereNot($stopped),
+            'suspended' => $users->where(fn (Builder $match) => $match->where('registration_status', 'suspended')
+                ->orWhere(fn (Builder $approved) => $approved->where('registration_status', 'approved')->where($stopped))),
+            default => $users->where('registration_status', $standing),
+        };
     }
 
     /**
@@ -375,5 +416,16 @@ class UserManagementController
         }
 
         Gate::authorize($ability, $target ?? User::class);
+    }
+
+    /** The list with the filters it was read with. After a removal its last page may be gone. */
+    private function toList(bool $samePage = false): RedirectResponse
+    {
+        parse_str((string) parse_url(url()->previous(), PHP_URL_QUERY), $asked);
+        $kept = url()->previousPath() === '/admin/users'
+            ? Arr::only($asked, ['role', 'status', 'search', ...($samePage ? ['page'] : [])])
+            : [];
+
+        return to_route('admin.users.index', $kept);
     }
 }

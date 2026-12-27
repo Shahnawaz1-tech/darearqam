@@ -177,3 +177,49 @@ test('the approvals page opens with those who wait, and counts the others', func
     $this->get(route('admin.user-approvals.index'))->assertInertia(fn ($page) => $page
         ->where('counts', ['all' => 3, 'pending' => 1, 'approved' => 1, 'rejected' => 1, 'suspended' => 0]));
 });
+
+test('the menu says how many wait, and never more than the page shows this person', function () {
+    [$tenant, $admin] = userApprovalContext();
+    $registered = fn (string $role, string $status = 'pending', ?int $madrasa = null) => User::factory()->create([
+        'registration_status' => $status, 'registration_role' => $role, 'registration_tenant_id' => $madrasa ?? $tenant->id,
+    ]);
+    $registered(Tenant::ROLE_STAFF);
+    $registered(Tenant::ROLE_STUDENT, 'approved');
+    $registered(Tenant::ROLE_STUDENT, 'pending', Tenant::create(['name' => 'Elsewhere'])->id);
+    $person = function (string $role) use ($tenant): User {
+        $user = User::factory()->create();
+        $tenant->users()->attach($user->id, ['role' => $role]);
+
+        return $user;
+    };
+    $counted = fn (User $by, string $page): int => $this->actingAs($by)->withSession(['current_tenant_id' => $tenant->id])
+        ->get($page)->assertOk()->viewData('page')['props']['waitingRegistrations'];
+    $approvals = route('admin.user-approvals.index');
+
+    expect($counted($admin, $approvals))->toBe(2)
+        // A teacher does not decide about a colleague.
+        ->and($counted($person(Tenant::ROLE_STAFF), $approvals))->toBe(1)
+        ->and($counted($person(Tenant::ROLE_BRANCH_ADMIN), route('admin.users.index')))->toBe(0)
+        ->and($counted($person(Tenant::ROLE_PARENT), route('parent.dashboard')))->toBe(0);
+    $this->actingAs($admin)->get($approvals)->assertInertia(fn ($page) => $page->has('users.data', 2));
+});
+
+test('the registration page says who decided, when and why', function () {
+    [$tenant, $admin, $user] = userApprovalContext();
+    $user->forceFill(['email_verified_at' => null])->save();
+    $as = fn () => $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id]);
+    $as()->get(route('admin.user-approvals.index'))->assertInertia(fn ($page) => $page
+        ->where('users.data.0.email_confirmed', false)->where('users.data.0.reason', null));
+    $this->travelTo(now()->startOfSecond());
+    $as()->patch(route('admin.user-approvals.update', $user), ['action' => 'reject', 'reason' => 'Please contact the office.']);
+
+    $as()->get(route('admin.user-approvals.show', $user))->assertOk()->assertInertia(fn ($page) => $page
+        ->component('admin/user-approval-detail')
+        ->where('user.reason', 'Please contact the office.')
+        ->where('history.0.by', $admin->name)
+        ->where('history.0.new_status', 'rejected')
+        // In UTC and saying so, or the browser would show it hours off.
+        ->where('history.0.created_at', now()->toISOString()));
+    $as()->get(route('admin.user-approvals.index', ['status' => 'rejected']))
+        ->assertInertia(fn ($page) => $page->where('users.data.0.reason', 'Please contact the office.'));
+});

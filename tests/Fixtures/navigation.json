@@ -97,12 +97,15 @@
                 "/admin/branches",
                 "/admin/homepage",
                 "/admin/plan",
-                "/admin/users",
-                "/admin/user-approvals",
                 "/admin/admission-settings",
                 "/admin/settings/attendance-alerts"
             ],
-            "account": ["/settings/profile", "/offline/setup"]
+            "account": [
+                "/admin/users",
+                "/admin/user-approvals",
+                "/settings/profile",
+                "/offline/setup"
+            ]
         }
     },
     "admin": {
@@ -203,12 +206,15 @@
                 "/admin/branches",
                 "/admin/homepage",
                 "/admin/plan",
-                "/admin/users",
-                "/admin/user-approvals",
                 "/admin/admission-settings",
                 "/admin/settings/attendance-alerts"
             ],
-            "account": ["/settings/profile", "/offline/setup"]
+            "account": [
+                "/admin/users",
+                "/admin/user-approvals",
+                "/settings/profile",
+                "/offline/setup"
+            ]
         }
     },
     "branch_admin": {
@@ -296,8 +302,8 @@
                 "/admin/messages",
                 "/admin/contact-inquiries"
             ],
-            "settings": ["/admin/users", "/admin/admission-settings"],
-            "account": ["/settings/profile", "/offline/setup"]
+            "settings": ["/admin/admission-settings"],
+            "account": ["/admin/users", "/settings/profile", "/offline/setup"]
         }
     },
     "accountant": {
@@ -389,8 +395,13 @@
             "hostel": ["/hostel"],
             "library": ["/library", "/library/loans", "/my/library"],
             "communication": ["/teacher/notices", "/teacher/messages"],
-            "settings": ["/admin/users", "/admin/user-approvals"],
-            "account": ["/settings/profile", "/staff/id-card", "/offline/setup"]
+            "account": [
+                "/admin/users",
+                "/admin/user-approvals",
+                "/settings/profile",
+                "/staff/id-card",
+                "/offline/setup"
+            ]
         }
     },
     "member": {
@@ -434,8 +445,13 @@
             "hostel": ["/hostel"],
             "library": ["/library", "/library/loans", "/my/library"],
             "communication": ["/teacher/notices", "/teacher/messages"],
-            "settings": ["/admin/users", "/admin/user-approvals"],
-            "account": ["/settings/profile", "/staff/id-card", "/offline/setup"]
+            "account": [
+                "/admin/users",
+                "/admin/user-approvals",
+                "/settings/profile",
+                "/staff/id-card",
+                "/offline/setup"
+            ]
         }
     },
     "student": {

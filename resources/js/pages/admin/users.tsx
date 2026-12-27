@@ -1,60 +1,77 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import {
     Ban,
+    CircleCheck,
     ClipboardPen,
+    Clock,
     History,
     Pencil,
     RotateCcw,
+    SearchX,
+    ShieldCheck,
     Trash2,
     UserPlus,
+    UsersRound,
 } from 'lucide-react';
 import { useState } from 'react';
 import { filterQuery, Filters } from '@/components/academics/filters';
 import { useQuestion } from '@/components/academics/form';
 import { RowMenu } from '@/components/academics/row-menu';
-import { ViewTabs } from '@/components/academics/view-tabs';
+import {
+    AccountForm,
+    NewLoginDialog,
+    type NewLogin,
+} from '@/components/admin/account-form';
 import { AdminPageContent } from '@/components/admin/admin-page-content';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
-import { AccountStatus, useReview } from '@/components/admin/user-parts';
 import {
-    EmptyCard,
-    Field,
-    FormButtons,
-    Pager,
-    useSave,
-    type Paginated,
-} from '@/components/classwork/shared';
+    AccountStatus,
+    CountTabs,
+    Identity,
+    NobodyHere,
+    RegistrationLink,
+    RoleChip,
+    STANDINGS,
+    useReview,
+    type Standing,
+} from '@/components/admin/user-parts';
+import { isolate } from '@/components/admissions/isolate';
+import { Pager, useSave, type Paginated } from '@/components/classwork/shared';
 import { ReasonDialog } from '@/components/exams/reason-dialog';
-import { formatDate, inputClass } from '@/components/exams/shared';
-import {
-    FormDialog,
-    useErrors,
-    useForgetErrors,
-} from '@/components/finance/dialogs';
+import { formatDate } from '@/components/exams/shared';
+import { useErrors, useForgetErrors } from '@/components/finance/dialogs';
 import { Panel, Pill, Stat, Stats, Table } from '@/components/finance/shared';
 import { Button } from '@/components/ui/button';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
 import { useStatusWords } from '@/lib/status-words';
 import { destroy as cancelInvitation } from '@/routes/admin/invitations';
-import { show as registration } from '@/routes/admin/user-approvals';
-import { access, destroy, index, store, update } from '@/routes/admin/users';
+import {
+    index as approvals,
+    show as registration,
+} from '@/routes/admin/user-approvals';
+import { access, destroy, index } from '@/routes/admin/users';
 
 type UserRow = {
     id: number;
     name: string;
     email: string;
     phone: string | null;
+    avatar: string | null;
     role: string | null;
     status: string;
     is_active: boolean;
     is_member: boolean;
     access_stopped: boolean;
+    stop_reason: string | null;
+    /** Registered here, and this reader may see how that went. */
     has_registration: boolean;
     is_privileged: boolean;
     is_self: boolean;
     is_protected: boolean;
     is_shared: boolean;
-    /** This reader may stop or remove the account. */
+    /** What this reader may do with the account. The server decides it again. */
+    can_review: boolean;
+    can_edit: boolean;
     can_remove: boolean;
     created_at: string | null;
     admission_student_id: number | null;
@@ -63,20 +80,11 @@ type UserRow = {
 const GROUPS: [string, TranslationKey][] = [
     ['all', 'users.allUsers'],
     ['student', 'offline.students'],
-    ['staff', 'users.teachersStaff'],
     ['parent', 'mobile.parents'],
+    ['staff', 'users.teachersStaff'],
     ['accountant', 'users.accountants'],
     ['computer_operator', 'users.computerOperators'],
     ['management', 'users.management'],
-];
-
-const ROLES: [string, TranslationKey][] = [
-    ['student', 'role.student'],
-    ['parent', 'role.parent'],
-    ['staff', 'invitations.roles.staff'],
-    ['member', 'common.member'],
-    ['accountant', 'role.accountant'],
-    ['computer_operator', 'invitations.roles.computer_operator'],
 ];
 
 type Props = {
@@ -85,12 +93,11 @@ type Props = {
     filters: { search: string; role: string; status: string };
     /** How many of the whole list are in each tab, after the search. */
     groups: Record<string, number>;
-    counts: Record<
-        'total' | 'pending' | 'approved' | 'rejected' | 'suspended',
-        number
-    >;
+    counts: Record<'total' | Standing, number>;
     canManageAdmissions: boolean;
     canEditAccounts: boolean;
+    canCreate: boolean;
+    canReview: boolean;
     registrationLink: string | null;
     invitations: {
         id: number;
@@ -100,6 +107,12 @@ type Props = {
     }[];
 };
 
+/** Whoever cannot open the madrasa is stopped, however that was done. */
+const standingOf = (user: UserRow): string =>
+    user.access_stopped || (user.status === 'approved' && !user.is_active)
+        ? 'suspended'
+        : user.status;
+
 export default function UsersPage({
     users,
     filters,
@@ -107,6 +120,8 @@ export default function UsersPage({
     counts,
     canManageAdmissions,
     canEditAccounts,
+    canCreate,
+    canReview,
     registrationLink,
     invitations,
 }: Props) {
@@ -116,11 +131,26 @@ export default function UsersPage({
     const { ask, dialog } = useQuestion();
     const [editing, setEditing] = useState<UserRow | 'new' | null>(null);
     const [stopping, setStopping] = useState<UserRow | null>(null);
+    const [made, setMade] = useState<NewLogin | null>(null);
+    const filtered = Object.values(filters).some((value) => value !== '');
+    const only = (status: Standing) => index.url({ query: { status } });
 
-    const menu = (user: UserRow) => {
-        const mine = canEditAccounts && !user.is_protected;
-
-        return (
+    const actions = (user: UserRow) => (
+        <div className="flex shrink-0 items-center">
+            {user.can_edit && (
+                <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    aria-label={t('common.editName', {
+                        name: isolate(user.name),
+                    })}
+                    title={t('admission.form.edit')}
+                    onClick={() => setEditing(user)}
+                >
+                    <Pencil aria-hidden="true" />
+                </Button>
+            )}
             <RowMenu
                 name={user.name}
                 items={[
@@ -130,18 +160,12 @@ export default function UsersPage({
                             icon: ClipboardPen,
                             href: `/admin/admission?student_id=${user.admission_student_id}`,
                         },
-                    mine && {
-                        label: t('admission.form.edit'),
-                        icon: Pencil,
-                        onSelect: () => setEditing(user),
-                    },
                     user.has_registration && {
                         label: t('users.history'),
                         icon: History,
                         href: registration.url(user.id),
                     },
                     user.can_remove &&
-                        user.is_member &&
                         (user.access_stopped
                             ? {
                                   label: t('users.restoreAccess'),
@@ -150,7 +174,7 @@ export default function UsersPage({
                                       ask({
                                           title: t('users.restoreAccess'),
                                           text: t('users.restoreAccessText', {
-                                              name: user.name,
+                                              name: isolate(user.name),
                                           }),
                                           action: t('users.restoreAccess'),
                                           url: access.url(user.id),
@@ -170,7 +194,7 @@ export default function UsersPage({
                         onSelect: () =>
                             ask({
                                 title: t('users.removeFromThisSchool', {
-                                    name: user.name,
+                                    name: isolate(user.name),
                                 }),
                                 text: t('users.removeText'),
                                 action: t('admission.form.remove'),
@@ -181,8 +205,8 @@ export default function UsersPage({
                     },
                 ]}
             />
-        );
-    };
+        </div>
+    );
 
     return (
         <>
@@ -190,42 +214,57 @@ export default function UsersPage({
             <AdminPageContent>
                 <AdminPageHeader
                     title={t('nav.users')}
-                    description={t('users.manageSchoolAccountsAndRegistration')}
+                    description={t('users.pageText')}
                     actions={
-                        <Button onClick={() => setEditing('new')}>
-                            <UserPlus aria-hidden="true" />
-                            {t('users.createUser')}
-                        </Button>
+                        <>
+                            <RegistrationLink link={registrationLink} />
+                            {canCreate && (
+                                <Button onClick={() => setEditing('new')}>
+                                    <UserPlus aria-hidden="true" />
+                                    {t('users.createUser')}
+                                </Button>
+                            )}
+                        </>
                     }
                 />
                 {!canEditAccounts && (
-                    <p className="text-sm text-muted-foreground">
+                    <p className="flex items-start gap-2 rounded-xl bg-info-soft p-3 text-sm text-info-ink">
+                        <ShieldCheck
+                            aria-hidden="true"
+                            className="mt-0.5 size-4 shrink-0"
+                        />
                         {t('users.adminOnlyChanges')}
                     </p>
                 )}
                 <Stats>
-                    <Stat label={t('dash.total')} value={n(counts.total)} />
-                    {(['pending', 'approved', 'suspended'] as const).map(
-                        (status) => (
-                            <Stat
-                                key={status}
-                                label={word(status)}
-                                value={n(counts[status])}
-                            />
-                        ),
-                    )}
+                    <Stat
+                        label={t('users.allUsers')}
+                        value={n(counts.total)}
+                        icon={UsersRound}
+                        href={index.url()}
+                    />
+                    <Stat
+                        label={t('users.standing.approved')}
+                        value={n(counts.approved)}
+                        hint={t('users.standingHint.approved')}
+                        icon={CircleCheck}
+                        href={only('approved')}
+                    />
+                    <Stat
+                        label={t('users.standing.pending')}
+                        value={n(counts.pending)}
+                        hint={t('users.standingHint.pending')}
+                        icon={Clock}
+                        href={canReview ? approvals.url() : only('pending')}
+                    />
+                    <Stat
+                        label={t('users.standing.suspended')}
+                        value={n(counts.suspended)}
+                        hint={t('users.standingHint.suspended')}
+                        icon={Ban}
+                        href={only('suspended')}
+                    />
                 </Stats>
-                {registrationLink && (
-                    <p className="text-sm break-words text-muted-foreground">
-                        {t('users.registrationLink')}{' '}
-                        <bdi
-                            dir="ltr"
-                            className="break-all text-foreground select-all"
-                        >
-                            {registrationLink}
-                        </bdi>
-                    </p>
-                )}
                 {invitations.length > 0 && (
                     <Panel title={t('invitations.pendingTitle')}>
                         <ul className="divide-y divide-border text-sm">
@@ -273,7 +312,7 @@ export default function UsersPage({
                         </ul>
                     </Panel>
                 )}
-                <ViewTabs
+                <CountTabs
                     label={t('userApprovals.accountType')}
                     items={GROUPS.filter(
                         ([key]) =>
@@ -282,7 +321,8 @@ export default function UsersPage({
                             filters.role === key,
                     ).map(([key, label]) => ({
                         key,
-                        label: `${t(label)} (${n(groups[key])})`,
+                        label: t(label),
+                        count: groups[key],
                         href: index.url({
                             query: filterQuery({
                                 ...filters,
@@ -293,8 +333,8 @@ export default function UsersPage({
                     }))}
                 />
                 <Filters
-                    // The tab is part of the address, not a filter of its own.
-                    key={filters.role}
+                    // The tab and the figures are links, so the boxes start again from the address.
+                    key={`${filters.role} ${filters.status}`}
                     url={index.url()}
                     values={filters}
                     search={t('users.searchAny')}
@@ -302,28 +342,43 @@ export default function UsersPage({
                         {
                             name: 'status',
                             label: t('dash.status'),
-                            options: (
-                                [
-                                    'pending',
-                                    'approved',
-                                    'rejected',
-                                    'suspended',
-                                ] as const
-                            ).map((value) => ({ value, label: word(value) })),
+                            options: STANDINGS.map((value) => ({
+                                value,
+                                label: t(`users.standing.${value}`),
+                            })),
                         },
                     ]}
                 />
                 {users.data.length === 0 ? (
-                    <EmptyCard>
-                        {t('users.noUsersInThisGroup')}{' '}
-                        {t('users.tryADifferentFilterOr')}
-                    </EmptyCard>
+                    <NobodyHere
+                        icon={filtered ? SearchX : UsersRound}
+                        title={t('users.noUsersInThisGroup')}
+                        text={t(
+                            filtered
+                                ? 'users.tryOtherFilter'
+                                : 'users.nobodyYet',
+                        )}
+                    >
+                        {filtered ? (
+                            <Button asChild variant="outline">
+                                <Link href={index.url()}>
+                                    {t('applications.reset')}
+                                </Link>
+                            </Button>
+                        ) : (
+                            canCreate && (
+                                <Button onClick={() => setEditing('new')}>
+                                    <UserPlus aria-hidden="true" />
+                                    {t('users.createUser')}
+                                </Button>
+                            )
+                        )}
+                    </NobodyHere>
                 ) : (
                     <Table
                         label={t('nav.users')}
                         rows={users.data}
                         corner
-                        faded={(user) => user.access_stopped}
                         columns={[
                             {
                                 label: t('studentProfile.name'),
@@ -332,31 +387,28 @@ export default function UsersPage({
                             },
                             {
                                 label: t('invitations.role'),
-                                cell: (user) => word(user.role) || '—',
+                                cell: (user) => <RoleChip role={user.role} />,
                             },
                             {
                                 label: t('mobile.phone'),
-                                cell: (user) => (
-                                    <bdi dir="ltr">{user.phone || '—'}</bdi>
-                                ),
+                                cell: (user) => <Phone number={user.phone} />,
                             },
                             {
                                 label: t('users.since'),
-                                cell: (user) =>
-                                    formatDate(user.created_at, locale),
+                                cell: (user) => (
+                                    <span className="whitespace-nowrap">
+                                        {formatDate(user.created_at, locale)}
+                                    </span>
+                                ),
                             },
                             {
                                 label: t('dash.status'),
                                 cell: (user) => (
-                                    <State
-                                        user={user}
-                                        review={review}
-                                        canEdit={canEditAccounts}
-                                    />
+                                    <State user={user} review={review} />
                                 ),
                             },
                         ]}
-                        actions={menu}
+                        actions={actions}
                     />
                 )}
                 <Pager links={users.links} />
@@ -366,6 +418,14 @@ export default function UsersPage({
                     user={editing === 'new' ? null : editing}
                     everyRole={canEditAccounts}
                     onClose={() => setEditing(null)}
+                    onMade={setMade}
+                />
+            )}
+            {made && (
+                <NewLoginDialog
+                    made={made}
+                    canManage={canEditAccounts}
+                    onClose={() => setMade(null)}
                 />
             )}
             {stopping && (
@@ -381,59 +441,57 @@ function Who({ user }: { user: UserRow }) {
     const { t } = useI18n();
 
     return (
-        <div className="min-w-0">
-            <p className="flex flex-wrap items-center gap-x-2 font-medium">
-                <bdi className="break-words">{user.name}</bdi>
-                {user.is_self && (
-                    <Pill tone="info">{t('messages.you')}</Pill>
-                )}
+        <Identity
+            name={{ text: user.name }}
+            avatar={user.avatar}
+            beside={
+                user.is_self && <Pill tone="info">{t('messages.you')}</Pill>
+            }
+        >
+            <p className="text-xs font-normal break-all text-muted-foreground">
+                <bdi dir="ltr">{user.email}</bdi>
             </p>
-            <bdi
-                dir="ltr"
-                className="block text-start text-xs font-normal break-all text-muted-foreground"
-            >
-                {user.email}
-            </bdi>
             {user.is_protected && (
                 <p className="mt-0.5 text-xs font-normal text-muted-foreground">
                     {t('users.protectedAccount')}
                 </p>
             )}
-        </div>
+        </Identity>
     );
 }
 
-/** How the account stands; somebody who waits is answered right here. */
+function Phone({ number }: { number: string | null }) {
+    if (!number) return '—';
+
+    return (
+        <a
+            href={`tel:${number.replace(/[^+\d]/g, '')}`}
+            className="whitespace-nowrap underline-offset-4 hover:text-brand-ink hover:underline"
+        >
+            <bdi dir="ltr">{number}</bdi>
+        </a>
+    );
+}
+
+/** How the account stands, and why; somebody who waits is answered right here. */
 function State({
     user,
     review,
-    canEdit,
 }: {
     user: UserRow;
     review: ReturnType<typeof useReview>;
-    canEdit: boolean;
 }) {
     const { t } = useI18n();
-    if (user.access_stopped) {
-        return <Pill tone="quiet">{t('users.accessStopped')}</Pill>;
-    }
-    const waiting =
-        user.status === 'pending' &&
-        user.has_registration &&
-        !user.is_protected &&
-        !user.is_self &&
-        (canEdit || user.role === 'student' || user.role === 'parent');
 
     return (
         <div className="grid justify-items-start gap-2">
-            <AccountStatus
-                status={
-                    user.status === 'approved' && !user.is_active
-                        ? 'inactive'
-                        : user.status
-                }
-            />
-            {waiting && (
+            <AccountStatus status={standingOf(user)} />
+            {user.stop_reason && (
+                <p className="max-w-56 text-xs break-words text-muted-foreground">
+                    <bdi>{user.stop_reason}</bdi>
+                </p>
+            )}
+            {user.can_review && (
                 <div className="flex flex-wrap gap-2">
                     <Button size="sm" onClick={() => review.approve(user)}>
                         {t('leave.approve')}
@@ -451,188 +509,6 @@ function State({
     );
 }
 
-/** A new account, or the details of one that is there. */
-function AccountForm({
-    user,
-    everyRole,
-    onClose,
-}: {
-    user: UserRow | null;
-    /** A teacher makes accounts for students and parents only. */
-    everyRole: boolean;
-    onClose: () => void;
-}) {
-    const { t } = useI18n();
-    const errors = useErrors();
-    const forgetErrors = useForgetErrors();
-    const { processing, options } = useSave();
-    const [form, setForm] = useState({
-        name: user?.name ?? '',
-        email: user?.email ?? '',
-        phone: user?.phone ?? '',
-        role: user ? (user.role ?? 'member') : '',
-        password: '',
-        password_confirmation: '',
-    });
-    const set = (change: Partial<typeof form>) =>
-        setForm((now) => ({ ...now, ...change }));
-    const close = () => {
-        forgetErrors();
-        onClose();
-    };
-    // Nobody changes their own role, and the one of an admin is not changed here.
-    const fixedRole = user !== null && (user.is_privileged || user.is_self);
-    const roles = ROLES.filter(
-        ([value]) => everyRole || value === 'student' || value === 'parent',
-    );
-
-    function submit() {
-        if (user === null) {
-            router.post(store.url(), form, options(close));
-
-            return;
-        }
-        const { name, email, phone, role } = form;
-        router.patch(
-            update.url(user.id),
-            fixedRole
-                ? { name, email, phone }
-                : { name, email, phone, role },
-            options(close),
-        );
-    }
-
-    return (
-        <FormDialog
-            title={
-                user
-                    ? t('common.editName', { name: user.name })
-                    : t('users.createAUserAccount')
-            }
-            text={t(
-                user
-                    ? 'users.updateAccountDetailsForThis'
-                    : 'users.createsAnApprovedAccountThe',
-            )}
-            onClose={close}
-            onSubmit={submit}
-        >
-            <div className="grid gap-4 sm:grid-cols-2">
-                <Field
-                    label={t('madrasa.fullName')}
-                    error={errors.name}
-                    hint={user?.is_shared ? t('users.sharedAccount') : undefined}
-                    needed
-                >
-                    <input
-                        className={inputClass}
-                        required
-                        maxLength={255}
-                        readOnly={user?.is_shared}
-                        value={form.name}
-                        onChange={(event) => set({ name: event.target.value })}
-                    />
-                </Field>
-                <Field
-                    label={t('common.email')}
-                    error={errors.email}
-                    hint={user ? t('users.emailOwnerOnly') : undefined}
-                    needed
-                >
-                    <input
-                        type="email"
-                        dir="ltr"
-                        className={inputClass}
-                        required
-                        maxLength={255}
-                        readOnly={user !== null}
-                        value={form.email}
-                        onChange={(event) => set({ email: event.target.value })}
-                    />
-                </Field>
-                <Field label={t('mobile.phone')} error={errors.phone}>
-                    <input
-                        type="tel"
-                        dir="ltr"
-                        className={inputClass}
-                        maxLength={32}
-                        readOnly={user?.is_shared}
-                        value={form.phone}
-                        onChange={(event) => set({ phone: event.target.value })}
-                    />
-                </Field>
-                {fixedRole ? null : (
-                    <Field
-                        label={t('users.accountRole')}
-                        error={errors.role}
-                        needed
-                    >
-                        <select
-                            className={inputClass}
-                            required
-                            value={form.role}
-                            onChange={(event) =>
-                                set({ role: event.target.value })
-                            }
-                        >
-                            <option value="" disabled>
-                                {t('users.chooseARole')}
-                            </option>
-                            {roles.map(([value, label]) => (
-                                <option key={value} value={value}>
-                                    {t(label)}
-                                </option>
-                            ))}
-                        </select>
-                    </Field>
-                )}
-                {user === null && (
-                    <>
-                        <Field
-                            label={t('users.temporaryPassword')}
-                            error={errors.password}
-                            needed
-                        >
-                            <input
-                                type="password"
-                                dir="ltr"
-                                autoComplete="new-password"
-                                className={inputClass}
-                                required
-                                value={form.password}
-                                onChange={(event) =>
-                                    set({ password: event.target.value })
-                                }
-                            />
-                        </Field>
-                        <Field label={t('users.confirmPassword')} needed>
-                            <input
-                                type="password"
-                                dir="ltr"
-                                autoComplete="new-password"
-                                className={inputClass}
-                                required
-                                value={form.password_confirmation}
-                                onChange={(event) =>
-                                    set({
-                                        password_confirmation:
-                                            event.target.value,
-                                    })
-                                }
-                            />
-                        </Field>
-                    </>
-                )}
-            </div>
-            <FormButtons
-                label={t(user ? 'platform.site.save' : 'users.createUser')}
-                processing={processing}
-                onCancel={close}
-            />
-        </FormDialog>
-    );
-}
-
 function StopAccess({ user, onClose }: { user: UserRow; onClose: () => void }) {
     const { t } = useI18n();
     const errors = useErrors();
@@ -647,9 +523,11 @@ function StopAccess({ user, onClose }: { user: UserRow; onClose: () => void }) {
         <ReasonDialog
             open
             title={t('users.stopAccess')}
-            description={t('users.stopAccessText', { name: user.name })}
+            description={t('users.stopAccessText', {
+                name: isolate(user.name),
+            })}
             confirmLabel={t('users.stopAccess')}
-            error={errors.reason}
+            error={errors.reason ?? errors.action ?? errors.refused}
             processing={processing}
             onClose={close}
             onConfirm={(reason) =>

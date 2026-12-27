@@ -8,10 +8,13 @@ use App\Notifications\RegistrationStatusNotification;
 use App\Services\PlanLimits;
 use App\Services\StudentAccountProvisioner;
 use App\Support\AccountProtection;
+use App\Support\WaitingRegistrations;
+use App\Tenancy\MadrasaHost;
 use App\Tenancy\PlatformDatabase;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -31,12 +34,7 @@ class UserApprovalController
         abort_unless($tenant instanceof Tenant, 403);
         Gate::authorize('review-registrations');
 
-        $registrations = User::query()->where('registration_tenant_id', $tenant->id)->whereIn('registration_status', self::STATUSES);
-        if ($this->isTeacher($request, $tenant)) {
-            $registrations->whereIn('registration_role', [Tenant::ROLE_STUDENT, Tenant::ROLE_PARENT])
-                ->whereDoesntHave('tenants', fn ($members) => $members->where('tenants.id', $tenant->id)
-                    ->whereIn('tenant_user.role', [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN, Tenant::ROLE_ACCOUNTANT, Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER]));
-        }
+        $registrations = app(WaitingRegistrations::class)->for($request->user(), $tenant)->whereIn('registration_status', self::STATUSES);
         $counts = (clone $registrations)->toBase()->groupBy('registration_status')
             ->selectRaw('registration_status, COUNT(*) as total')->pluck('total', 'registration_status')
             ->map(fn (mixed $total): int => (int) $total);
@@ -54,11 +52,14 @@ class UserApprovalController
         return Inertia::render('admin/user-approvals', [
             'users' => $query->orderByDesc('created_at')->orderByDesc('id')->paginate(15)->withQueryString()->through(fn (User $user): array => [
                 'id' => $user->id, 'name' => $user->name, 'email' => $user->email,
-                'phone' => $user->phone, 'role' => $user->registration_role,
+                'phone' => $user->phone, 'role' => $user->registration_role, 'avatar' => $user->avatar,
                 'status' => $user->registration_status, 'created_at' => $user->created_at?->toISOString(),
+                'email_confirmed' => $user->hasVerifiedEmail(),
+                'reason' => $this->reason($user),
             ]),
             'counts' => ['all' => $counts->sum(), ...collect(self::STATUSES)->mapWithKeys(fn (string $one): array => [$one => $counts->get($one, 0)])],
             'filters' => ['search' => $search, 'role' => $role, 'status' => $status],
+            'registrationLink' => MadrasaHost::registration($tenant),
         ]);
     }
 
@@ -67,11 +68,19 @@ class UserApprovalController
         $this->authorizeTenant($request, $user, $context);
 
         return Inertia::render('admin/user-approval-detail', [
-            'user' => $user->only(['id', 'name', 'email', 'phone', 'registration_role', 'registration_status', 'created_at', 'approved_at', 'rejected_at', 'rejection_reason', 'suspension_reason']),
+            'user' => [
+                ...$user->only(['id', 'name', 'email', 'phone', 'avatar', 'registration_role', 'registration_status', 'created_at']),
+                'email_confirmed' => $user->hasVerifiedEmail(),
+                'reason' => $this->reason($user),
+            ],
             // Entries without a madrasa are older than the column. Another madrasa's are not shown.
             'history' => PlatformDatabase::table('user_approval_logs')->where('user_id', $user->id)
-                ->where(fn ($log) => $log->whereNull('tenant_id')->orWhere('tenant_id', $context->current()?->getKey()))
-                ->latest()->get(['action', 'previous_status', 'new_status', 'reason', 'created_at']),
+                ->leftJoin('users as reviewer', 'reviewer.id', '=', 'user_approval_logs.performed_by')
+                ->where(fn ($log) => $log->whereNull('user_approval_logs.tenant_id')->orWhere('user_approval_logs.tenant_id', $context->current()?->getKey()))
+                ->latest('user_approval_logs.created_at')->latest('user_approval_logs.id')
+                ->get(['user_approval_logs.action', 'user_approval_logs.new_status', 'user_approval_logs.reason', 'user_approval_logs.created_at', 'reviewer.name as by'])
+                // Saved in UTC. Without saying so the browser would read it as its own time.
+                ->map(fn (object $entry): array => [...(array) $entry, 'created_at' => Carbon::parse($entry->created_at, 'UTC')->toISOString()]),
             'canSuspend' => ! $this->isTeacher($request, $context->current()),
         ]);
     }
@@ -166,6 +175,16 @@ class UserApprovalController
         $answered = str_starts_with(url()->previousPath(), '/admin/user') ? back() : to_route('admin.users.index');
 
         return $answered->with('success', __('Registration status updated.'));
+    }
+
+    /** Why this person may not come in, as it was written to them. */
+    private function reason(User $user): ?string
+    {
+        return match ($user->registration_status) {
+            'rejected' => $user->rejection_reason,
+            'suspended' => $user->suspension_reason,
+            default => null,
+        };
     }
 
     private function authorizeTenant(Request $request, User $user, TenantContext $context): void

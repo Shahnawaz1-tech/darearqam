@@ -117,6 +117,13 @@ final class MadrasaHost
         return $host === null ? null : self::address($host, $path);
     }
 
+    /** Where people ask for an account in this madrasa, or null while it has no name of its own. */
+    public static function registration(Tenant $madrasa): ?string
+    {
+        return self::url($madrasa, 'register')
+            ?? ($madrasa->slug === null ? null : route('register', ['madrasa' => $madrasa->slug]));
+    }
+
     /** Written with the scheme and port of the main address: they share one server. */
     public static function address(string $host, string $path = '/'): string
     {

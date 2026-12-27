@@ -151,6 +151,8 @@ export interface NavLink {
     match?: string[];
     /** Place in the phone's bottom bar. The lowest three a person may open are shown. */
     tab?: number;
+    /** How many wait there for an answer. Counted by the server for each page. */
+    waiting?: number;
 }
 
 export interface NavGroup {
@@ -910,20 +912,6 @@ const GROUPS: NavGroup[] = [
                 requires: ['plan.view'],
             },
             {
-                key: 'users',
-                label: 'nav.users',
-                href: adminUsers.url(),
-                icon: UsersRound,
-                requires: ['users.manage'],
-            },
-            {
-                key: 'user-approvals',
-                label: 'nav.pendingApprovals',
-                href: userApprovals.url(),
-                icon: ShieldCheck,
-                requires: ['registrations.review'],
-            },
-            {
                 key: 'admission-settings',
                 label: 'academicTabs.admissionSettings',
                 href: adminAdmissionSettings.url(),
@@ -944,6 +932,20 @@ const GROUPS: NavGroup[] = [
         label: 'nav.group.account',
         icon: UserRound,
         items: [
+            {
+                key: 'users',
+                label: 'nav.users',
+                href: adminUsers.url(),
+                icon: UsersRound,
+                requires: ['users.manage'],
+            },
+            {
+                key: 'user-approvals',
+                label: 'nav.pendingApprovals',
+                href: userApprovals.url(),
+                icon: ShieldCheck,
+                requires: ['registrations.review'],
+            },
             {
                 key: 'student-profile',
                 label: 'nav.profile',

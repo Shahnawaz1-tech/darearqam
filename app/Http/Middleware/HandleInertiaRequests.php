@@ -8,6 +8,7 @@ use App\Models\TenantInvitation;
 use App\Support\Homepage\PublicTenant;
 use App\Support\LocaleManager;
 use App\Support\NavigationPermissions;
+use App\Support\WaitingRegistrations;
 use App\Tenancy\MadrasaHost;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\Request;
@@ -121,6 +122,7 @@ class HandleInertiaRequests extends Middleware
             'pendingInvitations' => fn (): int => $request->user()
                 ? TenantInvitation::query()->forUser($request->user())->pending()->count()
                 : 0,
+            'waitingRegistrations' => fn (): int => app(WaitingRegistrations::class)->count($request->user()),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

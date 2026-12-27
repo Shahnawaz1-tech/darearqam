@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { NavAnchor } from '@/components/navigation/nav-anchor';
+import { NavWaiting } from '@/components/navigation/nav-label';
 import type { ActiveNav } from '@/components/navigation/nav-tree';
 import {
     DropdownMenu,
@@ -118,7 +119,12 @@ export function NavRail({
                                                     active={isActive}
                                                 >
                                                     <item.icon aria-hidden />
-                                                    <span>{t(item.label)}</span>
+                                                    <span className="flex-1">
+                                                        {t(item.label)}
+                                                    </span>
+                                                    <NavWaiting
+                                                        count={item.waiting}
+                                                    />
                                                 </NavAnchor>
                                             </DropdownMenuItem>
                                         );
