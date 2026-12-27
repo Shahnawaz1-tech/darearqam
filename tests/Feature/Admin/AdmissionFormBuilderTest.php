@@ -268,5 +268,5 @@ test('number settings shape new numbers and leave old ones alone', function () {
     $application = application($this->madrasa);
     expect($application->admission_number)->toMatch('/^NM\d\d-/');
     openAs($this->owner, $this->madrasa)->post(route('admin.admission-applications.accept', $application))->assertSessionHasNoErrors();
-    expect($application->fresh()->student()->withoutGlobalScopes()->sole()->admission_number)->toMatch("/^NOR-{$this->madrasa->id}-[\d-]+-00001$/");
+    expect($application->fresh()->student()->withoutGlobalScopes()->sole()->admission_number)->toMatch('/^NOR-\d{4}-00001$/');
 });

@@ -81,6 +81,8 @@ interface Props extends Record<string, unknown> {
     canOverrideCapacity: boolean;
     canArchive: boolean;
     admissionStudent: (StudentFormData & { id: number; admission_number: string | null }) | null;
+    /** By id of the session. Only on the admission form. */
+    nextAdmissionNumbers: Record<string, string> | null;
 }
 
 // ─── Form fields ──────────────────────────────────────────────────────────────
@@ -305,6 +307,7 @@ function StudentsDesktop({
     canOverrideCapacity,
     canArchive,
     admissionStudent,
+    nextAdmissionNumbers,
 }: Props) {
     const { url } = usePage();
     const admissionMode = new URL(url, typeof window === 'undefined' ? 'http://localhost' : window.location.origin).pathname === '/admin/admission';
@@ -924,6 +927,7 @@ function StudentsDesktop({
                                                 sections={sections}
                                                 onChange={handleAddField}
                                                 admissionNumber={admissionStudent?.admission_number}
+                                                nextNumber={nextAdmissionNumbers?.[addData.academic_session_id]}
                                                 hasLogin={admissionStudent?.create_student_account === '1'}
                                                 className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 [&>div]:min-w-0"
                                                 lang={admissionLang}

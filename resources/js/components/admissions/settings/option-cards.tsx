@@ -391,8 +391,8 @@ export function NumbersCard({
     canEdit,
 }: {
     options: Options['numbers'];
-    /** What student numbers start with when no prefix is chosen. */
-    numbering: { prefix: string; madrasa: number };
+    /** What student numbers start with when no prefix is chosen, and the year of the current session. */
+    numbering: { prefix: string; year: string };
     canEdit: boolean;
 }) {
     const { t } = useI18n();
@@ -430,7 +430,7 @@ export function NumbersCard({
                         label={t('admissionSetup.student_prefix')}
                         error={errors.student_prefix}
                         hint={t('admissionSetup.example', {
-                            number: `${(values.student_prefix || numbering.prefix).toUpperCase()}-${numbering.madrasa}-${year}-${'1'.padStart(values.student_digits || 4, '0')}`,
+                            number: `${(values.student_prefix || numbering.prefix).toUpperCase()}-${numbering.year}-${'1'.padStart(values.student_digits || 3, '0')}`,
                         })}
                     >
                         <input

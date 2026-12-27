@@ -383,6 +383,10 @@ class StudentController extends Controller
             'canOverrideCapacity' => $request->user()->isMadrasaAdmin(),
             'canArchive' => $canArchive,
             'admissionStudent' => $admissionStudent,
+            // By session, for the head of the admission form. The number itself is given when the form is saved.
+            'nextAdmissionNumbers' => $request->routeIs('admin.admission.create') && Gate::allows('create', Student::class)
+                ? $academicSessions->mapWithKeys(fn (AcademicSession $session): array => [$session->id => app(GenerateAdmissionNumber::class)->next($tenant, $session->name)])
+                : null,
             'overview' => [
                 'total_students' => app(StudentAccess::class)->scope(Student::query(), $request->user())->count(),
                 'active_students' => app(StudentAccess::class)->scope(Student::query(), $request->user())->where('status', 'active')->count(),

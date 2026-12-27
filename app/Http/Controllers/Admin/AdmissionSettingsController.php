@@ -61,7 +61,7 @@ class AdmissionSettingsController extends Controller
                 'reason' => $options->closedBecause($madrasa),
             ],
             // For the example beside the prefix.
-            'numbering' => ['prefix' => GenerateAdmissionNumber::standardPrefix($madrasa), 'madrasa' => $madrasa->id],
+            'numbering' => ['prefix' => GenerateAdmissionNumber::standardPrefix($madrasa), 'year' => GenerateAdmissionNumber::year(AcademicSession::query()->current()->value('name'))],
             'channels' => array_map(fn (string $channel): array => ['key' => $channel, 'ready' => DeliverAdmissionMessage::ready($channel)], AdmissionMessage::CHANNELS),
             'sessions' => $options->sessions(office: true)->map(fn (AcademicSession $session): array => [
                 'id' => $session->id, 'name' => $session->name, 'current' => (bool) $session->is_current, 'open' => $session->admissionsAreOpen(Carbon::parse(app(TenantContext::class)->today()->toDateString())),

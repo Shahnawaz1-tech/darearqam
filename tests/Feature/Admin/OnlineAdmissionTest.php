@@ -239,10 +239,10 @@ test('admission numbers never carry another madrasa initials', function () {
     config(['madrasa.public_tenant_id' => $this->north->id]);
     $number = fn (Tenant $tenant) => PublicTenant::run($tenant, fn () => app(GenerateAdmissionNumber::class)->handle($tenant, '2026-27'));
 
-    expect($number($this->north))->toBe("DEA-{$this->north->id}-2026-0001")
-        ->and($number($this->south))->toBe("ADM-{$this->south->id}-2026-0001");
+    expect($number($this->north))->toBe('DEA-2027-001')
+        ->and($number($this->south))->toBe('ADM-2027-001');
 
-    // A madrasa that already uses DEA numbers goes on with them.
+    // A madrasa that already uses DEA numbers goes on with them. The old, longer numbers do not count.
     owned($this->south, Student::class, ['name' => 'Old Student', 'admission_number' => "DEA-{$this->south->id}-2025-0001"]);
-    expect($number($this->south))->toBe("DEA-{$this->south->id}-2026-0002");
+    expect($number($this->south))->toBe('DEA-2027-001');
 });

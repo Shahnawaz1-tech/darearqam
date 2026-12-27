@@ -1,4 +1,14 @@
-import InputError from '@/components/input-error';
+import {
+    CalendarDays,
+    GraduationCap,
+    IdCard,
+    MapPin,
+    UserRound,
+    UsersRound,
+    type LucideIcon,
+} from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Field } from '@/components/classwork/shared';
 import { Input } from '@/components/ui/input';
 import {
     admissionCopy,
@@ -17,6 +27,37 @@ import type {
     StudentSelectField,
 } from '@/components/admin/admission-form-data';
 
+/** Boxes to type in and lists to choose from look the same. */
+const control =
+    'h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-card';
+
+function Section({
+    icon: Icon,
+    title,
+    help,
+    children,
+}: {
+    icon: LucideIcon;
+    title: string;
+    help: string;
+    children: ReactNode;
+}) {
+    return (
+        <section className="rounded-xl border border-border bg-card shadow-xs">
+            <div className="flex items-center gap-3 border-b border-border px-4 py-3 sm:px-5">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand-ink">
+                    <Icon className="size-5" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                    <h3 className="font-semibold text-foreground">{title}</h3>
+                    <p className="text-sm text-muted-foreground">{help}</p>
+                </div>
+            </div>
+            <div className="p-4 sm:p-5">{children}</div>
+        </section>
+    );
+}
+
 export function StudentFormFields({
     data,
     errors,
@@ -27,6 +68,7 @@ export function StudentFormFields({
     sections,
     onChange,
     admissionNumber,
+    nextNumber,
     hasLogin = false,
     className = 'grid min-w-0 gap-4 grid-cols-1 sm:grid-cols-2 [&>div]:min-w-0',
     lang = 'en',
@@ -39,7 +81,10 @@ export function StudentFormFields({
     branches: BranchOption[];
     sections: SectionOption[];
     onChange: (key: keyof StudentFormData, value: string) => void;
+    /** The number this student already has. */
     admissionNumber?: string | null;
+    /** What a new student of the chosen session gets on saving. */
+    nextNumber?: string;
     hasLogin?: boolean;
     className?: string;
     lang?: AdmissionLang;
@@ -134,58 +179,103 @@ export function StudentFormFields({
         };
     }
 
-    const sectionClass =
-        'space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5';
-
     return (
         <div className="space-y-5">
-            <section className={sectionClass}>
-                <div>
-                    <h3 className="font-semibold text-foreground">
-                        {copy.section1}
-                    </h3>
-                    <p className="text-sm text-muted-foreground">
-                        {admissionText(lang, 'personalHelp')}
-                    </p>
-                </div>
-                <div className={className}>
-                    <div>
-                        <label className="mb-1.5 block text-sm font-medium">
-                            {copy.studentName} *
-                        </label>
-                        <Input required maxLength={100} {...field('name')} />
-                        <InputError message={errors.name} />
+            <section className="grid overflow-hidden rounded-xl border border-brand/30 bg-card shadow-xs sm:grid-cols-2">
+                <div className="flex items-center gap-4 border-b border-brand/20 bg-brand/10 p-4 sm:border-e sm:border-b-0 sm:p-5">
+                    <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-brand text-white">
+                        <IdCard className="size-6" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0">
+                        <p className="text-sm font-medium text-foreground">
+                            {copy.admissionNumber}
+                        </p>
+                        {/* Read out again when another session changes it. */}
+                        <output className="block text-2xl leading-tight font-bold break-words text-brand-ink tabular-nums">
+                            {admissionNumber || nextNumber ? (
+                                <bdi dir="ltr">
+                                    {admissionNumber || nextNumber}
+                                </bdi>
+                            ) : (
+                                <span className="text-base">
+                                    {admissionText(
+                                        lang,
+                                        'generatedAutomatically',
+                                    )}
+                                </span>
+                            )}
+                        </output>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                            {admissionText(
+                                lang,
+                                admissionNumber
+                                    ? 'numberGiven'
+                                    : nextNumber
+                                      ? 'numberOnSaving'
+                                      : 'numberNeedsSession',
+                            )}
+                        </p>
                     </div>
-                    <div>
-                        <label className="mb-1.5 block text-sm font-medium">
-                            {copy.fatherName} *
-                        </label>
+                </div>
+                <div className="flex items-center gap-4 p-4 sm:p-5">
+                    <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand-ink">
+                        <CalendarDays className="size-6" aria-hidden="true" />
+                    </span>
+                    <Field
+                        label={copy.admissionDate}
+                        needed
+                        error={errors.admission_date}
+                        className="min-w-0 flex-1"
+                    >
+                        <Input
+                            required
+                            type="date"
+                            className={control}
+                            {...field('admission_date')}
+                        />
+                    </Field>
+                </div>
+            </section>
+
+            <Section
+                icon={UserRound}
+                title={copy.section1}
+                help={admissionText(lang, 'personalHelp')}
+            >
+                <div className={className}>
+                    <Field label={copy.studentName} needed error={errors.name}>
                         <Input
                             required
                             maxLength={100}
+                            className={control}
+                            {...field('name')}
+                        />
+                    </Field>
+                    <Field
+                        label={copy.fatherName}
+                        needed
+                        error={errors.father_name}
+                    >
+                        <Input
+                            required
+                            maxLength={100}
+                            className={control}
                             {...field('father_name')}
                         />
-                        <InputError message={errors.father_name} />
-                    </div>
-                    <div>
-                        <label className="mb-1.5 block text-sm font-medium">
-                            {copy.dob} *
-                        </label>
+                    </Field>
+                    <Field label={copy.dob} needed error={errors.date_of_birth}>
                         <Input
                             required
                             type="date"
                             max={new Date().toISOString().slice(0, 10)}
+                            className={control}
                             {...field('date_of_birth')}
                         />
-                        <InputError message={errors.date_of_birth} />
-                    </div>
-                    <div>
-                        <label className="mb-1.5 block text-sm font-medium">
-                            {copy.gender} *
-                        </label>
+                    </Field>
+                    <Field label={copy.gender} needed error={errors.gender}>
                         <select
                             required
-                            className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
+                            className={control}
                             {...field('gender')}
                         >
                             <option value="">
@@ -197,70 +287,50 @@ export function StudentFormFields({
                                 {admissionText(lang, 'other')}
                             </option>
                         </select>
-                        <InputError message={errors.gender} />
-                    </div>
-                    <div>
-                        <label
-                            htmlFor="student-email"
-                            className="mb-1.5 block text-sm font-medium"
-                        >
-                            {admissionText(lang, 'studentEmail')}
-                        </label>
+                    </Field>
+                    <Field
+                        label={admissionText(lang, 'studentPhone')}
+                        error={errors.phone}
+                    >
                         <Input
-                            id="student-email"
+                            type="tel"
+                            dir="ltr"
+                            className={`${control} rtl:text-right`}
+                            {...field('phone')}
+                        />
+                    </Field>
+                    <Field
+                        label={admissionText(lang, 'studentEmail')}
+                        hint={admissionText(
+                            lang,
+                            hasLogin ? 'studentEmailLogin' : 'studentEmailHelp',
+                        )}
+                        error={errors.email}
+                    >
+                        <Input
                             type="email"
                             dir="ltr"
                             maxLength={150}
                             readOnly={hasLogin}
-                            aria-describedby="student-email-help"
+                            className={`${control} rtl:text-right`}
                             {...field('email')}
                         />
-                        <p
-                            id="student-email-help"
-                            className="mt-1 text-xs text-muted-foreground"
-                        >
-                            {admissionText(
-                                lang,
-                                hasLogin
-                                    ? 'studentEmailLogin'
-                                    : 'studentEmailHelp',
-                            )}
-                        </p>
-                        <InputError message={errors.email} />
-                    </div>
-                    <div>
-                        <label className="mb-1.5 block text-sm font-medium">
-                            {admissionText(lang, 'studentPhone')}
-                        </label>
-                        <Input type="tel" {...field('phone')} />
-                        <InputError message={errors.phone} />
-                    </div>
+                    </Field>
                 </div>
-            </section>
+            </Section>
 
-            <section className={sectionClass}>
-                <div>
-                    <h3 className="font-semibold text-foreground">
-                        {copy.section3}
-                    </h3>
-                    <p className="text-sm text-muted-foreground">
-                        {admissionText(lang, 'guardianHelp')}
-                    </p>
-                </div>
+            <Section
+                icon={UsersRound}
+                title={copy.section3}
+                help={admissionText(lang, 'guardianHelp')}
+            >
                 <div className={className}>
-                    <div>
-                        <label className="mb-1.5 block text-sm font-medium">
-                            {admissionText(lang, 'guardianPhone')}
-                        </label>
-                        <Input type="tel" {...field('guardian_phone')} />
-                        <InputError message={errors.guardian_phone} />
-                    </div>
-                    <div>
-                        <label className="mb-1.5 block text-sm font-medium">
-                            {admissionText(lang, 'relationship')}
-                        </label>
+                    <Field
+                        label={admissionText(lang, 'relationship')}
+                        error={errors.guardian_relationship}
+                    >
                         <select
-                            className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
+                            className={control}
                             {...field('guardian_relationship')}
                         >
                             <option value="Father">
@@ -270,51 +340,35 @@ export function StudentFormFields({
                                 {admissionText(lang, 'guardianRole')}
                             </option>
                         </select>
-                        <InputError message={errors.guardian_relationship} />
-                    </div>
+                    </Field>
+                    <Field
+                        label={admissionText(lang, 'guardianPhone')}
+                        error={errors.guardian_phone}
+                    >
+                        <Input
+                            type="tel"
+                            dir="ltr"
+                            className={`${control} rtl:text-right`}
+                            {...field('guardian_phone')}
+                        />
+                    </Field>
                 </div>
-            </section>
+            </Section>
 
-            <section className={sectionClass}>
-                <div>
-                    <h3 className="font-semibold text-foreground">
-                        {admissionText(lang, 'admissionInformation')}
-                    </h3>
-                    <p className="text-sm text-muted-foreground">
-                        {admissionText(lang, 'academicHelp')}
-                    </p>
-                </div>
+            <Section
+                icon={GraduationCap}
+                title={admissionText(lang, 'admissionInformation')}
+                help={admissionText(lang, 'academicHelp')}
+            >
                 <div className={className}>
-                    <div>
-                        <label className="mb-1.5 block text-sm font-medium">
-                            {copy.admissionNumber}
-                        </label>
-                        <Input
-                            readOnly
-                            value={
-                                admissionNumber ??
-                                admissionText(lang, 'generatedAutomatically')
-                            }
-                        />
-                    </div>
-                    <div>
-                        <label className="mb-1.5 block text-sm font-medium">
-                            {copy.admissionDate} *
-                        </label>
-                        <Input
-                            required
-                            type="date"
-                            {...field('admission_date')}
-                        />
-                        <InputError message={errors.admission_date} />
-                    </div>
-                    <div>
-                        <label className="mb-1.5 block text-sm font-medium">
-                            {admissionText(lang, 'session')} *
-                        </label>
+                    <Field
+                        label={admissionText(lang, 'session')}
+                        needed
+                        error={errors.academic_session_id}
+                    >
                         <select
                             required
-                            className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
+                            className={control}
                             {...field('academic_session_id')}
                         >
                             <option value="">
@@ -339,15 +393,15 @@ export function StudentFormFields({
                                     </option>
                                 ))}
                         </select>
-                        <InputError message={errors.academic_session_id} />
-                    </div>
-                    <div>
-                        <label className="mb-1.5 block text-sm font-medium">
-                            {admissionText(lang, 'class')} *
-                        </label>
+                    </Field>
+                    <Field
+                        label={admissionText(lang, 'class')}
+                        needed
+                        error={errors.class_id}
+                    >
                         <select
                             required
-                            className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
+                            className={control}
                             {...field('class_id')}
                         >
                             <option value="">
@@ -363,17 +417,13 @@ export function StudentFormFields({
                                 </option>
                             ))}
                         </select>
-                        <InputError message={errors.class_id} />
-                    </div>
+                    </Field>
                     {branches.length > 0 && (
-                        <div>
-                            <label className="mb-1.5 block text-sm font-medium">
-                                {admissionText(lang, 'branch')}
-                            </label>
-                            <select
-                                className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
-                                {...field('branch_id')}
-                            >
+                        <Field
+                            label={admissionText(lang, 'branch')}
+                            error={errors.branch_id}
+                        >
+                            <select className={control} {...field('branch_id')}>
                                 <option value="">
                                     {admissionText(lang, 'mainBranch')}
                                 </option>
@@ -383,18 +433,17 @@ export function StudentFormFields({
                                     </option>
                                 ))}
                             </select>
-                            <InputError message={errors.branch_id} />
-                        </div>
+                        </Field>
                     )}
-                    <div>
-                        <label className="mb-1.5 block text-sm font-medium">
-                            {admissionText(lang, 'section')}
-                            {eligibleSections.length > 0 ? ' *' : ''}
-                        </label>
+                    <Field
+                        label={admissionText(lang, 'section')}
+                        needed={eligibleSections.length > 0}
+                        error={errors.section_id}
+                    >
                         <select
                             required={eligibleSections.length > 0}
                             disabled={!data.class_id}
-                            className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
+                            className={control}
                             {...field('section_id')}
                         >
                             <option value="">
@@ -406,34 +455,28 @@ export function StudentFormFields({
                                 </option>
                             ))}
                         </select>
-                        <InputError message={errors.section_id} />
-                    </div>
+                    </Field>
                 </div>
-            </section>
+            </Section>
 
-            <section className={sectionClass}>
-                <h3 className="font-semibold text-foreground">
-                    {copy.section4}
-                </h3>
-                <div className={className}>
-                    <div className="sm:col-span-2">
-                        <label className="mb-1.5 block text-sm font-medium">
-                            {copy.address} *
-                        </label>
-                        <textarea
-                            name="address"
-                            required
-                            maxLength={1000}
-                            className="min-h-24 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                            value={data.address}
-                            onChange={(event) =>
-                                changeField('address', event.target.value)
-                            }
-                        />
-                        <InputError message={errors.address} />
-                    </div>
-                </div>
-            </section>
+            <Section
+                icon={MapPin}
+                title={copy.section4}
+                help={admissionText(lang, 'addressHelp')}
+            >
+                <Field label={copy.address} needed error={errors.address}>
+                    <textarea
+                        name="address"
+                        required
+                        maxLength={1000}
+                        className={`${control} h-auto min-h-24 py-2`}
+                        value={data.address}
+                        onChange={(event) =>
+                            changeField('address', event.target.value)
+                        }
+                    />
+                </Field>
+            </Section>
         </div>
     );
 }

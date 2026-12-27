@@ -37,7 +37,7 @@ class AdmissionOptions
             // [{key, text: {en, ur, ar}}]: each must be ticked before sending.
             'declarations' => [],
         ],
-        'numbers' => ['application_prefix' => 'A', 'student_prefix' => null, 'student_digits' => 4],
+        'numbers' => ['application_prefix' => 'A', 'student_prefix' => null, 'student_digits' => 3],
         'steps' => [
             'documents_required' => false, 'assessment_required' => false, 'interview_required' => false, 'fee_required' => false,
         ],
