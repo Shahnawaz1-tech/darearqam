@@ -11,7 +11,6 @@ use App\Models\Student;
 use App\Models\StudentDocument;
 use App\Models\Tenant;
 use App\Models\User;
-use App\Services\Attendance\SessionClock;
 use App\Services\StudentProfile;
 use App\Support\Admissions\FormFields;
 use App\Support\Admissions\PrintWords;
@@ -23,8 +22,9 @@ use Illuminate\Support\Facades\Gate;
  * The admission form of one student on paper, to sign and keep in the file. The
  * browser prints it, so Urdu names and right-to-left text come out as they appear
  * on screen. A usual question without an answer stays on the paper as an empty
- * box, to be filled in by hand. Callers check that the reader may see the
- * student's private papers.
+ * box, to be filled in by hand. The roll number, the mother's name, the age and
+ * the blood group are left off on purpose. Callers check that the reader may see
+ * the student's private papers.
  *
  * @phpstan-type Cell array{label: string, value: string|null, wide: bool, ltr: bool}
  * @phpstan-type Part array{title: string, cells: list<Cell>}
@@ -46,7 +46,6 @@ class AdmissionFormPrinter
         private readonly AdmissionForm $form,
         private readonly AdmissionDocuments $documents,
         private readonly AdmissionOptions $options,
-        private readonly SessionClock $clock,
     ) {}
 
     public function page(Student $student, User $reader): Response
@@ -59,11 +58,11 @@ class AdmissionFormPrinter
         return response()
             ->view('documents.admission-form', [
                 'tenant' => $tenant,
+                'tagline' => $this->tagline($tenant),
                 'rtl' => in_array(app()->getLocale(), ['ur', 'ar'], true),
                 'who' => $who,
                 'numbers' => [
                     $this->cell(__('Admission number'), $who['admission_number'], ltr: true),
-                    $this->cell(__('Roll number'), $who['roll_number'], ltr: true),
                     $this->cell(__('Admission date'), $this->date($who['admission_date'])),
                     $this->cell(__('Academic session'), $who['session']),
                 ],
@@ -79,9 +78,18 @@ class AdmissionFormPrinter
                 'declarations' => $this->declarations(),
                 'signedBy' => $student->getAttribute('parent_signature_name'),
                 'approvedBy' => $student->getAttribute('admission_approved_by'),
-                'printedOn' => $this->date($this->clock->today()),
             ])
             ->header('Cache-Control', 'private, no-store');
+    }
+
+    /** The settings keep 180 letters, so a longer text stops in the middle of a word. Then only its whole sentences are printed. */
+    private function tagline(Tenant $tenant): string
+    {
+        $text = trim((string) $tenant->tagline);
+
+        $cutOff = mb_strlen($text) > 170 && ! preg_match('/[.!?۔؟]$/u', $text);
+
+        return $cutOff && preg_match('/^.*[.!?۔؟](?=\s)/su', $text, $whole) === 1 ? $whole[0] : $text;
     }
 
     /** The application this student came with, when the reader may open it too. */
@@ -98,18 +106,12 @@ class AdmissionFormPrinter
      */
     private function child(Student $student, array $who): array
     {
-        $birth = $student->date_of_birth;
-        $on = $student->admission_date ?? $this->clock->now();
-
         return ['title' => __('Student information'), 'cells' => [
             $this->cell(__('Student name'), $who['name']),
             $this->cell(__('Father name'), $who['father_name']),
-            $this->cell(__('Mother name'), $student->getAttribute('mother_name')),
             $this->cell(__('Date of birth'), $this->date($who['date_of_birth'])),
-            $this->cell(__('Age at admission (years)'), $birth === null || $birth->gt($on) ? null : (string) (int) $birth->diffInYears($on)),
             $this->cell(__('Gender'), $this->gender($who['gender'])),
             $this->cell(__('B-Form number'), $student->getAttribute('b_form'), ltr: true),
-            $this->cell(__('Blood group'), $student->getAttribute('blood_group'), ltr: true),
             $this->cell(__('Student phone'), $who['phone'], ltr: true),
             ...$this->filled([
                 $this->cell(__('Name in Urdu'), $who['name_ur']),

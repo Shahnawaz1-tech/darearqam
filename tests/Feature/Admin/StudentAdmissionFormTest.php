@@ -27,7 +27,7 @@ function paperOf(User $reader, Student $student): string
     return (string) preg_replace('/\s+/', ' ', html_entity_decode(strip_tags((string) preg_replace(['/<style.*?<\/style>/s', '/<svg.*?<\/svg>/s', '/></'], ['', '', '> <'], (string) $html))));
 }
 
-test('the paper shows every answer the office wrote down', function () {
+test('the paper shows what the office wrote down, without the four answers the madrasa took off it', function () {
     $academy = academy();
     $academy['tenant']->forceFill(['tagline' => 'Knowledge and character', 'address' => 'Main Bazar, Swat', 'contact_phone' => '0946-123456', 'contact_email' => 'office@example.test'])->save();
     $class = classIn($academy, 'Qaida', ['branch_id' => $academy['north']->id]);
@@ -47,14 +47,17 @@ test('the paper shows every answer the office wrote down', function () {
 
     expect($paper)->toContain('Student Admission Form - DEA-1-0001 - Ali Khan') // The name of the PDF.
         ->toContain('Academy', 'Knowledge and character', 'Main Bazar, Swat', '0946-123456 · office@example.test')
-        ->toContain('Admission number DEA-1-0001', 'Roll number R-77', 'Admission date 10 April 2026', 'Academic session 2026-27')
-        ->toContain('Student name Ali Khan', 'Father name Karim Khan', 'Mother name Amina Bibi', 'Date of birth 1 May 2016', 'Age at admission (years) 9', 'Gender Male')
-        ->toContain('B-Form number 35202-1234567-1', 'Blood group B+', 'Student phone 0300-1111111', 'Nationality Pakistani', 'Email ali@example.test', 'Distinguishing mark Mole on the cheek')
+        ->toContain('Admission number DEA-1-0001 Admission date 10 April 2026 Academic session 2026-27')
+        ->toContain('Student name Ali Khan Father name Karim Khan Date of birth 1 May 2016 Gender Male')
+        ->toContain('B-Form number 35202-1234567-1 Student phone 0300-1111111', 'Nationality Pakistani', 'Email ali@example.test', 'Distinguishing mark Mole on the cheek')
         ->toContain('Class Qaida', 'Section Blue', 'Program Hifz-ul-Quran', 'Branch Academy North')
         ->toContain('Relationship Father', 'CNIC number 35202-7654321-9', 'Occupation Farmer', 'Mobile number 0300-2222222', 'WhatsApp number 0300-3333333', 'Email karim@example.test')
         ->toContain('Home address Street 4, Mingora', 'City or village Mingora', 'District Swat District', 'Emergency contact 0333-5555555')
         ->toContain('Previous school or madrasa Town School', 'Previous class Class 4', 'Education so far Primary')
         ->toContain('Vaccination card', 'I confirm that the information provided in this form is correct.', 'Approved by: Qari Saeed')
+        // The madrasa wants these off the form, also when the record has them.
+        ->not->toContain('Roll number')->not->toContain('R-77')->not->toContain('Mother')->not->toContain('Amina Bibi')
+        ->not->toContain('Age at')->not->toContain('Blood')->not->toContain('B+')->not->toContain('Printed on')
         // The guardian lives with the student: the address is not written twice.
         ->and(substr_count($paper, 'Street 4, Mingora'))->toBe(1);
 });
@@ -65,11 +68,23 @@ test('a question without an answer stays on the paper as an empty box, and nothi
     StudentGuardian::create(['student_id' => $student->id, 'name' => 'Karim', 'relationship' => 'Father', 'phone' => '0300-2222222', 'is_primary' => true]);
 
     expect(paperOf($academy['owner'], $student))
-        ->toContain('Mother name Date of birth Age at admission (years) Gender Male', 'B-Form number Blood group Student phone')
+        ->toContain('Date of birth Gender Male B-Form number Student phone 2 Admission details')
         ->toContain('Mobile number 0300-2222222 WhatsApp number 4 Address and contact')
         // Not every madrasa asks these.
         ->not->toContain('Religion')->not->toContain('Requested class')->not->toContain('Further information');
 });
+
+test('a description that the settings cut off in the middle of a word ends with its last whole sentence', function (string $tagline, string $printed) {
+    $academy = academy();
+    $academy['tenant']->forceFill(['tagline' => $tagline, 'address' => 'Main Bazar'])->save();
+
+    expect(paperOf($academy['owner'], studentIn(classIn($academy, 'Qaida'), 'Ali')))->toContain("Academy {$printed} Main Bazar");
+})->with([
+    'cut off' => [str_repeat('We teach the Quran. ', 8).'We focus on deve', trim(str_repeat('We teach the Quran. ', 8))],
+    'long but whole' => [str_repeat('a', 171).'. Done.', str_repeat('a', 171).'. Done.'],
+    'one long sentence' => [str_repeat('word ', 35).'cut', str_repeat('word ', 35).'cut'],
+    'short' => ['Knowledge. Character', 'Knowledge. Character'],
+]);
 
 test('what the family answered online is on the paper, but not what only the office sees', function () {
     $madrasa = admissionMadrasa('North Madrasa');
