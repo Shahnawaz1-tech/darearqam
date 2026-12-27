@@ -12,9 +12,7 @@ use App\Models\LeaveRequest;
 use App\Models\Notice;
 use App\Models\ParentMessage;
 use App\Models\PaymentAccount;
-use App\Models\Result;
 use App\Models\Student;
-use App\Models\StudentExamSummary;
 use App\Models\StudentFeeInvoice;
 use App\Models\StudentGuardian;
 use App\Models\StudentRemark;
@@ -27,7 +25,7 @@ use App\Services\Attendance\Days;
 use App\Services\Attendance\ParentReports;
 use App\Services\Attendance\Rate;
 use App\Services\Attendance\SessionClock;
-use App\Services\ExamResultService;
+use App\Services\Exams\PublishedResults;
 use App\Services\LeaveRequestService;
 use App\Services\ParentMessageService;
 use App\Services\ResultCardPrinter;
@@ -102,7 +100,7 @@ class ParentPortalController extends Controller
             ->where('type', AttendanceAlertRaised::class)->where('data->tenant_id', $tenant->id);
     }
 
-    public function show(Request $request, Student $student, TenantContext $context, ExamResultService $examResults, ParentMessageService $messages, StudentProfile $profile): Response
+    public function show(Request $request, Student $student, TenantContext $context, PublishedResults $results, ParentMessageService $messages, StudentProfile $profile): Response
     {
         $tenant = $context->current();
         $this->authorizeChild($request, $student, $tenant);
@@ -143,24 +141,9 @@ class ParentPortalController extends Controller
             ],
             'attendance' => Attendance::forFamily((int) $student->id),
             'homework' => $this->homework($student, $profile),
-            'results' => $this->publishedResults($student, $examResults),
+            'resultsHistory' => $results->of($student),
             'howToPay' => PaymentAccount::forOwing((int) $student->id),
             'wifaqResults' => WifaqEntry::publishedFor($student->id),
-            'resultCards' => StudentExamSummary::query()
-                ->where('student_id', $student->id)
-                ->whereHas('exam', fn ($query) => $query->where('is_published', true))
-                ->with('exam:id,title')
-                ->latest('exam_id')
-                ->limit(10)
-                ->get()
-                ->map(fn (StudentExamSummary $summary): array => [
-                    'examId' => $summary->exam_id,
-                    'title' => $summary->exam?->title,
-                    'percentage' => (float) $summary->percentage,
-                    'grade' => $summary->grade,
-                    'passed' => $summary->passed,
-                    'position' => $summary->position,
-                ])->values(),
             'exams' => Exam::comingFor($student, $today->toDateString(), 30),
             'subjects' => Subject::forFamily($student->class_id, $student->section_id),
             'bills' => StudentFeeInvoice::forFamily($student->id, 24),
@@ -285,36 +268,6 @@ class ParentPortalController extends Controller
             ->where('user_id', $request->user()->id)
             ->exists(), 404);
         Gate::authorize('view', $student);
-    }
-
-    /**
-     * Subject marks from the latest published exams.
-     *
-     * @return list<array<string, mixed>>
-     */
-    private function publishedResults(Student $student, ExamResultService $examResults): array
-    {
-        $exams = Exam::query()->published()
-            ->whereIn('id', Result::query()->where('student_id', $student->id)->select('exam_id'))
-            ->orderByDesc('exam_date')->orderByDesc('id')->limit(5)->get();
-        $rows = [];
-
-        foreach ($exams as $exam) {
-            foreach ($examResults->rows($exam, $student) as $row) {
-                if ($row['obtained'] === null && ! $row['absent']) {
-                    continue;
-                }
-                $rows[] = [
-                    'id' => $row['result_id'],
-                    'exam' => ['id' => $exam->id, 'title' => $exam->title],
-                    'subject' => ['name' => $row['subject']],
-                    'marks_obtained' => $row['obtained'],
-                    'grade' => $row['absent'] ? __('Absent') : $row['grade'],
-                ];
-            }
-        }
-
-        return $rows;
     }
 
     /**

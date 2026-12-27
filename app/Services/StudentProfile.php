@@ -498,6 +498,7 @@ class StudentProfile
             'grade' => $summary->getAttribute('grade'),
             'position' => $summary->getAttribute('position') === null ? null : (int) $summary->getAttribute('position'),
             'passed' => (bool) $summary->getAttribute('passed'),
+            'incomplete' => ($summary->missing_subjects ?? []) !== [],
         ];
     }
 

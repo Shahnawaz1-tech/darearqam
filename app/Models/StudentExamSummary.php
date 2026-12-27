@@ -5,11 +5,12 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/** @property list<int>|null $missing_subjects Subjects without a mark, when it was published before it was complete. */
 class StudentExamSummary extends TenantOwnedModel
 {
     protected $fillable = [
         'exam_id', 'student_id', 'total_marks', 'obtained_marks',
-        'percentage', 'grade', 'passed', 'position',
+        'percentage', 'grade', 'passed', 'position', 'missing_subjects',
     ];
 
     protected $hidden = ['grade_label'];
@@ -36,6 +37,7 @@ class StudentExamSummary extends TenantOwnedModel
         return [
             'percentage' => 'decimal:2',
             'passed' => 'boolean',
+            'missing_subjects' => 'array',
         ];
     }
 

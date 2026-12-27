@@ -200,8 +200,10 @@ html[lang='ur'] :is(h1, h2) {
 html[lang='ur'] :is(.truncate, [class*='line-clamp-'], [data-slot='label']) {
     line-height: 2.1;
 }
-/* On the money pages small lines sit on top of each other. */
-html[lang='ur'] :is(.finance-page, .platform-page) :is(.text-xs, .text-sm) {
+/* On the money and exam pages small lines sit on top of each other. */
+html[lang='ur']
+    :is(.finance-page, .platform-page, .exam-page)
+    :is(.text-xs, .text-sm) {
     line-height: 1.9;
 }
 /* And in the figures at the top of a page. */

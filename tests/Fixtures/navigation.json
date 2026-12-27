@@ -57,7 +57,7 @@
                 "/attendance/scan",
                 "/admin/leave-requests"
             ],
-            "exams": ["/admin/exams", "/admin/wifaq"],
+            "exams": ["/admin/exams", "/admin/rechecks", "/admin/wifaq"],
             "finance": [
                 "/admin/fees/setup",
                 "/admin/fees",
@@ -165,7 +165,7 @@
                 "/attendance/scan",
                 "/admin/leave-requests"
             ],
-            "exams": ["/admin/exams", "/admin/wifaq"],
+            "exams": ["/admin/exams", "/admin/rechecks", "/admin/wifaq"],
             "finance": [
                 "/admin/fees/setup",
                 "/admin/fees",
@@ -267,7 +267,7 @@
                 "/attendance/scan",
                 "/admin/leave-requests"
             ],
-            "exams": ["/admin/exams", "/admin/wifaq"],
+            "exams": ["/admin/exams", "/admin/rechecks", "/admin/wifaq"],
             "finance": [
                 "/admin/fees/setup",
                 "/admin/fees",
@@ -385,7 +385,11 @@
                 "/teacher/leave-requests"
             ],
             "quran": ["/teacher/hifz"],
-            "exams": ["/teacher/exams", "/teacher/performance"],
+            "exams": [
+                "/teacher/exams",
+                "/teacher/rechecks",
+                "/teacher/performance"
+            ],
             "finance": ["/my/salary"],
             "communication": ["/teacher/notices", "/teacher/messages"],
             "account": [
@@ -433,7 +437,11 @@
                 "/teacher/leave-requests"
             ],
             "quran": ["/teacher/hifz"],
-            "exams": ["/teacher/exams", "/teacher/performance"],
+            "exams": [
+                "/teacher/exams",
+                "/teacher/rechecks",
+                "/teacher/performance"
+            ],
             "finance": ["/my/salary"],
             "communication": ["/teacher/notices", "/teacher/messages"],
             "account": [

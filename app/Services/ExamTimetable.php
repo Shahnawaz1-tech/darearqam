@@ -22,7 +22,7 @@ class ExamTimetable
 
     /**
      * A class writes one paper at a time, and a teacher watches one hall. Papers
-     * of subjects that different sections learn may be written side by side.
+     * of subjects or exams for different sections may be written side by side.
      */
     public function refuseClash(Exam $exam, ExamSubject $paper, string $timeField = 'time', string $supervisorField = 'supervisor_id'): void
     {
@@ -38,12 +38,18 @@ class ExamTimetable
                 ->when($paper->supervisor_id !== null, fn ($same) => $same->orWhere('exam_subjects.supervisor_id', $paper->supervisor_id)))
             ->get(['exam_subjects.*', 'exams.class_id', 'exams.hall as exam_hall'])
             ->filter(fn (ExamSubject $other): bool => $this->overlap($paper, $other));
-        $sections = Subject::sectionsByClass([$exam->class_id])[$exam->class_id] ?? [];
-        $own = $sections[$paper->subject_id] ?? null;
+        $learn = Subject::sectionsByClass([$exam->class_id])[$exam->class_id] ?? [];
+        $exams = Exam::query()->with('sections:id,name')->whereIn('id', $others->pluck('exam_id'))->get()->keyBy('id');
+        $who = function (?Exam $of, ?int $subjectId) use ($learn): ?array {
+            [$chosen, $taught] = [$of?->sectionIds(), $learn[$subjectId] ?? null];
+
+            return $chosen === null || $taught === null ? $chosen ?? $taught : array_intersect($chosen, $taught);
+        };
+        $own = $who($exam, $paper->subject_id);
 
         foreach ($others as $other) {
             $time = ['subject' => $other->subject, 'time' => substr((string) $other->time, 0, 5)];
-            $theirs = $sections[$other->subject_id] ?? null;
+            $theirs = $who($exams->get($other->exam_id), $other->subject_id);
             $apart = $own !== null && $theirs !== null && array_intersect($own, $theirs) === [];
             if ((int) $other->getAttribute('class_id') === $exam->class_id && ! $apart) {
                 throw ValidationException::withMessages([$timeField => __('This class writes the paper of :subject at :time on that day.', $time)]);

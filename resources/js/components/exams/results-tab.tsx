@@ -14,6 +14,7 @@ import { Panel, Pill, Table } from '@/components/finance/shared';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
+import { ReasonDialog } from './reason-dialog';
 import {
     Bar,
     cardClass,
@@ -32,9 +33,20 @@ export type Readiness = {
     without_marks: Named[];
     incomplete: (Named & { missing: string[] })[];
 };
+export type SectionResult = {
+    id: number;
+    name: string;
+    students: number;
+    passed: number;
+    incomplete: number;
+    average: number | null;
+    highest: number | null;
+};
 export type Analysis = {
     students: number;
     passed: number;
+    /** Published without all their marks: neither passed nor failed. */
+    incomplete: number;
     average: number | null;
     highest: number | null;
     grades: { name: string; count: number }[];
@@ -62,6 +74,7 @@ export function ResultsTab({
     canEdit,
     readiness,
     analysis,
+    sections,
     students,
     lastPaper,
     today,
@@ -77,20 +90,25 @@ export function ResultsTab({
     canEdit: boolean;
     readiness: Readiness | null;
     analysis: Analysis | null;
+    sections: SectionResult[];
     students: ExamStudent[];
     lastPaper: string | null;
     today: string;
     processing: boolean;
-    onPublish: (done: () => void) => void;
+    /** With a reason when some students have marks missing. */
+    onPublish: (done: () => void, reason?: string) => void;
     onUnpublish: () => void;
 }) {
     const { t, n, locale } = useI18n();
     const errors = useErrors();
     const [asking, setAsking] = useState(false);
+    const [forcing, setForcing] = useState(false);
     const ranked = students
         .filter((student): student is Ranked => student.summary !== null)
         .sort(
             (a, b) =>
+                Number(a.summary.position === null) -
+                    Number(b.summary.position === null) ||
                 (a.summary.position ?? 0) - (b.summary.position ?? 0) ||
                 a.name.localeCompare(b.name),
         );
@@ -114,12 +132,23 @@ export function ResultsTab({
                     title={t('exams.checkTitle')}
                     hint={t('exams.checkHint')}
                     actions={
-                        <Button
-                            disabled={blocked || processing}
-                            onClick={() => setAsking(true)}
-                        >
-                            {t('exams.publish')}
-                        </Button>
+                        <>
+                            {readiness.incomplete.length > 0 && (
+                                <Button
+                                    variant="outline"
+                                    disabled={processing}
+                                    onClick={() => setForcing(true)}
+                                >
+                                    {t('exams.publishIncomplete')}
+                                </Button>
+                            )}
+                            <Button
+                                disabled={blocked || processing}
+                                onClick={() => setAsking(true)}
+                            >
+                                {t('exams.publish')}
+                            </Button>
+                        </>
                     }
                 >
                     <InputError message={errors.exam} />
@@ -247,10 +276,26 @@ export function ResultsTab({
                                 : null
                         }
                     />
+                    {sections.length > 1 && <Sections sections={sections} />}
                     <Subjects analysis={analysis} />
                 </>
             )}
 
+            <ReasonDialog
+                key={String(forcing)}
+                open={forcing}
+                title={t('exams.publishIncomplete')}
+                description={t('exams.publishIncompleteText', {
+                    count: n(readiness?.incomplete.length ?? 0),
+                })}
+                confirmLabel={t('exams.publishIncomplete')}
+                error={errors.reason ?? errors.exam}
+                processing={processing}
+                onClose={() => setForcing(false)}
+                onConfirm={(reason) =>
+                    onPublish(() => setForcing(false), reason)
+                }
+            />
             {asking && (
                 <ConfirmDialog
                     title={t('exams.publish')}
@@ -358,15 +403,26 @@ function Overview({
                     </span>
                 </p>
                 <Bar value={rate} tone="good" />
+                {analysis.incomplete > 0 && (
+                    <p className="text-sm font-medium text-warning-ink">
+                        {t('exams.incomplete', {
+                            n: n(analysis.incomplete),
+                        })}
+                    </p>
+                )}
                 <dl className="mt-auto grid grid-cols-3 gap-2 text-sm">
                     {(
                         [
                             [
                                 t('exams.failed'),
-                                n(analysis.students - analysis.passed),
+                                n(
+                                    analysis.students -
+                                        analysis.passed -
+                                        analysis.incomplete,
+                                ),
                             ],
-                            [t('exams.average'), `${analysis.average ?? 0}%`],
-                            [t('exams.highest'), `${analysis.highest ?? 0}%`],
+                            [t('exams.average'), percentOf(analysis.average)],
+                            [t('exams.highest'), percentOf(analysis.highest)],
                         ] as const
                     ).map(([label, value]) => (
                         <div key={label}>
@@ -454,11 +510,11 @@ function Results({
 }) {
     const { t, n } = useI18n();
     const [search, setSearch] = useState('');
-    const [show, setShow] = useState<'' | 'pass' | 'fail'>('');
+    const [show, setShow] = useState<'' | 'pass' | 'fail' | 'incomplete'>('');
     const words = search.trim().toLowerCase();
     const rows = ranked.filter(
         (student) =>
-            (show === '' || student.summary.passed === (show === 'pass')) &&
+            (show === '' || outcomeOf(student.summary) === show) &&
             (words === '' ||
                 [student.name, student.father, student.number].some((value) =>
                     value?.toLowerCase().includes(words),
@@ -483,6 +539,11 @@ function Results({
                         <option value="">{t('exams.everyone')}</option>
                         <option value="pass">{t('exams.pass')}</option>
                         <option value="fail">{t('exams.fail')}</option>
+                        {ranked.some(({ summary }) => summary.incomplete) && (
+                            <option value="incomplete">
+                                {t('exams.incompleteResult')}
+                            </option>
+                        )}
                     </select>
                     <span className="relative min-w-0 flex-1 sm:w-60">
                         <Search
@@ -549,38 +610,40 @@ function Results({
                         },
                         {
                             label: t('exams.percentage'),
-                            cell: ({ summary }) => (
-                                <span className="block min-w-24">
-                                    <bdi className="font-semibold tabular-nums">
-                                        {summary.percentage}%
-                                    </bdi>
-                                    <span className="mt-1 block">
-                                        <Bar
-                                            value={summary.percentage}
-                                            tone={
-                                                summary.passed ? 'good' : 'bad'
-                                            }
-                                        />
+                            // Part of the marks is no percentage of the exam.
+                            cell: ({ summary }) =>
+                                summary.incomplete ? (
+                                    '—'
+                                ) : (
+                                    <span className="block min-w-24">
+                                        <bdi className="font-semibold tabular-nums">
+                                            {summary.percentage}%
+                                        </bdi>
+                                        <span className="mt-1 block">
+                                            <Bar
+                                                value={summary.percentage}
+                                                tone={
+                                                    summary.passed
+                                                        ? 'good'
+                                                        : 'bad'
+                                                }
+                                            />
+                                        </span>
                                     </span>
-                                </span>
-                            ),
+                                ),
                         },
                         {
                             label: t('exams.grade'),
                             cell: ({ summary }) => (
                                 <bdi className="font-semibold">
-                                    {summary.grade}
+                                    {summary.grade ?? '—'}
                                 </bdi>
                             ),
                         },
                         {
                             label: t('exams.result'),
                             cell: ({ summary }) => (
-                                <Pill tone={summary.passed ? 'good' : 'bad'}>
-                                    {summary.passed
-                                        ? t('exams.pass')
-                                        : t('exams.fail')}
-                                </Pill>
+                                <ResultPill summary={summary} />
                             ),
                         },
                     ]}
@@ -603,6 +666,113 @@ function Results({
                     }
                 />
             )}
+        </div>
+    );
+}
+
+const percentOf = (percent: number | null) =>
+    percent === null ? '—' : `${percent}%`;
+
+const outcomeOf = (summary: Pick<Summary, 'passed' | 'incomplete'>) =>
+    summary.incomplete ? 'incomplete' : summary.passed ? 'pass' : 'fail';
+
+/** Pass, fail, or incomplete while marks are missing. */
+export function ResultPill({
+    summary,
+}: {
+    summary: Pick<Summary, 'passed' | 'incomplete'>;
+}) {
+    const { t } = useI18n();
+    const outcome = outcomeOf(summary);
+
+    return (
+        <Pill
+            tone={
+                ({ pass: 'good', fail: 'bad', incomplete: 'wait' } as const)[
+                    outcome
+                ]
+            }
+        >
+            {t(
+                outcome === 'incomplete'
+                    ? 'exams.incompleteResult'
+                    : `exams.${outcome}`,
+            )}
+        </Pill>
+    );
+}
+
+/** The sections of the class side by side. */
+function Sections({ sections }: { sections: SectionResult[] }) {
+    const { t, n } = useI18n();
+
+    return (
+        <div className="grid gap-3">
+            <h2 className="text-lg font-semibold">{t('exams.bySections')}</h2>
+            <Table
+                wide
+                label={t('exams.bySections')}
+                rows={sections}
+                columns={[
+                    {
+                        label: t('exams.section'),
+                        main: true,
+                        cell: (section) => (
+                            <bdi className="font-semibold">{section.name}</bdi>
+                        ),
+                    },
+                    {
+                        label: t('exams.passedCount'),
+                        cell: (section) => {
+                            const rate = percent(
+                                section.passed,
+                                section.students,
+                            );
+
+                            return (
+                                <span className="block min-w-28">
+                                    <span className="tabular-nums">
+                                        {t('exams.passedOf', {
+                                            passed: n(section.passed),
+                                            total: n(section.students),
+                                        })}
+                                    </span>
+                                    <span className="mt-1 block">
+                                        <Bar
+                                            value={rate}
+                                            tone={rate < 50 ? 'bad' : 'good'}
+                                        />
+                                    </span>
+                                </span>
+                            );
+                        },
+                    },
+                    {
+                        label: t('exams.average'),
+                        cell: (section) => (
+                            <bdi>
+                                {section.average === null
+                                    ? '—'
+                                    : `${section.average}%`}
+                            </bdi>
+                        ),
+                    },
+                    {
+                        label: t('exams.highest'),
+                        cell: (section) => (
+                            <bdi>
+                                {section.highest === null
+                                    ? '—'
+                                    : `${section.highest}%`}
+                            </bdi>
+                        ),
+                    },
+                    {
+                        label: t('exams.incompleteResult'),
+                        cell: (section) => n(section.incomplete),
+                    },
+                ]}
+            />
         </div>
     );
 }

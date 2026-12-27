@@ -143,3 +143,17 @@ test('two different numbers may still be typed in another spelling', function (s
 
     expectResultShown($lookup, submitLookup($lookup, '۵۰۱', 'adm-10'));
 })->with('lookups')->skip(fn () => DB::getDriverName() !== 'mysql', 'SQLite does not match another spelling.');
+
+test('the website answers a lookup in the language it opens in', function () {
+    lookupResult('announced', ['admission_number' => 'ADM-1', 'registration_number' => 'REG-1']);
+    app()->setLocale('en');
+    $urdu = trans('result.not_found', [], 'ur');
+    expect($urdu)->not->toBe(trans('result.not_found', [], 'en'));
+
+    // Urdu until the visitor chooses, then the language chosen.
+    $this->from('/')->post(route('results.wifaq'), ['roll' => '999', 'reg' => 'ADM-1'])->assertSessionHas('wifaq_error', $urdu);
+    $this->from('/')->post(route('results.wifaq'), ['roll' => '501', 'reg' => 'ADM-1'])
+        ->assertSessionHas('wifaq_data', fn (array $data): bool => preg_match('/[a-z]/i', $data['course'].$data['outcome']) === 0);
+    $this->withSession(['locale' => 'en'])->from('/')->post(route('results.wifaq'), ['roll' => '999', 'reg' => 'ADM-1'])
+        ->assertSessionHas('wifaq_error', trans('result.not_found', [], 'en'));
+});

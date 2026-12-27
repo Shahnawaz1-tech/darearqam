@@ -8,6 +8,9 @@ use App\Models\Student;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\WifaqEntry;
+use App\Models\WifaqMark;
+use App\Models\WifaqPaper;
+use App\Services\WifaqPapers;
 use App\Services\WifaqSheet;
 use App\Services\WifaqSpreadsheet;
 use App\Support\MoneyList;
@@ -82,9 +85,13 @@ class WifaqController extends Controller
         ]);
 
         $addClass = isset($filters['add_class']) ? (int) $filters['add_class'] : null;
+        $papers = WifaqPapers::of($year, $level);
 
         return Inertia::render('wifaq/index', [
             'rows' => $paginator,
+            'papers' => $papers->map(fn (WifaqPaper $paper): array => ['id' => $paper->id, 'name' => $paper->name, 'total' => $paper->total_marks]),
+            // Usually the same subjects as last time, for the office to check.
+            'suggestedPapers' => $papers->isEmpty() ? WifaqPapers::suggested($year, $level) : [],
             'filters' => [
                 'year' => $year,
                 'level' => $level,
@@ -159,7 +166,8 @@ class WifaqController extends Controller
         }
 
         DB::transaction(function () use ($entry, $request): void {
-            $this->sheet->log($entry, $request->user(), 'wifaq_removed', $entry->only(['roll_number', 'outcome', 'marks_obtained', 'marks_total', 'grade']));
+            $this->sheet->log($entry, $request->user(), 'wifaq_removed', [...$entry->only(['roll_number', 'outcome', 'marks_obtained', 'marks_total', 'grade']),
+                'papers' => $entry->marks()->with('paper')->get()->mapWithKeys(fn (WifaqMark $mark): array => [(string) $mark->paper?->name => $mark->is_absent ? 'absent' : $mark->marks_obtained])->all()]);
             $entry->delete();
         });
 
@@ -182,6 +190,9 @@ class WifaqController extends Controller
             'rows.*.marks_total' => ['nullable', 'integer', 'between:1,5000'],
             'rows.*.grade' => ['nullable', 'string', 'max:60'],
             'rows.*.outcome' => ['nullable', Rule::in(Wifaq::OUTCOMES)],
+            // Paper id => marks, "absent", or nothing to clear it.
+            'rows.*.papers' => ['sometimes', 'array', 'max:40'],
+            'rows.*.papers.*' => ['nullable', 'regex:/^.{0,10}$/u'],
         ])['rows'];
 
         $changes = [];
@@ -202,6 +213,23 @@ class WifaqController extends Controller
             }
             throw ValidationException::withMessages([...$messages, 'message' => __('Nothing was saved. Correct the marked boxes.')]);
         }
+
+        return back()->with('success', __('Saved.'));
+    }
+
+    /** The subjects of a darja in one year, with their total marks. */
+    public function papers(Request $request, WifaqPapers $papers): RedirectResponse
+    {
+        [$year, $level] = $this->exam($request);
+        $rows = $request->validate([
+            'papers' => ['present', 'array', 'max:40'],
+            'papers.*.id' => ['nullable', 'integer', 'distinct'],
+            'papers.*.name' => ['required', 'string', 'max:120'],
+            'papers.*.total' => ['required', 'integer', 'between:1,1000'],
+        ])['papers'];
+        $papers->save($year, $level, array_values(array_map(fn (array $row): array => [
+            'id' => isset($row['id']) ? (int) $row['id'] : null, 'name' => trim($row['name']), 'total' => (int) $row['total'],
+        ], $rows)), $this->visible($request->user())->where('year', $year)->where('level', $level)->pluck('id')->all(), $request->user());
 
         return back()->with('success', __('Saved.'));
     }
@@ -239,7 +267,9 @@ class WifaqController extends Controller
     {
         [$year, $level] = $this->exam($request);
 
-        return MoneyList::csv("wifaq-{$year}-{$level}.csv", $spreadsheet->headings(), $spreadsheet->rows($this->rows($this->entries($request->user(), $year, $level))));
+        $papers = WifaqPapers::of($year, $level);
+
+        return MoneyList::csv("wifaq-{$year}-{$level}.csv", $spreadsheet->headings($papers), $spreadsheet->rows($this->rows($this->entries($request->user(), $year, $level)), $papers));
     }
 
     public function import(Request $request, WifaqSpreadsheet $spreadsheet): RedirectResponse
@@ -247,7 +277,7 @@ class WifaqController extends Controller
         [$year, $level] = $this->exam($request);
         $file = $request->validate(['file' => ['required', 'file', 'max:1024', 'mimes:csv,txt']])['file'];
 
-        $result = $spreadsheet->import((string) $file->getRealPath(), $this->entries($request->user(), $year, $level), $request->user());
+        $result = $spreadsheet->import((string) $file->getRealPath(), $this->entries($request->user(), $year, $level), WifaqPapers::of($year, $level), $request->user());
 
         if ($result['errors'] !== []) {
             $shown = array_slice($result['errors'], 0, 10);
@@ -300,6 +330,7 @@ class WifaqController extends Controller
                 'year' => $entry->year,
                 'level' => Wifaq::levelName($entry->level),
                 'row' => $this->rows(new Collection([$entry]))->first(),
+                'papers' => $entry->subjects(),
             ])
             ->header('Cache-Control', 'private, no-store');
     }
@@ -327,7 +358,7 @@ class WifaqController extends Controller
         return $this->visible($user)
             ->where('year', $year)
             ->where('level', $level)
-            ->with('student')
+            ->with(['student', 'marks'])
             ->get()
             ->sortBy(fn (WifaqEntry $entry): string => mb_strtolower((string) $entry->student?->name))
             ->values();
@@ -362,6 +393,9 @@ class WifaqController extends Controller
                 'grade' => $entry->grade,
                 'outcome' => $entry->outcome,
                 'published' => $entry->published_at !== null,
+                'marks' => $entry->marks->mapWithKeys(fn (WifaqMark $mark): array => [
+                    $mark->wifaq_paper_id => ['marks' => $mark->marks_obtained, 'absent' => $mark->is_absent],
+                ])->all(),
             ];
         })->values();
     }

@@ -30,7 +30,7 @@ class SubjectController extends Controller
     use ActsInMadrasa;
 
     /** Tables that would lose records, or their subject, if a subject were deleted. */
-    private const USED_BY = ['syllabus_targets', 'syllabus_assignments', 'timetable_slots', 'homework', 'exam_subjects'];
+    private const USED_BY = ['syllabus_targets', 'syllabus_assignments', 'timetable_slots', 'homework', 'exam_subjects', 'exam_mark_attempts', 'exam_rechecks'];
 
     public function __construct(
         private readonly TeacherAssignments $teachers,

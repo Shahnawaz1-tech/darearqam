@@ -42,7 +42,7 @@ final class LocaleManager
 
             // The madrasa's own website opens in Urdu until a visitor chooses.
             $onMadrasaSite = $request->routeIs('madrasa.*', 'madrasa-site.*')
-                || ($request->routeIs('home') && PublicTenant::isHomepage());
+                || ($request->routeIs('home', 'results.*') && PublicTenant::isHomepage());
 
             return $onMadrasaSite ? 'ur' : 'en';
         }

@@ -23,6 +23,16 @@
                 <div><dt>{{ __('Wifaq registration number') }}:</dt><dd><bdi>{{ $row['registration'] ?: '—' }}</bdi></dd></div>
             </dl>
         </div>
+        @if ($papers !== [])
+            <table style="margin-bottom: 4mm">
+                <thead><tr><th class="name">{{ __('Subject') }}</th><th>{{ __('Total marks') }}</th><th>{{ __('Marks obtained') }}</th></tr></thead>
+                <tbody>
+                    @foreach ($papers as $paper)
+                        <tr><td class="name"><bdi>{{ $paper['name'] }}</bdi></td><td>{{ $paper['total'] }}</td><td>{{ $paper['absent'] ? __('Absent') : $paper['marks'] }}</td></tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @endif
         <dl class="totals">
             <div><dt>{{ __('Total marks') }}</dt><dd>{{ $row['total'] ?? '—' }}</dd></div>
             <div><dt>{{ __('Marks obtained') }}</dt><dd>{{ $row['obtained'] ?? '—' }}</dd></div>

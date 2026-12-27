@@ -8,15 +8,11 @@ import { NoticeList } from '@/components/classwork/notice-list';
 import { RemarkList } from '@/components/classwork/remark-list';
 import { EmptyCard } from '@/components/classwork/shared';
 import { WeekTimetable } from '@/components/classwork/week-timetable';
+import { FamilyResults } from '@/components/exams/family-results';
 import { cardClass, inputClass } from '@/components/exams/shared';
-import { WifaqResultList } from '@/components/exams/wifaq-results';
 import { FamilyFees } from '@/components/finance/family-fees';
 import { Panel, Stat, Stats } from '@/components/finance/shared';
-import {
-    ExamDates,
-    ResultCard,
-    SubjectGrid,
-} from '@/components/student/dashboard-widgets';
+import { ExamDates, SubjectGrid } from '@/components/student/dashboard-widgets';
 import { HomeworkList } from '@/components/student/homework-list';
 import { useRefresh } from '@/hooks/use-refresh';
 import { useStudentShell } from '@/layouts/student-layout';
@@ -209,29 +205,11 @@ function Content({
                     <Panel title={t('parent.nextExams')}>
                         <ExamDates exams={props.upcomingExams} />
                     </Panel>
-                    <Panel title={t('nav.results')}>
-                        {props.resultsHistory.length === 0 ? (
-                            <p className="py-3 text-sm text-muted-foreground">
-                                {t('studentHome.noResults')}
-                            </p>
-                        ) : (
-                            <ul className="grid items-start gap-3 lg:grid-cols-2">
-                                {props.resultsHistory.map((result) => (
-                                    <li
-                                        key={result.examId}
-                                        className="min-w-0 rounded-xl border border-border p-3"
-                                    >
-                                        <ResultCard result={result} />
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-                    </Panel>
-                    {props.wifaqResults.length > 0 && (
-                        <Panel title={t('wifaq.title')}>
-                            <WifaqResultList results={props.wifaqResults} />
-                        </Panel>
-                    )}
+                    <FamilyResults
+                        internal={props.resultsHistory}
+                        wifaq={props.wifaqResults}
+                        cardUrl={(id) => `/student/result/${id}/print`}
+                    />
                 </>
             );
         case 'fees':

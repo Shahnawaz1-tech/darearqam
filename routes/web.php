@@ -27,6 +27,8 @@ use App\Http\Controllers\Admin\DocumentController;
 use App\Http\Controllers\Admin\DonationController;
 use App\Http\Controllers\Admin\EnrollmentController;
 use App\Http\Controllers\Admin\ExamController;
+use App\Http\Controllers\Admin\ExamMarksController;
+use App\Http\Controllers\Admin\ExamRecheckController;
 use App\Http\Controllers\Admin\ExamTimetableController;
 use App\Http\Controllers\Admin\ExpenseController;
 use App\Http\Controllers\Admin\FeeController;
@@ -352,6 +354,9 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::get('admin/exams/{exam}/result-sheet/print', [ExamController::class, 'printResultSheet'])->name('admin.exams.result-sheet.print');
         Route::get('admin/exams/{exam}/marks-sheet/print', [ExamController::class, 'printMarksSheet'])->name('admin.exams.marks-sheet.print');
         Route::post('admin/exams/{exam}/results', [ExamController::class, 'storeResult'])->name('admin.exams.results.store');
+        Route::post('admin/exams/{exam}/papers/{subject}/reopen', [ExamMarksController::class, 'reopen'])->name('admin.exams.papers.reopen');
+        Route::get('admin/rechecks', [ExamRecheckController::class, 'index'])->name('admin.rechecks.index');
+        Route::patch('admin/rechecks/{recheck}', [ExamRecheckController::class, 'update'])->name('admin.rechecks.update');
         Route::post('admin/exams/{exam}/publish', [ExamController::class, 'publish'])->name('admin.exams.publish');
         Route::post('admin/exams/{exam}/unpublish', [ExamController::class, 'unpublish'])->name('admin.exams.unpublish');
         Route::get('admin/exams/{exam}/students/{student}/report-card', [ExamController::class, 'reportCard'])->name('admin.exams.report-card');
@@ -360,6 +365,7 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::get('admin/wifaq', [WifaqController::class, 'index'])->name('admin.wifaq.index');
         Route::post('admin/wifaq', [WifaqController::class, 'store'])->name('admin.wifaq.store');
         Route::put('admin/wifaq/sheet', [WifaqController::class, 'save'])->name('admin.wifaq.save');
+        Route::put('admin/wifaq/papers', [WifaqController::class, 'papers'])->name('admin.wifaq.papers');
         Route::post('admin/wifaq/publish', [WifaqController::class, 'publish'])->name('admin.wifaq.publish');
         Route::get('admin/wifaq/export', [WifaqController::class, 'export'])->name('admin.wifaq.export');
         Route::post('admin/wifaq/import', [WifaqController::class, 'import'])->name('admin.wifaq.import');
@@ -859,6 +865,11 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::get('teacher/exams', [ExamController::class, 'index'])->name('teacher.exams.index');
         Route::get('teacher/exams/{exam}', [ExamController::class, 'show'])->name('teacher.exams.show');
         Route::post('teacher/exams/{exam}/marks', [ExamController::class, 'saveMarks'])->name('teacher.exams.marks.store');
+        Route::post('teacher/exams/{exam}/papers/{subject}/submit', [ExamMarksController::class, 'submit'])->name('teacher.exams.papers.submit');
+        Route::post('teacher/exams/{exam}/rechecks', [ExamRecheckController::class, 'store'])->middleware('throttle:60,1')->name('teacher.exams.rechecks.store');
+        Route::get('teacher/rechecks', [ExamRecheckController::class, 'index'])->name('teacher.rechecks.index');
+        Route::post('teacher/rechecks/{recheck}/correct', [ExamRecheckController::class, 'correct'])->name('teacher.rechecks.correct');
+        Route::delete('teacher/rechecks/{recheck}', [ExamRecheckController::class, 'destroy'])->name('teacher.rechecks.destroy');
         Route::get('teacher/exams/{exam}/export', [ExamController::class, 'export'])->name('teacher.exams.export');
         Route::get('teacher/exams/{exam}/date-sheet/print', [ExamController::class, 'printDateSheet'])->name('teacher.exams.date-sheet.print');
         Route::get('teacher/exams/{exam}/result-sheet/print', [ExamController::class, 'printResultSheet'])->name('teacher.exams.result-sheet.print');

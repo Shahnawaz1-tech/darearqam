@@ -9,7 +9,6 @@ use App\Models\Exam;
 use App\Models\LeaveRequest;
 use App\Models\PaymentAccount;
 use App\Models\Student;
-use App\Models\StudentExamSummary;
 use App\Models\StudentFeeInvoice;
 use App\Models\StudentHifzEnrollment;
 use App\Models\StudentHifzMonthlySummary;
@@ -19,6 +18,7 @@ use App\Models\TimetableSlot;
 use App\Models\WifaqEntry;
 use App\Services\Attendance\AlertSettings;
 use App\Services\Attendance\Rate;
+use App\Services\Exams\PublishedResults;
 use App\Services\MadrasaPrayerTimes;
 use App\Services\StudentAccountProvisioner;
 use App\Tenancy\MadrasaDatabases;
@@ -33,7 +33,7 @@ use Inertia\Response;
 
 class DashboardController extends Controller
 {
-    public function __construct(private StudentAccountProvisioner $studentAccounts) {}
+    public function __construct(private StudentAccountProvisioner $studentAccounts, private PublishedResults $publishedResults) {}
 
     public function __invoke(Request $request, TenantContext $context): Response
     {
@@ -217,57 +217,11 @@ class DashboardController extends Controller
             $days[$i]['lastWeekHours'] = round($dayHours, 1);
         }
 
-        $examRows = DB::table('results as r')
-            ->join('exams as e', 'e.id', '=', 'r.exam_id')
-            ->join('subjects as s', 's.id', '=', 'r.subject_id')
-            ->leftJoin('exam_subjects as es', fn ($join) => $join->on('es.exam_id', '=', 'r.exam_id')->on('es.subject_id', '=', 'r.subject_id'))
-            ->where('r.tenant_id', $tenantId)->where('r.student_id', $studentId)->where('e.tenant_id', $tenantId)
-            // Results from an earlier class stay visible after promotion.
-            ->where('e.is_published', true)
-            ->select('e.id as exam_id', 'e.title as exam_title', 'e.exam_date', 's.name as subject', DB::raw('COALESCE(es.total_marks, s.total_marks) as total'), 'r.marks_obtained as marks')
-            ->orderByDesc('e.exam_date')->orderByDesc('e.id')->get();
-        $groupedExams = $examRows->groupBy('exam_id')->values();
-        // Published totals and grades follow the madrasa's own rules.
-        $summaries = StudentExamSummary::query()->where('student_id', $studentId)->get()->keyBy('exam_id');
-        $examAverage = static function ($rows) use ($summaries): float {
-            $summary = $summaries->get($rows->first()?->exam_id);
-            if ($summary !== null) {
-                return round((float) $summary->percentage, 1);
-            }
-            $total = (int) $rows->sum('total');
-
-            return $total > 0 ? round(((int) $rows->sum('marks') / $total) * 100, 1) : 0.0;
-        };
-        $latestExamRows = $groupedExams->first() ?? collect();
-        $previousExamRows = $groupedExams->get(1, collect());
-        $latestPct = $examAverage($latestExamRows);
-        $previousPct = $examAverage($previousExamRows);
-        $resultGrade = $summaries->get($latestExamRows->first()?->exam_id)->grade ?? $this->grade($latestPct);
-        $latestResult = $latestExamRows->isEmpty() ? null : [
-            'exam' => $latestExamRows->first()->exam_title, 'date' => $latestExamRows->first()->exam_date,
-            'marks' => (int) $latestExamRows->sum('marks'), 'total' => (int) $latestExamRows->sum('total'),
-            'percent' => $latestPct, 'grade' => $resultGrade,
-            'subjects' => $latestExamRows->map(fn ($row): array => ['name' => $row->subject, 'marks' => (int) $row->marks, 'total' => (int) $row->total])->values(),
-            'examId' => (int) $latestExamRows->first()->exam_id,
-        ];
-        $resultHistory = $groupedExams->map(function ($rows) use ($examAverage, $summaries): array {
-            $percent = $examAverage($rows);
-
-            return [
-                'exam' => $rows->first()->exam_title,
-                'date' => $rows->first()->exam_date,
-                'marks' => (int) $rows->sum('marks'),
-                'total' => (int) $rows->sum('total'),
-                'percent' => $percent,
-                'grade' => $summaries->get($rows->first()->exam_id)->grade ?? $this->grade($percent),
-                'examId' => (int) $rows->first()->exam_id,
-                'subjects' => $rows->map(fn ($row): array => [
-                    'name' => $row->subject,
-                    'marks' => (int) $row->marks,
-                    'total' => (int) $row->total,
-                ])->values(),
-            ];
-        })->values();
+        // The home page shows the latest result and how it compares to the one before.
+        $resultHistory = $this->publishedResults->of($student, $section === 'results' ? 60 : 2);
+        $latestResult = $resultHistory[0] ?? null;
+        $latestPct = $latestResult['percent'] ?? null;
+        $previousPct = $resultHistory[1]['percent'] ?? null;
 
         $homeworkPending = $homework->filter(fn ($item) => $item['status'] === 'pending');
         $overdueHomework = $homeworkPending->where('overdue', true)->count();
@@ -359,7 +313,7 @@ class DashboardController extends Controller
         $leave = LeaveRequest::query()->where('student_id', $studentId)->orderByDesc('id')->limit(20)->get()->map(fn (LeaveRequest $item): array => $item->forFamily())->values();
         $attendancePct = Rate::here($attendanceRows->groupBy('status')->map(fn ($rows): int => (int) $rows->sum('total'))->all());
         $attendanceLimit = app(AlertSettings::class)->all()['low_percent'];
-        $stats = ['student' => $student->name, 'class' => $student->class->name ?? '', 'roll' => $student->roll_number ?? '', 'average' => $latestPct, 'grade' => $resultGrade, 'trend' => $previousExamRows->isEmpty() ? null : round($latestPct - $previousPct, 1), 'todayClasses' => $upcoming->count(), 'nextClassMinutes' => $upcoming->first(fn (array $class): bool => $class['minutesUntil'] > 0)['minutesUntil'] ?? null, 'dueHomework' => $homeworkPending->count(), 'overdueHomework' => $overdueHomework];
+        $stats = ['student' => $student->name, 'class' => $student->class->name ?? '', 'roll' => $student->roll_number ?? '', 'average' => $latestPct, 'grade' => $latestResult['grade'] ?? null, 'trend' => $latestPct === null || $previousPct === null ? null : round($latestPct - $previousPct, 1), 'todayClasses' => $upcoming->count(), 'nextClassMinutes' => $upcoming->first(fn (array $class): bool => $class['minutesUntil'] > 0)['minutesUntil'] ?? null, 'dueHomework' => $homeworkPending->count(), 'overdueHomework' => $overdueHomework];
 
         return [
             'student' => [
@@ -397,13 +351,6 @@ class DashboardController extends Controller
             'diary' => ClassDiary::forFamily($student),
             'prayer' => app(MadrasaPrayerTimes::class)->on($today, $tenant),
         ];
-    }
-
-    private function grade(float $percent): string
-    {
-        return match (true) {
-            $percent >= 90 => 'A+', $percent >= 80 => 'A', $percent >= 70 => 'B', $percent >= 60 => 'C', default => 'D'
-        };
     }
 
     /** @param array<string, mixed> $payload

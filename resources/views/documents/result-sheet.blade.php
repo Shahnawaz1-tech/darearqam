@@ -11,7 +11,7 @@
         .many { font-size: 11px; }
         .many th { font-size: 10px; }
         th small { display: block; font-weight: 400; }
-        .totals { grid-template-columns: repeat(6, 1fr); margin: 0 0 4mm; }
+        .totals { grid-template-columns: repeat({{ $analysis['incomplete'] > 0 ? 7 : 6 }}, 1fr); margin: 0 0 4mm; }
         .signatures { margin-top: 0; }
     </style>
 </head>
@@ -23,8 +23,9 @@
         <dl class="totals">
             <div><dt>{{ __('Students') }}</dt><dd>{{ $analysis['students'] }}</dd></div>
             <div><dt>{{ __('Pass') }}</dt><dd class="good">{{ $analysis['passed'] }}</dd></div>
-            <div><dt>{{ __('Fail') }}</dt><dd class="bad">{{ $analysis['students'] - $analysis['passed'] }}</dd></div>
-            <div><dt>{{ __('Pass rate') }}</dt><dd><bdi>{{ round($analysis['passed'] / max(1, $analysis['students']) * 100, 1) }}%</bdi></dd></div>
+            <div><dt>{{ __('Fail') }}</dt><dd class="bad">{{ $analysis['students'] - $analysis['passed'] - $analysis['incomplete'] }}</dd></div>
+            @if ($analysis['incomplete'] > 0)<div><dt>{{ __('Incomplete') }}</dt><dd>{{ $analysis['incomplete'] }}</dd></div>@endif
+            <div><dt>{{ __('Pass rate') }}</dt><dd><bdi>{{ round($analysis['passed'] / max(1, $analysis['students'] - $analysis['incomplete']) * 100, 1) }}%</bdi></dd></div>
             <div><dt>{{ __('Class average') }}</dt><dd><bdi>{{ $analysis['average'] ?? '—' }}%</bdi></dd></div>
             <div><dt>{{ __('Highest') }}</dt><dd><bdi>{{ $analysis['highest'] ?? '—' }}%</bdi></dd></div>
         </dl>
@@ -49,9 +50,13 @@
                                 <td class="{{ $mark !== null && ($mark->is_absent || $mark->marks_obtained < $paper['passing_marks']) ? 'bad' : '' }}">{{ $mark === null ? '—' : ($mark->is_absent ? __('Absent') : $mark->marks_obtained) }}</td>
                             @endforeach
                             <td><b>{{ $row['obtained_marks'] }}</b>@if ($row['total_marks'] !== (int) $papers->sum('total_marks'))<small> / {{ $row['total_marks'] }}</small>@endif</td>
-                            <td><bdi>{{ $row['percentage'] }}%</bdi></td>
-                            <td><bdi>{{ $row['grade'] }}</bdi></td>
-                            <td class="{{ $row['passed'] ? 'good' : 'bad' }}">{{ $row['passed'] ? __('Pass') : __('Fail') }}</td>
+                            <td><bdi>{{ $row['missing'] !== [] ? '—' : $row['percentage'].'%' }}</bdi></td>
+                            <td><bdi>{{ $row['grade'] ?? '—' }}</bdi></td>
+                            @if ($row['missing'] !== [])
+                                <td>{{ __('Incomplete') }}</td>
+                            @else
+                                <td class="{{ $row['passed'] ? 'good' : 'bad' }}">{{ $row['passed'] ? __('Pass') : __('Fail') }}</td>
+                            @endif
                         </tr>
                     @endforeach
                 </tbody>

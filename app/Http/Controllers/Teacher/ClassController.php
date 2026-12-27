@@ -113,7 +113,7 @@ class ClassController extends Controller
                     'waiting' => (int) $item->getAttribute('waiting'),
                     'handedIn' => (int) $item->getAttribute('handed_in'),
                 ])->values(),
-            'exams' => $view !== 'exams' ? null : Exam::query()->where('class_id', $madrasaClass->id)->notCancelled()
+            'exams' => $view !== 'exams' ? null : Exam::query()->where('class_id', $madrasaClass->id)->notCancelled()->forSections($this->access->sectionLimits($user))
                 ->orderByRaw('exam_date IS NULL DESC')->orderByDesc('exam_date')->orderByDesc('id')->limit(20)->get()
                 ->map(fn (Exam $exam): array => [
                     'id' => $exam->id,

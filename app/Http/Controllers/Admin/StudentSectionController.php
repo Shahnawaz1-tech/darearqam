@@ -269,8 +269,9 @@ class StudentSectionController extends Controller
                 || StudentPlacement::query()->where(fn (Builder $query) => $query->where('from_section_id', $section->id)->orWhere('to_section_id', $section->id))->exists()
                 || DB::table('timetable_slots')->where('section_id', $section->id)->exists()
                 || DB::table('syllabus_assignments')->where('section_id', $section->id)->exists()
-                || DB::table('teaching_entries')->where('section_id', $section->id)->exists(),
-            __('This section cannot be deleted while students, enrollment history, timetable or attendance records are assigned. Archive it instead.'),
+                || DB::table('teaching_entries')->where('section_id', $section->id)->exists()
+                || DB::table('exam_sections')->where('section_id', $section->id)->exists(),
+            __('This section cannot be deleted while students, enrollment history, timetable, exams or attendance records are assigned. Archive it instead.'),
         );
         $limits = Subject::sectionsByClass([$section->class_id])[$section->class_id] ?? [];
         $this->refuseIf(in_array([$section->id], $limits, true), __('A subject is taught only in this section. Change that subject first.'));

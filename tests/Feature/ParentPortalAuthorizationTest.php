@@ -86,7 +86,7 @@ test('parent portal hides unpublished exam results for a linked child', function
     $unpublishedExam = Exam::create([
         'class_id' => $class->id, 'title' => 'Unpublished Exam', 'type' => 'test', 'is_published' => false,
     ]);
-    $publishedResult = Result::create([
+    Result::create([
         'exam_id' => $publishedExam->id, 'student_id' => $child->id,
         'subject_id' => $subject->id, 'marks_obtained' => 80, 'grade' => 'A',
     ]);
@@ -99,10 +99,12 @@ test('parent portal hides unpublished exam results for a linked child', function
         ->get(route('parent.children.show', $child))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
-            ->has('results', 1)
-            ->where('results.0.id', $publishedResult->id)
-            ->where('results.0.exam.title', 'Published Exam')
-            ->missing('results.0.exam.name'));
+            ->has('resultsHistory', 1)
+            ->where('resultsHistory.0.examId', $publishedExam->id)
+            ->where('resultsHistory.0.exam', 'Published Exam')
+            ->has('resultsHistory.0.subjects', 1)
+            ->where('resultsHistory.0.subjects.0.marks', 80)
+            ->where('resultsHistory.0.subjects.0.grade', 'A'));
 });
 
 test('parent Hifz detail is limited to the currently linked child', function () {

@@ -2,12 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Exam;
-use App\Models\Result;
 use App\Models\Scopes\TenantScope;
 use App\Models\Student;
 use App\Models\WifaqEntry;
-use App\Services\ExamResultService;
+use App\Services\Exams\PublishedResults;
 use App\Support\Homepage\PublicTenant;
 use App\Support\Wifaq;
 use Illuminate\Http\RedirectResponse;
@@ -16,6 +14,8 @@ use Illuminate\Support\Facades\DB;
 
 class ResultController extends Controller
 {
+    public function __construct(private readonly PublishedResults $results) {}
+
     public function internal(Request $request): RedirectResponse
     {
         $request->validate([
@@ -35,18 +35,21 @@ class ResultController extends Controller
     }
 
     /**
-     * Look up a Wifaq ul Madaris result by roll + registration number.
+     * Look up a Wifaq ul Madaris result by roll + registration number, and the
+     * exam year where someone sat more than one.
      */
     public function wifaq(Request $request): RedirectResponse
     {
         $request->validate([
             'roll' => ['required', 'string', 'max:30'],
             'reg' => ['required', 'string', 'max:30'],
+            'year' => ['nullable', 'integer', 'between:1440,1500'],
         ]);
+        $year = $request->filled('year') ? $request->integer('year') : null;
 
         $roll = $request->string('roll')->trim()->value();
         $reg = $request->string('reg')->trim()->value();
-        $result = $this->isSingleIdentifier($roll, $reg) ? null : $this->findWifaq($roll, $reg);
+        $result = $this->isSingleIdentifier($roll, $reg) ? null : $this->findWifaq($roll, $reg, $year);
 
         if ($result === null) {
             return back()->with('wifaq_error', __('result.not_found'));
@@ -91,32 +94,23 @@ class ResultController extends Controller
             if ($students->count() !== 1) {
                 return null;
             }
-            $student = $students->first();
 
-            $exam = Exam::withoutGlobalScope(TenantScope::class)
-                ->published()
-                ->where('tenant_id', $student->tenant_id)
-                // The latest exam the student sat, which may be from an earlier class.
-                ->whereIn('id', Result::query()->where('student_id', $student->id)->select('exam_id'))
-                ->whereIn('type', ['internal', 'midterm', 'annual', 'test'])
-                ->latest('exam_date')
-                ->first();
-
-            return $this->publishedResultData($student, $exam);
+            return $this->latest($students->sole(), ['internal', 'midterm', 'annual', 'test']);
         });
     }
 
-    private function findWifaq(string $roll, string $reg): ?array
+    private function findWifaq(string $roll, string $reg, ?int $year): ?array
     {
         $tenant = PublicTenant::find();
         if ($tenant === null) {
             return null;
         }
 
-        return PublicTenant::run($tenant, function () use ($roll, $reg, $tenant): ?array {
+        return PublicTenant::run($tenant, function () use ($roll, $reg, $year, $tenant): ?array {
             // A result recorded from Wifaq's own announcement, found by the
             // Wifaq roll number. Older madrasa-run "wifaq" exams follow below.
-            if (($announced = $this->announcedWifaq($roll, $reg)) !== null) {
+            $announced = $this->announcedWifaq($roll, $reg, $year);
+            if ($announced !== null || $year !== null) {
                 return $announced;
             }
 
@@ -136,17 +130,8 @@ class ResultController extends Controller
             if ($students->count() !== 1) {
                 return null;
             }
-            $student = $students->first();
 
-            $exam = Exam::withoutGlobalScope(TenantScope::class)
-                ->published()
-                ->where('tenant_id', $student->tenant_id)
-                ->whereIn('id', Result::query()->where('student_id', $student->id)->select('exam_id'))
-                ->where('type', 'wifaq')
-                ->latest('exam_date')
-                ->first();
-
-            return $this->publishedResultData($student, $exam);
+            return $this->latest($students->sole(), ['wifaq']);
         });
     }
 
@@ -157,17 +142,18 @@ class ResultController extends Controller
      *
      * @return array<string, mixed>|null
      */
-    private function announcedWifaq(string $roll, string $reg): ?array
+    private function announcedWifaq(string $roll, string $reg, ?int $year): ?array
     {
         $entries = WifaqEntry::query()
             ->whereNotNull('published_at')
             ->whereNotNull('outcome')
             ->where('roll_number', $roll)
+            ->when($year !== null, fn ($query) => $query->where('year', $year))
             ->whereHas('student', fn ($student) => $student->where(fn ($query) => $query
                 ->where('wifaq_registration_number', $reg)
                 ->orWhere('registration_number', $reg)
                 ->orWhere('admission_number', $reg)))
-            ->with('student')
+            ->with(['student', 'marks.paper'])
             ->orderByDesc('year')
             ->orderByDesc('id')
             ->get();
@@ -180,39 +166,43 @@ class ResultController extends Controller
         return [
             'name' => $entry->student->name,
             'father' => $entry->student->father_name ?? '',
-            'course' => Wifaq::levelName($entry->level).' · '.$entry->year,
-            'subjects' => [],
-            'announced' => [
-                'obtained' => $entry->marks_obtained,
-                'total' => $entry->marks_total,
-                'grade' => $entry->grade,
-                'outcome' => Wifaq::outcomeName($entry->outcome),
-            ],
+            'course' => Wifaq::levelName($entry->level),
+            'exam' => (string) __('Wifaq ul Madaris'),
+            'session' => (string) $entry->year,
+            'obtained' => $entry->marks_obtained,
+            'total' => $entry->marks_total,
+            'percent' => $entry->percentage(),
+            'grade' => $entry->grade,
+            'status' => $entry->outcome === 'passed' ? 'pass' : 'fail',
+            // The word Wifaq used, which knows more than pass and fail.
+            'outcome' => Wifaq::outcomeName($entry->outcome),
+            'subjects' => $entry->subjects(),
         ];
     }
 
-    private function publishedResultData(Student $student, ?Exam $exam): ?array
+    /**
+     * The latest published exam of these kinds, as the student portal shows it.
+     *
+     * @param  list<string>  $types
+     * @return array<string, mixed>|null
+     */
+    private function latest(Student $student, array $types): ?array
     {
-        if ($exam === null) {
-            return null;
-        }
+        $result = collect($this->results->of($student))->first(fn (array $result): bool => in_array($result['type'], $types, true));
 
-        $results = collect(app(ExamResultService::class)->rows($exam, $student))
-            ->filter(fn (array $row): bool => $row['obtained'] !== null || $row['absent']);
-
-        if ($results->isEmpty()) {
-            return null;
-        }
-
-        return [
+        return $result === null ? null : [
             'name' => $student->name,
             'father' => $student->father_name ?? '',
-            'course' => $exam->class->name ?? '',
-            'subjects' => $results->map(fn (array $row): array => [
-                'name' => $row['subject'],
-                'marks' => (int) $row['obtained'],
-                'total' => $row['total'],
-            ])->values()->all(),
+            'course' => implode(' · ', array_filter([$result['class'], $result['section']])),
+            'exam' => $result['exam'],
+            'session' => $result['session'],
+            'obtained' => $result['marks'],
+            'total' => $result['total'],
+            'percent' => $result['percent'],
+            'grade' => $result['grade'],
+            'status' => $result['status'],
+            'outcome' => null,
+            'subjects' => array_map(fn (array $subject): array => array_intersect_key($subject, array_flip(['name', 'marks', 'total', 'absent'])), $result['subjects']),
         ];
     }
 }

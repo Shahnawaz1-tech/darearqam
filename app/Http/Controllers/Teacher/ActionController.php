@@ -14,6 +14,7 @@ use App\Models\Tenant;
 use App\Services\Attendance\MarkingRules;
 use App\Services\AttendanceService;
 use App\Services\ExamResultService;
+use App\Services\Exams\MarksEntry;
 use App\Support\SafeCsv;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
@@ -84,7 +85,7 @@ class ActionController extends Controller
         return back()->with('success', __('Attendance saved.'));
     }
 
-    public function marks(Request $request, TenantContext $context, ExamResultService $results): RedirectResponse
+    public function marks(Request $request, TenantContext $context, ExamResultService $results, MarksEntry $marks): RedirectResponse
     {
         $tenant = $context->current();
         abort_unless($tenant instanceof Tenant, 403);
@@ -106,8 +107,8 @@ class ActionController extends Controller
             Gate::authorize('publish', $exam);
         }
 
-        DB::transaction(function () use ($validated, $request, $exam, $results): void {
-            $results->saveMarks($exam, array_values(array_map(fn (array $entry): array => [
+        DB::transaction(function () use ($validated, $request, $exam, $results, $marks): void {
+            $marks->save($exam, array_values(array_map(fn (array $entry): array => [
                 'student_id' => (int) $entry['student_id'],
                 'subject_id' => (int) $validated['subject_id'],
                 'marks' => (int) $entry['marks'],

@@ -26,11 +26,12 @@ import {
     WeekTimetable,
     type Period,
 } from '@/components/classwork/week-timetable';
-import { formatDate } from '@/components/exams/shared';
 import {
-    WifaqResultList,
+    FamilyResults,
+    type StudentResult,
     type WifaqResult,
-} from '@/components/exams/wifaq-results';
+} from '@/components/exams/family-results';
+import { formatDate } from '@/components/exams/shared';
 import { FamilyFees, type FamilyBill } from '@/components/finance/family-fees';
 import type { PayAccount } from '@/components/finance/how-to-pay';
 import { Money, Panel, Pill, Stat, Stats } from '@/components/finance/shared';
@@ -119,13 +120,7 @@ type Props = {
     };
     attendance: AttendanceDay[];
     homework: Work[];
-    results: {
-        id: number | null;
-        exam: { id: number; title: string };
-        subject: { name: string };
-        marks_obtained: number | null;
-        grade: string | null;
-    }[];
+    resultsHistory: StudentResult[];
     /** Paper by paper, the next one first. */
     exams: StudentExam[];
     bills: FamilyBill[];
@@ -142,14 +137,6 @@ type Props = {
     }[];
     wifaqResults: WifaqResult[];
     howToPay: PayAccount | null;
-    resultCards: {
-        examId: number;
-        title: string | null;
-        percentage: number;
-        grade: string | null;
-        passed: boolean;
-        position: number | null;
-    }[];
 };
 
 const GENDER: Record<string, TranslationKey> = {
@@ -532,126 +519,19 @@ function Timetables(props: ViewProps) {
 }
 
 function Results(props: ViewProps) {
-    const { t, n } = useI18n();
-    const marksOf = (examId: number) =>
-        props.results.filter((row) => row.exam.id === examId);
-    // An exam can be announced before its cards are made.
-    const others = [
-        ...new Map(
-            props.results
-                .filter(
-                    (row) =>
-                        !props.resultCards.some(
-                            (card) => card.examId === row.exam.id,
-                        ),
-                )
-                .map((row) => [row.exam.id, row.exam.title]),
-        ),
-    ];
+    const { t } = useI18n();
 
     return (
         <>
             <Panel title={t('parent.nextExams')}>
                 <ExamDates exams={props.exams} />
             </Panel>
-            <Panel title={t('nav.results')}>
-                {props.resultCards.length === 0 && others.length === 0 && (
-                    <Nothing />
-                )}
-                <ul className="grid items-start gap-3 lg:grid-cols-2">
-                    {props.resultCards.map((card) => (
-                        <li
-                            key={card.examId}
-                            className="min-w-0 rounded-xl border border-border p-3 text-sm"
-                        >
-                            <div className="flex flex-wrap items-start justify-between gap-2">
-                                <div className="min-w-0">
-                                    <p className="font-semibold break-words">
-                                        <bdi>{card.title}</bdi>
-                                    </p>
-                                    <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                                        <Pill
-                                            tone={card.passed ? 'good' : 'bad'}
-                                        >
-                                            {t(
-                                                card.passed
-                                                    ? 'exams.pass'
-                                                    : 'exams.fail',
-                                            )}
-                                        </Pill>
-                                        <bdi>{n(card.percentage)}%</bdi>
-                                        {card.grade && <bdi>{card.grade}</bdi>}
-                                        {card.position && (
-                                            <span>
-                                                {t('exams.position')}{' '}
-                                                {n(card.position)}
-                                            </span>
-                                        )}
-                                    </p>
-                                </div>
-                                <Button asChild size="sm" variant="outline">
-                                    <a
-                                        href={`${props.base}/results/${card.examId}/print`}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                    >
-                                        <FileText aria-hidden="true" />
-                                        {t('exams.card')}
-                                    </a>
-                                </Button>
-                            </div>
-                            <Marks rows={marksOf(card.examId)} />
-                        </li>
-                    ))}
-                    {others.map(([id, title]) => (
-                        <li
-                            key={id}
-                            className="min-w-0 rounded-xl border border-border p-3 text-sm"
-                        >
-                            <p className="font-semibold break-words">
-                                <bdi>{title}</bdi>
-                            </p>
-                            <Marks rows={marksOf(id)} />
-                        </li>
-                    ))}
-                </ul>
-            </Panel>
-            {props.wifaqResults.length > 0 && (
-                <Panel title={t('wifaq.title')}>
-                    <WifaqResultList results={props.wifaqResults} />
-                </Panel>
-            )}
+            <FamilyResults
+                internal={props.resultsHistory}
+                wifaq={props.wifaqResults}
+                cardUrl={(id) => `${props.base}/results/${id}/print`}
+            />
         </>
-    );
-}
-
-function Marks({ rows }: { rows: Props['results'] }) {
-    const { n } = useI18n();
-
-    if (rows.length === 0) return null;
-
-    return (
-        <dl className="mt-3 divide-y divide-border border-t border-border">
-            {rows.map((row, index) => (
-                <div key={index} className="flex justify-between gap-3 py-1.5">
-                    <dt className="min-w-0 break-words">
-                        <bdi>{row.subject.name}</bdi>
-                    </dt>
-                    <dd className="shrink-0">
-                        {row.marks_obtained !== null && (
-                            <bdi className="font-medium">
-                                {n(row.marks_obtained)}
-                            </bdi>
-                        )}
-                        {row.grade && (
-                            <bdi className="ms-2 text-muted-foreground">
-                                {row.grade}
-                            </bdi>
-                        )}
-                    </dd>
-                </div>
-            ))}
-        </dl>
     );
 }
 

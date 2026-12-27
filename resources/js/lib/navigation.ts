@@ -43,6 +43,7 @@ import {
     Megaphone,
     MessageCircle,
     MessageSquareText,
+    MessageSquareWarning,
     Network,
     NotebookPen,
     Palette,
@@ -573,6 +574,20 @@ const GROUPS: NavGroup[] = [
                 label: 'nav.exams',
                 href: '/teacher/exams',
                 icon: FileText,
+                requires: ['exams.teach'],
+            },
+            {
+                key: 'exam-rechecks',
+                label: 'exams.rechecks',
+                href: '/admin/rechecks',
+                icon: MessageSquareWarning,
+                requires: ['exams.manage'],
+            },
+            {
+                key: 'teacher-exam-rechecks',
+                label: 'exams.rechecks',
+                href: '/teacher/rechecks',
+                icon: MessageSquareWarning,
                 requires: ['exams.teach'],
             },
             {

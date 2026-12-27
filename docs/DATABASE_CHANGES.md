@@ -37,3 +37,16 @@ descriptions and capacities; section teacher, room, description and capacity fie
 and subject category and weekly-period fields. It also adds a tenant/session-scoped
 unique class-code index. It is an additive follow-up migration; keep applied migration
 history intact and verify deployed migration prerequisites before release.
+
+## Marks attempts, rechecks and Wifaq subjects
+
+Migration `madrasa/2028_01_14_000001_add_marks_attempts_rechecks_and_wifaq_papers.php` only adds:
+
+- `exams.academic_session_id` and `exams.marks_due_on`. Exams that name one of the madrasa's own sessions are tied to it.
+- `exam_sections`: the sections an exam is for. No row means the whole class.
+- `exam_mark_attempts`: each mark as it was every time a teacher submitted the paper.
+- `exam_rechecks`: requests to correct a locked mark. One open request for each mark, by a unique key.
+- `student_exam_summaries.missing_subjects`: what had no mark when the office published anyway.
+- `wifaq_papers` and `wifaq_marks`: the subjects of a darja in one year, and the marks of each student.
+
+It does not change or remove existing marks or results. The exam and Wifaq pages need it, so run it together with the new code.

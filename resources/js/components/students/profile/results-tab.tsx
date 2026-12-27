@@ -73,7 +73,9 @@ function ExamCard({ exam }: { exam: Exam }) {
                         [
                             [
                                 t('studentProfile.percentage'),
-                                words.percent(summary.percentage),
+                                summary.incomplete
+                                    ? '—'
+                                    : words.percent(summary.percentage),
                             ],
                             [
                                 t('exams.totalMarks'),
@@ -92,16 +94,20 @@ function ExamCard({ exam }: { exam: Exam }) {
                                 <span
                                     key="result"
                                     className={
-                                        summary.passed
-                                            ? 'text-success-ink'
-                                            : 'text-danger-ink'
+                                        summary.incomplete
+                                            ? 'text-warning-ink'
+                                            : summary.passed
+                                              ? 'text-success-ink'
+                                              : 'text-danger-ink'
                                     }
                                 >
                                     {[
                                         t(
-                                            summary.passed
-                                                ? 'exams.pass'
-                                                : 'exams.fail',
+                                            summary.incomplete
+                                                ? 'exams.incompleteResult'
+                                                : summary.passed
+                                                  ? 'exams.pass'
+                                                  : 'exams.fail',
                                         ),
                                         summary.grade,
                                     ]

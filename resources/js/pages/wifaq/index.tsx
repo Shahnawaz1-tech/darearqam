@@ -1,5 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { Download, Plus, Printer, Upload } from 'lucide-react';
+import { BookOpen, Download, Plus, Printer, Upload } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { AdminPageContent } from '@/components/admin/admin-page-content';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
@@ -14,7 +14,12 @@ import {
     type Option,
     type Paginated,
 } from '@/components/classwork/shared';
-import { cardClass, inputClass } from '@/components/exams/shared';
+import { cardClass, inputClass, type Mark } from '@/components/exams/shared';
+import {
+    WifaqMarks,
+    WifaqSubjects,
+    type WifaqPaper,
+} from '@/components/exams/wifaq-papers';
 import { FormDialog, useErrors } from '@/components/finance/dialogs';
 import {
     Pill,
@@ -58,12 +63,16 @@ type Row = {
     grade: string | null;
     outcome: string | null;
     published: boolean;
+    /** By subject. Empty where only the totals are recorded. */
+    marks: Record<string, Mark>;
 };
 
 type Candidate = { id: number; name: string; father: string | null };
 
 type Props = {
     rows: Paginated<Row>;
+    papers: WifaqPaper[];
+    suggestedPapers: { name: string; total: number }[];
     filters: {
         year: number;
         level: string;
@@ -99,6 +108,8 @@ type Draft = Record<number, Partial<Record<Name, string>>>;
 
 export default function Wifaq({
     rows,
+    papers,
+    suggestedPapers,
     filters,
     years,
     levels,
@@ -113,8 +124,9 @@ export default function Wifaq({
     const [search, setSearch] = useState(filters.search);
     const [draft, setDraft] = useState<Draft>({});
     const [dialog, setDialog] = useState<
-        'add' | 'upload' | 'publish' | 'unpublish' | null
+        'add' | 'upload' | 'publish' | 'unpublish' | 'subjects' | null
     >(null);
+    const [marking, setMarking] = useState<Row | null>(null);
     const [removing, setRemoving] = useState<Row | null>(null);
 
     const exam = { year: filters.year, level: filters.level };
@@ -141,7 +153,10 @@ export default function Wifaq({
         const saved = String(row[FIELDS[name]] ?? '');
         const value = draft[row.id]?.[name] ?? saved;
         const error = errors[`rows.${row.id}.${name}`];
-        const locked = row.published && name !== 'registration';
+        // Marks by subject add up by themselves.
+        const summed =
+            name.startsWith('marks') && Object.keys(row.marks).length > 0;
+        const locked = (row.published && name !== 'registration') || summed;
         const change = (next: string) =>
             setDraft((current) => {
                 const fields = { ...current[row.id], [name]: next };
@@ -156,6 +171,7 @@ export default function Wifaq({
             'aria-label': `${label}: ${row.name}`,
             'aria-invalid': Boolean(error),
             disabled: locked,
+            title: summed ? t('wifaq.summed') : undefined,
             className: `${inputClass} ${extra} disabled:opacity-60`,
         };
 
@@ -300,13 +316,18 @@ export default function Wifaq({
                               row,
                               'marks_obtained',
                               t('wifaq.obtained'),
-                              'max-w-24',
+                              'min-w-16 max-w-24',
                           ),
                   },
                   {
                       label: t('wifaq.total'),
                       cell: (row) =>
-                          box(row, 'marks_total', t('wifaq.total'), 'max-w-24'),
+                          box(
+                              row,
+                              'marks_total',
+                              t('wifaq.total'),
+                              'min-w-16 max-w-24',
+                          ),
                   },
                   {
                       label: t('wifaq.grade'),
@@ -331,7 +352,7 @@ export default function Wifaq({
               ];
 
     return (
-        <AdminPageContent>
+        <AdminPageContent className="exam-page">
             <Head title={t('wifaq.title')} />
             <AdminPageHeader
                 title={t('wifaq.title')}
@@ -493,6 +514,17 @@ export default function Wifaq({
                             <Upload className="size-4" />
                             {t('wifaq.upload')}
                         </Button>
+                        {filters.view === 'results' && (
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={dirty > 0}
+                                onClick={() => setDialog('subjects')}
+                            >
+                                <BookOpen className="size-4" />
+                                {t('wifaq.subjects')} ({n(papers.length)})
+                            </Button>
+                        )}
                         {filters.view === 'results' && summary.results > 0 && (
                             <Button
                                 size="sm"
@@ -528,6 +560,7 @@ export default function Wifaq({
                     label={level?.name ?? t('wifaq.title')}
                     rows={rows.data}
                     columns={columns}
+                    wide={filters.view === 'results'}
                     actions={(row) => {
                         const printable =
                             filters.view === 'results' && row.outcome !== null;
@@ -535,6 +568,18 @@ export default function Wifaq({
 
                         return (
                             <div className="flex flex-wrap justify-end gap-1">
+                                {filters.view === 'results' &&
+                                    papers.length > 0 &&
+                                    !row.published && (
+                                        <Button
+                                            size="sm"
+                                            variant="outline"
+                                            disabled={dirty > 0}
+                                            onClick={() => setMarking(row)}
+                                        >
+                                            {t('wifaq.enterMarks')}
+                                        </Button>
+                                    )}
                                 {printable && (
                                     <Button asChild size="sm" variant="ghost">
                                         <a
@@ -624,13 +669,28 @@ export default function Wifaq({
                         router.post(
                             publish.url(),
                             { ...exam, publish: dialog === 'publish' },
-                            {
-                                ...options(() => setDialog(null)),
-                                onFinish: () => setDialog(null),
-                            },
+                            options(undefined, () => setDialog(null)),
                         )
                     }
                     onClose={() => setDialog(null)}
+                />
+            )}
+            {dialog === 'subjects' && (
+                <WifaqSubjects
+                    exam={exam}
+                    title={level?.name ?? ''}
+                    papers={papers}
+                    suggested={suggestedPapers}
+                    onClose={() => setDialog(null)}
+                />
+            )}
+            {marking && (
+                <WifaqMarks
+                    exam={exam}
+                    row={marking}
+                    papers={papers}
+                    outcomes={outcomes}
+                    onClose={() => setMarking(null)}
                 />
             )}
             {removing && (

@@ -307,7 +307,7 @@ export function Table<Row extends { id: number | string }>({
     return (
         <div className="@container min-w-0">
             <div
-                className={`${cardClass} hidden overflow-x-auto !p-0 ${wide ? '@4xl:block' : '@2xl:block'}`}
+                className={`${cardClass} relative hidden overflow-x-auto !p-0 ${wide ? '@4xl:block' : '@2xl:block'}`}
             >
                 <table className="w-full text-sm">
                     <caption className="sr-only">{label}</caption>

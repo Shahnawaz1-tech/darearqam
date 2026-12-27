@@ -169,6 +169,8 @@ the shared service, BUG-10, and tests for every role and for two users saving at
 
 **Update, 27 December 2026:** an examination timetable for all classes in Settings, with hours, hall and supervisor and without overlaps. A subject taught in some sections only is asked of, counted for and printed for those sections alone. Tests: `ExamTimetableTest`, `ExamSectionPapersTest`.
 
+**Update, 28 December 2026 (attempts, rechecks and Wifaq):** a teacher submits the marks of a paper twice at most, then they are locked; both submissions are kept. A recheck with a reason goes to the office, and an approved one opens that student's one subject for a single correction. The office may change any mark with a reason, and every change is recorded. An exam can be for some sections only. An exam with missing marks is published only when the office says so with a reason, and an unfinished result then has no percentage, grade or position. Wifaq results can be entered by subject or imported from a spreadsheet; no official Wifaq API was found, so nothing is fetched from Wifaq. Students and parents see the madrasa's and Wifaq's results apart on one page. Tests: `Exams/MarksAttemptsTest`, `Exams/RecheckTest`, `Exams/SectionsAndIncompleteResultsTest`, `Exams/FamilyResultsTest`, `Wifaq/WifaqTest`. Checked in a browser on a throwaway MySQL database. The migration `2028_01_14_000001` was run on `darearqam_db` the same day, after a backup that was restored and compared elsewhere. Not yet tried by madrasa staff.
+
 **Required improvements:** exam list, create and edit; marks entry by class and subject; review, publish and unlock; report cards with Urdu names.
 
 **Dependencies:** phases 5 and 6.

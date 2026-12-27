@@ -186,7 +186,7 @@ class DashboardController extends Controller
         $clock = app(SessionClock::class);
         $session = $clock->current();
         // Coming exams first, the nearest on top; then those held whose results are not out.
-        $exams = $classIds->isEmpty() ? collect() : Exam::query()->notCancelled()
+        $exams = $classIds->isEmpty() ? collect() : Exam::query()->notCancelled()->forSections(app(ClassAccess::class)->sectionLimits($user))
             ->where('is_published', false)->whereIn('class_id', $classIds->all())
             ->with('class:id,name,tenant_id')->get(['id', 'title', 'type', 'exam_date', 'class_id'])
             ->map(fn (Exam $exam): array => [
