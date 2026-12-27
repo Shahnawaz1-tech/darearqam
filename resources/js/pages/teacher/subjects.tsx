@@ -36,6 +36,9 @@ type Subject = {
     class_id: number;
     class_name: string;
     class_type: string;
+    /** Only named when the teacher does not have the whole class. */
+    sections: string[];
+    can_update: boolean;
     is_active: boolean;
     total_marks: number;
     is_mine: boolean;
@@ -148,7 +151,11 @@ function SubjectCard({
                         <bdi>{subject.name}</bdi>
                     </h2>
                     <p className="mt-0.5 text-sm break-words text-muted-foreground">
-                        <bdi>{subject.class_name}</bdi>
+                        <bdi>
+                            {[subject.class_name, subject.sections.join(', ')]
+                                .filter(Boolean)
+                                .join(' · ')}
+                        </bdi>
                         {subject.code && (
                             <>
                                 {' · '}
@@ -185,7 +192,7 @@ function SubjectCard({
                         {copy.attendance}
                     </Link>
                 </Button>
-                {subject.is_mine && (
+                {subject.can_update && (
                     <Button size="sm" variant="outline" onClick={onEdit}>
                         <Pencil aria-hidden="true" />
                         {copy.editDescription}

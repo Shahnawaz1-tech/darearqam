@@ -83,7 +83,11 @@ class ResultCardPrinter
      */
     public function marksSheet(Exam $exam, Collection $papers, Collection $students): Response
     {
-        return $this->page('documents.marks-sheet', $exam, ['papers' => $papers, 'students' => $students]);
+        return $this->page('documents.marks-sheet', $exam, [
+            'papers' => $papers->map(fn (array $paper): array => [
+                ...$paper, 'students' => $students->filter(fn (Student $student): bool => $this->results->learns($paper, $student->section_id))->values(),
+            ]),
+        ]);
     }
 
     /** @param array<string, mixed> $data */

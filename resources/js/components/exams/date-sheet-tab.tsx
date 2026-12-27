@@ -8,17 +8,14 @@ import {
     Wand2,
 } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
-import {
-    formatClock,
-    useSave,
-    weekdayName,
-} from '@/components/classwork/shared';
+import { useSave, weekdayName } from '@/components/classwork/shared';
 import { useErrors } from '@/components/finance/dialogs';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
 import { cardClass, formatDate, inputClass, type Paper } from './shared';
 import { useLeaveGuard } from './use-leave-guard';
+import { clockSpan } from './watch-duties';
 
 export type SubjectOption = {
     id: number;
@@ -48,6 +45,14 @@ const stamp = (date: string) => Date.parse(`${date}T00:00:00Z`);
 const weekday = (date: string) => new Date(stamp(date)).getUTCDay();
 const after = (date: string, days: number) =>
     new Date(stamp(date) + days * DAY).toISOString().slice(0, 10);
+
+/** A paper without an end only takes its first minute, as on the server. */
+const sameHours = (one: Paper, two: Paper) =>
+    one.time === two.time ||
+    (one.time !== null &&
+        two.time !== null &&
+        ((one.time < two.time && two.time < (one.ends_at ?? '')) ||
+            (two.time < one.time && one.time < (two.ends_at ?? ''))));
 
 /** The papers of an exam: when, where, and out of how many marks. */
 export function DateSheetTab({
@@ -94,6 +99,7 @@ export function DateSheetTab({
                 passing_marks: subject.passing_marks,
                 date: null,
                 time: null,
+                ends_at: null,
                 hall: null,
             },
         ]);
@@ -105,7 +111,7 @@ export function DateSheetTab({
             (other) =>
                 other.subject_id !== row.subject_id &&
                 other.date === row.date &&
-                other.time === row.time,
+                sameHours(row, other),
         );
         if (clash) return t('exams.sameTime', { subject: clash.name });
 
@@ -124,6 +130,7 @@ export function DateSheetTab({
                     subject_id: row.subject_id,
                     date: row.date || null,
                     time: row.time || null,
+                    ends_at: (row.time && row.ends_at) || null,
                     hall: row.hall || null,
                     total_marks: row.total_marks,
                     passing_marks: row.passing_marks,
@@ -134,7 +141,7 @@ export function DateSheetTab({
     }
 
     const columns =
-        '@3xl:grid-cols-[minmax(8rem,1.3fr)_10.5rem_8rem_minmax(7rem,1fr)_5.5rem_5.5rem_2.25rem]';
+        '@3xl:grid-cols-[minmax(8rem,1.3fr)_9.5rem_7.5rem_7.5rem_minmax(6rem,1fr)_5rem_5rem_2.25rem]';
 
     return (
         <section className="grid gap-3">
@@ -224,6 +231,9 @@ export function DateSheetTab({
                                     ...row,
                                     date,
                                     time: plan.time || row.time,
+                                    ends_at: plan.time
+                                        ? plan.ends_at || null
+                                        : row.ends_at,
                                     hall: plan.hall || row.hall,
                                 };
                             }),
@@ -289,12 +299,11 @@ export function DateSheetTab({
                                     </td>
                                     <td className="px-4 py-3 whitespace-nowrap">
                                         <bdi>
-                                            {paper.time
-                                                ? formatClock(
-                                                      paper.time,
-                                                      locale,
-                                                  )
-                                                : '—'}
+                                            {clockSpan(
+                                                paper.time,
+                                                paper.ends_at,
+                                                locale,
+                                            ) || '—'}
                                         </bdi>
                                     </td>
                                     <td className="px-4 py-3">
@@ -329,7 +338,8 @@ export function DateSheetTab({
                             >
                                 <span>{t('exams.chooseSubject')}</span>
                                 <span>{t('exams.field.date')}</span>
-                                <span>{t('exams.time')}</span>
+                                <span>{t('timetable.from')}</span>
+                                <span>{t('timetable.to')}</span>
                                 <span>{t('exams.field.hall')}</span>
                                 <span>{t('exams.totalMarks')}</span>
                                 <span>{t('exams.passMarks')}</span>
@@ -380,7 +390,7 @@ export function DateSheetTab({
                                                     }
                                                 />
                                             </Cell>
-                                            <Cell label={t('exams.time')}>
+                                            <Cell label={t('timetable.from')}>
                                                 <input
                                                     type="time"
                                                     className={inputClass}
@@ -395,9 +405,29 @@ export function DateSheetTab({
                                                     }
                                                 />
                                             </Cell>
+                                            <Cell label={t('timetable.to')}>
+                                                <input
+                                                    type="time"
+                                                    className={inputClass}
+                                                    disabled={!row.time}
+                                                    value={
+                                                        (row.time &&
+                                                            row.ends_at) ??
+                                                        ''
+                                                    }
+                                                    onChange={(event) =>
+                                                        change(row.subject_id, {
+                                                            ends_at:
+                                                                event.target
+                                                                    .value ||
+                                                                null,
+                                                        })
+                                                    }
+                                                />
+                                            </Cell>
                                             <Cell
                                                 label={t('exams.field.hall')}
-                                                className="col-span-2 @3xl:col-span-1"
+                                                className="@3xl:col-span-1"
                                             >
                                                 <input
                                                     dir="auto"
@@ -513,7 +543,12 @@ export function DateSheetTab({
                                           marks: n(total),
                                       })
                             }
-                            error={errors.papers}
+                            error={
+                                errors.papers ??
+                                Object.entries(errors).find(([key]) =>
+                                    key.startsWith('papers.'),
+                                )?.[1]
+                            }
                             dirty={dirty}
                             processing={processing}
                             label={t('exams.saveDateSheet')}
@@ -588,6 +623,7 @@ export function SaveBar({
 type Plan = {
     first: string;
     time: string;
+    ends_at: string;
     hall: string;
     gap: number;
     skipOff: boolean;
@@ -609,6 +645,7 @@ function FillDates({
     const [plan, setPlan] = useState<Plan>({
         first: startsOn ?? '',
         time: '',
+        ends_at: '',
         hall: '',
         gap: 0,
         skipOff: true,
@@ -628,7 +665,7 @@ function FillDates({
             <p className="text-sm text-muted-foreground">
                 {t('exams.fillDatesHint')}
             </p>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
                 <Cell label={t('exams.firstPaper')} always>
                     <input
                         type="date"
@@ -640,13 +677,24 @@ function FillDates({
                         }
                     />
                 </Cell>
-                <Cell label={t('exams.time')} always>
+                <Cell label={t('timetable.from')} always>
                     <input
                         type="time"
                         className={inputClass}
                         value={plan.time}
                         onChange={(event) =>
                             setPlan({ ...plan, time: event.target.value })
+                        }
+                    />
+                </Cell>
+                <Cell label={t('timetable.to')} always>
+                    <input
+                        type="time"
+                        className={inputClass}
+                        disabled={plan.time === ''}
+                        value={plan.time === '' ? '' : plan.ends_at}
+                        onChange={(event) =>
+                            setPlan({ ...plan, ends_at: event.target.value })
                         }
                     />
                 </Cell>

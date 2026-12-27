@@ -19,6 +19,7 @@
 <body>
     <div class="toolbar"><button type="button" onclick="window.print()">{{ __('Print or save as PDF') }}</button></div>
     @foreach ($papers as $paper)
+        @php($students = $paper['students'])
         <section @class(['sheet', 'one-page' => $students->count() > 20 && $students->count() <= 30])>
             @include('documents.partials.exam-letterhead', ['heading' => __('Marks sheet'), 'under' => [$exam->title, $exam->academic_year ?: $exam->session]])
             <div class="who">

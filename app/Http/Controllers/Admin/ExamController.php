@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Services\Attendance\AttendanceSettings;
 use App\Services\Attendance\SessionClock;
 use App\Services\ExamResultService;
+use App\Services\ExamTimetable;
 use App\Services\ResultCardPrinter;
 use App\Support\ResultRules;
 use App\Support\SafeCsv;
@@ -111,7 +112,8 @@ class ExamController extends Controller
         $canEdit = Gate::allows('update', $exam);
         $students = $this->results->rosterFor($exam, $user)
             ->orderBy('students.name')
-            ->get(['students.id', 'students.name', 'students.father_name', 'students.admission_number', 'students.roll_number']);
+            ->get(['students.id', 'students.name', 'students.father_name', 'students.admission_number', 'students.roll_number', 'students.section_id']);
+        $papers = $this->results->papers($exam);
         $marks = Result::query()
             ->where('exam_id', $exam->id)
             ->whereIn('student_id', $students->pluck('id'))
@@ -127,7 +129,7 @@ class ExamController extends Controller
                 'announced' => $exam->datesheet_announced_at !== null,
                 'cancelReason' => $exam->cancel_reason,
             ],
-            'papers' => $this->results->papers($exam),
+            'papers' => $papers,
             'subjects' => $canEdit
                 ? $this->results->classSubjects($exam)->map(fn ($subject): array => [
                     'id' => $subject->id,
@@ -144,6 +146,9 @@ class ExamController extends Controller
                 'marks' => (object) ($marks->get($student->id)?->mapWithKeys(fn (Result $result): array => [
                     $result->subject_id => ['marks' => $result->is_absent ? null : (int) $result->marks_obtained, 'absent' => (bool) $result->is_absent],
                 ])->all() ?? []),
+                // Papers that only other sections write.
+                'skips' => $papers->reject(fn (array $paper): bool => $this->results->learns($paper, $student->section_id)
+                    || $marks->get($student->id)?->contains('subject_id', $paper['subject_id']))->pluck('subject_id')->values(),
                 'summary' => ($summary = $summaries->get($student->id)) === null ? null : [
                     'obtained' => $summary['obtained_marks'],
                     'total' => $summary['total_marks'],
@@ -264,7 +269,7 @@ class ExamController extends Controller
     /**
      * Save the date sheet: the whole list of papers as it should be.
      */
-    public function updatePapers(Request $request, Exam $exam): RedirectResponse
+    public function updatePapers(Request $request, Exam $exam, ExamTimetable $timetable): RedirectResponse
     {
         Gate::authorize('update', $exam);
         $this->refuseCancelled($exam);
@@ -273,12 +278,14 @@ class ExamController extends Controller
             'papers.*.subject_id' => ['required', 'integer', 'distinct'],
             'papers.*.date' => ['nullable', 'date'],
             'papers.*.time' => ['nullable', 'date_format:H:i'],
+            'papers.*.ends_at' => ['nullable', 'date_format:H:i', 'after:papers.*.time'],
             'papers.*.hall' => ['nullable', 'string', 'max:80'],
             'papers.*.total_marks' => ['required', 'integer', 'min:1', 'max:1000'],
             'papers.*.passing_marks' => ['required', 'integer', 'min:0', 'lte:papers.*.total_marks'],
         ]);
 
-        DB::transaction(function () use ($exam, $validated): void {
+        DB::transaction(function () use ($exam, $validated, $timetable): void {
+            $timetable->lock();
             $exam = Exam::query()->whereKey($exam->id)->lockForUpdate()->firstOrFail();
             if ($exam->is_published) {
                 throw ValidationException::withMessages(['papers' => __('Unpublish the results before changing the subjects.')]);
@@ -291,6 +298,7 @@ class ExamController extends Controller
                 ->selectRaw('subject_id, max(marks_obtained) as highest')
                 ->pluck('highest', 'subject_id');
             $kept = [];
+            $saved = [];
 
             foreach ($validated['papers'] as $paper) {
                 $subjectId = (int) $paper['subject_id'];
@@ -302,12 +310,13 @@ class ExamController extends Controller
                     throw ValidationException::withMessages(['papers' => __(':subject: a student already has more marks than this total.', ['subject' => $name])]);
                 }
 
-                ExamSubject::query()->updateOrCreate(
+                $saved[] = ExamSubject::query()->updateOrCreate(
                     ['exam_id' => $exam->id, 'subject_id' => $subjectId],
                     [
                         'subject' => $name,
                         'date' => $paper['date'] ?? null,
                         'time' => $paper['time'] ?? null,
+                        'ends_at' => isset($paper['time']) ? $paper['ends_at'] ?? null : null,
                         'hall' => $paper['hall'] ?? null,
                         'total_marks' => $paper['total_marks'],
                         'passing_marks' => $paper['passing_marks'],
@@ -321,6 +330,10 @@ class ExamController extends Controller
                 throw ValidationException::withMessages(['papers' => __('A subject with marks cannot be removed. Clear its marks first.')]);
             }
             ExamSubject::query()->where('exam_id', $exam->id)->whereIn('subject_id', $removed)->delete();
+            // Only now: two papers may have changed places.
+            foreach ($saved as $paper) {
+                $timetable->refuseClash($exam, $paper, 'papers', 'papers');
+            }
 
             $dates = array_filter(array_column($validated['papers'], 'date'));
             if ($dates !== []) {
@@ -762,6 +775,7 @@ class ExamController extends Controller
             'className' => $names[$paper->getAttribute('class_id')] ?? null,
             'date' => $paper->date?->toDateString(),
             'time' => $paper->time === null ? null : substr($paper->time, 0, 5),
+            'endsAt' => $paper->ends_at === null ? null : substr($paper->ends_at, 0, 5),
             'hall' => $paper->hall ?: $paper->getAttribute('exam_hall'),
         ], $papers->all()));
     }

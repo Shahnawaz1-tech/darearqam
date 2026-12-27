@@ -195,7 +195,7 @@ test('the board shows every role of every class, and who has it', function () {
     openAs($a['owner'], $a['tenant'])->get(route('admin.teacher-assignments.index'))->assertOk()
         ->assertInertia(fn (Page $page) => $page->component('admin/teacher-assignments')->where('view', 'classes')->where('canManage', true)->has('board', 2)
             ->where('board.0.teacher', $teacher)->has('board.0.sections', 1)->where('board.0.sections.0.teacher', $teacher)->where('board.0.sections.0.assistant', null)
-            ->where('board.0.subjects.0', ['id' => $subject->id, 'name' => 'Fiqh', 'teacher' => null, 'periods' => 4, 'also_in' => ['Class 2']])
+            ->where('board.0.subjects.0', ['id' => $subject->id, 'name' => 'Fiqh', 'teacher' => null, 'periods' => 4, 'also_in' => ['Class 2'], 'only' => null, 'own' => []])
             ->where('board.1.teacher', null)->where('board.1.subjects.0.also_in', ['Class 1']));
 
     // The teacher of the shared subject changes in both classes at once.

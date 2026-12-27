@@ -167,6 +167,8 @@ the shared service, BUG-10, and tests for every role and for two users saving at
 
 **Current status (2026-12-26):** screens built for the exam list, date sheet, marks, results and history, with A4 prints; steps are in `MADRASA_WORKFLOWS.md`. Checked in a browser on a sample database in English and Urdu, on phone, tablet and desktop widths. Not yet checked by madrasa staff on real data.
 
+**Update, 27 December 2026:** an examination timetable for all classes in Settings, with hours, hall and supervisor and without overlaps. A subject taught in some sections only is asked of, counted for and printed for those sections alone. Tests: `ExamTimetableTest`, `ExamSectionPapersTest`.
+
 **Required improvements:** exam list, create and edit; marks entry by class and subject; review, publish and unlock; report cards with Urdu names.
 
 **Dependencies:** phases 5 and 6.
@@ -181,6 +183,8 @@ the shared service, BUG-10, and tests for every role and for two users saving at
 
 **Update, 27 December 2026:** the teacher, parent and student home pages, the daily Hifz page and the teacher's subjects were rebuilt on the shared components. Parents now follow homework. Tests: `TeacherPortalTest`, `ParentChildPageTest`, `Student/StudentPortalTest`. Not yet tried by staff or families.
 
+**Update, 27 December 2026 (academic settings):** teacher assignments, class and examination timetables are managed in Settings; the class diary has a section, a subject and the classwork; a teacher sees only the assigned sections and subjects and changes only the own entries; student and parent see the same work. Test: `SectionWorkTest`. The migration `2028_01_13_000001` was run on `darearqam_db` the same day.
+
 **Required improvements:** first hide unconnected controls; then add homework creation and grading, leave decisions, remarks, class diary and message replies, one workflow at a time; add timetable management.
 
 **Dependencies:** phase 3.
@@ -192,6 +196,8 @@ the shared service, BUG-10, and tests for every role and for two users saving at
 ## Phase 9: Academic and student record integrity (Medium)
 
 **Current status:** partial.
+
+**Update, 27 December 2026:** places are counted for each section, and admission takes the first section with room under a lock, so two admissions at once cannot overfill it. Published results keep the sections that wrote each paper. Tests: `AdmissionSeatTest`, `ExamSectionPapersTest`.
 
 **Required improvements:** keep subjects when they are not sent; update enrolment when a section changes; check status and capacity in promotion and transfer; add branch transfer; reject future attendance; keep attendance history.
 

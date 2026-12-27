@@ -10,6 +10,7 @@ use App\Models\AdmissionApplication;
 use App\Models\Branch;
 use App\Models\FeeStructure;
 use App\Models\MadrasaClass;
+use App\Models\SectionSubject;
 use App\Models\Student;
 use App\Models\StudentPlacement;
 use App\Models\StudentSection;
@@ -359,6 +360,7 @@ class ClassController extends Controller
             // The class's own subjects cannot be taken from it here, only shared ones.
             $wanted = Subject::query()->whereKey($validated['subject_ids'])->pluck('id')->merge($class->subjects()->pluck('id'))->unique();
             DB::table('class_subject')->where('tenant_id', $class->tenant_id)->where('class_id', $class->id)->whereNotIn('subject_id', $wanted)->delete();
+            SectionSubject::query()->whereIn('section_id', $class->sections()->select('id'))->whereNotIn('subject_id', $wanted)->delete();
             foreach ($wanted as $subjectId) {
                 DB::table('class_subject')->insertOrIgnore([
                     'tenant_id' => $class->tenant_id, 'class_id' => $class->id, 'subject_id' => $subjectId, 'created_at' => now(), 'updated_at' => now(),

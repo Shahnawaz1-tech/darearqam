@@ -120,6 +120,10 @@ class AcademicOptions
             ->when(! $archived, fn ($query) => $query->whereNull('archived_at'))
             ->withCount(['students as taken' => fn ($query) => $query->where('status', 'active')])
             ->orderBy('sort_order')->orderBy('name')->get()->groupBy('class_id');
+        // A teacher of single sections chooses only between those.
+        foreach ($this->classes->sectionLimits($user) as $classId => $own) {
+            $sections->put($classId, $sections->get($classId, new Records)->whereIn('id', $own));
+        }
         $seats = fn (MadrasaClass|StudentSection $place): ?int => $place->capacity === null ? null : max(0, $place->capacity - (int) $place->getAttribute('taken'));
 
         return array_values($classes->map(fn (MadrasaClass $class): array => [

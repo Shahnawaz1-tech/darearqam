@@ -44,7 +44,6 @@ class StoreStudentRequest extends FormRequest
     public function studentRules(): array
     {
         $tenantId = app(TenantContext::class)->current()?->id;
-        $classId = $this->integer('class_id');
         $branchId = $this->user()?->isBranchAdmin()
             ? app(StudentAccess::class)->authorizedBranchId($this->user())
             : ($this->filled('branch_id') ? $this->integer('branch_id') : null);
@@ -72,7 +71,8 @@ class StoreStudentRequest extends FormRequest
             'class_id' => [Rule::requiredIf(fn (): bool => $this->boolean('admission_mode')), 'nullable', 'integer', Rule::exists('classes', 'id')->where('tenant_id', $tenantId)],
             'requested_class' => ['nullable', 'string', 'max:100'],
             'admission_approved' => ['nullable', 'boolean'],
-            'section_id' => [Rule::requiredIf(fn (): bool => $this->boolean('admission_mode') && $classId > 0 && StudentSection::query()->where('tenant_id', $tenantId)->where('class_id', $classId)->where('is_active', true)->where(fn ($query) => $query->whereNull('branch_id')->orWhere('branch_id', $branchId))->exists()), 'nullable', 'integer', Rule::exists('student_sections', 'id')->where(fn ($query) => $query
+            // Without one, an admission gets the first section with room: see StudentPlacementCapacity.
+            'section_id' => ['nullable', 'integer', Rule::exists('student_sections', 'id')->where(fn ($query) => $query
                 ->where('tenant_id', $tenantId)
                 ->where('class_id', $this->input('class_id'))
                 ->where(fn ($nested) => $nested->whereNull('branch_id')->orWhere('branch_id', $branchId))

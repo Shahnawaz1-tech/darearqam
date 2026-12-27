@@ -6,8 +6,8 @@ use App\Models\MadrasaClass;
 use App\Models\Subject;
 use App\Models\User;
 use App\Support\StudentAccess;
+use App\Support\TeacherScope;
 use App\Tenancy\TenantContext;
-use Illuminate\Support\Facades\DB;
 
 class SubjectPolicy
 {
@@ -34,10 +34,9 @@ class SubjectPolicy
                 || $subject->classes()->where('classes.branch_id', $branchId)->exists());
         }
 
-        // Teacher can view only subjects assigned to them
+        // A teacher sees the subjects they take, and those of a class or section that is theirs.
         if ($this->isStaff($user)) {
-            return (int) $subject->teacher_id === (int) $user->id
-                || $this->teacherAssignedToClass($user, (int) $subject->class_id);
+            return app(TeacherScope::class)->takes($user, $subject) !== [];
         }
 
         return false;
@@ -93,21 +92,6 @@ class SubjectPolicy
         return $user->tenants()
             ->whereKey($tenant->getKey())
             ->wherePivotIn('role', ['staff', 'member'])
-            ->exists();
-    }
-
-    private function teacherAssignedToClass(User $user, int $classId): bool
-    {
-        $tenant = app(TenantContext::class)->current();
-
-        if ($tenant === null) {
-            return false;
-        }
-
-        return DB::table('teacher_class')
-            ->where('tenant_id', $tenant->getKey())
-            ->where('user_id', $user->id)
-            ->where('class_id', $classId)
             ->exists();
     }
 }

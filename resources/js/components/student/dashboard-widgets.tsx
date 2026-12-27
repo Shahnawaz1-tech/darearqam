@@ -1,6 +1,7 @@
 import { FileText } from 'lucide-react';
 import { formatDate } from '@/components/exams/shared';
 import { cardClass } from '@/components/exams/shared';
+import { clockSpan } from '@/components/exams/watch-duties';
 import { formatClock } from '@/components/classwork/shared';
 import { Pill } from '@/components/finance/shared';
 import { Button } from '@/components/ui/button';
@@ -135,6 +136,7 @@ export type StudentExam = {
     date: string | null;
     subject: string | null;
     time: string | null;
+    endsAt: string | null;
     hall: string | null;
 };
 
@@ -175,7 +177,11 @@ export function ExamDates({ exams }: { exams: StudentExam[] }) {
                         {exam.time && (
                             <bdi className="block text-xs text-muted-foreground">
                                 {/^\d\d:\d\d/.test(exam.time)
-                                    ? formatClock(exam.time.slice(0, 5), locale)
+                                    ? clockSpan(
+                                          exam.time.slice(0, 5),
+                                          exam.endsAt?.slice(0, 5) ?? null,
+                                          locale,
+                                      )
                                     : exam.time}
                             </bdi>
                         )}

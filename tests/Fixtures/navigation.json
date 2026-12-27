@@ -41,12 +41,6 @@
             ],
             "academics": [
                 "/admin/academics",
-                "/admin/academic-sessions",
-                "/admin/departments",
-                "/admin/classes",
-                "/admin/sections",
-                "/admin/subjects",
-                "/admin/timetable",
                 "/admin/miqdar/dashboard",
                 "/admin/syllabus"
             ],
@@ -55,7 +49,7 @@
                 "/admin/class-diary",
                 "/admin/remarks"
             ],
-            "staff": ["/admin/staff", "/admin/teacher-assignments"],
+            "staff": ["/admin/staff"],
             "attendance": [
                 "/admin/attendance",
                 "/admin/attendance/dashboard",
@@ -63,7 +57,6 @@
                 "/attendance/scan",
                 "/admin/leave-requests"
             ],
-            "quran": ["/admin/hifz"],
             "exams": ["/admin/exams", "/admin/wifaq"],
             "finance": [
                 "/admin/fees/setup",
@@ -84,8 +77,6 @@
                 "/admin/documents/student-reports",
                 "/admin/reports"
             ],
-            "hostel": ["/hostel"],
-            "library": ["/library", "/library/loans", "/my/library"],
             "communication": [
                 "/admin/notices",
                 "/admin/messages",
@@ -97,6 +88,14 @@
                 "/admin/branches",
                 "/admin/homepage",
                 "/admin/plan",
+                "/admin/academic-sessions",
+                "/admin/departments",
+                "/admin/classes",
+                "/admin/sections",
+                "/admin/subjects",
+                "/admin/teacher-assignments",
+                "/admin/timetable",
+                "/admin/exam-timetable",
                 "/admin/admission-settings",
                 "/admin/settings/attendance-alerts"
             ],
@@ -150,12 +149,6 @@
             ],
             "academics": [
                 "/admin/academics",
-                "/admin/academic-sessions",
-                "/admin/departments",
-                "/admin/classes",
-                "/admin/sections",
-                "/admin/subjects",
-                "/admin/timetable",
                 "/admin/miqdar/dashboard",
                 "/admin/syllabus"
             ],
@@ -164,7 +157,7 @@
                 "/admin/class-diary",
                 "/admin/remarks"
             ],
-            "staff": ["/admin/staff", "/admin/teacher-assignments"],
+            "staff": ["/admin/staff"],
             "attendance": [
                 "/admin/attendance",
                 "/admin/attendance/dashboard",
@@ -172,7 +165,6 @@
                 "/attendance/scan",
                 "/admin/leave-requests"
             ],
-            "quran": ["/admin/hifz"],
             "exams": ["/admin/exams", "/admin/wifaq"],
             "finance": [
                 "/admin/fees/setup",
@@ -193,8 +185,6 @@
                 "/admin/documents/student-reports",
                 "/admin/reports"
             ],
-            "hostel": ["/hostel"],
-            "library": ["/library", "/library/loans", "/my/library"],
             "communication": [
                 "/admin/notices",
                 "/admin/messages",
@@ -206,6 +196,14 @@
                 "/admin/branches",
                 "/admin/homepage",
                 "/admin/plan",
+                "/admin/academic-sessions",
+                "/admin/departments",
+                "/admin/classes",
+                "/admin/sections",
+                "/admin/subjects",
+                "/admin/teacher-assignments",
+                "/admin/timetable",
+                "/admin/exam-timetable",
                 "/admin/admission-settings",
                 "/admin/settings/attendance-alerts"
             ],
@@ -253,11 +251,6 @@
             ],
             "academics": [
                 "/admin/academics",
-                "/admin/departments",
-                "/admin/classes",
-                "/admin/sections",
-                "/admin/subjects",
-                "/admin/timetable",
                 "/admin/miqdar/dashboard",
                 "/admin/syllabus"
             ],
@@ -266,7 +259,7 @@
                 "/admin/class-diary",
                 "/admin/remarks"
             ],
-            "staff": ["/admin/staff", "/admin/teacher-assignments"],
+            "staff": ["/admin/staff"],
             "attendance": [
                 "/admin/attendance",
                 "/admin/attendance/dashboard",
@@ -274,7 +267,6 @@
                 "/attendance/scan",
                 "/admin/leave-requests"
             ],
-            "quran": ["/admin/hifz"],
             "exams": ["/admin/exams", "/admin/wifaq"],
             "finance": [
                 "/admin/fees/setup",
@@ -295,14 +287,21 @@
                 "/admin/documents/student-reports",
                 "/admin/reports"
             ],
-            "hostel": ["/hostel"],
-            "library": ["/library", "/library/loans", "/my/library"],
             "communication": [
                 "/admin/notices",
                 "/admin/messages",
                 "/admin/contact-inquiries"
             ],
-            "settings": ["/admin/admission-settings"],
+            "settings": [
+                "/admin/departments",
+                "/admin/classes",
+                "/admin/sections",
+                "/admin/subjects",
+                "/admin/teacher-assignments",
+                "/admin/timetable",
+                "/admin/exam-timetable",
+                "/admin/admission-settings"
+            ],
             "account": ["/admin/users", "/settings/profile", "/offline/setup"]
         }
     },
@@ -330,8 +329,6 @@
                 "/admin/cash-book",
                 "/my/salary"
             ],
-            "hostel": ["/hostel"],
-            "library": ["/library", "/library/loans", "/my/library"],
             "account": ["/settings/profile", "/offline/setup"]
         }
     },
@@ -347,8 +344,6 @@
         "menu": {
             "academics": ["/operator/syllabus"],
             "finance": ["/my/salary"],
-            "hostel": ["/hostel"],
-            "library": ["/library", "/library/loans", "/my/library"],
             "account": ["/settings/profile"]
         }
     },
@@ -392,8 +387,6 @@
             "quran": ["/teacher/hifz"],
             "exams": ["/teacher/exams", "/teacher/performance"],
             "finance": ["/my/salary"],
-            "hostel": ["/hostel"],
-            "library": ["/library", "/library/loans", "/my/library"],
             "communication": ["/teacher/notices", "/teacher/messages"],
             "account": [
                 "/admin/users",
@@ -442,8 +435,6 @@
             "quran": ["/teacher/hifz"],
             "exams": ["/teacher/exams", "/teacher/performance"],
             "finance": ["/my/salary"],
-            "hostel": ["/hostel"],
-            "library": ["/library", "/library/loans", "/my/library"],
             "communication": ["/teacher/notices", "/teacher/messages"],
             "account": [
                 "/admin/users",
@@ -465,12 +456,14 @@
         "menu": {
             "overview": ["/student/dashboard"],
             "academics": ["/student/courses", "/student/timetable"],
-            "classwork": ["/student/homework", "/student/class-diary"],
+            "classwork": [
+                "/student/homework",
+                "/student/class-diary",
+                "/student/remarks"
+            ],
             "attendance": ["/student/attendance", "/student/leave-requests"],
             "exams": ["/student/results"],
             "finance": ["/student/fees"],
-            "hostel": ["/my/hostel"],
-            "library": ["/my/library"],
             "communication": ["/student/notices", "/student/discussions"],
             "account": [
                 "/student/profile",
@@ -488,7 +481,6 @@
         ],
         "menu": {
             "overview": ["/parent/dashboard"],
-            "hostel": ["/my/hostel"],
             "account": ["/settings/profile", "/offline/setup"]
         }
     }

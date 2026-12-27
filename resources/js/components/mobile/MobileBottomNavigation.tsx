@@ -31,7 +31,7 @@ export function MobileBottomNavigation({
         },
         ...pages.map((item) => ({
             key: item.key,
-            label: t(item.label),
+            label: t(item.tabLabel ?? item.label),
             href: item.href,
             icon: item.icon,
             isActive: active?.item.key === item.key,

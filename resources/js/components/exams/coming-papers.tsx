@@ -1,8 +1,8 @@
 import { Link } from '@inertiajs/react';
 import { Clock, MapPin } from 'lucide-react';
-import { formatClock } from '@/components/classwork/shared';
 import { useI18n } from '@/lib/i18n';
 import { cardClass } from './shared';
+import { clockSpan } from './watch-duties';
 
 export type ComingPaper = {
     id: number;
@@ -12,6 +12,7 @@ export type ComingPaper = {
     className: string | null;
     date: string;
     time: string | null;
+    endsAt: string | null;
     hall: string | null;
 };
 
@@ -88,8 +89,9 @@ export function ComingPapers({
                                                     className="size-3.5"
                                                 />
                                                 <bdi>
-                                                    {formatClock(
+                                                    {clockSpan(
                                                         paper.time,
+                                                        paper.endsAt,
                                                         locale,
                                                     )}
                                                 </bdi>

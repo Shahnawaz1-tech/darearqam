@@ -3,6 +3,7 @@
 namespace App\Services\Academics;
 
 use App\Models\MadrasaClass;
+use App\Models\SectionSubject;
 use App\Models\StudentSection;
 use App\Models\Subject;
 use App\Models\TeacherAssignment;
@@ -74,6 +75,27 @@ class TeacherAssignments
         }
     }
 
+    /** One more teacher who may work in the whole class, whatever roles they have in it. */
+    public function addExtraTeacher(MadrasaClass $class, int $teacherId): void
+    {
+        if (! $this->isExtraTeacher($class, $teacherId)) {
+            $this->grant($teacherId, $class->id, automatic: false);
+        }
+    }
+
+    public function removeExtraTeacher(MadrasaClass $class, int $teacherId, ?User $by): void
+    {
+        DB::transaction(function () use ($class, $teacherId, $by): void {
+            $this->rights()->where('class_id', $class->id)->where('user_id', $teacherId)->whereNull('course_id')->where('is_automatic', false)->delete();
+            $this->sync($class, $by);
+        });
+    }
+
+    public function isExtraTeacher(MadrasaClass $class, int $teacherId): bool
+    {
+        return $this->rights()->where('class_id', $class->id)->where('user_id', $teacherId)->whereNull('course_id')->where('is_automatic', false)->exists();
+    }
+
     /**
      * The same from the teacher's side: the classes one teacher may open.
      *
@@ -115,6 +137,8 @@ class TeacherAssignments
             StudentSection::query()->where('teacher_id', $teacher->id)->update(['teacher_id' => null]);
             StudentSection::query()->where('assistant_teacher_id', $teacher->id)->update(['assistant_teacher_id' => null]);
             Subject::query()->where('teacher_id', $teacher->id)->update(['teacher_id' => null]);
+            SectionSubject::query()->where('teacher_id', $teacher->id)->where('is_limit', false)->delete();
+            SectionSubject::query()->where('teacher_id', $teacher->id)->update(['teacher_id' => null]);
             DB::table('teacher_subject')->where('tenant_id', $this->tenant()->id)->where('teacher_id', $teacher->id)->delete();
             $this->rights()->where('user_id', $teacher->id)->delete();
             $this->syncMany($classIds->all(), $by);
@@ -175,16 +199,24 @@ class TeacherAssignments
         };
 
         $add($class->class_teacher_id, 'class_teacher');
-        foreach (StudentSection::query()->where('class_id', $class->id)->where('is_active', true)->get() as $section) {
+        $sections = StudentSection::query()->where('class_id', $class->id)->where('is_active', true)->get();
+        foreach ($sections as $section) {
             $add($section->teacher_id, 'section_teacher', $section->id);
             $add($section->assistant_teacher_id, 'assistant_teacher', $section->id);
         }
-        $subjects = Subject::query()->active()->whereNotNull('teacher_id')
-            ->where(fn ($query) => $query->where('class_id', $class->id)
-                ->orWhereIn('id', DB::table('class_subject')->where('class_id', $class->id)->select('subject_id')))
-            ->get();
-        foreach ($subjects as $subject) {
-            $add($subject->teacher_id, 'subject_teacher', null, $subject->id);
+        $links = SectionSubject::query()->whereIn('section_id', $sections->modelKeys())->get()->groupBy('subject_id');
+        foreach (Subject::query()->active()->taughtTo($class->id, null, anySection: true)->get() as $subject) {
+            $own = $links->get($subject->id, collect())->keyBy('section_id');
+            // Only where sections differ is the subject given section by section.
+            if ($own->isEmpty()) {
+                $add($subject->teacher_id, 'subject_teacher', null, $subject->id);
+            }
+            $limited = $own->contains('is_limit', true);
+            foreach ($own->isEmpty() ? [] : $sections as $section) {
+                if (! $limited || $own->get($section->id)?->is_limit) {
+                    $add($own->get($section->id)->teacher_id ?? $subject->teacher_id, 'subject_teacher', $section->id, $subject->id);
+                }
+            }
         }
         foreach ($this->rights()->where('class_id', $class->id)->where('is_automatic', false)->distinct()->pluck('user_id') as $userId) {
             $add((int) $userId, 'teacher');

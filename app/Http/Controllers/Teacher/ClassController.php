@@ -18,6 +18,7 @@ use App\Services\Attendance\Rate;
 use App\Support\ClassAccess;
 use App\Support\StudentAccess;
 use App\Support\TeacherClasses;
+use App\Support\TeacherScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -41,14 +42,18 @@ class ClassController extends Controller
         private readonly TeacherClasses $classes,
     ) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request, TeacherScope $teaching): Response
     {
         $user = $this->user($request);
         $cards = $this->classes->today($user);
         $ids = $cards->pluck('id');
-        $sections = StudentSection::query()->whereIn('class_id', $ids)->where('is_active', true)->orderBy('name')->get(['id', 'name', 'class_id'])->groupBy('class_id');
+        $limits = $this->access->sectionLimits($user);
+        $sections = StudentSection::query()->whereIn('class_id', $ids)->where('is_active', true)->orderBy('name')->get(['id', 'name', 'class_id'])
+            ->filter(fn (StudentSection $section): bool => ! isset($limits[$section->class_id]) || in_array($section->id, $limits[$section->class_id], true))->groupBy('class_id');
         $lessons = $this->ownLessons($user)->whereIn('class_id', $ids)->with('subject:id,name,tenant_id')->get()->groupBy('class_id');
-        $subjects = Subject::query()->active()->where('teacher_id', $user->id)->whereIn('class_id', $ids)->get(['id', 'name', 'class_id'])->groupBy('class_id');
+        $given = $teaching->lessons($user)->whereNotNull('subject')->groupBy('class');
+        $subjects = Subject::query()->active()->where(fn (Builder $query) => $query->whereKey($given->flatten(1)->pluck('subject')->unique())
+            ->orWhere(fn (Builder $own) => $own->where('teacher_id', $user->id)->whereIn('class_id', $ids)))->get(['id', 'name', 'class_id', 'teacher_id'])->keyBy('id');
         $headOf = MadrasaClass::query()->whereKey($ids)->where('class_teacher_id', $user->id)->pluck('id');
 
         return Inertia::render('teacher/classes', [
@@ -57,8 +62,8 @@ class ClassController extends Controller
                 'isClassTeacher' => $headOf->contains($class['id']),
                 'sections' => $sections->get($class['id'], collect())->pluck('name')->values(),
                 // What this teacher teaches there, by the subject list and by the timetable.
-                'subjects' => $subjects->get($class['id'], collect())->pluck('name')
-                    ->merge($lessons->get($class['id'], collect())->map(fn (TimetableSlot $slot): ?string => $slot->subject?->name))
+                'subjects' => $given->get($class['id'], collect())->map(fn (array $lesson): ?string => $subjects->get($lesson['subject'])?->name)->toBase()
+                    ->merge($subjects->where('teacher_id', $user->id)->where('class_id', $class['id'])->pluck('name'))
                     ->filter()->unique()->sort()->values(),
                 'weekLessons' => $lessons->get($class['id'], collect())->count(),
             ]),
@@ -81,7 +86,7 @@ class ClassController extends Controller
                 'isClassTeacher' => $madrasaClass->class_teacher_id === $user->id,
                 'attendance' => Rate::here($this->sum($counts)),
                 'weekLessons' => $this->ownLessons($user)->where('class_id', $madrasaClass->id)->count(),
-                'toCheck' => $this->homework($madrasaClass->id, $learning)->get()->sum('waiting'),
+                'toCheck' => $this->homework($user, $madrasaClass->id, $learning)->get()->sum('waiting'),
             ],
             'date' => $this->today()->toDateString(),
             // Only what the open tab shows.
@@ -95,8 +100,8 @@ class ClassController extends Controller
                     'attendance' => Rate::here($counts->get($student->id, [])),
                     'absent' => $counts->get($student->id, [])['absent'] ?? 0,
                 ])->values(),
-            'timetable' => $view === 'timetable' ? TimetableSlot::forClass($madrasaClass->id) : null,
-            'homework' => $view !== 'homework' ? null : $this->homework($madrasaClass->id, $learning)
+            'timetable' => $view === 'timetable' ? TimetableSlot::forClass($madrasaClass->id, $this->access->sectionLimits($user)[$madrasaClass->id] ?? null) : null,
+            'homework' => $view !== 'homework' ? null : $this->homework($user, $madrasaClass->id, $learning)
                 ->with(['section:id,name,tenant_id', 'subject:id,name,tenant_id'])->latest()->latest('id')->limit(20)->get()
                 ->map(fn (Homework $item): array => [
                     'id' => $item->id,
@@ -136,11 +141,11 @@ class ClassController extends Controller
      * @param  Builder<Student>  $learning
      * @return Builder<Homework>
      */
-    private function homework(int $classId, Builder $learning): Builder
+    private function homework(User $user, int $classId, Builder $learning): Builder
     {
         $of = fn (array $states) => fn (Builder $work) => $work->whereIn('status', $states)->whereIn('student_id', (clone $learning)->select('students.id'));
 
-        return Homework::query()->where('class_id', $classId)->withCount([
+        return $this->access->scopeWork(Homework::query(), $user)->where('class_id', $classId)->withCount([
             'submissions as waiting' => $of(['submitted', 'late']),
             'submissions as handed_in' => $of(['submitted', 'late', 'graded']),
         ]);

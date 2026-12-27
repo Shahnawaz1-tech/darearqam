@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AcademicSession;
 use App\Models\Student;
 use App\Services\Academics\StudentPlacements;
+use App\Services\StudentPlacementCapacity;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -55,6 +56,8 @@ class StudentEnrollmentController extends Controller
         $skipped = 0;
 
         DB::transaction(function () use ($validated, $user, $session, $classId, $sectionId, $studentIds, $batch, &$promoted, &$skipped): void {
+            // Before the students are locked: an admission waits in the same order.
+            app(StudentPlacementCapacity::class)->queue();
             $students = Student::query()
                 ->whereKey($studentIds)
                 ->where('status', 'active')

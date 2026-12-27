@@ -1,5 +1,8 @@
 import { isolate } from '@/components/admissions/isolate';
 import { Head } from '@inertiajs/react';
+import { UserPlus } from 'lucide-react';
+import { useState } from 'react';
+import { AssignTeacher } from '@/components/academics/assign-teacher';
 import { Filters } from '@/components/academics/filters';
 import { AcademicPage } from '@/components/academics/shared';
 import {
@@ -21,6 +24,7 @@ import {
 } from '@/components/classwork/shared';
 import { formatDate } from '@/components/exams/shared';
 import { Table } from '@/components/finance/shared';
+import { Button } from '@/components/ui/button';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
 import { index } from '@/routes/admin/teacher-assignments';
 
@@ -73,6 +77,7 @@ export default function TeacherAssignmentsPage({
 }) {
     const { t, n, locale } = useI18n();
     const labels = new Map(classes.map((item) => [item.id, className(item)]));
+    const [assigning, setAssigning] = useState(false);
     const names = (list: string[]) => list.join(', ') || '—';
 
     return (
@@ -95,9 +100,24 @@ export default function TeacherAssignmentsPage({
             {board && workload && (
                 <>
                     {canManage && (
-                        <p className="text-sm text-muted-foreground">
-                            {t('academics.board.hint')}
-                        </p>
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <p className="min-w-0 flex-1 basis-60 text-sm text-muted-foreground">
+                                {t('academics.board.hint')}
+                            </p>
+                            <Button onClick={() => setAssigning(true)}>
+                                <UserPlus className="size-4" />
+                                {t('academics.assign.title')}
+                            </Button>
+                        </div>
+                    )}
+                    {assigning && (
+                        <AssignTeacher
+                            classes={board}
+                            start={filters.class_id}
+                            academicSessions={academicSessions}
+                            teachers={staffUsers}
+                            onClose={() => setAssigning(false)}
+                        />
                     )}
                     <TeacherBoard
                         classes={board}

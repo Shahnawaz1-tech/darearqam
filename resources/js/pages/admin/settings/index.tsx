@@ -9,14 +9,18 @@ import {
     ChevronRight,
     ClipboardList,
     CreditCard,
+    FileClock,
     Globe,
     KeyRound,
+    Layers,
+    Network,
     ReceiptText,
     School,
     SunMoon,
     Trophy,
     UserCheck,
     UserRound,
+    UserRoundCog,
     Users,
     type LucideIcon,
 } from 'lucide-react';
@@ -51,6 +55,13 @@ type Props = {
         users: number;
         waiting: number;
         session: string | null;
+        departments: number;
+        classes: number;
+        sections: number;
+        subjects: number;
+        teachers: number;
+        lessons: number;
+        papers: number;
         admissions: boolean;
         grades: number;
         times: number;
@@ -191,7 +202,8 @@ export default function SettingsHome({ missing, now }: Props) {
             ],
         },
         {
-            title: 'settingsHome.teaching',
+            // In the order a new madrasa sets them up.
+            title: 'academicTabs.setup',
             items: [
                 {
                     href: '/admin/academic-sessions',
@@ -204,6 +216,78 @@ export default function SettingsHome({ missing, now }: Props) {
                         <Pill tone="wait">{t('settingsHome.noSession')}</Pill>
                     ),
                 },
+                {
+                    href: '/admin/departments',
+                    icon: Network,
+                    title: 'academics.departments',
+                    hint: 'settingsHome.departmentsHint',
+                    now: t('settingsHome.inUse', { count: n(now.departments) }),
+                },
+                {
+                    href: '/admin/classes',
+                    icon: School,
+                    title: 'nav.classes',
+                    hint: 'settingsHome.classesHint',
+                    now: count(
+                        now.classes,
+                        'settingsHome.inUse',
+                        'settingsHome.none',
+                    ),
+                },
+                {
+                    href: '/admin/sections',
+                    icon: Layers,
+                    title: 'nav.sections',
+                    hint: 'settingsHome.sectionsHint',
+                    now: t('settingsHome.inUse', { count: n(now.sections) }),
+                },
+                {
+                    href: '/admin/subjects',
+                    icon: BookOpen,
+                    title: 'nav.subjects',
+                    hint: 'settingsHome.subjectsHint',
+                    now: count(
+                        now.subjects,
+                        'settingsHome.inUse',
+                        'settingsHome.none',
+                    ),
+                },
+                {
+                    href: '/admin/teacher-assignments',
+                    icon: UserRoundCog,
+                    title: 'nav.teacherAssignments',
+                    hint: 'settingsHome.assignmentsHint',
+                    now: count(
+                        now.teachers,
+                        'settingsHome.teachersWithWork',
+                        'settingsHome.none',
+                    ),
+                },
+                {
+                    href: '/admin/timetable',
+                    icon: CalendarClock,
+                    title: 'nav.classTimetable',
+                    hint: 'settingsHome.timetableHint',
+                    now: count(
+                        now.lessons,
+                        'settingsHome.lessonsAWeek',
+                        'settingsHome.none',
+                    ),
+                },
+                {
+                    href: '/admin/exam-timetable',
+                    icon: FileClock,
+                    title: 'nav.examTimetable',
+                    hint: 'settingsHome.examTimetableHint',
+                    now: t('settingsHome.papersAhead', {
+                        count: n(now.papers),
+                    }),
+                },
+            ],
+        },
+        {
+            title: 'settingsHome.teaching',
+            items: [
                 {
                     href: '/admin/admission-settings',
                     icon: ClipboardList,

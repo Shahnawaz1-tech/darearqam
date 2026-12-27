@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToTenant;
+use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -80,6 +81,16 @@ class Subject extends Model
             ->withTimestamps();
     }
 
+    /**
+     * The sections with something of their own for this subject: see SectionSubject.
+     *
+     * @return HasMany<SectionSubject, $this>
+     */
+    public function sectionLinks(): HasMany
+    {
+        return $this->hasMany(SectionSubject::class);
+    }
+
     public function students(): BelongsToMany
     {
         return $this->belongsToMany(Student::class, 'student_subject', 'subject_id', 'student_id')
@@ -119,6 +130,79 @@ class Subject extends Model
 
         return $own->concat($shared)->groupBy('class_id')
             ->map(fn (Collection $rows): array => array_values($rows->map(fn (object $row): int => (int) $row->subject_id)->unique()->all()));
+    }
+
+    /**
+     * Subjects that only some sections of a class learn. A class or subject that
+     * is not listed is for the whole class.
+     *
+     * @param  array<int, int>  $classIds
+     * @return array<int, array<int, list<int>>> Class id => subject id => section ids.
+     */
+    public static function sectionsByClass(array $classIds): array
+    {
+        $limits = [];
+        $rows = DB::table('section_subject')->join('student_sections', 'student_sections.id', '=', 'section_subject.section_id')
+            ->whereIn('student_sections.class_id', $classIds)->where('section_subject.is_limit', true)->orderBy('section_subject.section_id')
+            ->get(['student_sections.class_id', 'section_subject.subject_id', 'section_subject.section_id']);
+        foreach ($rows as $row) {
+            $limits[(int) $row->class_id][(int) $row->subject_id][] = (int) $row->section_id;
+        }
+
+        return $limits;
+    }
+
+    /**
+     * The subjects of a class and section, as the student and parents see them.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function forFamily(?int $classId, ?int $sectionId): array
+    {
+        if ($classId === null) {
+            return [];
+        }
+
+        // Only people of this madrasa are named.
+        $here = fn ($query) => $query->whereHas('tenants', fn ($tenant) => $tenant->where('tenants.id', app(TenantContext::class)->current()?->getKey()));
+
+        return array_values(self::query()->active()->taughtTo($classId, $sectionId)
+            ->with(['teacher' => $here, 'sectionLinks' => fn ($query) => $query->where('section_id', $sectionId ?? 0), 'sectionLinks.teacher' => $here])
+            ->orderBy('name')->get()
+            ->map(fn (self $subject): array => [
+                'id' => $subject->id,
+                'name' => $subject->name,
+                'code' => $subject->code ?? '',
+                'description' => $subject->description ?? '',
+                'status' => 'active',
+                'totalMarks' => (int) $subject->total_marks,
+                'passingMarks' => (int) $subject->passing_marks,
+                // The teacher of this section, if it has its own.
+                'teacher' => $subject->sectionLinks->first()?->teacher->name ?? $subject->teacher->name ?? '',
+            ])->all());
+    }
+
+    /**
+     * What a student of this class and section learns: the subjects of the
+     * class and those it shares, but not one that is for other sections.
+     *
+     * @param  Builder<Subject>  $query
+     * @param  bool  $anySection  Every subject of the class, for whichever section.
+     * @return Builder<Subject>
+     */
+    public function scopeTaughtTo(Builder $query, int $classId, ?int $sectionId, bool $anySection = false): Builder
+    {
+        $query->where(fn (Builder $taught) => $taught->where('subjects.class_id', $classId)
+            ->orWhereIn('subjects.id', DB::table('class_subject')->where('class_id', $classId)->select('subject_id')));
+        if ($anySection) {
+            return $query;
+        }
+
+        $limited = DB::table('section_subject')->join('student_sections', 'student_sections.id', '=', 'section_subject.section_id')
+            ->where('student_sections.class_id', $classId)->where('section_subject.is_limit', true)->select('section_subject.subject_id');
+
+        return $query->where(fn (Builder $section) => $section->whereNotIn('subjects.id', $limited)
+            ->orWhereIn('subjects.id', DB::table('section_subject')->where('section_id', $sectionId ?? 0)->where('is_limit', true)->select('subject_id')));
     }
 
     /**

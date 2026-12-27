@@ -3,7 +3,13 @@ import { Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { AdminPageContent } from '@/components/admin/admin-page-content';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
-import { SelectField } from '@/components/classwork/class-fields';
+import {
+    movedTo,
+    WorkFields,
+    WorkFilters,
+    type WorkClass,
+    type WorkPlace,
+} from '@/components/classwork/class-fields';
 import { DiaryList, type DiaryEntry } from '@/components/classwork/diary-list';
 import { RowActions } from '@/components/classwork/row-actions';
 import {
@@ -13,7 +19,6 @@ import {
     FormButtons,
     Pager,
     useSave,
-    type Option,
     type Paginated,
 } from '@/components/classwork/shared';
 import { cardClass, inputClass } from '@/components/exams/shared';
@@ -27,20 +32,25 @@ import {
 } from '@/components/ui/dialog';
 import { useI18n } from '@/lib/i18n';
 
-type Entry = DiaryEntry & { classId: number; canChange: boolean };
-type Filters = { class_id: string; date: string };
+type Entry = DiaryEntry & {
+    classId: number;
+    sectionId: number | null;
+    subjectId: number | null;
+    canChange: boolean;
+};
+type Filters = WorkPlace & { date: string };
 type Props = {
     entries: Paginated<Entry>;
-    classes: Option[];
+    classes: WorkClass[];
     filters: Filters;
     today: string;
     base: string;
 };
-type Form = {
+type Form = WorkPlace & {
     id: number | null;
-    class_id: string;
     date: string;
     topic: string;
+    classwork: string;
     homework_note: string;
 };
 
@@ -56,6 +66,7 @@ export default function DiaryIndex({
     const { processing, options } = useSave();
     const [form, setForm] = useState<Form | null>(null);
     const [removing, setRemoving] = useState<number | null>(null);
+    const filtered = Object.values(filters).some(Boolean);
 
     function show(change: Partial<Filters>) {
         router.get(
@@ -90,14 +101,27 @@ export default function DiaryIndex({
                             <Button
                                 onClick={() =>
                                     setForm({
+                                        ...movedTo(
+                                            classes,
+                                            {
+                                                class_id: '',
+                                                section_id: '',
+                                                subject_id: '',
+                                            },
+                                            {
+                                                class_id:
+                                                    filters.class_id ||
+                                                    (classes.length === 1
+                                                        ? String(classes[0].id)
+                                                        : ''),
+                                                section_id: filters.section_id,
+                                                subject_id: filters.subject_id,
+                                            },
+                                        ),
                                         id: null,
-                                        class_id:
-                                            filters.class_id ||
-                                            (classes.length === 1
-                                                ? String(classes[0].id)
-                                                : ''),
                                         date: today,
                                         topic: '',
+                                        classwork: '',
                                         homework_note: '',
                                     })
                                 }
@@ -109,26 +133,13 @@ export default function DiaryIndex({
                     }
                 />
                 <section
-                    className={`${cardClass} grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]`}
+                    className={`${cardClass} grid grid-cols-2 items-end gap-3 lg:grid-cols-[1fr_1fr_1fr_1fr_auto] [&>*]:min-w-0`}
                 >
-                    <Field label={t('classwork.class')}>
-                        <select
-                            className={inputClass}
-                            value={filters.class_id}
-                            onChange={(event) =>
-                                show({ class_id: event.target.value })
-                            }
-                        >
-                            <option value="">
-                                {t('classwork.allClasses')}
-                            </option>
-                            {classes.map((item) => (
-                                <option key={item.id} value={item.id}>
-                                    {item.name}
-                                </option>
-                            ))}
-                        </select>
-                    </Field>
+                    <WorkFilters
+                        classes={classes}
+                        value={filters}
+                        onChange={show}
+                    />
                     <Field label={t('classwork.date')}>
                         <input
                             type="date"
@@ -142,8 +153,16 @@ export default function DiaryIndex({
                     </Field>
                     <Button
                         variant="outline"
-                        disabled={!filters.class_id && !filters.date}
-                        onClick={() => show({ class_id: '', date: '' })}
+                        className="col-span-2 lg:col-span-1"
+                        disabled={!filtered}
+                        onClick={() =>
+                            show({
+                                class_id: '',
+                                section_id: '',
+                                subject_id: '',
+                                date: '',
+                            })
+                        }
                     >
                         {t('classwork.clear')}
                     </Button>
@@ -154,7 +173,7 @@ export default function DiaryIndex({
                         {t(
                             classes.length === 0
                                 ? 'classwork.noClasses'
-                                : filters.class_id || filters.date
+                                : filtered
                                   ? 'classwork.noMatches'
                                   : 'diary.empty',
                         )}
@@ -173,6 +192,13 @@ export default function DiaryIndex({
                                             setForm({
                                                 id,
                                                 class_id: String(item.classId),
+                                                section_id: String(
+                                                    item.sectionId ?? '',
+                                                ),
+                                                subject_id: String(
+                                                    item.subjectId ?? '',
+                                                ),
+                                                classwork: item.classwork ?? '',
                                                 date: item.date,
                                                 topic: item.topic ?? '',
                                                 homework_note:
@@ -206,14 +232,13 @@ export default function DiaryIndex({
                         </DialogHeader>
                         <form onSubmit={save} className="grid gap-4">
                             <div className="grid gap-4 sm:grid-cols-2">
-                                <SelectField
-                                    label={t('classwork.class')}
-                                    value={form.class_id}
-                                    options={classes}
-                                    required
-                                    error={errors.class_id}
-                                    onChange={(class_id) =>
-                                        setForm({ ...form, class_id })
+                                <WorkFields
+                                    classes={classes}
+                                    value={form}
+                                    errors={errors}
+                                    noSubject={t('diary.noSubject')}
+                                    onChange={(place) =>
+                                        setForm({ ...form, ...place })
                                     }
                                 />
                                 <Field
@@ -247,6 +272,23 @@ export default function DiaryIndex({
                                         setForm({
                                             ...form,
                                             topic: event.target.value,
+                                        })
+                                    }
+                                />
+                            </Field>
+                            <Field
+                                label={t('diary.classwork')}
+                                error={errors.classwork}
+                            >
+                                <textarea
+                                    rows={3}
+                                    maxLength={2000}
+                                    className={`${inputClass} h-auto py-2`}
+                                    value={form.classwork}
+                                    onChange={(event) =>
+                                        setForm({
+                                            ...form,
+                                            classwork: event.target.value,
                                         })
                                     }
                                 />

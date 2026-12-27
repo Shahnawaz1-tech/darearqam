@@ -58,11 +58,13 @@ class TimetableSlot extends TenantOwnedModel
     /**
      * The whole week of a class, with the section where a period is for one only.
      *
+     * @param  list<int>|null  $sectionIds  Only these sections, besides what is for the whole class.
      * @return list<array<string, mixed>>
      */
-    public static function forClass(int $classId): array
+    public static function forClass(int $classId, ?array $sectionIds = null): array
     {
-        return self::week(self::query()->where('class_id', $classId));
+        return self::week(self::query()->where('class_id', $classId)
+            ->when($sectionIds !== null, fn (Builder $query) => $query->where(fn (Builder $own) => $own->whereNull('section_id')->orWhereIn('section_id', $sectionIds))));
     }
 
     /**

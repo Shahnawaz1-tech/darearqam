@@ -3,6 +3,7 @@
 namespace App\Services\Syllabus;
 
 use App\Models\StudentSection;
+use App\Models\Subject;
 use App\Models\SyllabusAssignment;
 use App\Models\Tenant;
 use App\Models\User;
@@ -152,12 +153,18 @@ class Tracks
             ->whereIn('class_id', $assignments->pluck('class_id')->unique())->toBase()->get(['academic_session_id', 'class_id', 'section_id', 'subject_id'])
             ->map(fn (object $row): string => SyllabusAssignment::liveKey((int) $row->academic_session_id, (int) $row->class_id, (int) $row->section_id, (int) $row->subject_id))->flip();
 
-        $tracks = $assignments->flatMap(function (SyllabusAssignment $assignment) use ($separate): array {
+        $limits = Subject::sectionsByClass($assignments->where('by_section', true)->pluck('class_id')->unique()->all());
+
+        $tracks = $assignments->flatMap(function (SyllabusAssignment $assignment) use ($separate, $limits): array {
             if ($assignment->section_id !== null || ! $assignment->by_section) {
                 return [new Track($assignment, $assignment->section)];
             }
 
+            // Null: every section learns the subject.
+            $learn = $limits[$assignment->class_id][$assignment->subject_id] ?? null;
+
             return $assignment->class->sections
+                ->filter(fn (StudentSection $section): bool => $learn === null || in_array($section->id, $learn, true))
                 ->reject(fn (StudentSection $section): bool => $separate->has(SyllabusAssignment::liveKey($assignment->academic_session_id, $assignment->class_id, $section->id, $assignment->subject_id)))
                 ->map(fn (StudentSection $section): Track => new Track($assignment, $section))->all();
         })->keyBy(fn (Track $track): string => $track->key());

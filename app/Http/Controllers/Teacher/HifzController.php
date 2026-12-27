@@ -6,12 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\HifzLog;
 use App\Models\Student;
 use App\Models\Tenant;
+use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -19,7 +19,7 @@ class HifzController extends Controller
 {
     private const LOG = ['id', 'student_id', 'type', 'para', 'page_from', 'page_to', 'line_from', 'line_to', 'total_lines', 'mistakes', 'prompts', 'grade', 'grade_overridden', 'status', 'not_done_reason', 'remarks', 'para_completed'];
 
-    public function index(Request $request, TenantContext $context): Response
+    public function index(Request $request, TenantContext $context, StudentAccess $access): Response
     {
         $tenant = $context->current();
         abort_unless($tenant instanceof Tenant, 403);
@@ -29,12 +29,9 @@ class HifzController extends Controller
         $date = $asked === null ? $today : min(CarbonImmutable::parse($asked)->toDateString(), $today);
         $settings = $tenant->hifz_settings ?? [];
         $teacherId = (int) $request->user()->id;
-        $classIds = DB::table('teacher_class')->where('tenant_id', $tenant->id)->where('user_id', $teacherId)->select('class_id')
-            ->union(DB::table('timetable_slots')->where('tenant_id', $tenant->id)->where('teacher_id', $teacherId)->select('class_id'))
-            ->union(DB::table('courses')->where('tenant_id', $tenant->id)->where('teacher_id', $teacherId)->select('class_id'));
         $students = Student::query()->where('status', 'active')
             // The students of their classes, and those they were given for Hifz.
-            ->where(fn (Builder $mine) => $mine->whereIn('class_id', $classIds)
+            ->where(fn (Builder $mine) => $mine->whereIn('id', $access->scopeStudents($request->user())->select('students.id'))
                 ->orWhereHas('hifzEnrollment', fn ($query) => $query->where('assigned_hifz_teacher_id', $teacherId)))
             ->when($request->user()->branch_id !== null, fn ($query) => $query->where('branch_id', $request->user()->branch_id))
             ->whereHas('hifzEnrollment', fn ($query) => $query->where(fn ($program) => $program->where('hifz_program', true)->orWhere('nazra_program', true)))

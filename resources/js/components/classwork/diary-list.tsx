@@ -1,11 +1,15 @@
 import type { ReactNode } from 'react';
+import { isolate } from '@/components/admissions/isolate';
 import { formatDate } from '@/components/exams/shared';
 import { useI18n } from '@/lib/i18n';
 
 export type DiaryEntry = {
     id: number;
     date: string;
+    subject?: string | null;
+    section?: string | null;
     topic: string | null;
+    classwork?: string | null;
     homework: string | null;
     teacher: string | null;
     className?: string | null;
@@ -34,15 +38,18 @@ export function DiaryList({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="font-medium">
                             {formatDate(entry.date, locale)}
-                            {(entry.className || entry.teacher) && (
-                                <span className="ms-2 text-sm font-normal text-muted-foreground">
-                                    <bdi>
-                                        {[entry.className, entry.teacher]
-                                            .filter(Boolean)
-                                            .join(' · ')}
-                                    </bdi>
-                                </span>
+                            {entry.subject && (
+                                <>
+                                    {' · '}
+                                    <bdi>{entry.subject}</bdi>
+                                </>
                             )}
+                            <span className="block text-sm font-normal text-muted-foreground">
+                                {[entry.className, entry.section, entry.teacher]
+                                    .filter(Boolean)
+                                    .map((text) => isolate(String(text)))
+                                    .join(' · ')}
+                            </span>
                         </p>
                         {actions?.(entry.id)}
                     </div>
@@ -52,6 +59,14 @@ export function DiaryList({
                                 {t('diary.topic')}:
                             </span>{' '}
                             <bdi>{entry.topic}</bdi>
+                        </p>
+                    )}
+                    {entry.classwork && (
+                        <p className="mt-1 text-sm break-words whitespace-pre-line">
+                            <span className="text-muted-foreground">
+                                {t('diary.classwork')}:
+                            </span>{' '}
+                            <bdi>{entry.classwork}</bdi>
                         </p>
                     )}
                     {entry.homework && (

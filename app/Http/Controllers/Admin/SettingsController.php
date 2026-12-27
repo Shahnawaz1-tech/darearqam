@@ -4,10 +4,17 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AcademicSession;
+use App\Models\AdmissionDepartment;
 use App\Models\Branch;
+use App\Models\ExamSubject;
 use App\Models\FeeStructure;
+use App\Models\MadrasaClass;
 use App\Models\PaymentAccount;
+use App\Models\StudentSection;
+use App\Models\Subject;
+use App\Models\TeacherAssignment;
 use App\Models\Tenant;
+use App\Models\TimetableSlot;
 use App\Models\User;
 use App\Services\Attendance\AlertSettings;
 use App\Services\Attendance\AttendanceSettings;
@@ -16,6 +23,7 @@ use App\Services\Syllabus\SyllabusSettings;
 use App\Support\Homepage\PublicTenant;
 use App\Support\ResultRules;
 use App\Tenancy\TenantContext;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -51,6 +59,13 @@ class SettingsController extends Controller
                 'users' => $madrasa->users()->count(),
                 'waiting' => User::query()->where('registration_tenant_id', $madrasa->id)->where('registration_status', 'pending')->count(),
                 'session' => AcademicSession::query()->current()->value('name'),
+                'departments' => AdmissionDepartment::query()->where('is_active', true)->count(),
+                'classes' => MadrasaClass::query()->active()->count(),
+                'sections' => StudentSection::query()->where('is_active', true)->whereHas('class', fn (Builder $class) => $class->where('is_active', true))->count(),
+                'subjects' => Subject::query()->active()->count(),
+                'teachers' => TeacherAssignment::query()->whereNull('ended_on')->distinct()->count('user_id'),
+                'lessons' => TimetableSlot::query()->count(),
+                'papers' => ExamSubject::query()->whereDate('date', '>=', $context->today()->toDateString())->count(),
                 'admissions' => (bool) $madrasa->admissions_open,
                 'grades' => count(ResultRules::from($madrasa->result_settings)['grades']),
                 'times' => count($attendance->sessions()),

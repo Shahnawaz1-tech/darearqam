@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Teacher;
 
 use App\Http\Controllers\Controller;
 use App\Models\Exam;
+use App\Models\Homework;
 use App\Models\Notice;
 use App\Models\Tenant;
 use App\Models\User;
@@ -12,6 +13,7 @@ use App\Services\Attendance\Rate;
 use App\Services\Attendance\SessionClock;
 use App\Services\ParentMessageService;
 use App\Support\ClassAccess;
+use App\Support\StudentAccess;
 use App\Support\TeacherClasses;
 use App\Tenancy\PlatformDatabase;
 use App\Tenancy\TenantContext;
@@ -25,7 +27,7 @@ use Inertia\Response;
 
 class DashboardController extends Controller
 {
-    public function __invoke(Request $request, TenantContext $context, ClassAccess $access): Response
+    public function __invoke(Request $request, TenantContext $context, ClassAccess $access, StudentAccess $students): Response
     {
         $tenant = $context->current();
         abort_unless($tenant instanceof Tenant, 403);
@@ -37,29 +39,29 @@ class DashboardController extends Controller
 
         $classIds = $access->query($user)->pluck('classes.id');
 
+        // The same students and the same homework as on the other pages of the teacher.
+        $studentIds = $students->scopeStudents($user)->where('students.status', 'active')->pluck('students.id');
+        $homeworkIds = $access->scopeWork(Homework::query(), $user)->pluck('homework.id');
+
         // Not cached: a teacher must see attendance as soon as it is saved.
-        $props = $this->payload($tenantId, $user, $classIds, $today);
+        $props = $this->payload($tenantId, $user, $classIds, $studentIds, $homeworkIds, $today);
 
         return Inertia::render('teacher/dashboard', $props);
     }
 
     /**
      * @param  Collection<int, mixed>  $classIds
+     * @param  Collection<int, mixed>  $studentIds
+     * @param  Collection<int, mixed>  $homeworkIds
      * @return array<string, mixed>
      */
-    private function payload(int $tenantId, User $user, $classIds, CarbonImmutable $today): array
+    private function payload(int $tenantId, User $user, $classIds, Collection $studentIds, Collection $homeworkIds, CarbonImmutable $today): array
     {
         $teacherId = (int) $user->id;
         $branchId = $user->branch_id;
-        $studentIds = $classIds->isEmpty() ? collect() : DB::table('students')
-            ->where('tenant_id', $tenantId)->whereIn('class_id', $classIds->all())->where('status', 'active')->whereNull('deleted_at')
-            ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))->pluck('id');
-        $studentsTrend = $classIds->isEmpty() ? 0 : DB::table('students')
+        $studentsTrend = $studentIds->isEmpty() ? 0 : DB::table('students')
             ->where('tenant_id', $tenantId)
-            ->whereIn('class_id', $classIds->all())
-            ->where('status', 'active')
-            ->whereNull('deleted_at')
-            ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
+            ->whereIn('id', $studentIds->all())
             ->whereBetween('admission_date', [$today->subDays(30)->toDateString(), $today->toDateString()])
             ->count();
 
@@ -102,42 +104,36 @@ class DashboardController extends Controller
                 'endsAt' => CarbonImmutable::parse($date.' '.$slot['endsAt'], $today->timezone)->toIso8601String()];
         })->values();
 
-        $homework = $classIds->isEmpty() ? collect() : DB::table('homework as h')
+        $homework = $homeworkIds->isEmpty() ? collect() : DB::table('homework as h')
             ->leftJoin('classes as cl', 'cl.id', '=', 'h.class_id')
             ->leftJoin('homework_submissions as hs', 'hs.homework_id', '=', 'h.id')
-            ->leftJoin('students as submission_students', function ($join) use ($tenantId, $branchId): void {
-                $join->on('submission_students.id', '=', 'hs.student_id')->where('submission_students.tenant_id', $tenantId);
-                if ($branchId !== null) {
-                    $join->where('submission_students.branch_id', $branchId);
-                }
+            ->leftJoin('students as submission_students', function ($join) use ($tenantId, $studentIds): void {
+                $join->on('submission_students.id', '=', 'hs.student_id')->where('submission_students.tenant_id', $tenantId)
+                    ->whereIn('submission_students.id', $studentIds->all());
             })
-            ->where('h.tenant_id', $tenantId)->whereIn('h.class_id', $classIds->all())
+            ->where('h.tenant_id', $tenantId)->whereIn('h.id', $homeworkIds->all())
             ->select('h.id', 'h.title', 'h.due_at', 'cl.name as class_name')
             ->selectSub(
                 DB::table('students as class_students')
                     ->selectRaw('COUNT(*)')
                     ->whereColumn('class_students.class_id', 'h.class_id')
+                    ->where(fn ($query) => $query->whereNull('h.section_id')->orWhereColumn('class_students.section_id', 'h.section_id'))
                     ->where('class_students.tenant_id', $tenantId)
-                    ->where('class_students.status', 'active')
-                    ->whereNull('class_students.deleted_at')
-                    ->when($branchId !== null, fn ($query) => $query->where('class_students.branch_id', $branchId)),
+                    ->whereIn('class_students.id', $studentIds->all()),
                 'class_students'
             )
             ->selectRaw("SUM(CASE WHEN hs.status IN ('submitted', 'late', 'graded') AND submission_students.id IS NOT NULL THEN 1 ELSE 0 END) as submitted")
-            ->groupBy('h.id', 'h.title', 'h.due_at', 'cl.name')->orderByDesc('h.id')->limit(5)->get()
+            ->groupBy('h.id', 'h.title', 'h.due_at', 'h.class_id', 'h.section_id', 'cl.name')->orderByDesc('h.id')->limit(5)->get()
             ->map(fn ($item): array => [
                 'id' => (int) $item->id, 'title' => $item->title, 'className' => $item->class_name,
                 'status' => $item->submitted > 0 ? 'submitted' : ($item->due_at && CarbonImmutable::parse($item->due_at)->lt($today) ? 'overdue' : 'pending'),
                 'submitted' => (int) $item->submitted, 'total' => (int) $item->class_students,
                 'dueAt' => $item->due_at === null ? null : CarbonImmutable::parse($item->due_at, config('app.timezone'))->setTimezone($today->timezone)->toDateString(),
             ])->values();
-        $pendingHomework = $classIds->isEmpty() ? 0 : DB::table('homework_submissions as hs')
-            ->join('homework as h', 'h.id', '=', 'hs.homework_id')
-            ->join('students as hs_students', 'hs_students.id', '=', 'hs.student_id')
-            ->where('h.tenant_id', $tenantId)
-            ->where('hs_students.tenant_id', $tenantId)
-            ->whereIn('h.class_id', $classIds->all())
-            ->when($branchId !== null, fn ($query) => $query->where('hs_students.branch_id', $branchId))
+        $pendingHomework = $homeworkIds->isEmpty() ? 0 : DB::table('homework_submissions as hs')
+            ->where('hs.tenant_id', $tenantId)
+            ->whereIn('hs.homework_id', $homeworkIds->all())
+            ->whereIn('hs.student_id', $studentIds->all())
             ->whereIn('hs.status', ['submitted', 'late'])
             ->count();
 
@@ -152,7 +148,7 @@ class DashboardController extends Controller
             ->leftJoin('students as message_students', 'message_students.id', '=', 'parent_messages.student_id')
             ->where('parent_messages.tenant_id', $tenantId)->whereIn('parent_messages.class_id', $classIds->all())
             ->where('parent_messages.direction', ParentMessageService::FROM_PARENT)
-            ->when($branchId !== null, fn ($query) => $query->where(fn ($nested) => $nested->whereNull('parent_messages.student_id')->orWhere('message_students.branch_id', $branchId)))
+            ->where(fn ($nested) => $nested->whereNull('parent_messages.student_id')->orWhereIn('parent_messages.student_id', $studentIds->all()))
             ->orderByDesc('parent_messages.created_at')->limit(4)
             ->get(['parent_messages.id', 'parent_messages.guardian_name', 'parent_messages.channel', 'parent_messages.subject', 'parent_messages.body', 'parent_messages.created_at', 'parent_messages.read_at', 'message_students.name as student'])->map(fn ($item): array => [
                 'id' => (int) $item->id, 'guardian' => $item->guardian_name, 'channel' => $item->channel,

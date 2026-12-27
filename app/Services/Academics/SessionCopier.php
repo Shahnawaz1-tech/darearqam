@@ -20,7 +20,11 @@ use Illuminate\Validation\ValidationException;
  */
 class SessionCopier
 {
-    public function __construct(private readonly TeacherAssignments $teachers, private readonly AcademicLog $log) {}
+    public function __construct(
+        private readonly TeacherAssignments $teachers,
+        private readonly SectionSubjects $sections,
+        private readonly AcademicLog $log,
+    ) {}
 
     /**
      * @param  list<int>  $classIds
@@ -53,16 +57,21 @@ class SessionCopier
                 $done['classes']++;
             }
 
+            /** @var array<int, int> $sections The old section id => the new one. */
+            $sections = [];
             if ($with['sections']) {
                 foreach (StudentSection::query()->whereIn('class_id', $copies->keys())->whereNull('archived_at')->where('is_active', true)->orderBy('id')->get() as $section) {
                     $copy = $section->replicate(['archived_at', ...($with['teachers'] ? [] : ['teacher_id', 'assistant_teacher_id'])]);
                     $copy->class_id = $copies[$section->class_id]->id;
                     $copy->save();
+                    $sections[$section->id] = $copy->id;
                     $done['sections']++;
                 }
             }
             if ($with['subjects']) {
-                $done['subjects'] = $this->copySubjects($copies, $with['teachers']);
+                $subjects = $this->copySubjects($copies, $with['teachers']);
+                $this->sections->copy($sections, $subjects, $with['teachers']);
+                $done['subjects'] = count($subjects);
             }
             $copies->each(fn (MadrasaClass $class) => $this->teachers->sync($class, $by));
 
@@ -111,9 +120,13 @@ class SessionCopier
         return $copy;
     }
 
-    /** @param Collection<int, MadrasaClass> $copies */
-    private function copySubjects(Collection $copies, bool $teachers): int
+    /**
+     * @param  Collection<int, MadrasaClass>  $copies
+     * @return array<int, int> The old subject id => the new one.
+     */
+    private function copySubjects(Collection $copies, bool $teachers): array
     {
+        $done = [];
         $shared = DB::table('class_subject')->whereIn('class_id', $copies->keys())->get(['class_id', 'subject_id']);
         $subjects = Subject::query()->active()
             ->where(fn (Builder $query) => $query->whereIn('class_id', $copies->keys())->orWhereIn('id', $shared->pluck('subject_id')))
@@ -128,6 +141,7 @@ class SessionCopier
             $copy = $subject->replicate(['archived_at', 'is_demo', ...($teachers ? [] : ['teacher_id'])]);
             $copy->class_id = (int) $classIds->first();
             $copy->save();
+            $done[$subject->id] = $copy->id;
             foreach ($classIds as $classId) {
                 DB::table('class_subject')->insertOrIgnore([
                     'tenant_id' => $subject->tenant_id, 'class_id' => $classId, 'subject_id' => $copy->id, 'created_at' => now(), 'updated_at' => now(),
@@ -143,6 +157,6 @@ class SessionCopier
             }
         }
 
-        return $subjects->count();
+        return $done;
     }
 }

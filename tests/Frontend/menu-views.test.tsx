@@ -167,6 +167,24 @@ describe('sidebar, drawer and bottom bar', () => {
         expect(sidebar()).toContain('شناختی کارڈ');
     });
 
+    test.each([
+        ['owner', '/admin/attendance'],
+        ['staff', '/teacher/attendance'],
+        ['student', '/student/attendance'],
+    ] as const)(
+        'the register of %s has a name of its own, short on the phone bar',
+        async (role, page) => {
+            await openAs(role, page);
+
+            for (const html of [sidebar(), drawer()]) {
+                expect(html).toContain('Daily attendance');
+                expect(marked(html)).toEqual([page]);
+            }
+            expect(bottomBar()).toContain('>Attendance<');
+            expect(bottomBar()).not.toContain('Daily attendance');
+        },
+    );
+
     test('the narrow sidebar has one named button for each group', () => {
         const html = sidebar(false);
 

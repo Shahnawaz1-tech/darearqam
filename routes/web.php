@@ -27,6 +27,7 @@ use App\Http\Controllers\Admin\DocumentController;
 use App\Http\Controllers\Admin\DonationController;
 use App\Http\Controllers\Admin\EnrollmentController;
 use App\Http\Controllers\Admin\ExamController;
+use App\Http\Controllers\Admin\ExamTimetableController;
 use App\Http\Controllers\Admin\ExpenseController;
 use App\Http\Controllers\Admin\FeeController;
 use App\Http\Controllers\Admin\FeePaymentController;
@@ -333,6 +334,10 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::get('admin/exams/rules', [ExamController::class, 'editRules'])->name('admin.exams.rules.edit');
         Route::patch('admin/exams/rules', [ExamController::class, 'updateRules'])->name('admin.exams.rules.update');
         Route::post('admin/exams', [ExamController::class, 'store'])->name('admin.exams.store');
+        Route::get('admin/exam-timetable', [ExamTimetableController::class, 'index'])->name('admin.exam-timetable.index');
+        Route::post('admin/exam-timetable', [ExamTimetableController::class, 'store'])->name('admin.exam-timetable.store');
+        Route::patch('admin/exam-timetable/{paper}', [ExamTimetableController::class, 'update'])->name('admin.exam-timetable.update');
+        Route::delete('admin/exam-timetable/{paper}', [ExamTimetableController::class, 'destroy'])->name('admin.exam-timetable.destroy');
         Route::get('admin/exams/{exam}', [ExamController::class, 'show'])->name('admin.exams.show');
         Route::patch('admin/exams/{exam}', [ExamController::class, 'update'])->name('admin.exams.update');
         Route::delete('admin/exams/{exam}', [ExamController::class, 'destroy'])->name('admin.exams.destroy');
@@ -447,6 +452,8 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
 
         Route::get('admin/teacher-assignments', [TeacherAssignmentController::class, 'index'])->name('admin.teacher-assignments.index');
         Route::post('admin/teacher-assignments', [TeacherAssignmentController::class, 'store'])->name('admin.teacher-assignments.store');
+        Route::post('admin/teacher-assignments/assign', [TeacherAssignmentController::class, 'assign'])->name('admin.teacher-assignments.assign');
+        Route::delete('admin/teacher-assignments/{class}/{teacher}', [TeacherAssignmentController::class, 'withdraw'])->name('admin.teacher-assignments.withdraw');
 
         // Miqdar-e-Khawandagi: what is taught from which syllabus. The policies
         // decide which syllabi a branch admin may change.
@@ -939,6 +946,9 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
     Route::get('student/class-diary', [StudentDashboardController::class, 'diary'])
         ->middleware(RequireTenantRole::class.':student')
         ->name('student.diary');
+    Route::get('student/remarks', [StudentDashboardController::class, 'remarks'])
+        ->middleware(RequireTenantRole::class.':student')
+        ->name('student.remarks');
     Route::get('student/discussions', [StudentDiscussionController::class, 'index'])
         ->middleware(RequireTenantRole::class.':student')
         ->name('student.discussions.index');

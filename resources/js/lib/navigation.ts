@@ -1,10 +1,10 @@
 import {
-    ArrowLeftRight,
+    // ArrowLeftRight, // hidden menu entries
     ArrowUpCircle,
     Award,
     Banknote,
     BarChart3,
-    BedDouble,
+    // BedDouble, // hidden menu entries
     Bell,
     BellRing,
     BookMarked,
@@ -23,6 +23,7 @@ import {
     ClipboardPen,
     CloudDownload,
     FileBadge,
+    FileClock,
     FileText,
     FolderOpen,
     Gauge,
@@ -35,7 +36,7 @@ import {
     Landmark,
     Layers,
     LayoutDashboard,
-    Library,
+    // Library, // hidden menu entries
     ListX,
     Mail,
     Medal,
@@ -88,11 +89,11 @@ import {
 import { index as adminDefaulters } from '@/routes/admin/fees/defaulters';
 import { index as adminSalaries } from '@/routes/admin/salaries';
 import { index as mySalary } from '@/routes/my/salary';
-import { index as hostelIndex } from '@/routes/hostel';
-import { index as libraryIndex } from '@/routes/library';
-import { index as libraryLoans } from '@/routes/library/loans';
-import { hostel as myHostel, library as myLibrary } from '@/routes/my';
-import { index as adminHifz } from '@/routes/admin/hifz';
+// import { index as hostelIndex } from '@/routes/hostel';
+// import { index as libraryIndex } from '@/routes/library';
+// import { index as libraryLoans } from '@/routes/library/loans';
+// import { hostel as myHostel, library as myLibrary } from '@/routes/my';
+// import { index as adminHifz } from '@/routes/admin/hifz';
 import { index as adminNotices } from '@/routes/admin/notices';
 import {
     edit as madrasaDetails,
@@ -145,12 +146,16 @@ export interface NavLink {
     label: TranslationKey;
     href: string;
     icon: LucideIcon;
+    /** A small heading inside a long group. Neighbours with the same one stand together. */
+    part?: TranslationKey;
     /** Any one of these is enough. */
     requires: Permission[];
     /** Other addresses that belong to this item. */
     match?: string[];
     /** Place in the phone's bottom bar. The lowest three a person may open are shown. */
     tab?: number;
+    /** A shorter name for that bar, where a long one would be cut off. */
+    tabLabel?: TranslationKey;
     /** How many wait there for an answer. Counted by the server for each page. */
     waiting?: number;
 }
@@ -276,41 +281,6 @@ const GROUPS: NavGroup[] = [
                 requires: ['classes.view'],
             },
             {
-                key: 'academic-sessions',
-                label: 'nav.academicSessions',
-                href: adminAcademicSessions.url(),
-                icon: CalendarDays,
-                requires: ['sessions.view'],
-            },
-            {
-                key: 'departments',
-                label: 'academics.departments',
-                href: '/admin/departments',
-                icon: Network,
-                requires: ['classes.view'],
-            },
-            {
-                key: 'classes',
-                label: 'nav.classes',
-                href: '/admin/classes',
-                icon: School,
-                requires: ['classes.view'],
-            },
-            {
-                key: 'sections',
-                label: 'nav.sections',
-                href: '/admin/sections',
-                icon: Layers,
-                requires: ['classes.view'],
-            },
-            {
-                key: 'subjects',
-                label: 'nav.subjects',
-                href: '/admin/subjects',
-                icon: BookOpen,
-                requires: ['classes.view'],
-            },
-            {
                 key: 'teacher-classes',
                 label: 'nav.myClasses',
                 href: teacherClasses.url(),
@@ -331,13 +301,6 @@ const GROUPS: NavGroup[] = [
                 href: studentCourses.url(),
                 icon: BookOpen,
                 requires: ['student.portal'],
-            },
-            {
-                key: 'timetable',
-                label: 'nav.timetable',
-                href: '/admin/timetable',
-                icon: CalendarClock,
-                requires: ['classes.view'],
             },
             {
                 key: 'teacher-timetable',
@@ -452,6 +415,13 @@ const GROUPS: NavGroup[] = [
                 requires: ['student.portal'],
             },
             {
+                key: 'student-remarks',
+                label: 'remarks.title',
+                href: '/student/remarks',
+                icon: MessageSquareText,
+                requires: ['student.portal'],
+            },
+            {
                 key: 'remarks',
                 label: 'remarks.title',
                 href: '/admin/remarks',
@@ -479,13 +449,6 @@ const GROUPS: NavGroup[] = [
                 icon: Users,
                 requires: ['staff.view'],
             },
-            {
-                key: 'teacher-assignments',
-                label: 'nav.teacherAssignments',
-                href: '/admin/teacher-assignments',
-                icon: UserRoundCog,
-                requires: ['classes.view'],
-            },
         ],
     },
     {
@@ -495,11 +458,12 @@ const GROUPS: NavGroup[] = [
         items: [
             {
                 key: 'admin-attendance',
-                label: 'nav.attendance',
+                label: 'nav.dailyAttendance',
                 href: adminAttendance.url(),
                 icon: CalendarCheck,
                 requires: ['attendance.view'],
                 tab: 2,
+                tabLabel: 'nav.attendance',
             },
             {
                 key: 'attendance-dashboard',
@@ -517,19 +481,21 @@ const GROUPS: NavGroup[] = [
             },
             {
                 key: 'teacher-attendance',
-                label: 'nav.attendance',
+                label: 'nav.dailyAttendance',
                 href: '/teacher/attendance',
                 icon: CalendarCheck,
                 requires: ['staff.dashboard'],
                 tab: 1,
+                tabLabel: 'nav.attendance',
             },
             {
                 key: 'student-attendance',
-                label: 'nav.attendance',
+                label: 'nav.dailyAttendance',
                 href: studentAttendance.url(),
                 icon: CalendarCheck,
                 requires: ['student.portal'],
                 tab: 1,
+                tabLabel: 'nav.attendance',
             },
             {
                 key: 'my-attendance',
@@ -573,13 +539,14 @@ const GROUPS: NavGroup[] = [
         label: 'nav.group.quran',
         icon: BookMarked,
         items: [
-            {
-                key: 'admin-hifz',
-                label: 'nav.hifzDashboard',
-                href: adminHifz.url(),
-                icon: BookMarked,
-                requires: ['admission.manage'],
-            },
+            // Hidden from the menu for now; /admin/hifz itself still works.
+            // {
+            //     key: 'admin-hifz',
+            //     label: 'nav.hifzDashboard',
+            //     href: adminHifz.url(),
+            //     icon: BookMarked,
+            //     requires: ['admission.manage'],
+            // },
             {
                 key: 'teacher-hifz',
                 label: 'nav.hifzLog',
@@ -763,56 +730,58 @@ const GROUPS: NavGroup[] = [
             },
         ],
     },
-    {
-        key: 'hostel',
-        label: 'nav.group.hostel',
-        icon: BedDouble,
-        items: [
-            {
-                key: 'hostel',
-                label: 'hostel.title',
-                href: hostelIndex.url(),
-                icon: BedDouble,
-                requires: ['hostel.work'],
-            },
-            {
-                key: 'my-hostel',
-                label: 'hostel.myTitle',
-                href: myHostel.url(),
-                icon: BedDouble,
-                requires: ['hostel.own'],
-            },
-        ],
-    },
-    {
-        key: 'library',
-        label: 'nav.group.library',
-        icon: Library,
-        items: [
-            {
-                key: 'library',
-                label: 'library.books',
-                href: libraryIndex.url(),
-                match: ['/library/books'],
-                icon: Library,
-                requires: ['library.work'],
-            },
-            {
-                key: 'library-loans',
-                label: 'library.loans',
-                href: libraryLoans.url(),
-                icon: ArrowLeftRight,
-                requires: ['library.work'],
-            },
-            {
-                key: 'my-library',
-                label: 'library.myTitle',
-                href: myLibrary.url(),
-                icon: BookOpen,
-                requires: ['library.own'],
-            },
-        ],
-    },
+    // Darul Iqama and Library are hidden from the menu for now; their pages
+    // still work. To show them again, uncomment this and the imports above.
+    // {
+    //     key: 'hostel',
+    //     label: 'nav.group.hostel',
+    //     icon: BedDouble,
+    //     items: [
+    //         {
+    //             key: 'hostel',
+    //             label: 'hostel.title',
+    //             href: hostelIndex.url(),
+    //             icon: BedDouble,
+    //             requires: ['hostel.work'],
+    //         },
+    //         {
+    //             key: 'my-hostel',
+    //             label: 'hostel.myTitle',
+    //             href: myHostel.url(),
+    //             icon: BedDouble,
+    //             requires: ['hostel.own'],
+    //         },
+    //     ],
+    // },
+    // {
+    //     key: 'library',
+    //     label: 'nav.group.library',
+    //     icon: Library,
+    //     items: [
+    //         {
+    //             key: 'library',
+    //             label: 'library.books',
+    //             href: libraryIndex.url(),
+    //             match: ['/library/books'],
+    //             icon: Library,
+    //             requires: ['library.work'],
+    //         },
+    //         {
+    //             key: 'library-loans',
+    //             label: 'library.loans',
+    //             href: libraryLoans.url(),
+    //             icon: ArrowLeftRight,
+    //             requires: ['library.work'],
+    //         },
+    //         {
+    //             key: 'my-library',
+    //             label: 'library.myTitle',
+    //             href: myLibrary.url(),
+    //             icon: BookOpen,
+    //             requires: ['library.own'],
+    //         },
+    //     ],
+    // },
     {
         key: 'communication',
         label: 'nav.group.communication',
@@ -886,6 +855,7 @@ const GROUPS: NavGroup[] = [
             {
                 key: 'branding',
                 label: 'nav.settings',
+                part: 'settingsHome.madrasa',
                 href: madrasaDetails.url(),
                 icon: School,
                 requires: ['branding.update'],
@@ -893,6 +863,7 @@ const GROUPS: NavGroup[] = [
             {
                 key: 'branches',
                 label: 'nav.branches',
+                part: 'settingsHome.madrasa',
                 href: '/admin/branches',
                 icon: Building2,
                 requires: ['branches.manage'],
@@ -900,6 +871,7 @@ const GROUPS: NavGroup[] = [
             {
                 key: 'homepage',
                 label: 'nav.homepage',
+                part: 'settingsHome.madrasa',
                 href: '/admin/homepage',
                 icon: Globe,
                 requires: ['homepage.manage'],
@@ -907,13 +879,79 @@ const GROUPS: NavGroup[] = [
             {
                 key: 'madrasa-plan',
                 label: 'nav.madrasaPlan',
+                part: 'settingsHome.madrasa',
                 href: madrasaPlan.url(),
                 icon: Wallet,
                 requires: ['plan.view'],
             },
             {
+                key: 'academic-sessions',
+                label: 'nav.academicSessions',
+                part: 'academicTabs.setup',
+                href: adminAcademicSessions.url(),
+                icon: CalendarDays,
+                requires: ['sessions.view'],
+            },
+            {
+                key: 'departments',
+                label: 'academics.departments',
+                part: 'academicTabs.setup',
+                href: '/admin/departments',
+                icon: Network,
+                requires: ['classes.view'],
+            },
+            {
+                key: 'classes',
+                label: 'nav.classes',
+                part: 'academicTabs.setup',
+                href: '/admin/classes',
+                icon: School,
+                requires: ['classes.view'],
+            },
+            {
+                key: 'sections',
+                label: 'nav.sections',
+                part: 'academicTabs.setup',
+                href: '/admin/sections',
+                icon: Layers,
+                requires: ['classes.view'],
+            },
+            {
+                key: 'subjects',
+                label: 'nav.subjects',
+                part: 'academicTabs.setup',
+                href: '/admin/subjects',
+                icon: BookOpen,
+                requires: ['classes.view'],
+            },
+            {
+                key: 'teacher-assignments',
+                label: 'nav.teacherAssignments',
+                part: 'academicTabs.setup',
+                href: '/admin/teacher-assignments',
+                icon: UserRoundCog,
+                requires: ['classes.view'],
+            },
+            {
+                key: 'timetable',
+                label: 'nav.classTimetable',
+                part: 'academicTabs.setup',
+                href: '/admin/timetable',
+                icon: CalendarClock,
+                requires: ['classes.view'],
+            },
+            {
+                key: 'exam-timetable',
+                label: 'nav.examTimetable',
+                part: 'academicTabs.setup',
+                href: '/admin/exam-timetable',
+                icon: FileClock,
+                requires: ['exams.manage'],
+            },
+            {
                 key: 'admission-settings',
                 label: 'academicTabs.admissionSettings',
+                part: 'nav.moreSettings',
                 href: adminAdmissionSettings.url(),
                 icon: ClipboardPen,
                 requires: ['admission.manage'],
@@ -921,6 +959,7 @@ const GROUPS: NavGroup[] = [
             {
                 key: 'attendance-alerts',
                 label: 'nav.attendanceAlerts',
+                part: 'nav.moreSettings',
                 href: '/admin/settings/attendance-alerts',
                 icon: BellRing,
                 requires: ['branding.update'],
@@ -1125,6 +1164,15 @@ const PLATFORM_GROUPS: NavGroup[] = [
         ],
     },
 ];
+
+/** The small heading above this item, when it begins another part of its group. */
+export const partAbove = (
+    items: NavLink[],
+    index: number,
+): TranslationKey | undefined =>
+    items[index].part === items[index - 1]?.part
+        ? undefined
+        : items[index].part;
 
 /** What this person may open. A group with nothing in it is left out. */
 export function buildNavigation(

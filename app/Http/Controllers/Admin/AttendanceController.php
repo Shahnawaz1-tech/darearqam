@@ -10,6 +10,7 @@ use App\Models\AttendanceSubmission;
 use App\Models\StaffAttendance;
 use App\Models\Student;
 use App\Models\Tenant;
+use App\Models\User;
 use App\Services\Attendance\ApprovedLeave;
 use App\Services\Attendance\AttendanceReports;
 use App\Services\Attendance\AttendanceSettings;
@@ -28,6 +29,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
@@ -69,7 +71,12 @@ class AttendanceController extends Controller
         $class = $this->number($request, 'class_id') === '' ? null
             : $this->classes->query($user)->whereKey((int) $this->number($request, 'class_id'))->first();
         $sectionId = $class === null || $this->number($request, 'section_id') === '' ? null
-            : $this->classes->sections($class->id)->whereKey((int) $this->number($request, 'section_id'))->value('id');
+            : $this->classes->sections($class->id, $user)->whereKey((int) $this->number($request, 'section_id'))->value('id');
+        $own = $class === null ? null : $this->ownSections($user, $class->id);
+        if ($sectionId === null && $own !== null && count($own) === 1) {
+            // The whole register of the class is not theirs to hand in.
+            $sectionId = $own[0];
+        }
 
         $students = $view === 'students' ? $this->register->students($user, $date, $session, $class?->id, $sectionId, $search) : collect();
         $branchId = $this->access->branchLimit($user);
@@ -79,7 +86,7 @@ class AttendanceController extends Controller
         $rules = $this->settings->all();
         $day = $view !== 'students' ? ['board' => [], 'day' => []] : $this->submissions->day(
             $class !== null ? collect([$class]) : $this->classes->query($user)->active()->orderBy('sort_order')->orderBy('name')->get(),
-            $date, $session, array_column($this->settings->sessions($class?->id), 'key'), $sectionId, $branchId,
+            $date, $session, array_column($this->settings->sessions($class?->id), 'key'), $sectionId, $branchId, $this->classes->sectionLimits($user),
         );
         $now = $this->clock->current();
 
@@ -140,6 +147,10 @@ class AttendanceController extends Controller
             $entries[] = [...$entry, 'section_id' => $student->section_id, 'status' => $entry['status'] ?? null];
         }
         $class = $request->boolean('submit') ? $this->classes->query($user)->findOrFail((int) $data['class_id']) : null;
+        $own = $class === null ? null : $this->ownSections($user, $class->id);
+        if ($own !== null && ! in_array((int) ($data['section_id'] ?? 0), $own, true)) {
+            throw ValidationException::withMessages(['submit' => __('Choose your section first. You hand in the register of that section.')]);
+        }
         // The office of a branch, and a teacher, act inside one branch; the holidays of that branch count.
         $this->rules->check($user, $date, $class->branch_id ?? $visible->first()?->branch_id);
         $this->rules->checkReason(Attendance::class, 'student_id', $entries, $date, $session, $data['reason'] ?? null);
@@ -200,7 +211,13 @@ class AttendanceController extends Controller
         $classId = (int) $this->number($request, 'class_id');
         abort_if($classId > 0 && ! $this->classes->allows($this->user($request), $classId), 404);
 
-        return response()->json($this->classes->sections($classId)->get(['id', 'name', 'class_id']));
+        return response()->json($this->classes->sections($classId, $this->user($request))->get(['id', 'name', 'class_id']));
+    }
+
+    /** @return list<int>|null The sections a teacher is held to in a class; null for the whole class. */
+    private function ownSections(User $user, int $classId): ?array
+    {
+        return $this->classes->sectionLimits($user)[$classId] ?? null;
     }
 
     /** One month of a student. */

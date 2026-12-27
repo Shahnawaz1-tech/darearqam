@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\Student\LeaveRequestForm;
 use App\Models\Attendance;
+use App\Models\Branch;
 use App\Models\ClassDiary;
 use App\Models\Exam;
 use App\Models\HifzLog;
@@ -17,6 +18,7 @@ use App\Models\StudentExamSummary;
 use App\Models\StudentFeeInvoice;
 use App\Models\StudentGuardian;
 use App\Models\StudentRemark;
+use App\Models\Subject;
 use App\Models\Tenant;
 use App\Models\TimetableSlot;
 use App\Models\WifaqEntry;
@@ -45,15 +47,14 @@ use Inertia\Response;
 class ParentPortalController extends Controller
 {
     /** The tabs of the page of a child. */
-    private const VIEWS = ['overview', 'attendance', 'studies', 'results', 'fees', 'notices'];
+    private const VIEWS = ['overview', 'attendance', 'studies', 'timetable', 'results', 'fees', 'notices'];
 
     public function index(Request $request, TenantContext $context, ParentMessageService $messages): Response
     {
         $tenant = $context->current();
         abort_unless($tenant instanceof Tenant, 403);
 
-        $students = Student::query()
-            ->whereHas('guardians', fn ($query) => $query->where('user_id', $request->user()->id)->where('tenant_id', $tenant->id))
+        $students = $this->children($request, $tenant)
             ->with(['class:id,name', 'section:id,name', 'academicSession:id,name', 'guardians' => fn ($query) => $query->where('user_id', $request->user()->id)])
             ->orderBy('name')
             ->get();
@@ -74,6 +75,13 @@ class ParentPortalController extends Controller
                 'isNew' => $news->read_at === null,
             ])->values(),
         ]);
+    }
+
+    /** @return Builder<Student> The children this parent is the guardian of, in this madrasa. */
+    private function children(Request $request, Tenant $tenant): Builder
+    {
+        return Student::query()
+            ->whereHas('guardians', fn ($query) => $query->where('user_id', $request->user()->id)->where('tenant_id', $tenant->id));
     }
 
     /** The parent has seen the news about attendance. */
@@ -98,8 +106,9 @@ class ParentPortalController extends Controller
     {
         $tenant = $context->current();
         $this->authorizeChild($request, $student, $tenant);
+        abort_unless($tenant instanceof Tenant, 403);
 
-        $student->load(['class:id,name', 'section:id,name', 'academicSession:id,name']);
+        $student->load(['class:id,name,class_teacher_id', 'class.classTeacher:id,name', 'section:id,name,teacher_id', 'section.teacher:id,name', 'academicSession:id,name']);
         $summary = $this->childSummary($student);
         $today = $context->today();
         $view = $request->query('view');
@@ -107,6 +116,23 @@ class ParentPortalController extends Controller
         return Inertia::render('parent/child', [
             'view' => in_array($view, self::VIEWS, true) ? $view : 'overview',
             'child' => [...$summary, 'unreadMessages' => $messages->unreadForParent($student, $request->user())],
+            // The other children of this parent, to go from one to the next.
+            'children' => $this->children($request, $tenant)->with(['class:id,name', 'section:id,name'])->orderBy('name')->get()
+                ->map(fn (Student $child): array => [
+                    'id' => (int) $child->id, 'name' => $child->name, 'class' => $child->class?->name, 'section' => $child->section?->name,
+                    'photo' => $child->photo ? route('student-files.students.photo', $child) : null,
+                ])->values(),
+            'admission' => [
+                'date' => $student->admission_date?->toDateString(),
+                'number' => $student->admission_number,
+                'rollNumber' => $student->roll_number,
+                'status' => $student->status,
+                'branch' => $student->branch_id === null ? null : Branch::query()->whereKey($student->branch_id)->value('name'),
+                'previousSchool' => $student->getAttribute('previous_school'),
+                'previousClass' => $student->getAttribute('previous_class'),
+                'classTeacher' => $student->class?->classTeacher?->name,
+                'sectionTeacher' => $student->section?->teacher?->name,
+            ],
             'profile' => [
                 'fatherName' => $student->father_name,
                 'motherName' => $student->mother_name,
@@ -135,13 +161,8 @@ class ParentPortalController extends Controller
                     'passed' => $summary->passed,
                     'position' => $summary->position,
                 ])->values(),
-            'exams' => Exam::query()->where('class_id', $student->class_id)->notCancelled()
-                ->where(fn ($query) => $query->whereNotNull('datesheet_announced_at')->orWhere('is_published', true))
-                ->whereDate('exam_date', '>=', $today->toDateString())->orderBy('exam_date')->limit(20)->get()
-                ->map(fn (Exam $exam): array => [
-                    'id' => $exam->id, 'title' => $exam->title, 'type' => $exam->type,
-                    'exam_date' => $exam->exam_date?->toDateString(), 'hall' => $exam->hall,
-                ])->values(),
+            'exams' => Exam::comingFor($student, $today->toDateString(), 30),
+            'subjects' => Subject::forFamily($student->class_id, $student->section_id),
             'bills' => StudentFeeInvoice::forFamily($student->id, 24),
             'leave' => LeaveRequest::query()->where('student_id', $student->id)->orderByDesc('id')->limit(20)->get()
                 ->map(fn (LeaveRequest $leave): array => $leave->forFamily())->values(),
@@ -150,7 +171,7 @@ class ParentPortalController extends Controller
                     'id' => $remark->id, 'category' => $remark->category, 'body' => $remark->body,
                     'date' => $remark->date->toDateString(), 'teacher' => $remark->teacher?->name,
                 ])->values(),
-            'diary' => ClassDiary::forFamily($student->class_id),
+            'diary' => ClassDiary::forFamily($student),
             'timetable' => TimetableSlot::forFamily($student),
             'hifz' => HifzLog::query()->where('student_id', $student->id)->where('status', 'completed')->whereDate('date', '>=', $today->subDays(6)->toDateString())->orderByDesc('date')->orderByDesc('id')->get(['id', 'date', 'type', 'para', 'page_from', 'page_to', 'surah', 'sabaq_para', 'sabaq_revision', 'remarks', 'grade', 'total_lines', 'mistakes', 'prompts']),
             'notices' => Notice::query()->published()

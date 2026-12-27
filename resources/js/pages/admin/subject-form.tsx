@@ -11,6 +11,13 @@ import {
     TeacherSelect,
 } from '@/components/academics/form';
 import { Fact, Outlook, Small } from '@/components/academics/outlook';
+import {
+    learningSections,
+    SectionChecks,
+    sectionsOfClasses,
+    SectionTeachers,
+    type SectionTeacher,
+} from '@/components/academics/subject-sections';
 import { AcademicPage, RecordPill, UNITS } from '@/components/academics/shared';
 import type {
     ClassOption,
@@ -40,7 +47,12 @@ export default function SubjectForm({
     categories,
 }: {
     subject:
-        | (SubjectRow & { has_results: boolean; has_syllabus: boolean })
+        | (SubjectRow & {
+              section_ids: number[];
+              section_teachers: SectionTeacher[];
+              has_results: boolean;
+              has_syllabus: boolean;
+          })
         | null;
     defaults: { class_id: string };
     classes: ClassOption[];
@@ -62,6 +74,11 @@ export default function SubjectForm({
         class_ids: (subject?.class_ids ?? []).filter(
             (id) => id !== subject?.class_id,
         ),
+        // None of a class means the whole class.
+        section_ids: subject?.section_ids ?? [],
+        section_teachers: (subject?.section_teachers ?? []).map(
+            ({ section_id, teacher_id }) => ({ section_id, teacher_id }),
+        ),
         teacher_id: text(subject?.teacher_id),
         is_compulsory: subject?.is_compulsory ?? true,
         weekly_periods: text(subject?.weekly_periods),
@@ -81,6 +98,15 @@ export default function SubjectForm({
     const beside = taught.filter((item) =>
         item.class_ids.some((id) => chosenIds.includes(id)),
     );
+    const sections = sectionsOfClasses(
+        classes,
+        chosenIds,
+        subject?.section_ids ?? [],
+    );
+    const sectionIds = form.section_ids.filter((id) =>
+        sections.some((one) => one.id === id),
+    );
+    const learning = learningSections(sections, sectionIds);
     const there = [...new Set(beside.map((item) => item.name))];
     const names = [...new Set(taught.map((item) => item.name))];
     const sessionName = (item: ClassOption) =>
@@ -137,7 +163,16 @@ export default function SubjectForm({
             ? t('academics.form.subjectThere')
             : refused('name', ['name', 'class_id', 'class_ids']);
     const save = (another: boolean) => {
-        const data = { ...form, class_ids: sharedIds };
+        const data = {
+            ...form,
+            class_ids: sharedIds,
+            section_ids: sectionIds,
+            section_teachers: form.section_teachers.filter(
+                (row) =>
+                    String(row.teacher_id) !== form.teacher_id &&
+                    learning.some((one) => one.id === row.section_id),
+            ),
+        };
         if (subject) draft.save('patch', update.url(subject.id), data);
         else if (!another) draft.save('post', store.url(), data);
         else
@@ -152,6 +187,7 @@ export default function SubjectForm({
                     code: '',
                     description: '',
                     teacher_id: '',
+                    section_teachers: [],
                     weekly_periods: '',
                     unit_type: 'custom',
                     total_units: '',
@@ -223,6 +259,15 @@ export default function SubjectForm({
                                     </>
                                 )}
                             </Fact>
+                            {sections.length > 0 && (
+                                <Fact label={t('nav.sections')}>
+                                    {sectionIds.length === 0
+                                        ? t('classwork.wholeClass')
+                                        : learning
+                                              .map((one) => isolate(one.name))
+                                              .join(', ')}
+                                </Fact>
+                            )}
                             <Fact label={t('academics.role.subject_teacher')}>
                                 {staffUsers.find(
                                     (item) =>
@@ -262,8 +307,57 @@ export default function SubjectForm({
                 >
                     <FormSection
                         step={1}
-                        title={t('academics.form.whichSubject')}
+                        title={t('academics.form.whereTaught')}
                         hint={t('academics.form.needed')}
+                    >
+                        <ClassChecks
+                            first={form.class_id}
+                            others={sharedIds}
+                            onChange={(class_id, class_ids) =>
+                                set({ class_id, class_ids })
+                            }
+                            before={
+                                subject
+                                    ? [subject.class_id, ...subject.class_ids]
+                                    : []
+                            }
+                            fixed={
+                                subject?.has_results
+                                    ? t('academics.form.usedByResults')
+                                    : undefined
+                            }
+                            error={
+                                refused('class_id') ??
+                                refused('class_ids', ['class_ids', 'class_id'])
+                            }
+                            classes={classes}
+                            academicSessions={academicSessions}
+                            departments={departments}
+                        />
+                        {form.class_id !== '' && sections.length > 0 && (
+                            <SectionChecks
+                                sections={sections}
+                                chosen={sectionIds}
+                                onChange={(section_ids) => set({ section_ids })}
+                                error={refused('section_ids', [
+                                    'section_ids',
+                                    'class_id',
+                                    'class_ids',
+                                ])}
+                            />
+                        )}
+                        {there.length > 0 && (
+                            <p className="rounded-lg bg-subtle px-3 py-2 text-sm sm:col-span-2">
+                                {t('academics.form.taughtThere', {
+                                    names: there.map(isolate).join(', '),
+                                })}
+                            </p>
+                        )}
+                    </FormSection>
+
+                    <FormSection
+                        step={2}
+                        title={t('academics.form.whichSubject')}
                     >
                         <div className="sm:col-span-2">
                             {input(
@@ -313,44 +407,6 @@ export default function SubjectForm({
                     </FormSection>
 
                     <FormSection
-                        step={2}
-                        title={t('academics.form.whereTaught')}
-                        hint={t('academics.form.whereTaughtHint')}
-                    >
-                        <ClassChecks
-                            first={form.class_id}
-                            others={sharedIds}
-                            onChange={(class_id, class_ids) =>
-                                set({ class_id, class_ids })
-                            }
-                            before={
-                                subject
-                                    ? [subject.class_id, ...subject.class_ids]
-                                    : []
-                            }
-                            fixed={
-                                subject?.has_results
-                                    ? t('academics.form.usedByResults')
-                                    : undefined
-                            }
-                            error={
-                                refused('class_id') ??
-                                refused('class_ids', ['class_ids', 'class_id'])
-                            }
-                            classes={classes}
-                            academicSessions={academicSessions}
-                            departments={departments}
-                        />
-                        {there.length > 0 && (
-                            <p className="rounded-lg bg-subtle px-3 py-2 text-sm sm:col-span-2">
-                                {t('academics.form.taughtThere', {
-                                    names: there.map(isolate).join(', '),
-                                })}
-                            </p>
-                        )}
-                    </FormSection>
-
-                    <FormSection
                         step={3}
                         optional
                         title={t('academics.form.teacherAndLessons')}
@@ -378,6 +434,25 @@ export default function SubjectForm({
                             max: 60,
                             placeholder: '6',
                         })}
+                        {learning.length > 0 && (
+                            <SectionTeachers
+                                sections={learning}
+                                value={form.section_teachers}
+                                onChange={(section_teachers) =>
+                                    set({ section_teachers })
+                                }
+                                teachers={staffUsers}
+                                usual={form.teacher_id}
+                                kept={subject?.section_teachers ?? []}
+                                error={refused('section_teachers', [
+                                    'section_teachers',
+                                    'section_ids',
+                                    'teacher_id',
+                                    'class_id',
+                                    'class_ids',
+                                ])}
+                            />
+                        )}
                     </FormSection>
 
                     <FormSection

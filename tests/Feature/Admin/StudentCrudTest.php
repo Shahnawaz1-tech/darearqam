@@ -327,7 +327,7 @@ test('admissions open and close with the day of the madrasa, not of the server',
     'the day after, in Pakistan' => ['2027-03-01 19:01:00', false],
 ]);
 
-test('admission requires a section when the selected class has sections', function () {
+test('admission without a chosen section gets the first one with room', function () {
     $admin = User::factory()->create();
     $tenant = createStudentCrudTenant($admin);
     $session = AcademicSession::create(['name' => '2026-27', 'code' => '2026-27', 'is_active' => true, 'is_current' => true]);
@@ -342,7 +342,9 @@ test('admission requires a section when the selected class has sections', functi
             'admission_date' => '2026-12-07', 'date_of_birth' => '2015-03-15',
             'phone' => '03001234567', 'emergency_contact' => '03007654321', 'address' => 'School Road',
             'parent_declaration_accepted' => '1',
-        ])->assertSessionHasErrors(['section_id']);
+        ])->assertSessionHasNoErrors();
+
+    expect(Student::query()->sole()->section?->name)->toBe('A');
 });
 
 test('admission rejects a class that has reached capacity', function () {

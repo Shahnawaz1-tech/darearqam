@@ -48,7 +48,7 @@ website. To give every madrasa an address of its own (`name.example.com`, or its
 domain), see `docs/DOMAINS.md`. Contact form submissions are stored in that tenant's **Contact inquiries**
 admin inbox, available to tenant owners, admins, and branch admins.
 
-Books are configured under **Academic Management → Subjects** using the syllabus unit
+Books are configured under **Settings → Subjects** using the syllabus unit
 type and optional total units. To load optional Urdu syllabus examples into the demo
 madrasa in a non-production environment, run `php artisan db:seed
 --class=SyllabusDemoSeeder` after running `MadrasaDemoSeeder`. Syllabus coverage exports

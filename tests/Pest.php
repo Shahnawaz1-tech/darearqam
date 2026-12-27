@@ -294,6 +294,12 @@ function academy(string $name = 'Academy'): array
     ];
 }
 
+/** Makes this madrasa the open one again, after another was made. */
+function reopen(array $academy): void
+{
+    app(TenantContext::class)->initialize(new Collection([$academy['tenant']]), $academy['tenant']);
+}
+
 /**
  * @param  array<string, mixed>  $academy
  * @param  array<string, mixed>  $change

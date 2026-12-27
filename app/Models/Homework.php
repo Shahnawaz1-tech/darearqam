@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read StudentSection|null $section
  * @property-read Subject|null $subject
  * @property-read Course|null $course
+ * @property-read User|null $creator
  */
 class Homework extends TenantOwnedModel
 {
@@ -62,10 +63,22 @@ class Homework extends TenantOwnedModel
         return $this->belongsTo(Course::class);
     }
 
+    /** @return BelongsTo<User, $this> */
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
     /** @return HasMany<HomeworkSubmission, $this> */
     public function submissions(): HasMany
     {
         return $this->hasMany(HomeworkSubmission::class);
+    }
+
+    /** Older homework does not say who set it, so any teacher of the class may change it. */
+    public function isBy(User $user): bool
+    {
+        return $this->created_by === null || $this->created_by === $user->id;
     }
 
     public function isFor(Student $student): bool

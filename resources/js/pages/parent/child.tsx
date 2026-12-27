@@ -1,5 +1,10 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowLeft, FileText, MessageCircle } from 'lucide-react';
+import {
+    ArrowLeft,
+    FileText,
+    GraduationCap,
+    MessageCircle,
+} from 'lucide-react';
 import type { MouseEvent, ReactNode } from 'react';
 import { ViewTabs } from '@/components/academics/view-tabs';
 import { AdminPageContent } from '@/components/admin/admin-page-content';
@@ -21,7 +26,7 @@ import {
     WeekTimetable,
     type Period,
 } from '@/components/classwork/week-timetable';
-import { formatDate, typeKey } from '@/components/exams/shared';
+import { formatDate } from '@/components/exams/shared';
 import {
     WifaqResultList,
     type WifaqResult,
@@ -29,6 +34,11 @@ import {
 import { FamilyFees, type FamilyBill } from '@/components/finance/family-fees';
 import type { PayAccount } from '@/components/finance/how-to-pay';
 import { Money, Panel, Pill, Stat, Stats } from '@/components/finance/shared';
+import {
+    ExamDates,
+    type StudentExam,
+    type StudentSubject,
+} from '@/components/student/dashboard-widgets';
 import { Button } from '@/components/ui/button';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
 import type { ChildSummary } from '@/pages/parent/dashboard';
@@ -37,6 +47,7 @@ const VIEWS = [
     'overview',
     'attendance',
     'studies',
+    'timetable',
     'results',
     'fees',
     'notices',
@@ -78,6 +89,26 @@ type Work = {
 type Props = {
     view: View;
     child: ChildSummary;
+    /** Every child of this parent here, this one too. */
+    children: {
+        id: number;
+        name: string;
+        class: string | null;
+        section: string | null;
+        photo: string | null;
+    }[];
+    admission: {
+        date: string | null;
+        number: string | null;
+        rollNumber: string | null;
+        status: string;
+        branch: string | null;
+        previousSchool: string | null;
+        previousClass: string | null;
+        classTeacher: string | null;
+        sectionTeacher: string | null;
+    };
+    subjects: StudentSubject[];
     profile: {
         fatherName: string | null;
         motherName: string | null;
@@ -95,13 +126,8 @@ type Props = {
         marks_obtained: number | null;
         grade: string | null;
     }[];
-    exams: {
-        id: number;
-        title: string;
-        type: string;
-        exam_date: string | null;
-        hall: string | null;
-    }[];
+    /** Paper by paper, the next one first. */
+    exams: StudentExam[];
     bills: FamilyBill[];
     leave: Leave[];
     remarks: Remark[];
@@ -139,6 +165,7 @@ export default function ParentChild(props: Props) {
         overview: Overview,
         attendance: AttendanceView,
         studies: Studies,
+        timetable: Timetables,
         results: Results,
         fees: Fees,
         notices: Notices,
@@ -186,6 +213,13 @@ export default function ParentChild(props: Props) {
                         </div>
                     }
                 />
+                {props.children.length > 1 && (
+                    <Children
+                        items={props.children}
+                        open={child.id}
+                        view={view}
+                    />
+                )}
                 <ViewTabs
                     label={child.name}
                     items={VIEWS.map((key) => ({
@@ -202,11 +236,67 @@ export default function ParentChild(props: Props) {
     );
 }
 
+/** From one child to the next, on the same tab. */
+function Children({
+    items,
+    open,
+    view,
+}: {
+    items: Props['children'];
+    open: number;
+    view: View;
+}) {
+    const { t } = useI18n();
+
+    return (
+        <nav aria-label={t('parent.allChildren')}>
+            <ul className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+                {items.map((item) => (
+                    <li key={item.id} className="shrink-0">
+                        <Link
+                            href={address(`/parent/children/${item.id}`, view)}
+                            aria-current={item.id === open ? 'page' : undefined}
+                            className={`flex max-w-64 items-center gap-2.5 rounded-xl border p-2 pe-4 outline-none focus-visible:ring-2 focus-visible:ring-ring/40 ${item.id === open ? 'border-brand-ink bg-brand/10' : 'border-border bg-card hover:bg-subtle'}`}
+                        >
+                            {item.photo ? (
+                                <img
+                                    src={item.photo}
+                                    alt=""
+                                    className="size-10 shrink-0 rounded-full object-cover"
+                                />
+                            ) : (
+                                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand/10 text-brand-ink">
+                                    <GraduationCap
+                                        className="size-5"
+                                        aria-hidden="true"
+                                    />
+                                </span>
+                            )}
+                            <span className="min-w-0">
+                                <span className="block truncate text-sm font-semibold">
+                                    <bdi>{item.name}</bdi>
+                                </span>
+                                <span className="block truncate text-xs text-muted-foreground">
+                                    <bdi>
+                                        {[item.class, item.section]
+                                            .filter(Boolean)
+                                            .join(' · ') || t('parent.noClass')}
+                                    </bdi>
+                                </span>
+                            </span>
+                        </Link>
+                    </li>
+                ))}
+            </ul>
+        </nav>
+    );
+}
+
 type ViewProps = Props & { base: string };
 
 /** What a parent wants to know first, each with the way to the rest of it. */
 function Overview(props: ViewProps) {
-    const { child, profile, base } = props;
+    const { child, profile, admission, base } = props;
     const { t, n, locale } = useI18n();
     const { percent, present, sessions } = child.attendance;
     const owed = child.fees.total - child.fees.paid;
@@ -227,6 +317,22 @@ function Overview(props: ViewProps) {
         ],
         [t('mobile.phone'), profile.phone],
         [t('mobile.address'), profile.address],
+    ];
+    const entry: [string, string | null][] = [
+        [t('parent.admissionNumber'), admission.number],
+        [
+            t('parent.admissionDate'),
+            admission.date && formatDate(admission.date, locale),
+        ],
+        [t('parent.rollNumber'), admission.rollNumber],
+        [t('academics.session'), child.session],
+        [t('classwork.class'), child.class],
+        [t('classwork.section'), child.section],
+        [t('academics.role.class_teacher'), admission.classTeacher],
+        [t('academics.role.section_teacher'), admission.sectionTeacher],
+        [t('parent.branch'), admission.branch],
+        [t('parent.previousSchool'), admission.previousSchool],
+        [t('parent.previousClass'), admission.previousClass],
     ];
 
     return (
@@ -274,10 +380,16 @@ function Overview(props: ViewProps) {
                     label={t('parent.nextExams')}
                     value={
                         props.exams[0]
-                            ? formatDate(props.exams[0].exam_date, locale)
+                            ? formatDate(props.exams[0].date, locale)
                             : '—'
                     }
-                    hint={props.exams[0] && <bdi>{props.exams[0].title}</bdi>}
+                    hint={
+                        props.exams[0] && (
+                            <bdi>
+                                {props.exams[0].subject || props.exams[0].title}
+                            </bdi>
+                        )
+                    }
                 />
             </Stats>
             <div className="grid items-start gap-4 lg:grid-cols-2">
@@ -303,21 +415,28 @@ function Overview(props: ViewProps) {
                     <RemarkList remarks={props.remarks.slice(0, 3)} />
                 </Panel>
                 <Panel title={t('parent.profile')}>
-                    <dl className="grid gap-3 text-sm sm:grid-cols-2">
-                        {facts.map(([label, value]) => (
-                            <div key={label}>
-                                <dt className="text-xs text-muted-foreground">
-                                    {label}
-                                </dt>
-                                <dd className="mt-0.5 break-words">
-                                    <bdi>{value || '—'}</bdi>
-                                </dd>
-                            </div>
-                        ))}
-                    </dl>
+                    <FactList items={facts} />
+                </Panel>
+                <Panel title={t('parent.admission')}>
+                    <FactList items={entry} />
                 </Panel>
             </div>
         </>
+    );
+}
+
+function FactList({ items }: { items: [string, string | null][] }) {
+    return (
+        <dl className="grid gap-3 text-sm sm:grid-cols-2">
+            {items.map(([label, value]) => (
+                <div key={label} className="min-w-0">
+                    <dt className="text-xs text-muted-foreground">{label}</dt>
+                    <dd className="mt-0.5 break-words">
+                        <bdi>{value || '—'}</bdi>
+                    </dd>
+                </div>
+            ))}
+        </dl>
     );
 }
 
@@ -355,6 +474,27 @@ function Studies(props: ViewProps) {
 
     return (
         <>
+            <Panel title={t('nav.subjects')}>
+                {props.subjects.length === 0 ? (
+                    <Nothing />
+                ) : (
+                    <ul className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                        {props.subjects.map((subject) => (
+                            <li key={subject.id} className="min-w-0">
+                                <bdi className="font-medium break-words">
+                                    {subject.name}
+                                </bdi>
+                                <span className="block text-xs text-muted-foreground">
+                                    <bdi>
+                                        {subject.teacher ||
+                                            t('timetable.noTeacher')}
+                                    </bdi>
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </Panel>
             <div className="grid items-start gap-4 lg:grid-cols-2">
                 <Panel title={t('homework.title')}>
                     <HomeworkRows
@@ -372,15 +512,27 @@ function Studies(props: ViewProps) {
                     <RemarkList remarks={props.remarks} />
                 </Panel>
             </div>
-            <Panel title={t('timetable.title')}>
+        </>
+    );
+}
+
+function Timetables(props: ViewProps) {
+    const { t } = useI18n();
+
+    return (
+        <>
+            <Panel title={t('nav.classTimetable')}>
                 <WeekTimetable periods={props.timetable} />
+            </Panel>
+            <Panel title={t('nav.examTimetable')}>
+                <ExamDates exams={props.exams} />
             </Panel>
         </>
     );
 }
 
 function Results(props: ViewProps) {
-    const { t, n, locale } = useI18n();
+    const { t, n } = useI18n();
     const marksOf = (examId: number) =>
         props.results.filter((row) => row.exam.id === examId);
     // An exam can be announced before its cards are made.
@@ -400,34 +552,7 @@ function Results(props: ViewProps) {
     return (
         <>
             <Panel title={t('parent.nextExams')}>
-                {props.exams.length === 0 ? (
-                    <Nothing />
-                ) : (
-                    <ul className="divide-y divide-border text-sm">
-                        {props.exams.map((exam) => (
-                            <li
-                                key={exam.id}
-                                className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 py-2.5 first:pt-0"
-                            >
-                                <div className="min-w-0">
-                                    <p className="font-medium break-words">
-                                        <bdi>{exam.title}</bdi>
-                                    </p>
-                                    <p className="text-xs text-muted-foreground">
-                                        {t(typeKey(exam.type))}
-                                        {exam.hall && (
-                                            <>
-                                                {' · '}
-                                                <bdi>{exam.hall}</bdi>
-                                            </>
-                                        )}
-                                    </p>
-                                </div>
-                                <p>{formatDate(exam.exam_date, locale)}</p>
-                            </li>
-                        ))}
-                    </ul>
-                )}
+                <ExamDates exams={props.exams} />
             </Panel>
             <Panel title={t('nav.results')}>
                 {props.resultCards.length === 0 && others.length === 0 && (

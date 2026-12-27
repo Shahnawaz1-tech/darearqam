@@ -23,6 +23,7 @@ export type Paper = {
     passing_marks: number;
     date: string | null;
     time: string | null;
+    ends_at: string | null;
     hall: string | null;
 };
 
@@ -43,8 +44,14 @@ export type ExamStudent = {
     father: string | null;
     number: string | null;
     marks: Record<string, Mark>;
+    /** Subjects that only other sections learn. */
+    skips: number[];
     summary: Summary | null;
 };
+
+/** Whether this student writes the paper. */
+export const writesPaper = (student: Pick<ExamStudent, 'skips'>, id: number) =>
+    !student.skips.includes(id);
 
 export type Rules = {
     grades: { name: string; min: number }[];

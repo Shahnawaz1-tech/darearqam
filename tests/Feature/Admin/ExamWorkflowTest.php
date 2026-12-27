@@ -167,13 +167,16 @@ test('a published result card survives the student moving class', function () {
 
 test('the date sheet cannot drop a subject that has marks or change after publishing', function () {
     $data = examSetup();
-    $paper = fn (Subject $subject, int $total) => ['subject_id' => $subject->id, 'date' => '2026-12-30', 'time' => '09:00', 'hall' => 'Hall 1', 'total_marks' => $total, 'passing_marks' => 10];
+    $paper = fn (Subject $subject, int $total, ?string $time = null) => ['subject_id' => $subject->id, 'date' => '2026-12-30', 'time' => $time ?? ($subject->is($data['fiqh']) ? '09:00' : '11:00'), 'hall' => 'Hall 1', 'total_marks' => $total, 'passing_marks' => 10];
     as_($this, $data)->post(route('admin.exams.marks.store', $data['exam']), ['entries' => [mark($data['ali'], $data['sarf'], 45)]]);
 
     as_($this, $data)->put(route('admin.exams.date-sheet.update', $data['exam']), ['papers' => [$paper($data['fiqh'], 100)]])
         ->assertSessionHasErrors('papers');
     as_($this, $data)->put(route('admin.exams.date-sheet.update', $data['exam']), ['papers' => [$paper($data['fiqh'], 100), $paper($data['sarf'], 40)]])
         ->assertSessionHasErrors('papers');
+    // A class cannot write two papers at the same hour.
+    as_($this, $data)->put(route('admin.exams.date-sheet.update', $data['exam']), ['papers' => [$paper($data['fiqh'], 100), $paper($data['sarf'], 60, '09:00')]])
+        ->assertSessionHasErrors(['papers' => 'This class writes the paper of Sarf at 09:00 on that day.']);
     as_($this, $data)->put(route('admin.exams.date-sheet.update', $data['exam']), ['papers' => [$paper($data['fiqh'], 100), $paper($data['sarf'], 60)]])
         ->assertSessionHasNoErrors();
 

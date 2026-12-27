@@ -48,7 +48,7 @@
                                 @php($mark = $row['marks']->get($paper['subject_id']))
                                 <td class="{{ $mark !== null && ($mark->is_absent || $mark->marks_obtained < $paper['passing_marks']) ? 'bad' : '' }}">{{ $mark === null ? '—' : ($mark->is_absent ? __('Absent') : $mark->marks_obtained) }}</td>
                             @endforeach
-                            <td><b>{{ $row['obtained_marks'] }}</b></td>
+                            <td><b>{{ $row['obtained_marks'] }}</b>@if ($row['total_marks'] !== (int) $papers->sum('total_marks'))<small> / {{ $row['total_marks'] }}</small>@endif</td>
                             <td><bdi>{{ $row['percentage'] }}%</bdi></td>
                             <td><bdi>{{ $row['grade'] }}</bdi></td>
                             <td class="{{ $row['passed'] ? 'good' : 'bad' }}">{{ $row['passed'] ? __('Pass') : __('Fail') }}</td>

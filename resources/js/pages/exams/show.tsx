@@ -37,6 +37,7 @@ import {
     formatDate,
     percent,
     StagePill,
+    writesPaper,
     stageOf,
     typeKey,
     type ExamHeader,
@@ -108,7 +109,12 @@ export default function ExamShow({
 
     const dated = papers.filter((paper) => paper.date !== null);
     const lastPaper = dated.at(-1)?.date ?? exam.examDate;
-    const expected = papers.length * students.length;
+    const papersOf = (student: ExamStudent) =>
+        papers.filter((paper) => writesPaper(student, paper.subject_id));
+    const expected = students.reduce(
+        (sum, student) => sum + papersOf(student).length,
+        0,
+    );
     const entered = students.reduce(
         (sum, student) =>
             sum +
@@ -118,11 +124,12 @@ export default function ExamShow({
     const complete =
         entered > 0 &&
         students.every((student) => {
-            const own = papers.filter(
+            const own = papersOf(student);
+            const marked = own.filter(
                 (paper) => student.marks[paper.subject_id],
             ).length;
 
-            return own === 0 || own === papers.length;
+            return marked === 0 || marked === own.length;
         });
 
     function open(next: Tab) {
