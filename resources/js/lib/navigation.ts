@@ -131,6 +131,11 @@ import {
     timetable as studentTimetable,
 } from '@/routes/student';
 import { dashboard as staffDashboard } from '@/routes/staff';
+import {
+    notices as teacherNotices,
+    performance as teacherPerformance,
+} from '@/routes/teacher';
+import { index as teacherClasses } from '@/routes/teacher/classes';
 import { index as teacherHifz } from '@/routes/teacher/hifz';
 import { index as teacherSubjects } from '@/routes/teacher/subjects';
 
@@ -312,7 +317,7 @@ const GROUPS: NavGroup[] = [
             {
                 key: 'teacher-classes',
                 label: 'nav.myClasses',
-                href: `${staffDashboardUrl}#classes`,
+                href: teacherClasses.url(),
                 icon: School,
                 requires: ['staff.dashboard'],
                 tab: 2,
@@ -617,7 +622,7 @@ const GROUPS: NavGroup[] = [
             {
                 key: 'teacher-performance',
                 label: 'nav.subjectPerformance',
-                href: `${staffDashboardUrl}#performance`,
+                href: teacherPerformance.url(),
                 icon: TrendingUp,
                 requires: ['staff.dashboard'],
             },
@@ -834,7 +839,7 @@ const GROUPS: NavGroup[] = [
             {
                 key: 'teacher-announcements',
                 label: 'nav.announcements',
-                href: `${staffDashboardUrl}#announcements`,
+                href: teacherNotices.url(),
                 icon: Megaphone,
                 requires: ['staff.dashboard'],
             },
@@ -1150,18 +1155,11 @@ export function homeHref(can: Partial<Record<Permission, boolean>>): string {
 
 /** How closely an item fits the address: 0 is not at all, more is closer. */
 function closeness(item: NavLink, url: string): number {
-    const [address, hash = ''] = url.split('#');
-    const path = address.split('?')[0].replace(/(.)\/+$/, '$1');
-    const [itemPath, itemHash] = item.href.split('#');
-
-    // A part of a page, such as "My classes" on the teacher's dashboard.
-    if (itemHash) {
-        return path === itemPath && hash === itemHash ? itemPath.length + 1 : 0;
-    }
+    const path = url.split(/[?#]/)[0].replace(/(.)\/+$/, '$1');
 
     return Math.max(
         0,
-        ...[itemPath, ...(item.match ?? [])]
+        ...[item.href, ...(item.match ?? [])]
             .filter((own) => path === own || path.startsWith(`${own}/`))
             .map((own) => own.length),
     );

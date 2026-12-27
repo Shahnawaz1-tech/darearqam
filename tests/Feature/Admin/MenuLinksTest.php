@@ -28,7 +28,7 @@ use Illuminate\Support\Str;
 /** Permission => the pages the menu links to with it. */
 const MENU = [
     'admin.dashboard' => ['/admin/dashboard', '/admin/reports', '/admin/documents/result-cards', '/admin/documents/fee-vouchers', '/admin/documents/fee-receipts', '/admin/documents/student-reports', '/admin/documents/certificates'],
-    'staff.dashboard' => ['/staff/dashboard', '/teacher/attendance', '/staff/attendance', '/teacher/timetable', '/teacher/homework', '/teacher/leave-requests', '/teacher/messages', '/teacher/discussions', '/teacher/class-diary', '/teacher/remarks', '/teacher/subjects', '/teacher/miqdar/teach', '/teacher/hifz', '/staff/id-card'],
+    'staff.dashboard' => ['/staff/dashboard', '/teacher/attendance', '/staff/attendance', '/teacher/timetable', '/teacher/homework', '/teacher/leave-requests', '/teacher/messages', '/teacher/discussions', '/teacher/class-diary', '/teacher/remarks', '/teacher/classes', '/teacher/subjects', '/teacher/performance', '/teacher/notices', '/teacher/miqdar/teach', '/teacher/hifz', '/staff/id-card'],
     'student.portal' => ['/student/dashboard', '/student/courses', '/student/timetable', '/student/homework', '/student/attendance', '/student/leave-requests', '/student/discussions', '/student/class-diary', '/student/id-card', '/student/results', '/student/fees', '/student/notices', '/student/profile'],
     'parent.dashboard' => ['/parent/dashboard'],
     'admission.manage' => ['/admin/admission', '/admin/hifz', '/admin/admissions', '/admin/admissions/reports', '/admin/admission-applications'],

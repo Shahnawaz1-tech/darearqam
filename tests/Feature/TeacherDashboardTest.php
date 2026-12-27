@@ -244,9 +244,9 @@ test('teacher dashboard survives a reload and shows attendance as soon as it is 
     $this->actingAs($teacher)->withSession(['current_tenant_id' => $tenant->id]);
 
     $this->get(route('staff.dashboard'))->assertOk()->assertInertia(fn (Assert $page) => $page
-        ->where('attendanceWeek.classes.0.name', 'Reload Class')
-        ->where('attendanceWeek.classes.0.today.0.key', 'morning')
-        ->where('attendanceWeek.classes.0.today.0.marked', 0));
+        ->where('classes.0.name', 'Reload Class')
+        ->where('classes.0.today.0.key', 'morning')
+        ->where('classes.0.today.0.marked', 0));
 
     $this->post(route('teacher.attendance.store'), [
         'class_id' => $class->id,
@@ -256,8 +256,8 @@ test('teacher dashboard survives a reload and shows attendance as soon as it is 
     ])->assertRedirect();
 
     $this->get(route('staff.dashboard'))->assertOk()->assertInertia(fn (Assert $page) => $page
-        ->where('attendanceWeek.classes.0.name', 'Reload Class')
-        ->where('attendanceWeek.classes.0.today.0.marked', 1)
+        ->where('classes.0.name', 'Reload Class')
+        ->where('classes.0.today.0.marked', 1)
         ->where('kpis.attendanceToday', 100));
     $this->get(route('teacher.attendance.index', ['class_id' => $class->id, 'session' => 'morning']))->assertOk()
         ->assertInertia(fn (Assert $page) => $page->where('students.0.name', 'Reload Student')->where('students.0.status', 'present'));
@@ -281,7 +281,7 @@ test('archived students are left off the teacher roster so attendance can be sav
         ->get(route('staff.dashboard'))->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('kpis.totalStudents', 1)
-            ->where('attendanceWeek.classes.0.studentCount', 1)
+            ->where('classes.0.studentCount', 1)
             ->has('hifzPending', 1)
             ->where('hifzPending.0.name', 'Present Student'));
     $this->get(route('teacher.attendance.index', ['class_id' => $class->id]))->assertOk()
@@ -357,7 +357,7 @@ test('a teacher with a branch still sees an assigned class that has no students 
     }
 
     openAs($teacher, $tenant)->get(route('staff.dashboard'))->assertOk()->assertInertia(fn (Assert $page) => $page
-        ->has('attendanceWeek.classes', 1)
-        ->where('attendanceWeek.classes.0.name', 'Empty class')
-        ->where('attendanceWeek.classes.0.studentCount', 0));
+        ->has('classes', 1)
+        ->where('classes.0.name', 'Empty class')
+        ->where('classes.0.studentCount', 0));
 });

@@ -15,6 +15,7 @@ import { RemarkList, type Remark } from '@/components/classwork/remark-list';
 import { formatClock } from '@/components/classwork/shared';
 import { TodayLessons } from '@/components/classwork/today-lessons';
 import type { Period } from '@/components/classwork/week-timetable';
+import { Panels } from '@/components/dashboard/parts';
 import { Bar, formatDate } from '@/components/exams/shared';
 import type { WifaqResult } from '@/components/exams/wifaq-results';
 import type { PayAccount } from '@/components/finance/how-to-pay';
@@ -209,6 +210,7 @@ export default function StudentDashboard(props: Props) {
                     <Stat
                         label={t('teacherHome.lessonsToday')}
                         value={n(kpis.todayClasses)}
+                        href={timetable.url()}
                         hint={
                             next &&
                             t('studentHome.nextLesson', {
@@ -219,6 +221,7 @@ export default function StudentDashboard(props: Props) {
                     <Stat
                         label={t('parent.homeworkLeft')}
                         value={n(kpis.dueHomework)}
+                        href={homework.url()}
                         tone={kpis.overdueHomework > 0 ? 'bad' : 'plain'}
                         hint={
                             kpis.overdueHomework > 0
@@ -230,6 +233,7 @@ export default function StudentDashboard(props: Props) {
                     />
                     <Stat
                         label={t('nav.attendance')}
+                        href={attendance.url()}
                         value={
                             props.attendance.percent === null ? (
                                 '—'
@@ -255,6 +259,7 @@ export default function StudentDashboard(props: Props) {
                     />
                     <Stat
                         label={t('studentHome.latestResult')}
+                        href={results.url()}
                         value={
                             props.latestResult ? (
                                 <bdi>
@@ -278,7 +283,7 @@ export default function StudentDashboard(props: Props) {
                     />
                 </Stats>
 
-                <div className="grid items-start gap-4 lg:grid-cols-2">
+                <Panels>
                     <Panel
                         title={t('teacherHome.today')}
                         actions={<More href={timetable.url()} />}
@@ -371,15 +376,19 @@ export default function StudentDashboard(props: Props) {
                             )}
                         </Panel>
                     )}
-                    <Panel title={t('remarks.title')}>
-                        <RemarkList remarks={props.remarks} />
-                    </Panel>
-                    <Panel
-                        title={t('messages.classes')}
-                        actions={<More href="/student/discussions" />}
-                    >
-                        <Discussions threads={props.threads} />
-                    </Panel>
+                    {props.remarks.length > 0 && (
+                        <Panel title={t('remarks.title')}>
+                            <RemarkList remarks={props.remarks} />
+                        </Panel>
+                    )}
+                    {props.threads.length > 0 && (
+                        <Panel
+                            title={t('messages.classes')}
+                            actions={<More href="/student/discussions" />}
+                        >
+                            <Discussions threads={props.threads} />
+                        </Panel>
+                    )}
                     <Panel
                         title={t('studentHome.hours')}
                         hint={t('studentHome.hoursHint')}
@@ -387,22 +396,13 @@ export default function StudentDashboard(props: Props) {
                     >
                         <HoursChart {...props.studyHours} />
                     </Panel>
-                </div>
+                </Panels>
             </AdminPageContent>
         </>
     );
 }
 
 function Discussions({ threads }: Pick<Props, 'threads'>) {
-    const { t } = useI18n();
-
-    if (threads.length === 0)
-        return (
-            <p className="py-3 text-sm text-muted-foreground">
-                {t('messages.emptyStudent')}
-            </p>
-        );
-
     return (
         <ul className="divide-y divide-border text-sm">
             {threads.map((thread) => (

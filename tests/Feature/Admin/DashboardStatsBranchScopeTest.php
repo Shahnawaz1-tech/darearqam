@@ -33,7 +33,7 @@ test('branch admin dashboard counts and student lists include only the assigned 
             ->where('stats.totalBranches', 1)
             ->has('students', 1)
             ->where('students.0.name', 'Visible Dashboard Student')
-            ->where('activities.0.description', 'Visible Dashboard Student enrolled (unassigned)'));
+            ->where('students.0.class_name', null));
 });
 
 test('madrasa dashboard branch filter scopes students, Quran enrollment counts, and branches', function () {

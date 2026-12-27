@@ -116,12 +116,13 @@ test('a user can switch only to a tenant they belong to', function () {
     $response->assertSessionHas('current_tenant_id', $firstTenant->id);
 });
 
-test('the dashboard shows members of only the active tenant', function () {
+test('the dashboard counts people of only the active tenant', function () {
     $owner = User::factory()->create();
     $activeTenant = createTenantWithOwner($owner, 'Active Madrasa');
     $otherTenant = createTenantWithOwner($owner, 'Other Madrasa');
     $foreignMember = User::factory()->create();
     $otherTenant->users()->attach($foreignMember->id, ['role' => Tenant::ROLE_MEMBER]);
+    $activeTenant->users()->attach(User::factory()->create()->id, ['role' => Tenant::ROLE_STAFF]);
 
     $this->actingAs($owner)
         ->withSession(['current_tenant_id' => $activeTenant->id])
@@ -133,8 +134,9 @@ test('the dashboard shows members of only the active tenant', function () {
             // The day at the madrasa: after midnight there it is still yesterday for the server.
             ->where('todayDate', now('Asia/Karachi')->toDateString())
             ->where('currentMonthLabel', now('Asia/Karachi')->format('F Y'))
-            ->has('members', 1)
-            ->where('members.0.email', $owner->email));
+            ->where('stats.totalTeachers', 1)
+            // Names and addresses of accounts are for the people pages.
+            ->missing('members'));
 });
 
 test('owners can add existing accounts and transfer ownership', function () {

@@ -1,5 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import {
+    Award,
+    Bell,
     BookOpenCheck,
     CalendarCheck,
     GraduationCap,
@@ -43,7 +45,9 @@ type News = {
 const LINKS = [
     { label: 'nav.attendance', to: '?view=attendance', icon: CalendarCheck },
     { label: 'nav.homework', to: '?view=studies', icon: BookOpenCheck },
+    { label: 'nav.results', to: '?view=results', icon: Award },
     { label: 'nav.fees', to: '?view=fees', icon: Wallet },
+    { label: 'nav.notices', to: '?view=notices', icon: Bell },
     { label: 'messages.title', to: '/messages', icon: MessageCircle },
 ] as const;
 
@@ -56,6 +60,9 @@ export default function ParentDashboard({
 }) {
     const { t, n } = useI18n();
     useRefresh(60000, ['children', 'news']);
+    // What the parents have not seen yet comes first; the rest waits below the children.
+    const fresh = news.filter((item) => item.isNew);
+    const seen = news.filter((item) => !item.isNew);
 
     return (
         <>
@@ -65,7 +72,12 @@ export default function ParentDashboard({
                     title={t('parent.title')}
                     description={t('parent.description')}
                 />
-                {news.length > 0 && <AttendanceNews news={news} />}
+                {fresh.length > 0 && (
+                    <AttendanceNews
+                        title={t('parent.attendanceNews')}
+                        news={fresh}
+                    />
+                )}
                 {children.length === 0 ? (
                     <EmptyCard>{t('parent.noChildren')}</EmptyCard>
                 ) : (
@@ -174,6 +186,12 @@ export default function ParentDashboard({
                         ))}
                     </ul>
                 )}
+                {seen.length > 0 && (
+                    <AttendanceNews
+                        title={t('parent.earlierNews')}
+                        news={seen}
+                    />
+                )}
             </AdminPageContent>
         </>
     );
@@ -189,12 +207,12 @@ function directionOf(text: string): 'rtl' | 'ltr' {
 }
 
 /** What the madrasa told this parent about attendance. */
-function AttendanceNews({ news }: { news: News[] }) {
+function AttendanceNews({ title, news }: { title: string; news: News[] }) {
     const { t, locale } = useI18n();
 
     return (
         <Panel
-            title={t('parent.attendanceNews')}
+            title={title}
             actions={
                 news.some((item) => item.isNew) && (
                     <Button asChild size="sm" variant="outline">

@@ -3,9 +3,11 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToTenant;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use App\Models\Scopes\TenantScope;
+use Illuminate\Support\Collection;
 
 /**
  * @property int $id
@@ -61,5 +63,21 @@ class Notice extends Model
     public function scopePublished($query)
     {
         return $query->where('is_published', true);
+    }
+
+    /**
+     * What a teacher of these classes reads, the newest first. A notice for one
+     * class is for the teachers of that class.
+     *
+     * @param  Builder<self>  $query
+     * @param  Collection<int, mixed>  $classIds
+     * @return Builder<self>
+     */
+    public function scopeForTeacher(Builder $query, Collection $classIds): Builder
+    {
+        return $query->where('is_published', true)
+            ->where(fn (Builder $for) => $for->whereIn('audience', ['all', 'students'])
+                ->orWhere(fn (Builder $class) => $class->where('audience', 'class')->whereIn('class_id', $classIds)))
+            ->orderByDesc('published_at')->orderByDesc('id');
     }
 }

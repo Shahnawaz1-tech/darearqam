@@ -204,6 +204,10 @@ html[lang='ur'] :is(.truncate, [class*='line-clamp-'], [data-slot='label']) {
 html[lang='ur'] :is(.finance-page, .platform-page) :is(.text-xs, .text-sm) {
     line-height: 1.9;
 }
+/* And in the figures at the top of a page. */
+html[lang='ur'] [data-slot='stat'] :is(dt, dd) {
+    line-height: 1.9;
+}
 /* The same in a dialog, which stands outside its page. */
 html[lang='ur']
     :is([data-slot='dialog-description'], [data-slot='dialog-content'] form p) {

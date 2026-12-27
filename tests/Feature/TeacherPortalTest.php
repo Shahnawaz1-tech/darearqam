@@ -1,12 +1,9 @@
 <?php
 
-use App\Models\Exam;
 use App\Models\HifzLog;
 use App\Models\Notice;
 use App\Models\ParentMessage;
-use App\Models\Result;
 use App\Models\StudentHifzEnrollment;
-use App\Models\Subject;
 use App\Models\Tenant;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Str;
@@ -45,21 +42,8 @@ test('a notice for a class reaches only the teachers of that class', function ()
 
     ($this->home)()->assertInertia(fn (Assert $page) => $page->has('announcements', 2)
         ->where('announcements.0.title', 'Ula only')->where('announcements.1.title', 'Everyone'));
-});
-
-test('best students and averages wait until the result is published', function () {
-    $subject = owned($this->madrasa, Subject::class, ['name' => 'Nahw', 'class_id' => $this->here['class']->id, 'total_marks' => 100, 'passing_marks' => 40, 'is_active' => true]);
-    $exam = owned($this->madrasa, Exam::class, ['class_id' => $this->here['class']->id, 'title' => 'Monthly', 'type' => 'test', 'exam_date' => '2026-03-01', 'session' => '2026', 'is_published' => false]);
-    foreach ([[$this->ahmad, 80], [$this->bilal, 60]] as [$student, $marks]) {
-        owned($this->madrasa, Result::class, ['exam_id' => $exam->id, 'student_id' => $student->id, 'subject_id' => $subject->id, 'marks_obtained' => $marks]);
-    }
-
-    ($this->home)()->assertInertia(fn (Assert $page) => $page->has('topStudents', 0)->has('performance', 0));
-
-    $exam->forceFill(['is_published' => true])->saveQuietly();
-    ($this->home)()->assertInertia(fn (Assert $page) => $page
-        ->where('topStudents.0.name', 'Ahmad')->where('topStudents.0.percent', 80)
-        ->where('performance.0.name', 'Nahw')->where('performance.0.value', 70));
+    $this->get(route('teacher.notices'))->assertOk()->assertInertia(fn (Assert $page) => $page->component('teacher/notices')->has('notices.data', 2)
+        ->where('notices.data.0.title', 'Ula only')->where('notices.data.0.isNew', true)->where('notices.data.1.title', 'Everyone'));
 });
 
 test('the list of lessons to write down holds Hifz and Nazra students only', function () {
@@ -77,15 +61,15 @@ test('each class shows how far the registers of today are', function () {
     attended($this->bilal, '2026-03-10', 'absent');
     attended($this->umar, '2026-03-09', 'present');
 
-    ($this->home)()->assertInertia(fn (Assert $page) => $page->has('attendanceWeek.classes', 1)
-        ->where('attendanceWeek.classes.0.name', 'Ula')->where('attendanceWeek.classes.0.studentCount', 3)
-        ->where('attendanceWeek.classes.0.today.0.marked', 2)->where('attendanceWeek.classes.0.today.1.marked', 0)->where('dayOff', null));
+    ($this->home)()->assertInertia(fn (Assert $page) => $page->has('classes', 1)
+        ->where('classes.0.name', 'Ula')->where('classes.0.studentCount', 3)
+        ->where('classes.0.today.0.marked', 2)->where('classes.0.today.1.marked', 0)->where('dayOff', null));
 
     // One record for the whole day stands for each register; nobody is counted twice.
     attended($this->ahmad, '2026-03-10', 'present', 'daily');
     attended($this->umar, '2026-03-10', 'present', 'daily');
     ($this->home)()->assertInertia(fn (Assert $page) => $page
-        ->where('attendanceWeek.classes.0.today.0.marked', 3)->where('attendanceWeek.classes.0.today.1.marked', 2));
+        ->where('classes.0.today.0.marked', 3)->where('classes.0.today.1.marked', 2));
 });
 
 test('a teacher sees what parents wrote, not their own messages', function () {
