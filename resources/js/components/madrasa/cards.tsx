@@ -41,7 +41,8 @@ function Mosque({ className }: { className?: string }) {
     );
 }
 
-const ICONS = {
+/** What a quick service can show; the names are in EntryTypes::ICONS. */
+export const SERVICE_ICONS = {
     mosque: Mosque,
     book: BookOpen,
     graduation: GraduationCap,
@@ -54,7 +55,7 @@ const ICONS = {
 
 export function ServiceCard({ item }: { item: Entry }) {
     const { t } = useI18n();
-    const Icon = ICONS[(item.icon ?? 'star') as keyof typeof ICONS] ?? Star;
+    const Icon = SERVICE_ICONS[(item.icon ?? 'star') as keyof typeof SERVICE_ICONS] ?? Star;
 
     return (
         <SmartLink
@@ -64,7 +65,7 @@ export function ServiceCard({ item }: { item: Entry }) {
             <span className="mb-4 flex size-14 rotate-45 items-center justify-center rounded-xl bg-forest/8 text-forest transition group-hover:bg-forest group-hover:text-gold">
                 <Icon className="size-7 -rotate-45" />
             </span>
-            <h3 className="text-base font-bold text-forest sm:text-xl">
+            <h3 dir="auto" className="text-base font-bold text-forest sm:text-xl">
                 {item.title}
             </h3>
             <p className="mt-2 flex-1 text-sm text-sage">{item.summary}</p>
@@ -82,7 +83,7 @@ function Cover({ item, className }: { item: Entry; className: string }) {
             alt={item.title}
             loading="lazy"
             decoding="async"
-            className={`${className} object-cover`}
+            className={`${className} bg-ivory object-contain`}
         />
     ) : (
         <div
@@ -127,7 +128,7 @@ export function EntryCard({ item, section }: { item: Entry; section: string }) {
                         />
                     )}
                 </div>
-                <h3 className="mt-2 text-lg font-bold text-forest">
+                <h3 dir="auto" className="mt-2 text-lg font-bold text-forest">
                     <SmartLink href={href} className="hover:underline">
                         {item.title}
                     </SmartLink>
@@ -145,7 +146,7 @@ export function EntryCard({ item, section }: { item: Entry; section: string }) {
                         {t('madrasa.duration')}: {item.duration}
                     </p>
                 )}
-                <p className="mt-2 line-clamp-3 flex-1 text-sm text-sage">
+                <p dir="auto" className="mt-2 line-clamp-3 flex-1 text-sm text-sage">
                     {item.summary}
                 </p>
                 <SmartLink
@@ -264,7 +265,7 @@ export function Gallery({ items }: { items: Entry[] }) {
                                 alt={item.title}
                                 loading="lazy"
                                 decoding="async"
-                                className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                                className="h-full w-full bg-ivory object-contain"
                             />
                             <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/75 p-3 text-start text-sm font-semibold text-white">
                                 {item.title}

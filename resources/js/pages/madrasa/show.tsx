@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { BookActions } from '@/components/madrasa/cards';
 import Chrome from '@/components/madrasa/chrome';
+import PublicText from '@/components/madrasa/public-text';
 import PageHeader from '@/components/madrasa/page-header';
 import type { Entry, Site } from '@/components/madrasa/types';
 import { BTN_OUTLINE, useDateFormat, useLabel } from '@/components/madrasa/ui';
@@ -28,7 +29,13 @@ export default function MadrasaShow({
 
     return (
         <Chrome site={site} title={item.title}>
-            <PageHeader title={item.title} />
+            <PageHeader
+                title={item.title}
+                parent={{
+                    label: t(`madrasa.section.${section}`),
+                    href: `/madrasa/${section}`,
+                }}
+            />
             <article className="mx-auto max-w-3xl px-4 py-10">
                 {meta.length > 0 && (
                     <p className="mb-6 text-center text-sm text-sage">
@@ -39,12 +46,10 @@ export default function MadrasaShow({
                     <img
                         src={item.image}
                         alt={item.title}
-                        className={`mx-auto mb-8 rounded-xl shadow-lg ${section === 'library' ? 'max-h-96' : 'w-full'}`}
+                        className={`mx-auto mb-8 rounded-xl bg-ivory object-contain shadow-lg ${section === 'library' ? 'max-h-96' : 'w-full'}`}
                     />
                 )}
-                <div className="text-lg whitespace-pre-line">
-                    {item.body || item.summary}
-                </div>
+                <PublicText className="text-lg" text={item.body || item.summary} />
                 {section === 'library' && <BookActions item={item} />}
                 {section === 'questions' && item.approved_by && (
                     <p className="mt-8 border-s-4 border-gold ps-4 font-semibold text-forest">

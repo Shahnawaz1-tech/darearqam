@@ -4,13 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\MadrasaClass;
 use App\Models\PositionHolder;
-use App\Models\Student;
 use App\Models\Tenant;
 use App\Services\MadrasaSite;
 use App\Support\Homepage\PublicTenant;
 use App\Support\PublicSeo;
 use App\Tenancy\MadrasaHost;
-use App\Tenancy\PlatformDatabase;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -21,12 +19,12 @@ class WelcomeController extends Controller
 {
     public function __invoke(Request $request, MadrasaSite $site): Response|RedirectResponse
     {
-        // Signed-in people go to their dashboard. Website editors can ask for a preview.
-        // A madrasa's own address (/m/...) is open to everyone, signed in or not.
+        // "/" takes signed-in people to their dashboard; website editors can ask for a
+        // preview. The website's own addresses (/madrasa and /m/...) are for everyone, or
+        // "Home" on the website would throw a signed-in reader out of it.
         $tenant = PublicTenant::find();
-        $onOwnAddress = PublicTenant::base() !== '/madrasa';
-        if ($request->user() && ! $onOwnAddress
-            && ! ($request->boolean('preview') && $tenant !== null && PublicTenant::canPreview($request, $tenant))) {
+        $preview = $request->boolean('preview') && $tenant !== null && PublicTenant::canPreview($request, $tenant);
+        if ($request->user() && ! $preview && ($tenant === null || $request->routeIs('home'))) {
             return to_route('dashboard');
         }
 
@@ -42,7 +40,7 @@ class WelcomeController extends Controller
         } else {
             // The visitor has no madrasa of their own, so its records are only open inside here.
             [$stats, $departments, $positionHolders, $chrome, $sections] = PublicTenant::run($tenant, function () use ($tenant, $site): array {
-                $figures = $this->figures($tenant);
+                $figures = $this->figures($tenant, $site);
 
                 return [...$figures, $site->chrome($tenant), $site->home($tenant, $figures[0])];
             });
@@ -50,7 +48,7 @@ class WelcomeController extends Controller
 
         // Several addresses can show the same page; search engines get one.
         $path = $tenant === null ? 'madrasa' : PublicTenant::canonicalPath($tenant);
-        $seo = PublicSeo::for($path, $chrome['name'], $chrome['intro'] ?: $chrome['name']);
+        $seo = PublicSeo::for($path, $chrome['metaTitle'] ?: $chrome['name'], $chrome['metaDescription'] ?: ($chrome['intro'] ?: $chrome['name']));
         foreach ($sections as $section) {
             $image = $section['key'] === 'hero' ? ($section['data']->slides[0]['image'] ?? null) : null;
             if ($image) {
@@ -69,10 +67,9 @@ class WelcomeController extends Controller
     }
 
     /** @return array{array{students: int, teachers: int, classes: int, depts: int}, Collection<int, array{type: string, classCount: int}>, Collection<int, covariant array<string, mixed>>} */
-    private function figures(Tenant $madrasa): array
+    private function figures(Tenant $madrasa, MadrasaSite $site): array
     {
-        $classes = MadrasaClass::withoutGlobalScopes()->where('tenant_id', $madrasa->id)->where('is_active', true);
-        $departments = (clone $classes)
+        $departments = MadrasaClass::withoutGlobalScopes()->where('tenant_id', $madrasa->id)->where('is_active', true)
             ->select('type')
             ->selectRaw('COUNT(*) as class_count')
             ->groupBy('type')
@@ -84,14 +81,7 @@ class WelcomeController extends Controller
             ]);
 
         return [
-            [
-                'students' => Student::withoutGlobalScopes()
-                    ->where('tenant_id', $madrasa->id)->whereNull('deleted_at')->where('status', 'active')->count(),
-                'teachers' => PlatformDatabase::table('tenant_user')
-                    ->where('tenant_id', $madrasa->id)->where('role', 'staff')->count(),
-                'classes' => (clone $classes)->count(),
-                'depts' => $departments->count(),
-            ],
+            [...$site->counts($madrasa), 'depts' => $departments->count()],
             $departments,
             PositionHolder::withoutGlobalScopes()
                 ->where('tenant_id', $madrasa->id)->where('is_published', true)

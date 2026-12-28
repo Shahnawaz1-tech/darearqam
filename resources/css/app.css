@@ -202,7 +202,7 @@ html[lang='ur'] :is(.truncate, [class*='line-clamp-'], [data-slot='label']) {
 }
 /* On the money and exam pages small lines sit on top of each other. */
 html[lang='ur']
-    :is(.finance-page, .platform-page, .exam-page)
+    :is(.finance-page, .platform-page, .exam-page, .offline-page)
     :is(.text-xs, .text-sm) {
     line-height: 1.9;
 }
@@ -554,4 +554,44 @@ html[lang='ar'] .id-card {
     .custom-scrollbar::-webkit-scrollbar-thumb:hover {
         background: var(--border-strong);
     }
+}
+
+/* Public website typography follows the selected language. Urdu uses a
+   spacious Naskh body and Nastaliq headings for legible connected forms. */
+.madrasa-site {
+    overflow-wrap: anywhere;
+}
+.madrasa-site[lang='ur'] {
+    font-family: 'Noto Naskh Arabic', 'Traditional Arabic', serif;
+    font-size: 1.0625rem;
+    line-height: 1.95;
+    word-spacing: 0.12em;
+}
+.madrasa-site[lang='ur'] :is(h1, h2, h3) {
+    font-family: 'Noto Nastaliq Urdu', 'Noto Naskh Arabic', serif;
+    line-height: 2.05;
+    font-weight: 600;
+}
+.madrasa-site[lang='ur'] :is(p, blockquote, .public-prose, input, textarea, select, button, a, label) {
+    line-height: 1.9;
+}
+.madrasa-site[lang='ur'] :is(.text-xs, .text-sm) {
+    font-size: max(0.9375rem, 1em);
+}
+.madrasa-site .public-prose {
+    text-align: start;
+    line-height: 1.9;
+}
+.madrasa-site [dir='auto'] {
+    unicode-bidi: plaintext;
+}
+
+/* Published content may be Urdu even when the interface is in English. */
+.madrasa-site {
+    font-family: 'Instrument Sans', 'Noto Naskh Arabic', 'Traditional Arabic', serif;
+    line-height: 1.8;
+    word-spacing: 0.08em;
+}
+.madrasa-site .public-prose {
+    white-space: normal;
 }

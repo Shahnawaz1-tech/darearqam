@@ -12,7 +12,7 @@ export default function Welcome() {
     const { t } = useI18n();
 
     return (
-        <Chrome site={site}>
+        <Chrome site={site} title={site.metaTitle || undefined}>
             {!site.configured && (
                 <p className="bg-ivory px-4 py-16 text-center text-lg">
                     {t('madrasa.unavailable')}

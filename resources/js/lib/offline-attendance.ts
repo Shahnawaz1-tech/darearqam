@@ -46,6 +46,50 @@ export function schoolDay(timezone: string, now = new Date()): string {
     return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
+/** The hour at the madrasa, as "08:30". */
+export function schoolClock(timezone: string, now = new Date()): string {
+    return new Intl.DateTimeFormat('en-GB', {
+        timeZone: timezone,
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+        numberingSystem: 'latn',
+    }).format(now);
+}
+
+/** The days that can be marked here, today first. An older copy knows only today. */
+export function openDays(today: string, daysBack = 0): string[] {
+    const [year, month, day] = today.split('-').map(Number);
+
+    return Array.from({ length: daysBack + 1 }, (_, back) =>
+        new Date(Date.UTC(year, month - 1, day - back))
+            .toISOString()
+            .slice(0, 10),
+    );
+}
+
+/**
+ * The session that runs now, or else the next one, or else the last one of the
+ * day. The same rule as SessionClock::current on the server.
+ */
+export function currentSession(
+    sessions: { key: string; starts?: string | null; ends?: string | null }[],
+    clock: string,
+): string {
+    const timed = sessions
+        .filter((session) => session.starts && session.ends)
+        .sort((a, b) => a.starts!.localeCompare(b.starts!));
+    if (timed.length > 0)
+        return (
+            timed.find((session) => clock <= session.ends!) ?? timed.at(-1)!
+        ).key;
+
+    return (
+        sessions[Math.floor((Number(clock.slice(0, 2)) * sessions.length) / 24)]
+            ?.key ?? ''
+    );
+}
+
 /** The sessions a class takes part in. Copies from before there were settings know morning and evening. */
 type Chosen = NonNullable<OfflineSnapshot['sessions']>[number];
 const isForAll = (session: Chosen) =>
@@ -55,7 +99,12 @@ const isForAll = (session: Chosen) =>
 export function sessionsFor(
     snapshot: Pick<OfflineSnapshot, 'sessions'>,
     classId: number,
-): { key: string; name: string | null }[] {
+): {
+    key: string;
+    name: string | null;
+    starts?: string | null;
+    ends?: string | null;
+}[] {
     if (!snapshot.sessions)
         return [
             { key: 'morning', name: null },
@@ -129,6 +178,33 @@ export function registerRow(
         ),
         queued,
     };
+}
+
+/**
+ * Answered records that can leave the list. One that was taken in stays until
+ * the copy shows it, or for a day, so that nobody marks the student again.
+ */
+export function finished(
+    snapshot: Pick<OfflineSnapshot, 'attendance'>,
+    queue: QueuedAttendance[],
+    now = Date.now(),
+): string[] {
+    const yesterday = new Date(now - 86_400_000).toISOString();
+
+    return queue
+        .filter(
+            (item) =>
+                item.result &&
+                (item.result.status !== 'accepted' ||
+                    item.client_recorded_at < yesterday ||
+                    snapshot.attendance.some(
+                        (saved) =>
+                            saved.studentId === item.student_id &&
+                            saved.date === item.date &&
+                            saved.session === item.session,
+                    )),
+        )
+        .map((item) => item.operation_id);
 }
 
 /** A record can be marked until the madrasa has it. Refused ones are marked again. */

@@ -53,7 +53,12 @@ export function PwaRuntime() {
         const message = (event: MessageEvent) => {
             if (event.data?.type === 'PWA_UPDATED') setUpdateReady(false);
         };
-        const controllerChanged = () => window.location.reload();
+        // The first one takes over quietly: a reload would throw away what is being typed.
+        let hadWorker = Boolean(navigator.serviceWorker?.controller);
+        const controllerChanged = () => {
+            if (hadWorker) window.location.reload();
+            hadWorker = true;
+        };
         navigator.serviceWorker?.addEventListener('message', message);
         navigator.serviceWorker?.addEventListener(
             'controllerchange',

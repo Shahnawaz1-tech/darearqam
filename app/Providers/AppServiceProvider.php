@@ -89,6 +89,11 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(10)->by('status|'.$request->ip()),
             Limit::perHour(10)->by('status|'.hash('sha256', ApplicationRules::plainNumber((string) $request->input('number', '')).'|'.$request->route('site'))),
         ]);
+        // All phones of a madrasa can share one address in the morning, so every device has a limit of its own.
+        RateLimiter::for('offline-sync', fn (Request $request): array => [
+            Limit::perMinute(30)->by('offline|'.hash('sha256', json_encode($request->input('device_token')) ?: '')),
+            Limit::perMinute(300)->by('offline|'.$request->ip()),
+        ]);
         RateLimiter::for('result-roll', function (Request $request): array {
             $roll = mb_strtolower(trim((string) $request->input('roll', '')));
             // Two madrasas can use the same roll number.

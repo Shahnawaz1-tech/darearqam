@@ -1,14 +1,17 @@
+import { Trophy } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '@/lib/i18n';
 import { BookCard, EntryCard, Gallery, ServiceCard } from './cards';
 import { useToday } from './chrome';
 import ContactBlock from './contact';
 import Hero from './hero';
+import PublicText from './public-text';
 import Results from './results';
 import type { About, Entry, Prayer, Site } from './types';
 import {
     BTN_OUTLINE,
     BTN_PRIMARY,
+    cardGrid,
     Ornament,
     Section,
     SectionTitle,
@@ -35,6 +38,9 @@ export interface Holder {
 
 export interface HomeSection {
     key: string;
+    /** The madrasa's own heading; empty for the usual one. */
+    title: string;
+    text: string;
     data: {
         slides?: Entry[];
         items?: unknown[];
@@ -83,7 +89,7 @@ export function AboutBlock({ about, full }: { about: About; full?: boolean }) {
                         src={about.image}
                         alt=""
                         loading="lazy"
-                        className="relative aspect-4/3 w-full rounded-xl object-cover shadow-xl"
+                        className="relative aspect-4/3 w-full rounded-xl bg-ivory object-contain shadow-xl"
                     />
                 </div>
             )}
@@ -93,7 +99,7 @@ export function AboutBlock({ about, full }: { about: About; full?: boolean }) {
                         {t('madrasa.established')}: {about.established}
                     </p>
                 )}
-                <p className="text-lg whitespace-pre-line">{about.intro}</p>
+                <PublicText className="text-lg" text={about.intro} />
                 {parts
                     .filter((part) => part.text)
                     .map((part) => (
@@ -108,14 +114,10 @@ export function AboutBlock({ about, full }: { about: About; full?: boolean }) {
                                 <img
                                     src={about.founderImage}
                                     alt=""
-                                    className="my-2 size-28 rounded-full object-cover"
+                                    className="my-2 size-28 rounded-full bg-ivory object-contain"
                                 />
                             )}
-                            <p
-                                className={`mt-1 whitespace-pre-line text-sage ${full ? '' : 'line-clamp-4'}`}
-                            >
-                                {part.text}
-                            </p>
+                            <PublicText className="mt-1 text-sage" text={part.text} />
                         </div>
                     ))}
                 {!full && (
@@ -264,7 +266,7 @@ function Articles({ items }: { items: Entry[] }) {
                     ]}
                 />
             )}
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div className={cardGrid(shown.length)}>
                 {shown.map((item) => (
                     <EntryCard key={item.id} item={item} section="articles" />
                 ))}
@@ -307,7 +309,17 @@ function useCurrentPrayer(
     return current;
 }
 
-function PrayerTimes({ prayer, site }: { prayer: Prayer; site: Site }) {
+function PrayerTimes({
+    prayer,
+    site,
+    title,
+    text,
+}: {
+    prayer: Prayer;
+    site: Site;
+    title: string;
+    text: string;
+}) {
     const { t } = useI18n();
     const current = useCurrentPrayer(prayer.times, prayer.timezone);
     const { hijri, gregorian } = useToday(prayer.timezone, site.hijriOffset);
@@ -322,8 +334,8 @@ function PrayerTimes({ prayer, site }: { prayer: Prayer; site: Site }) {
         <>
             <SectionTitle
                 light
-                title={t('madrasa.prayerTimes')}
-                sub={[prayer.city, hijri, gregorian]
+                title={title || t('madrasa.prayerTimes')}
+                sub={[text, prayer.city, hijri, gregorian]
                     .filter(Boolean)
                     .join(' · ')}
             />
@@ -354,19 +366,23 @@ function Achievers({ holders }: { holders: Holder[] }) {
     const { t } = useI18n();
 
     return (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="flex flex-wrap justify-center gap-5">
             {holders.map((holder) => (
                 <article
                     key={holder.id}
-                    className="overflow-hidden rounded-xl border border-forest/10 bg-white text-center shadow-sm"
+                    className="w-full max-w-72 flex-1 basis-60 overflow-hidden rounded-xl border border-forest/10 bg-white text-center shadow-sm"
                 >
-                    {holder.photo && (
+                    {holder.photo ? (
                         <img
                             src={holder.photo}
                             alt={holder.name}
                             loading="lazy"
-                            className="h-44 w-full object-cover object-top"
+                            className="h-44 w-full bg-ivory object-contain"
                         />
+                    ) : (
+                        <span className="pattern flex h-44 items-center justify-center bg-forest text-gold">
+                            <Trophy className="size-9" aria-hidden="true" />
+                        </span>
                     )}
                     <div className="p-5">
                         <p className="text-xs font-semibold text-sage">
@@ -375,7 +391,10 @@ function Achievers({ holders }: { holders: Holder[] }) {
                                     ? 'madrasa.wifaqExam'
                                     : 'madrasa.internalExam',
                             )}{' '}
-                            · #{holder.rank}
+                            ·{' '}
+                            {t('madrasa.positionValue', {
+                                value: holder.rank,
+                            })}
                         </p>
                         <h3 className="mt-1 font-bold text-forest">
                             {holder.name}
@@ -386,7 +405,7 @@ function Achievers({ holders }: { holders: Holder[] }) {
                         </p>
                         {holder.quote && (
                             <blockquote className="mt-2 text-sm text-sage">
-                                {holder.quote}
+                                <PublicText text={holder.quote} />
                             </blockquote>
                         )}
                     </div>
@@ -410,7 +429,7 @@ export default function HomeSections({
 
     return (
         <>
-            {sections.map(({ key, data }) => {
+            {sections.map(({ key, title, text, data }) => {
                 const items = (data.items ?? []) as Entry[];
                 if (key === 'hero')
                     return (
@@ -422,13 +441,22 @@ export default function HomeSections({
                     );
                 if (key === 'achievers' && holders.length === 0) return null;
                 // Alternate white and ivory backgrounds, whatever order the admin chooses.
-                const tone = band++ % 2 === 0 ? 'ivory' : 'white';
+                // The dark ones stand between them and do not count.
+                const dark = ['stats', 'prayer', 'app'].includes(key);
+                const tone = dark
+                    ? 'forest'
+                    : band++ % 2 === 0
+                      ? 'ivory'
+                      : 'white';
 
                 switch (key) {
                     case 'services':
                         return (
                             <Section key={key} id={key} tone={tone}>
-                                <SectionTitle title={t('madrasa.services')} />
+                                <SectionTitle
+                                    title={title || t('madrasa.services')}
+                                    sub={text}
+                                />
                                 <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-3">
                                     {items.map((item) => (
                                         <ServiceCard
@@ -442,16 +470,27 @@ export default function HomeSections({
                     case 'about':
                         return (
                             <Section key={key} id={key} tone={tone}>
-                                <SectionTitle title={t('madrasa.aboutTitle')} />
+                                <SectionTitle
+                                    title={title || t('madrasa.aboutTitle')}
+                                    sub={text}
+                                />
                                 <AboutBlock about={data as About} />
                             </Section>
                         );
                     case 'stats':
                         return (
-                            <Section key={key} id={key} tone="forest">
-                                <h2 className="sr-only">
-                                    {t('madrasa.stats')}
-                                </h2>
+                            <Section key={key} id={key} tone={tone}>
+                                {title ? (
+                                    <SectionTitle
+                                        light
+                                        title={title}
+                                        sub={text}
+                                    />
+                                ) : (
+                                    <h2 className="sr-only">
+                                        {t('madrasa.stats')}
+                                    </h2>
+                                )}
                                 <dl className="flex flex-wrap justify-center gap-4">
                                     {(
                                         data.items as {
@@ -462,7 +501,7 @@ export default function HomeSections({
                                     ).map((stat) => (
                                         <div
                                             key={stat.id}
-                                            className="flex min-w-36 flex-1 flex-col-reverse items-center rounded-xl border border-white/10 bg-white/5 p-6 text-center"
+                                            className="flex max-w-64 min-w-36 flex-1 flex-col-reverse items-center rounded-xl border border-white/10 bg-white/5 p-6 text-center"
                                         >
                                             <dt className="mt-1 text-white/80">
                                                 {stat.label}
@@ -481,13 +520,17 @@ export default function HomeSections({
                         return (
                             <Section key={key} id={key} tone={tone}>
                                 <SectionTitle
-                                    title={t(
-                                        key === 'news'
-                                            ? 'madrasa.news'
-                                            : 'madrasa.departments',
-                                    )}
+                                    title={
+                                        title ||
+                                        t(
+                                            key === 'news'
+                                                ? 'madrasa.news'
+                                                : 'madrasa.departments',
+                                        )
+                                    }
+                                    sub={text}
                                 />
-                                <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                                <div className={cardGrid(items.length)}>
                                     {items.map((item) => (
                                         <EntryCard
                                             key={item.id}
@@ -503,7 +546,8 @@ export default function HomeSections({
                         return (
                             <Section key={key} id={key} tone={tone}>
                                 <SectionTitle
-                                    title={t('madrasa.questionsTitle')}
+                                    title={title || t('madrasa.questionsTitle')}
+                                    sub={text}
                                 />
                                 <Questions
                                     latest={data.latest ?? []}
@@ -515,7 +559,8 @@ export default function HomeSections({
                         return (
                             <Section key={key} id={key} tone={tone}>
                                 <SectionTitle
-                                    title={t('madrasa.articlesTitle')}
+                                    title={title || t('madrasa.articlesTitle')}
+                                    sub={text}
                                 />
                                 <Articles items={items} />
                             </Section>
@@ -523,7 +568,10 @@ export default function HomeSections({
                     case 'library':
                         return (
                             <Section key={key} id={key} tone={tone}>
-                                <SectionTitle title={t('madrasa.library')} />
+                                <SectionTitle
+                                    title={title || t('madrasa.library')}
+                                    sub={text}
+                                />
                                 <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
                                     {items.map((item) => (
                                         <BookCard key={item.id} item={item} />
@@ -534,17 +582,22 @@ export default function HomeSections({
                         );
                     case 'prayer':
                         return (
-                            <Section key={key} id={key} tone="forest">
+                            <Section key={key} id={key} tone={tone}>
                                 <PrayerTimes
                                     prayer={data as Prayer}
                                     site={site}
+                                    title={title}
+                                    text={text}
                                 />
                             </Section>
                         );
                     case 'gallery':
                         return (
                             <Section key={key} id={key} tone={tone}>
-                                <SectionTitle title={t('madrasa.gallery')} />
+                                <SectionTitle
+                                    title={title || t('madrasa.gallery')}
+                                    sub={text}
+                                />
                                 <Gallery items={items} />
                                 <More href="/madrasa/gallery" />
                             </Section>
@@ -553,8 +606,8 @@ export default function HomeSections({
                         return (
                             <Section key={key} id={key} tone={tone}>
                                 <SectionTitle
-                                    title={t('madrasa.results')}
-                                    sub={t('madrasa.resultsHint')}
+                                    title={title || t('madrasa.results')}
+                                    sub={text || t('madrasa.resultsHint')}
                                 />
                                 <Results site={site} />
                             </Section>
@@ -562,28 +615,31 @@ export default function HomeSections({
                     case 'achievers':
                         return (
                             <Section key={key} id={key} tone={tone}>
-                                <SectionTitle title={t('madrasa.achievers')} />
+                                <SectionTitle
+                                    title={title || t('madrasa.achievers')}
+                                    sub={text}
+                                />
                                 <Achievers holders={holders} />
                             </Section>
                         );
                     case 'app':
                         return (
-                            <Section key={key} id={key} tone="forest">
+                            <Section key={key} id={key} tone={tone}>
                                 <div className="flex flex-col items-center justify-center gap-10 text-center md:flex-row md:text-start">
                                     {data.image && (
                                         <img
                                             src={data.image}
-                                            alt={t('madrasa.appTitle')}
+                                            alt=""
                                             loading="lazy"
                                             className="max-h-96 rounded-2xl shadow-2xl"
                                         />
                                     )}
                                     <div className="max-w-xl">
                                         <h2 className="text-3xl font-bold">
-                                            {t('madrasa.appTitle')}
+                                            {title || t('madrasa.appTitle')}
                                         </h2>
                                         <p className="mt-3 text-white/80">
-                                            {data.description}
+                                            {data.description || text}
                                         </p>
                                         <div className="mt-6 flex flex-wrap justify-center gap-3 md:justify-start">
                                             {data.play && (
@@ -614,7 +670,10 @@ export default function HomeSections({
                     case 'contact':
                         return (
                             <Section key={key} id={key} tone={tone}>
-                                <SectionTitle title={t('madrasa.contact')} />
+                                <SectionTitle
+                                    title={title || t('madrasa.contact')}
+                                    sub={text}
+                                />
                                 <ContactBlock site={site} />
                             </Section>
                         );

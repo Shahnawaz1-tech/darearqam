@@ -245,6 +245,8 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
     Route::middleware(RequireTenantRole::class.':owner,admin,branch_admin,accountant,staff,member,student,parent')->group(function (): void {
         Route::get('offline/setup', [OfflineAccessController::class, 'edit'])->name('offline.setup');
         Route::post('offline/enroll', [OfflineAccessController::class, 'enroll'])->middleware('throttle:5,1')->name('offline.enroll');
+        Route::get('offline/devices/{deviceId}/copy', [OfflineAccessController::class, 'copy'])->middleware('throttle:30,1')->name('offline.devices.copy');
+        Route::patch('offline/devices/{deviceId}', [OfflineAccessController::class, 'rename'])->middleware('throttle:20,1')->name('offline.devices.rename');
         Route::delete('offline/devices/{deviceId}', [OfflineAccessController::class, 'revoke'])->middleware('throttle:10,1')->name('offline.devices.revoke');
     });
     // The own notifications, for everybody who belongs to the madrasa.
@@ -584,6 +586,8 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
             Route::post('starter', [HomepageController::class, 'starter'])->name('starter');
             Route::post('entries/{type}', [HomepageController::class, 'store'])->name('entries.store');
             Route::post('entries/{type}/{id}', [HomepageController::class, 'update'])->whereNumber('id')->name('entries.update');
+            Route::patch('entries/{type}/{id}/publish', [HomepageController::class, 'publishEntry'])->whereNumber('id')->name('entries.publish');
+            Route::patch('entries/{type}/{id}/move', [HomepageController::class, 'move'])->whereNumber('id')->name('entries.move');
             Route::delete('entries/{type}/{id}', [HomepageController::class, 'destroy'])->whereNumber('id')->name('entries.destroy');
         });
 

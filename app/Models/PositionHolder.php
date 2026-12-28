@@ -4,6 +4,22 @@ namespace App\Models;
 
 use Illuminate\Support\Facades\Storage;
 
+/**
+ * A student the website congratulates for a position in an exam.
+ *
+ * @property int $id
+ * @property string $name
+ * @property string|null $father
+ * @property string $course
+ * @property int $marks
+ * @property int $total
+ * @property string $exam
+ * @property int $rank
+ * @property string|null $quote
+ * @property string|null $photo_path
+ * @property bool $is_featured
+ * @property bool $is_published
+ */
 class PositionHolder extends TenantOwnedModel
 {
     protected $fillable = [

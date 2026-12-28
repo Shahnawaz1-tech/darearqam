@@ -1,5 +1,6 @@
 import Chrome from '@/components/madrasa/chrome';
 import ContactBlock from '@/components/madrasa/contact';
+import PublicText from '@/components/madrasa/public-text';
 import PageHeader from '@/components/madrasa/page-header';
 import { AboutBlock } from '@/components/madrasa/sections';
 import type { About, Site } from '@/components/madrasa/types';
@@ -47,9 +48,7 @@ export default function MadrasaPage({ site, page, about, body }: Props) {
                 )}
                 {about && <AboutBlock about={about} full />}
                 {body && (
-                    <div className="mx-auto max-w-3xl text-lg whitespace-pre-line">
-                        {body}
-                    </div>
+                    <PublicText className="mx-auto max-w-3xl text-lg" text={body} />
                 )}
                 {!about && !body && page !== 'contact' && !site.apply && (
                     <p className="text-center text-sage">

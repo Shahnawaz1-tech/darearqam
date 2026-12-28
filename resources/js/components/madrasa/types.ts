@@ -40,6 +40,9 @@ export interface Site {
     names: { ur?: string; en?: string; ar?: string };
     tagline: string;
     intro: string;
+    /** What search engines show for the home page, when the madrasa wrote it. */
+    metaTitle: string;
+    metaDescription: string;
     logo: string;
     announcement: { text: string; url: string } | null;
     social: Record<string, string>;

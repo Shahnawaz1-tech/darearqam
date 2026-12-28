@@ -5,19 +5,30 @@ namespace App\Services;
 use App\Models\GalleryImage;
 use App\Models\HomepageEntry;
 use App\Models\Notice;
+use App\Models\PositionHolder;
+use App\Models\Tenant;
 use App\Support\Homepage\EntryTypes;
 use App\Support\Homepage\PublicImage;
+use App\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
 /**
- * Reads website content from its three tables into one shape. Every method
+ * Reads website content from its tables into one shape. Every method
  * expects the tenant context to be set already.
  */
 class HomepageContent
 {
     public const LOCALES = ['ur', 'en', 'ar'];
+
+    public function __construct(private readonly TenantContext $tenants) {}
+
+    /** The clock on the madrasa's wall. Times are typed in it and stored in UTC. */
+    public function timezone(): string
+    {
+        return $this->tenants->current()?->timezone ?: Tenant::TIMEZONE;
+    }
 
     /** @return Builder<Model> */
     public function query(string $type, bool $publicOnly = true): Builder
@@ -30,19 +41,22 @@ class HomepageContent
             $query->where('type', $type);
         }
 
+        // Notices addressed to students or one class are never public, so the website
+        // screen does not list them either. They are kept on the Notices screen.
+        if ($model === Notice::class) {
+            $query->where('audience', 'all');
+        }
+
         if ($publicOnly) {
-            $query->where('is_published', true);
-            // Notices addressed to students or one class are never public.
-            if ($model === Notice::class) {
-                $query->where('audience', 'all');
-            }
-            if ($model !== GalleryImage::class) {
-                $query->where(fn (Builder $q) => $q->whereNull('published_at')->orWhere('published_at', '<=', now()));
-            }
+            $this->onlyPublic($query);
         }
 
         if ($model === Notice::class) {
             return $query->orderByDesc('is_featured')->orderByDesc('published_at')->orderByDesc('id');
+        }
+
+        if ($model === PositionHolder::class) {
+            return $query->orderByDesc('is_featured')->orderBy('rank')->orderByDesc('id');
         }
 
         if (in_array($type, ['question', 'article'], true)) {
@@ -50,6 +64,26 @@ class HomepageContent
         }
 
         return $query->orderBy('sort')->orderBy('id');
+    }
+
+    /**
+     * Leaves out drafts and what is published on a later day.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return Builder<TModel>
+     */
+    public function onlyPublic(Builder $query): Builder
+    {
+        $query->where('is_published', true);
+
+        // A notice has a day and no hour: it appears when that day begins at the madrasa.
+        return match ($query->getModel()::class) {
+            Notice::class => $query->where(fn (Builder $q) => $q->whereNull('published_at')->orWhereDate('published_at', '<=', $this->today())),
+            HomepageEntry::class => $query->where(fn (Builder $q) => $q->whereNull('published_at')->orWhere('published_at', '<=', now())),
+            default => $query,
+        };
     }
 
     /**
@@ -63,6 +97,7 @@ class HomepageContent
         $columns = match (EntryTypes::model($type)) {
             Notice::class => ['title', 'body', 'translations'],
             GalleryImage::class => ['label', 'translations'],
+            PositionHolder::class => ['name', 'father', 'course'],
             default => ['title', 'summary', 'body', 'category'],
         };
         // "!" escapes wildcards the same way on MySQL and SQLite. LOWER() because
@@ -116,6 +151,17 @@ class HomepageContent
             ];
         }
 
+        if ($record instanceof PositionHolder) {
+            return [
+                'id' => $record->id,
+                'title' => ['ur' => $record->name] + $blank,
+                ...$record->only(['name', 'father', 'course', 'exam', 'rank', 'marks', 'total', 'quote']),
+                'image_url' => PublicImage::url($record->photo_path),
+                'is_published' => $record->is_published,
+                'is_featured' => $record->is_featured,
+            ];
+        }
+
         /** @var HomepageEntry $record */
         return [
             'id' => $record->id,
@@ -129,8 +175,24 @@ class HomepageContent
             'sort' => $record->sort,
             'is_published' => $record->is_published,
             'is_featured' => $record->is_featured,
-            'published_at' => $record->published_at?->format('Y-m-d\TH:i'),
+            'published_at' => $record->published_at?->copy()->setTimezone($this->timezone())->format('Y-m-d\TH:i'),
         ] + ($record->meta ?? []);
+    }
+
+    /** Published, but its day has not come yet. */
+    public function isScheduled(Model $record): bool
+    {
+        return match (true) {
+            $record instanceof Notice => $record->published_at !== null && $record->published_at->toDateString() > $this->today(),
+            $record instanceof HomepageEntry => $record->published_at?->isFuture() ?? false,
+            default => false,
+        };
+    }
+
+    /** The date at the madrasa. */
+    public function today(): string
+    {
+        return now($this->timezone())->toDateString();
     }
 
     /**
@@ -144,6 +206,8 @@ class HomepageContent
         $title = $this->pick($raw['title']);
         $date = match (true) {
             $record instanceof GalleryImage => null,
+            // The day at the madrasa, which can be a day ahead of UTC.
+            $record instanceof HomepageEntry => ($record->published_at ?? $record->created_at)?->copy()->setTimezone($this->timezone()),
             default => $record->getAttribute('published_at') ?? $record->getAttribute('created_at'),
         };
 

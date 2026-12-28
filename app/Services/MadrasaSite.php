@@ -2,10 +2,13 @@
 
 namespace App\Services;
 
+use App\Models\MadrasaClass;
+use App\Models\Student;
 use App\Models\Tenant;
 use App\Support\Homepage\EntryTypes;
 use App\Support\Homepage\PublicImage;
 use App\Support\Homepage\PublicTenant;
+use App\Tenancy\PlatformDatabase;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -46,6 +49,9 @@ class MadrasaSite
             'names' => $s['identity']['name'],
             'tagline' => $p($s['identity']['tagline']),
             'intro' => $p($s['identity']['intro']),
+            // What search engines and shared links say of the home page.
+            'metaTitle' => $p($s['seo']['title']),
+            'metaDescription' => $p($s['seo']['description']),
             'logo' => $tenant?->logoUrl() ?? '/images/madrasa.svg',
             'announcement' => $s['announcement']['enabled'] && $p($s['announcement']['text']) !== ''
                 ? ['text' => $p($s['announcement']['text']), 'url' => $s['announcement']['url']]
@@ -72,10 +78,28 @@ class MadrasaSite
     }
 
     /**
-     * Homepage sections that are enabled and have something to show.
+     * The figures a statistic can show instead of a typed number.
+     *
+     * @return array{students: int, teachers: int, classes: int}
+     */
+    public function counts(Tenant $madrasa): array
+    {
+        return [
+            'students' => Student::withoutGlobalScopes()
+                ->where('tenant_id', $madrasa->id)->whereNull('deleted_at')->where('status', 'active')->count(),
+            'teachers' => PlatformDatabase::table('tenant_user')
+                ->where('tenant_id', $madrasa->id)->where('role', 'staff')->count(),
+            'classes' => MadrasaClass::withoutGlobalScopes()
+                ->where('tenant_id', $madrasa->id)->where('is_active', true)->count(),
+        ];
+    }
+
+    /**
+     * Homepage sections that are enabled and have something to show. A heading of
+     * the madrasa's own replaces the usual one.
      *
      * @param  array<string, int>  $counts
-     * @return list<array{key: string, data: object}>
+     * @return list<array{key: string, title: string, text: string, data: object}>
      */
     public function home(Tenant $tenant, array $counts): array
     {
@@ -111,7 +135,12 @@ class MadrasaSite
                 continue;
             }
 
-            $data[] = ['key' => $key, 'data' => (object) ($value ?? [])];
+            $data[] = [
+                'key' => $key,
+                'title' => $this->content->pick($section['title'] ?? null),
+                'text' => $this->content->pick($section['text'] ?? null),
+                'data' => (object) ($value ?? []),
+            ];
         }
 
         return $data;
@@ -264,7 +293,8 @@ class MadrasaSite
      */
     private function appPromo(array $s): ?array
     {
-        if ($s['app']['play_url'] === '' && $s['app']['store_url'] === '') {
+        // A box left empty is stored as null.
+        if (blank($s['app']['play_url']) && blank($s['app']['store_url'])) {
             return null;
         }
 

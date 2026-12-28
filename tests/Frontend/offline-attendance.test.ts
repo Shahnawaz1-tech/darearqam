@@ -1,13 +1,19 @@
 import { describe, expect, test } from 'vite-plus/test';
+import { daysLeft, validity } from '@/components/offline/parts';
 import {
     canMark,
+    currentSession,
+    finished,
     isFinal,
+    openDays,
     registerRow,
+    schoolClock,
     schoolDay,
     inSession,
     sessionsFor,
     syncState,
 } from '@/lib/offline-attendance';
+import { guessDeviceName } from '@/lib/offline-device';
 import type { QueuedAttendance } from '@/lib/offline-store';
 
 const record = (more: Partial<QueuedAttendance> = {}): QueuedAttendance => ({
@@ -112,5 +118,97 @@ describe('attendance without a connection', () => {
             status: null,
             onLeave: false,
         });
+    });
+
+    test('the open days go back over the end of a month, today first', () => {
+        expect(openDays('2026-03-02', 3)).toEqual([
+            '2026-03-02',
+            '2026-03-01',
+            '2026-02-28',
+            '2026-02-27',
+        ]);
+        // A copy from before this knows only today.
+        expect(openDays('2026-03-02')).toEqual(['2026-03-02']);
+    });
+
+    test('the register opens on the session that runs now', () => {
+        const session = (key: string, starts: string, ends: string) => ({
+            key,
+            starts,
+            ends,
+        });
+        const sessions = [
+            session('evening', '16:00', '18:00'),
+            session('morning', '08:00', '12:30'),
+        ];
+
+        expect(currentSession(sessions, '07:00')).toBe('morning');
+        expect(currentSession(sessions, '12:30')).toBe('morning');
+        expect(currentSession(sessions, '14:00')).toBe('evening');
+        expect(currentSession(sessions, '21:00')).toBe('evening');
+        // Without hours the day is shared out among them.
+        const plain = [{ key: 'morning' }, { key: 'evening' }];
+        expect(currentSession(plain, '09:00')).toBe('morning');
+        expect(currentSession(plain, '19:00')).toBe('evening');
+        expect(currentSession([], '09:00')).toBe('');
+        expect(
+            schoolClock('Asia/Karachi', new Date('2026-03-10T20:30:00Z')),
+        ).toBe('01:30');
+    });
+
+    test('a device asks to be updated before its time is over', () => {
+        const now = Date.parse('2026-03-10T08:00:00Z');
+
+        expect(daysLeft('2026-03-20T08:00:00Z', now)).toBe(10);
+        expect(daysLeft('2026-03-01T08:00:00Z', now)).toBe(0);
+        expect(validity('2026-03-20T08:00:00Z', now)).toBe('ready');
+        expect(validity('2026-03-13T08:00:00Z', now)).toBe('soon');
+        expect(validity('2026-03-10T08:00:00Z', now)).toBe('over');
+        expect(validity(null, now)).toBe('over');
+    });
+
+    test('a device gets a name that a person knows it by', () => {
+        const webkit = 'AppleWebKit/537.36 (KHTML, like Gecko)';
+
+        expect(
+            guessDeviceName(
+                `Mozilla/5.0 (Linux; Android 14) ${webkit} Chrome/126.0 Mobile Safari/537.36`,
+            ),
+        ).toBe('Chrome · Android');
+        expect(
+            guessDeviceName(
+                `Mozilla/5.0 (Windows NT 10.0; Win64) ${webkit} Chrome/126.0 Safari/537.36 Edg/126.0`,
+            ),
+        ).toBe('Edge · Windows');
+        expect(
+            guessDeviceName(
+                'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1 Version/17.5 Mobile Safari/604.1',
+            ),
+        ).toBe('Safari · iPhone');
+        expect(guessDeviceName('')).toBe('');
+    });
+
+    test('a saved mark leaves the list once the copy shows it', () => {
+        const now = Date.parse('2026-03-10T09:00:00Z');
+        const ids = (queue: QueuedAttendance[]) =>
+            finished(snapshot, queue, now);
+
+        // Waiting ones never go, and what was not taken in can go at once.
+        expect(ids([record()])).toEqual([]);
+        expect(ids([answered('conflict')])).toEqual(['a']);
+        expect(ids([answered('rejected')])).toEqual(['a']);
+        // Taken in, but this copy is older: marked again, it would clash.
+        expect(ids([answered('accepted')])).toEqual([]);
+        expect(ids([{ ...answered('accepted'), student_id: 2 }])).toEqual([
+            'a',
+        ]);
+        expect(
+            ids([
+                {
+                    ...answered('accepted'),
+                    client_recorded_at: '2026-03-08T03:05:00Z',
+                },
+            ]),
+        ).toEqual(['a']);
     });
 });

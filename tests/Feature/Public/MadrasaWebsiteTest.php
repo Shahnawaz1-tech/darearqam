@@ -103,7 +103,9 @@ test('owners can manage content and it appears on the website', function () {
 
     $this->actingAs($owner)->get('/admin/homepage?tab=slide')->assertOk();
     $this->actingAs($owner)->get('/madrasa?preview=1')->assertOk()->assertInertia(fn (Assert $page) => $page->component('welcome'));
-    $this->actingAs($owner)->get('/madrasa')->assertRedirect(route('dashboard'));
+    // The website's own address is for everyone; only "/" leads signed-in people to the dashboard.
+    $this->actingAs($owner)->get('/madrasa')->assertOk()->assertInertia(fn (Assert $page) => $page->component('welcome'));
+    $this->actingAs($owner)->get('/')->assertRedirect(route('dashboard'));
 
     $this->actingAs($owner)->delete("/admin/homepage/entries/slide/{$slide->id}")->assertSessionHasNoErrors();
     Storage::disk('public')->assertMissing($slide->image_path);
