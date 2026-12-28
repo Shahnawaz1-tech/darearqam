@@ -1,13 +1,5 @@
 import { router } from '@inertiajs/react';
-import {
-    CalendarSearch,
-    CheckCheck,
-    ChevronDown,
-    PencilLine,
-    Search,
-    Trash2,
-    Undo2,
-} from 'lucide-react';
+import { CheckCheck, Search, Undo2, UserX, X } from 'lucide-react';
 import { useState } from 'react';
 import { useQuestion } from '@/components/academics/form';
 import {
@@ -16,13 +8,12 @@ import {
 } from '@/components/attendance/person-dialogs';
 import { Figures } from '@/components/attendance/figures';
 import {
-    Face,
-    StatusPill,
-    useAttendanceWords,
-} from '@/components/attendance/shared';
+    RegisterTable,
+    StatusButton,
+    type Entry,
+} from '@/components/attendance/register-table';
+import { useAttendanceWords } from '@/components/attendance/shared';
 import {
-    CHOSEN,
-    COMMON,
     STATUSES,
     type Session,
     type Status,
@@ -31,12 +22,10 @@ import {
     EmptyCard,
     Field,
     FormButtons,
-    formatDateTime,
     useSave,
 } from '@/components/classwork/shared';
 import { cardClass, formatDate, inputClass } from '@/components/exams/shared';
 import { FormDialog, useErrors } from '@/components/finance/dialogs';
-import { Pill } from '@/components/finance/shared';
 import { Button } from '@/components/ui/button';
 import { useUnsaved } from '@/hooks/use-unsaved';
 import { useI18n } from '@/lib/i18n';
@@ -45,8 +34,9 @@ import { isolate } from '@/lib/utils';
 export type Person = {
     id: number;
     name: string;
-    /** Roll number, class and so on. */
+    /** Admission number, father, class and so on. */
     about: string;
+    roll_number?: string | null;
     /** Also found by these words. */
     words: string;
     photo: string | null;
@@ -75,8 +65,6 @@ export type RegisterRules = {
 
 /** So few are seen at once; nobody has to search for them. */
 const FEW = 8;
-
-type Entry = Pick<Person, 'status' | 'note' | 'check_in' | 'check_out'>;
 
 /**
  * The people of one register. Only what was changed here is kept in the page
@@ -123,6 +111,9 @@ export function Register({
     const [month, setMonth] = useState<Person | null>(null);
     const [correct, setCorrect] = useState<Person | null>(null);
     const [review, setReview] = useState(false);
+    const [picked, setPicked] = useState<number[]>([]);
+    /** A status for the whole class that waits for a yes. */
+    const [forAll, setForAll] = useState<Status | null>(null);
     const closed = rules.closed !== null || rules.locked;
 
     const entries = people.map((person) => ({
@@ -164,21 +155,17 @@ export function Register({
             [id]: { ...current[id], ...change },
         }));
     /** Leave that was approved stays leave, whatever everybody else is. */
-    const mark = (status: Status, onlyOpen: boolean) =>
+    const mark = (status: Status, which: (entry: Entry & Person) => boolean) =>
         setChanges((current) => ({
             ...current,
             ...Object.fromEntries(
-                entries
-                    .filter((entry) => !onlyOpen || entry.status === null)
-                    .map((entry) => [
-                        entry.id,
-                        {
-                            ...current[entry.id],
-                            status: entry.on_leave
-                                ? ('leave' as const)
-                                : status,
-                        },
-                    ]),
+                entries.filter(which).map((entry) => [
+                    entry.id,
+                    {
+                        ...current[entry.id],
+                        status: entry.on_leave ? ('leave' as const) : status,
+                    },
+                ]),
             ),
         }));
 
@@ -212,6 +199,7 @@ export function Register({
             data,
             options(() => {
                 setChanges({});
+                setPicked([]);
                 setReason('');
                 setReview(false);
             }),
@@ -296,20 +284,24 @@ export function Register({
                     <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:*:flex-1">
                         <Button
                             type="button"
-                            disabled={unmarked === 0}
-                            onClick={() => mark('present', true)}
+                            onClick={() =>
+                                // Nothing is replaced, so there is nothing to ask.
+                                unmarked === entries.length
+                                    ? mark('present', () => true)
+                                    : setForAll('present')
+                            }
                         >
                             <CheckCheck aria-hidden="true" />
-                            {t('attendance.restPresent')}
+                            {t('attendance.allPresent')}
                         </Button>
                         {rules.bulk_absent && (
                             <Button
                                 type="button"
                                 variant="outline"
-                                disabled={unmarked === 0}
-                                onClick={() => mark('absent', true)}
+                                onClick={() => setForAll('absent')}
                             >
-                                {t('attendance.restAbsent')}
+                                <UserX aria-hidden="true" />
+                                {t('attendance.allAbsent')}
                             </Button>
                         )}
                         {Object.keys(changes).length > 0 && (
@@ -329,291 +321,81 @@ export function Register({
             {shown.length === 0 && (
                 <EmptyCard>{t('classwork.noMatches')}</EmptyCard>
             )}
-            <ul
-                className={`${cardClass} divide-y divide-border overflow-hidden !p-0 empty:hidden`}
-            >
-                {shown.map((entry) => {
-                    const isOpen = opened === entry.id;
-                    const isChanged = changed.some(
-                        (one) => one.id === entry.id,
-                    );
-                    const button = (status: Status) => (
-                        <button
-                            key={status}
-                            type="button"
-                            aria-pressed={entry.status === status}
-                            onClick={() => set(entry.id, { status })}
-                            className={`min-h-11 rounded-lg border px-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:min-h-9 sm:px-3 ${entry.status === status ? CHOSEN[status] : 'border-input bg-background text-foreground-secondary hover:border-border-strong hover:bg-subtle'}`}
-                        >
-                            {words.status(status)}
-                        </button>
-                    );
-                    // A rare status shows itself once it is chosen.
-                    const offered = STATUSES.filter(
-                        (status) =>
-                            COMMON.includes(status) || status === entry.status,
-                    );
-
-                    return (
-                        <li
-                            key={entry.id}
-                            className={`grid gap-3 p-3 ${isChanged ? 'bg-brand/5' : ''}`}
-                        >
-                            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-3 lg:grid-cols-[minmax(0,1fr)_auto_auto]">
-                                <div className="flex min-w-0 items-center gap-3">
-                                    <Face
-                                        name={entry.name}
-                                        photo={entry.photo}
-                                    />
-                                    <div className="min-w-0">
-                                        <p className="font-semibold break-words">
-                                            <bdi>{entry.name}</bdi>{' '}
-                                            {entry.on_leave && (
-                                                <Pill tone="info">
-                                                    {t('attendance.onLeave')}
-                                                </Pill>
-                                            )}
-                                        </p>
-                                        <p className="text-xs break-words text-muted-foreground">
-                                            <bdi>
-                                                {[
-                                                    entry.about,
-                                                    words.times(
-                                                        entry.saved.check_in,
-                                                        entry.saved.check_out,
-                                                    ),
-                                                ]
-                                                    .filter(Boolean)
-                                                    .join(' · ')}
-                                            </bdi>
-                                        </p>
-                                    </div>
-                                </div>
-                                <div
-                                    className={
-                                        closed
-                                            ? undefined
-                                            : 'col-span-2 row-start-2 lg:col-span-1 lg:row-start-auto'
-                                    }
-                                >
-                                    {closed ? (
-                                        <StatusPill status={entry.status} />
-                                    ) : (
-                                        <div
-                                            role="group"
-                                            aria-label={t(
-                                                'attendance.statusOf',
-                                                { name: entry.name },
-                                            )}
-                                            className={`grid gap-1.5 lg:flex ${offered.length > 4 ? 'grid-cols-5' : 'grid-cols-4'}`}
-                                        >
-                                            {offered.map(button)}
-                                        </div>
-                                    )}
-                                </div>
-                                <Button
-                                    type="button"
-                                    size="icon"
-                                    variant="ghost"
-                                    className={`size-11 shrink-0 sm:size-9 ${closed ? 'max-lg:col-start-2 max-lg:row-start-1' : ''}`}
-                                    aria-expanded={isOpen}
-                                    aria-label={t('attendance.moreAbout', {
-                                        name: entry.name,
-                                    })}
-                                    onClick={() =>
-                                        setOpened(isOpen ? null : entry.id)
-                                    }
-                                >
-                                    <ChevronDown
-                                        aria-hidden="true"
-                                        className={`size-4 transition-transform ${isOpen ? 'rotate-180' : ''}`}
-                                    />
-                                </Button>
-                            </div>
-                            {isOpen && (
-                                <div className="grid gap-3 rounded-xl bg-subtle p-3">
-                                    {!closed && (
-                                        <div
-                                            role="group"
-                                            aria-label={t(
-                                                'attendance.otherMarks',
-                                            )}
-                                            className="flex flex-wrap items-center gap-2"
-                                        >
-                                            <span className="text-sm font-medium">
-                                                {t('attendance.otherMarks')}
-                                            </span>
-                                            {STATUSES.filter(
-                                                (status) =>
-                                                    !COMMON.includes(status),
-                                            ).map(button)}
-                                        </div>
-                                    )}
-                                    {!closed && (
-                                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1fr_1fr_2fr]">
-                                            <Field
-                                                label={t('attendance.checkIn')}
-                                            >
-                                                <input
-                                                    type="time"
-                                                    className={inputClass}
-                                                    value={entry.check_in ?? ''}
-                                                    onChange={(event) =>
-                                                        set(entry.id, {
-                                                            check_in:
-                                                                event.target
-                                                                    .value ||
-                                                                null,
-                                                        })
-                                                    }
-                                                />
-                                            </Field>
-                                            <Field
-                                                label={t('attendance.checkOut')}
-                                            >
-                                                <input
-                                                    type="time"
-                                                    className={inputClass}
-                                                    value={
-                                                        entry.check_out ?? ''
-                                                    }
-                                                    onChange={(event) =>
-                                                        set(entry.id, {
-                                                            check_out:
-                                                                event.target
-                                                                    .value ||
-                                                                null,
-                                                        })
-                                                    }
-                                                />
-                                            </Field>
-                                            <Field
-                                                label={t('attendance.note')}
-                                                hint={
-                                                    entry.status === null
-                                                        ? t(
-                                                              'attendance.statusFirst',
-                                                          )
-                                                        : undefined
-                                                }
-                                                className="col-span-2 sm:col-span-1"
-                                            >
-                                                <input
-                                                    className={inputClass}
-                                                    dir="auto"
-                                                    maxLength={200}
-                                                    value={entry.note ?? ''}
-                                                    onChange={(event) =>
-                                                        set(entry.id, {
-                                                            note:
-                                                                event.target
-                                                                    .value ||
-                                                                null,
-                                                        })
-                                                    }
-                                                />
-                                            </Field>
-                                        </div>
-                                    )}
-                                    {closed && entry.note && (
-                                        <p className="text-sm">
-                                            <bdi>{entry.note}</bdi>
-                                        </p>
-                                    )}
-                                    {entry.marked_at && (
-                                        <p className="text-xs text-muted-foreground">
-                                            {t('attendance.markedBy', {
-                                                name: isolate(
-                                                    entry.marked_by ?? '—',
-                                                ),
-                                                time: formatDateTime(
-                                                    entry.marked_at,
-                                                    locale,
-                                                ),
-                                            })}
-                                        </p>
-                                    )}
-                                    <div className="flex flex-wrap gap-2">
-                                        {kind === 'student' && (
-                                            <Button
-                                                type="button"
-                                                size="sm"
-                                                variant="outline"
-                                                onClick={() => setMonth(entry)}
-                                            >
-                                                <CalendarSearch
-                                                    className="size-4"
-                                                    aria-hidden="true"
-                                                />
-                                                {t('attendance.monthOf')}
-                                            </Button>
-                                        )}
-                                        {rules.corrections && (
-                                            <Button
-                                                type="button"
-                                                size="sm"
-                                                variant="outline"
-                                                onClick={() =>
-                                                    setCorrect(entry)
-                                                }
-                                            >
-                                                <PencilLine
-                                                    className="size-4"
-                                                    aria-hidden="true"
-                                                />
-                                                {t('attendance.askCorrection')}
-                                            </Button>
-                                        )}
-                                        {canRemove &&
-                                            !closed &&
-                                            entry.attendance_id !== null && (
-                                                <Button
-                                                    type="button"
-                                                    size="sm"
-                                                    variant="outline"
-                                                    onClick={() =>
-                                                        ask({
-                                                            title: t(
-                                                                'attendance.remove',
-                                                            ),
-                                                            text: t(
-                                                                'attendance.removeText',
-                                                                {
-                                                                    name: isolate(
-                                                                        entry.name,
-                                                                    ),
-                                                                    date: formatDate(
-                                                                        date,
-                                                                        locale,
-                                                                    ),
-                                                                },
-                                                            ),
-                                                            action: t(
-                                                                'attendance.remove',
-                                                            ),
-                                                            url: `${base}/${kind === 'staff' ? 'staff/' : ''}${entry.attendance_id}`,
-                                                            method: 'delete',
-                                                            destructive: true,
-                                                        })
-                                                    }
-                                                >
-                                                    <Trash2
-                                                        className="size-4"
-                                                        aria-hidden="true"
-                                                    />
-                                                    {t('attendance.remove')}
-                                                </Button>
-                                            )}
-                                    </div>
-                                </div>
-                            )}
-                        </li>
-                    );
-                })}
-            </ul>
+            {shown.length > 0 && (
+                <RegisterTable
+                    kind={kind}
+                    rows={shown}
+                    label={place?.name ?? t('attendance.register')}
+                    date={date}
+                    closed={closed}
+                    rules={rules}
+                    canRemove={canRemove}
+                    isChanged={(id) => changed.some((one) => one.id === id)}
+                    picked={picked}
+                    onPick={setPicked}
+                    opened={opened}
+                    onOpen={setOpened}
+                    onSet={set}
+                    onMonth={setMonth}
+                    onCorrect={setCorrect}
+                    onRemove={(row) =>
+                        ask({
+                            title: t('attendance.remove'),
+                            text: t('attendance.removeText', {
+                                name: isolate(row.name),
+                                date: formatDate(date, locale),
+                            }),
+                            action: t('attendance.remove'),
+                            url: `${base}/${kind === 'staff' ? 'staff/' : ''}${row.attendance_id}`,
+                            method: 'delete',
+                            destructive: true,
+                        })
+                    }
+                />
+            )}
 
             {!closed && (
                 <div className="sticky bottom-20 z-10 grid gap-3 rounded-2xl border border-border bg-card p-3 shadow-lg md:bottom-3">
+                    {/* Down here, so that the list does not move under the finger. */}
+                    {picked.length > 0 && (
+                        <div
+                            role="group"
+                            aria-label={t('attendance.pickedCount', {
+                                count: n(picked.length),
+                            })}
+                            className="flex flex-wrap items-center gap-2 border-b border-border pb-3"
+                        >
+                            <span className="text-sm font-semibold max-sm:w-full">
+                                {t('attendance.pickedCount', {
+                                    count: n(picked.length),
+                                })}
+                            </span>
+                            <div className="grid grid-cols-3 gap-1.5 max-sm:w-full sm:flex sm:flex-wrap">
+                                {STATUSES.map((status) => (
+                                    <StatusButton
+                                        key={status}
+                                        status={status}
+                                        onClick={() => {
+                                            mark(status, (entry) =>
+                                                picked.includes(entry.id),
+                                            );
+                                            setPicked([]);
+                                        }}
+                                    />
+                                ))}
+                            </div>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                className="ms-auto"
+                                onClick={() => setPicked([])}
+                            >
+                                <X aria-hidden="true" />
+                                {t('attendance.pickNone')}
+                            </Button>
+                        </div>
+                    )}
                     {!review && problem}
                     {!review && reasonField}
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -708,6 +490,68 @@ export function Register({
                         disabled={unmarked > 0 && rules.unmarked === 'block'}
                         onCancel={() => setReview(false)}
                     />
+                </FormDialog>
+            )}
+            {forAll && (
+                <FormDialog
+                    title={t(
+                        forAll === 'absent'
+                            ? 'attendance.allAbsent'
+                            : 'attendance.allPresent',
+                    )}
+                    text={t('attendance.forAllText', {
+                        status: words.status(forAll),
+                        count: n(entries.length),
+                    })}
+                    onClose={() => setForAll(null)}
+                    onSubmit={() => {
+                        mark(forAll, () => true);
+                        setForAll(null);
+                    }}
+                >
+                    {unmarked < entries.length && (
+                        <p className="rounded-lg bg-warning-soft p-3 text-sm text-warning-ink">
+                            {t('attendance.forAllMarked', {
+                                count: n(entries.length - unmarked),
+                            })}
+                        </p>
+                    )}
+                    {entries.some((entry) => entry.on_leave) && (
+                        <p className="text-sm text-muted-foreground">
+                            {t('attendance.leaveStays')}
+                        </p>
+                    )}
+                    <div className="flex flex-wrap justify-end gap-2 max-sm:flex-col-reverse">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setForAll(null)}
+                        >
+                            {t('common.cancel')}
+                        </Button>
+                        {unmarked > 0 && unmarked < entries.length && (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => {
+                                    mark(
+                                        forAll,
+                                        (entry) => entry.status === null,
+                                    );
+                                    setForAll(null);
+                                }}
+                            >
+                                {t('attendance.onlyRest', {
+                                    count: n(unmarked),
+                                })}
+                            </Button>
+                        )}
+                        <Button type="submit">
+                            {t('attendance.everybody', {
+                                count: n(entries.length),
+                            })}
+                        </Button>
+                    </div>
                 </FormDialog>
             )}
             {month && (

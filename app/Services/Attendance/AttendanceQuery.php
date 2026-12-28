@@ -21,12 +21,12 @@ use Illuminate\Support\Facades\DB;
  * Whose attendance a list is about. The dashboard and the reports ask here, so
  * a filter means the same everywhere and nobody sees more than they may.
  *
- * @phpstan-type Filters array{year: string, department: string, branch: string, class: string, section: string, session: string, teacher: string, staff: string, student: string, search: string, from: string, to: string}
+ * @phpstan-type Filters array{year: string, department: string, branch: string, class: string, section: string, session: string, status: string, teacher: string, staff: string, student: string, search: string, from: string, to: string}
  */
 class AttendanceQuery
 {
     public const NO_FILTERS = [
-        'year' => '', 'department' => '', 'branch' => '', 'class' => '', 'section' => '', 'session' => 'all',
+        'year' => '', 'department' => '', 'branch' => '', 'class' => '', 'section' => '', 'session' => 'all', 'status' => '',
         'teacher' => '', 'staff' => '', 'student' => '', 'search' => '', 'from' => '', 'to' => '',
     ];
 

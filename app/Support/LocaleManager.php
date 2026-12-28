@@ -47,13 +47,19 @@ final class LocaleManager
             return $onMadrasaSite ? 'ur' : 'en';
         }
 
-        if ($user instanceof User && self::isSupported($user->locale)) {
-            return $user->locale;
-        }
+        return self::of($user instanceof User ? $user : null, $tenantContext->current());
+    }
 
-        $tenant = $tenantContext->current();
-        if ($tenant instanceof Tenant && self::isSupported($tenant->default_locale)) {
-            return $tenant->default_locale;
+    /**
+     * The language somebody sees the site in, for a message to them. Not config('app.locale'):
+     * that follows the person who is signed in now, so a parent would read the language of the office.
+     */
+    public static function of(?User $person, ?Tenant $tenant): string
+    {
+        foreach ([$person?->getAttribute('locale'), $tenant?->default_locale] as $locale) {
+            if (self::isSupported($locale)) {
+                return $locale;
+            }
         }
 
         return 'en';

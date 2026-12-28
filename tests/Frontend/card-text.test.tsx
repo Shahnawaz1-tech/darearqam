@@ -27,7 +27,10 @@ const person = (change: Partial<CardPerson> = {}): CardPerson => ({
     admission_date: '2026-12-27',
     photo: null,
     issued_at: '2026-12-27T00:00:00+00:00',
+    expires_on: null,
+    is_blocked: false,
     qrSvg: '<svg></svg>',
+    barcodeSvg: null,
     ...change,
 });
 
@@ -88,6 +91,21 @@ test('a teacher card leaves out what only a student has', () => {
     expect(card).toContain('dildar@example.test');
     expect(card).not.toContain('Admission no.');
     expect(card).not.toContain('Roll No');
+});
+
+test('the back shows the barcode and the last day of the card', () => {
+    const card = html(
+        person({
+            expires_on: '2027-12-27',
+            barcodeSvg: '<svg id="bars"></svg>',
+        }),
+        'student',
+    );
+
+    expect(card).toContain('<svg id="bars">');
+    expect(card).toContain('Valid until');
+    expect(card).toContain('2027-12-27');
+    expect(html(person(), 'student')).not.toContain('Valid until');
 });
 
 test('the photo is on the card, and the initials while there is none', () => {

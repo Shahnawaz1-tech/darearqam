@@ -4,6 +4,7 @@ import {
     isFinal,
     registerRow,
     schoolDay,
+    inSession,
     sessionsFor,
     syncState,
 } from '@/lib/offline-attendance';
@@ -70,6 +71,26 @@ describe('attendance without a connection', () => {
         expect(
             sessionsFor({ sessions: undefined }, 1).map(({ key }) => key),
         ).toEqual(['morning', 'evening']);
+    });
+
+    test('a session for one section is only for its students', () => {
+        const sessions = [
+            {
+                key: 'morning',
+                name: 'Morning',
+                class_ids: [],
+                section_ids: [3],
+                section_classes: [7],
+            },
+        ];
+        const student = (classId: number, sectionId: number | null) =>
+            inSession({ sessions }, 'morning', { classId, sectionId });
+
+        expect(sessionsFor({ sessions }, 7)).toHaveLength(1);
+        expect(sessionsFor({ sessions }, 1)).toHaveLength(0);
+        expect(student(7, 3)).toBe(true);
+        expect(student(7, 4)).toBe(false);
+        expect(student(7, null)).toBe(false);
     });
 
     test('what the madrasa already has cannot be marked here', () => {

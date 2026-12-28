@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Models\SyllabusAlert;
 use App\Models\Tenant;
 use App\Services\AttendanceAlertMessenger;
+use App\Services\WhatsAppAccount;
 use App\Support\Homepage\PublicTenant;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -57,7 +58,7 @@ class DeliverSyllabusAlert implements ShouldQueue
             try {
                 $answer = $alert->channel === 'whatsapp'
                     ? $provider->sendWhatsApp($phone, [$madrasa->name, $alert->message],
-                        (string) config('services.whatsapp_cloud.syllabus_template'), (string) config('services.whatsapp_cloud.syllabus_language'))
+                        ...array_values(app(WhatsAppAccount::class)->template('syllabus')))
                     : $provider->sendSms($phone, "{$madrasa->name}: {$alert->message}");
             } catch (ConnectionException) {
                 // Nothing reached the provider. The queue tries again.
@@ -75,12 +76,11 @@ class DeliverSyllabusAlert implements ShouldQueue
         });
     }
 
-    /** Whether the server has what this channel needs. */
+    /** Whether the server, or the madrasa itself, has what this channel needs. */
     public static function ready(string $channel): bool
     {
         return match ($channel) {
-            'whatsapp' => filled(config('services.whatsapp_cloud.phone_number_id')) && filled(config('services.whatsapp_cloud.access_token'))
-                && filled(config('services.whatsapp_cloud.syllabus_template')),
+            'whatsapp' => app(WhatsAppAccount::class)->ready('syllabus'),
             'sms' => filled(config('services.twilio.account_sid')) && filled(config('services.twilio.auth_token')) && filled(config('services.twilio.sms_from')),
             default => false,
         };

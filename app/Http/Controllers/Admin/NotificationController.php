@@ -53,7 +53,7 @@ class NotificationController extends Controller
             ->get()
             ->map(fn (DatabaseNotification $n): array => $this->present($n));
 
-        $notifications = $live->concat($stored)->values();
+        $notifications = $live->concat($stored)->sortByDesc('timestamp')->values();
 
         return response()->json([
             'notifications' => $notifications,
@@ -199,7 +199,7 @@ class NotificationController extends Controller
             $session = $clock->current();
             $begun = $session !== null && $clock->state($session) !== 'early' && $clock->dayOff($today, $access->branchLimit($user)) === null;
             $classesWithStudents = ! $begun ? collect() : MadrasaClass::active()
-                ->when($session['class_ids'] !== [], fn ($query) => $query->whereKey($session['class_ids']))
+                ->when($session['class_ids'] !== [] || $session['section_ids'] !== [], fn ($query) => $query->whereKey([...$session['class_ids'], ...$session['section_classes']]))
                 ->whereHas('students', fn ($q) => $access->scope($q, $user)->where('status', 'active'))
                 ->pluck('id');
             $markedClasses = Attendance::whereDate('date', $today)

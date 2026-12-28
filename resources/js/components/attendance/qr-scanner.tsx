@@ -15,7 +15,13 @@ type Decode = (video: HTMLVideoElement) => Promise<string | null>;
 /** A card held in front of the camera must be read once, not on every frame. */
 const SAME_CARD_PAUSE_MS = 4000;
 
-/** Some browsers have no built-in QR reader, so jsQR is loaded for them. */
+/** The QR code and the barcode of our cards. */
+const FORMATS = ['qr_code', 'code_128'];
+
+/**
+ * The browser's own reader knows both. Some browsers have none, so jsQR is
+ * loaded for them: it reads the QR code, which is on every card.
+ */
 async function createDecoder(): Promise<Decode> {
     const Native = (window as { BarcodeDetector?: DetectorConstructor })
         .BarcodeDetector;
@@ -24,7 +30,9 @@ async function createDecoder(): Promise<Decode> {
         const formats = (await Native.getSupportedFormats?.()) ?? [];
 
         if (formats.includes('qr_code')) {
-            const detector = new Native({ formats: ['qr_code'] });
+            const detector = new Native({
+                formats: FORMATS.filter((format) => formats.includes(format)),
+            });
 
             return async (video) =>
                 (await detector.detect(video))[0]?.rawValue ?? null;
@@ -116,9 +124,13 @@ export function QrScanner({ onCode }: { onCode: (value: string) => void }) {
 
         try {
             const media = await navigator.mediaDevices.getUserMedia({
-                video: deviceId
-                    ? { deviceId: { exact: deviceId } }
-                    : { facingMode: 'environment' },
+                video: {
+                    // The thin bars of a barcode need a sharp picture.
+                    width: { ideal: 1280 },
+                    ...(deviceId
+                        ? { deviceId: { exact: deviceId } }
+                        : { facingMode: 'environment' }),
+                },
             });
 
             if (current !== run.current || !video.current) {

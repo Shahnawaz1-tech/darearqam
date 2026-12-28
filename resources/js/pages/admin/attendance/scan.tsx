@@ -1,6 +1,6 @@
 import { Head, router, usePage } from '@inertiajs/react';
 import { CircleAlert, CircleCheck, CircleX, Info, Search } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { QrScanner } from '@/components/attendance/qr-scanner';
 import {
     AttendancePage,
@@ -103,6 +103,46 @@ const OUTCOME = {
     },
 };
 
+/** Between two signs of a USB scanner; nobody types this fast. */
+const SCANNER_PAUSE_MS = 120;
+/** The shortest code on a card. */
+const CODE_LENGTH = 20;
+
+/**
+ * A USB or Bluetooth scanner types the code and presses Enter. It works
+ * without clicking into a field first; typing in a field is left alone.
+ */
+function useHandScanner(onCode: (code: string) => void) {
+    const handler = useRef(onCode);
+
+    useEffect(() => {
+        handler.current = onCode;
+    }, [onCode]);
+
+    useEffect(() => {
+        let typed = '';
+        let last = 0;
+        const listen = (event: KeyboardEvent) => {
+            const target = event.target as HTMLElement | null;
+            if (target?.closest('input, textarea, select, [role=dialog]'))
+                return;
+            if (event.timeStamp - last > SCANNER_PAUSE_MS) typed = '';
+            last = event.timeStamp;
+            if (event.key === 'Enter') {
+                if (typed.length >= CODE_LENGTH) {
+                    // Enter would also press the button that has the focus.
+                    event.preventDefault();
+                    handler.current(typed);
+                }
+                typed = '';
+            } else if (event.key.length === 1) typed += event.key;
+        };
+        window.addEventListener('keydown', listen);
+
+        return () => window.removeEventListener('keydown', listen);
+    }, []);
+}
+
 export default function AttendanceScan({
     scanUrl,
     manualUrl,
@@ -178,6 +218,10 @@ export default function AttendanceScan({
             },
         );
     }
+
+    useHandScanner((value) => {
+        if (may.students || may.staff) record(scanUrl, { token: value });
+    });
 
     function findPeople() {
         router.get(page.url.split('?')[0], query({ search: term.trim() }), {
@@ -306,6 +350,9 @@ export default function AttendanceScan({
                                         {t('scanner.submit')}
                                     </Button>
                                 </form>
+                                <p className="text-xs text-muted-foreground">
+                                    {t('scanner.usbHint')}
+                                </p>
                             </section>
                         </div>
                         <div className="grid gap-4">
@@ -576,6 +623,32 @@ function Result({ scan }: { scan: Scan }) {
     const [photoFailed, setPhotoFailed] = useState(false);
     const { icon: Icon, style } = OUTCOME[scan.outcome];
     const status = words.status(scan.status);
+    const isStaff = scan.kind === 'staff';
+    const facts: [TranslationKey, string | null][] = [
+        [
+            isStaff ? 'scanner.who' : 'scanner.studentId',
+            isStaff ? t('scanner.staff') : scan.identifier,
+        ],
+        ['classwork.class', scan.className],
+        ['classwork.section', scan.sectionName],
+        [
+            'attendance.status',
+            [
+                status,
+                scan.leftEarly && t('scanner.leftEarly'),
+                scan.onLeave && t('attendance.onLeave'),
+            ]
+                .filter(Boolean)
+                .join(' · '),
+        ],
+        ['attendance.date', formatDate(scan.date, locale)],
+        [
+            'attendance.time',
+            words.times(scan.checkIn, scan.checkOut) ||
+                (scan.time ? formatClock(scan.time.slice(0, 5), locale) : null),
+        ],
+        ['attendance.session', scan.sessionName],
+    ];
 
     return (
         <div className={`grid gap-3 rounded-xl border-2 p-4 ${style}`}>
@@ -583,51 +656,45 @@ function Result({ scan }: { scan: Scan }) {
                 <Icon className="size-6 shrink-0" aria-hidden="true" />
                 {t(`scanner.${scan.outcome}`, { status })}
             </p>
-            <div className="flex items-center gap-4">
+            <div className="flex items-start gap-4">
                 {scan.photo && !photoFailed ? (
                     <img
                         src={scan.photo}
                         alt=""
                         onError={() => setPhotoFailed(true)}
-                        className="size-20 shrink-0 rounded-lg object-cover"
+                        className="size-24 shrink-0 rounded-lg object-cover"
                     />
                 ) : (
-                    <div className="flex size-20 shrink-0 items-center justify-center rounded-lg bg-white text-2xl font-bold">
-                        {scan.name.slice(0, 1)}
+                    <div className="flex size-24 shrink-0 items-center justify-center rounded-lg bg-white text-2xl font-bold">
+                        {Array.from(scan.name)[0]}
                     </div>
                 )}
-                <div className="min-w-0">
-                    <p className="text-xl font-bold break-words">{scan.name}</p>
-                    <p className="text-sm">
-                        {scan.kind === 'staff'
-                            ? t('scanner.staff')
-                            : [
-                                  scan.identifier,
-                                  scan.className,
-                                  scan.sectionName,
-                              ]
-                                  .filter(Boolean)
-                                  .join(' · ')}
+                <div className="min-w-0 flex-1">
+                    <p className="text-xl font-bold break-words">
+                        <bdi>{scan.name}</bdi>
                     </p>
-                    <p className="mt-1 text-sm font-semibold">
-                        {[
-                            status,
-                            words.times(scan.checkIn, scan.checkOut),
-                            scan.leftEarly && t('scanner.leftEarly'),
-                            scan.onLeave && t('attendance.onLeave'),
-                        ]
-                            .filter(Boolean)
-                            .join(' · ')}
-                    </p>
-                    <p className="mt-1 text-xs">
-                        {t('scanner.recordedAt', {
-                            time: scan.time
-                                ? `${formatDate(scan.date, locale)}, ${formatClock(scan.time.slice(0, 5), locale)}`
-                                : formatDate(scan.date, locale),
-                            session: scan.sessionName,
-                            name: isolate(scan.recordedBy ?? '—'),
-                        })}
-                    </p>
+                    <dl className="mt-1 grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-x-4 gap-y-1.5 text-sm">
+                        {facts.map(
+                            ([label, value]) =>
+                                value && (
+                                    <div key={label} className="min-w-0">
+                                        <dt className="text-xs opacity-80">
+                                            {t(label)}
+                                        </dt>
+                                        <dd className="font-semibold break-words">
+                                            <bdi>{value}</bdi>
+                                        </dd>
+                                    </div>
+                                ),
+                        )}
+                    </dl>
+                    {scan.recordedBy && (
+                        <p className="mt-2 text-xs">
+                            {t('scanner.by', {
+                                name: isolate(scan.recordedBy),
+                            })}
+                        </p>
+                    )}
                 </div>
             </div>
         </div>

@@ -284,13 +284,28 @@ export function CardBack({ person, school, text }: FaceProps) {
                     </div>
                 )}
                 <div className="relative mt-auto flex items-end justify-between gap-[5cqw] text-(--card-soft)">
-                    <p className="min-w-0 flex-1 text-[2.2cqw] leading-[1.35] rtl:leading-[1.8]">
-                        {text.found}
-                    </p>
+                    {person.barcodeSvg ? (
+                        <div
+                            className="h-[7cqw] w-[56cqw] shrink-0 bg-white [&>svg]:size-full"
+                            dangerouslySetInnerHTML={{
+                                __html: person.barcodeSvg,
+                            }}
+                        />
+                    ) : (
+                        <span />
+                    )}
                     <p className="w-[28cqw] shrink-0 border-t border-(--card-soft) pt-[0.6cqw] text-center text-[2.2cqw] rtl:pt-0">
                         {text.signature}
                     </p>
                 </div>
+                <p
+                    className={cn(
+                        one,
+                        'relative mt-[0.8cqw] text-[2.2cqw] text-(--card-soft) rtl:mt-0',
+                    )}
+                >
+                    {text.found}
+                </p>
             </div>
 
             <footer

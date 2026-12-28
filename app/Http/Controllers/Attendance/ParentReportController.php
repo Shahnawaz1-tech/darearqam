@@ -13,6 +13,8 @@ use App\Services\Attendance\ParentReports;
 use App\Services\Attendance\Rate;
 use App\Services\Attendance\Register;
 use App\Services\Attendance\SessionClock;
+use App\Services\WhatsAppAccount;
+use App\Support\PdfWriter;
 use App\Support\StudentAccess;
 use App\Support\WhatsApp;
 use Illuminate\Database\Eloquent\Builder;
@@ -29,7 +31,7 @@ use Symfony\Component\HttpFoundation\Response as HttpResponse;
  */
 class ParentReportController extends Controller
 {
-    use AttendancePages;
+    use AsksForPeriod, AttendancePages;
 
     private const PAGE = 50;
 
@@ -71,6 +73,11 @@ class ParentReportController extends Controller
                 'before' => $this->reports->beside($period, -1)['from'],
                 'after' => $period['to'] < $this->clock->today() ? $this->reports->beside($period, 1)['from'] : null,
             ],
+            'steps' => [
+                'before' => $this->reports->beside($period, -1),
+                'after' => $period['to'] < $this->clock->today() ? $this->reports->beside($period, 1) : null,
+            ],
+            'today' => $this->clock->today(),
             'students' => $page->through(function (Student $student) use ($all, $logs, $period, $isOffice): array {
                 $counts = $all[$student->id] ?? [];
                 $number = $isOffice && $counts !== [] ? WhatsApp::forParent($student) : null;
@@ -82,7 +89,9 @@ class ParentReportController extends Controller
                     'class' => $student->class?->name, 'section' => $student->section?->name,
                     'photo' => $student->photo ? route('student-files.students.photo', $student) : null,
                     'counts' => (object) $counts, 'marked' => array_sum($counts), 'percentage' => Rate::here($counts),
-                    'whatsapp' => $number, 'link' => $number === null ? null : $this->reports->link($student, $period['kind'], $period['from']),
+                    'whatsapp' => $number, 'link' => $number === null ? null : $this->reports->link($student, $period['kind'], $period['from'], $period['to']),
+                    // For the person who sends it from their own phone.
+                    'share' => $number === null ? null : $this->reports->shareText($student, $period, $counts, (string) ($this->tenant()->default_locale ?: app()->getLocale())),
                     'status' => $log?->status, 'why' => $log === null ? null : $this->why($log),
                 ];
             }),
@@ -97,7 +106,7 @@ class ParentReportController extends Controller
             'canChoose' => Gate::allows('update', Tenant::class),
             'channels' => array_map(fn (string $channel): array => [
                 'key' => $channel,
-                'ready' => AlertSettings::ready($channel) && ($channel !== 'whatsapp' || filled(config('services.whatsapp_cloud.report_template'))),
+                'ready' => AlertSettings::ready($channel) && ($channel !== 'whatsapp' || app(WhatsAppAccount::class)->ready('report')),
             ], $this->alerts->channels()),
             'automatic' => ['week' => $settings['report_weekly'], 'month' => $settings['report_monthly']],
             'base' => $this->base($request),
@@ -126,6 +135,10 @@ class ParentReportController extends Controller
         $chosen = Student::query()->whereKey(array_slice($ids, 0, self::PRINT))->with(['class:id,name,tenant_id', 'section:id,name,tenant_id'])->get()
             ->sortBy(fn (Student $student): int|false => array_search($student->id, $ids, true))->values()->toBase();
 
+        if ($request->input('format') === 'pdf' && $this->number($request, 'student') !== '' && $chosen->isNotEmpty()) {
+            return PdfWriter::answer($this->reports->file($chosen->first(), $period), ParentReports::fileName($chosen->first(), $period));
+        }
+
         return $this->reports->print($chosen, $period, max(0, count($ids) - self::PRINT));
     }
 
@@ -149,15 +162,13 @@ class ParentReportController extends Controller
         return back()->with('success', trans_choice(':count report is on its way.|:count reports are on their way.', $answer['sent'], ['count' => $answer['sent']]));
     }
 
-    /** @return array{0: array{kind: 'week'|'month', from: string, to: string}, 1: array{kind: string, from: string, class: string, section: string, search: string}} */
+    /** @return array{0: array{kind: 'week'|'month'|'year'|'custom', from: string, to: string}, 1: array{kind: string, from: string, to: string, class: string, section: string, search: string}} */
     private function asked(Request $request): array
     {
-        $kind = $this->text($request, 'kind', 5) === 'month' ? 'month' : 'week';
-        $today = $this->clock->today();
-        $period = $this->reports->period($kind, min($this->day($request, 'from') ?? $today, $today));
+        $period = $this->period($request, $this->reports);
 
         return [$period, [
-            'kind' => $kind, 'from' => $period['from'], 'class' => $this->number($request, 'class'),
+            'kind' => $period['kind'], 'from' => $period['from'], 'to' => $period['to'], 'class' => $this->number($request, 'class'),
             'section' => $this->number($request, 'section'), 'search' => $this->text($request, 'search'),
         ]];
     }

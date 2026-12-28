@@ -5,12 +5,14 @@ import { isolate } from '@/components/admissions/isolate';
 import {
     AttendanceFilters,
     AttendancePage,
+    useAttendanceWords,
     type FilterName,
 } from '@/components/attendance/shared';
-import type {
-    Choices,
-    FilterValues,
-    Session,
+import {
+    STATUSES,
+    type Choices,
+    type FilterValues,
+    type Session,
 } from '@/components/attendance/types';
 import {
     EmptyCard,
@@ -66,6 +68,7 @@ export default function AttendanceReports({
     base: string;
 }) {
     const { t, n, locale } = useI18n();
+    const words = useAttendanceWords();
     const url = `${base}/reports`;
     const query = { ...filters, report };
     const ofStaff = reports.staff.includes(report);
@@ -168,6 +171,20 @@ export default function AttendanceReports({
                 day={['daily', 'weekly'].includes(report)}
                 only={ofStaff ? ['branch', 'session', 'staff'] : PLACES}
                 keep={{ report }}
+                more={
+                    report === 'history' || report === 'staff_history'
+                        ? [
+                              {
+                                  name: 'status',
+                                  label: t('attendance.stateOf'),
+                                  options: STATUSES.map((status) => ({
+                                      value: status,
+                                      label: words.status(status),
+                                  })),
+                              },
+                          ]
+                        : []
+                }
             />
             {report === 'weekly' && (
                 <p className="text-sm text-muted-foreground">

@@ -19,6 +19,7 @@ import {
     canMark,
     registerRow,
     schoolDay,
+    inSession,
     sessionsFor,
     syncState,
 } from '@/lib/offline-attendance';
@@ -102,7 +103,11 @@ function OfflineWorkspace() {
     const today = snapshot ? schoolDay(snapshot.timezone) : '';
     const word = search.trim().toLocaleLowerCase();
     const roster = (snapshot?.students ?? [])
-        .filter((student) => student.classId === classId)
+        .filter(
+            (student) =>
+                student.classId === classId &&
+                inSession(snapshot!, chosen, student),
+        )
         .map((student) => ({
             student,
             row: registerRow(snapshot!, queue, student.id, today, chosen),

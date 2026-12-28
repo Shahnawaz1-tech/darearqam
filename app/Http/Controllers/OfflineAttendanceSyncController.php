@@ -192,7 +192,7 @@ class OfflineAttendanceSyncController extends Controller
         }
         $session = $this->settings->session($operation['session']);
         if (! in_array($operation['session'], $this->settings->keys(), true)
-            || ($session !== null && $session['class_ids'] !== [] && ! in_array($classId, $session['class_ids'], true))) {
+            || ($session !== null && ! AttendanceSettings::takesPart($session, $classId))) {
             return (string) __('This session is no longer used for this class.');
         }
 

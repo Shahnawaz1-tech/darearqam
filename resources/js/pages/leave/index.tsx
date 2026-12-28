@@ -1,6 +1,7 @@
 import { Head, router, usePage } from '@inertiajs/react';
-import { Check, X } from 'lucide-react';
+import { Check, PenLine, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { Check as Tick } from '@/components/academics/form';
 import { ViewTabs } from '@/components/academics/view-tabs';
 import { AttendancePage } from '@/components/attendance/shared';
 import {
@@ -40,6 +41,8 @@ type Request = Leave & {
     decidedBy: string | null;
     days: number;
     canAnswer: boolean;
+    /** Marks in registers that were handed in; leave does not change them by itself. */
+    handedIn: number;
 };
 type Filters = {
     status: string;
@@ -59,6 +62,7 @@ type Answer = {
     leave: Request;
     status: 'approved' | 'rejected';
     note: string;
+    correct: boolean;
 };
 
 export default function LeaveIndex({
@@ -75,6 +79,12 @@ export default function LeaveIndex({
     const { processing, options } = useSave();
     const [search, setSearch] = useState(filters.search);
     const [answer, setAnswer] = useState<Answer | null>(null);
+    const asked =
+        answer?.status === 'rejected'
+            ? t('leave.refuse')
+            : answer?.leave.status === 'approved'
+              ? t('leave.correctRegisters', { count: n(answer.leave.handedIn) })
+              : t('leave.approve');
 
     function show(change: Partial<Filters>) {
         router.get(
@@ -93,7 +103,12 @@ export default function LeaveIndex({
         if (!answer) return;
         router.patch(
             `${base}/${answer.leave.id}`,
-            { status: answer.status, note: answer.note },
+            {
+                status: answer.status,
+                note: answer.note,
+                correct_handed_in:
+                    answer.status === 'approved' && answer.correct,
+            },
             options(() => setAnswer(null)),
         );
     }
@@ -232,6 +247,12 @@ export default function LeaveIndex({
                                 <p className="text-sm break-words whitespace-pre-line">
                                     <bdi>{item.reason}</bdi>
                                 </p>
+                                {item.remarks && (
+                                    <p className="text-sm break-words whitespace-pre-line text-muted-foreground">
+                                        {t('leave.remarks')}:{' '}
+                                        <bdi>{item.remarks}</bdi>
+                                    </p>
+                                )}
                                 <LeaveDocument document={item.document} />
                                 {(item.requestedBy || item.askedAt) && (
                                     <p className="text-xs text-muted-foreground">
@@ -270,11 +291,33 @@ export default function LeaveIndex({
                                                         leave: item,
                                                         status: 'approved',
                                                         note: '',
+                                                        correct: false,
                                                     })
                                                 }
                                             >
                                                 <Check className="size-4" />
                                                 {t('leave.approve')}
+                                            </Button>
+                                        )}
+                                    {item.canAnswer &&
+                                        item.status === 'approved' &&
+                                        item.handedIn > 0 && (
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                onClick={() =>
+                                                    setAnswer({
+                                                        leave: item,
+                                                        status: 'approved',
+                                                        note: item.note ?? '',
+                                                        correct: true,
+                                                    })
+                                                }
+                                            >
+                                                <PenLine className="size-4" />
+                                                {t('leave.correctRegisters', {
+                                                    count: n(item.handedIn),
+                                                })}
                                             </Button>
                                         )}
                                     {item.canAnswer &&
@@ -287,6 +330,7 @@ export default function LeaveIndex({
                                                         leave: item,
                                                         status: 'rejected',
                                                         note: '',
+                                                        correct: false,
                                                     })
                                                 }
                                             >
@@ -306,13 +350,7 @@ export default function LeaveIndex({
                 <Dialog open onOpenChange={(open) => !open && setAnswer(null)}>
                     <DialogContent>
                         <DialogHeader>
-                            <DialogTitle>
-                                {t(
-                                    answer.status === 'approved'
-                                        ? 'leave.approve'
-                                        : 'leave.refuse',
-                                )}
-                            </DialogTitle>
+                            <DialogTitle>{asked}</DialogTitle>
                             <DialogDescription>
                                 <bdi>{answer.leave.student}</bdi> ·{' '}
                                 <LeaveDates
@@ -344,12 +382,22 @@ export default function LeaveIndex({
                                     }
                                 />
                             </Field>
-                            <FormButtons
-                                label={t(
-                                    answer.status === 'approved'
-                                        ? 'leave.approve'
-                                        : 'leave.refuse',
+                            {answer.status === 'approved' &&
+                                answer.leave.handedIn > 0 && (
+                                    <Tick
+                                        label={t('leave.correctHandedIn', {
+                                            count: n(answer.leave.handedIn),
+                                        })}
+                                        hint={t('leave.correctHandedInHint')}
+                                        checked={answer.correct}
+                                        onChange={(correct) =>
+                                            setAnswer({ ...answer, correct })
+                                        }
+                                        error={errors.correct_handed_in}
+                                    />
                                 )}
+                            <FormButtons
+                                label={asked}
                                 destructive={answer.status === 'rejected'}
                                 processing={processing}
                                 onCancel={() => setAnswer(null)}

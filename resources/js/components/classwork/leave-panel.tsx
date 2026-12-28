@@ -11,6 +11,7 @@ export type Leave = {
     fromDate: string;
     toDate: string;
     reason: string;
+    remarks: string | null;
     status: 'pending' | 'approved' | 'rejected';
     note: string | null;
     document: { name: string; url: string } | null;
@@ -81,6 +82,7 @@ export function LeavePanel({
         from_date: '',
         to_date: '',
         reason: '',
+        remarks: '',
         document: null as File | null,
     };
     const file = useRef<HTMLInputElement>(null);
@@ -148,6 +150,21 @@ export function LeavePanel({
                     />
                 </Field>
                 <Field
+                    label={t('leave.remarks')}
+                    hint={t('leave.remarksHint')}
+                    error={errors.remarks}
+                >
+                    <textarea
+                        rows={2}
+                        maxLength={2000}
+                        className={`${inputClass} h-auto py-2`}
+                        value={form.remarks}
+                        onChange={(event) =>
+                            setForm({ ...form, remarks: event.target.value })
+                        }
+                    />
+                </Field>
+                <Field
                     label={t('leave.document')}
                     hint={t('leave.documentHint')}
                     error={errors.document}
@@ -189,6 +206,12 @@ export function LeavePanel({
                             <p className="mt-1 text-sm break-words text-muted-foreground">
                                 <bdi>{item.reason}</bdi>
                             </p>
+                            {item.remarks && (
+                                <p className="mt-1 text-sm break-words text-muted-foreground">
+                                    {t('leave.remarks')}:{' '}
+                                    <bdi>{item.remarks}</bdi>
+                                </p>
+                            )}
                             <LeaveDocument document={item.document} />
                             {item.note && (
                                 <p className="mt-1 text-sm break-words">

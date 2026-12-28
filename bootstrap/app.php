@@ -16,6 +16,7 @@ use App\Jobs\CheckOnlinePayments;
 use App\Jobs\MarkOverdueFeeInvoices;
 use App\Jobs\PruneExpiredTenantData;
 use App\Jobs\RefreshHifzMonthlySummaries;
+use App\Jobs\SendAttendanceReminders;
 use App\Jobs\SendAttendanceReports;
 use App\Jobs\SendPlanReminders;
 use App\Jobs\SendSyllabusAlerts;
@@ -64,6 +65,11 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $schedule->job(new SendSyllabusAlerts)
             ->hourly()
+            ->withoutOverlapping()
+            ->onOneServer();
+
+        $schedule->job(new SendAttendanceReminders)
+            ->everyFiveMinutes()
             ->withoutOverlapping()
             ->onOneServer();
 

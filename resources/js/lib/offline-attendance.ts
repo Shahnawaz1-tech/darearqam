@@ -1,4 +1,8 @@
-import type { OfflineSnapshot, QueuedAttendance } from '@/lib/offline-store';
+import type {
+    OfflineSnapshot,
+    OfflineStudent,
+    QueuedAttendance,
+} from '@/lib/offline-store';
 
 /** The rules of the offline register, apart from the screen and the storage. */
 
@@ -43,6 +47,11 @@ export function schoolDay(timezone: string, now = new Date()): string {
 }
 
 /** The sessions a class takes part in. Copies from before there were settings know morning and evening. */
+type Chosen = NonNullable<OfflineSnapshot['sessions']>[number];
+const isForAll = (session: Chosen) =>
+    session.class_ids.length + (session.section_ids ?? []).length === 0;
+
+/** The sessions of a class. One that is only for some of its sections is among them. */
 export function sessionsFor(
     snapshot: Pick<OfflineSnapshot, 'sessions'>,
     classId: number,
@@ -55,8 +64,26 @@ export function sessionsFor(
 
     return snapshot.sessions.filter(
         (session) =>
-            session.class_ids.length === 0 ||
-            session.class_ids.includes(classId),
+            isForAll(session) ||
+            session.class_ids.includes(classId) ||
+            (session.section_classes ?? []).includes(classId),
+    );
+}
+
+/** Whether a student takes part: a session can be for some sections of a class only. */
+export function inSession(
+    snapshot: Pick<OfflineSnapshot, 'sessions'>,
+    key: string,
+    student: Pick<OfflineStudent, 'classId' | 'sectionId'>,
+): boolean {
+    const session = snapshot.sessions?.find((one) => one.key === key);
+    if (!session || isForAll(session)) return true;
+
+    return (
+        (student.classId !== null &&
+            session.class_ids.includes(student.classId)) ||
+        (student.sectionId != null &&
+            (session.section_ids ?? []).includes(student.sectionId))
     );
 }
 

@@ -1,17 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { router, usePage } from '@inertiajs/react';
+import { Bell, Check, CheckCheck, ChevronRight, RotateCw, Trash2 } from 'lucide-react';
 import {
-    Bell,
-    CalendarCheck,
-    Check,
-    CheckCheck,
-    ChevronRight,
-    GraduationCap,
-    RotateCw,
-    Sparkles,
-    Trash2,
-    Wallet,
-} from 'lucide-react';
+    changeNotification,
+    NOTIFICATIONS_CHANGED,
+    NotificationIcon,
+    type NotificationItem,
+} from '@/components/admin/notification-parts';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -20,20 +15,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { getEcho } from '@/lib/echo';
 import { useI18n } from '@/lib/i18n';
-
-export interface NotificationItem {
-    id: string;
-    type: string;
-    title: string;
-    message: string;
-    category: 'fees' | 'attendance' | 'notices' | 'system' | 'general';
-    action_url: string;
-    action_label: string;
-    read_at: string | null;
-    is_read: boolean;
-    created_at: string;
-    timestamp: number;
-}
+import { directionOf } from '@/lib/utils';
 
 interface NotificationResponse {
     notifications: NotificationItem[];
@@ -41,9 +23,17 @@ interface NotificationResponse {
     timestamp: string;
 }
 
-function getCsrfToken(): string {
-    return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-}
+/** The office also hears about fees and new students; everybody else has only the own notifications. */
+const OFFICE = {
+    list: '/admin/notifications',
+    readAll: '/admin/notifications/mark-all-read',
+    one: '/admin/notifications',
+};
+const OWN = {
+    list: '/notifications/recent',
+    readAll: '/notifications/read-all',
+    one: '/notifications',
+};
 
 // Subtle pleasant web audio chime on new notification
 function playNotificationChime() {
@@ -72,8 +62,9 @@ function playNotificationChime() {
 }
 
 export function AdminHeaderNotifications() {
-    const { t } = useI18n();
-    const { auth } = usePage().props as unknown as { auth: { user: { id: number } | null } };
+    const { t, isRtl } = useI18n();
+    const { auth } = usePage().props;
+    const api = auth.can?.['notifications.view'] ? OFFICE : OWN;
     const [isOpen, setIsOpen] = useState(false);
     const [notifications, setNotifications] = useState<NotificationItem[]>([]);
     const [unreadCount, setUnreadCount] = useState<number>(0);
@@ -86,7 +77,7 @@ export function AdminHeaderNotifications() {
     const fetchNotifications = useCallback(async (quiet = false) => {
         if (!quiet) setIsRefreshing(true);
         try {
-            const res = await fetch('/admin/notifications', {
+            const res = await fetch(api.list, {
                 headers: {
                     Accept: 'application/json',
                 },
@@ -108,7 +99,7 @@ export function AdminHeaderNotifications() {
         } finally {
             if (!quiet) setIsRefreshing(false);
         }
-    }, []);
+    }, [api]);
 
     // Initial load and periodic real-time polling every 20 seconds
     useEffect(() => {
@@ -121,7 +112,14 @@ export function AdminHeaderNotifications() {
             }
         }, 20000);
 
-        return () => clearInterval(interval);
+        // The page of all notifications changed something.
+        const changed = () => void fetchNotifications(true);
+        window.addEventListener(NOTIFICATIONS_CHANGED, changed);
+
+        return () => {
+            clearInterval(interval);
+            window.removeEventListener(NOTIFICATIONS_CHANGED, changed);
+        };
     }, [fetchNotifications]);
 
     useEffect(() => {
@@ -131,89 +129,53 @@ export function AdminHeaderNotifications() {
         if (!echo) return;
 
         const channel = `App.Models.User.${auth.user.id}`;
-        echo.private(channel).notification(() => { void fetchNotifications(true); });
+        echo.private(channel).notification(() => { window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED)); });
 
         return () => echo.leave(channel);
-    }, [auth.user?.id, fetchNotifications]);
+    }, [auth.user?.id]);
 
-    // Mark single notification as read
+    const markReadHere = (ids: string[]) =>
+        setNotifications((prev) =>
+            prev.map((item) =>
+                ids.includes(item.id) ? { ...item, is_read: true, read_at: new Date().toISOString() } : item,
+            ),
+        );
+    /** The chime is for news, not for a number that the person changed. */
+    const countNow = (count: number) => {
+        prevUnreadRef.current = count;
+        setUnreadCount(count);
+    };
+
     const handleMarkAsRead = async (e: React.MouseEvent, id: string) => {
         e.stopPropagation();
-        try {
-            const res = await fetch(`/admin/notifications/${id}/read`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Accept: 'application/json',
-                    'X-CSRF-TOKEN': getCsrfToken(),
-                },
-            });
-            if (res.ok) {
-                const data = await res.json();
-                setNotifications((prev) =>
-                    prev.map((item) => (item.id === id ? { ...item, is_read: true, read_at: new Date().toISOString() } : item)),
-                );
-                setUnreadCount(data.unread_count ?? Math.max(0, unreadCount - 1));
-            }
-        } catch (err) {
-            console.error('Failed to mark notification as read', err);
-        }
+        const count = await changeNotification(`${api.one}/${id}/read`);
+        if (count === null) return;
+        markReadHere([id]);
+        countNow(count);
     };
 
-    // Mark all notifications as read
     const handleMarkAllAsRead = async () => {
-        try {
-            const res = await fetch('/admin/notifications/mark-all-read', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Accept: 'application/json',
-                    'X-CSRF-TOKEN': getCsrfToken(),
-                },
-            });
-            if (res.ok) {
-                setNotifications((prev) =>
-                    prev.map((item) => ({ ...item, is_read: true, read_at: new Date().toISOString() })),
-                );
-                setUnreadCount(0);
-            }
-        } catch (err) {
-            console.error('Failed to mark all as read', err);
-        }
+        const count = await changeNotification(api.readAll);
+        if (count === null) return;
+        markReadHere(notifications.map((item) => item.id));
+        countNow(count);
     };
 
-    // Delete a notification
     const handleDelete = async (e: React.MouseEvent, id: string) => {
         e.stopPropagation();
-        try {
-            const res = await fetch(`/admin/notifications/${id}`, {
-                method: 'DELETE',
-                headers: {
-                    Accept: 'application/json',
-                    'X-CSRF-TOKEN': getCsrfToken(),
-                },
-            });
-            if (res.ok) {
-                const data = await res.json();
-                setNotifications((prev) => prev.filter((item) => item.id !== id));
-                setUnreadCount(data.unread_count ?? unreadCount);
-            }
-        } catch (err) {
-            console.error('Failed to delete notification', err);
-        }
+        const count = await changeNotification(`${api.one}/${id}`, 'DELETE');
+        if (count === null) return;
+        setNotifications((prev) => prev.filter((item) => item.id !== id));
+        countNow(count);
     };
 
     // Click on notification to jump to page and mark as read
     const handleNotificationClick = (item: NotificationItem) => {
         if (!item.is_read) {
-            fetch(`/admin/notifications/${item.id}/read`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Accept: 'application/json',
-                    'X-CSRF-TOKEN': getCsrfToken(),
-                },
-            }).catch(() => {});
+            void changeNotification(`${api.one}/${item.id}/read`).then((count) => {
+                if (count !== null) countNow(count);
+            });
+            markReadHere([item.id]);
         }
         setIsOpen(false);
         router.visit(item.action_url);
@@ -222,46 +184,9 @@ export function AdminHeaderNotifications() {
     // Filter notifications based on tab
     const filteredNotifications = notifications.filter((item) => {
         if (filter === 'unread') return !item.is_read;
-        if (filter === 'alerts') return item.category === 'fees' || item.type.includes('alert') || item.category === 'attendance';
+        if (filter === 'alerts') return ['fees', 'attendance', 'leave', 'reminder'].includes(item.category) || item.type.includes('alert');
         return true;
     });
-
-    // Helper for category icon styling
-    const renderCategoryIcon = (category: string, type: string) => {
-        if (category === 'fees' || type.includes('fee')) {
-            return (
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-warning-soft text-warning-ink">
-                    <Wallet className="size-4.5" />
-                </div>
-            );
-        }
-        if (category === 'attendance') {
-            return (
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-success-soft text-success-ink">
-                    <CalendarCheck className="size-4.5" />
-                </div>
-            );
-        }
-        if (category === 'notices' || type.includes('notice')) {
-            return (
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-iris-soft text-iris-ink">
-                    <Bell className="size-4.5" />
-                </div>
-            );
-        }
-        if (type.includes('student')) {
-            return (
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-success-soft text-success-ink">
-                    <GraduationCap className="size-4.5" />
-                </div>
-            );
-        }
-        return (
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-iris-soft text-iris-ink">
-                <Sparkles className="size-4.5" />
-            </div>
-        );
-    };
 
     return (
         <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
@@ -274,7 +199,7 @@ export function AdminHeaderNotifications() {
                     <Bell className="size-4.5 transition-transform group-hover:rotate-12" />
 
                     {unreadCount > 0 && (
-                        <span className="absolute -top-1 -right-1 flex size-4.5 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold text-white shadow-2xs ring-2 ring-card">
+                        <span className="absolute -top-1 -end-1 flex size-4.5 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold text-white shadow-2xs ring-2 ring-card">
                             {unreadCount > 9 ? '9+' : unreadCount}
                         </span>
                     )}
@@ -283,7 +208,7 @@ export function AdminHeaderNotifications() {
 
             <DropdownMenuContent
                 align="end"
-                className="w-84 sm:w-96 overflow-hidden rounded-2xl border border-border/90 bg-card p-0 shadow-2xl backdrop-blur-xl"
+                className="w-[min(24rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-border/90 bg-card p-0 shadow-2xl backdrop-blur-xl"
             >
                 {/* Header Bar */}
                 <div className="flex items-center justify-between border-b border-border-subtle bg-gradient-to-r from-iris-soft/80 via-card to-iris-soft/80 px-4 py-3">
@@ -392,7 +317,7 @@ export function AdminHeaderNotifications() {
                                         : 'hover:bg-muted'
                                 }`}
                             >
-                                {renderCategoryIcon(item.category, item.type)}
+                                <NotificationIcon item={item} />
 
                                 <div className="min-w-0 flex-1">
                                     <div className="flex items-center justify-between gap-1">
@@ -405,19 +330,22 @@ export function AdminHeaderNotifications() {
                                         >
                                             {item.title}
                                         </p>
-                                        <span className="shrink-0 text-[10px] text-foreground-faint">
+                                        <span className="shrink-0 pe-4 text-[10px] text-foreground-faint">
                                             {item.created_at}
                                         </span>
                                     </div>
 
-                                    <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground leading-relaxed">
+                                    <p
+                                        dir={directionOf(item.message, isRtl)}
+                                        className="mt-0.5 line-clamp-2 text-xs text-muted-foreground leading-relaxed"
+                                    >
                                         {item.message}
                                     </p>
 
                                     <div className="mt-2 flex items-center justify-between">
                                         <span className="inline-flex items-center gap-1 text-[11px] font-medium text-iris-ink hover:text-iris-ink">
                                             {item.action_label}
-                                            <ChevronRight className="size-3" />
+                                            <ChevronRight className="size-3 rtl:rotate-180" />
                                         </span>
 
                                         <div className="flex items-center gap-1 opacity-80 group-hover:opacity-100 transition-opacity">
@@ -444,7 +372,7 @@ export function AdminHeaderNotifications() {
                                 </div>
 
                                 {!item.is_read && (
-                                    <span className="absolute top-4 right-3 size-2 rounded-full bg-violet-600 ring-2 ring-card" />
+                                    <span className="absolute top-4 end-3 size-2 rounded-full bg-violet-600 ring-2 ring-card" />
                                 )}
                             </div>
                         ))
@@ -457,11 +385,11 @@ export function AdminHeaderNotifications() {
                         type="button"
                         onClick={() => {
                             setIsOpen(false);
-                            router.visit('/admin/notices');
+                            router.visit('/notifications');
                         }}
                         className="text-xs font-semibold text-iris-ink hover:text-iris-ink hover:underline"
                     >
-                        {t('adminHeaderNotifications.viewAllMadrasaAnnouncementsNotices')}
+                        {t('adminHeaderNotifications.viewAll')}
                     </button>
                 </div>
             </DropdownMenuContent>

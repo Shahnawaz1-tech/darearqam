@@ -27,7 +27,14 @@ export type OfflineSnapshot = {
     timezone: string;
     syncedAt: string;
     /** Missing in copies from before the attendance settings. */
-    sessions?: { key: string; name: string; class_ids: number[] }[];
+    sessions?: {
+        key: string;
+        name: string;
+        class_ids: number[];
+        /** Missing in copies from before a session could be for a section. */
+        section_ids?: number[];
+        section_classes?: number[];
+    }[];
     sessionNames?: Record<string, string>;
     leave?: { studentId: number; from: string; to: string }[];
     classes: OfflineClass[];

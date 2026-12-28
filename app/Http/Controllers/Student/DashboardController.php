@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Student;
 
+use App\Http\Controllers\Attendance\AsksForPeriod;
 use App\Http\Controllers\Controller;
 use App\Models\Attendance;
 use App\Models\ClassDiary;
@@ -17,6 +18,7 @@ use App\Models\Tenant;
 use App\Models\TimetableSlot;
 use App\Models\WifaqEntry;
 use App\Services\Attendance\AlertSettings;
+use App\Services\Attendance\ParentReports;
 use App\Services\Attendance\Rate;
 use App\Services\Exams\PublishedResults;
 use App\Services\MadrasaPrayerTimes;
@@ -33,6 +35,8 @@ use Inertia\Response;
 
 class DashboardController extends Controller
 {
+    use AsksForPeriod;
+
     public function __construct(private StudentAccountProvisioner $studentAccounts, private PublishedResults $publishedResults) {}
 
     public function __invoke(Request $request, TenantContext $context): Response
@@ -50,9 +54,15 @@ class DashboardController extends Controller
         return $this->renderPage($request, $context, 'timetable');
     }
 
-    public function attendance(Request $request, TenantContext $context): Response
+    public function attendance(Request $request, TenantContext $context, ParentReports $reports): Response
     {
-        return $this->renderPage($request, $context, 'attendance');
+        $student = Student::query()->where('user_id', $request->user()->id)->first();
+
+        return $this->renderPage($request, $context, 'attendance')->with([
+            'report' => $student === null ? null : $reports->family($student, $this->period($request, $reports, 'month'), route('student.attendance-report', absolute: false)),
+            'leave' => $student === null ? [] : LeaveRequest::query()->where('student_id', $student->id)->orderByDesc('id')->limit(10)->get()
+                ->map(fn (LeaveRequest $leave): array => $leave->forFamily())->values(),
+        ]);
     }
 
     public function homework(Request $request, TenantContext $context): Response

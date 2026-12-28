@@ -1,16 +1,14 @@
-import { Head, Link, router, usePage } from '@inertiajs/react';
-import {
-    ChevronLeft,
-    ChevronRight,
-    FileText,
-    Printer,
-    Send,
-} from 'lucide-react';
+import { Head, Link, router } from '@inertiajs/react';
+import { Download, FileText, Printer, Send } from 'lucide-react';
 import { useState } from 'react';
 import { Filters } from '@/components/academics/filters';
 import { useQuestion } from '@/components/academics/form';
-import { ViewTabs } from '@/components/academics/view-tabs';
 import { CountBar, Tiles } from '@/components/attendance/figures';
+import {
+    PeriodPicker,
+    usePeriodName,
+    type Period,
+} from '@/components/attendance/period-picker';
 import {
     AttendancePage,
     Face,
@@ -25,15 +23,15 @@ import {
     useSave,
     type Paginated,
 } from '@/components/classwork/shared';
-import { cardClass, formatDate } from '@/components/exams/shared';
+import { cardClass } from '@/components/exams/shared';
 import { useErrors } from '@/components/finance/dialogs';
-import { monthName, Pill, Table } from '@/components/finance/shared';
+import { Pill, Table } from '@/components/finance/shared';
 import { address } from '@/components/miqdar/words';
 import { Button } from '@/components/ui/button';
 import { WhatsAppButton } from '@/components/whatsapp-button';
 import { useI18n } from '@/lib/i18n';
 
-type Kind = 'week' | 'month';
+type Step = { kind: string; from: string; to: string };
 type Row = {
     id: number;
     name: string;
@@ -46,6 +44,8 @@ type Row = {
     marked: number;
     percentage: number | null;
     whatsapp: string | null;
+    /** The words to send along, with the figures. */
+    share: string | null;
     link: string | null;
     status: 'pending' | 'sent' | 'partial' | 'failed' | 'skipped' | null;
     why: string | null;
@@ -55,6 +55,8 @@ type Channel = 'app' | 'email' | 'whatsapp' | 'sms';
 /** The weekly or monthly report of each student: to read, print and send to the parents. */
 export default function ParentReports({
     period,
+    steps,
+    today,
     students,
     summary,
     filters,
@@ -65,15 +67,9 @@ export default function ParentReports({
     automatic,
     base,
 }: {
-    period: {
-        kind: Kind;
-        from: string;
-        to: string;
-        /** The last day that counts, today in a period that still runs. */
-        until: string;
-        before: string;
-        after: string | null;
-    };
+    period: Period;
+    steps: { before: Step; after: Step | null };
+    today: string;
     students: Paginated<Row>;
     summary: {
         students: number;
@@ -84,6 +80,7 @@ export default function ParentReports({
     filters: {
         kind: string;
         from: string;
+        to: string;
         class: string;
         section: string;
         search: string;
@@ -92,22 +89,19 @@ export default function ParentReports({
     canSend: boolean;
     canChoose: boolean;
     channels: { key: Channel; ready: boolean }[];
-    automatic: Record<Kind, boolean>;
+    automatic: Record<'week' | 'month', boolean>;
     base: string;
 }) {
-    const { t, n, locale } = useI18n();
+    const { t, n } = useI18n();
     const words = useAttendanceWords();
-    const madrasa = usePage().props.tenancy?.current?.name ?? '';
+    const nameOf = usePeriodName();
     const errors = useErrors();
     const { processing, options } = useSave();
     const { ask, dialog } = useQuestion();
     const [sending, setSending] = useState<number | null>(null);
     const url = `${base}/parent-reports`;
     const running = period.until < period.to;
-    const when =
-        period.kind === 'month'
-            ? monthName(period.from.slice(0, 7), locale)
-            : `${formatDate(period.from, locale)} – ${formatDate(period.to, locale)}`;
+    const when = nameOf(period);
     const waiting = summary.withMarks - summary.sent;
     const works = channels.some((channel) => channel.ready);
 
@@ -168,78 +162,18 @@ export default function ParentReports({
             }
         >
             <Head title={t('parentReports.title')} />
-            <section
-                aria-label={t('parentReports.period')}
-                className={`${cardClass} flex flex-wrap items-center justify-between gap-3 !p-3`}
-            >
-                <ViewTabs
-                    label={t('parentReports.period')}
-                    items={(['week', 'month'] as const).map((kind) => ({
-                        key: kind,
-                        label: t(`parentReports.${kind}`),
-                        href: address(url, {
-                            ...filters,
-                            kind,
-                            from: period.until,
-                        }),
-                        active: period.kind === kind,
-                    }))}
-                />
-                <div className="flex items-center gap-2 max-sm:w-full max-sm:justify-between">
-                    <Button asChild size="icon" variant="outline">
-                        <Link
-                            href={address(url, {
-                                ...filters,
-                                from: period.before,
-                            })}
-                            preserveScroll
-                            aria-label={t('parentReports.before')}
-                        >
-                            <ChevronLeft
-                                className="rtl:rotate-180"
-                                aria-hidden="true"
-                            />
-                        </Link>
-                    </Button>
-                    <p className="text-center font-semibold" aria-live="polite">
-                        {when}
-                        {running && (
-                            <span className="block text-xs font-normal text-muted-foreground">
-                                {t('parentReports.running')}
-                            </span>
-                        )}
-                    </p>
-                    {period.after ? (
-                        <Button asChild size="icon" variant="outline">
-                            <Link
-                                href={address(url, {
-                                    ...filters,
-                                    from: period.after,
-                                })}
-                                preserveScroll
-                                aria-label={t('parentReports.after')}
-                            >
-                                <ChevronRight
-                                    className="rtl:rotate-180"
-                                    aria-hidden="true"
-                                />
-                            </Link>
-                        </Button>
-                    ) : (
-                        <Button
-                            size="icon"
-                            variant="outline"
-                            disabled
-                            aria-label={t('parentReports.after')}
-                        >
-                            <ChevronRight
-                                className="rtl:rotate-180"
-                                aria-hidden="true"
-                            />
-                        </Button>
-                    )}
-                </div>
-            </section>
+            <PeriodPicker
+                period={period}
+                before={steps.before}
+                after={steps.after}
+                today={today}
+                url={url}
+                keep={{
+                    class: filters.class,
+                    section: filters.section,
+                    search: filters.search,
+                }}
+            />
 
             {canSend && (
                 <section
@@ -326,7 +260,11 @@ export default function ParentReports({
             <Filters
                 url={url}
                 values={filters}
-                keep={{ kind: filters.kind, from: filters.from }}
+                keep={{
+                    kind: filters.kind,
+                    from: filters.from,
+                    ...(filters.to ? { to: filters.to } : {}),
+                }}
                 search={t('attendance.findStudent')}
                 fields={[
                     {
@@ -483,28 +421,28 @@ export default function ParentReports({
                                             {t('parentReports.open')}
                                         </a>
                                     </Button>
+                                    <Button asChild size="sm" variant="outline">
+                                        <a
+                                            href={address(`${url}/print`, {
+                                                ...filters,
+                                                student: String(row.id),
+                                                format: 'pdf',
+                                            })}
+                                            aria-label={t('attendance.pdfOf', {
+                                                name: row.name,
+                                            })}
+                                        >
+                                            <Download aria-hidden="true" />
+                                            {t('attendance.pdf')}
+                                        </a>
+                                    </Button>
                                     {row.whatsapp && row.link && (
                                         <WhatsAppButton
                                             number={row.whatsapp}
                                             name={row.name}
-                                            message={t('whatsapp.report', {
-                                                madrasa,
-                                                student: row.name,
-                                                period: when,
-                                                percent: words.percent(
-                                                    row.percentage,
-                                                ),
-                                                absent: n(
-                                                    row.counts.absent ?? 0,
-                                                ),
-                                                late: n(row.counts.late ?? 0),
-                                                leave: n(
-                                                    (row.counts.leave ?? 0) +
-                                                        (row.counts.excused ??
-                                                            0),
-                                                ),
-                                                link: row.link,
-                                            })}
+                                            message={[row.share, row.link]
+                                                .filter(Boolean)
+                                                .join('\n\n')}
                                         />
                                     )}
                                     {canSend && (

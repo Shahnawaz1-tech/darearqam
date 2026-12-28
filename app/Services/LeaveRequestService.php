@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Attendance;
+use App\Models\AttendanceSubmission;
 use App\Models\LeaveRequest;
 use App\Models\StaffAttendance;
 use App\Models\StaffAttendanceHistory;
@@ -11,6 +12,7 @@ use App\Models\StudentAttendanceHistory;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Attendance\Days;
+use App\Services\Attendance\LeaveNews;
 use App\Support\SafeOriginalFilename;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
@@ -24,7 +26,7 @@ class LeaveRequestService
 {
     public function __construct(private readonly AttendanceService $attendance, private readonly TenantContext $context) {}
 
-    /** @param array<string, mixed> $data from_date, to_date, reason and perhaps a document, already validated */
+    /** @param array<string, mixed> $data from_date, to_date, reason and perhaps remarks and a document, already validated */
     public function ask(Student $student, User $user, array $data): LeaveRequest
     {
         return $this->create($student, ['student_id' => $student->id], $user, $data);
@@ -56,30 +58,52 @@ class LeaveRequestService
     /**
      * An answer writes no attendance of its own. Approving turns absences that
      * are already saved on those days into leave; refusing it afterwards turns
-     * exactly those back.
+     * exactly those back. A register that was already handed in stays as it is
+     * unless $handedIn says that this person corrects it knowingly.
      *
-     * @return array{changed: int, left: int} Records changed, and records that still say leave.
+     * @return array{changed: int, left: int, handed_in: int} Records changed, records that still say leave, and absences in registers that were left alone.
      */
-    public function answer(Tenant $tenant, LeaveRequest $leave, User $by, string $status, ?string $note): array
+    public function answer(Tenant $tenant, LeaveRequest $leave, User $by, string $status, ?string $note, bool $handedIn = false): array
     {
-        return DB::transaction(function () use ($tenant, $leave, $by, $status, $note): array {
+        return DB::transaction(function () use ($tenant, $leave, $by, $status, $note, $handedIn): array {
             $current = LeaveRequest::query()->whereKey($leave->id)->lockForUpdate()->firstOrFail();
             $was = $current->status;
             $current->update(['status' => $status, 'decision_note' => $note, 'decided_by' => $by->id, 'decided_at' => now()]);
+            if ($was !== $status) {
+                DB::afterCommit(fn () => app(LeaveNews::class)->answered($current->load(['student', 'user']), $by));
+            }
 
             return match (true) {
-                $status === 'approved' && $was !== 'approved' => ['changed' => $this->excuse($tenant, $current, $by), 'left' => 0],
-                $status !== 'approved' && $was === 'approved' => $this->takeBack($tenant, $current, $by),
-                default => ['changed' => 0, 'left' => 0],
+                $status === 'approved' && ($was !== 'approved' || $handedIn) => ['left' => 0, ...$this->excuse($tenant, $current, $by, $handedIn)],
+                $status !== 'approved' && $was === 'approved' => ['handed_in' => 0, ...$this->takeBack($tenant, $current, $by)],
+                default => ['changed' => 0, 'left' => 0, 'handed_in' => 0],
             };
         });
     }
 
-    private function excuse(Tenant $tenant, LeaveRequest $leave, User $by): int
+    /** Absences of these days that are in a register somebody handed in. */
+    public function handedIn(LeaveRequest $leave): int
     {
-        $absences = $this->records($leave)->where('status', 'absent')->get();
+        return $this->records($leave)->where('status', 'absent')->get()->filter($this->isHandedIn(...))->count();
+    }
 
-        return $this->change($tenant, $leave, $by, $absences, 'leave', __('Leave was approved'));
+    /** @return array{changed: int, handed_in: int} */
+    private function excuse(Tenant $tenant, LeaveRequest $leave, User $by, bool $handedIn): array
+    {
+        [$closed, $open] = $this->records($leave)->where('status', 'absent')->get()->partition($this->isHandedIn(...));
+
+        return [
+            'changed' => $this->change($tenant, $leave, $by, $open, 'leave', __('Leave was approved'))
+                + ($handedIn ? $this->change($tenant, $leave, $by, $closed, 'leave', __('Leave was approved after the register was handed in')) : 0),
+            'handed_in' => $handedIn ? 0 : $closed->count(),
+        ];
+    }
+
+    private function isHandedIn(Attendance|StaffAttendance $record): bool
+    {
+        // Staff have no register that is handed in.
+        return $record instanceof Attendance && Days::between(AttendanceSubmission::query(), 'date', $record->date->toDateString(), $record->date->toDateString())
+            ->where('class_id', $record->class_id)->where('session', $record->session)->whereIn('section_key', array_unique([0, (int) $record->section_id]))->exists();
     }
 
     /** @return array{changed: int, left: int} */
@@ -149,7 +173,10 @@ class LeaveRequestService
                 'document_name' => mb_substr(SafeOriginalFilename::fromUpload($document), -150),
             ] : [];
 
-            return LeaveRequest::query()->create([...$data, ...$for, ...$file, 'requested_by' => $by->id]);
+            $leave = LeaveRequest::query()->create([...$data, ...$for, ...$file, 'requested_by' => $by->id]);
+            DB::afterCommit(fn () => app(LeaveNews::class)->asked($leave->load(['student', 'user']), $by));
+
+            return $leave;
         });
     }
 }

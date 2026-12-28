@@ -17,6 +17,7 @@ use App\Services\Attendance\AttendanceSettings;
 use App\Services\Attendance\Days;
 use App\Services\Attendance\MarkingRules;
 use App\Services\Attendance\Register;
+use App\Services\Attendance\Reminders;
 use App\Services\Attendance\SessionClock;
 use App\Services\Attendance\Submissions;
 use App\Services\AttendanceService;
@@ -86,7 +87,7 @@ class AttendanceController extends Controller
         $rules = $this->settings->all();
         $day = $view !== 'students' ? ['board' => [], 'day' => []] : $this->submissions->day(
             $class !== null ? collect([$class]) : $this->classes->query($user)->active()->orderBy('sort_order')->orderBy('name')->get(),
-            $date, $session, array_column($this->settings->sessions($class?->id), 'key'), $sectionId, $branchId, $this->classes->sectionLimits($user),
+            $date, $session, array_column($this->settings->sessions($class?->id, $sectionId), 'key'), $sectionId, $branchId, $this->classes->sectionLimits($user),
         );
         $now = $this->clock->current();
 
@@ -117,6 +118,8 @@ class AttendanceController extends Controller
                 'bulk_absent' => $isOffice || $rules['bulk_absent'],
                 'corrections' => $isOffice || $rules['teacher_corrections'],
                 'overdue' => $this->clock->isOverdue($date, $session),
+                // Only for today: nobody has to be hurried about an old register.
+                'remind' => $isOffice && $date === $this->clock->today() && $dayOff === null,
             ],
             'filters' => [
                 'date' => $date, 'session' => $session, 'view' => $view, 'role' => $role, 'search' => $search,
@@ -174,6 +177,24 @@ class AttendanceController extends Controller
         $this->service->removeStudentAttendance($attendance, $this->user($request)->id, $request->string('reason')->limit(500, '')->toString() ?: null);
 
         return back()->with('success', __('Student attendance record deleted.'));
+    }
+
+    /** The office asks the teachers for the registers of today that are not in. */
+    public function remind(Request $request, Reminders $reminders): RedirectResponse
+    {
+        $user = $this->user($request);
+        abort_unless($this->rules->isOffice($user), 403);
+        $data = $request->validate([
+            'session' => ['required', Rule::in(array_column($this->settings->sessions(), 'key'))],
+            'class_id' => ['nullable', 'integer'],
+        ]);
+        $classes = $this->classes->query($user)->active()->when(isset($data['class_id']), fn ($query) => $query->whereKey((int) $data['class_id']))
+            ->orderBy('sort_order')->orderBy('name')->get();
+        abort_if($classes->isEmpty(), 404);
+        $asked = $reminders->now($this->tenant(), $classes->toBase(), $data['session']);
+        $this->refuseIf($asked === 0, __('There is nobody to remind: the registers are in, no teacher is responsible, or they were reminded a moment ago.'));
+
+        return back()->with('success', trans_choice(':count teacher was reminded.|:count teachers were reminded.', $asked, ['count' => $asked]));
     }
 
     /** The plain list of records as a file or for printing. The full reports are on their own page. */

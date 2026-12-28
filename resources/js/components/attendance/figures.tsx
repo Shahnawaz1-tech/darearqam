@@ -19,12 +19,15 @@ export function Figures({
     counts,
     percentage,
     label,
+    overTime = false,
 }: {
     people: number;
     counts: Partial<Record<Status, number>>;
     /** Worked out by the server from what is saved. */
     percentage?: number | null;
     label: string;
+    /** Marks of many days: more than there are people, so nobody is “not marked”. */
+    overTime?: boolean;
 }) {
     const { t, n } = useI18n();
     const words = useAttendanceWords();
@@ -34,7 +37,8 @@ export function Figures({
         (key) => USUAL.includes(key) || (counts[key] ?? 0) > 0,
     );
     // On a phone no number stands alone in the last row.
-    const all = shown.length + (percentage === undefined ? 2 : 3);
+    const all =
+        shown.length + (percentage === undefined ? 1 : 2) + (overTime ? 0 : 1);
 
     return (
         <dl
@@ -52,16 +56,18 @@ export function Figures({
                     </dd>
                 </div>
             ))}
-            <div
-                className={`${tile} border border-dashed border-border-strong`}
-            >
-                <dt className="text-xs text-muted-foreground">
-                    {words.status(null)}
-                </dt>
-                <dd className="text-xl font-bold tabular-nums">
-                    {n(Math.max(0, people - marked))}
-                </dd>
-            </div>
+            {!overTime && (
+                <div
+                    className={`${tile} border border-dashed border-border-strong`}
+                >
+                    <dt className="text-xs text-muted-foreground">
+                        {words.status(null)}
+                    </dt>
+                    <dd className="text-xl font-bold tabular-nums">
+                        {n(Math.max(0, people - marked))}
+                    </dd>
+                </div>
+            )}
             {percentage !== undefined && (
                 <div className={`${tile} bg-brand text-white`}>
                     <dt className="text-xs font-medium text-white/85">

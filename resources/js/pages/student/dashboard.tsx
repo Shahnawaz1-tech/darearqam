@@ -3,6 +3,7 @@ import { FileText, IdCard, MessageCircle } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { AdminPageContent } from '@/components/admin/admin-page-content';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
+import type { FamilyAttendance } from '@/components/attendance/family-report';
 import type { AttendanceDay } from '@/components/attendance/day-list';
 import type { DiaryEntry } from '@/components/classwork/diary-list';
 import {
@@ -97,6 +98,8 @@ export type Props = {
         /** Only when the madrasa has set a limit. */
         trend: 'steady' | 'dropping' | null;
     };
+    /** Only on the attendance page, and only for an account with a student. */
+    report?: FamilyAttendance | null;
     threads: {
         id: number;
         title: string;

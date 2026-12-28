@@ -1,18 +1,14 @@
 import { Head, Link, router } from '@inertiajs/react';
-import {
-    ArrowLeft,
-    FileText,
-    GraduationCap,
-    MessageCircle,
-} from 'lucide-react';
+import { ArrowLeft, GraduationCap, MessageCircle } from 'lucide-react';
 import type { MouseEvent, ReactNode } from 'react';
 import { ViewTabs } from '@/components/academics/view-tabs';
 import { AdminPageContent } from '@/components/admin/admin-page-content';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
+import type { AttendanceDay } from '@/components/attendance/day-list';
 import {
-    AttendanceDays,
-    type AttendanceDay,
-} from '@/components/attendance/day-list';
+    FamilyReport,
+    type FamilyAttendance,
+} from '@/components/attendance/family-report';
 import { Badge } from '@/components/classwork/conversation';
 import { DiaryList, type DiaryEntry } from '@/components/classwork/diary-list';
 import {
@@ -119,6 +115,8 @@ type Props = {
         phone: string | null;
     };
     attendance: AttendanceDay[];
+    /** Of the chosen week, month, year or days. */
+    report: FamilyAttendance;
     homework: Work[];
     resultsHistory: StudentResult[];
     /** Paper by paper, the next one first. */
@@ -427,28 +425,16 @@ function FactList({ items }: { items: [string, string | null][] }) {
     );
 }
 
-function AttendanceView({ attendance, leave, base }: ViewProps) {
+function AttendanceView({ report, leave, base }: ViewProps) {
     const { t } = useI18n();
 
     return (
         <>
-            <Panel
-                title={t('nav.attendance')}
-                actions={(['week', 'month'] as const).map((kind) => (
-                    <Button key={kind} asChild size="sm" variant="outline">
-                        <a
-                            href={`${base}/attendance-report?kind=${kind}`}
-                            target="_blank"
-                            rel="noreferrer"
-                        >
-                            <FileText aria-hidden="true" />
-                            {t(`parentReports.${kind}`)}
-                        </a>
-                    </Button>
-                ))}
-            >
-                <AttendanceDays days={attendance} />
-            </Panel>
+            <FamilyReport
+                report={report}
+                url={base}
+                keep={{ view: 'attendance' }}
+            />
             <Panel title={t('leave.title')}>
                 <LeavePanel leave={leave} url={`${base}/leave-requests`} />
             </Panel>

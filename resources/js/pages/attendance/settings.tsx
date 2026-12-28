@@ -1,4 +1,4 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { Plus, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import {
@@ -7,7 +7,7 @@ import {
     FormSection,
     MoreFields,
 } from '@/components/academics/form';
-import { AttendancePage } from '@/components/attendance/shared';
+import { AttendancePage, placeName } from '@/components/attendance/shared';
 import type { Choices } from '@/components/attendance/types';
 import {
     Field,
@@ -31,6 +31,8 @@ type DaySession = {
     ends: string | null;
     is_active: boolean;
     class_ids: number[];
+    section_ids: number[];
+    remind_at: string | null;
 };
 const SWITCHES = [
     'block_off_days',
@@ -43,6 +45,10 @@ const SWITCHES = [
     'scan_after_close',
     'leave_in_percentage',
     'offline_enabled',
+    'remind_teachers',
+    'tell_missing',
+    'tell_submitted',
+    'leave_by_teachers',
 ] as const;
 type Switch = (typeof SWITCHES)[number];
 const NUMBERS = [
@@ -56,6 +62,10 @@ const NUMBERS = [
     'office_edit_days',
     'offline_days',
     'offline_device_days',
+    'remind_after',
+    'remind_every',
+    'remind_times',
+    'card_months',
 ] as const;
 type NumberName = (typeof NUMBERS)[number];
 /** Left empty these rules do not apply. */
@@ -64,6 +74,7 @@ const OPTIONAL: NumberName[] = [
     'half_day_before',
     'submit_by',
     'office_edit_days',
+    'card_months',
 ];
 const MOST = 8;
 /** How many a day are one press away; more come with “Add a session”. */
@@ -98,6 +109,15 @@ const REGISTERS = [
     'reason_required',
     'bulk_absent',
     'leave_in_percentage',
+    'leave_by_teachers',
+];
+const REMINDERS = [
+    'remind_teachers',
+    'remind_after',
+    'remind_every',
+    'remind_times',
+    'tell_missing',
+    'tell_submitted',
 ];
 const DEVICES = [
     'scan_students',
@@ -106,6 +126,7 @@ const DEVICES = [
     'offline_enabled',
     'offline_days',
     'offline_device_days',
+    'card_months',
 ];
 
 type Settings = {
@@ -277,6 +298,8 @@ function SettingsForm({
                 ends: null,
                 is_active: true,
                 class_ids: [],
+                section_ids: [],
+                remind_at: null,
             });
         }
         set({ sessions: next });
@@ -333,6 +356,8 @@ function SettingsForm({
                     ends: session.ends || null,
                     is_active: session.is_active,
                     class_ids: session.class_ids,
+                    section_ids: session.section_ids,
+                    remind_at: session.remind_at || null,
                 })),
             },
             options(),
@@ -382,7 +407,7 @@ function SettingsForm({
                         return (
                             <li
                                 key={session.row}
-                                className={`grid gap-3 rounded-xl border p-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr] ${session.is_active ? 'border-border' : 'border-dashed border-border-strong bg-muted/40'}`}
+                                className={`grid gap-3 rounded-xl border p-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr] ${session.is_active ? 'border-border' : 'border-dashed border-border-strong bg-muted/40'}`}
                             >
                                 <Field
                                     label={t('attendance.sessionName')}
@@ -390,7 +415,7 @@ function SettingsForm({
                                         errors[`sessions.${index}.name`] ??
                                         errors[`sessions.${index}.key`]
                                     }
-                                    className="sm:col-span-2 lg:col-span-1"
+                                    className="lg:col-span-1"
                                 >
                                     <input
                                         className={inputClass}
@@ -439,14 +464,66 @@ function SettingsForm({
                                         }
                                     />
                                 </Field>
-                                <details className="min-w-0 sm:col-span-2">
+                                <Field
+                                    label={t('attendance.remindAt')}
+                                    error={
+                                        errors[`sessions.${index}.remind_at`]
+                                    }
+                                >
+                                    <input
+                                        type="time"
+                                        className={inputClass}
+                                        value={session.remind_at ?? ''}
+                                        onChange={(event) =>
+                                            setSession(session.row, {
+                                                remind_at:
+                                                    event.target.value || null,
+                                            })
+                                        }
+                                    />
+                                </Field>
+                                {session.is_active &&
+                                    form.remind_teachers &&
+                                    !session.starts &&
+                                    !session.remind_at && (
+                                        <p className="col-span-full text-xs text-warning-ink">
+                                            {t('attendance.noTimeNoReminder')}
+                                        </p>
+                                    )}
+                                <details className="min-w-0 sm:col-span-2 lg:col-span-3">
                                     <summary className="w-fit cursor-pointer py-1 text-sm font-medium text-brand-ink">
-                                        {session.class_ids.length === 0
+                                        {session.class_ids.length +
+                                            session.section_ids.length ===
+                                        0
                                             ? t('attendance.allClasses')
-                                            : t('attendance.someClasses', {
-                                                  count: session.class_ids
-                                                      .length,
-                                              })}
+                                            : [
+                                                  session.class_ids.length >
+                                                      0 &&
+                                                      t(
+                                                          'attendance.someClasses',
+                                                          {
+                                                              count: n(
+                                                                  session
+                                                                      .class_ids
+                                                                      .length,
+                                                              ),
+                                                          },
+                                                      ),
+                                                  session.section_ids.length >
+                                                      0 &&
+                                                      t(
+                                                          'attendance.someSections',
+                                                          {
+                                                              count: n(
+                                                                  session
+                                                                      .section_ids
+                                                                      .length,
+                                                              ),
+                                                          },
+                                                      ),
+                                              ]
+                                                  .filter(Boolean)
+                                                  .join(' · ')}
                                     </summary>
                                     <CheckList
                                         label={t('attendance.sessionClasses')}
@@ -475,6 +552,51 @@ function SettingsForm({
                                             ]
                                         }
                                     />
+                                    {choices.classes.some(
+                                        (item) =>
+                                            item.sections.length > 0 &&
+                                            !session.class_ids.includes(
+                                                item.id,
+                                            ),
+                                    ) && (
+                                        <CheckList
+                                            label={t(
+                                                'attendance.sessionSections',
+                                            )}
+                                            items={choices.classes
+                                                .filter(
+                                                    (item) =>
+                                                        // Those of a chosen class take part anyway.
+                                                        !session.class_ids.includes(
+                                                            item.id,
+                                                        ),
+                                                )
+                                                .flatMap((item) =>
+                                                    item.sections.map(
+                                                        (section) => ({
+                                                            id: section.id,
+                                                            name: placeName({
+                                                                class: item.name,
+                                                                section:
+                                                                    section.name,
+                                                            }),
+                                                        }),
+                                                    ),
+                                                )}
+                                            chosen={session.section_ids}
+                                            onChange={(section_ids) =>
+                                                setSession(session.row, {
+                                                    section_ids,
+                                                })
+                                            }
+                                            empty=""
+                                            error={
+                                                errors[
+                                                    `sessions.${index}.section_ids`
+                                                ]
+                                            }
+                                        />
+                                    )}
                                 </details>
                                 <div className="flex flex-wrap items-center gap-2 self-start max-lg:sm:col-span-2 lg:justify-end">
                                     <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm">
@@ -544,6 +666,8 @@ function SettingsForm({
                                         ends: null,
                                         is_active: true,
                                         class_ids: [],
+                                        section_ids: [],
+                                        remind_at: null,
                                     },
                                 ],
                             })
@@ -646,6 +770,28 @@ function SettingsForm({
                 {toggle('reason_required')}
                 {toggle('bulk_absent')}
                 {toggle('leave_in_percentage')}
+                {toggle('leave_by_teachers')}
+            </MoreFields>
+
+            <MoreFields
+                title={t('attendance.reminders')}
+                hint={t('attendance.remindersHint')}
+                refused={refused(REMINDERS)}
+            >
+                {toggle('remind_teachers')}
+                {number('remind_after', 0, 600)}
+                {number('remind_every', 5, 240)}
+                {number('remind_times', 1, 10)}
+                {toggle('tell_missing')}
+                {toggle('tell_submitted')}
+                <p className="col-span-full text-sm">
+                    <Link
+                        href="/admin/teacher-assignments"
+                        className="font-medium text-brand-ink underline"
+                    >
+                        {t('attendance.whoIsAsked')}
+                    </Link>
+                </p>
             </MoreFields>
 
             <MoreFields
@@ -656,6 +802,7 @@ function SettingsForm({
                 {toggle('scan_students')}
                 {toggle('scan_staff')}
                 {toggle('scan_after_close')}
+                {number('card_months', 1, 120)}
                 {toggle('offline_enabled')}
                 {number('offline_days', 1, 60)}
                 {number('offline_device_days', 1, 90)}

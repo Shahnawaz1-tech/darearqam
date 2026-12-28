@@ -11,6 +11,7 @@ use App\Support\MadrasaAddress;
 use App\Tenancy\MadrasaDatabases;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -60,8 +61,10 @@ use Illuminate\Support\Str;
  * @property array<string, mixed>|null $syllabus_settings Read through SyllabusSettings.
  * @property array<string, mixed>|null $attendance_settings Read through AttendanceSettings.
  * @property array<string, mixed>|null $attendance_alert_settings Read through AlertSettings.
+ * @property array<string, mixed>|null $whatsapp_settings Holds a secret. Read through WhatsAppAccount.
  * @property-read TenantMembership $pivot
  */
+#[Hidden(['whatsapp_settings'])]
 #[Fillable([
     'name',
     'logo_path',
@@ -89,6 +92,7 @@ class Tenant extends Model
             'admission_settings' => 'array',
             'syllabus_settings' => 'array',
             'attendance_settings' => 'array',
+            'whatsapp_settings' => 'encrypted:array',
             'approved_at' => 'datetime',
             'is_trial' => 'boolean',
             'access_ends_on' => 'date',

@@ -1,9 +1,13 @@
 import { Head } from '@inertiajs/react';
 import { AdminPageContent } from '@/components/admin/admin-page-content';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
-import { AttendanceDays } from '@/components/attendance/day-list';
+import { FamilyReport } from '@/components/attendance/family-report';
 import { DiaryList } from '@/components/classwork/diary-list';
-import { LeavePanel } from '@/components/classwork/leave-panel';
+import {
+    LeaveDates,
+    LeavePanel,
+    LeaveStatus,
+} from '@/components/classwork/leave-panel';
 import { NoticeList } from '@/components/classwork/notice-list';
 import { RemarkList } from '@/components/classwork/remark-list';
 import { EmptyCard } from '@/components/classwork/shared';
@@ -11,7 +15,7 @@ import { WeekTimetable } from '@/components/classwork/week-timetable';
 import { FamilyResults } from '@/components/exams/family-results';
 import { cardClass, inputClass } from '@/components/exams/shared';
 import { FamilyFees } from '@/components/finance/family-fees';
-import { Panel, Stat, Stats } from '@/components/finance/shared';
+import { Panel } from '@/components/finance/shared';
 import { ExamDates, SubjectGrid } from '@/components/student/dashboard-widgets';
 import { HomeworkList } from '@/components/student/homework-list';
 import { useRefresh } from '@/hooks/use-refresh';
@@ -61,6 +65,7 @@ export default function StudentSectionPage(
             'timetable',
             'homework',
             'attendance',
+            'report',
             'fees',
             'resultsHistory',
             'wifaqResults',
@@ -113,7 +118,7 @@ function Content({
     search,
     ...props
 }: Props & { section: StudentSection; search: string }) {
-    const { t, n } = useI18n();
+    const { t } = useI18n();
     const query = search.trim().toLocaleLowerCase();
     const matches = (...values: (string | null)[]) =>
         query === '' ||
@@ -145,45 +150,47 @@ function Content({
                     <WeekTimetable periods={props.timetable} />
                 </section>
             );
-        case 'attendance': {
-            const { percent, present, absent, other, total, trend, days } =
-                props.attendance;
-
+        case 'attendance':
             return (
                 <>
-                    <Stats>
-                        <Stat
-                            label={t('nav.attendance')}
-                            value={
-                                percent === null ? (
-                                    '—'
-                                ) : (
-                                    <bdi>{n(percent)}%</bdi>
-                                )
-                            }
-                            tone={trend === 'dropping' ? 'bad' : 'plain'}
-                            bar={percent ?? undefined}
-                            hint={
-                                trend === 'dropping'
-                                    ? t('studentHome.attendanceLow')
-                                    : t('studentHome.ofSessions', {
-                                          count: n(total),
-                                      })
-                            }
+                    {props.attendance.trend === 'dropping' && (
+                        <p
+                            role="status"
+                            className={`${cardClass} border-warning-border bg-warning-soft !p-3 text-sm text-warning-ink`}
+                        >
+                            {t('studentHome.attendanceLow')}
+                        </p>
+                    )}
+                    {props.report ? (
+                        <FamilyReport
+                            report={props.report}
+                            url="/student/attendance"
                         />
-                        <Stat label={t('offline.present')} value={n(present)} />
-                        <Stat label={t('offline.absent')} value={n(absent)} />
-                        <Stat
-                            label={t('studentHome.halfOrLeave')}
-                            value={n(other)}
-                        />
-                    </Stats>
-                    <Panel title={t('studentHome.dayByDay')}>
-                        <AttendanceDays days={days} />
-                    </Panel>
+                    ) : (
+                        <EmptyCard>{t('parent.noAttendance')}</EmptyCard>
+                    )}
+                    {props.leave.length > 0 && (
+                        <Panel title={t('leave.title')}>
+                            <ul className="divide-y divide-border text-sm">
+                                {props.leave.map((item) => (
+                                    <li
+                                        key={item.id}
+                                        className="flex flex-wrap items-center justify-between gap-2 py-2 first:pt-0"
+                                    >
+                                        <span>
+                                            <LeaveDates
+                                                from={item.fromDate}
+                                                to={item.toDate}
+                                            />
+                                        </span>
+                                        <LeaveStatus status={item.status} />
+                                    </li>
+                                ))}
+                            </ul>
+                        </Panel>
+                    )}
                 </>
             );
-        }
         case 'homework':
             return (
                 <section className={cardClass}>

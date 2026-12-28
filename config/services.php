@@ -50,6 +50,12 @@ return [
         // The same two texts, for reminders to teachers about the syllabus.
         'syllabus_template' => env('WHATSAPP_SYLLABUS_TEMPLATE'),
         'syllabus_language' => env('WHATSAPP_SYLLABUS_LANGUAGE', 'en'),
+        // The same two texts, for everything else parents are told, such as the answer to a leave request.
+        'notice_template' => env('WHATSAPP_NOTICE_TEMPLATE'),
+        'notice_language' => env('WHATSAPP_NOTICE_LANGUAGE', 'en'),
+        // For the news WhatsApp sends back: delivered, read or failed.
+        'app_secret' => env('WHATSAPP_APP_SECRET'),
+        'verify_token' => env('WHATSAPP_VERIFY_TOKEN'),
     ],
 
     'twilio' => [

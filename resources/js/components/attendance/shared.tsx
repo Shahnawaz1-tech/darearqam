@@ -43,6 +43,10 @@ const PAGES: {
         href: (area) => `/${area}/attendance/dashboard`,
     },
     {
+        label: 'attendance.tab.classReport',
+        href: (area) => `/${area}/attendance/class-report`,
+    },
+    {
         label: 'attendance.tab.parentReports',
         href: (area) => `/${area}/attendance/parent-reports`,
     },

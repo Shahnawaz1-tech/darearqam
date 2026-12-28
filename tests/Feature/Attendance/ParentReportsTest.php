@@ -136,7 +136,7 @@ test('only the signed link opens a report without an account, for that student a
 test('a parent opens the report of the own child and of nobody else', function () {
     openAs($this->parent, $this->madrasa['tenant'])->get("/parent/children/{$this->ahmad->id}/attendance-report?kind=month")->assertOk()->assertSee('Ahmad')->assertSee('March 2026');
     $this->get("/parent/children/{$this->bilal->id}/attendance-report?kind=month")->assertNotFound();
-    $this->get("/parent/children/{$this->ahmad->id}/attendance-report?kind=year")->assertSessionHasErrors('kind');
+    $this->get("/parent/children/{$this->ahmad->id}/attendance-report?kind=decade")->assertSessionHasErrors('kind');
     $this->get('/admin/attendance/parent-reports')->assertForbidden();
 });
 

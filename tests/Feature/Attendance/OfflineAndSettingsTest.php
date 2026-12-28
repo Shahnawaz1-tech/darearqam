@@ -102,6 +102,15 @@ test('the office saves the rules; a session with records is never lost', functio
     $this->get('/admin/attendance')->assertInertia(fn (Assert $page) => $page->has('sessions', 2)->where('sessions.1.name', 'After Asr'));
 });
 
+test('sessions stand in the order of the day, wherever they were added', function () {
+    $form = settingsForm(['unmarked' => AttendanceSettings::UNMARKED[0]]);
+    $session = fn (?string $key, string $name, ?string $starts, ?string $ends): array => ['key' => $key, 'name' => $name, 'starts' => $starts, 'ends' => $ends, 'is_active' => true, 'class_ids' => []];
+    openAs($this->madrasa['owner'], $this->madrasa['tenant'])->put('/admin/attendance/settings', [...$form, 'sessions' => [
+        $session(null, 'Some time', null, null), $session('evening', '', null, null), $session('morning', '', '08:00', '12:00'), $session(null, 'After Fajr', '05:30', '07:00'),
+    ]])->assertSessionHasNoErrors();
+    $this->get('/admin/attendance')->assertInertia(fn (Assert $page) => $page->where('sessions', fn ($sessions): bool => collect($sessions)->pluck('name')->all() === ['After Fajr', 'Morning', 'Evening', 'Some time']));
+});
+
 test('impossible rules are refused, and only the head office changes them', function () {
     $rule = AttendanceSettings::UNMARKED[0];
     $form = settingsForm(['unmarked' => $rule]);

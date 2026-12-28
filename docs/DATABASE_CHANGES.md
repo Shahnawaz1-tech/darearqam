@@ -50,3 +50,16 @@ Migration `madrasa/2028_01_14_000001_add_marks_attempts_rechecks_and_wifaq_paper
 - `wifaq_papers` and `wifaq_marks`: the subjects of a darja in one year, and the marks of each student.
 
 It does not change or remove existing marks or results. The exam and Wifaq pages need it, so run it together with the new code.
+
+## Attendance reminders, WhatsApp and cards
+
+Two migrations that only add; no record is changed.
+
+- `2028_01_15_000001_add_whatsapp_settings.php`: `tenants.whatsapp_settings`, encrypted, for a WhatsApp number of the madrasa's own.
+- `madrasa/2028_01_15_000002_extend_attendance.php`:
+    - `attendance_requests`: one row for each register that is due, so a teacher is not asked twice.
+    - `attendance_alert_logs.whatsapp_id`, `whatsapp_status`, `whatsapp_at`: what became of a WhatsApp message.
+    - `leave_requests.remarks`.
+    - `attendance_qr_credentials.expires_on`, `blocked_at`, `barcode`.
+
+Run them together with the new code. Rolling back removes these columns and the table with what is in them, and nothing else.

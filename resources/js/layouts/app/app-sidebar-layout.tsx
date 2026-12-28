@@ -149,7 +149,8 @@ function LayoutFrame({ children }: { children: React.ReactNode }) {
                         </div>
 
                         {/* Notifications */}
-                        {can['notifications.view'] && (
+                        {(can['notifications.view'] ||
+                            can['notifications.own']) && (
                             <AdminHeaderNotifications />
                         )}
 

@@ -19,6 +19,7 @@ use Illuminate\Support\Collection;
  * The numbers of the dashboard, counted from the records each time.
  *
  * @phpstan-import-type Filters from AttendanceQuery
+ * @phpstan-import-type DaySession from AttendanceSettings
  *
  * @phpstan-type Counts array{people: int, expected: int, marked: int, unmarked: int, present: int, absent: int, late: int, half_day: int, leave: int, excused: int, percentage: float|null}
  */
@@ -56,7 +57,7 @@ class AttendanceFigures
 
         $rows = [];
         foreach ($people as $place) {
-            $takesPart = count(array_filter($sessions, fn (array $session): bool => $session['class_ids'] === [] || in_array((int) $place->class_id, $session['class_ids'], true)));
+            $takesPart = count(array_filter($sessions, fn (?array $session): bool => $session === null || AttendanceSettings::takesPart($session, (int) $place->class_id, (int) $place->section_id)));
             $rows[$place->class_id.':'.$place->section_id] = ['class_id' => (int) $place->class_id, 'section_id' => $place->section_id === null ? null : (int) $place->section_id,
                 'people' => (int) $place->total, 'sessions' => $takesPart, 'expected' => $dayOff ? 0 : (int) $place->total * $takesPart, 'counts' => []];
         }
@@ -244,30 +245,30 @@ class AttendanceFigures
      * nobody is missing from the evening while it is morning.
      *
      * @param  Filters  $filters
-     * @return list<array{key: string, class_ids: list<int>}>
+     * @return array<string, DaySession|null> Null for a session that is not known any more.
      */
     private function sessionsOf(array $filters): array
     {
         if ($filters['session'] !== 'all') {
-            return [['key' => $filters['session'], 'class_ids' => $this->settings->session($filters['session'])['class_ids'] ?? []]];
+            return [$filters['session'] => $this->settings->session($filters['session'])];
         }
         $all = $this->settings->sessions();
         $now = $filters['to'] === $this->clock->today() ? $this->clock->current() : null;
         $begun = $now === null ? count($all) : (int) array_search($now['key'], array_column($all, 'key'), true) + 1;
 
-        return array_slice($all, 0, $begun);
+        return array_column(array_slice($all, 0, $begun), null, 'key');
     }
 
     /**
      * Records from before there were sessions still count on their day.
      *
-     * @param  list<array{key: string, class_ids: list<int>}>  $sessions
+     * @param  array<string, DaySession|null>  $sessions
      * @param  Filters  $filters
      * @return list<string>
      */
     private function keys(array $sessions, array $filters): array
     {
-        return [...array_column($sessions, 'key'), ...($filters['session'] === 'all' ? [AttendanceSettings::LEGACY] : [])];
+        return [...array_keys($sessions), ...($filters['session'] === 'all' ? [AttendanceSettings::LEGACY] : [])];
     }
 
     /**

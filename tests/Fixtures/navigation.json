@@ -25,6 +25,7 @@
             "branding.update",
             "search.use",
             "notifications.view",
+            "notifications.own",
             "exams.manage",
             "syllabus.admin",
             "offline.prepare"
@@ -133,6 +134,7 @@
             "branding.update",
             "search.use",
             "notifications.view",
+            "notifications.own",
             "exams.manage",
             "syllabus.admin",
             "offline.prepare"
@@ -235,6 +237,7 @@
             "notices.manage",
             "search.use",
             "notifications.view",
+            "notifications.own",
             "exams.manage",
             "syllabus.admin",
             "offline.prepare"
@@ -315,6 +318,7 @@
             "hostel.work",
             "library.work",
             "library.own",
+            "notifications.own",
             "offline.prepare"
         ],
         "menu": {
@@ -339,6 +343,7 @@
             "hostel.work",
             "library.work",
             "library.own",
+            "notifications.own",
             "syllabus.operator"
         ],
         "menu": {
@@ -358,6 +363,7 @@
             "hostel.work",
             "library.work",
             "library.own",
+            "notifications.own",
             "staff.dashboard",
             "exams.teach",
             "syllabus.teacher",
@@ -412,6 +418,7 @@
             "hostel.work",
             "library.work",
             "library.own",
+            "notifications.own",
             "staff.dashboard",
             "exams.teach",
             "offline.prepare"
@@ -458,6 +465,7 @@
             "madrasa.member",
             "hostel.own",
             "library.own",
+            "notifications.own",
             "student.portal",
             "offline.prepare"
         ],
@@ -484,6 +492,7 @@
         "can": [
             "madrasa.member",
             "hostel.own",
+            "notifications.own",
             "parent.dashboard",
             "offline.prepare"
         ],

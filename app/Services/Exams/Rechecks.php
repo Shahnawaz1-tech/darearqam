@@ -9,6 +9,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Notifications\ExamRecheckNews;
 use App\Services\ExamResultService;
+use App\Support\LocaleManager;
 use App\Support\StudentAccess;
 use App\Tenancy\TenantContext;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -208,7 +209,7 @@ class Rechecks
             'exam' => (string) $recheck->exam?->title,
         ];
         foreach ($people as $person) {
-            $locale = (string) ($person->getAttribute('locale') ?: $tenant->default_locale ?: config('app.locale'));
+            $locale = LocaleManager::of($person, $tenant);
             try {
                 $person->notify(new ExamRecheckNews($tenant->id, $what, $words, $url, $locale));
             } catch (\Throwable $exception) {

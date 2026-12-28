@@ -3,6 +3,7 @@
 namespace App\Services\Attendance;
 
 use App\Models\Attendance;
+use App\Models\AttendanceRequest;
 use App\Models\AttendanceSubmission;
 use App\Models\MadrasaClass;
 use App\Models\Student;
@@ -19,7 +20,7 @@ use stdClass;
 /**
  * Handing in a register, and which registers of a day are still missing.
  *
- * @phpstan-type Place array{class_id: int, class: string, section_id: int|null, section: string|null, students: int, marked: int, counts: array<string, int>, state: string, by: string|null, at: string|null, is_late: bool}
+ * @phpstan-type Place array{class_id: int, class: string, section_id: int|null, section: string|null, students: int, marked: int, counts: array<string, int>, state: string, by: string|null, at: string|null, is_late: bool, is_overdue: bool, reminders: int, reminded_at: string|null}
  */
 class Submissions
 {
@@ -28,6 +29,7 @@ class Submissions
         private readonly SessionClock $clock,
         private readonly AttendanceService $attendance,
         private readonly StudentAccess $access,
+        private readonly ApprovedLeave $leave,
     ) {}
 
     /** Students nobody marked become absent only if the madrasa chose that and the person agreed just now. */
@@ -43,6 +45,15 @@ class Submissions
             $marked = Days::between(Attendance::query(), 'date', $date, $date)->where('session', $session)
                 ->whereIn('student_id', $students->modelKeys())->distinct()->pluck('student_id');
             $open = $students->reject(fn (Student $student): bool => $marked->contains($student->id));
+            $away = $this->leave->ofStudents(array_values(array_map(intval(...), $open->modelKeys())), $date);
+            if ($away !== []) {
+                // The office already said that they are away. The writer turns this into leave.
+                $this->attendance->saveStudentAttendance($tenant, $date, $session, array_values($open->only(array_keys($away))->map(fn (Student $student): array => [
+                    'student_id' => $student->id, 'class_id' => $class->id, 'section_id' => $student->section_id, 'status' => 'absent',
+                ])->all()), $user->id, ['source' => 'submission', 'reason' => (string) __('Approved leave')]);
+                $marked = $marked->concat(array_keys($away));
+                $open = $open->except(array_keys($away));
+            }
             $rule = $this->settings->all()['unmarked'];
 
             if ($open->isNotEmpty() && $rule === 'block') {
@@ -68,10 +79,13 @@ class Submissions
                 return $submission;
             }
 
-            return AttendanceSubmission::query()->create([
+            $submission = AttendanceSubmission::query()->create([
                 ...$counts, 'class_id' => $class->id, 'section_key' => $sectionId ?? 0, 'date' => $date, 'session' => $session,
                 'is_late' => $this->clock->isOverdue($date, $session), 'submitted_by' => $user->id, 'submitted_at' => now(),
             ]);
+            DB::afterCommit(fn () => app(Reminders::class)->submitted($tenant, $submission, $user));
+
+            return $submission;
         });
     }
 
@@ -153,17 +167,23 @@ class Submissions
             ->whereIn('class_id', $classes->pluck('id'))->with('submitter:id,name')->get()
             ->keyBy(fn (AttendanceSubmission $submission): string => $submission->session.':'.$submission->class_id.':'.$submission->section_key);
 
+        $requests = Days::between(AttendanceRequest::query(), 'date', $date, $date)->whereIn('session', $sessions)->whereIn('class_id', $classes->pluck('id'))->get()
+            ->keyBy(fn (AttendanceRequest $request): string => $request->session.':'.$request->class_id.':'.$request->section_key);
+        $today = $this->clock->today();
+
         $boards = [];
         foreach ($sessions as $session) {
             $boards[$session] = [];
+            $isMissing = $date === $today && $this->clock->isMissing($date, $session);
             foreach ($classes as $class) {
-                if (! $this->takesPart($class->id, $session)) {
-                    continue;
-                }
                 foreach ($rows->where('class_id', $class->id) as $row) {
+                    if (! $this->takesPart($class->id, (int) $row->section_id, $session)) {
+                        continue;
+                    }
                     $key = $session.':'.$class->id.':'.$row->section_id;
                     $submission = $submitted->get($session.':'.$class->id.':0') ?? $submitted->get($session.':'.$class->id.':'.(int) $row->section_id);
                     $done = (int) ($marked->get($key)->marked ?? 0);
+                    $request = $requests->get($session.':'.$class->id.':'.(int) $row->section_id);
                     $boards[$session][] = [
                         'class_id' => $class->id, 'class' => $class->name,
                         'section_id' => $row->section_id === null ? null : (int) $row->section_id, 'section' => $row->section,
@@ -176,6 +196,8 @@ class Submissions
                             default => 'marked',
                         },
                         'by' => $submission?->submitter?->name, 'at' => $submission?->submitted_at->toIso8601String(), 'is_late' => (bool) $submission?->is_late,
+                        'is_overdue' => $submission === null && $done < (int) $row->students && ($isMissing || $request?->overdue_at !== null),
+                        'reminders' => $request->reminders ?? 0, 'reminded_at' => $request?->last_reminded_at?->toIso8601String(),
                     ];
                 }
             }
@@ -184,10 +206,10 @@ class Submissions
         return $boards;
     }
 
-    private function takesPart(int $classId, string $session): bool
+    private function takesPart(int $classId, int $sectionId, string $session): bool
     {
-        $own = $this->settings->session($session)['class_ids'] ?? [];
+        $hours = $this->settings->session($session);
 
-        return $own === [] || in_array($classId, $own, true);
+        return $hours === null || AttendanceSettings::takesPart($hours, $classId, $sectionId);
     }
 }

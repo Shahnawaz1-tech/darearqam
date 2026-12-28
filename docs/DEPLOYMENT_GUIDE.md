@@ -148,7 +148,7 @@ Two lines in the crontab of the web server's user (`crontab -u www-data -e`):
 */5 * * * * cd /var/www/darearqam && php artisan server:watch >> /dev/null 2>&1
 ```
 
-The first line marks late fees, sends reminders and attendance reports, checks online payments, removes what has expired,
+The first line marks late fees, asks teachers for missing registers, sends reminders and attendance reports, checks online payments, removes what has expired,
 and makes a backup every night. The second is for section 6. Set
 `ATTENDANCE_ALERT_LOG_RETENTION_DAYS` for how long the log of attendance messages is kept; it is 180 days.
 
@@ -252,4 +252,4 @@ minutes, not days. Then `git checkout` the version you wrote down, the `composer
 - A service outside that opens `/up` (section 6), and a try with the real email provider.
 - A rehearsal of this guide on a test address, an update and a way back included.
 - The live connection (Reverb), if news should appear without the short delay of the regular refresh. It is optional.
-- WhatsApp and SMS were never tried with a real provider.
+- WhatsApp and SMS were never tried with a real provider. What WhatsApp needs is in [ATTENDANCE.md](ATTENDANCE.md).

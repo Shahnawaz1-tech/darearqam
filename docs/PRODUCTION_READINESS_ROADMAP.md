@@ -115,6 +115,8 @@ Phases 1 to 6 and 16 are the minimum before real madrasa data is used on a publi
 
 **Testing:** end-to-end tests using a real issued card and the real API without setting the madrasa in the test; parent page on MySQL; one phone camera check.
 
+**Attendance (28 December 2026):** the module was extended, see [ATTENDANCE.md](ATTENDANCE.md): sessions for some classes or sections, reminders for missing registers, leave with news to everyone concerned, class and family reports with PDF, a notification page, a WhatsApp number of the madrasa's own, cards that can be blocked or end. Tested automatically and in a browser on a throwaway MySQL copy as office, teacher, parent and student. **Still open:** a real phone camera and USB scanner, and WhatsApp with a real Meta account.
+
 ## Phase 4: Branches and accountant access (High)
 
 **Current status:** no branch or branch assignment screen; accountants get 403; SEC-05, SEC-06, SEC-11 and SEC-13 open.

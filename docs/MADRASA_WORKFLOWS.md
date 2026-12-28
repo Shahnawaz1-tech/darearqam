@@ -33,6 +33,8 @@ A madrasa sets its own attendance sessions (up to eight a day, each with a name,
 
 Only student attendance enters this path. Absence and late arrival are told for each session, leave once a day, and only for today. The weekly and monthly reports (`ParentReports`) use the same log, with one row for each student and period, so a second "send to all" or a repeated hourly run of `SendAttendanceReports` does not send a report twice.
 
+Teachers are asked for a register that is not in, and the office hears which ones are missing (`SendAttendanceReminders`, every five minutes, for sessions with a time). Leave asked for in the app goes to the office and the responsible teachers. An approval changes a register that was handed in only when the office says so. Set-up, messages, WhatsApp and the scanner are described in [ATTENDANCE.md](ATTENDANCE.md).
+
 ### Hifz-ul-Quran
 
 `StudentHifzEnrollment` and `HifzLog` capture Hifz status and daily activity. Traditional Sabaq, Sabqi and Manzil must remain distinct activity types. Teacher-entered records and supervisor verification should remain the authority for completion; any scheduler may recommend revision only. Validate operational forms/exports against the actual migrated fields before extending schema.

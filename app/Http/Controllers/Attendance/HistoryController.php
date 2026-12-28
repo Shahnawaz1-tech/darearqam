@@ -49,6 +49,7 @@ class HistoryController extends Controller
         return Inertia::render('attendance/history', [
             'changes' => $history->where('created_at', '>=', $period[0])->where('created_at', '<', $period[1])
                 ->when($source !== '', fn (Builder $query) => $query->where('source', $source))
+                ->when($filters['status'] !== '', fn (Builder $query) => $query->where('new_status', $filters['status']))
                 ->when($filters['session'] !== 'all', fn (Builder $query) => $query->where('session', $filters['session']))
                 ->orderByDesc('id')->paginate(30)->withQueryString()
                 ->through(fn (StudentAttendanceHistory|StaffAttendanceHistory $change): array => [

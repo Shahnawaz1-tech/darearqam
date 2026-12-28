@@ -58,7 +58,9 @@ use App\Http\Controllers\Admin\SyllabusController;
 use App\Http\Controllers\Admin\TeacherAssignmentController;
 use App\Http\Controllers\Admin\UserApprovalController;
 use App\Http\Controllers\Admin\UserManagementController;
+use App\Http\Controllers\Admin\WhatsAppSettingsController;
 use App\Http\Controllers\Admin\WifaqController;
+use App\Http\Controllers\Attendance\ClassReportController;
 use App\Http\Controllers\Attendance\CorrectionController;
 use App\Http\Controllers\Attendance\DashboardController as AttendanceDashboardController;
 use App\Http\Controllers\Attendance\HistoryController as AttendanceHistoryController;
@@ -89,6 +91,7 @@ use App\Http\Controllers\MadrasaClosedController;
 use App\Http\Controllers\MyHostelController;
 use App\Http\Controllers\MyLibraryController;
 use App\Http\Controllers\MySalaryController;
+use App\Http\Controllers\NotificationInboxController;
 use App\Http\Controllers\OfflineAccessController;
 use App\Http\Controllers\ParentMessageController;
 use App\Http\Controllers\ParentPortalController;
@@ -120,6 +123,7 @@ use App\Http\Controllers\Public\ManifestController;
 use App\Http\Controllers\RemarkController;
 use App\Http\Controllers\ResultController;
 use App\Http\Controllers\SharedAttendanceReportController;
+use App\Http\Controllers\Student\AttendanceReportController as StudentAttendanceReportController;
 use App\Http\Controllers\Student\DashboardController as StudentDashboardController;
 use App\Http\Controllers\Student\DiscussionController as StudentDiscussionController;
 use App\Http\Controllers\Student\PrivateStudentFileController;
@@ -231,8 +235,9 @@ Route::get('verify/id-card/{token}', [DocumentVerificationController::class, 'id
     ->name('documents.verify-id-card');
 // The attendance report a parent got in a message. Only the signed link opens it.
 Route::get('attendance-report/{student}/{kind}/{from}', SharedAttendanceReportController::class)
-    ->whereNumber('student')->whereIn('kind', ['week', 'month'])->where('from', '\d{4}-\d{2}-\d{2}')
-    ->middleware(['throttle:30,1', 'signed:relative'])
+    ->whereNumber('student')->whereIn('kind', ['week', 'month', 'year', 'custom'])->where('from', '\d{4}-\d{2}-\d{2}')
+    // The same link also gives the file.
+    ->middleware(['throttle:30,1', 'signed:relative,format'])
     ->name('attendance.shared-report');
 
 Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswordChange::class])->group(function () {
@@ -241,6 +246,14 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::get('offline/setup', [OfflineAccessController::class, 'edit'])->name('offline.setup');
         Route::post('offline/enroll', [OfflineAccessController::class, 'enroll'])->middleware('throttle:5,1')->name('offline.enroll');
         Route::delete('offline/devices/{deviceId}', [OfflineAccessController::class, 'revoke'])->middleware('throttle:10,1')->name('offline.devices.revoke');
+    });
+    // The own notifications, for everybody who belongs to the madrasa.
+    Route::middleware(RequireTenantRole::class.':owner,admin,branch_admin,accountant,computer_operator,staff,member,student,parent')->prefix('notifications')->name('notifications.')->group(function (): void {
+        Route::get('/', [NotificationInboxController::class, 'index'])->name('index');
+        Route::get('recent', [NotificationInboxController::class, 'recent'])->name('recent');
+        Route::post('read-all', [NotificationInboxController::class, 'readAll'])->name('read-all');
+        Route::post('{id}/read', [NotificationInboxController::class, 'read'])->where('id', '[A-Za-z0-9-]{1,64}')->name('read');
+        Route::delete('{id}', [NotificationInboxController::class, 'destroy'])->where('id', '[A-Za-z0-9-]{1,64}')->name('destroy');
     });
     Route::get('student-files/students/{student}/photo', [PrivateStudentFileController::class, 'photo'])
         ->name('student-files.students.photo');
@@ -289,6 +302,10 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
             ->name('admin.settings.attendance-alerts.edit');
         Route::patch('admin/settings/attendance-alerts', [AttendanceAlertSettingsController::class, 'update'])
             ->name('admin.settings.attendance-alerts.update');
+        Route::get('admin/settings/whatsapp', [WhatsAppSettingsController::class, 'edit'])->name('admin.settings.whatsapp.edit');
+        Route::put('admin/settings/whatsapp', [WhatsAppSettingsController::class, 'update'])->name('admin.settings.whatsapp.update');
+        Route::post('admin/settings/whatsapp/check', [WhatsAppSettingsController::class, 'check'])->middleware('throttle:10,1')->name('admin.settings.whatsapp.check');
+        Route::delete('admin/settings/whatsapp', [WhatsAppSettingsController::class, 'destroy'])->name('admin.settings.whatsapp.destroy');
         Route::post('admin/settings/attendance-alerts/{alert}/retry', [AttendanceAlertSettingsController::class, 'retry'])
             ->middleware('throttle:30,1')->name('admin.settings.attendance-alerts.retry');
 
@@ -305,6 +322,8 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::get('admin/attendance/id-cards', [AttendanceQrController::class, 'index'])->name('admin.attendance.id-cards');
         Route::post('admin/attendance/id-cards/{type}/{subjectId}/reissue', [AttendanceQrController::class, 'reissue'])
             ->middleware('throttle:10,1')->name('admin.attendance.id-cards.reissue');
+        Route::post('admin/attendance/id-cards/{type}/{subjectId}/block', [AttendanceQrController::class, 'block'])
+            ->middleware('throttle:30,1')->name('admin.attendance.id-cards.block');
 
         // Global search & real-time notifications
         Route::get('admin/search', GlobalSearchController::class)->name('admin.search');
@@ -513,6 +532,7 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         // Attendance
         Route::get('admin/attendance', [AttendanceController::class, 'index'])->name('admin.attendance.index');
         Route::post('admin/attendance', [AttendanceController::class, 'store'])->name('admin.attendance.store');
+        Route::post('admin/attendance/remind', [AttendanceController::class, 'remind'])->middleware('throttle:20,1')->name('admin.attendance.remind');
         Route::get('admin/attendance/export', [AttendanceController::class, 'exportReport'])->name('admin.attendance.export');
         Route::get('admin/attendance/sections', [AttendanceController::class, 'sections'])->name('admin.attendance.sections');
         Route::get('admin/attendance/students/{student}/history', [AttendanceController::class, 'studentHistory'])->name('admin.attendance.student.history');
@@ -833,6 +853,8 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
             Route::get('reports', [AttendanceReportController::class, 'index'])->name('reports');
             Route::get('reports/export', [AttendanceReportController::class, 'export'])->middleware('throttle:30,1')->name('reports.export');
             Route::get('reports/print', [AttendanceReportController::class, 'print'])->middleware('throttle:30,1')->name('reports.print');
+            Route::get('class-report', [ClassReportController::class, 'index'])->name('class-report');
+            Route::get('class-report/pdf', [ClassReportController::class, 'pdf'])->middleware('throttle:30,1')->name('class-report.pdf');
             Route::get('parent-reports', [ParentReportController::class, 'index'])->name('parent-reports');
             Route::get('parent-reports/print', [ParentReportController::class, 'print'])->middleware('throttle:30,1')->name('parent-reports.print');
             Route::get('offline', [OfflineStatusController::class, 'index'])->name('offline');
@@ -906,6 +928,9 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
     Route::get('student/attendance', [StudentDashboardController::class, 'attendance'])
         ->middleware(RequireTenantRole::class.':student')
         ->name('student.attendance');
+    Route::get('student/attendance-report', StudentAttendanceReportController::class)
+        ->middleware([RequireTenantRole::class.':student', 'throttle:30,1'])
+        ->name('student.attendance-report');
     Route::post('student/attendance/check-in', [AttendanceQrController::class, 'studentCheckIn'])
         ->middleware(['throttle:10,1', RequireTenantRole::class.':student'])
         ->name('student.attendance.check-in');

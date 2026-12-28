@@ -32,7 +32,9 @@ export function MobileHeader({ onMenu }: { onMenu: () => void }) {
             <div className="min-w-0 flex-1 text-sm leading-tight font-bold">
                 <span className="line-clamp-2">{name}</span>
             </div>
-            {can['notifications.view'] && <AdminHeaderNotifications />}
+            {(can['notifications.view'] || can['notifications.own']) && (
+                <AdminHeaderNotifications />
+            )}
             {user && (
                 <Link
                     href={profileHref}

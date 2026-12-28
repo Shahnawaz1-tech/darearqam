@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Attendance\AsksForPeriod;
 use App\Http\Requests\Student\LeaveRequestForm;
 use App\Models\Attendance;
 use App\Models\Branch;
@@ -30,6 +31,7 @@ use App\Services\LeaveRequestService;
 use App\Services\ParentMessageService;
 use App\Services\ResultCardPrinter;
 use App\Services\StudentProfile;
+use App\Support\PdfWriter;
 use App\Tenancy\PlatformDatabase;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
@@ -39,11 +41,14 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class ParentPortalController extends Controller
 {
+    use AsksForPeriod;
+
     /** The tabs of the page of a child. */
     private const VIEWS = ['overview', 'attendance', 'studies', 'timetable', 'results', 'fees', 'notices'];
 
@@ -100,7 +105,7 @@ class ParentPortalController extends Controller
             ->where('type', AttendanceAlertRaised::class)->where('data->tenant_id', $tenant->id);
     }
 
-    public function show(Request $request, Student $student, TenantContext $context, PublishedResults $results, ParentMessageService $messages, StudentProfile $profile): Response
+    public function show(Request $request, Student $student, TenantContext $context, PublishedResults $results, ParentMessageService $messages, StudentProfile $profile, ParentReports $reports): Response
     {
         $tenant = $context->current();
         $this->authorizeChild($request, $student, $tenant);
@@ -140,6 +145,7 @@ class ParentPortalController extends Controller
                 'phone' => $student->phone,
             ],
             'attendance' => Attendance::forFamily((int) $student->id),
+            'report' => fn (): array => $reports->family($student, $this->period($request, $reports, 'month'), route('parent.children.attendance-report', $student, false)),
             'homework' => $this->homework($student, $profile),
             'resultsHistory' => $results->of($student),
             'howToPay' => PaymentAccount::forOwing((int) $student->id),
@@ -248,14 +254,17 @@ class ParentPortalController extends Controller
         return $printer->cards($exam, [$student]);
     }
 
-    /** The weekly or monthly report, as the madrasa sends it. */
-    public function attendanceReport(Request $request, Student $student, TenantContext $context, ParentReports $reports, SessionClock $clock): HttpResponse
+    /** The report of the own child, as the madrasa sends it, for the screen, for printing or as a file. */
+    public function attendanceReport(Request $request, Student $student, TenantContext $context, ParentReports $reports): HttpResponse
     {
         $this->authorizeChild($request, $student, $context->current());
-        $asked = $request->validate(['kind' => ['required', 'in:week,month'], 'from' => ['nullable', 'date_format:Y-m-d']]);
+        $request->validate(['kind' => ['required', Rule::in(array_keys(ParentReports::KINDS))], 'from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d'], 'format' => ['nullable', 'in:pdf']]);
+        $period = $this->period($request, $reports);
         $student->load(['class:id,name', 'section:id,name']);
 
-        return $reports->print(collect([$student]), $reports->period($asked['kind'], min($asked['from'] ?? $clock->today(), $clock->today())));
+        return $request->input('format') === 'pdf'
+            ? PdfWriter::answer($reports->file($student, $period), ParentReports::fileName($student, $period))
+            : $reports->print(collect([$student]), $period);
     }
 
     /** A parent may open only a child they are linked to as guardian. */

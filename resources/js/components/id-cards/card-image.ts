@@ -135,15 +135,16 @@ function pen(ctx: CanvasRenderingContext2D, rtl: boolean, top: number) {
             {
                 cover = false,
                 faint = 1,
-            }: { cover?: boolean; faint?: number } = {},
+                stretch = false,
+            }: { cover?: boolean; faint?: number; stretch?: boolean } = {},
         ) {
             const [x, y, w, h] = place;
             const scale = (cover ? Math.max : Math.min)(
                 (w * UNIT) / image.width,
                 (h * UNIT) / image.height,
             );
-            const width = image.width * scale;
-            const height = image.height * scale;
+            const width = stretch ? w * UNIT : image.width * scale;
+            const height = stretch ? h * UNIT : image.height * scale;
             ctx.save();
             box(place);
             ctx.clip();
@@ -266,10 +267,19 @@ export async function cardImage(
     text: CardText,
     rtl: boolean,
 ): Promise<string> {
-    const [logo, photo, qr] = await Promise.all([
+    const [logo, photo, qr, barcode] = await Promise.all([
         loadOrNull(school.logo),
         loadOrNull(person.photo),
         loadSvg(person.qrSvg),
+        person.barcodeSvg
+            ? // With a size of its own, or it would be drawn small and enlarged.
+              loadSvg(
+                  person.barcodeSvg.replace(
+                      '<svg ',
+                      '<svg width="1650" height="200" ',
+                  ),
+              )
+            : Promise.resolve(null),
         document.fonts.ready,
     ]);
     const canvas = document.createElement('canvas');
@@ -397,19 +407,13 @@ export async function cardImage(
                 );
         }
 
-        const found = back.wrap(text.found, 2.2, 58, false);
-        found.forEach((words, index) =>
-            back.write(
-                words,
-                PAD,
-                TALL - 10.4 - (found.length - 1 - index) * 3.4,
-                2.2,
-                soft,
-                58,
-            ),
-        );
-        back.fill([68, TALL - 13.4, 28, 0.2, 0], soft);
-        back.write(text.signature, 68, TALL - 10.4, 2.2, soft, 28, {
+        if (barcode)
+            back.picture(barcode, [PAD, TALL - 20.8, 56, 7, 0], {
+                stretch: true,
+            });
+        back.write(text.found, PAD, TALL - 10, 2.2, soft, 92);
+        back.fill([68, TALL - 16.8, 28, 0.2, 0], soft);
+        back.write(text.signature, 68, TALL - 13.8, 2.2, soft, 28, {
             center: true,
         });
 

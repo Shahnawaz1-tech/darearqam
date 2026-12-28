@@ -20,6 +20,9 @@ use Illuminate\Support\Carbon;
  * @property int $attempts
  * @property array<string, mixed>|null $delivery_results
  * @property Carbon|null $sent_at
+ * @property string|null $whatsapp_id The number WhatsApp gave the message.
+ * @property string|null $whatsapp_status What WhatsApp reported afterwards: sent, delivered, read or failed.
+ * @property Carbon|null $whatsapp_at
  * @property Carbon|null $created_at
  * @property-read Student|null $student
  */
@@ -28,6 +31,7 @@ class AttendanceAlertLog extends TenantOwnedModel
     protected $fillable = [
         'tenant_id', 'student_id', 'alert_type', 'alert_date', 'session',
         'occurrences', 'event_key', 'status', 'attempts', 'delivery_results', 'sent_at',
+        'whatsapp_id', 'whatsapp_status', 'whatsapp_at',
     ];
 
     protected function casts(): array
@@ -36,6 +40,7 @@ class AttendanceAlertLog extends TenantOwnedModel
             'alert_date' => 'date',
             'delivery_results' => 'array',
             'sent_at' => 'datetime',
+            'whatsapp_at' => 'datetime',
         ];
     }
 

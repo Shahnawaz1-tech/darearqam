@@ -6,10 +6,11 @@ import {
     AttendancePage,
     useAttendanceWords,
 } from '@/components/attendance/shared';
-import type {
-    Choices,
-    FilterValues,
-    Session,
+import {
+    STATUSES,
+    type Choices,
+    type FilterValues,
+    type Session,
 } from '@/components/attendance/types';
 import {
     EmptyCard,
@@ -119,6 +120,14 @@ export default function AttendanceHistory({
                 }
                 keep={{ people: filters.people }}
                 more={[
+                    {
+                        name: 'status',
+                        label: t('attendance.stateOf'),
+                        options: STATUSES.map((status) => ({
+                            value: status,
+                            label: words.status(status),
+                        })),
+                    },
                     {
                         name: 'source',
                         label: t('attendance.sourceLabel'),

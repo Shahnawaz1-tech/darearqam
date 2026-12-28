@@ -7,6 +7,7 @@ use App\Models\Branch;
 use App\Models\Student;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\Barcode;
 use App\Support\StudentAccess;
 use App\Tenancy\MadrasaHost;
 use Illuminate\Database\Eloquent\Builder;
@@ -147,6 +148,7 @@ class IdCards
             'admission_date' => $student->admission_date?->toDateString(),
             'photo' => $student->photoUrl(),
             'issued_at' => $credential->issued_at->toIso8601String(),
+            ...$this->state($credential),
             // Anyone can scan a student's card to check that it is real.
             'qrSvg' => $this->credentials->svg(MadrasaHost::lastingRoute('documents.verify-id-card', ['token' => $this->credentials->token($credential)])),
         ];
@@ -216,7 +218,18 @@ class IdCards
             'admission_date' => null,
             'photo' => $member->avatar,
             'issued_at' => $credential->issued_at->toIso8601String(),
+            ...$this->state($credential),
             'qrSvg' => $this->credentials->svg($this->credentials->token($credential)),
+        ];
+    }
+
+    /** @return array{expires_on: string|null, is_blocked: bool, barcodeSvg: string|null} */
+    private function state(AttendanceQrCredential $credential): array
+    {
+        return [
+            'expires_on' => $credential->expires_on?->toDateString(),
+            'is_blocked' => $credential->blocked_at !== null,
+            'barcodeSvg' => $credential->barcode === null ? null : Barcode::svg($credential->barcode),
         ];
     }
 
