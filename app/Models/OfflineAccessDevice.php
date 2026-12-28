@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
+ * @property string|null $name
  * @property list<int>|null $class_ids
  * @property Carbon|null $expires_at
  * @property Carbon|null $last_sync_at
@@ -15,7 +16,7 @@ use Illuminate\Support\Carbon;
 class OfflineAccessDevice extends Model
 {
     protected $fillable = [
-        'tenant_id', 'user_id', 'device_uuid', 'secret_hash', 'class_ids',
+        'tenant_id', 'user_id', 'device_uuid', 'name', 'secret_hash', 'class_ids',
         'expires_at', 'last_sync_at', 'revoked_at',
     ];
 

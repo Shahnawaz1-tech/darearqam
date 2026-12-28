@@ -1,25 +1,43 @@
 const CACHE_PREFIX = 'dar-e-arqam-static-';
-const CACHE_NAME = `${CACHE_PREFIX}v3`;
+const CACHE_NAME = `${CACHE_PREFIX}v4`;
 const OFFLINE_SHELL = '/offline-shell';
+const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
+
+/** Keeps the offline page. Its files come first, so that the kept page never asks for one that is missing. */
+async function storeShell(response) {
+    const cache = await caches.open(CACHE_NAME);
+    const html = await response.clone().text();
+    // Laravel writes whole addresses, with the domain in front.
+    const files = [...html.matchAll(/(?:src|href)="([^"#]+)"/g)]
+        .map((match) => new URL(match[1], self.location.origin))
+        .filter(
+            (url) =>
+                url.origin === self.location.origin &&
+                url.pathname.startsWith('/build/assets/'),
+        )
+        .map((url) => url.pathname);
+    if (files.length === 0)
+        throw new Error('The offline page names no files of its own.');
+    const kept = await Promise.all(files.map((file) => cache.match(file)));
+    await cache.addAll([
+        ...new Set(files.filter((_, index) => kept[index] === undefined)),
+    ]);
+    await cache.put(OFFLINE_SHELL, response);
+}
 
 self.addEventListener('install', (event) => {
     event.waitUntil(
         (async () => {
-            const cache = await caches.open(CACHE_NAME);
             const response = await fetch(OFFLINE_SHELL, { cache: 'reload' });
             if (!response.ok)
                 throw new Error('Could not cache the offline shell.');
-            const html = await response.clone().text();
-            await cache.put(OFFLINE_SHELL, response);
-            const assets = [
-                ...html.matchAll(/(?:src|href)="(\/build\/assets\/[^"?#]+)/g),
-            ].map((match) => match[1]);
+            await storeShell(response);
+            const cache = await caches.open(CACHE_NAME);
             await cache.addAll([
                 '/manifest.webmanifest',
                 '/pwa-icon-192.png',
                 '/pwa-icon-512.png',
                 '/pwa-icon-maskable-512.png',
-                ...assets,
             ]);
         })(),
     );
@@ -135,6 +153,7 @@ async function syncOfflineAttendance() {
             );
             await new Promise((resolve, reject) => {
                 const transaction = db.transaction('outbox', 'readwrite');
+                const outbox = transaction.objectStore('outbox');
                 for (const row of pending) {
                     const result = byId.get(row.id);
                     // Another answer means the server is still busy with it.
@@ -143,15 +162,21 @@ async function syncOfflineAttendance() {
                         ['accepted', 'conflict', 'rejected'].includes(
                             result.status,
                         )
-                    )
-                        transaction.objectStore('outbox').put({
-                            ...row,
-                            lastError: undefined,
-                            result: {
-                                status: result.status,
-                                detail: result.detail,
-                            },
-                        });
+                    ) {
+                        // Taken back or corrected while it was on its way: then it stays away.
+                        const kept = outbox.get(row.id);
+                        kept.onsuccess = () => {
+                            if (kept.result && !kept.result.result)
+                                outbox.put({
+                                    ...row,
+                                    lastError: undefined,
+                                    result: {
+                                        status: result.status,
+                                        detail: result.detail,
+                                    },
+                                });
+                        };
+                    }
                 }
                 transaction.oncomplete = resolve;
                 transaction.onerror = () => reject(transaction.error);
@@ -179,14 +204,43 @@ async function syncOfflineAttendance() {
 self.addEventListener('fetch', (event) => {
     const request = event.request;
     const url = new URL(request.url);
-    if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+    if (request.method !== 'GET') return;
+
+    // Urdu and Arabic letters, for a page without a connection.
+    if (FONT_HOSTS.includes(url.hostname)) {
+        event.respondWith(
+            (async () => {
+                const cached = await caches.match(request);
+                if (cached) return cached;
+                const response = await fetch(request);
+                if (response.ok || response.type === 'opaque') {
+                    const cache = await caches.open(CACHE_NAME);
+                    await cache.put(request, response.clone());
+                }
+                return response;
+            })(),
+        );
+        return;
+    }
+    if (url.origin !== self.location.origin) return;
 
     if (request.mode === 'navigate') {
         event.respondWith(
-            fetch(request).catch(
-                async () =>
-                    (await caches.match(OFFLINE_SHELL)) ?? Response.error(),
-            ),
+            (async () => {
+                try {
+                    const response = await fetch(request);
+                    // Opened with a connection, the kept page becomes the newest one.
+                    if (response.ok && url.pathname === OFFLINE_SHELL)
+                        event.waitUntil(
+                            storeShell(response.clone()).catch(() => undefined),
+                        );
+                    return response;
+                } catch {
+                    return (
+                        (await caches.match(OFFLINE_SHELL)) ?? Response.error()
+                    );
+                }
+            })(),
         );
         return;
     }

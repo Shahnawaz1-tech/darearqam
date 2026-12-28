@@ -39,6 +39,7 @@ class OfflineStatusController extends Controller
             'devices' => $this->devices($user)->whereNull('revoked_at')->with('user:id,name')->orderByDesc('last_sync_at')->orderByDesc('id')->limit(100)->get()
                 ->map(fn (OfflineAccessDevice $device): array => [
                     'id' => $device->id,
+                    'name' => $device->name,
                     'person' => $device->user?->name,
                     'isOwn' => (int) $device->user_id === $user->id,
                     'classes' => count($device->class_ids ?? []),

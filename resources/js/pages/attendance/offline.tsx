@@ -19,6 +19,7 @@ const RESULTS = ['accepted', 'conflict', 'rejected'] as const;
 type Result = (typeof RESULTS)[number];
 type Device = {
     id: number;
+    name: string | null;
     person: string | null;
     isOwn: boolean;
     classes: number;
@@ -134,6 +135,10 @@ export default function OfflineStatus({
                                                 {t('attendance.you')}
                                             </Pill>
                                         )}
+                                        <bdi className="block text-xs font-normal text-muted-foreground">
+                                            {device.name ??
+                                                t('offline.unnamed')}
+                                        </bdi>
                                     </>
                                 ),
                             },

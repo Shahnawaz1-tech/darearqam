@@ -10,6 +10,7 @@ use App\Services\Attendance\ApprovedLeave;
 use App\Services\Attendance\AttendanceSettings;
 use App\Services\Attendance\Days;
 use App\Services\Attendance\MarkingRules;
+use App\Services\Attendance\OfflineCopy;
 use App\Services\Attendance\SessionClock;
 use App\Services\AttendanceService;
 use App\Services\MadrasaCodes;
@@ -177,7 +178,7 @@ class OfflineAttendanceSyncController extends Controller
         if ($role === Tenant::ROLE_STUDENT) {
             return (string) __('Self check-in is not available. Show your ID card to the attendance operator.');
         }
-        if (! in_array($role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN, Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER], true)) {
+        if (! in_array($role, OfflineCopy::RECORDERS, true)) {
             return (string) __('This account can view offline data but cannot submit attendance.');
         }
 

@@ -11,7 +11,12 @@ export type OfflineStudent = {
     className?: string | null;
     sectionName?: string | null;
 };
-export type OfflineClass = { id: number; name: string };
+export type OfflineClass = {
+    id: number;
+    name: string;
+    /** Days off by date, with the name of the holiday or "" for the weekly one. */
+    daysOff?: Record<string, string>;
+};
 export type OfflineRecord = {
     studentId: number;
     classId: number;
@@ -23,13 +28,22 @@ export type OfflineSnapshot = {
     tenantId: number;
     tenantName: string;
     userId: number;
+    userName?: string;
+    /** The language its reader uses, when the copy was made. */
+    locale?: 'en' | 'ur' | 'ar';
     role: string;
     timezone: string;
     syncedAt: string;
+    /** How many days before today can still be marked. */
+    daysBack?: number;
+    /** Nothing can be marked on a day off. */
+    closesDaysOff?: boolean;
     /** Missing in copies from before the attendance settings. */
     sessions?: {
         key: string;
         name: string;
+        starts?: string | null;
+        ends?: string | null;
         class_ids: number[];
         /** Missing in copies from before a session could be for a section. */
         section_ids?: number[];
@@ -77,6 +91,8 @@ export type OfflineProfileRow = {
     iv: string;
     ciphertext: string;
     updatedAt: string;
+    /** For the page that prepares devices, which does not know the PIN. */
+    students?: number;
 };
 type SyncCredential = {
     deviceId: string;
@@ -97,6 +113,45 @@ type OutboxRow = {
 
 const DB_NAME = 'dar-e-arqam-offline';
 const DB_VERSION = 1;
+
+/** Tells every open page of this browser that something on the device changed. */
+const changes =
+    typeof BroadcastChannel === 'undefined'
+        ? null
+        : new BroadcastChannel('dar-e-arqam-offline');
+const listeners = new Set<() => void>();
+
+function changed(): void {
+    changes?.postMessage('changed');
+    listeners.forEach((listener) => listener());
+}
+
+/** Runs when this page, another one or the service worker changed something. */
+export function onOfflineChange(listener: () => void): () => void {
+    const fromWorker = (event: MessageEvent<{ type?: string } | null>) => {
+        if (event.data?.type === 'OFFLINE_ATTENDANCE_SYNCED') listener();
+    };
+    listeners.add(listener);
+    changes?.addEventListener('message', listener);
+    navigator.serviceWorker?.addEventListener('message', fromWorker);
+
+    return () => {
+        listeners.delete(listener);
+        changes?.removeEventListener('message', listener);
+        navigator.serviceWorker?.removeEventListener('message', fromWorker);
+    };
+}
+
+/** Attendance could not be sent. Some reasons do not pass by waiting. */
+export class SyncError extends Error {
+    constructor(
+        message: string,
+        readonly isLasting: boolean,
+        options?: ErrorOptions,
+    ) {
+        super(message, options);
+    }
+}
 
 function openDatabase(): Promise<IDBDatabase> {
     return new Promise((resolve, reject) => {
@@ -240,31 +295,51 @@ export async function saveOfflineProfile(
         updatedAt: new Date().toISOString(),
     };
     await withStore('profiles', 'readwrite', (store) => store.put(row));
+    changed();
     return row;
 }
 
+/** Opens the copy with the PIN. The key is for `renewOfflineProfile`; it cannot be read out. */
 export async function unlockOfflineProfile(
     row: OfflineProfileRow,
     pin: string,
-): Promise<{ snapshot: OfflineSnapshot }> {
+): Promise<{ key: CryptoKey; snapshot: OfflineSnapshot }> {
     const key = await derivePinKey(pin, fromBase64(row.salt));
-    return decryptJson(key, row.iv, row.ciphertext);
+    const { snapshot } = await decryptJson<{ snapshot: OfflineSnapshot }>(
+        key,
+        row.iv,
+        row.ciphertext,
+    );
+
+    return { key, snapshot };
 }
 
-export async function updateOfflineProfile(
+/** Puts a newer copy in the place of the one that is open. */
+export async function renewOfflineProfile(
     row: OfflineProfileRow,
-    pin: string,
-    vault: { snapshot: OfflineSnapshot },
+    key: CryptoKey,
+    snapshot: OfflineSnapshot,
+    expiresAt: string,
 ): Promise<OfflineProfileRow> {
-    const key = await derivePinKey(pin, fromBase64(row.salt));
-    const encrypted = await encryptJson(key, vault);
-    const updated = {
+    const renewed: OfflineProfileRow = {
         ...row,
-        ...encrypted,
+        ...(await encryptJson(key, { snapshot })),
+        tenantName: snapshot.tenantName,
+        role: snapshot.role,
+        locale: snapshot.locale ?? row.locale,
+        students: snapshot.students.length + snapshot.children.length,
+        expiresAt,
         updatedAt: new Date().toISOString(),
     };
-    await withStore('profiles', 'readwrite', (store) => store.put(updated));
-    return updated;
+    // Prepared again with another PIN in the meantime: that one stays.
+    const stored = (await withStore('profiles', 'readonly', (store) =>
+        store.get(row.key),
+    )) as OfflineProfileRow | undefined;
+    if (stored?.salt !== row.salt) return row;
+    await withStore('profiles', 'readwrite', (store) => store.put(renewed));
+    changed();
+
+    return renewed;
 }
 
 export async function listOfflineProfiles(): Promise<OfflineProfileRow[]> {
@@ -312,6 +387,7 @@ async function changeOutbox(
     } finally {
         db.close();
     }
+    changed();
 }
 
 /** Keeps records until they can be sent. `replaces` are the unsent ones they correct. */
@@ -339,19 +415,35 @@ export async function enqueueOfflineAttendance(
         replaces.forEach((id) => store.delete(id));
         rows.forEach((row) => store.put(row));
     });
-    if ('serviceWorker' in navigator) {
-        // Not every browser sends in the background; the open page also does it.
-        const registration = (await navigator.serviceWorker
-            .getRegistration()
-            .catch(() => undefined)) as
-            | (ServiceWorkerRegistration & {
-                  sync?: { register: (tag: string) => Promise<void> };
-              })
-            | undefined;
-        await registration?.sync
-            ?.register('dar-e-arqam-attendance-sync')
-            .catch(() => undefined);
-    }
+    if (!navigator.onLine) await sendLater();
+}
+
+/** Asks the browser to send when there is a connection, also with this page closed. Not every browser can. */
+export async function sendLater(): Promise<void> {
+    const registration = (await navigator.serviceWorker
+        ?.getRegistration()
+        .catch(() => undefined)) as
+        | (ServiceWorkerRegistration & {
+              sync?: { register: (tag: string) => Promise<void> };
+          })
+        | undefined;
+    await registration?.sync
+        ?.register('dar-e-arqam-attendance-sync')
+        .catch(() => undefined);
+}
+
+/** Takes records off the list. One that the madrasa took in stays, whatever is asked. */
+export async function removeQueued(
+    deviceId: string,
+    ids: string[],
+): Promise<void> {
+    const rows = (await rowsOf(deviceId)).filter(
+        (row) => ids.includes(row.id) && row.result?.status !== 'accepted',
+    );
+    if (rows.length > 0)
+        await changeOutbox((store) =>
+            rows.forEach((row) => store.delete(row.id)),
+        );
 }
 
 export async function pendingOfflineAttendance(
@@ -376,9 +468,18 @@ export async function pendingOfflineAttendance(
     );
 }
 
-/** How many records of this device the madrasa does not have yet. */
-export async function countUnsent(deviceId: string): Promise<number> {
-    return (await rowsOf(deviceId)).filter((row) => !row.result).length;
+/** How many records the madrasa does not have yet, and how many it did not take. */
+export async function countQueue(
+    deviceId: string,
+): Promise<{ waiting: number; refused: number }> {
+    const rows = await rowsOf(deviceId);
+
+    return {
+        waiting: rows.filter((row) => !row.result).length,
+        refused: rows.filter(
+            (row) => row.result && row.result.status !== 'accepted',
+        ).length,
+    };
 }
 
 /**
@@ -393,7 +494,7 @@ export async function syncOfflineAttendance(deviceId: string): Promise<{
         'readonly',
         (store) => store.get(deviceId),
     )) as SyncCredential | undefined;
-    if (!credential) throw new Error(i18n.t('offline.error.syncKey'));
+    if (!credential) throw new SyncError(i18n.t('offline.error.syncKey'), true);
     const { deviceToken } = await decryptJson<{ deviceToken: string }>(
         credential.key,
         credential.iv,
@@ -412,19 +513,16 @@ export async function syncOfflineAttendance(deviceId: string): Promise<{
                 caught instanceof Error
                     ? caught.message
                     : i18n.t('offline.error.sync');
-            // Only rows that are still there: another tab may have changed them.
-            const left = new Set(
-                (await rowsOf(deviceId))
-                    .filter((row) => !row.result)
-                    .map((row) => row.id),
-            );
             await changeOutbox((store) =>
                 waiting
                     .slice(start)
-                    .filter((row) => left.has(row.id))
-                    .forEach((row) => store.put({ ...row, lastError })),
+                    .forEach((row) => note(store, { ...row, lastError })),
             );
-            throw new Error(lastError, { cause: caught });
+            throw new SyncError(
+                lastError,
+                caught instanceof SyncError && caught.isLasting,
+                { cause: caught },
+            );
         }
         const byId = new Map(answers.map((item) => [item.operationId, item]));
         await changeOutbox((store) => {
@@ -432,7 +530,7 @@ export async function syncOfflineAttendance(deviceId: string): Promise<{
                 const answer = byId.get(row.id);
                 // Anything else means the server is still busy with it.
                 if (answer && isFinal(answer.status))
-                    store.put({
+                    note(store, {
                         ...row,
                         lastError: undefined,
                         result: {
@@ -446,6 +544,15 @@ export async function syncOfflineAttendance(deviceId: string): Promise<{
     }
 
     return { results };
+}
+
+/** Writes down what became of a record, unless it was taken back or answered in the meantime. */
+function note(store: IDBObjectStore, row: OutboxRow): void {
+    const kept = store.get(row.id);
+    kept.onsuccess = () => {
+        const now = kept.result as OutboxRow | undefined;
+        if (now && !now.result) store.put(row);
+    };
 }
 
 async function send(
@@ -466,17 +573,18 @@ async function send(
         },
         body: JSON.stringify({ device_token: deviceToken, operations }),
     }).catch(() => {
-        throw new Error(i18n.t('offline.error.sync'));
+        throw new SyncError(i18n.t('offline.error.sync'), false);
     });
     if (response.status === 401 || response.status === 403)
-        throw new Error(i18n.t('offline.error.expired'));
+        throw new SyncError(i18n.t('offline.error.expired'), true);
     if (response.status === 423) {
         const { message } = (await response.json().catch(() => ({}))) as {
             message?: string;
         };
-        throw new Error(message || i18n.t('offline.error.sync'));
+        throw new SyncError(message || i18n.t('offline.error.sync'), true);
     }
-    if (!response.ok) throw new Error(i18n.t('offline.error.sync'));
+    if (!response.ok)
+        throw new SyncError(i18n.t('offline.error.sync'), false);
     const payload = (await response.json()) as {
         results: { operationId: string; status: string; detail: string }[];
     };
@@ -493,15 +601,13 @@ export async function adoptUnsent(from: string, to: string): Promise<void> {
         );
 }
 
-/** Takes answered records off the list. Those of the last day stay, so nobody marks them again. */
+/** Takes answered records off the list. */
 export async function clearFinishedOfflineAttendance(
     deviceId: string,
+    ids: string[],
 ): Promise<void> {
-    const yesterday = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
     const rows = (await rowsOf(deviceId)).filter(
-        (row) =>
-            row.result &&
-            (row.result.status !== 'accepted' || row.createdAt < yesterday),
+        (row) => row.result && ids.includes(row.id),
     );
     await changeOutbox((store) => rows.forEach((row) => store.delete(row.id)));
 }
@@ -528,4 +634,5 @@ export async function deleteDeviceData(profile: {
     } finally {
         db.close();
     }
+    changed();
 }

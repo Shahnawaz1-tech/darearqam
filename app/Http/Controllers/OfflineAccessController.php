@@ -2,230 +2,168 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\LeaveRequest;
+use App\Http\Controllers\Concerns\ActsInMadrasa;
 use App\Models\OfflineAccessDevice;
-use App\Models\Student;
 use App\Models\Tenant;
 use App\Services\Attendance\AttendanceSettings;
-use App\Services\Attendance\SessionClock;
-use App\Support\StudentAccess;
-use App\Support\TeacherScope;
-use App\Tenancy\TenantContext;
+use App\Services\Attendance\OfflineCopy;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
+/** The devices of a person that work without a connection. */
 class OfflineAccessController extends Controller
 {
-    public function __construct(private readonly AttendanceSettings $settings, private readonly SessionClock $clock) {}
+    use ActsInMadrasa;
 
-    public function edit(Request $request, TenantContext $context): Response
+    public function __construct(private readonly AttendanceSettings $settings, private readonly OfflineCopy $copies) {}
+
+    public function edit(Request $request): Response
     {
-        $tenant = $context->current();
-        abort_unless($tenant instanceof Tenant, 403);
-        $role = (string) $tenant->pivot->role;
-        $classes = $this->availableClasses($request, $tenant);
+        $tenant = $this->tenant();
+        $role = $this->role($tenant);
+        $rules = $this->settings->all();
+        $devices = $this->devices($request)->whereNull('revoked_at')->orderByDesc('updated_at')->get();
+        $names = DB::table('classes')->where('tenant_id', $tenant->id)
+            ->whereIn('id', $devices->pluck('class_ids')->flatten()->unique()->all())->orderBy('name')->pluck('name', 'id');
+        $records = in_array($role, OfflineCopy::RECORDERS, true);
 
         return Inertia::render('offline/setup', [
-            'classes' => $classes->map(fn ($class): array => ['id' => (int) $class->id, 'name' => $class->name])->values(),
+            'classes' => $this->copies->classes($this->user($request), $tenant, $role)
+                ->map(fn (\stdClass $class): array => ['id' => (int) $class->id, 'name' => $class->name, 'students' => $class->students])->values(),
             'profile' => [
                 'tenantId' => (int) $tenant->id,
                 'tenantName' => $tenant->name,
-                'userId' => (int) $request->user()->id,
+                'userId' => (int) $this->user($request)->id,
                 'role' => $role,
                 'locale' => app()->getLocale(),
-                'canRecordAttendance' => $this->settings->all()['offline_enabled'] && in_array($role, [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN, Tenant::ROLE_BRANCH_ADMIN, Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER], true),
+                'canRecordAttendance' => $records,
             ],
             'rules' => [
-                'enabled' => $this->settings->all()['offline_enabled'],
-                'deviceDays' => $this->settings->all()['offline_device_days'],
-                'days' => $this->settings->all()['offline_days'],
+                'enabled' => $rules['offline_enabled'],
+                'deviceDays' => $rules['offline_device_days'],
+                'days' => $rules['offline_days'],
+                'mostClasses' => OfflineCopy::MOST_CLASSES,
             ],
-            'existingDevices' => OfflineAccessDevice::query()->where('tenant_id', $tenant->id)
-                ->where('user_id', $request->user()->id)->whereNull('revoked_at')->orderByDesc('updated_at')
-                ->get(['device_uuid', 'expires_at', 'last_sync_at'])
-                ->map(fn (OfflineAccessDevice $device): array => [
-                    'deviceId' => $device->device_uuid,
-                    'expiresAt' => $device->expires_at?->toIso8601String(),
-                    'lastSyncAt' => $device->last_sync_at?->toIso8601String(),
-                ])->values(),
+            'existingDevices' => $devices->map(fn (OfflineAccessDevice $device): array => [
+                'deviceId' => $device->device_uuid,
+                'name' => $device->name,
+                'classIds' => $device->class_ids ?? [],
+                'classes' => $names->only($device->class_ids ?? [])->values()->all(),
+                'expiresAt' => $device->expires_at?->toIso8601String(),
+                'lastSyncAt' => $device->last_sync_at?->toIso8601String(),
+            ])->values(),
+            // Where the records of the devices are listed, for those who send any.
+            'historyUrl' => ! $records ? null : route(in_array($role, [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER], true) ? 'teacher.attendance.offline' : 'admin.attendance.offline', absolute: false),
         ]);
     }
 
-    public function enroll(Request $request, TenantContext $context): JsonResponse
+    public function enroll(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'device_id' => ['required', 'uuid'],
-            'class_ids' => ['present', 'array', 'max:40'],
+            'name' => ['nullable', 'string', 'max:60'],
+            'class_ids' => ['present', 'array', 'max:'.OfflineCopy::MOST_CLASSES],
             'class_ids.*' => ['required', 'integer', 'distinct'],
         ]);
-        $tenant = $context->current();
-        abort_unless($tenant instanceof Tenant, 403);
-        abort_unless($this->settings->all()['offline_enabled'], 422, __('Offline attendance is switched off in the attendance settings.'));
-        $role = (string) $tenant->pivot->role;
-        $classIds = array_values(array_unique(array_map('intval', $validated['class_ids'])));
-        $allowedClasses = $this->availableClasses($request, $tenant)->pluck('id')->map(fn ($id): int => (int) $id)->all();
-        abort_unless(array_diff($classIds, $allowedClasses) === [], 403);
+        $tenant = $this->tenant();
+        $user = $this->user($request);
+        $rules = $this->settings->all();
+        abort_unless($rules['offline_enabled'], 422, __('Offline attendance is switched off in the attendance settings.'));
+        $role = $this->role($tenant);
+        $classIds = array_values(array_unique(array_map(intval(...), $validated['class_ids'])));
+        $allowed = $this->allowedClasses($request, $tenant, $role);
+        abort_unless(array_diff($classIds, $allowed) === [], 403);
 
-        $student = null;
         if ($role === Tenant::ROLE_STUDENT) {
-            $student = Student::query()->where('tenant_id', $tenant->id)->where('user_id', $request->user()->id)->where('status', 'active')->first();
+            $student = $this->copies->ownStudent($user, $tenant);
             abort_unless($student !== null, 403);
             $classIds = $student->class_id ? [(int) $student->class_id] : [];
-        } elseif ($role === Tenant::ROLE_PARENT) {
-            $classIds = [];
-        } elseif ($allowedClasses !== [] && $classIds === []) {
+        } elseif ($allowed !== [] && $classIds === []) {
             abort(422, __('Select at least one class to save its roster for offline use.'));
         }
 
-        $deviceToken = Str::random(64);
-        $device = OfflineAccessDevice::query()->firstOrNew([
-            'tenant_id' => $tenant->id,
-            'user_id' => $request->user()->id,
-            'device_uuid' => $validated['device_id'],
+        $token = Str::random(64);
+        $device = $this->devices($request)->where('device_uuid', $validated['device_id'])->firstOrNew([], [
+            'tenant_id' => $tenant->id, 'user_id' => $user->id, 'device_uuid' => $validated['device_id'],
         ]);
+        if (filled($validated['name'] ?? null)) {
+            $device->name = trim($validated['name']);
+        }
         $device->fill([
-            'secret_hash' => hash('sha256', $deviceToken),
+            'secret_hash' => hash('sha256', $token),
             'class_ids' => $classIds,
-            'expires_at' => now()->addDays($this->settings->all()['offline_device_days']),
-            'last_sync_at' => null,
+            'expires_at' => now()->addDays($rules['offline_device_days']),
             'revoked_at' => null,
         ])->save();
 
-        $snapshot = $this->snapshot($request, $tenant, $role, $classIds, $student);
-
-        return response()->json([
-            'deviceToken' => $deviceToken,
-            'snapshot' => $snapshot,
+        return $this->private([
+            'deviceToken' => $token,
+            'snapshot' => $this->copies->make($user, $tenant, $role, $classIds),
             'expiresAt' => $device->expires_at?->toIso8601String(),
-        ])->header('Cache-Control', 'no-store, private');
+        ]);
     }
 
-    public function revoke(Request $request, TenantContext $context, string $deviceId): RedirectResponse
+    /**
+     * Brings the copy on a device up to date while its person is signed in. The
+     * key of the device alone is not enough: it lies on the device without the PIN.
+     */
+    public function copy(Request $request, string $deviceId): JsonResponse
     {
-        $tenant = $context->current();
-        abort_unless($tenant instanceof Tenant, 403);
-        OfflineAccessDevice::query()->where('tenant_id', $tenant->id)->where('user_id', $request->user()->id)
-            ->where('device_uuid', $deviceId)->whereNull('revoked_at')->update(['revoked_at' => now()]);
+        $tenant = $this->tenant();
+        $device = $this->devices($request)->where('device_uuid', $deviceId)->firstOrFail();
+        abort_if($device->revoked_at !== null || $device->expires_at?->isPast(), 410, __('This device permission has expired or been revoked.'));
+        abort_unless($this->settings->all()['offline_enabled'], 423, __('Offline attendance is switched off in the attendance settings.'));
+        $role = $this->role($tenant);
+        // A class that was taken from a teacher in the meantime does not come along any more.
+        $classIds = array_values(array_intersect($device->class_ids ?? [], $this->allowedClasses($request, $tenant, $role)));
+
+        return $this->private([
+            'snapshot' => $this->copies->make($this->user($request), $tenant, $role, $classIds),
+            'expiresAt' => $device->expires_at?->toIso8601String(),
+        ]);
+    }
+
+    public function rename(Request $request, string $deviceId): RedirectResponse
+    {
+        $validated = $request->validate(['name' => ['required', 'string', 'max:60']]);
+        $this->devices($request)->where('device_uuid', $deviceId)->whereNull('revoked_at')->firstOrFail()->update(['name' => $validated['name']]);
+
+        return back()->with('success', __('The device has a new name.'));
+    }
+
+    public function revoke(Request $request, string $deviceId): RedirectResponse
+    {
+        $this->devices($request)->where('device_uuid', $deviceId)->whereNull('revoked_at')->update(['revoked_at' => now()]);
 
         return back()->with('success', __('Offline access on this device has been revoked.'));
     }
 
-    /** @return Collection<int, \stdClass> */
-    private function availableClasses(Request $request, Tenant $tenant)
+    /** @return Builder<OfflineAccessDevice> Only the own devices, also for the office. */
+    private function devices(Request $request): Builder
     {
-        $role = (string) $tenant->pivot->role;
-        $query = DB::table('classes')->where('tenant_id', $tenant->id)->where('is_active', true);
-        if (in_array($role, [Tenant::ROLE_BRANCH_ADMIN, Tenant::ROLE_ACCOUNTANT], true)) {
-            $query->where('branch_id', $request->user()->branch_id ?? -1);
-        } elseif (in_array($role, [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER], true)) {
-            $user = $request->user();
-            $query->whereIn('id', app(TeacherScope::class)->lessons($user)->pluck('class')->unique()->all())->when($user->branch_id !== null, fn ($classes) => $classes->where('branch_id', $user->branch_id));
-        } elseif (in_array($role, [Tenant::ROLE_STUDENT, Tenant::ROLE_PARENT], true)) {
-            $query->whereRaw('1 = 0');
-        }
-
-        return $query->orderBy('name')->limit(200)->get(['id', 'name']);
+        return OfflineAccessDevice::query()->where('tenant_id', $this->tenant()->id)->where('user_id', $this->user($request)->id);
     }
 
-    /** @param list<int> $classIds @return array<string, mixed> */
-    private function snapshot(Request $request, Tenant $tenant, string $role, array $classIds, ?Student $student): array
+    /** @return list<int> */
+    private function allowedClasses(Request $request, Tenant $tenant, string $role): array
     {
-        $snapshot = [
-            'tenantId' => (int) $tenant->id,
-            'tenantName' => $tenant->name,
-            'userId' => (int) $request->user()->id,
-            'role' => $role,
-            'timezone' => $tenant->timezone ?: 'Asia/Karachi',
-            'syncedAt' => now()->toIso8601String(),
-            'sessions' => $this->settings->options(),
-            'sessionNames' => $this->settings->names(),
-            'leave' => [],
-            'classes' => [],
-            'students' => [],
-            'attendance' => [],
-            'children' => [],
-        ];
-
-        if ($role === Tenant::ROLE_STUDENT && $student !== null) {
-            $own = $this->studentPayload($student);
-            $snapshot['students'] = [$own];
-            $snapshot['classes'] = $student->class_id ? DB::table('classes')->where('tenant_id', $tenant->id)->where('id', $student->class_id)->get(['id', 'name'])->map(fn ($class) => ['id' => (int) $class->id, 'name' => $class->name])->all() : [];
-            $snapshot['attendance'] = DB::table('attendances')->where('tenant_id', $tenant->id)->where('student_id', $student->id)
-                ->whereDate('date', '>=', now($tenant->timezone ?: 'Asia/Karachi')->subDays(30)->toDateString())->orderByDesc('date')->limit(60)
-                ->get(['student_id', 'class_id', 'date', 'session', 'status'])->map(fn ($row): array => [
-                    'studentId' => (int) $row->student_id, 'classId' => (int) $row->class_id,
-                    'date' => substr((string) $row->date, 0, 10), 'session' => $row->session, 'status' => $row->status,
-                ])->all();
-
-            return $snapshot;
-        }
-
-        if ($role === Tenant::ROLE_PARENT) {
-            $children = Student::query()->where('tenant_id', $tenant->id)
-                ->whereHas('guardians', fn ($query) => $query->where('user_id', $request->user()->id)->where('tenant_id', $tenant->id))
-                ->with(['class:id,name', 'section:id,name'])->limit(30)->get();
-            $snapshot['children'] = $children->map(fn (Student $child): array => [
-                ...$this->studentPayload($child),
-                'attendance' => DB::table('attendances')->where('tenant_id', $tenant->id)->where('student_id', $child->id)
-                    ->orderByDesc('date')->limit(30)->get(['date', 'session', 'status'])->map(fn ($row): array => [
-                        'date' => substr((string) $row->date, 0, 10), 'session' => $row->session, 'status' => $row->status,
-                    ])->all(),
-            ])->all();
-
-            return $snapshot;
-        }
-
-        $snapshot['classes'] = DB::table('classes')->where('tenant_id', $tenant->id)->whereIn('id', $classIds)->orderBy('name')
-            ->get(['id', 'name'])->map(fn ($class): array => ['id' => (int) $class->id, 'name' => $class->name])->all();
-        if ($classIds === []) {
-            return $snapshot;
-        }
-
-        $students = DB::table('students')->where('tenant_id', $tenant->id)->where('status', 'active')->whereNull('deleted_at')
-            ->whereIn('class_id', $classIds)->orderBy('name')->limit(5000)
-            // A teacher of one section takes only that section along.
-            ->when(in_array($role, [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER], true), fn ($query) => $query
-                ->whereIn('id', app(StudentAccess::class)->scopeStudents($request->user())->toBase()->select('students.id')))
-            ->get(['id', 'name', 'roll_number', 'admission_number', 'class_id', 'section_id']);
-        abort_if($students->count() >= 5000, 422, __('Choose fewer classes so the offline roster stays manageable.'));
-        $snapshot['students'] = $students->map(fn ($row): array => [
-            'id' => (int) $row->id, 'name' => $row->name, 'rollNumber' => $row->roll_number,
-            'admissionNumber' => $row->admission_number, 'classId' => (int) $row->class_id,
-            'sectionId' => $row->section_id === null ? null : (int) $row->section_id,
-        ])->all();
-        $snapshot['attendance'] = $students->isEmpty() ? [] : DB::table('attendances')->where('tenant_id', $tenant->id)
-            ->whereIn('student_id', $students->pluck('id'))->whereDate('date', '>=', now($tenant->timezone ?: 'Asia/Karachi')->subDays(30)->toDateString())
-            ->orderByDesc('date')->limit(12000)->get(['student_id', 'class_id', 'date', 'session', 'status'])->map(fn ($row): array => [
-                'studentId' => (int) $row->student_id, 'classId' => (int) $row->class_id,
-                'date' => substr((string) $row->date, 0, 10), 'session' => $row->session, 'status' => $row->status,
-            ])->all();
-        // Approved leave from today on, so an absence is not marked by mistake.
-        $snapshot['leave'] = LeaveRequest::query()->where('status', 'approved')->whereIn('student_id', $students->pluck('id'))
-            ->whereDate('to_date', '>=', $this->clock->today())->get(['student_id', 'from_date', 'to_date'])
-            ->map(fn (LeaveRequest $leave): array => [
-                'studentId' => $leave->student_id, 'from' => $leave->from_date->toDateString(), 'to' => $leave->to_date->toDateString(),
-            ])->all();
-
-        return $snapshot;
+        return array_values($this->copies->classes($this->user($request), $tenant, $role)->pluck('id')->map(intval(...))->all());
     }
 
-    /** @return array<string, mixed> */
-    private function studentPayload(Student $student): array
+    private function role(Tenant $tenant): string
     {
-        return [
-            'id' => (int) $student->id,
-            'name' => $student->name,
-            'rollNumber' => $student->roll_number,
-            'admissionNumber' => $student->admission_number,
-            'classId' => $student->class_id === null ? null : (int) $student->class_id,
-            'className' => $student->class?->name,
-            'sectionName' => $student->section?->name,
-        ];
+        return (string) $tenant->pivot->role;
+    }
+
+    /** @param array<string, mixed> $answer */
+    private function private(array $answer): JsonResponse
+    {
+        return response()->json($answer)->header('Cache-Control', 'no-store, private');
     }
 }
