@@ -15,6 +15,7 @@ use App\Services\Attendance\Days;
 use App\Services\Attendance\MarkingRules;
 use App\Services\Attendance\Register;
 use App\Services\Attendance\SessionClock;
+use App\Support\MoneyText;
 use App\Support\StudentAccess;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -52,10 +53,17 @@ class QrCheckInService
      */
     public function card(Tenant $tenant, User $actor, string $token, ?string $only, array $desk): array
     {
+        // The barcode is a number of its own, for scanners that cannot read a QR code.
         $credential = AttendanceQrCredential::query()->where('tenant_id', $tenant->id)
-            ->where('token_hash', hash('sha256', $token))->where('is_active', true)->first();
+            ->when(strlen($token) === AttendanceQrCredentialService::BARCODE, fn (Builder $query) => $query->where('barcode', $token), fn (Builder $query) => $query->where('token_hash', hash('sha256', $token)))->first();
         if ($credential === null || ! in_array($credential->subject_type, ['student', 'user'], true)) {
             $this->refuse($actor, $desk, 'invalid_card', __('This card is not valid. It may have been replaced.'));
+        }
+        if (! $credential->is_active) {
+            $this->refuse($actor, $desk, 'blocked_card', __('This card is blocked. The office can unblock it or make a new one.'), $credential->id);
+        }
+        if ($credential->expires_on !== null && $credential->expires_on->toDateString() < $this->clock->today()) {
+            $this->refuse($actor, $desk, 'expired_card', __('This card is no longer valid. It was valid until :date. Ask the office for a new one.', ['date' => MoneyText::day($credential->expires_on)]), $credential->id);
         }
         $kind = $credential->subject_type === 'student' ? 'student' : 'staff';
         if ($only !== null && $only !== $kind) {
@@ -107,7 +115,7 @@ class QrCheckInService
             $this->refuse($actor, $desk, 'no_class', __('This student needs a class before attendance can be recorded.'), $credentialId, $about);
         }
         $session = $this->settings->session($desk['session']);
-        if ($session !== null && $session['class_ids'] !== [] && ! in_array($student->class_id, $session['class_ids'], true)) {
+        if ($session !== null && ! AttendanceSettings::takesPart($session, (int) $student->class_id, (int) $student->section_id)) {
             $this->refuse($actor, $desk, 'other_session', __('The class of this student does not take part in this session.'), $credentialId, $about);
         }
         $this->checkDay($actor, $desk, $student->branch_id, $credentialId, $about);

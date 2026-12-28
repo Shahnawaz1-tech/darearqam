@@ -6,6 +6,7 @@ use App\Mail\AdmissionUpdate;
 use App\Models\AdmissionMessage;
 use App\Models\Tenant;
 use App\Services\AttendanceAlertMessenger;
+use App\Services\WhatsAppAccount;
 use App\Support\Homepage\PublicTenant;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -67,13 +68,12 @@ class DeliverAdmissionMessage implements ShouldQueue
         });
     }
 
-    /** Whether the server has what this channel needs. */
+    /** Whether the server, or the madrasa itself, has what this channel needs. */
     public static function ready(string $channel): bool
     {
         return match ($channel) {
             'email' => config('mail.default') !== 'log',
-            'whatsapp' => filled(config('services.whatsapp_cloud.phone_number_id')) && filled(config('services.whatsapp_cloud.access_token'))
-                && filled(config('services.whatsapp_cloud.admission_template')),
+            'whatsapp' => app(WhatsAppAccount::class)->ready('admission'),
             'sms' => filled(config('services.twilio.account_sid')) && filled(config('services.twilio.auth_token')) && filled(config('services.twilio.sms_from')),
             default => false,
         };
@@ -98,7 +98,7 @@ class DeliverAdmissionMessage implements ShouldQueue
         }
         $answer = $message->channel === 'whatsapp'
             ? $provider->sendWhatsApp((string) $message->recipient, [$madrasa->name, $message->body],
-                (string) config('services.whatsapp_cloud.admission_template'), (string) config('services.whatsapp_cloud.admission_language'))
+                ...array_values(app(WhatsAppAccount::class)->template('admission')))
             : $provider->sendSms((string) $message->recipient, $message->body);
 
         // Busy or broken for the moment: the queue tries again later.

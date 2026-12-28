@@ -36,9 +36,9 @@ class SessionClock
      *
      * @return DaySession|null
      */
-    public function current(?int $classId = null): ?array
+    public function current(?int $classId = null, ?int $sectionId = null): ?array
     {
-        $sessions = $this->settings->sessions($classId);
+        $sessions = $this->settings->sessions($classId, $sectionId);
         if ($sessions === []) {
             return null;
         }
@@ -136,6 +136,35 @@ class SessionClock
 
         return $limit !== null && $starts !== null
             && $now->greaterThan($this->at(CarbonImmutable::parse($date, $now->timezone), $starts)->addMinutes($limit));
+    }
+
+    /**
+     * When teachers are asked for the register of a session: at its own time, or
+     * so many minutes after it starts. Null for a session without a time.
+     *
+     * @param  DaySession  $session
+     */
+    public function remindAt(array $session): ?string
+    {
+        return $session['remind_at'] ?? ($session['starts'] === null ? null
+            : CarbonImmutable::parse($session['starts'])->addMinutes($this->settings->all()['remind_after'])->format('H:i'));
+    }
+
+    /**
+     * Whether a register should have been in by now: the madrasa's own limit, or
+     * else the end of the session.
+     */
+    public function isMissing(string $date, string $session): bool
+    {
+        $hours = $this->settings->session($session);
+        $limit = $this->settings->all()['submit_by'];
+        if ($limit !== null && ($hours['starts'] ?? null) !== null) {
+            return $this->isOverdue($date, $session);
+        }
+        $ends = $hours['ends'] ?? null;
+        $now = $this->now();
+
+        return $ends !== null && $now->greaterThan($this->at(CarbonImmutable::parse($date, $now->timezone), $ends));
     }
 
     private function at(CarbonImmutable $day, string $time): CarbonImmutable

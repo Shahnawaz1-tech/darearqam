@@ -20,6 +20,7 @@ use App\Services\Attendance\AlertSettings;
 use App\Services\Attendance\AttendanceSettings;
 use App\Services\HomepageSettings;
 use App\Services\Syllabus\SyllabusSettings;
+use App\Services\WhatsAppAccount;
 use App\Support\Homepage\PublicTenant;
 use App\Support\ResultRules;
 use App\Tenancy\TenantContext;
@@ -37,6 +38,7 @@ class SettingsController extends Controller
         AttendanceSettings $attendance,
         AlertSettings $alerts,
         SyllabusSettings $syllabus,
+        WhatsAppAccount $whatsApp,
     ): Response {
         Gate::authorize('update', Tenant::class);
         $madrasa = $context->current();
@@ -70,6 +72,7 @@ class SettingsController extends Controller
                 'grades' => count(ResultRules::from($madrasa->result_settings)['grades']),
                 'times' => count($attendance->sessions()),
                 'alerts' => $notices['enabled'] ? count($alerts->channels()) : 0,
+                'whatsapp' => $whatsApp->ready('alert'),
                 'working_days' => count($syllabus->all()['working_days']),
                 'fees' => FeeStructure::query()->where('is_active', true)->count(),
                 'accounts' => PaymentAccount::query()->count(),

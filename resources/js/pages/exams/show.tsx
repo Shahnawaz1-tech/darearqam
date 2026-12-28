@@ -17,19 +17,29 @@ import {
 import { useState, type ReactNode } from 'react';
 import { RowMenu } from '@/components/academics/row-menu';
 import { AdminPageContent } from '@/components/admin/admin-page-content';
-import { ConfirmDialog, useSave } from '@/components/classwork/shared';
+import {
+    ConfirmDialog,
+    useSave,
+    type Paginated,
+} from '@/components/classwork/shared';
 import {
     DateSheetTab,
     type SubjectOption,
 } from '@/components/exams/date-sheet-tab';
 import { ExamForm } from '@/components/exams/exam-form';
-import { HistoryTab, type HistoryEntry } from '@/components/exams/history-tab';
-import { MarksTab } from '@/components/exams/marks-tab';
+import {
+    HistoryTab,
+    type HistoryEntry,
+    type HistoryFilters,
+} from '@/components/exams/history-tab';
+import type { OneMark } from '@/components/exams/mark-history';
+import { MarksTab, type Entry } from '@/components/exams/marks-tab';
 import { ReasonDialog } from '@/components/exams/reason-dialog';
 import {
     ResultsTab,
     type Analysis,
     type Readiness,
+    type SectionResult,
 } from '@/components/exams/results-tab';
 import {
     Bar,
@@ -44,6 +54,7 @@ import {
     type ExamStudent,
     type Paper,
     type Rules,
+    type SessionChoice,
 } from '@/components/exams/shared';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -56,13 +67,28 @@ type Props = {
     students: ExamStudent[];
     readiness: Readiness | null;
     analysis: Analysis | null;
-    history: HistoryEntry[];
+    history: Paginated<HistoryEntry> | null;
+    historyCount: number;
+    historyFilters: HistoryFilters;
+    /** The story of the one mark that was asked for. */
+    markHistory: OneMark | null;
+    /** How each section did, where there is more than one. */
+    sections: SectionResult[];
+    classSections: { id: number; name: string }[];
+    /** Of the whole exam, where some papers are not shown here. */
+    progress: { entered: number; complete: boolean } | null;
+    entry: Entry;
     rules: Rules;
     types: string[];
-    years: string[];
+    sessions: SessionChoice[];
     workingDays: number[];
     today: string;
-    can: { edit: boolean; delete: boolean; enterMarks: boolean };
+    can: {
+        edit: boolean;
+        delete: boolean;
+        enterMarks: boolean;
+        askRecheck: boolean;
+    };
     base: string;
 };
 
@@ -77,9 +103,16 @@ export default function ExamShow({
     readiness,
     analysis,
     history,
+    historyCount,
+    historyFilters,
+    markHistory,
+    sections,
+    classSections,
+    progress,
+    entry,
     rules,
     types,
-    years,
+    sessions,
     workingDays,
     today,
     can,
@@ -107,6 +140,9 @@ export default function ExamShow({
     >(null);
     const url = `${base}/${exam.id}`;
 
+    const sheet = papers.map(
+        ({ state: _state, teachers: _teachers, ...paper }) => paper,
+    );
     const dated = papers.filter((paper) => paper.date !== null);
     const lastPaper = dated.at(-1)?.date ?? exam.examDate;
     const papersOf = (student: ExamStudent) =>
@@ -144,7 +180,7 @@ export default function ExamShow({
 
     const act = (
         action: string,
-        data: Record<string, string> = {},
+        data: Record<string, string | boolean> = {},
         done?: () => void,
     ) => router.post(`${url}/${action}`, data, options(done));
 
@@ -183,12 +219,12 @@ export default function ExamShow({
         steps.push({
             key: 'history',
             icon: History,
-            text: t('exams.historyCount', { count: n(history.length) }),
+            text: t('exams.historyCount', { count: n(historyCount) }),
         });
     }
 
     return (
-        <AdminPageContent className="space-y-4">
+        <AdminPageContent className="exam-page space-y-4">
             <Head title={`${exam.title} – ${exam.className ?? ''}`} />
             <Link
                 href={base}
@@ -209,10 +245,10 @@ export default function ExamShow({
                                 <bdi>{exam.title}</bdi>
                             </h1>
                             <StagePill
-                                stage={stageOf(exam.status, {
-                                    entered,
-                                    complete,
-                                })}
+                                stage={stageOf(
+                                    exam.status,
+                                    progress ?? { entered, complete },
+                                )}
                             />
                         </div>
                         <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
@@ -226,6 +262,17 @@ export default function ExamShow({
                                     <>
                                         {' · '}
                                         <bdi>{exam.academicYear}</bdi>
+                                    </>
+                                )}
+                                {exam.sections.length > 0 && (
+                                    <>
+                                        {' · '}
+                                        {t('exams.section')}:{' '}
+                                        <bdi>
+                                            {exam.sections
+                                                .map((section) => section.name)
+                                                .join(' · ')}
+                                        </bdi>
                                     </>
                                 )}
                             </Fact>
@@ -352,9 +399,10 @@ export default function ExamShow({
             {/* Both stay mounted, so nothing typed is lost by looking elsewhere. */}
             <Part name="dateSheet" open={tab}>
                 <DateSheetTab
-                    key={JSON.stringify(papers)}
+                    // A saved sheet starts afresh. Saved marks leave it as it is.
+                    key={JSON.stringify(sheet)}
                     url={`${url}/date-sheet`}
-                    papers={papers}
+                    papers={sheet}
                     subjects={subjects}
                     workingDays={workingDays}
                     startsOn={exam.examDate}
@@ -378,6 +426,11 @@ export default function ExamShow({
                     editable={can.enterMarks}
                     published={published}
                     cancelled={cancelled}
+                    entry={entry}
+                    dueOn={exam.marksDueOn}
+                    canAsk={can.askRecheck}
+                    sections={sections}
+                    markHistory={markHistory}
                 />
             </Part>
             <Part name="results" open={tab}>
@@ -391,17 +444,33 @@ export default function ExamShow({
                         canEdit={can.edit}
                         readiness={readiness}
                         analysis={analysis}
+                        sections={sections}
                         students={students}
                         lastPaper={lastPaper}
                         today={today}
                         processing={processing}
-                        onPublish={(done) => act('publish', {}, done)}
+                        onPublish={(done, reason) =>
+                            act(
+                                'publish',
+                                reason === undefined
+                                    ? {}
+                                    : { incomplete: true, reason },
+                                done,
+                            )
+                        }
                         onUnpublish={() => setAsking('unpublish')}
                     />
                 )}
             </Part>
             <Part name="history" open={tab}>
-                {tab === 'history' && <HistoryTab entries={history} />}
+                {tab === 'history' && history && (
+                    <HistoryTab
+                        url={url}
+                        history={history}
+                        filters={historyFilters}
+                        papers={papers}
+                    />
+                )}
             </Part>
 
             {asking === 'edit' && (
@@ -409,7 +478,8 @@ export default function ExamShow({
                     base={base}
                     exam={exam}
                     types={types}
-                    years={years}
+                    sessions={sessions}
+                    sections={classSections}
                     onClose={() => setAsking(null)}
                 />
             )}
@@ -422,10 +492,10 @@ export default function ExamShow({
                     action={t('exams.delete')}
                     processing={processing}
                     onConfirm={() =>
-                        router.delete(url, {
-                            ...options(),
-                            onError: () => setAsking(null),
-                        })
+                        router.delete(
+                            url,
+                            options(undefined, () => setAsking(null)),
+                        )
                     }
                     onClose={() => setAsking(null)}
                 />

@@ -48,9 +48,30 @@ export type Session = {
     name: string;
     starts: string | null;
     ends: string | null;
-    /** The classes that take part; none means all of them. */
+    /** The classes that take part; none of both means everybody. */
     class_ids: number[];
+    /** Single sections of other classes, and which classes those are. */
+    section_ids: number[];
+    section_classes: number[];
 };
+
+/** Whether a class, or one of its sections, has this session. */
+export function takesPart(
+    session: Pick<Session, 'class_ids'> &
+        Partial<Pick<Session, 'section_ids' | 'section_classes'>>,
+    classId: number,
+    sectionId: number | null = null,
+): boolean {
+    const sections = session.section_ids ?? [];
+
+    return (
+        (session.class_ids.length === 0 && sections.length === 0) ||
+        session.class_ids.includes(classId) ||
+        (sectionId === null
+            ? (session.section_classes ?? []).includes(classId)
+            : sections.includes(sectionId))
+    );
+}
 
 export type ClassChoice = Option & {
     session_ids: number[];
@@ -82,6 +103,7 @@ export type FilterValues = {
     search: string;
     from: string;
     to: string;
+    status?: string;
 };
 
 export type Counts = {
@@ -110,6 +132,11 @@ export type Place = {
     by: string | null;
     at: string | null;
     is_late: boolean;
+    /** The time to hand it in has passed. */
+    is_overdue?: boolean;
+    /** How often the teacher was reminded of it, and when last. */
+    reminders?: number;
+    reminded_at?: string | null;
 };
 
 /** One session of a day, over the classes that are shown. */

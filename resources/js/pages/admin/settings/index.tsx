@@ -11,8 +11,10 @@ import {
     CreditCard,
     FileClock,
     Globe,
+    IdCard,
     KeyRound,
     Layers,
+    MessageCircle,
     Network,
     ReceiptText,
     School,
@@ -66,6 +68,7 @@ type Props = {
         grades: number;
         times: number;
         alerts: number;
+        whatsapp: boolean;
         working_days: number;
         fees: number;
         accounts: number;
@@ -286,19 +289,8 @@ export default function SettingsHome({ missing, now }: Props) {
             ],
         },
         {
-            title: 'settingsHome.teaching',
+            title: 'nav.attendance',
             items: [
-                {
-                    href: '/admin/admission-settings',
-                    icon: ClipboardList,
-                    title: 'academicTabs.admissionSettings',
-                    hint: 'settingsHome.admissionsHint',
-                    now: open(
-                        now.admissions,
-                        'settingsHome.admissionsOpen',
-                        'settingsHome.admissionsClosed',
-                    ),
-                },
                 {
                     href: '/admin/attendance/settings',
                     icon: CalendarClock,
@@ -319,6 +311,39 @@ export default function SettingsHome({ missing, now }: Props) {
                         now.alerts > 0,
                         'settingsHome.on',
                         'settingsHome.off',
+                    ),
+                },
+                {
+                    href: '/admin/settings/whatsapp',
+                    icon: MessageCircle,
+                    title: 'whatsappSettings.title',
+                    hint: 'settingsHome.whatsappHint',
+                    now: open(
+                        now.whatsapp,
+                        'settingsHome.whatsappReady',
+                        'settingsHome.whatsappMissing',
+                    ),
+                },
+                {
+                    href: '/admin/attendance/id-cards',
+                    icon: IdCard,
+                    title: 'nav.documents.idCards',
+                    hint: 'settingsHome.idCardsHint',
+                },
+            ],
+        },
+        {
+            title: 'settingsHome.teaching',
+            items: [
+                {
+                    href: '/admin/admission-settings',
+                    icon: ClipboardList,
+                    title: 'academicTabs.admissionSettings',
+                    hint: 'settingsHome.admissionsHint',
+                    now: open(
+                        now.admissions,
+                        'settingsHome.admissionsOpen',
+                        'settingsHome.admissionsClosed',
                     ),
                 },
                 {

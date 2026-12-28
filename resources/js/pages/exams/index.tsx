@@ -2,6 +2,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import {
     CalendarDays,
     FileText,
+    MessageSquareWarning,
     Pencil,
     Plus,
     Printer,
@@ -32,12 +33,15 @@ import {
     formatDate,
     formatDay,
     inputClass,
+    PaperPill,
     percent,
     StagePill,
     stageOf,
     typeKey,
     type ExamHeader,
+    type PaperState,
     type Progress,
+    type SessionChoice,
 } from '@/components/exams/shared';
 import { Table } from '@/components/finance/shared';
 import { Button } from '@/components/ui/button';
@@ -47,8 +51,15 @@ type Exam = ExamHeader & {
     canEdit: boolean;
     canDelete: boolean;
     progress: Progress;
+    /** For a teacher: the papers whose marks they enter. */
+    papers: { name: string; state: PaperState }[] | null;
 };
-type Filters = { search: string; class_id: string; status: string };
+type Filters = {
+    search: string;
+    class_id: string;
+    session_id: string;
+    status: string;
+};
 type Props = {
     exams: Paginated<Exam>;
     classes: Option[];
@@ -57,7 +68,9 @@ type Props = {
     coming: ComingPaper[];
     filters: Filters;
     types: string[];
-    years: string[];
+    sessions: SessionChoice[];
+    /** Requests to correct a mark that wait for this person. */
+    rechecks: number;
     today: string;
     canManageRules: boolean;
     base: string;
@@ -73,7 +86,8 @@ export default function ExamsIndex({
     coming,
     filters,
     types,
-    years,
+    sessions,
+    rechecks,
     today,
     canManageRules,
     base,
@@ -84,8 +98,12 @@ export default function ExamsIndex({
     const [form, setForm] = useState<Exam | 'new' | null>(null);
     const [deleting, setDeleting] = useState<Exam | null>(null);
     const filtered = Boolean(
-        filters.search || filters.class_id || filters.status,
+        filters.search ||
+        filters.class_id ||
+        filters.session_id ||
+        filters.status,
     );
+    const teacher = base.startsWith('/teacher');
     const open = (url: string) => () =>
         void window.open(url, '_blank', 'noreferrer');
 
@@ -102,13 +120,24 @@ export default function ExamsIndex({
     }
 
     return (
-        <AdminPageContent>
+        <AdminPageContent className="exam-page">
             <Head title={t('exams.title')} />
             <AdminPageHeader
                 title={t('exams.title')}
                 description={t('exams.description')}
                 actions={
                     <>
+                        <Button asChild variant="outline">
+                            <Link href={base.replace(/exams$/, 'rechecks')}>
+                                <MessageSquareWarning aria-hidden="true" />
+                                {t('exams.rechecks')}
+                                {rechecks > 0 && (
+                                    <span className="rounded-full bg-warning-soft px-1.5 text-xs font-bold text-warning-ink tabular-nums">
+                                        {n(rechecks)}
+                                    </span>
+                                )}
+                            </Link>
+                        </Button>
                         {canManageRules && (
                             <Button asChild variant="outline">
                                 <Link href={`${base}/rules`}>
@@ -169,10 +198,29 @@ export default function ExamsIndex({
                             event.preventDefault();
                             apply({});
                         }}
-                        className="flex flex-col gap-2 sm:flex-row lg:w-[30rem]"
+                        className="flex flex-col gap-2 sm:flex-row lg:w-[38rem]"
                     >
+                        {sessions.length > 0 && (
+                            <select
+                                className={`${inputClass} sm:!w-40`}
+                                aria-label={t('exams.field.session')}
+                                value={filters.session_id}
+                                onChange={(event) =>
+                                    apply({ session_id: event.target.value })
+                                }
+                            >
+                                <option value="">
+                                    {t('exams.allSessions')}
+                                </option>
+                                {sessions.map((item) => (
+                                    <option key={item.id} value={item.id}>
+                                        {item.name}
+                                    </option>
+                                ))}
+                            </select>
+                        )}
                         <select
-                            className={`${inputClass} sm:!w-44`}
+                            className={`${inputClass} sm:!w-40`}
                             aria-label={t('exams.field.class')}
                             value={filters.class_id}
                             onChange={(event) =>
@@ -277,6 +325,19 @@ export default function ExamsIndex({
                                         <bdi className="font-medium">
                                             {exam.className ?? '—'}
                                         </bdi>
+                                        {exam.sections.length > 0 && (
+                                            <span className="block text-xs">
+                                                {t('exams.section')}:{' '}
+                                                <bdi>
+                                                    {exam.sections
+                                                        .map(
+                                                            (section) =>
+                                                                section.name,
+                                                        )
+                                                        .join(' · ')}
+                                                </bdi>
+                                            </span>
+                                        )}
                                         <span className="block text-xs text-muted-foreground">
                                             {t('exams.studentCount', {
                                                 count: n(
@@ -294,8 +355,17 @@ export default function ExamsIndex({
                                 ),
                             },
                             {
-                                label: t('exams.tab.marks'),
-                                cell: (exam) => <Entered exam={exam} />,
+                                label: t(
+                                    teacher
+                                        ? 'exams.yourPapers'
+                                        : 'exams.tab.marks',
+                                ),
+                                cell: (exam) =>
+                                    exam.papers === null ? (
+                                        <Entered exam={exam} />
+                                    ) : (
+                                        <OwnPapers papers={exam.papers} />
+                                    ),
                             },
                             {
                                 label: t('exams.stage'),
@@ -385,7 +455,7 @@ export default function ExamsIndex({
                     exam={form === 'new' ? undefined : form}
                     classes={creatable}
                     types={types}
-                    years={years}
+                    sessions={sessions}
                     onClose={() => setForm(null)}
                 />
             )}
@@ -398,10 +468,10 @@ export default function ExamsIndex({
                     action={t('exams.delete')}
                     processing={processing}
                     onConfirm={() =>
-                        router.delete(`${base}/${deleting.id}`, {
-                            ...options(),
-                            onFinish: () => setDeleting(null),
-                        })
+                        router.delete(
+                            `${base}/${deleting.id}`,
+                            options(undefined, () => setDeleting(null)),
+                        )
                     }
                     onClose={() => setDeleting(null)}
                 />
@@ -440,5 +510,39 @@ function Entered({ exam }: { exam: Exam }) {
             </p>
             <Bar value={done} tone={done >= 100 ? 'good' : 'brand'} />
         </div>
+    );
+}
+
+/** The papers a teacher enters the marks of, with how far each one is. */
+function OwnPapers({ papers }: { papers: NonNullable<Exam['papers']> }) {
+    const { t, n } = useI18n();
+    if (papers.length === 0) {
+        return (
+            <span className="text-xs text-muted-foreground">
+                {t('exams.noOwnPapers')}
+            </span>
+        );
+    }
+
+    return (
+        <ul className="grid gap-1.5">
+            {papers.map(({ name, state }) => (
+                <li
+                    key={state.subject_id}
+                    className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm"
+                >
+                    <bdi className="font-medium">{name}</bdi>
+                    <PaperPill status={state.status} />
+                    {state.entered < state.students && (
+                        <bdi
+                            dir="ltr"
+                            className="text-xs text-muted-foreground tabular-nums"
+                        >
+                            {n(state.entered)}/{n(state.students)}
+                        </bdi>
+                    )}
+                </li>
+            ))}
+        </ul>
     );
 }

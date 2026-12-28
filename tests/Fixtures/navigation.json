@@ -25,6 +25,7 @@
             "branding.update",
             "search.use",
             "notifications.view",
+            "notifications.own",
             "exams.manage",
             "syllabus.admin",
             "offline.prepare"
@@ -57,7 +58,7 @@
                 "/attendance/scan",
                 "/admin/leave-requests"
             ],
-            "exams": ["/admin/exams", "/admin/wifaq"],
+            "exams": ["/admin/exams", "/admin/rechecks", "/admin/wifaq"],
             "finance": [
                 "/admin/fees/setup",
                 "/admin/fees",
@@ -133,6 +134,7 @@
             "branding.update",
             "search.use",
             "notifications.view",
+            "notifications.own",
             "exams.manage",
             "syllabus.admin",
             "offline.prepare"
@@ -165,7 +167,7 @@
                 "/attendance/scan",
                 "/admin/leave-requests"
             ],
-            "exams": ["/admin/exams", "/admin/wifaq"],
+            "exams": ["/admin/exams", "/admin/rechecks", "/admin/wifaq"],
             "finance": [
                 "/admin/fees/setup",
                 "/admin/fees",
@@ -235,6 +237,7 @@
             "notices.manage",
             "search.use",
             "notifications.view",
+            "notifications.own",
             "exams.manage",
             "syllabus.admin",
             "offline.prepare"
@@ -267,7 +270,7 @@
                 "/attendance/scan",
                 "/admin/leave-requests"
             ],
-            "exams": ["/admin/exams", "/admin/wifaq"],
+            "exams": ["/admin/exams", "/admin/rechecks", "/admin/wifaq"],
             "finance": [
                 "/admin/fees/setup",
                 "/admin/fees",
@@ -315,6 +318,7 @@
             "hostel.work",
             "library.work",
             "library.own",
+            "notifications.own",
             "offline.prepare"
         ],
         "menu": {
@@ -339,6 +343,7 @@
             "hostel.work",
             "library.work",
             "library.own",
+            "notifications.own",
             "syllabus.operator"
         ],
         "menu": {
@@ -358,6 +363,7 @@
             "hostel.work",
             "library.work",
             "library.own",
+            "notifications.own",
             "staff.dashboard",
             "exams.teach",
             "syllabus.teacher",
@@ -385,7 +391,11 @@
                 "/teacher/leave-requests"
             ],
             "quran": ["/teacher/hifz"],
-            "exams": ["/teacher/exams", "/teacher/performance"],
+            "exams": [
+                "/teacher/exams",
+                "/teacher/rechecks",
+                "/teacher/performance"
+            ],
             "finance": ["/my/salary"],
             "communication": ["/teacher/notices", "/teacher/messages"],
             "account": [
@@ -408,6 +418,7 @@
             "hostel.work",
             "library.work",
             "library.own",
+            "notifications.own",
             "staff.dashboard",
             "exams.teach",
             "offline.prepare"
@@ -433,7 +444,11 @@
                 "/teacher/leave-requests"
             ],
             "quran": ["/teacher/hifz"],
-            "exams": ["/teacher/exams", "/teacher/performance"],
+            "exams": [
+                "/teacher/exams",
+                "/teacher/rechecks",
+                "/teacher/performance"
+            ],
             "finance": ["/my/salary"],
             "communication": ["/teacher/notices", "/teacher/messages"],
             "account": [
@@ -450,6 +465,7 @@
             "madrasa.member",
             "hostel.own",
             "library.own",
+            "notifications.own",
             "student.portal",
             "offline.prepare"
         ],
@@ -476,6 +492,7 @@
         "can": [
             "madrasa.member",
             "hostel.own",
+            "notifications.own",
             "parent.dashboard",
             "offline.prepare"
         ],

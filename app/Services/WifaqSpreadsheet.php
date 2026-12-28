@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\User;
 use App\Models\WifaqEntry;
+use App\Models\WifaqPaper;
 use App\Support\Wifaq;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Collection as Rows;
@@ -11,7 +12,8 @@ use Illuminate\Support\Collection as Rows;
 /**
  * The Wifaq list as a CSV file. The downloaded file can be filled in and
  * uploaded again: columns are matched by their heading in any language the app
- * speaks, and an empty cell changes nothing.
+ * speaks, and an empty cell changes nothing. Each subject of the darja has a
+ * column of its own.
  */
 class WifaqSpreadsheet
 {
@@ -42,19 +44,43 @@ class WifaqSpreadsheet
 
     public function __construct(private readonly WifaqSheet $sheet) {}
 
-    /** @return list<string> */
-    public function headings(): array
+    /**
+     * @param  Collection<int, WifaqPaper>  $papers
+     * @return list<string>
+     */
+    public function headings(Collection $papers): array
     {
-        return array_values(array_map(fn (string $heading): string => (string) __($heading), self::COLUMNS));
+        return $this->withPapers(array_values(array_map(fn (string $heading): string => (string) __($heading), self::COLUMNS)), array_values($papers->pluck('name')->all()));
+    }
+
+    /** Whether a column of the file has this name in any language already. */
+    public function isHeading(string $name): bool
+    {
+        return isset($this->names()[mb_strtolower($name)]);
+    }
+
+    /**
+     * The subjects stand before the total marks.
+     *
+     * @param  list<mixed>  $cells
+     * @param  list<mixed>  $papers
+     * @return list<mixed>
+     */
+    private function withPapers(array $cells, array $papers): array
+    {
+        array_splice($cells, (int) array_search('marks_obtained', array_keys(self::COLUMNS), true), 0, $papers);
+
+        return $cells;
     }
 
     /**
      * @param  Rows<int, covariant array<string, mixed>>  $rows
+     * @param  Collection<int, WifaqPaper>  $papers
      * @return list<list<mixed>>
      */
-    public function rows(Rows $rows): array
+    public function rows(Rows $rows, Collection $papers): array
     {
-        return array_values($rows->map(fn (array $row): array => [
+        return array_values($rows->map(fn (array $row): array => $this->withPapers([
             $row['id'],
             $row['number'],
             $row['name'],
@@ -73,14 +99,15 @@ class WifaqSpreadsheet
             $row['grade'],
             Wifaq::outcomeName($row['outcome']),
             implode(', ', $row['missingNames']),
-        ])->all());
+        ], array_values($papers->map(fn (WifaqPaper $paper): mixed => ($row['marks'][$paper->id]['absent'] ?? false) ? (string) __('Absent') : $row['marks'][$paper->id]['marks'] ?? null)->all())))->all());
     }
 
     /**
      * @param  Collection<int, WifaqEntry>  $entries  those the person may see in this darja, with students
+     * @param  Collection<int, WifaqPaper>  $papers
      * @return array{saved: int, errors: list<string>}
      */
-    public function import(string $path, Collection $entries, User $user): array
+    public function import(string $path, Collection $entries, Collection $papers, User $user): array
     {
         $lines = $this->read($path);
         if ($lines === null) {
@@ -89,7 +116,8 @@ class WifaqSpreadsheet
 
         $columns = $this->columnsOf($lines[0] ?? []);
         $editable = array_intersect_key($columns, array_flip(self::EDITABLE));
-        if ($editable === [] || ! (isset($columns['id']) || isset($columns['number']) || isset($columns['roll_number']))) {
+        $subjects = $this->subjectsOf($lines[0] ?? [], $papers);
+        if (($editable === [] && $subjects === []) || ! (isset($columns['id']) || isset($columns['number']) || isset($columns['roll_number']))) {
             return $this->failed(__('The first row must have the headings of the downloaded list.'));
         }
         if (count($lines) - 1 > self::MAX_ROWS) {
@@ -109,6 +137,12 @@ class WifaqSpreadsheet
             foreach (array_keys($editable) as $column) {
                 if ($cell($column) !== '') {
                     $given[$column] = $column === 'outcome' ? $this->outcome($cell($column)) : $cell($column);
+                }
+            }
+            foreach ($subjects as $paperId => $position) {
+                $value = $this->clean($cells[$position] ?? '');
+                if ($value !== '') {
+                    $given['papers'][$paperId] = $this->isAbsent($value) ? 'absent' : $value;
                 }
             }
             if ($given === []) {
@@ -184,13 +218,7 @@ class WifaqSpreadsheet
      */
     private function columnsOf(array $headings): array
     {
-        $names = [];
-        foreach (self::COLUMNS as $column => $heading) {
-            foreach (self::LOCALES as $locale) {
-                $names[mb_strtolower((string) __($heading, [], $locale))] = $column;
-            }
-        }
-
+        $names = $this->names();
         $found = [];
         foreach ($headings as $position => $heading) {
             $column = $names[mb_strtolower($this->clean($heading))] ?? null;
@@ -200,6 +228,47 @@ class WifaqSpreadsheet
         }
 
         return $found;
+    }
+
+    /** @return array<string, string> every heading in every language => its column */
+    private function names(): array
+    {
+        $names = [];
+        foreach (self::COLUMNS as $column => $heading) {
+            foreach (self::LOCALES as $locale) {
+                $names[mb_strtolower((string) __($heading, [], $locale))] = $column;
+            }
+        }
+
+        return $names;
+    }
+
+    /**
+     * @param  list<string|null>  $headings
+     * @param  Collection<int, WifaqPaper>  $papers
+     * @return array<int, int> paper id => position
+     */
+    private function subjectsOf(array $headings, Collection $papers): array
+    {
+        $ids = $papers->mapWithKeys(fn (WifaqPaper $paper): array => [mb_strtolower($paper->name) => $paper->id]);
+        $found = [];
+        foreach ($headings as $position => $heading) {
+            $id = $ids[mb_strtolower($this->clean($heading))] ?? null;
+            if ($id !== null) {
+                $found[$id] ??= $position;
+            }
+        }
+
+        return $found;
+    }
+
+    /** A, or "absent" in any of the app's languages. */
+    private function isAbsent(string $word): bool
+    {
+        $word = mb_strtolower($word);
+
+        return in_array($word, ['a', 'ab', 'غ', 'absent'], true)
+            || in_array($word, array_map(fn (string $locale): string => mb_strtolower((string) __('Absent', [], $locale)), self::LOCALES), true);
     }
 
     /** A cell without spaces, and without the quote put before formulas. */

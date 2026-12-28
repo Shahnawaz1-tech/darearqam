@@ -13,7 +13,7 @@ import { useErrors } from '@/components/finance/dialogs';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
-import { cardClass, formatDate, inputClass, type Paper } from './shared';
+import { cardClass, formatDate, inputClass, type DatedPaper } from './shared';
 import { useLeaveGuard } from './use-leave-guard';
 import { clockSpan } from './watch-duties';
 
@@ -26,7 +26,7 @@ export type SubjectOption = {
 
 type Props = {
     url: string;
-    papers: Paper[];
+    papers: DatedPaper[];
     subjects: SubjectOption[];
     /** Days with lessons. 0 is Sunday. */
     workingDays: number[];
@@ -47,7 +47,7 @@ const after = (date: string, days: number) =>
     new Date(stamp(date) + days * DAY).toISOString().slice(0, 10);
 
 /** A paper without an end only takes its first minute, as on the server. */
-const sameHours = (one: Paper, two: Paper) =>
+const sameHours = (one: DatedPaper, two: DatedPaper) =>
     one.time === two.time ||
     (one.time !== null &&
         two.time !== null &&
@@ -70,7 +70,7 @@ export function DateSheetTab({
     const { t, n, locale } = useI18n();
     const errors = useErrors();
     const { processing, options } = useSave();
-    const [rows, setRows] = useState<Paper[]>(papers);
+    const [rows, setRows] = useState<DatedPaper[]>(papers);
     const [filling, setFilling] = useState(false);
     const dirty = editable && JSON.stringify(rows) !== JSON.stringify(papers);
     useLeaveGuard(dirty);
@@ -79,7 +79,7 @@ export function DateSheetTab({
     );
     const total = rows.reduce((sum, row) => sum + row.total_marks, 0);
 
-    const change = (id: number, value: Partial<Paper>) =>
+    const change = (id: number, value: Partial<DatedPaper>) =>
         setRows((all) =>
             all.map((row) =>
                 row.subject_id === id ? { ...row, ...value } : row,
@@ -105,7 +105,7 @@ export function DateSheetTab({
         ]);
     }
 
-    function warning(row: Paper): string | null {
+    function warning(row: DatedPaper): string | null {
         if (!row.date) return null;
         const clash = rows.find(
             (other) =>

@@ -3,6 +3,7 @@ import { FileText, IdCard, MessageCircle } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { AdminPageContent } from '@/components/admin/admin-page-content';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
+import type { FamilyAttendance } from '@/components/attendance/family-report';
 import type { AttendanceDay } from '@/components/attendance/day-list';
 import type { DiaryEntry } from '@/components/classwork/diary-list';
 import {
@@ -17,7 +18,10 @@ import { TodayLessons } from '@/components/classwork/today-lessons';
 import type { Period } from '@/components/classwork/week-timetable';
 import { Panels } from '@/components/dashboard/parts';
 import { Bar, formatDate } from '@/components/exams/shared';
-import type { WifaqResult } from '@/components/exams/wifaq-results';
+import type {
+    StudentResult,
+    WifaqResult,
+} from '@/components/exams/family-results';
 import type { PayAccount } from '@/components/finance/how-to-pay';
 import { Money, Panel, Stat, Stats } from '@/components/finance/shared';
 import {
@@ -27,7 +31,6 @@ import {
     ResultCard,
     type Prayer,
     type StudentExam,
-    type StudentResult,
     type StudentSubject,
     type StudyDay,
 } from '@/components/student/dashboard-widgets';
@@ -60,8 +63,9 @@ export type Props = {
         photo: string | null;
     };
     kpis: {
-        average: number;
-        grade: string;
+        /** Of the latest result; none before it or while marks are missing. */
+        average: number | null;
+        grade: string | null;
         /** Against the exam before; none after the first exam. */
         trend: number | null;
         todayClasses: number;
@@ -94,6 +98,8 @@ export type Props = {
         /** Only when the madrasa has set a limit. */
         trend: 'steady' | 'dropping' | null;
     };
+    /** Only on the attendance page, and only for an account with a student. */
+    report?: FamilyAttendance | null;
     threads: {
         id: number;
         title: string;
@@ -263,9 +269,15 @@ export default function StudentDashboard(props: Props) {
                         href={results.url()}
                         value={
                             props.latestResult ? (
-                                <bdi>
-                                    {n(kpis.average)}% · {kpis.grade}
-                                </bdi>
+                                kpis.average === null ? (
+                                    t('exams.incompleteResult')
+                                ) : (
+                                    <bdi>
+                                        {[`${n(kpis.average)}%`, kpis.grade]
+                                            .filter(Boolean)
+                                            .join(' · ')}
+                                    </bdi>
+                                )
                             ) : (
                                 '—'
                             )

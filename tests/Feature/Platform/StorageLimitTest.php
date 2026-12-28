@@ -318,7 +318,8 @@ test('no new way to save a file goes past the check', function () {
     $past = collect(app('router')->getRoutes()->getRoutes())
         ->filter(fn (Route $route): bool => array_diff($route->methods(), ['GET', 'HEAD']) !== [] && ! in_array('web', $route->gatherMiddleware(), true))
         ->map(fn (Route $route): ?string => $route->getName())->filter(fn (?string $name): bool => $name === null || ! str_starts_with($name, 'boost.'))->sort()->values()->all();
-    expect($past)->toBe(['gateways.back', 'gateways.news', 'offline.sync'])
+    // The news of WhatsApp only changes how a message stands; it brings no file.
+    expect($past)->toBe(['gateways.back', 'gateways.news', 'offline.sync', 'webhooks.whatsapp'])
         ->and(app(Kernel::class)->getMiddlewareGroups()['web'])->toContain(EnsureStorageRoom::class);
 
     // Whoever adds one here: does a full madrasa refuse it? Add it to the test above, or say in EnsureStorageRoom why not.

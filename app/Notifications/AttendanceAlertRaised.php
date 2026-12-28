@@ -6,7 +6,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Messages\BroadcastMessage;
 use Illuminate\Notifications\Notification;
 
-/** News about attendance in the app, for the office or for a parent. */
+/** News about attendance or leave in the app. The category is what the notification centre sorts by. */
 class AttendanceAlertRaised extends Notification
 {
     use Queueable;
@@ -18,6 +18,7 @@ class AttendanceAlertRaised extends Notification
         private readonly string $url,
         private readonly string $action,
         private readonly ?int $studentId = null,
+        private readonly string $category = 'attendance',
     ) {}
 
     /** @return list<string> */
@@ -32,7 +33,7 @@ class AttendanceAlertRaised extends Notification
         return [
             'tenant_id' => $this->tenantId,
             'type' => 'attendance',
-            'category' => 'attendance',
+            'category' => $this->category,
             'title' => $this->title,
             'message' => $this->message,
             'action_url' => $this->url,

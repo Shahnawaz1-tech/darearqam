@@ -6,6 +6,8 @@ use App\Models\Student;
 use App\Models\StudentActivityLog;
 use App\Models\User;
 use App\Models\WifaqEntry;
+use App\Models\WifaqMark;
+use App\Models\WifaqPaper;
 use App\Support\Wifaq;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -14,6 +16,10 @@ use Illuminate\Support\Facades\DB;
  * Saves Wifaq numbers and results, whether typed on screen or read from a
  * spreadsheet. Only the fields given for a row are touched, and either every
  * row is saved or none is. Callers pass only entries the person may see.
+ *
+ * Where marks are given subject by subject, the totals are always their sum.
+ *
+ * @phpstan-type PaperMark array{marks: int|null, absent: bool}
  */
 class WifaqSheet
 {
@@ -22,13 +28,18 @@ class WifaqSheet
 
     /**
      * @param  Collection<int, WifaqEntry>  $entries  keyed by id, with their students
-     * @param  array<int, array<string, mixed>>  $changes  entry id => field => value
+     * @param  array<int, array<string, mixed>>  $changes  entry id => field => value; `papers` is paper id => marks, "absent" or nothing
      * @return array{saved: int, errors: array<int, array<string, string>>}
      */
     public function apply(Collection $entries, array $changes, User $user): array
     {
         return DB::transaction(function () use ($entries, $changes, $user): array {
-            WifaqEntry::query()->whereKey($entries->modelKeys())->lockForUpdate()->get(['id']);
+            // As they are now, not as they were when the page was opened.
+            foreach (WifaqEntry::query()->whereKey($entries->modelKeys())->lockForUpdate()->get() as $locked) {
+                $entries->get($locked->id)?->setRawAttributes($locked->getAttributes(), true);
+            }
+            $papers = WifaqPaper::query()->whereIn('year', $entries->pluck('year')->unique())->whereIn('level', $entries->pluck('level')->unique())->get();
+            $marks = WifaqMark::query()->whereIn('wifaq_entry_id', array_keys($changes))->orderBy('wifaq_paper_id')->get()->groupBy('wifaq_entry_id');
             $plan = [];
             $errors = [];
             $registrations = [];
@@ -39,7 +50,14 @@ class WifaqSheet
                 if ($entry === null || $entry->student === null) {
                     continue;
                 }
+                /** @var array<int, PaperMark> $had */
+                $had = $marks->get($entry->id)?->mapWithKeys(fn (WifaqMark $mark): array => [$mark->wifaq_paper_id => ['marks' => $mark->marks_obtained, 'absent' => $mark->is_absent]])->all() ?? [];
+                $own = $papers->where('year', $entry->year)->where('level', $entry->level)->keyBy('id');
+                [$has, $given, $paperError] = $this->subjects($entry, $own, $had, $given);
                 [$entryChange, $registration, $rowErrors] = $this->check($entry, $given);
+                if ($paperError !== null) {
+                    $rowErrors = ['papers' => $paperError, ...$rowErrors];
+                }
 
                 if ($registration !== false && $registration !== null) {
                     $taken = isset($registrations[$registration])
@@ -67,7 +85,7 @@ class WifaqSheet
                 if ($rowErrors !== []) {
                     $errors[$id] = $rowErrors;
                 } else {
-                    $plan[] = [$entry, $entryChange, $registration];
+                    $plan[] = [$entry, $entryChange, $registration, $had, $has, $own];
                 }
             }
 
@@ -76,7 +94,18 @@ class WifaqSheet
             }
 
             $saved = 0;
-            foreach ($plan as [$entry, $entryChange, $registration]) {
+            foreach ($plan as [$entry, $entryChange, $registration, $had, $has, $own]) {
+                $marksChanged = $had !== $has;
+                if ($marksChanged) {
+                    WifaqMark::query()->where('wifaq_entry_id', $entry->id)->whereIn('wifaq_paper_id', array_keys(array_diff_key($had, $has)))->delete();
+                    foreach ($has as $paperId => $mark) {
+                        if (($had[$paperId] ?? null) !== $mark) {
+                            WifaqMark::query()->updateOrCreate(['wifaq_entry_id' => $entry->id, 'wifaq_paper_id' => $paperId], ['marks_obtained' => $mark['marks'], 'is_absent' => $mark['absent']]);
+                        }
+                    }
+                    $named = fn (array $list): array => collect($list)->mapWithKeys(fn (array $mark, int $id): array => [$own[$id]->name => $mark['absent'] ? 'absent' : $mark['marks']])->all();
+                    $this->log($entry, $user, 'wifaq_marks', ['before' => $named($had), 'after' => $named($has)]);
+                }
                 $before = $entry->only(array_keys($entryChange));
                 $entry->fill($entryChange);
                 $changed = $entry->getDirty();
@@ -91,11 +120,75 @@ class WifaqSheet
                     $entry->student->forceFill(['wifaq_registration_number' => $registration])->save();
                 }
 
-                $saved += $changed !== [] || $numberChanged ? 1 : 0;
+                $saved += $changed !== [] || $numberChanged || $marksChanged ? 1 : 0;
             }
 
             return ['saved' => $saved, 'errors' => []];
         });
+    }
+
+    /** The total of an entry again, after the total of one of its subjects was changed. */
+    public function countAgain(WifaqEntry $entry, User $user): void
+    {
+        $marks = WifaqMark::query()->with('paper')->where('wifaq_entry_id', $entry->id)->get();
+        $before = $entry->marks_total;
+        $entry->update(['marks_total' => (int) $marks->sum(fn (WifaqMark $mark): int => $mark->paper->total_marks ?? 0)]);
+        $this->log($entry, $user, 'wifaq_result', ['before' => ['marks_total' => $before], 'after' => ['marks_total' => $entry->marks_total]]);
+    }
+
+    /**
+     * The marks by subject after the change, and the totals that follow from them.
+     *
+     * @param  Collection<int, WifaqPaper>  $papers  by id
+     * @param  array<int, PaperMark>  $had
+     * @param  array<string, mixed>  $given
+     * @return array{0: array<int, PaperMark>, 1: array<string, mixed>, 2: string|null} marks, given with the totals, an error
+     */
+    private function subjects(WifaqEntry $entry, Collection $papers, array $had, array $given): array
+    {
+        $has = $had;
+        $error = null;
+        foreach ((array) ($given['papers'] ?? []) as $paperId => $value) {
+            $paper = $papers->get($paperId);
+            $value = mb_strtolower(trim((string) $value));
+            if ($paper === null) {
+                $error = (string) __('This subject is not part of this darja.');
+            } elseif ($value === '') {
+                unset($has[$paperId]);
+            } elseif ($value === 'absent') {
+                $has[$paperId] = ['marks' => null, 'absent' => true];
+            } elseif (! ctype_digit($value) || (int) $value > $paper->total_marks) {
+                $error = (string) __(':subject: enter a whole number from 0 to :total.', ['subject' => $paper->name, 'total' => $paper->total_marks]);
+            } else {
+                $has[$paperId] = ['marks' => (int) $value, 'absent' => false];
+            }
+        }
+        unset($given['papers']);
+        ksort($has);
+        if ($error !== null) {
+            return [$has, $given, $error];
+        }
+        if ($had !== $has && $entry->published_at !== null) {
+            return [$has, $given, (string) __('This result is published. Unpublish it to correct it.')];
+        }
+        if ($has === []) {
+            // The last subject was cleared, and nobody typed a total instead.
+            return [$has, $had === [] ? $given : ['marks_obtained' => null, 'marks_total' => null, ...$given], null];
+        }
+
+        $sums = [
+            'marks_obtained' => array_sum(array_column($has, 'marks')),
+            'marks_total' => (int) $papers->only(array_keys($has))->sum('total_marks'),
+        ];
+        foreach ($sums as $field => $sum) {
+            $typed = trim((string) ($given[$field] ?? ''));
+            // An old total still standing in a spreadsheet is not something new.
+            if ($typed !== '' && $typed !== (string) $sum && $typed !== (string) $entry->{$field}) {
+                $error = (string) __('The marks by subject add up to :obtained out of :total.', ['obtained' => $sums['marks_obtained'], 'total' => $sums['marks_total']]);
+            }
+        }
+
+        return [$has, [...$given, ...$sums], $error];
     }
 
     /** @param array<string, mixed> $metadata */

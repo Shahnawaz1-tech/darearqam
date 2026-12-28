@@ -99,7 +99,7 @@ class AttendanceQrController extends Controller
             'desk' => ['date' => $desk['date'], 'session' => $desk['session'], 'direction' => $desk['direction'], 'mode' => $data['mode'] ?? ''],
             'today' => $clock->today(),
             'sessions' => array_map(fn (array $session): array => [
-                ...$session, 'state' => $desk['date'] === $clock->today() ? $clock->state([...$session, 'is_active' => true]) : 'open',
+                ...$session, 'state' => $desk['date'] === $clock->today() ? $clock->state([...$session, 'is_active' => true, 'remind_at' => null]) : 'open',
             ], $settings->options()),
             'may' => [
                 'date' => $checkIn->maySetDate($user),
@@ -113,29 +113,43 @@ class AttendanceQrController extends Controller
 
     public function reissue(Request $request, TenantContext $context, AttendanceQrCredentialService $credentials, string $type, int $subjectId): RedirectResponse
     {
+        [$tenantId, $subjectType] = $this->cardOf($request, $context, $type, $subjectId);
+        $credentials->rotate($tenantId, $subjectType, $subjectId);
+
+        return back()->with('success', __('QR ID reissued. The previous card no longer works.'));
+    }
+
+    /** A lost card stops working at once, without a new one being made. */
+    public function block(Request $request, TenantContext $context, AttendanceQrCredentialService $credentials, string $type, int $subjectId): RedirectResponse
+    {
+        $data = $request->validate(['blocked' => ['required', 'boolean']]);
+        [$tenantId, $subjectType] = $this->cardOf($request, $context, $type, $subjectId);
+        $credentials->block($tenantId, $subjectType, $subjectId, (bool) $data['blocked']);
+
+        return back()->with('success', $data['blocked'] ? __('The card is blocked. The scanner refuses it from now on.') : __('The card works again.'));
+    }
+
+    /** @return array{0: int, 1: string} Whose card it is, once it is clear that this person may change it. */
+    private function cardOf(Request $request, TenantContext $context, string $type, int $subjectId): array
+    {
         abort_unless(in_array($type, ['student', 'staff'], true), 404);
         $tenant = $context->current();
         abort_unless($tenant instanceof Tenant, 403);
+        $person = $type === 'student'
+            ? Student::query()->where('tenant_id', $tenant->id)->whereKey($subjectId)->where('status', 'active')->firstOrFail()
+            : $tenant->users()->whereKey($subjectId)->wherePivotIn('role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])->firstOrFail();
         $branchId = app(StudentAccess::class)->authorizedBranchId($request->user());
-        if ($type === 'student') {
-            $person = Student::query()->where('tenant_id', $tenant->id)->whereKey($subjectId)->where('status', 'active')->firstOrFail();
-            abort_unless($request->user()->isMadrasaAdmin() || ($branchId !== null && (int) $person->branch_id === $branchId), 403);
-            $subjectType = 'student';
-        } else {
-            $person = $tenant->users()->whereKey($subjectId)->wherePivotIn('role', [Tenant::ROLE_STAFF, Tenant::ROLE_MEMBER])->firstOrFail();
-            abort_unless($request->user()->isMadrasaAdmin() || ($branchId !== null && (int) $person->branch_id === $branchId), 403);
-            $subjectType = 'user';
-        }
-        $credentials->rotate((int) $tenant->id, $subjectType, (int) $person->id);
+        $of = $person instanceof Student ? $person->branch_id : $person->pivot->branch_id;
+        abort_unless($request->user()->isMadrasaAdmin() || ($branchId !== null && (int) $of === $branchId), 403);
 
-        return back()->with('success', __('QR ID reissued. The previous card no longer works.'));
+        return [(int) $tenant->id, $type === 'student' ? 'student' : 'user'];
     }
 
     public function scan(Request $request, TenantContext $context, QrCheckInService $checkIn, AttendanceSettings $settings, SessionClock $clock): RedirectResponse
     {
         $data = $request->validate([
             'token' => ['required', 'string', 'max:500', function (string $attribute, mixed $value, \Closure $fail): void {
-                if (! preg_match('/^[A-Za-z0-9]{64}$/', $this->tokenFrom($value))) {
+                if (! preg_match('/^(?:[A-Za-z0-9]{64}|\d{'.AttendanceQrCredentialService::BARCODE.'})$/D', $this->tokenFrom($value))) {
                     $fail(__('The QR code is invalid.'));
                 }
             }],

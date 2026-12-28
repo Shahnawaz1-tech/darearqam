@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable $from_date
  * @property CarbonImmutable $to_date
  * @property string $reason
+ * @property string|null $remarks Anything else the madrasa should know.
  * @property string $status
  * @property string|null $decision_note
  * @property int|null $decided_by
@@ -31,7 +32,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class LeaveRequest extends TenantOwnedModel
 {
     protected $fillable = [
-        'student_id', 'user_id', 'requested_by', 'from_date', 'to_date', 'reason', 'document_path', 'document_name',
+        'student_id', 'user_id', 'requested_by', 'from_date', 'to_date', 'reason', 'remarks', 'document_path', 'document_name',
         'status', 'decision_note', 'decided_by', 'decided_at',
     ];
 
@@ -81,6 +82,7 @@ class LeaveRequest extends TenantOwnedModel
             'fromDate' => $this->from_date->toDateString(),
             'toDate' => $this->to_date->toDateString(),
             'reason' => $this->reason,
+            'remarks' => $this->remarks,
             'status' => $this->status,
             'note' => $this->decision_note,
             'document' => $this->document_path === null ? null : [

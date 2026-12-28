@@ -33,6 +33,8 @@ A madrasa sets its own attendance sessions (up to eight a day, each with a name,
 
 Only student attendance enters this path. Absence and late arrival are told for each session, leave once a day, and only for today. The weekly and monthly reports (`ParentReports`) use the same log, with one row for each student and period, so a second "send to all" or a repeated hourly run of `SendAttendanceReports` does not send a report twice.
 
+Teachers are asked for a register that is not in, and the office hears which ones are missing (`SendAttendanceReminders`, every five minutes, for sessions with a time). Leave asked for in the app goes to the office and the responsible teachers. An approval changes a register that was handed in only when the office says so. Set-up, messages, WhatsApp and the scanner are described in [ATTENDANCE.md](ATTENDANCE.md).
+
 ### Hifz-ul-Quran
 
 `StudentHifzEnrollment` and `HifzLog` capture Hifz status and daily activity. Traditional Sabaq, Sabqi and Manzil must remain distinct activity types. Teacher-entered records and supervisor verification should remain the authority for completion; any scheduler may recommend revision only. Validate operational forms/exports against the actual migrated fields before extending schema.
@@ -74,15 +76,34 @@ Money entries are never deleted, so receipt and voucher numbers have no gaps. Th
 
 ### Exams, step by step
 
-1. **Create.** One form makes the exam for one class or several; every class gets its own exam with its own subjects.
+1. **Create.** One form makes the exam for an academic session and for one class or several, or for chosen sections of them. Every class gets its own exam with its own subjects. A last day for marks may be set.
 2. **Date sheet.** Date, time, hall and marks for each paper. "Fill the dates" gives every paper a day and leaves out the days off. Two papers at the same time, or a paper on a day off, are pointed out. "Show to students" makes it visible to students and parents.
-3. **Marks.** By subject, or the whole class on one sheet; `A` or `غ` means absent, and a column can be pasted from a spreadsheet. A blank sheet can be printed for the examiner.
-4. **Results.** The Results tab lists what is still missing and shows a preview to those who may publish. Teachers, students and parents see no result before publishing.
-5. **After publishing.** Marks and date sheet are locked. A correction needs a reason and is kept in History. Unpublishing also needs a reason.
+3. **Marks, first attempt.** A teacher sees the exams of the subjects they teach and enters, changes or removes marks as often as they like. `A` or `غ` means absent, and a column can be pasted from a spreadsheet. "Submit" sends the paper to the office. Every student needs a mark or absent before that.
+4. **Second attempt.** The teacher may correct the paper and submit it once more. After that the marks are locked for teachers. Both attempts are kept as they were.
+5. **Recheck.** For a locked mark the teacher asks with a reason. The office approves or rejects under "Recheck requests". Approval opens that one mark of that one student, once, for the teacher who asked. It locks again as soon as the correction is saved.
+6. **Office.** Owner, admin and branch admin (for their branch) may enter, change or remove any mark, and may open a whole paper for another attempt. Changing a submitted or published mark needs a reason. Everything is kept under History with the old mark, the new mark, the person, the time and the reason.
+7. **Results.** Totals, percentage, grade, pass or fail and positions are worked out by the server and follow every change of a mark. The Results tab shows the class, each section and each subject, and lists what is still missing. Teachers see no totals, and students and parents no result, before publishing. With marks missing, publishing needs an extra confirmation and a reason; those students are shown as "Incomplete", without percentage, grade or position.
+8. **After publishing.** Teachers cannot change marks. The date sheet is locked. A correction by the office needs a reason. Unpublishing also needs a reason.
 
-An exam can be deleted only by the madrasa's owner or admin, and only while it has no marks and was never published. Any other unwanted exam is cancelled with a reason and stays on record.
+Who enters a paper: the teacher named for the subject in that section, else the teacher of the subject. If nobody is named, the teacher of the section or of the class, else any teacher who has the class.
+
+An exam can be deleted only by the madrasa's owner or admin, and only while it has no marks and was never published. Any other unwanted exam is cancelled with a reason and stays on record. A subject or section that an exam uses cannot be deleted.
 
 Prints (A4): date sheet, blank marks sheet, result sheet of the class, result cards, Wifaq admission list, Wifaq results and Wifaq result card.
+
+### Wifaq ul Madaris, step by step
+
+Wifaq publishes no interface for other software that we could find (checked December 2026), so the office records what Wifaq announces. The app never invents or fetches a result.
+
+1. **List.** Choose the exam year and darja, and add students of the madrasa to the list. It says which details Wifaq will ask for are missing.
+2. **Numbers.** Registration and roll numbers, on the page or by spreadsheet.
+3. **Subjects.** "Subjects" holds the papers of the darja in that year with their total marks. The subjects of the last year are offered to start with.
+4. **Results.** Marks by subject, or the totals alone, with the grade and the result as Wifaq announced them. With marks by subject the totals add up by themselves. The spreadsheet has a column for each subject.
+5. **Publish.** Only then students, parents and the website see the results. Published results are locked until they are hidden again. Every change is kept in the activity of the student.
+
+### Results for students and parents
+
+The results page of a student, and the same tab for a parent, has two parts that are never mixed: "Madrasa exams" and "Wifaq ul Madaris". Each result has its session, class and section of that time or roll and registration number, marks by subject, total, percentage, grade and status. It can be searched, and filtered by session. Visitors of the website can look up one result with two numbers that belong to the same student.
 
 ### Parent access
 

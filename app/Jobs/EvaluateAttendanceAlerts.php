@@ -6,10 +6,9 @@ use App\Models\Attendance;
 use App\Models\AttendanceAlertLog;
 use App\Models\Student;
 use App\Models\Tenant;
-use App\Models\User;
-use App\Notifications\AttendanceAlertRaised;
 use App\Services\Attendance\AlertSettings;
 use App\Services\Attendance\AlertText;
+use App\Services\Attendance\AttendanceNews;
 use App\Services\Attendance\AttendanceSettings;
 use App\Services\Attendance\Days;
 use App\Services\Attendance\Rate;
@@ -127,8 +126,8 @@ class EvaluateAttendanceAlerts implements ShouldQueue
                 $late[] = ['type' => 'late_today', 'key' => "late_today:{$this->date}:{$this->session}", 'count' => 1];
             }
         }
-        // A whole day of leave is one message, not one for each session.
-        if ($settings['tell_leave'] && $isToday && $record->status === 'leave') {
+        // A whole day of leave is one message, not one for each session. Of a leave they asked for the parents have the answer.
+        if ($settings['tell_leave'] && $isToday && $record->status === 'leave' && ! ($settings['tell_leave_answer'] && $record->leave_request_id !== null)) {
             $leave[] = ['type' => 'leave_today', 'key' => "leave_today:{$this->date}", 'count' => 1];
         }
         if ($settings['tell_early'] && $isToday && $record->check_out !== null && in_array($record->status, AttendanceSettings::ATTENDED, true)
@@ -182,24 +181,12 @@ class EvaluateAttendanceAlerts implements ShouldQueue
 
     private function tellOffice(Tenant $tenant, Student $student, AttendanceAlertLog $log, int $days): void
     {
-        $office = $tenant->users()->wherePivotIn('role', [Tenant::ROLE_OWNER, Tenant::ROLE_ADMIN])->wherePivotNull('suspended_at')->get();
-        if ($student->branch_id !== null) {
-            $office = $office->concat($tenant->users()->wherePivot('role', Tenant::ROLE_BRANCH_ADMIN)
-                ->wherePivot('branch_id', $student->branch_id)->wherePivotNull('suspended_at')->get());
-        }
+        $news = app(AttendanceNews::class);
         $session = app(AttendanceSettings::class)->name($log->session);
-        foreach ($office as $person) {
-            /** @var User $person */
-            $locale = (string) ($person->getAttribute('locale') ?: $tenant->default_locale ?: config('app.locale'));
-            try {
-                $person->notify(new AttendanceAlertRaised($tenant->id, AlertText::title($log->alert_type, $locale),
-                    AlertText::message($log->alert_type, $student->name, $this->date, $session, $log->occurrences, $days, $locale),
-                    "/admin/students/{$student->id}", (string) __('View student', [], $locale)));
-            } catch (\Throwable $exception) {
-                logger()->warning('Could not notify the office of an attendance alert.', [
-                    'tenant_id' => $tenant->id, 'notification_user_id' => $person->id, 'error' => $exception->getMessage(),
-                ]);
-            }
-        }
+        $news->tell($tenant, $news->office($tenant, $student->branch_id), 'attendance', fn (string $locale): array => [
+            'title' => AlertText::title($log->alert_type, $locale),
+            'text' => AlertText::message($log->alert_type, $student->name, $this->date, $session, $log->occurrences, $days, $locale),
+            'url' => "/admin/students/{$student->id}", 'action' => (string) __('View student', [], $locale),
+        ], null);
     }
 }

@@ -57,7 +57,8 @@ export function formatDateTime(value: string, locale: string): string {
 export function useSave() {
     const [processing, setProcessing] = useState(false);
 
-    const options = (done?: () => void) => ({
+    /** `finished` runs whether it was saved or refused. Do not replace onFinish itself: the button would stay busy. */
+    const options = (done?: () => void, finished?: () => void) => ({
         preserveScroll: true,
         preserveState: true,
         onStart: () => setProcessing(true),
@@ -69,7 +70,10 @@ export function useSave() {
         onError: (failed: Record<string, string>) => {
             if (failed.message) toast.error(failed.message);
         },
-        onFinish: () => setProcessing(false),
+        onFinish: () => {
+            setProcessing(false);
+            finished?.();
+        },
     });
 
     return { processing, options };

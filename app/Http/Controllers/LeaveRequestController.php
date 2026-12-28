@@ -6,6 +6,8 @@ use App\Http\Controllers\Concerns\ActsInMadrasa;
 use App\Models\LeaveRequest;
 use App\Models\StaffAttendance;
 use App\Models\User;
+use App\Services\Attendance\AttendanceSettings;
+use App\Services\Attendance\MarkingRules;
 use App\Services\Attendance\Register;
 use App\Services\LeaveRequestService;
 use App\Support\ClassAccess;
@@ -31,6 +33,8 @@ class LeaveRequestController extends Controller
         private readonly ClassAccess $classes,
         private readonly StudentAccess $students,
         private readonly LeaveRequestService $leaves,
+        private readonly AttendanceSettings $settings,
+        private readonly MarkingRules $rules,
     ) {}
 
     public function index(Request $request): Response
@@ -68,7 +72,9 @@ class LeaveRequestController extends Controller
                 'askedAt' => $leave->created_at?->toIso8601String(),
                 'decidedBy' => $leave->decider?->name,
                 'days' => (int) $leave->from_date->diffInDays($leave->to_date) + 1,
-                'canAnswer' => $leave->user_id !== $user->id,
+                'canAnswer' => $leave->user_id !== $user->id && (! $isTeacher || $this->settings->all()['leave_by_teachers']),
+                // Only the office may change what was handed in.
+                'handedIn' => $isTeacher || $leave->status === 'rejected' ? 0 : $this->leaves->handedIn($leave),
             ]);
 
         return Inertia::render('leave/index', [
@@ -91,15 +97,20 @@ class LeaveRequestController extends Controller
     public function update(Request $request, LeaveRequest $leave): RedirectResponse
     {
         abort_unless($this->mayAnswer($this->user($request), $leave) && ($leave->user_id === null || ! $request->routeIs('teacher.*')), 403);
+        abort_unless($this->rules->isOffice($this->user($request)) || $this->settings->all()['leave_by_teachers'], 403);
         $data = $request->validate([
             'status' => ['required', Rule::in(['approved', 'rejected'])],
             'note' => ['nullable', 'string', 'max:1000'],
+            'correct_handed_in' => ['nullable', 'boolean'],
         ]);
-        $result = $this->leaves->answer($this->tenant(), $leave, $this->user($request), $data['status'], $data['note'] ?? null);
+        $corrects = $request->boolean('correct_handed_in');
+        abort_if($corrects && ! $this->rules->isOffice($this->user($request)), 403);
+        $result = $this->leaves->answer($this->tenant(), $leave, $this->user($request), $data['status'], $data['note'] ?? null, $corrects);
 
         return back()->with('success', implode(' ', array_filter([
             $data['status'] === 'approved' ? __('Leave approved.') : __('Leave refused.'),
             $result['changed'] === 0 ? null : trans_choice(':count saved attendance record was changed.|:count saved attendance records were changed.', $result['changed'], ['count' => $result['changed']]),
+            $result['handed_in'] === 0 ? null : trans_choice(':count absence is in a register that was handed in. It was not changed.|:count absences are in registers that were handed in. They were not changed.', $result['handed_in'], ['count' => $result['handed_in']]),
             $result['left'] === 0 ? null : trans_choice(':count record still says leave. Check it in the register.|:count records still say leave. Check them in the register.', $result['left'], ['count' => $result['left']]),
         ])));
     }

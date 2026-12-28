@@ -4,13 +4,19 @@ import { Field, FormButtons, useSave } from '@/components/classwork/shared';
 import { FormDialog, useErrors } from '@/components/finance/dialogs';
 import InputError from '@/components/input-error';
 import { useI18n } from '@/lib/i18n';
-import { inputClass, typeKey, type ExamHeader } from './shared';
+import {
+    inputClass,
+    typeKey,
+    type ExamHeader,
+    type SessionChoice,
+} from './shared';
 
 export type ClassChoice = {
     id: number;
     name: string;
     students: number;
     subjects: number;
+    sections: { id: number; name: string }[];
 };
 
 /** Makes an exam for one class or for many at once, or changes one. */
@@ -19,7 +25,8 @@ export function ExamForm({
     exam,
     classes = [],
     types,
-    years,
+    sessions,
+    sections,
     onClose,
 }: {
     base: string;
@@ -27,33 +34,48 @@ export function ExamForm({
     exam?: ExamHeader;
     classes?: ClassChoice[];
     types: string[];
-    years: string[];
+    sessions: SessionChoice[];
+    /** The sections of the class of an exam that is changed. */
+    sections?: { id: number; name: string }[];
     onClose: () => void;
 }) {
     const { t, n } = useI18n();
     const errors = useErrors();
     const { processing, options } = useSave();
-    const suggest = (type: string, year: string) =>
-        `${t(typeKey(type))} ${year}`.trim();
+    const suggest = (type: string, sessionId: string) =>
+        `${t(typeKey(type))} ${sessions.find((item) => String(item.id) === sessionId)?.name ?? ''}`.trim();
+    const now = String(
+        (sessions.find((item) => item.current) ?? sessions[0])?.id ?? '',
+    );
     const [form, setForm] = useState(() => ({
         type: exam?.type ?? 'midterm',
-        title: exam?.title ?? suggest('midterm', years[0] ?? ''),
+        title: exam?.title ?? suggest('midterm', now),
         exam_date: exam?.examDate ?? '',
-        academic_year: exam?.academicYear ?? years[0] ?? '',
+        academic_session_id: exam ? String(exam.academicSessionId ?? '') : now,
+        marks_due_on: exam?.marksDueOn ?? '',
         hall: exam?.hall ?? '',
     }));
     const [chosen, setChosen] = useState<number[]>(
         classes.length === 1 ? [classes[0].id] : [],
     );
+    // The sections that write it. None named: the whole class.
+    const [only, setOnly] = useState<number[]>(
+        exam?.sections.map((section) => section.id) ?? [],
+    );
+    const locked = exam?.status === 'published';
     const set = (change: Partial<typeof form>) =>
         setForm((current) => {
             const next = { ...current, ...change };
             // The name follows the type and year until someone types their own.
             const own =
-                current.title !== suggest(current.type, current.academic_year);
+                current.title !==
+                suggest(current.type, current.academic_session_id);
 
             return !exam && !own && change.title === undefined
-                ? { ...next, title: suggest(next.type, next.academic_year) }
+                ? {
+                      ...next,
+                      title: suggest(next.type, next.academic_session_id),
+                  }
                 : next;
         });
     const classError = Object.entries(errors).find(([key]) =>
@@ -62,11 +84,27 @@ export function ExamForm({
 
     function submit() {
         if (exam) {
-            router.patch(`${base}/${exam.id}`, form, options(onClose));
+            router.patch(
+                `${base}/${exam.id}`,
+                sections && !locked ? { ...form, section_ids: only } : form,
+                options(onClose),
+            );
         } else if (chosen.length > 0) {
             router.post(
                 base,
-                { ...form, class_ids: chosen },
+                {
+                    ...form,
+                    class_ids: chosen,
+                    section_ids: only.filter((id) =>
+                        classes.some(
+                            (item) =>
+                                chosen.includes(item.id) &&
+                                item.sections.some(
+                                    (section) => section.id === id,
+                                ),
+                        ),
+                    ),
+                },
                 {
                     ...options(onClose),
                     preserveScroll: false,
@@ -116,25 +154,25 @@ export function ExamForm({
                     onChange={(event) => set({ title: event.target.value })}
                 />
             </Field>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2">
                 <Field
-                    label={t('exams.field.year')}
-                    error={errors.academic_year}
+                    label={t('exams.field.session')}
+                    error={errors.academic_session_id}
                 >
-                    <input
+                    <select
                         className={inputClass}
-                        maxLength={20}
-                        list="exam-years"
-                        value={form.academic_year}
+                        value={form.academic_session_id}
                         onChange={(event) =>
-                            set({ academic_year: event.target.value })
+                            set({ academic_session_id: event.target.value })
                         }
-                    />
-                    <datalist id="exam-years">
-                        {years.map((year) => (
-                            <option key={year} value={year} />
+                    >
+                        <option value="">{t('exams.noSession')}</option>
+                        {sessions.map((item) => (
+                            <option key={item.id} value={item.id}>
+                                {item.name}
+                            </option>
                         ))}
-                    </datalist>
+                    </select>
                 </Field>
                 <Field label={t('exams.startsOn')} error={errors.exam_date}>
                     <input
@@ -155,7 +193,30 @@ export function ExamForm({
                         onChange={(event) => set({ hall: event.target.value })}
                     />
                 </Field>
+                <Field
+                    label={t('exams.dueOn')}
+                    hint={t('exams.dueOnHint')}
+                    error={errors.marks_due_on}
+                >
+                    <input
+                        type="date"
+                        className={inputClass}
+                        value={form.marks_due_on}
+                        onChange={(event) =>
+                            set({ marks_due_on: event.target.value })
+                        }
+                    />
+                </Field>
             </div>
+
+            {exam && sections && sections.length > 1 && (
+                <SectionPicks
+                    sections={sections}
+                    chosen={only}
+                    disabled={locked}
+                    onChange={setOnly}
+                />
+            )}
 
             {!exam && (
                 <fieldset className="min-w-0">
@@ -215,13 +276,27 @@ export function ExamForm({
                                               })}
                                     </span>
                                 </label>
+                                {chosen.includes(item.id) &&
+                                    item.sections.length > 1 && (
+                                        <div className="px-3 ps-10 pb-3">
+                                            <SectionPicks
+                                                sections={item.sections}
+                                                chosen={only}
+                                                onChange={setOnly}
+                                            />
+                                        </div>
+                                    )}
                             </li>
                         ))}
                     </ul>
                     <InputError message={classError} className="mt-1" />
                 </fieldset>
             )}
-            <InputError message={errors.exam} />
+            <InputError
+                message={
+                    errors.section_ids ?? errors['section_ids.0'] ?? errors.exam
+                }
+            />
             <FormButtons
                 label={
                     exam
@@ -235,5 +310,65 @@ export function ExamForm({
                 onCancel={onClose}
             />
         </FormDialog>
+    );
+}
+
+/** The whole class, or only the sections that are chosen here. */
+function SectionPicks({
+    sections,
+    chosen,
+    disabled = false,
+    onChange,
+}: {
+    sections: { id: number; name: string }[];
+    /** May name sections of other classes too; they are left as they are. */
+    chosen: number[];
+    disabled?: boolean;
+    onChange: (ids: number[]) => void;
+}) {
+    const { t } = useI18n();
+    const own = sections.filter((section) => chosen.includes(section.id));
+    const others = chosen.filter(
+        (id) => !sections.some((section) => section.id === id),
+    );
+    const look =
+        'cursor-pointer rounded-full border border-border bg-background px-3 py-1 text-xs font-medium transition-colors has-checked:border-brand has-checked:bg-brand/10 has-checked:text-brand-ink has-disabled:cursor-not-allowed has-disabled:opacity-60 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring';
+
+    return (
+        <fieldset disabled={disabled}>
+            <legend className="mb-1 text-xs font-medium text-muted-foreground">
+                {t('exams.forSections')}
+            </legend>
+            <div className="flex flex-wrap gap-2">
+                <label className={look}>
+                    <input
+                        type="checkbox"
+                        className="sr-only"
+                        checked={own.length === 0}
+                        onChange={() => onChange(others)}
+                    />
+                    {t('exams.wholeClass')}
+                </label>
+                {sections.map((section) => (
+                    <label key={section.id} className={look}>
+                        <input
+                            type="checkbox"
+                            className="sr-only"
+                            checked={chosen.includes(section.id)}
+                            onChange={(event) =>
+                                onChange(
+                                    event.target.checked
+                                        ? [...chosen, section.id]
+                                        : chosen.filter(
+                                              (id) => id !== section.id,
+                                          ),
+                                )
+                            }
+                        />
+                        <bdi>{section.name}</bdi>
+                    </label>
+                ))}
+            </div>
+        </fieldset>
     );
 }

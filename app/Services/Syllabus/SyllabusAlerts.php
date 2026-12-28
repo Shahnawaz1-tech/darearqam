@@ -9,6 +9,7 @@ use App\Models\TeachingEntry;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Notifications\SyllabusAlertRaised;
+use App\Support\LocaleManager;
 use App\Tenancy\PlatformDatabase;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
@@ -283,7 +284,7 @@ class SyllabusAlerts
         }
         /** @var Tenant $tenant */
         $tenant = $this->context->current();
-        $locale = (string) ($user->getAttribute('locale') ?: $tenant->default_locale ?: config('app.locale'));
+        $locale = LocaleManager::of($user, $tenant);
         $channel = $this->settings->all()['channel'];
 
         $alert = SyllabusAlert::create([

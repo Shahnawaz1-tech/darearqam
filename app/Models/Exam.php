@@ -6,6 +6,7 @@ use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 use App\Models\Scopes\TenantScope;
@@ -24,6 +25,7 @@ class Exam extends Model
         'class_id', 'title', 'type', 'exam_date', 'session', 'academic_year',
         'starts_at', 'ends_at', 'hall', 'is_published', 'published_at', 'is_demo',
         'result_rules', 'cancelled_at', 'cancel_reason', 'datesheet_announced_at',
+        'academic_session_id', 'marks_due_on',
     ];
 
     protected $casts = [
@@ -35,6 +37,7 @@ class Exam extends Model
         'result_rules' => 'array',
         'cancelled_at' => 'datetime',
         'datesheet_announced_at' => 'datetime',
+        'marks_due_on' => 'date',
     ];
 
     /** @return BelongsTo<MadrasaClass, $this> */
@@ -43,9 +46,53 @@ class Exam extends Model
         return $this->belongsTo(MadrasaClass::class, 'class_id');
     }
 
+    /** @return BelongsTo<AcademicSession, $this> */
+    public function academicSession(): BelongsTo
+    {
+        return $this->belongsTo(AcademicSession::class);
+    }
+
+    /**
+     * The sections it is for. None: the whole class.
+     *
+     * @return BelongsToMany<StudentSection, $this>
+     */
+    public function sections(): BelongsToMany
+    {
+        return $this->belongsToMany(StudentSection::class, 'exam_sections', 'exam_id', 'section_id')->withTimestamps()->orderBy('student_sections.name');
+    }
+
+    /** @return list<int>|null Null: the whole class. */
+    public function sectionIds(): ?array
+    {
+        $ids = array_values(array_map(intval(...), $this->sections->modelKeys()));
+
+        return $ids === [] ? null : $ids;
+    }
+
+    /** @param list<int> $ids Of its class. None: the whole class. */
+    public function limitTo(array $ids): void
+    {
+        $this->sections()->syncWithPivotValues($ids, ['tenant_id' => $this->tenant_id]);
+        $this->unsetRelation('sections');
+    }
+
     public function results(): HasMany
     {
         return $this->hasMany(Result::class);
+    }
+
+    /**
+     * Without the exams held only for sections a teacher does not have.
+     *
+     * @param  Builder<self>  $query
+     * @param  array<int, list<int>>  $limits  Class id => sections, for classes the teacher has in part
+     * @return Builder<self>
+     */
+    public function scopeForSections(Builder $query, array $limits): Builder
+    {
+        return $limits === [] ? $query : $query->where(fn (Builder $own) => $own->whereNotIn('exams.class_id', array_keys($limits))->orWhereDoesntHave('sections')
+            ->orWhereHas('sections', fn (Builder $section) => $section->whereIn('student_sections.id', array_merge(...array_values($limits)))));
     }
 
     public function scopePublished($query)
@@ -72,6 +119,7 @@ class Exam extends Model
             ->leftJoin('exam_subjects', 'exam_subjects.exam_id', '=', 'exams.id')
             ->where(fn (Builder $query) => $query->whereNotNull('exams.datesheet_announced_at')->orWhere('exams.is_published', true))
             ->where(fn (Builder $query) => $query->whereNull('exam_subjects.subject_id')->orWhereNotIn('exam_subjects.subject_id', $others))
+            ->where(fn (Builder $query) => $query->whereDoesntHave('sections')->orWhereHas('sections', fn (Builder $own) => $own->where('student_sections.id', $student->section_id)))
             ->whereRaw('date(COALESCE(exam_subjects.date, exams.exam_date)) >= ?', [$today])
             ->orderByRaw('COALESCE(exam_subjects.date, exams.exam_date)')->orderBy('exam_subjects.time')->orderBy('exam_subjects.id')->limit($limit)
             ->toBase()->get([

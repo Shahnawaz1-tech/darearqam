@@ -3,10 +3,12 @@ import {
     CheckCircle2,
     Download,
     Eraser,
+    History,
     LayoutGrid,
     ListChecks,
     Lock,
     Printer,
+    Search,
     UserX,
 } from 'lucide-react';
 import {
@@ -19,12 +21,19 @@ import { useSave } from '@/components/classwork/shared';
 import { useErrors } from '@/components/finance/dialogs';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
+import { isolate } from '@/lib/utils';
 import { SaveBar } from './date-sheet-tab';
+import { MarkHistory, type OneMark } from './mark-history';
+import { PaperStatus } from './paper-status';
+import { AskRecheck, CorrectMark } from './recheck-dialogs';
 import {
     cardClass,
     gradeFor,
     inputClass,
+    isAbsentWord,
+    latinDigits,
     percent,
+    RecheckPill,
     writesPaper,
     type ExamStudent,
     type Paper,
@@ -41,20 +50,25 @@ type Props = {
     editable: boolean;
     published: boolean;
     cancelled: boolean;
+    entry: Entry;
+    /** The last day for teachers to enter marks. */
+    dueOn: string | null;
+    /** A teacher may ask the office to open one locked mark. */
+    canAsk: boolean;
+    sections: { id: number; name: string }[];
+    markHistory: OneMark | null;
+};
+export type Entry = {
+    /** Why teachers cannot enter marks at all. */
+    closed: 'cancelled' | 'published' | 'late' | null;
+    attempts: number;
+    office: boolean;
 };
 
-/** What a teacher types for a student who did not come: A, or غ. */
-const ABSENT = /^(a|ab|abs|absent|غ|غیر حاضر|غائب)$/i;
 const bad = (edit: Edit, total: number) =>
     !edit.absent &&
     edit.marks !== '' &&
     (!/^\d+$/.test(edit.marks) || Number(edit.marks) > total);
-
-/** An Urdu or Arabic keyboard types ۴۵ or ٤٥ for 45. */
-const latinDigits = (text: string) =>
-    text
-        .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0))
-        .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660));
 
 /**
  * Marks for one subject at a time, the way answer sheets are checked, or for
@@ -63,17 +77,34 @@ const latinDigits = (text: string) =>
 export function MarksTab({
     url,
     papers,
-    students,
+    students: everyone,
     rules,
     editable,
     published,
     cancelled,
+    entry,
+    dueOn,
+    canAsk,
+    sections,
+    markHistory,
 }: Props) {
     const { t, n } = useI18n();
     const errors = useErrors();
     const { processing, options } = useSave();
     const box = useRef<HTMLDivElement>(null);
-    const [subjectId, setSubjectId] = useState(papers[0]?.subject_id ?? 0);
+    // A teacher starts with a paper that still waits for them.
+    const [subjectId, setSubjectId] = useState(
+        (
+            papers.find(
+                (item) => !entry.office && item.state.mine && item.state.open,
+            ) ?? papers[0]
+        )?.subject_id ?? 0,
+    );
+    const [search, setSearch] = useState('');
+    const [sectionId, setSectionId] = useState('');
+    const [asking, setAsking] = useState<ExamStudent | null>(null);
+    const [opened, setOpened] = useState<ExamStudent | null>(null);
+    const [looking, setLooking] = useState<string | null>(null);
     const [view, setView] = useState<'subject' | 'class'>('subject');
     const [edits, setEdits] = useState<Record<string, Edit>>({});
     const [reason, setReason] = useState('');
@@ -82,6 +113,17 @@ export function MarksTab({
     const open = editable && (!published || correcting);
     const paper =
         papers.find((item) => item.subject_id === subjectId) ?? papers[0];
+    const canWrite = (student: ExamStudent, id: number) =>
+        open && !student.locked.includes(id);
+    const words = search.trim().toLowerCase();
+    const students = everyone.filter(
+        (student) =>
+            (sectionId === '' || String(student.sectionId) === sectionId) &&
+            (words === '' ||
+                [student.name, student.father, student.number].some((value) =>
+                    value?.toLowerCase().includes(words),
+                )),
+    );
 
     const saved = (student: ExamStudent, id: number): Edit => {
         const mark = student.marks[id];
@@ -101,7 +143,7 @@ export function MarksTab({
 
     const changed = Object.entries(edits).flatMap(([key, edit]) => {
         const [studentId, id] = key.split(':').map(Number);
-        const student = students.find((item) => item.id === studentId);
+        const student = everyone.find((item) => item.id === studentId);
         if (!student) return [];
         const before = saved(student, id);
 
@@ -117,18 +159,36 @@ export function MarksTab({
         ),
     ).length;
     useLeaveGuard(changed.length > 0);
+    // The office says why when it changes what a teacher has handed in.
+    const needsReason =
+        changed.length > 0 &&
+        (published ||
+            (entry.office &&
+                changed.some((item) => {
+                    const student = everyone.find(
+                        (one) => one.id === item.studentId,
+                    );
+
+                    return (
+                        student?.marks[item.subjectId] !== undefined &&
+                        (student.attempts[item.subjectId] ?? 0) > 0
+                    );
+                })));
 
     if (!paper) {
         return <Empty text={t('exams.noSubjects')} />;
     }
-    if (students.length === 0) {
+    if (everyone.length === 0) {
         return <Empty text={t('exams.noStudents')} />;
     }
 
     /** The students who write this paper: not every section learns every subject. */
-    const sitting = (id: number) =>
-        students.filter((student) => writesPaper(student, id));
-    const writers = sitting(paper.subject_id);
+    const sitting = (id: number, from = everyone) =>
+        from.filter((student) => writesPaper(student, id));
+    const writers = sitting(paper.subject_id, students);
+    const mayWrite = writers.filter((student) =>
+        canWrite(student, paper.subject_id),
+    );
     const done = writers.filter((student) =>
         isDone(student, paper.subject_id),
     ).length;
@@ -146,7 +206,7 @@ export function MarksTab({
     }
 
     const read = (text: string): Edit =>
-        ABSENT.test(text.trim())
+        isAbsentWord(text.trim())
             ? { marks: '', absent: true }
             : { marks: latinDigits(text.trim()), absent: false };
 
@@ -173,7 +233,8 @@ export function MarksTab({
 
                     return student &&
                         target &&
-                        writesPaper(student, target.subject_id)
+                        writesPaper(student, target.subject_id) &&
+                        canWrite(student, target.subject_id)
                         ? [
                               [student, target.subject_id, read(cell)] as [
                                   ExamStudent,
@@ -203,14 +264,14 @@ export function MarksTab({
         }[event.key];
         if (!step) return;
         event.preventDefault();
-        // Past the papers that a student does not write.
+        // Past the papers that a student does not write or that are locked.
         for (
             let [down, across] = [row + step[0], column + step[1]];
             down in students && across in papers;
             down += step[0], across += step[1]
         ) {
             const next = box.current?.querySelector<HTMLInputElement>(
-                `[data-cell="${down}:${across}"]`,
+                `[data-cell="${down}:${across}"]:not(:disabled)`,
             );
             if (next) {
                 next.focus();
@@ -242,6 +303,16 @@ export function MarksTab({
                 setCorrecting(false);
             }),
         );
+    }
+
+    const oneMark = (student: ExamStudent) =>
+        `${student.id}-${paper.subject_id}`;
+    function look(student: ExamStudent) {
+        setLooking(oneMark(student));
+        router.reload({
+            only: ['markHistory'],
+            data: { mark: oneMark(student) },
+        });
     }
 
     return (
@@ -321,6 +392,47 @@ export function MarksTab({
                     </span>
                 </div>
 
+                {(everyone.length > 10 || sections.length > 1) && (
+                    <div className="flex flex-wrap gap-2 border-b border-border p-3">
+                        <span className="relative min-w-48 flex-1 sm:max-w-xs">
+                            <Search
+                                aria-hidden="true"
+                                className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                            />
+                            <input
+                                type="search"
+                                dir="auto"
+                                className={`${inputClass} !ps-9`}
+                                aria-label={t('exams.findStudent')}
+                                placeholder={t('exams.findStudent')}
+                                value={search}
+                                onChange={(event) =>
+                                    setSearch(event.target.value)
+                                }
+                            />
+                        </span>
+                        {sections.length > 1 && (
+                            <select
+                                className={`${inputClass} !w-auto`}
+                                aria-label={t('exams.section')}
+                                value={sectionId}
+                                onChange={(event) =>
+                                    setSectionId(event.target.value)
+                                }
+                            >
+                                <option value="">
+                                    {t('exams.allSections')}
+                                </option>
+                                {sections.map((section) => (
+                                    <option key={section.id} value={section.id}>
+                                        {section.name}
+                                    </option>
+                                ))}
+                            </select>
+                        )}
+                    </div>
+                )}
+
                 {view === 'subject' && (
                     <>
                         <div
@@ -346,7 +458,14 @@ export function MarksTab({
                                         className={`inline-flex min-h-9 shrink-0 items-center gap-2 rounded-xl border px-3 text-sm font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${on ? 'border-brand bg-brand text-brand-foreground' : 'border-border bg-background hover:border-brand/40'}`}
                                     >
                                         <bdi>{item.name}</bdi>
-                                        {count === group.length ? (
+                                        {item.state.status === 'locked' ? (
+                                            <Lock
+                                                className="size-4"
+                                                aria-label={t(
+                                                    'exams.paper.locked',
+                                                )}
+                                            />
+                                        ) : count === group.length ? (
                                             <CheckCircle2
                                                 className={`size-4 ${on ? '' : 'text-success-ink'}`}
                                                 aria-label={t(
@@ -365,6 +484,19 @@ export function MarksTab({
                                 );
                             })}
                         </div>
+                        {!cancelled && (
+                            <PaperStatus
+                                key={paper.subject_id}
+                                url={url.replace(
+                                    /marks$/,
+                                    `papers/${paper.subject_id}`,
+                                )}
+                                paper={paper}
+                                entry={entry}
+                                dueOn={dueOn}
+                                unsaved={changed.length > 0}
+                            />
+                        )}
                         <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3">
                             <p
                                 className="text-sm text-muted-foreground"
@@ -383,15 +515,18 @@ export function MarksTab({
                                     marks: n(paper.passing_marks),
                                 })}
                             </p>
-                            {open && (
+                            {mayWrite.length > 0 && (
                                 <span className="flex flex-wrap gap-2">
-                                    {done < writers.length && (
+                                    {mayWrite.some(
+                                        (student) =>
+                                            !isDone(student, paper.subject_id),
+                                    ) && (
                                         <Button
                                             size="sm"
                                             variant="ghost"
                                             onClick={() =>
                                                 write(
-                                                    writers
+                                                    mayWrite
                                                         .filter(
                                                             (student) =>
                                                                 !isDone(
@@ -414,33 +549,42 @@ export function MarksTab({
                                             {t('exams.fillAbsent')}
                                         </Button>
                                     )}
-                                    {done > 0 && !published && (
-                                        <Button
-                                            size="sm"
-                                            variant="ghost"
-                                            onClick={() =>
-                                                write(
-                                                    writers.map((student) => [
-                                                        student,
-                                                        paper.subject_id,
-                                                        {
-                                                            marks: '',
-                                                            absent: false,
-                                                        },
-                                                    ]),
-                                                )
-                                            }
-                                        >
-                                            <Eraser aria-hidden="true" />
-                                            {t('exams.clearSubject')}
-                                        </Button>
-                                    )}
+                                    {!published &&
+                                        mayWrite.some((student) =>
+                                            isDone(student, paper.subject_id),
+                                        ) && (
+                                            <Button
+                                                size="sm"
+                                                variant="ghost"
+                                                onClick={() =>
+                                                    write(
+                                                        mayWrite.map(
+                                                            (student) => [
+                                                                student,
+                                                                paper.subject_id,
+                                                                {
+                                                                    marks: '',
+                                                                    absent: false,
+                                                                },
+                                                            ],
+                                                        ),
+                                                    )
+                                                }
+                                            >
+                                                <Eraser aria-hidden="true" />
+                                                {t('exams.clearSubject')}
+                                            </Button>
+                                        )}
                                 </span>
                             )}
                         </div>
                         {writers.length === 0 && (
                             <p className="px-4 py-8 text-center text-sm text-muted-foreground">
-                                {t('exams.nobodyWrites')}
+                                {t(
+                                    students.length === 0
+                                        ? 'exams.nobodyFound'
+                                        : 'exams.nobodyWrites',
+                                )}
                             </p>
                         )}
                         <ul className="divide-y divide-border pb-1">
@@ -450,11 +594,17 @@ export function MarksTab({
                                     paper.subject_id,
                                 );
                                 const invalid = bad(value, paper.total_marks);
+                                const writable = canWrite(
+                                    student,
+                                    paper.subject_id,
+                                );
+                                const recheck =
+                                    student.rechecks[paper.subject_id];
 
                                 return (
                                     <li
                                         key={student.id}
-                                        className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-1 px-4 py-2 sm:grid-cols-[1.75rem_minmax(0,1fr)_8rem_auto_auto]"
+                                        className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-1 px-4 py-2 sm:grid-cols-[1.75rem_minmax(0,1fr)_6.5rem_auto_auto_auto]"
                                     >
                                         <span className="hidden text-sm text-muted-foreground tabular-nums sm:block">
                                             {n(row + 1)}
@@ -476,6 +626,11 @@ export function MarksTab({
                                                     </span>
                                                 )}
                                             </span>
+                                            {recheck && (
+                                                <RecheckPill
+                                                    status={recheck.status}
+                                                />
+                                            )}
                                         </span>
                                         <span className="hidden justify-self-end sm:block">
                                             <Outcome
@@ -491,7 +646,7 @@ export function MarksTab({
                                             data-cell={`${row}:0`}
                                             aria-label={`${student.name}: ${paper.name}`}
                                             aria-invalid={invalid}
-                                            disabled={!open}
+                                            disabled={!writable}
                                             value={
                                                 value.absent
                                                     ? t('exams.absentLetter')
@@ -526,7 +681,7 @@ export function MarksTab({
                                             type="button"
                                             aria-pressed={value.absent}
                                             aria-label={`${t('exams.absent')}: ${student.name}`}
-                                            disabled={!open}
+                                            disabled={!writable}
                                             onClick={() =>
                                                 write([
                                                     [
@@ -543,6 +698,58 @@ export function MarksTab({
                                         >
                                             {t('exams.absent')}
                                         </button>
+                                        {(entry.office || paper.state.mine) && (
+                                            <span
+                                                className={`col-span-full flex flex-wrap items-center justify-end gap-1 sm:col-span-1 ${canAsk && paper.state.locked > 0 ? 'sm:min-w-46' : ''}`}
+                                            >
+                                                {canAsk &&
+                                                    paper.state.mine &&
+                                                    !writable &&
+                                                    recheck?.status !==
+                                                        'pending' &&
+                                                    recheck?.status !==
+                                                        'approved' && (
+                                                        <Button
+                                                            size="sm"
+                                                            variant="outline"
+                                                            onClick={() =>
+                                                                setAsking(
+                                                                    student,
+                                                                )
+                                                            }
+                                                        >
+                                                            {t(
+                                                                'exams.recheck.ask',
+                                                            )}
+                                                        </Button>
+                                                    )}
+                                                {recheck?.canCorrect && (
+                                                    <Button
+                                                        size="sm"
+                                                        onClick={() =>
+                                                            setOpened(student)
+                                                        }
+                                                    >
+                                                        {t(
+                                                            'exams.recheck.correct',
+                                                        )}
+                                                    </Button>
+                                                )}
+                                                <Button
+                                                    size="icon"
+                                                    variant="ghost"
+                                                    title={t(
+                                                        'exams.markHistory',
+                                                    )}
+                                                    aria-label={`${t('exams.markHistory')}: ${student.name}`}
+                                                    onClick={() =>
+                                                        look(student)
+                                                    }
+                                                >
+                                                    <History aria-hidden="true" />
+                                                </Button>
+                                            </span>
+                                        )}
                                         {invalid && (
                                             <p className="col-span-full text-end text-xs font-medium text-destructive">
                                                 {t('exams.markRange', {
@@ -679,7 +886,12 @@ export function MarksTab({
                                                                     value,
                                                                     item.total_marks,
                                                                 )}
-                                                                disabled={!open}
+                                                                disabled={
+                                                                    !canWrite(
+                                                                        student,
+                                                                        item.subject_id,
+                                                                    )
+                                                                }
                                                                 value={
                                                                     value.absent
                                                                         ? t(
@@ -750,7 +962,14 @@ export function MarksTab({
                 )}
             </div>
 
-            {open && (
+            {(changed.length > 0 ||
+                everyone.some((student) =>
+                    papers.some(
+                        (item) =>
+                            writesPaper(student, item.subject_id) &&
+                            canWrite(student, item.subject_id),
+                    ),
+                )) && (
                 <SaveBar
                     note={
                         wrong > 0
@@ -760,7 +979,7 @@ export function MarksTab({
                     error={errors.marks ?? errors.reason ?? errors.exam}
                     dirty={changed.length > 0}
                     disabled={
-                        wrong > 0 || (published && reason.trim().length < 5)
+                        wrong > 0 || (needsReason && reason.trim().length < 5)
                     }
                     processing={processing}
                     label={t('exams.saveMarks')}
@@ -770,9 +989,13 @@ export function MarksTab({
                     }}
                     onSave={save}
                 >
-                    {published && changed.length > 0 && (
+                    {needsReason && (
                         <label className="grid gap-1 text-sm font-medium">
-                            {t('exams.publishedReason')}
+                            {t(
+                                published
+                                    ? 'exams.publishedReason'
+                                    : 'exams.submittedReason',
+                            )}
                             <input
                                 dir="auto"
                                 className={inputClass}
@@ -785,6 +1008,33 @@ export function MarksTab({
                         </label>
                     )}
                 </SaveBar>
+            )}
+            {asking && (
+                <AskRecheck
+                    url={url.replace(/marks$/, 'rechecks')}
+                    student={asking}
+                    paper={paper}
+                    onClose={() => setAsking(null)}
+                />
+            )}
+            {opened?.rechecks[paper.subject_id] && (
+                <CorrectMark
+                    url={url.replace(
+                        /exams\/\d+\/marks$/,
+                        `rechecks/${opened.rechecks[paper.subject_id].id}/correct`,
+                    )}
+                    name={`${isolate(opened.name)} · ${isolate(paper.name)}`}
+                    original={opened.marks[paper.subject_id]}
+                    total={paper.total_marks}
+                    onClose={() => setOpened(null)}
+                />
+            )}
+            {looking && (
+                <MarkHistory
+                    mark={markHistory?.key === looking ? markHistory : null}
+                    total={paper.total_marks}
+                    onClose={() => setLooking(null)}
+                />
             )}
         </section>
     );

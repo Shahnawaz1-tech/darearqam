@@ -8,6 +8,7 @@ use App\Models\Student;
 use App\Models\StudentExamSummary;
 use App\Models\Tenant;
 use App\Services\Attendance\SessionClock;
+use App\Services\Exams\PublishedResults;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
@@ -25,6 +26,7 @@ class ResultCardPrinter
         private readonly ExamResultService $results,
         private readonly TenantContext $tenantContext,
         private readonly SessionClock $clock,
+        private readonly PublishedResults $published,
     ) {}
 
     /** @param iterable<Student> $students */
@@ -33,7 +35,8 @@ class ResultCardPrinter
         $rules = $this->results->rules($exam);
         $cards = [];
         foreach ($students as $student) {
-            $cards[] = ['student' => $student->loadMissing(['section:id,name', 'user:id,avatar_path']), ...$this->results->card($exam, $student)];
+            $student->loadMissing(['section:id,name', 'user:id,avatar_path']);
+            $cards[] = ['student' => $student, 'section' => $this->published->sections($student, collect([$exam]))[(int) $exam->class_id] ?? null, ...$this->results->card($exam, $student)];
         }
 
         return $this->page('documents.result-card', $exam, [
@@ -41,7 +44,7 @@ class ResultCardPrinter
             'rules' => $rules,
             // Positions given inside a section are not out of the whole class.
             'among' => $rules['position_basis'] === 'class'
-                ? StudentExamSummary::query()->where('exam_id', $exam->id)->count()
+                ? StudentExamSummary::query()->where('exam_id', $exam->id)->whereNotNull('position')->count()
                 : null,
         ]);
     }

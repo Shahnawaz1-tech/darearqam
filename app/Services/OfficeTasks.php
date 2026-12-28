@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\AdmissionApplication;
 use App\Models\ContactInquiry;
 use App\Models\Exam;
+use App\Models\ExamRecheck;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\Attendance\AttendanceFigures;
@@ -51,6 +52,9 @@ class OfficeTasks
             ['results', Exam::query()->notCancelled()->where('is_published', false)->whereDate('exam_date', '<', $today)
                 ->whereIn('class_id', $this->classes->query($user)->when($branchId !== null, fn ($query) => $query->where('classes.branch_id', $branchId))->select('classes.id'))
                 ->count(), route('admin.exams.index', ['status' => 'draft'], false)],
+            ['rechecks', ExamRecheck::query()->where('status', 'pending')
+                ->whereHas('exam', fn ($exam) => $exam->whereIn('class_id', $this->classes->query($user)->when($branchId !== null, fn ($query) => $query->where('classes.branch_id', $branchId))->select('classes.id')))
+                ->count(), route('admin.rechecks.index', absolute: false)],
             // These two reach the madrasa before they belong to a branch.
             ['registrations', ! ($can['registrations.review'] ?? false) ? 0 : User::query()->where('registration_tenant_id', $this->context->current()?->getKey())
                 ->where('registration_status', 'pending')->count(), route('admin.user-approvals.index', absolute: false)],

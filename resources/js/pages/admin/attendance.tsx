@@ -1,6 +1,7 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowLeft, Search } from 'lucide-react';
+import { ArrowLeft, BellRing, Search } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { useQuestion } from '@/components/academics/form';
 import { ViewTabs } from '@/components/academics/view-tabs';
 import {
     ClassBoard,
@@ -21,12 +22,17 @@ import {
     placeName,
 } from '@/components/attendance/shared';
 import { TellParents } from '@/components/attendance/tell-parents';
-import type {
-    Choices,
-    DaySession,
-    Session,
+import {
+    takesPart,
+    type Choices,
+    type DaySession,
+    type Session,
 } from '@/components/attendance/types';
-import { EmptyCard, formatDateTime } from '@/components/classwork/shared';
+import {
+    EmptyCard,
+    formatDateTime,
+    useSave,
+} from '@/components/classwork/shared';
 import { cardClass, formatDate, inputClass } from '@/components/exams/shared';
 import { Pill } from '@/components/finance/shared';
 import { address } from '@/components/miqdar/words';
@@ -106,11 +112,18 @@ export default function AttendanceRegister({
     running: string | null;
     canSetUp: boolean;
     choices: Choices;
-    rules: RegisterRules & { day_off: string | null; overdue: boolean };
+    rules: RegisterRules & {
+        day_off: string | null;
+        overdue: boolean;
+        /** Whether this person may remind the teachers. */
+        remind: boolean;
+    };
     filters: Values;
     base: string;
 }) {
     const { t, n, locale } = useI18n();
+    const { ask, dialog } = useQuestion();
+    const { processing, options } = useSave();
     const isOffice = base.startsWith('/admin');
     // Scans, synced phones and other people's marks come in without a reload.
     useRefresh(60000, [
@@ -163,8 +176,6 @@ export default function AttendanceRegister({
                   ...student,
                   photo: student.photo_url,
                   about: [
-                      student.roll_number &&
-                          t('attendance.roll', { number: student.roll_number }),
                       student.admission_number,
                       student.father_name,
                       !chosen && student.class_name,
@@ -274,8 +285,7 @@ export default function AttendanceRegister({
                     (item) =>
                         !chosen ||
                         item.key === filters.session ||
-                        item.class_ids.length === 0 ||
-                        item.class_ids.includes(chosen.id),
+                        takesPart(item, chosen.id, section?.id ?? null),
                 )}
                 day={day}
                 chosen={filters.session}
@@ -376,6 +386,34 @@ export default function AttendanceRegister({
                                     />
                                 )}
                                 <Find href={(search) => go({ search })} />
+                                {rules.remind && open > 0 && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={() =>
+                                            ask({
+                                                title: t(
+                                                    'attendance.remindAll',
+                                                ),
+                                                text: t(
+                                                    'attendance.remindAllText',
+                                                    {
+                                                        session: sessionName,
+                                                        count: n(open),
+                                                    },
+                                                ),
+                                                action: t('attendance.remind'),
+                                                url: '/admin/attendance/remind',
+                                                data: {
+                                                    session: filters.session,
+                                                },
+                                            })
+                                        }
+                                    >
+                                        <BellRing aria-hidden="true" />
+                                        {t('attendance.remindAll')}
+                                    </Button>
+                                )}
                             </div>
                         </div>
                         {places.length === 0 ? (
@@ -385,6 +423,19 @@ export default function AttendanceRegister({
                                 places={places}
                                 sessions={sessions}
                                 session={filters.session}
+                                remind={
+                                    rules.remind && !processing
+                                        ? (one) =>
+                                              router.post(
+                                                  '/admin/attendance/remind',
+                                                  {
+                                                      session: filters.session,
+                                                      class_id: one.class_id,
+                                                  },
+                                                  options(),
+                                              )
+                                        : undefined
+                                }
                                 href={(one, key) =>
                                     go({
                                         session: key,
@@ -451,6 +502,7 @@ export default function AttendanceRegister({
                     canRemove={isOffice}
                 />
             )}
+            {dialog}
         </AttendancePage>
     );
 }

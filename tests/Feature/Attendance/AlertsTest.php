@@ -93,6 +93,18 @@ test('the office hears of repeated absence, and the parent gets one message for 
         ->and(DB::table('notifications')->where('notifiable_id', $this->madrasa['owner']->id)->count())->toBe(1);
 });
 
+test('the parent reads first what happened that day, and after it how often that was', function () {
+    ($this->rules)(['tell_repeated' => true, 'absent_threshold' => 2]);
+    ($this->mark)('absent');
+    ($this->mark)('absent', ['session' => 'evening']);
+
+    $said = DB::table('notifications')->where('notifiable_id', $this->parent->id)->pluck('data')->map(fn (string $data): array => json_decode($data, true));
+    expect($said->pluck('title')->unique()->all())->toBe(['Absent today'])
+        ->and($said->pluck('message')->all())->toContain('Ahmad was marked absent on 10 March 2026 (Evening). Absences in the last 30 days: 2.');
+    $office = DB::table('notifications')->where('notifiable_id', $this->madrasa['owner']->id)->pluck('data')->map(fn (string $data): array => json_decode($data, true));
+    expect($office->pluck('title')->all())->toContain('Repeated attendance issue');
+});
+
 test('late, early leaving and a low percentage follow the limits of the madrasa', function () {
     ($this->rules)(['tell_late' => true]);
     ($this->mark)('late');

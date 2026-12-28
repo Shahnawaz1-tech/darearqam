@@ -11,8 +11,8 @@ use App\Tenancy\TenantContext;
  * who may change what. Read fresh from the open madrasa. Without saved settings
  * everything works as it did before there were any.
  *
- * @phpstan-type DaySession array{key: string, name: string, starts: string|null, ends: string|null, is_active: bool, class_ids: list<int>}
- * @phpstan-type Rules array{sessions: list<DaySession>, working_days: list<int>, block_off_days: bool, open_before: int, late_after: int, half_day_after: int|null, early_leave: int, half_day_before: int|null, submit_by: int|null, teacher_edit_days: int, office_edit_days: int|null, lock_after_submit: bool, unmarked: string, bulk_absent: bool, teacher_corrections: bool, reason_required: bool, scan_students: bool, scan_staff: bool, scan_after_close: bool, leave_in_percentage: bool, offline_enabled: bool, offline_days: int, offline_device_days: int}
+ * @phpstan-type DaySession array{key: string, name: string, starts: string|null, ends: string|null, remind_at: string|null, is_active: bool, class_ids: list<int>, section_ids: list<int>, section_classes: list<int>}
+ * @phpstan-type Rules array{sessions: list<DaySession>, working_days: list<int>, block_off_days: bool, open_before: int, late_after: int, half_day_after: int|null, early_leave: int, half_day_before: int|null, submit_by: int|null, teacher_edit_days: int, office_edit_days: int|null, lock_after_submit: bool, unmarked: string, bulk_absent: bool, teacher_corrections: bool, reason_required: bool, scan_students: bool, scan_staff: bool, scan_after_close: bool, leave_in_percentage: bool, offline_enabled: bool, offline_days: int, offline_device_days: int, remind_teachers: bool, remind_after: int, remind_every: int, remind_times: int, tell_missing: bool, tell_submitted: bool, leave_by_teachers: bool, card_months: int|null}
  */
 class AttendanceSettings
 {
@@ -28,8 +28,8 @@ class AttendanceSettings
     public const LEGACY = 'daily';
 
     private const SESSIONS = [
-        ['key' => 'morning', 'name' => '', 'starts' => null, 'ends' => null, 'is_active' => true, 'class_ids' => []],
-        ['key' => 'evening', 'name' => '', 'starts' => null, 'ends' => null, 'is_active' => true, 'class_ids' => []],
+        ['key' => 'morning', 'name' => '', 'starts' => null, 'ends' => null, 'remind_at' => null, 'is_active' => true, 'class_ids' => [], 'section_ids' => [], 'section_classes' => []],
+        ['key' => 'evening', 'name' => '', 'starts' => null, 'ends' => null, 'remind_at' => null, 'is_active' => true, 'class_ids' => [], 'section_ids' => [], 'section_classes' => []],
     ];
 
     private const DEFAULTS = [
@@ -48,7 +48,7 @@ class AttendanceSettings
         'office_edit_days' => null,
         'lock_after_submit' => false,
         'unmarked' => 'keep',
-        'bulk_absent' => false,
+        'bulk_absent' => true,
         'teacher_corrections' => true,
         'reason_required' => false,
         'scan_students' => true,
@@ -58,9 +58,22 @@ class AttendanceSettings
         'offline_enabled' => true,
         'offline_days' => 7,
         'offline_device_days' => 14,
+        // Teachers are asked in the app for a register that is not in. It needs a session with a time.
+        'remind_teachers' => true,
+        // Minutes after the start of the session, minutes between two reminders, and how many at most.
+        'remind_after' => 10,
+        'remind_every' => 30,
+        'remind_times' => 3,
+        // What the office hears about registers.
+        'tell_missing' => true,
+        'tell_submitted' => true,
+        // Whether teachers may answer the leave of their own students.
+        'leave_by_teachers' => true,
+        // How long a new card works. Null: until it is replaced.
+        'card_months' => null,
     ];
 
-    private const NULLABLE = ['half_day_after', 'half_day_before', 'submit_by', 'office_edit_days'];
+    private const NULLABLE = ['half_day_after', 'half_day_before', 'submit_by', 'office_edit_days', 'card_months'];
 
     public function __construct(private readonly TenantContext $context, private readonly SyllabusSettings $syllabus) {}
 
@@ -68,11 +81,7 @@ class AttendanceSettings
     public function all(): array
     {
         $saved = $this->context->current()->attendance_settings ?? [];
-        $rules = [
-            'sessions' => $this->normalSessions((array) ($saved['sessions'] ?? self::SESSIONS)),
-            // The week of the syllabus until attendance gets its own.
-            'working_days' => array_map(intval(...), array_values((array) ($saved['working_days'] ?? $this->syllabus->all()['working_days']))),
-        ];
+        $rules = [];
         foreach (self::DEFAULTS as $key => $default) {
             $value = array_key_exists($key, $saved) ? $saved[$key] : $default;
             $rules[$key] = match (true) {
@@ -83,8 +92,13 @@ class AttendanceSettings
             };
         }
 
-        /** @var Rules $rules */
-        return $rules;
+        /** @var Rules */
+        return [
+            'sessions' => $this->normalSessions((array) ($saved['sessions'] ?? self::SESSIONS)),
+            // The week of the syllabus until attendance gets its own.
+            'working_days' => array_map(intval(...), array_values((array) ($saved['working_days'] ?? $this->syllabus->all()['working_days']))),
+            ...$rules,
+        ];
     }
 
     /** @param array<string, mixed> $settings */
@@ -94,14 +108,28 @@ class AttendanceSettings
     }
 
     /**
-     * The sessions of a normal day, in order. With a class only those it takes part in.
+     * The sessions of a normal day, in order. With a class only those it takes
+     * part in, and with a section only those of that section.
      *
      * @return list<DaySession>
      */
-    public function sessions(?int $classId = null): array
+    public function sessions(?int $classId = null, ?int $sectionId = null): array
     {
         return array_values(array_filter($this->all()['sessions'], fn (array $session): bool => $session['is_active']
-            && ($classId === null || $session['class_ids'] === [] || in_array($classId, $session['class_ids'], true))));
+            && ($classId === null || self::takesPart($session, $classId, $sectionId))));
+    }
+
+    /**
+     * Whether a class, or one section of it, has this session. Without a section
+     * one that has it is enough; 0 stands for students who are in no section.
+     *
+     * @param  DaySession  $session
+     */
+    public static function takesPart(array $session, int $classId, ?int $sectionId = null): bool
+    {
+        return ($session['class_ids'] === [] && $session['section_ids'] === [])
+            || in_array($classId, $session['class_ids'], true)
+            || ($sectionId === null ? in_array($classId, $session['section_classes'], true) : in_array($sectionId, $session['section_ids'], true));
     }
 
     /** @return DaySession|null Also a session that is no longer used. */
@@ -123,14 +151,14 @@ class AttendanceSettings
     }
 
     /** What the session is called here. */
-    public function name(string $key): string
+    public function name(string $key, ?string $locale = null): string
     {
         $own = $this->session($key)['name'] ?? '';
 
         return $own !== '' ? $own : match ($key) {
-            'morning' => (string) __('Morning'),
-            'evening' => (string) __('Evening'),
-            self::LEGACY => (string) __('Daily'),
+            'morning' => (string) __('Morning', [], $locale),
+            'evening' => (string) __('Evening', [], $locale),
+            self::LEGACY => (string) __('Daily', [], $locale),
             default => ucfirst(str_replace('_', ' ', $key)),
         };
     }
@@ -138,13 +166,14 @@ class AttendanceSettings
     /**
      * For the lists on a page.
      *
-     * @return list<array{key: string, name: string, starts: string|null, ends: string|null, class_ids: list<int>}>
+     * @return list<array{key: string, name: string, starts: string|null, ends: string|null, class_ids: list<int>, section_ids: list<int>, section_classes: list<int>}>
      */
     public function options(): array
     {
         return array_map(fn (array $session): array => [
             'key' => $session['key'], 'name' => $this->name($session['key']),
-            'starts' => $session['starts'], 'ends' => $session['ends'], 'class_ids' => $session['class_ids'],
+            'starts' => $session['starts'], 'ends' => $session['ends'],
+            'class_ids' => $session['class_ids'], 'section_ids' => $session['section_ids'], 'section_classes' => $session['section_classes'],
         ], $this->sessions());
     }
 
@@ -153,7 +182,7 @@ class AttendanceSettings
     {
         $keys = [...array_column($this->all()['sessions'], 'key'), self::LEGACY];
 
-        return array_combine($keys, array_map($this->name(...), $keys));
+        return array_combine($keys, array_map(fn (string $key): string => $this->name($key), $keys));
     }
 
     /**
@@ -163,6 +192,7 @@ class AttendanceSettings
     private function normalSessions(array $sessions): array
     {
         $time = fn (mixed $value): ?string => is_string($value) && preg_match('/^\d{2}:\d{2}$/', $value) === 1 ? $value : null;
+        $ids = fn (mixed $value): array => array_values(array_map(intval(...), (array) $value));
         $normal = [];
         foreach ($sessions as $session) {
             if (is_array($session) && is_string($session['key'] ?? null) && $session['key'] !== '') {
@@ -171,8 +201,12 @@ class AttendanceSettings
                     'name' => (string) ($session['name'] ?? ''),
                     'starts' => $time($session['starts'] ?? null),
                     'ends' => $time($session['ends'] ?? null),
+                    'remind_at' => $time($session['remind_at'] ?? null),
                     'is_active' => (bool) ($session['is_active'] ?? true),
-                    'class_ids' => array_values(array_map(intval(...), (array) ($session['class_ids'] ?? []))),
+                    'class_ids' => $ids($session['class_ids'] ?? []),
+                    'section_ids' => $ids($session['section_ids'] ?? []),
+                    // The classes of those sections, so that nobody has to look them up.
+                    'section_classes' => $ids($session['section_classes'] ?? []),
                 ];
             }
         }

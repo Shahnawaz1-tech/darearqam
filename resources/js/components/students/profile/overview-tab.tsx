@@ -111,9 +111,11 @@ export function OverviewTab({
                     value={
                         exam === null
                             ? '—'
-                            : [words.percent(exam.percentage), exam.grade]
-                                  .filter(Boolean)
-                                  .join(' · ')
+                            : exam.incomplete
+                              ? t('exams.incompleteResult')
+                              : [words.percent(exam.percentage), exam.grade]
+                                    .filter(Boolean)
+                                    .join(' · ')
                     }
                     hint={
                         exam === null ? (
@@ -122,8 +124,12 @@ export function OverviewTab({
                             <bdi>{exam.title}</bdi>
                         )
                     }
-                    tone={exam !== null && !exam.passed ? 'bad' : 'plain'}
-                    share={exam?.percentage}
+                    tone={
+                        exam !== null && !exam.passed && !exam.incomplete
+                            ? 'bad'
+                            : 'plain'
+                    }
+                    share={exam?.incomplete ? undefined : exam?.percentage}
                 />
                 <Tile
                     studentId={student.id}

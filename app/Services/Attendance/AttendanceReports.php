@@ -276,6 +276,7 @@ class AttendanceReports
         $names = $this->settings->names();
         $rows = $this->query->records($user, $filters)->leftJoin('classes', 'classes.id', '=', 'attendances.class_id')
             ->leftJoin('student_sections', 'student_sections.id', '=', 'attendances.section_id')->leftJoin('users as marker', 'marker.id', '=', 'attendances.marked_by')
+            ->when($filters['status'] !== '', fn (Builder $query) => $query->where('attendances.status', $filters['status']))
             ->orderByDesc('attendances.date')->orderBy('classes.sort_order')->orderBy('students.name')->orderBy('attendances.id')->limit(self::LIMIT)->toBase()
             ->get(['attendances.date', 'attendances.session', 'students.name', 'students.admission_number', 'students.roll_number', 'classes.name as class', 'student_sections.name as section',
                 'attendances.status', 'attendances.check_in', 'attendances.check_out', 'attendances.note', 'marker.name as marker']);
@@ -368,6 +369,7 @@ class AttendanceReports
     {
         $names = $this->settings->names();
         $rows = $this->query->staffRecords($user, $filters)->leftJoin('users as marker', 'marker.id', '=', 'staff_attendances.marked_by')
+            ->when($filters['status'] !== '', fn (Builder $query) => $query->where('staff_attendances.status', $filters['status']))
             ->orderByDesc('staff_attendances.date')->orderBy('users.name')->orderBy('staff_attendances.id')->limit(self::LIMIT)->toBase()
             ->get(['staff_attendances.date', 'staff_attendances.session', 'users.name', 'staff_attendances.role_snapshot', 'staff_attendances.status',
                 'staff_attendances.check_in', 'staff_attendances.check_out', 'staff_attendances.note', 'marker.name as marker']);

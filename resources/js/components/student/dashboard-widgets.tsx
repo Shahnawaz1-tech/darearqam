@@ -1,4 +1,8 @@
 import { FileText } from 'lucide-react';
+import {
+    StatusPill,
+    type StudentResult,
+} from '@/components/exams/family-results';
 import { formatDate } from '@/components/exams/shared';
 import { cardClass } from '@/components/exams/shared';
 import { clockSpan } from '@/components/exams/watch-duties';
@@ -65,17 +69,6 @@ export function SubjectGrid({ items }: { items: StudentSubject[] }) {
     );
 }
 
-export type StudentResult = {
-    examId: number;
-    exam: string;
-    date: string | null;
-    marks: number;
-    total: number;
-    percent: number;
-    grade: string;
-    subjects: { name: string; marks: number; total: number }[];
-};
-
 /** One published exam, with the marks of each subject and the card to print. */
 export function ResultCard({ result }: { result: StudentResult }) {
     const { t, n, locale } = useI18n();
@@ -89,25 +82,31 @@ export function ResultCard({ result }: { result: StudentResult }) {
                     </p>
                     <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                         {formatDate(result.date?.slice(0, 10) ?? null, locale)}
-                        <Pill tone="info">
-                            <bdi>{result.grade}</bdi>
-                        </Pill>
+                        <StatusPill status={result.status} />
+                        {result.grade && (
+                            <Pill tone="info">
+                                <bdi>{result.grade}</bdi>
+                            </Pill>
+                        )}
                         <bdi dir="ltr">
-                            {n(result.marks)}/{n(result.total)} ·{' '}
-                            {n(result.percent)}%
+                            {n(result.marks)}/{n(result.total)}
+                            {result.percent !== null &&
+                                ` · ${n(result.percent)}%`}
                         </bdi>
                     </p>
                 </div>
-                <Button asChild size="sm" variant="outline">
-                    <a
-                        href={`/student/result/${result.examId}/print`}
-                        target="_blank"
-                        rel="noreferrer"
-                    >
-                        <FileText aria-hidden="true" />
-                        {t('exams.card')}
-                    </a>
-                </Button>
+                {result.card && (
+                    <Button asChild size="sm" variant="outline">
+                        <a
+                            href={`/student/result/${result.examId}/print`}
+                            target="_blank"
+                            rel="noreferrer"
+                        >
+                            <FileText aria-hidden="true" />
+                            {t('exams.card')}
+                        </a>
+                    </Button>
+                )}
             </div>
             <dl className="mt-3 divide-y divide-border border-t border-border">
                 {result.subjects.map((subject) => (
@@ -119,9 +118,16 @@ export function ResultCard({ result }: { result: StudentResult }) {
                             <bdi>{subject.name}</bdi>
                         </dt>
                         <dd className="shrink-0">
-                            <bdi dir="ltr">
-                                {n(subject.marks)} / {n(subject.total)}
-                            </bdi>
+                            {subject.absent ? (
+                                t('exams.absent')
+                            ) : (
+                                <bdi dir="ltr">
+                                    {subject.marks === null
+                                        ? '—'
+                                        : n(subject.marks)}{' '}
+                                    / {n(subject.total)}
+                                </bdi>
+                            )}
                         </dd>
                     </div>
                 ))}

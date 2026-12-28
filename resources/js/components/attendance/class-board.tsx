@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { Check, Minus, School, UserPlus } from 'lucide-react';
+import { BellRing, Check, Minus, School, UserPlus } from 'lucide-react';
 import { CountBar } from '@/components/attendance/figures';
 import {
     PlaceState,
@@ -14,6 +14,7 @@ import {
 } from '@/components/attendance/types';
 import { formatDateTime } from '@/components/classwork/shared';
 import { cardClass } from '@/components/exams/shared';
+import { Pill } from '@/components/finance/shared';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
 
@@ -29,11 +30,14 @@ export function ClassBoard({
     sessions,
     session,
     href,
+    remind,
 }: {
     places: BoardPlace[];
     sessions: Session[];
     session: string;
     href: (place: BoardPlace, session: string) => string;
+    /** Asks the teacher of one class now. Only for the office, and only today. */
+    remind?: (place: BoardPlace) => void;
 }) {
     const { t, n, locale } = useI18n();
     const words = useAttendanceWords();
@@ -57,7 +61,14 @@ export function ClassBoard({
                                 })}
                             </p>
                         </div>
-                        <PlaceState state={place.state} />
+                        <span className="flex shrink-0 flex-col items-end gap-1">
+                            <PlaceState state={place.state} />
+                            {place.is_overdue && (
+                                <Pill tone="bad">
+                                    {t('attendance.overdue')}
+                                </Pill>
+                            )}
+                        </span>
                     </div>
                     <CountBar people={place.students} counts={place.counts} />
                     {place.marked > 0 && (
@@ -89,6 +100,18 @@ export function ClassBoard({
                             {t('attendance.handedInBy')}:{' '}
                             <bdi>{place.by ?? '—'}</bdi> ·{' '}
                             {formatDateTime(place.at, locale)}
+                        </p>
+                    )}
+                    {!place.at && place.reminded_at && (
+                        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <BellRing
+                                className="size-3.5 shrink-0"
+                                aria-hidden="true"
+                            />
+                            {t('attendance.remindedAt', {
+                                time: formatDateTime(place.reminded_at, locale),
+                                count: n(place.reminders ?? 0),
+                            })}
                         </p>
                     )}
                     <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
@@ -134,6 +157,23 @@ export function ClassBoard({
                         ) : (
                             <span />
                         )}
+                        {remind &&
+                            (place.state === 'none' ||
+                                place.state === 'partial') && (
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    className="ms-auto h-10 sm:h-8"
+                                    aria-label={t('attendance.remindOf', {
+                                        name: placeName(place),
+                                    })}
+                                    onClick={() => remind(place)}
+                                >
+                                    <BellRing aria-hidden="true" />
+                                    {t('attendance.remind')}
+                                </Button>
+                            )}
                         <Button
                             asChild
                             size="sm"

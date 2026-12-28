@@ -42,6 +42,7 @@ export type Permission =
     | 'branding.update'
     | 'search.use'
     | 'notifications.view'
+    | 'notifications.own'
     | 'staff.dashboard'
     | 'student.portal'
     | 'parent.dashboard'

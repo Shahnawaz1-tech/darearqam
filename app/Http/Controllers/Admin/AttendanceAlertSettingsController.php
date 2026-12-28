@@ -9,6 +9,7 @@ use App\Models\AttendanceAlertLog;
 use App\Models\Tenant;
 use App\Services\Attendance\AlertSettings;
 use App\Services\Attendance\AttendanceSettings;
+use App\Services\WhatsAppAccount;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -23,7 +24,7 @@ class AttendanceAlertSettingsController extends Controller
 
     private const RETRYABLE = ['failed', 'partial', 'skipped'];
 
-    public function edit(Request $request, AlertSettings $alerts, AttendanceSettings $attendance): Response
+    public function edit(Request $request, AlertSettings $alerts, AttendanceSettings $attendance, WhatsAppAccount $whatsApp): Response
     {
         Gate::authorize('update', Tenant::class);
         $status = $this->text($request, 'status', 10);
@@ -34,9 +35,11 @@ class AttendanceAlertSettingsController extends Controller
             'settings' => $alerts->all(),
             'providers' => [
                 ...array_combine(AlertSettings::CHANNELS, array_map(AlertSettings::ready(...), AlertSettings::CHANNELS)),
-                'whatsapp_template' => (string) config('services.whatsapp_cloud.template'),
-                'whatsapp_report_template' => (string) config('services.whatsapp_cloud.report_template'),
-                'whatsapp_language' => (string) config('services.whatsapp_cloud.language'),
+                'whatsapp_own' => $whatsApp->isOwn(),
+                'whatsapp_template' => $whatsApp->template('alert')['name'],
+                'whatsapp_report_template' => $whatsApp->template('report')['name'],
+                'whatsapp_notice_template' => $whatsApp->template('notice')['name'],
+                'whatsapp_language' => $whatsApp->template('alert')['language'],
             ],
             'deliveries' => AttendanceAlertLog::query()->with('student:id,name,tenant_id')
                 ->when($status !== '', fn ($query) => $query->where('status', $status))
@@ -49,6 +52,8 @@ class AttendanceAlertSettingsController extends Controller
                     'channels' => array_map(fn (string $channel, array $result): array => [
                         'channel' => $channel, 'ok' => (bool) ($result['ok'] ?? false), 'detail' => (string) ($result['detail'] ?? ''),
                     ], array_keys($results = array_filter($log->delivery_results ?? [], is_array(...))), $results),
+                    'whatsapp_status' => $log->whatsapp_status,
+                    'whatsapp_at' => $log->whatsapp_at?->toIso8601String(),
                     'created_at' => $log->created_at?->toIso8601String(),
                     'can_retry' => in_array($log->status, self::RETRYABLE, true),
                 ]),
@@ -64,6 +69,9 @@ class AttendanceAlertSettingsController extends Controller
         ], ['required', 'boolean']);
         $settings = $request->validate([
             ...$switches,
+            // A page that was open before these came does not send them.
+            'tell_leave_asked' => ['sometimes', 'boolean'],
+            'tell_leave_answer' => ['sometimes', 'boolean'],
             'late_threshold' => ['required', 'integer', 'between:2,20'],
             'absent_threshold' => ['required', 'integer', 'between:2,20'],
             'lookback_days' => ['required', 'integer', 'between:1,90'],
@@ -80,14 +88,14 @@ class AttendanceAlertSettingsController extends Controller
         foreach ($sends ? $chosen : [] as $channel) {
             if (! AlertSettings::ready($channel)) {
                 throw ValidationException::withMessages([$channel.'_enabled' => match ($channel) {
-                    'whatsapp' => __('Configure WhatsApp Cloud API credentials in the server environment before enabling these alerts.'),
+                    'whatsapp' => __('Connect WhatsApp in the WhatsApp settings before you switch this on.'),
                     'sms' => __('Configure Twilio SMS credentials in the server environment before enabling these alerts.'),
                     default => __('This channel is not set up on the server, so it cannot be switched on.'),
                 }]);
             }
         }
 
-        $this->tenant()->update(['attendance_alert_settings' => $settings]);
+        $this->tenant()->update(['attendance_alert_settings' => [...$this->tenant()->attendance_alert_settings ?? [], ...$settings]]);
 
         return back()->with('success', __('Attendance alert settings saved.'));
     }

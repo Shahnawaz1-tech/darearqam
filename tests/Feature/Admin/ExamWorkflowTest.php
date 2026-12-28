@@ -285,7 +285,7 @@ test('a parent and a student open only their own published result card', functio
     as_($this, $data, 'parent')->get(route('parent.children.result-card', [$data['ali'], $data['exam']]))->assertOk()->assertSee('Ali');
     as_($this, $data, 'parent')->get(route('parent.children.result-card', [$data['bilal'], $data['exam']]))->assertNotFound();
     as_($this, $data, 'parent')->get(route('parent.children.show', $data['ali']))->assertOk()
-        ->assertInertia(fn ($page) => $page->has('resultCards', 1)->has('results', 2));
+        ->assertInertia(fn ($page) => $page->has('resultsHistory', 1)->where('resultsHistory.0.card', true)->has('resultsHistory.0.subjects', 2));
     as_($this, $data, 'pupil')->get(route('student.result.print', $data['exam']))->assertOk()->assertSee('Ali')->assertDontSee('Bilal');
     as_($this, $data, 'pupil')->get(route('student.results'))->assertOk()
         ->assertInertia(fn ($page) => $page->where('resultsHistory.0.percent', 90));

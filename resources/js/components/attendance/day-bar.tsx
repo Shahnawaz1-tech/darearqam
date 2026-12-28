@@ -222,7 +222,11 @@ export function SessionTabs({
                         {t('attendance.setSessions')}
                     </span>
                     <span className="mt-0.5 text-xs font-normal text-muted-foreground">
-                        {t('attendance.setSessionsHint')}
+                        {t(
+                            sessions.some((session) => !session.starts)
+                                ? 'attendance.setSessionsNoTime'
+                                : 'attendance.setSessionsHint',
+                        )}
                     </span>
                 </Link>
             )}

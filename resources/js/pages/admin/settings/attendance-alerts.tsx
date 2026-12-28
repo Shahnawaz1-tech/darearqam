@@ -1,4 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
+import { MessageCircle } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Check, FormSection, MoreFields } from '@/components/academics/form';
 import { ViewTabs } from '@/components/academics/view-tabs';
@@ -29,10 +30,13 @@ const RARE = [
     'tell_consecutive',
     'tell_low',
 ] as const;
+/** What becomes of a leave request. */
+const LEAVE = ['tell_leave_asked', 'tell_leave_answer'] as const;
 const REPORTS = ['report_weekly', 'report_monthly'] as const;
 type Type =
     | (typeof DAILY)[number]
     | (typeof RARE)[number]
+    | (typeof LEAVE)[number]
     | (typeof REPORTS)[number];
 const NUMBERS = [
     'absent_threshold',
@@ -58,8 +62,11 @@ type Settings = { enabled: boolean } & Record<Type, boolean> &
     Record<`${Channel}_enabled`, boolean> &
     Record<NumberName, number | null>;
 type Providers = Record<Channel, boolean> & {
+    /** The madrasa has an account of its own and does not use that of the server. */
+    whatsapp_own: boolean;
     whatsapp_template: string;
     whatsapp_report_template: string;
+    whatsapp_notice_template: string;
     whatsapp_language: string;
 };
 type Delivery = {
@@ -73,6 +80,9 @@ type Delivery = {
     attempts: number;
     reason: string | null;
     channels: { channel: Channel; ok: boolean; detail: string }[];
+    /** What WhatsApp said later; null while it has said nothing. */
+    whatsapp_status: 'sent' | 'delivered' | 'read' | 'failed' | null;
+    whatsapp_at: string | null;
     created_at: string | null;
     can_retry: boolean;
 };
@@ -95,6 +105,14 @@ export default function AttendanceAlertsSettings({
         <AttendancePage
             title={t('nav.attendanceAlerts')}
             hint={t('attendanceAlerts.intro')}
+            actions={
+                <Button asChild variant="outline">
+                    <Link href="/admin/settings/whatsapp">
+                        <MessageCircle aria-hidden="true" />
+                        {t('whatsappSettings.title')}
+                    </Link>
+                </Button>
+            }
         >
             <Head title={t('nav.attendanceAlerts')} />
             <AlertForm settings={settings} providers={providers} />
@@ -203,6 +221,12 @@ function AlertForm({
                 </p>
             </FormSection>
             <FormSection
+                title={t('leave.title')}
+                hint={t('attendanceAlerts.leaveHint')}
+            >
+                {LEAVE.map(toggle)}
+            </FormSection>
+            <FormSection
                 title={t('attendanceAlerts.reports')}
                 hint={t('attendanceAlerts.reportsHint')}
             >
@@ -236,7 +260,15 @@ function AlertForm({
                             'attendanceAlerts.whatsappRequiresAnApprovedUtility',
                         )}{' '}
                         {providers.whatsapp_report_template === '' &&
-                            t('attendanceAlerts.reportTemplateMissing')}
+                            t('attendanceAlerts.reportTemplateMissing')}{' '}
+                        {providers.whatsapp_notice_template === '' &&
+                            t('attendanceAlerts.noticeTemplateMissing')}{' '}
+                        <Link
+                            href="/admin/settings/whatsapp"
+                            className="font-semibold underline underline-offset-4"
+                        >
+                            {t('whatsappSettings.title')}
+                        </Link>
                     </p>
                 )}
                 <p className="col-span-full rounded-lg border border-warning-border bg-warning-soft p-3 text-sm text-warning-ink">
@@ -398,6 +430,18 @@ function Deliveries({
                                                             : 'attendanceAlerts.notAccepted',
                                                     )}
                                                 </span>
+                                                {channel.channel ===
+                                                    'whatsapp' &&
+                                                    channel.ok &&
+                                                    row.whatsapp_status && (
+                                                        <span className="block text-muted-foreground">
+                                                            {t(
+                                                                `attendanceAlerts.whatsapp.${row.whatsapp_status}`,
+                                                            )}
+                                                            {row.whatsapp_at &&
+                                                                ` · ${formatDateTime(row.whatsapp_at, locale)}`}
+                                                        </span>
+                                                    )}
                                                 {!channel.ok &&
                                                     channel.detail && (
                                                         <bdi className="block break-words text-muted-foreground">

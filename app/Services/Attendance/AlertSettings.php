@@ -2,6 +2,7 @@
 
 namespace App\Services\Attendance;
 
+use App\Services\WhatsAppAccount;
 use App\Tenancy\TenantContext;
 
 /**
@@ -9,7 +10,7 @@ use App\Tenancy\TenantContext;
  * on somebody appears in a list. There is no limit for a low percentage until
  * the madrasa enters one.
  *
- * @phpstan-type Alerts array{enabled: bool, late_threshold: int, absent_threshold: int, lookback_days: int, consecutive_threshold: int, low_percent: int|null, low_min_sessions: int, tell_absent: bool, tell_late: bool, tell_leave: bool, tell_early: bool, tell_repeated: bool, tell_consecutive: bool, tell_low: bool, app_enabled: bool, email_enabled: bool, whatsapp_enabled: bool, sms_enabled: bool, report_weekly: bool, report_monthly: bool}
+ * @phpstan-type Alerts array{enabled: bool, late_threshold: int, absent_threshold: int, lookback_days: int, consecutive_threshold: int, low_percent: int|null, low_min_sessions: int, tell_absent: bool, tell_late: bool, tell_leave: bool, tell_early: bool, tell_repeated: bool, tell_consecutive: bool, tell_low: bool, tell_leave_asked: bool, tell_leave_answer: bool, app_enabled: bool, email_enabled: bool, whatsapp_enabled: bool, sms_enabled: bool, report_weekly: bool, report_monthly: bool}
  */
 class AlertSettings
 {
@@ -25,6 +26,9 @@ class AlertSettings
         'late' => 'tell_repeated',
         'consecutive' => 'tell_consecutive',
         'low' => 'tell_low',
+        'leave_asked' => 'tell_leave_asked',
+        'leave_approved' => 'tell_leave_answer',
+        'leave_refused' => 'tell_leave_answer',
     ];
 
     /** Reports that go out by themselves once a week or month is over. */
@@ -47,6 +51,8 @@ class AlertSettings
         'tell_repeated' => true,
         'tell_consecutive' => false,
         'tell_low' => false,
+        'tell_leave_asked' => true,
+        'tell_leave_answer' => true,
         'app_enabled' => true,
         'email_enabled' => false,
         'whatsapp_enabled' => false,
@@ -87,14 +93,13 @@ class AlertSettings
         return array_values(array_filter(self::CHANNELS, fn (string $channel): bool => $settings[$channel.'_enabled']));
     }
 
-    /** Whether the server has what a channel needs. */
+    /** Whether the server, or for WhatsApp the madrasa itself, has what a channel needs. */
     public static function ready(string $channel): bool
     {
         return match ($channel) {
             'app' => true,
             'email' => ! in_array(config('mail.default'), ['log', null], true),
-            'whatsapp' => filled(config('services.whatsapp_cloud.phone_number_id')) && filled(config('services.whatsapp_cloud.access_token'))
-                && filled(config('services.whatsapp_cloud.template')),
+            'whatsapp' => app(WhatsAppAccount::class)->ready('alert'),
             'sms' => filled(config('services.twilio.account_sid')) && filled(config('services.twilio.auth_token')) && filled(config('services.twilio.sms_from')),
             default => false,
         };

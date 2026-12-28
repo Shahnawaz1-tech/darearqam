@@ -21,7 +21,12 @@ export type CardPerson = {
     admission_date: string | null;
     photo: string | null;
     issued_at: string;
+    /** The last day the scanner takes the card; null for one without an end. */
+    expires_on: string | null;
+    is_blocked: boolean;
     qrSvg: string;
+    /** For hand scanners that cannot read a QR code. */
+    barcodeSvg: string | null;
 };
 
 export type CardSchool = {
@@ -108,6 +113,7 @@ export function cardText(
                 ...field('mobile.phone', person.phone),
                 ...field('finance.branch', person.branch_name),
                 ...field('idCards.issuedOn', day(person.issued_at)),
+                ...field('idCards.validUntil', day(person.expires_on)),
             ],
         };
     }
@@ -131,6 +137,7 @@ export function cardText(
             ...field('mobile.admissionDate', day(person.admission_date)),
             ...field('mobile.phone', person.phone),
             ...field('idCards.issuedOn', day(person.issued_at)),
+            ...field('idCards.validUntil', day(person.expires_on)),
         ],
     };
 }

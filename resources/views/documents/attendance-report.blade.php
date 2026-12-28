@@ -21,6 +21,7 @@
         [dir="rtl"] body { font-family: "Noto Naskh Arabic", "Segoe UI", Tahoma, Arial, sans-serif; line-height: 1.7; }
         h1, h2, h3, p, ul, dl, dd { margin: 0; padding: 0; }
         .toolbar { max-width: 210mm; margin: 0 auto 12px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: flex-end; }
+        .toolbar a { color: #4b2a4b; font-weight: 600; text-decoration: underline; padding: 8px 4px; }
         .toolbar p { margin-inline-end: auto; color: #92400e; font-weight: 600; }
         button { min-height: 44px; border: 0; border-radius: 10px; background: var(--brand); color: #fff; padding: 0 18px; cursor: pointer; font: inherit; font-weight: 600; }
         button:focus-visible { outline: 3px solid var(--leaf); outline-offset: 2px; }
@@ -107,6 +108,7 @@
 <body>
     <div class="toolbar">
         @if ($left > 0)<p>{{ __('Not all reports are here: :count more. Choose one class to print the rest.', ['count' => $left]) }}</p>@endif
+        @if (count($sheets) === 1)<a href="{{ request()->fullUrlWithQuery(['format' => 'pdf']) }}" rel="nofollow">{{ __('Download PDF') }}</a>@endif
         <button type="button" onclick="window.print()">{{ __('Print or save as PDF') }}</button>
     </div>
     @foreach ($sheets as $sheet)
@@ -128,7 +130,7 @@
             <div class="body">
                 <div class="who">
                     <h2><bdi>{{ $student->name }}</bdi></h2>
-                    @foreach ([__('Father name') => $student->father_name, __('Class') => implode(' · ', array_filter([$student->class?->name, $student->section?->name])), __('Admission number') => $student->admission_number, __('Roll number') => $student->roll_number] as $label => $value)
+                    @foreach ([__('Father name') => $student->father_name, __('Class') => implode(' · ', array_filter([$student->class?->name, $student->section?->name])), __('Academic session') => $student->academicSession?->name, __('Admission number') => $student->admission_number, __('Roll number') => $student->roll_number] as $label => $value)
                         @if (filled($value))<dl><dt>{{ $label }}</dt><dd><bdi>{{ $value }}</bdi></dd></dl>@endif
                     @endforeach
                 </div>
@@ -148,9 +150,9 @@
                             <dl class="tile {{ $key }}"><dt>{{ $status($key) }}</dt><dd>{{ $count }}</dd></dl>
                         @endforeach
                         <p class="before">
-                            {{ __('Sessions marked: :count.', ['count' => $sheet['marked']]) }}
+                            {{ __('Working days: :count.', ['count' => $sheet['working']]) }} {{ __('Sessions marked: :count.', ['count' => $sheet['marked']]) }}
                             @if ($step !== null)
-                                {{ $period['kind'] === 'week' ? __('The week before:') : __('The month before:') }} <b>{{ $percent($before) }}</b>
+                                {{ match ($period['kind']) { 'week' => __('The week before:'), 'month' => __('The month before:'), default => __('The time before:') } }} <b>{{ $percent($before) }}</b>
                                 @if ($step != 0)<b style="color: {{ $step > 0 ? '#34552d' : '#a80f34' }}">{{ $whole(($step > 0 ? '▲ +' : '▼ −').abs($step)) }}</b>@endif
                             @endif
                             @if ($until){{ __('Counted up to :date.', ['date' => $day(Carbon\CarbonImmutable::parse($until))]) }}@endif
@@ -159,8 +161,17 @@
                 </section>
 
                 <section>
-                    <h3>{{ __('Day by day') }}</h3>
-                    @if ($period['kind'] === 'week')
+                    <h3>{{ $layout === 'months' ? __('Month by month') : __('Day by day') }}</h3>
+                    @if ($layout === 'months')
+                        <table>
+                            <thead><tr><th scope="col">{{ __('Month') }}</th>@foreach (array_keys($tiles) as $key)<th scope="col">{{ $status($key) }}</th>@endforeach<th scope="col">{{ __('Attendance') }}</th></tr></thead>
+                            <tbody>
+                                @foreach ($sheet['months'] as $one)
+                                    <tr><th scope="row">{{ $month($one['month']) }}</th>@foreach (array_keys($tiles) as $key)<td>{{ $one['counts'][$key] ?? 0 }}</td>@endforeach<td><b>{{ $percent($one['rate']) }}</b></td></tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    @elseif ($layout === 'days')
                         <table>
                             <thead><tr><th scope="col">{{ __('Date') }}</th>@foreach ($sheet['sessions'] as $name)<th scope="col"><bdi>{{ $name }}</bdi></th>@endforeach</tr></thead>
                             <tbody>
@@ -208,6 +219,20 @@
                         </div>
                     @endif
                 </section>
+
+                @if (count($sheet['by_session']) > 1)
+                    <section>
+                        <h3>{{ __('By session') }}</h3>
+                        <table>
+                            <thead><tr><th scope="col">{{ __('Attendance session') }}</th>@foreach (array_keys($tiles) as $key)<th scope="col">{{ $status($key) }}</th>@endforeach<th scope="col">{{ __('Attendance') }}</th></tr></thead>
+                            <tbody>
+                                @foreach ($sheet['by_session'] as $one)
+                                    <tr><th scope="row"><bdi>{{ $one['name'] }}</bdi></th>@foreach (array_keys($tiles) as $key)<td>{{ $one['counts'][$key] ?? 0 }}</td>@endforeach<td><b>{{ $percent($one['rate']) }}</b></td></tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </section>
+                @endif
 
                 @if ($period['kind'] === 'month' && $sheet['notable'] !== [])
                     <section class="extra">

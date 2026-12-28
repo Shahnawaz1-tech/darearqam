@@ -1,3 +1,4 @@
+import { Lock } from 'lucide-react';
 import type { TranslationKey } from '@/lib/i18n';
 import { useI18n } from '@/lib/i18n';
 
@@ -11,6 +12,11 @@ export type ExamHeader = {
     className: string | null;
     examDate: string | null;
     academicYear: string | null;
+    academicSessionId: number | null;
+    /** Only these sections write it. None named: the whole class. */
+    sections: { id: number; name: string }[];
+    /** The last day on which teachers may enter marks. */
+    marksDueOn: string | null;
     hall: string | null;
     status: ExamStatus;
 };
@@ -25,7 +31,54 @@ export type Paper = {
     time: string | null;
     ends_at: string | null;
     hall: string | null;
+    state: PaperState;
+    /** Who enters the marks. Only the office gets the names. */
+    teachers: string[];
 };
+
+/** A paper of the date sheet, without its marks. */
+export type DatedPaper = Omit<Paper, 'state' | 'teachers'>;
+
+/** How far the marks of a paper are: for a teacher, those of the own students. */
+export type PaperState = {
+    subject_id: number;
+    status:
+        | 'none'
+        | 'pending'
+        | 'progress'
+        | 'draft'
+        | 'submitted'
+        | 'changed'
+        | 'locked'
+        | 'published';
+    students: number;
+    entered: number;
+    /** Submitted at least once. */
+    sent: number;
+    locked: number;
+    changed: number;
+    /** Marks this person can still change. */
+    open: number;
+    mine: boolean;
+};
+
+export type RecheckStatus = 'pending' | 'approved' | 'corrected' | 'rejected';
+export type RecheckRow = {
+    id: number;
+    status: RecheckStatus | 'withdrawn';
+    reason: string;
+    original: Mark;
+    corrected: Mark | null;
+    requestedBy: string | null;
+    requestedAt: string | null;
+    decidedBy: string | null;
+    decidedAt: string | null;
+    note: string | null;
+    correctedBy: string | null;
+    correctedAt: string | null;
+};
+
+export type SessionChoice = { id: number; name: string; current: boolean };
 
 export type Mark = { marks: number | null; absent: boolean };
 
@@ -36,6 +89,8 @@ export type Summary = {
     grade: string | null;
     passed: boolean;
     position: number | null;
+    /** Published before all the marks were in. */
+    incomplete: boolean;
 };
 
 export type ExamStudent = {
@@ -44,8 +99,18 @@ export type ExamStudent = {
     father: string | null;
     number: string | null;
     marks: Record<string, Mark>;
-    /** Subjects that only other sections learn. */
+    sectionId: number | null;
+    /** Subjects that only other sections learn, or that are a colleague's to see. */
     skips: number[];
+    /** Marks this person cannot change now. */
+    locked: number[];
+    /** The number of the last attempt a teacher submitted, by subject. */
+    attempts: Record<string, number>;
+    /** The latest request to correct a mark, by subject. */
+    rechecks: Record<
+        string,
+        { id: number; status: RecheckStatus; canCorrect: boolean }
+    >;
     summary: Summary | null;
 };
 
@@ -71,6 +136,16 @@ export type Progress = {
     results: number | null;
     passed: number | null;
 };
+
+/** What is typed for a student who did not come: A, or غ. */
+export const isAbsentWord = (text: string) =>
+    /^(a|ab|abs|absent|غ|غیر حاضر|غائب)$/i.test(text);
+
+/** An Urdu or Arabic keyboard types ۴۵ or ٤٥ for 45. */
+export const latinDigits = (text: string) =>
+    text
+        .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0))
+        .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660));
 
 export const inputClass =
     'h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-60 aria-invalid:border-destructive';
@@ -155,6 +230,75 @@ export function StagePill({ stage }: { stage: Stage }) {
             />
             {t(`exams.stage.${stage}`)}
         </span>
+    );
+}
+
+const PAPER_TONES: Record<PaperState['status'], string> = {
+    none: 'bg-muted text-muted-foreground',
+    pending: 'bg-muted text-foreground-tertiary',
+    progress: 'bg-info-soft text-info-ink',
+    draft: 'bg-warning-soft text-warning-ink',
+    submitted: 'bg-iris-soft text-iris-ink',
+    changed: 'bg-warning-soft text-warning-ink',
+    locked: 'bg-success-soft text-success-ink',
+    published: 'bg-success-soft text-success-ink',
+};
+
+/** Where the marks of one paper stand. */
+export function PaperPill({ status }: { status: PaperState['status'] }) {
+    const { t } = useI18n();
+
+    return (
+        <span
+            className={`inline-flex w-fit items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold ${PAPER_TONES[status]}`}
+        >
+            {status === 'locked' && (
+                <Lock aria-hidden="true" className="size-3 shrink-0" />
+            )}
+            {t(`exams.paper.${status}`)}
+        </span>
+    );
+}
+
+export function RecheckPill({ status }: { status: RecheckRow['status'] }) {
+    const { t } = useI18n();
+    const tone = {
+        pending: 'bg-warning-soft text-warning-ink',
+        approved: 'bg-info-soft text-info-ink',
+        corrected: 'bg-success-soft text-success-ink',
+        rejected: 'bg-danger-soft text-danger-ink',
+        withdrawn: 'bg-muted text-muted-foreground',
+    }[status];
+
+    return (
+        <span
+            className={`inline-block w-fit shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${tone}`}
+        >
+            {t(`exams.recheck.${status}`)}
+        </span>
+    );
+}
+
+/** 45, "Absent", or a dash where there is no mark. */
+export function MarkValue({
+    value,
+}: {
+    value: Mark | number | string | null | undefined;
+}) {
+    const { t, n } = useI18n();
+    const mark =
+        typeof value === 'object' && value !== null
+            ? value.absent
+                ? 'absent'
+                : value.marks
+            : (value ?? null);
+
+    return mark === null ? (
+        <>—</>
+    ) : mark === 'absent' ? (
+        <>{t('exams.absent')}</>
+    ) : (
+        <bdi className="tabular-nums">{n(Number(mark))}</bdi>
     );
 }
 

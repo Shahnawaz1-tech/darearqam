@@ -13,6 +13,8 @@ export type FilterField = {
     clears?: string[];
     /** One is always chosen, so there is no "All". */
     required?: boolean;
+    /** What stands there while nothing is chosen, where that is not “All”. */
+    empty?: string;
     /** A day instead of a list. */
     date?: boolean;
     /** Seldom needed: it waits behind “More filters” until it is used. */
@@ -150,7 +152,7 @@ export function Filters({
                             >
                                 {!field.required && (
                                     <option value="">
-                                        {t('applications.all')}
+                                        {field.empty ?? t('applications.all')}
                                     </option>
                                 )}
                                 {field.options.map((option) => (

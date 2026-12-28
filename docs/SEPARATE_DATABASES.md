@@ -8,7 +8,7 @@ every madrasa works in the shared database, as before. No madrasa has been moved
 | Where                                      | What                                                                                                                                                                                                                                                   |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | The platform's database (today's database) | Accounts and passwords, who belongs to which madrasa and with what role, madrasas, addresses, plans, subscriptions, invoices, payments, activity of the platform, notifications, sessions, jobs. Also the records of every madrasa that has not moved. |
-| A madrasa's own database                   | Its 120 tables: students, guardians, attendance, fees, results, Hifz, syllabus, library, hostel and so on. Also a list of its people, and one row for the madrasa itself.                                                                              |
+| A madrasa's own database                   | Its 126 tables: students, guardians, attendance, fees, results, Hifz, syllabus, library, hostel and so on. Also a list of its people, and one row for the madrasa itself.                                                                              |
 
 - **One sign-in.** Accounts and passwords exist only in the platform's database. A
   madrasa's database has a copy of its own people's name, email, phone and picture, so
@@ -47,7 +47,7 @@ every madrasa works in the shared database, as before. No madrasa has been moved
 3. In `.env`: `MADRASA_OWN_DATABASES=true`.
 4. `php artisan migrate`, then `php artisan config:cache`, and restart the queue worker.
    The worker and the scheduler must be running: a new madrasa gets its database from the
-   queue. Making the 120 tables took 10 to 20 seconds in the rehearsal. On a server where
+   queue. Making the tables (120 then, 126 now) took 10 to 20 seconds in the rehearsal. On a server where
    it takes longer than 90 seconds, raise `DB_QUEUE_RETRY_AFTER`.
 
 Never set `MADRASA_OWN_DATABASES` back to `false` while a madrasa has its own database.

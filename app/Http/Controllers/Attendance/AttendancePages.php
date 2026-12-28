@@ -42,7 +42,7 @@ trait AttendancePages
     }
 
     /**
-     * @return array{year: string, department: string, branch: string, class: string, section: string, session: string, teacher: string, staff: string, student: string, search: string, from: string, to: string}
+     * @return array{year: string, department: string, branch: string, class: string, section: string, session: string, status: string, teacher: string, staff: string, student: string, search: string, from: string, to: string}
      */
     private function filters(Request $request, int $days): array
     {
@@ -59,6 +59,8 @@ trait AttendancePages
             'class' => $this->number($request, 'class'),
             'section' => $this->number($request, 'section'),
             'session' => $this->attendanceSession($request, all: true),
+            // Only lists of single records follow it. A percentage of one status would say nothing.
+            'status' => in_array($status = $this->text($request, 'status', 12), AttendanceSettings::STATUSES, true) ? $status : '',
             'teacher' => $this->number($request, 'teacher'),
             'staff' => $this->number($request, 'staff'),
             'student' => $this->number($request, 'student'),

@@ -5,19 +5,27 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicSession;
 use App\Models\Exam;
+use App\Models\ExamMarkAttempt;
+use App\Models\ExamRecheck;
 use App\Models\ExamResultAudit;
 use App\Models\ExamSubject;
 use App\Models\MadrasaClass;
 use App\Models\Result;
 use App\Models\Student;
 use App\Models\StudentExamSummary;
+use App\Models\StudentSection;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Attendance\AttendanceSettings;
 use App\Services\Attendance\SessionClock;
 use App\Services\ExamResultService;
+use App\Services\Exams\MarksEntry;
+use App\Services\Exams\MarkSheet;
+use App\Services\Exams\MarkSheets;
+use App\Services\Exams\Rechecks;
 use App\Services\ExamTimetable;
 use App\Services\ResultCardPrinter;
+use App\Support\ClassAccess;
 use App\Support\ResultRules;
 use App\Support\SafeCsv;
 use App\Support\StudentAccess;
@@ -25,6 +33,8 @@ use App\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -43,7 +53,11 @@ class ExamController extends Controller
 {
     private const TYPES = ['internal', 'wifaq', 'midterm', 'annual', 'test'];
 
-    public function __construct(private readonly ExamResultService $results) {}
+    public function __construct(
+        private readonly ExamResultService $results,
+        private readonly MarksEntry $entry,
+        private readonly MarkSheets $sheets,
+    ) {}
 
     public function index(Request $request): Response
     {
@@ -52,17 +66,22 @@ class ExamController extends Controller
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
             'class_id' => ['nullable', 'integer'],
+            'session_id' => ['nullable', 'integer'],
             'status' => ['nullable', Rule::in(['draft', 'published', 'cancelled'])],
         ]);
         $user = $request->user();
         $classes = $this->visibleClasses($user);
+        $sectionLimits = app(ClassAccess::class)->sectionLimits($user);
         $creatable = $classes->filter(fn (MadrasaClass $class): bool => $class->is_active && Gate::allows('createForClass', [Exam::class, $class]));
 
         $exams = Exam::query()
-            ->with('class:id,name,branch_id,tenant_id')
+            ->with(['class:id,name,branch_id,tenant_id', 'sections:id,name', 'academicSession:id,name'])
             ->whereIn('class_id', $classes->pluck('id'))
+            // An exam for other sections only is not for a teacher of this one.
+            ->forSections($sectionLimits)
             ->when($filters['search'] ?? null, fn (Builder $query, string $search) => $query->where('title', 'like', '%'.$search.'%'))
             ->when($filters['class_id'] ?? null, fn (Builder $query, $classId) => $query->where('class_id', $classId))
+            ->when($filters['session_id'] ?? null, fn (Builder $query, $sessionId) => $query->where('academic_session_id', $sessionId))
             ->when($filters['status'] ?? null, fn (Builder $query, string $status) => match ($status) {
                 'cancelled' => $query->whereNotNull('cancelled_at'),
                 'published' => $query->where('is_published', true),
@@ -74,13 +93,17 @@ class ExamController extends Controller
             ->orderByDesc('id')
             ->paginate(15)
             ->withQueryString();
-        $progress = $this->results->progress($exams->getCollection()->toBase(), $user);
+        $page = $exams->getCollection()->toBase();
+        $progress = $this->results->progress($page, $user);
+        // A teacher sees at once which of their own papers still wait for marks.
+        $sheets = $this->base($request) === '/teacher/exams' ? $this->sheets->all($page, $user) : [];
         $exams->through(fn (Exam $exam): array => [
             ...$this->header($exam),
             'canEdit' => Gate::allows('update', $exam),
             // Whether it has marks is asked again when it is really deleted.
             'canDelete' => Gate::allows('delete', $exam) && ! $exam->is_published && $progress[(int) $exam->id]['entered'] === 0,
             'progress' => $progress[(int) $exam->id],
+            'papers' => isset($sheets[(int) $exam->id]) ? $this->ownPapers($sheets[(int) $exam->id]) : null,
         ]);
 
         return Inertia::render('exams/index', [
@@ -92,9 +115,11 @@ class ExamController extends Controller
             'creatable' => $this->creatableClasses($creatable),
             'counts' => $this->counts($classes),
             'coming' => $this->comingPapers($classes),
-            'years' => $this->years(),
+            'sessions' => $this->sessions(),
+            'rechecks' => app(Rechecks::class)->waiting($user),
             'today' => app(SessionClock::class)->today(),
             'filters' => [
+                'session_id' => isset($filters['session_id']) ? (string) $filters['session_id'] : '',
                 'search' => $filters['search'] ?? '',
                 'class_id' => isset($filters['class_id']) ? (string) $filters['class_id'] : '',
                 'status' => $filters['status'] ?? '',
@@ -113,12 +138,13 @@ class ExamController extends Controller
         $students = $this->results->rosterFor($exam, $user)
             ->orderBy('students.name')
             ->get(['students.id', 'students.name', 'students.father_name', 'students.admission_number', 'students.roll_number', 'students.section_id']);
-        $papers = $this->results->papers($exam);
-        $marks = Result::query()
-            ->where('exam_id', $exam->id)
-            ->whereIn('student_id', $students->pluck('id'))
-            ->get()
-            ->groupBy('student_id');
+        $sheet = $this->sheets->open($exam, $user);
+        $papers = $sheet->visiblePapers();
+        $subjectIds = $papers->pluck('subject_id')->all();
+        $rechecks = ExamRecheck::query()->where('exam_id', $exam->id)->whereIn('student_id', $students->pluck('id'))->whereIn('subject_id', $subjectIds)
+            ->where('status', '!=', 'withdrawn')->orderBy('id')->get(['id', 'tenant_id', 'exam_id', 'student_id', 'subject_id', 'status', 'requested_by'])
+            ->each(fn (ExamRecheck $recheck) => $recheck->setRelation('exam', $exam))->groupBy('student_id');
+        $teachers = $canEdit ? $this->teacherNames($sheet) : [];
         // Before publishing, only the people who publish see how the results would come out.
         $standings = $exam->is_published || $canEdit ? $this->results->standingsFor($exam, $user) : collect();
         $summaries = $standings->keyBy('student_id');
@@ -129,7 +155,17 @@ class ExamController extends Controller
                 'announced' => $exam->datesheet_announced_at !== null,
                 'cancelReason' => $exam->cancel_reason,
             ],
-            'papers' => $papers,
+            'papers' => $papers->map(fn (array $paper): array => [
+                ...$paper,
+                'state' => $sheet->state($paper['subject_id']),
+                'teachers' => $teachers[$paper['subject_id']] ?? [],
+            ])->values(),
+            // Someone who sees only some papers cannot count the whole exam from them.
+            'progress' => $papers->count() < $sheet->papers->count()
+                ? Arr::only($this->results->progress(new Collection([$exam]), $user)[(int) $exam->id], ['entered', 'complete'])
+                : null,
+            // Why teachers cannot enter marks at all, and how often they may submit them.
+            'entry' => ['closed' => $sheet->closed(), 'attempts' => MarkSheet::ATTEMPTS, 'office' => $sheet->isOffice()],
             'subjects' => $canEdit
                 ? $this->results->classSubjects($exam)->map(fn ($subject): array => [
                     'id' => $subject->id,
@@ -143,12 +179,11 @@ class ExamController extends Controller
                 'name' => $student->name,
                 'father' => $student->father_name,
                 'number' => $student->admission_number ?: $student->roll_number,
-                'marks' => (object) ($marks->get($student->id)?->mapWithKeys(fn (Result $result): array => [
-                    $result->subject_id => ['marks' => $result->is_absent ? null : (int) $result->marks_obtained, 'absent' => (bool) $result->is_absent],
+                'sectionId' => $student->section_id,
+                ...$this->cells($sheet, $subjectIds, (int) $student->id),
+                'rechecks' => (object) ($rechecks->get($student->id)?->mapWithKeys(fn (ExamRecheck $recheck): array => [
+                    $recheck->subject_id => ['id' => $recheck->id, 'status' => $recheck->status, 'canCorrect' => $recheck->status === 'approved' && Gate::allows('correct', $recheck)],
                 ])->all() ?? []),
-                // Papers that only other sections write.
-                'skips' => $papers->reject(fn (array $paper): bool => $this->results->learns($paper, $student->section_id)
-                    || $marks->get($student->id)?->contains('subject_id', $paper['subject_id']))->pluck('subject_id')->values(),
                 'summary' => ($summary = $summaries->get($student->id)) === null ? null : [
                     'obtained' => $summary['obtained_marks'],
                     'total' => $summary['total_marks'],
@@ -156,23 +191,28 @@ class ExamController extends Controller
                     'grade' => $summary['grade'],
                     'passed' => $summary['passed'],
                     'position' => $summary['position'],
+                    'incomplete' => $summary['missing'] !== [],
                 ],
             ])->values(),
+            'sections' => $this->sectionResults($exam, $students, $standings),
+            'classSections' => $canEdit ? $this->sectionsOf([$exam->class_id])[$exam->class_id] ?? [] : [],
             // Readiness and history name every student, so only publishers see them.
             'readiness' => $canEdit ? $this->results->readiness($exam) : null,
-            'history' => $canEdit ? $this->history($exam) : [],
+            'history' => fn () => $canEdit ? $this->history($request, $exam) : null,
+            'historyCount' => $canEdit ? ExamResultAudit::query()->where('exam_id', $exam->id)->count() : 0,
+            'historyFilters' => $this->historyFilters($request),
+            'markHistory' => fn () => $this->markHistory($request, $exam, $sheet),
             'rules' => $this->results->rules($exam),
             'analysis' => $standings->isEmpty() ? null : $this->results->analysis($exam, $standings),
             'types' => self::TYPES,
-            'years' => $canEdit ? $this->years() : [],
+            'sessions' => $canEdit ? $this->sessions($exam) : [],
             'workingDays' => app(AttendanceSettings::class)->all()['working_days'],
             'today' => app(SessionClock::class)->today(),
             'can' => [
                 'edit' => $canEdit,
                 'delete' => Gate::allows('delete', $exam) && $this->results->deletable($exam),
-                'enterMarks' => $exam->cancelled_at === null
-                    && Gate::allows('enterResults', $exam)
-                    && (! $exam->is_published || Gate::allows('unlockResults', $exam)),
+                'enterMarks' => Gate::allows('enterResults', $exam) && ($canEdit ? $exam->cancelled_at === null : $sheet->closed() === null),
+                'askRecheck' => ! $canEdit && $exam->cancelled_at === null,
             ],
             'base' => $this->base($request),
         ]);
@@ -190,6 +230,8 @@ class ExamController extends Controller
             // The same exam for several classes at once. Each class gets its own.
             'class_ids' => ['required_without:class_id', 'array', 'min:1', 'max:100'],
             'class_ids.*' => ['integer', 'distinct', $ofMadrasa],
+            // Only for some sections of these classes. A class with none of them named takes part as a whole.
+            ...$this->sectionRules(),
             ...$this->detailRules(),
             'session' => ['nullable', 'string', 'max:20'],
             'starts_at' => ['nullable', 'date'],
@@ -200,10 +242,12 @@ class ExamController extends Controller
         foreach ($classes as $class) {
             Gate::authorize('createForClass', [Exam::class, $class]);
         }
-        $details = array_diff_key($validated, ['class_id' => true, 'class_ids' => true]);
+        $details = $this->details($validated);
+        $sections = $this->chosenSections($validated, $classes->modelKeys());
 
-        $exams = DB::transaction(fn (): Collection => $classes->toBase()->map(function (MadrasaClass $class) use ($details): Exam {
+        $exams = DB::transaction(fn (): Collection => $classes->toBase()->map(function (MadrasaClass $class) use ($details, $sections): Exam {
             $exam = Exam::create([...$details, 'class_id' => $class->id]);
+            $exam->limitTo($sections[$class->id] ?? []);
             $this->results->savePapers($exam);
 
             return $exam;
@@ -214,11 +258,32 @@ class ExamController extends Controller
             : redirect()->route('admin.exams.index')->with('success', __('Exam created for :count classes.', ['count' => $exams->count()]));
     }
 
-    public function update(Request $request, Exam $exam): RedirectResponse
+    public function update(Request $request, Exam $exam, ExamTimetable $timetable): RedirectResponse
     {
         Gate::authorize('update', $exam);
         $this->refuseCancelled($exam);
-        $exam->update($request->validate($this->detailRules()));
+        $validated = $request->validate([...$this->sectionRules(), ...$this->detailRules($exam)]);
+        $details = $this->details($validated);
+
+        DB::transaction(function () use ($exam, $validated, $details, $timetable): void {
+            $timetable->lock();
+            $exam = $this->results->lock($exam);
+            $exam->update($details);
+            if (! array_key_exists('section_ids', $validated)) {
+                return;
+            }
+            $sections = $this->chosenSections($validated, [$exam->class_id])[$exam->class_id] ?? [];
+            if (collect($sections)->sort()->values()->all() === collect($exam->sectionIds() ?? [])->sort()->values()->all()) {
+                return;
+            }
+            if ($exam->is_published) {
+                throw ValidationException::withMessages(['section_ids' => __('Unpublish the results before changing the sections.')]);
+            }
+            $exam->limitTo($sections);
+            foreach (ExamSubject::query()->where('exam_id', $exam->id)->whereNotNull('date')->get() as $paper) {
+                $timetable->refuseClash($exam, $paper, 'section_ids', 'section_ids');
+            }
+        });
 
         return back()->with('success', __('Examination updated.'));
     }
@@ -326,7 +391,8 @@ class ExamController extends Controller
             }
 
             $removed = $current->keys()->map(fn ($id): int => (int) $id)->diff($kept);
-            if ($highest->keys()->map(fn ($id): int => (int) $id)->intersect($removed)->isNotEmpty()) {
+            if ($highest->keys()->map(fn ($id): int => (int) $id)->intersect($removed)->isNotEmpty()
+                || ExamMarkAttempt::query()->where('exam_id', $exam->id)->whereIn('subject_id', $removed)->exists()) {
                 throw ValidationException::withMessages(['papers' => __('A subject with marks cannot be removed. Clear its marks first.')]);
             }
             ExamSubject::query()->where('exam_id', $exam->id)->whereIn('subject_id', $removed)->delete();
@@ -375,7 +441,7 @@ class ExamController extends Controller
             'reason' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $this->results->saveMarks($exam, array_values(array_map(fn (array $entry): array => [
+        $this->entry->save($exam, array_values(array_map(fn (array $entry): array => [
             'student_id' => (int) $entry['student_id'],
             'subject_id' => (int) $entry['subject_id'],
             'marks' => isset($entry['marks']) ? (int) $entry['marks'] : null,
@@ -407,7 +473,7 @@ class ExamController extends Controller
         $student = Student::query()->whereKey($validated['student_id'])->firstOrFail();
         Gate::authorize('manageExams', $student);
 
-        $this->results->saveMarks($exam, array_values(array_map(fn (array $row): array => [
+        $this->entry->save($exam, array_values(array_map(fn (array $row): array => [
             'student_id' => (int) $student->id,
             'subject_id' => (int) $row['subject_id'],
             'marks' => (int) $row['marks_obtained'],
@@ -420,7 +486,8 @@ class ExamController extends Controller
     public function publish(Request $request, Exam $exam): RedirectResponse
     {
         Gate::authorize('publish', $exam);
-        $this->results->publish($exam, $request->user());
+        $validated = $request->validate(['incomplete' => ['sometimes', 'boolean'], 'reason' => ['nullable', 'string', 'max:1000']]);
+        $this->results->publish($exam, $request->user(), $request->boolean('incomplete'), $validated['reason'] ?? null);
 
         return back()->with('success', __('Examination results published.'));
     }
@@ -440,7 +507,8 @@ class ExamController extends Controller
     public function export(Request $request, Exam $exam): StreamedResponse
     {
         Gate::authorize('view', $exam);
-        $papers = $this->results->papers($exam);
+        $sheet = $this->sheets->open($exam, $request->user());
+        $papers = $sheet->visiblePapers();
         $students = $this->results->rosterFor($exam, $request->user())->orderBy('students.name')->get();
         $marks = Result::query()->where('exam_id', $exam->id)->whereIn('student_id', $students->pluck('id'))->get()->groupBy('student_id');
         // Before publishing, only those who may publish see how it would come out.
@@ -448,7 +516,7 @@ class ExamController extends Controller
             ? $this->results->standingsFor($exam, $request->user())->keyBy('student_id')
             : collect();
 
-        return response()->streamDownload(function () use ($papers, $students, $marks, $standings): void {
+        return response()->streamDownload(function () use ($papers, $students, $marks, $standings, $sheet): void {
             $output = fopen('php://output', 'w');
             if ($output === false) {
                 return;
@@ -463,13 +531,13 @@ class ExamController extends Controller
                 fputcsv($output, SafeCsv::row([
                     $student->name,
                     $student->admission_number ?: $student->roll_number,
-                    ...$papers->map(fn (array $paper) => ($result = $own->get($paper['subject_id'])) === null ? '' : ($result->is_absent ? 'Absent' : $result->marks_obtained))->all(),
+                    ...$papers->map(fn (array $paper) => ($result = $own->get($paper['subject_id'])) === null || ! $sheet->sees($paper['subject_id'], (int) $student->id) ? '' : ($result->is_absent ? 'Absent' : $result->marks_obtained))->all(),
                     ...($standing === null ? ['', '', '', '', '', ''] : [
                         $standing['obtained_marks'],
                         $standing['total_marks'],
-                        number_format($standing['percentage'], 2, '.', ''),
+                        $standing['missing'] !== [] ? '' : number_format($standing['percentage'], 2, '.', ''),
                         $standing['grade'],
-                        $standing['passed'] ? 'Pass' : 'Fail',
+                        $standing['missing'] !== [] ? 'Incomplete' : ($standing['passed'] ? 'Pass' : 'Fail'),
                         $standing['position'],
                     ]),
                 ]));
@@ -486,7 +554,7 @@ class ExamController extends Controller
     {
         Gate::authorize('view', $exam);
         abort_unless($exam->is_published, 404);
-        $order = StudentExamSummary::query()->where('exam_id', $exam->id)->orderBy('position')->pluck('student_id')->flip();
+        $order = StudentExamSummary::query()->where('exam_id', $exam->id)->orderByRaw('position is null')->orderBy('position')->pluck('student_id')->flip();
         $students = app(StudentAccess::class)->scope(Student::query(), $request->user())
             ->whereIn('students.id', $order->keys())
             ->get()
@@ -521,7 +589,7 @@ class ExamController extends Controller
         Gate::authorize('view', $exam);
         abort_if($exam->cancelled_at !== null, 404);
         $subjectId = $request->validate(['subject_id' => ['nullable', 'integer']])['subject_id'] ?? null;
-        $papers = $this->results->papers($exam);
+        $papers = $this->sheets->open($exam, $request->user())->visiblePapers();
         if ($subjectId !== null) {
             $papers = $papers->where('subject_id', (int) $subjectId)->values();
         }
@@ -586,10 +654,10 @@ class ExamController extends Controller
             fputcsv($output, []);
             fputcsv($output, ['Obtained', $summary->obtained_marks]);
             fputcsv($output, ['Total', $summary->total_marks]);
-            fputcsv($output, ['Percentage', $summary->percentage.'%']);
+            fputcsv($output, ['Percentage', $summary->missing_subjects ? '' : $summary->percentage.'%']);
             fputcsv($output, SafeCsv::row(['Grade', $summary->grade]));
             fputcsv($output, ['Position', $summary->position]);
-            fputcsv($output, ['Result', $summary->passed ? 'Pass' : 'Fail']);
+            fputcsv($output, ['Result', $summary->missing_subjects ? 'Incomplete' : ($summary->passed ? 'Pass' : 'Fail')]);
             fclose($output);
         }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
@@ -625,9 +693,79 @@ class ExamController extends Controller
     }
 
     /** @return array<string, mixed> */
-    private function detailRules(): array
+    private function sectionRules(): array
     {
         return [
+            'section_ids' => ['sometimes', 'array', 'max:500'],
+            'section_ids.*' => ['integer', 'distinct', Rule::exists('student_sections', 'id')->where('tenant_id', $this->tenant()->id)],
+        ];
+    }
+
+    /**
+     * The chosen sections by class. All of them, or none, is the class as a whole.
+     *
+     * @param  array<string, mixed>  $validated
+     * @param  array<int, int>  $classIds
+     * @return array<int, list<int>>
+     */
+    private function chosenSections(array $validated, array $classIds): array
+    {
+        $ids = array_map(intval(...), $validated['section_ids'] ?? []);
+        $there = $this->sectionsOf($classIds);
+        if (array_diff($ids, array_merge([], ...array_map(fn (array $rows): array => array_column($rows, 'id'), array_values($there)))) !== []) {
+            throw ValidationException::withMessages(['section_ids' => __('Choose sections of the chosen class.')]);
+        }
+        $chosen = [];
+        foreach ($there as $classId => $rows) {
+            $own = array_values(array_intersect(array_column($rows, 'id'), $ids));
+            $chosen[$classId] = count($own) === count($rows) ? [] : $own;
+        }
+
+        return $chosen;
+    }
+
+    /**
+     * The sections of classes, as an exam can be given to them.
+     *
+     * @param  array<int, int>  $classIds
+     * @return array<int, list<array{id: int, name: string}>>
+     */
+    private function sectionsOf(array $classIds): array
+    {
+        return StudentSection::query()->whereIn('class_id', $classIds)->where('is_active', true)->orderBy('sort_order')->orderBy('name')
+            ->get(['id', 'name', 'class_id'])->groupBy('class_id')
+            ->map(fn ($rows): array => array_values($rows->map(fn (StudentSection $section): array => ['id' => $section->id, 'name' => $section->name])->all()))->all();
+    }
+
+    /**
+     * The fields of the exam itself. An exam belongs to a session of the madrasa;
+     * the name is kept beside it, as older exams have only that.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function details(array $validated): array
+    {
+        $details = array_diff_key($validated, ['class_id' => true, 'class_ids' => true, 'section_ids' => true]);
+        if (isset($details['academic_session_id'])) {
+            $name = (string) AcademicSession::query()->whereKey($details['academic_session_id'])->value('name');
+            $details['academic_year'] = mb_substr($name, 0, 20);
+        } elseif (filled($details['academic_year'] ?? null)) {
+            $details['academic_session_id'] = AcademicSession::query()->where('name', 'like', addcslashes($details['academic_year'], '%_\\').'%')->get(['id', 'name'])
+                ->first(fn (AcademicSession $session): bool => mb_substr($session->name, 0, 20) === $details['academic_year'])?->id;
+        }
+
+        return $details;
+    }
+
+    /** @return array<string, mixed> */
+    private function detailRules(?Exam $exam = null): array
+    {
+        return [
+            // A session that is over takes no new exams, but its own ones stay in it.
+            'academic_session_id' => ['nullable', 'integer', Rule::exists('academic_sessions', 'id')->where('tenant_id', $this->tenant()->id)
+                ->where(fn ($query) => $query->where('is_active', true)->orWhere('id', $exam->academic_session_id ?? 0))],
+            'marks_due_on' => ['nullable', 'date'],
             'title' => ['required', 'string', 'max:120'],
             'type' => ['required', Rule::in(self::TYPES)],
             'exam_date' => ['nullable', 'date'],
@@ -646,21 +784,185 @@ class ExamController extends Controller
             'classId' => $exam->class_id,
             'className' => $exam->class?->name,
             'examDate' => $exam->exam_date?->toDateString(),
-            'academicYear' => $exam->academic_year ?: $exam->session,
+            'academicYear' => $exam->academicSession->name ?? $exam->academic_year ?: $exam->session,
+            'academicSessionId' => $exam->academic_session_id,
+            'sections' => $exam->sections->map(fn (StudentSection $section): array => ['id' => $section->id, 'name' => $section->name])->values(),
+            'marksDueOn' => $exam->marks_due_on?->toDateString(),
             'hall' => $exam->hall,
             'status' => $exam->cancelled_at !== null ? 'cancelled' : ($exam->is_published ? 'published' : 'draft'),
         ];
     }
 
-    /** @return list<array<string, mixed>> */
-    private function history(Exam $exam): array
+    /**
+     * What the marks grid needs to know about one student.
+     *
+     * @param  array<int, int>  $subjectIds
+     * @return array{marks: object, skips: list<int>, locked: list<int>, attempts: object}
+     */
+    private function cells(MarkSheet $sheet, array $subjectIds, int $studentId): array
     {
-        $entries = ExamResultAudit::query()->where('exam_id', $exam->id)->latest('id')->limit(100)->get();
+        // Papers that only other sections write, and those of colleagues before the results are out.
+        $shown = array_filter($subjectIds, fn (int $id): bool => $sheet->writes($id, $studentId) && $sheet->sees($id, $studentId));
+        $marks = $attempts = $locked = [];
+        foreach ($shown as $id) {
+            $mark = $sheet->mark($id, $studentId);
+            if ($mark !== null) {
+                $marks[$id] = ['marks' => $mark['absent'] ? null : $mark['marks'], 'absent' => $mark['absent']];
+            }
+            if ($sheet->last($id, $studentId) > 0) {
+                $attempts[$id] = $sheet->last($id, $studentId);
+            }
+            if (! $sheet->open($id, $studentId)) {
+                $locked[] = $id;
+            }
+        }
+
+        return ['marks' => (object) $marks, 'skips' => array_values(array_diff($subjectIds, $shown)), 'locked' => $locked, 'attempts' => (object) $attempts];
+    }
+
+    /**
+     * The papers a teacher enters the marks of, with how far each is.
+     *
+     * @return list<array{name: string, state: array<string, mixed>}>
+     */
+    private function ownPapers(MarkSheet $sheet): array
+    {
+        return array_values($sheet->visiblePapers()
+            ->map(fn (array $paper): array => ['name' => $paper['name'], 'state' => $sheet->state($paper['subject_id'])])
+            ->filter(fn (array $paper): bool => $paper['state']['mine'])->all());
+    }
+
+    /** @return array<int, list<string>> The names of those who enter the marks, by subject. */
+    private function teacherNames(MarkSheet $sheet): array
+    {
+        $ids = [];
+        foreach ($sheet->papers as $paper) {
+            $ids[$paper['subject_id']] = array_values(array_unique(array_merge([], ...array_map(
+                fn (int $studentId): array => $sheet->teachersOf($paper['subject_id'], $studentId), $sheet->writers($paper['subject_id'])))));
+        }
+        $names = User::query()->whereIn('id', array_merge([], ...array_values($ids)))->pluck('name', 'id');
+
+        return array_map(fn (array $own): array => array_values(array_filter(array_map(fn (int $id): ?string => $names[$id] ?? null, $own))), $ids);
+    }
+
+    /**
+     * How each section did, when the exam reaches more than one.
+     *
+     * @param  \Illuminate\Database\Eloquent\Collection<int, Student>  $students
+     * @param  Collection<int, array<string, mixed>>  $standings
+     * @return list<array<string, mixed>>
+     */
+    private function sectionResults(Exam $exam, Collection $students, Collection $standings): array
+    {
+        $names = StudentSection::query()->where('class_id', $exam->class_id)->whereIn('id', $students->pluck('section_id')->filter()->unique())
+            ->orderBy('sort_order')->orderBy('name')->pluck('name', 'id');
+        if ($names->count() < 2) {
+            return [];
+        }
+        $sectionOf = $students->pluck('section_id', 'id');
+
+        return array_values($names->map(function (string $name, int $id) use ($standings, $sectionOf): array {
+            $own = $standings->filter(fn (array $row): bool => (int) ($sectionOf[$row['student_id']] ?? 0) === $id);
+            $whole = $own->where('missing', []);
+
+            return [
+                'id' => $id,
+                'name' => $name,
+                'students' => $own->count(),
+                'passed' => $own->where('passed', true)->count(),
+                'incomplete' => $own->count() - $whole->count(),
+                'average' => $whole->isEmpty() ? null : round((float) $whole->avg('percentage'), 1),
+                'highest' => $whole->isEmpty() ? null : (float) $whole->max('percentage'),
+            ];
+        })->all());
+    }
+
+    /** @return array{kind: string, subject: string, search: string} */
+    private function historyFilters(Request $request): array
+    {
+        $text = fn (string $key, int $max): string => is_scalar($request->query($key)) ? mb_substr(trim((string) $request->query($key)), 0, $max) : '';
+        $kind = $text('history_kind', 10);
+        $subject = $text('history_subject', 18);
+
+        return [
+            'kind' => in_array($kind, ['marks', 'exam'], true) ? $kind : '',
+            'subject' => ctype_digit($subject) ? $subject : '',
+            'search' => $text('search', 100),
+        ];
+    }
+
+    /**
+     * Everything that was done to the exam and its marks, the last first.
+     *
+     * @return LengthAwarePaginator<int, array<string, mixed>>
+     */
+    private function history(Request $request, Exam $exam): LengthAwarePaginator
+    {
+        $filters = $this->historyFilters($request);
+        $entries = ExamResultAudit::query()->where('exam_id', $exam->id)
+            ->when($filters['kind'] === 'marks', fn (Builder $query) => $query->whereNotNull('student_id'))
+            ->when($filters['kind'] === 'exam', fn (Builder $query) => $query->whereNull('student_id'))
+            ->when($filters['subject'] !== '', fn (Builder $query) => $query->where('subject_id', $filters['subject']))
+            ->when($filters['search'] !== '', fn (Builder $query) => $query->whereIn('student_id', Student::withTrashed()
+                ->where(fn (Builder $student) => $student->where('name', 'like', '%'.addcslashes($filters['search'], '%_\\').'%')
+                    ->orWhere('admission_number', 'like', '%'.addcslashes($filters['search'], '%_\\').'%'))->select('id')))
+            ->latest('id')->paginate(30, pageName: 'history')
+            ->appends(array_filter(['tab' => 'history', 'history_kind' => $filters['kind'], 'history_subject' => $filters['subject'], 'search' => $filters['search']]));
+
+        /** @var LengthAwarePaginator<int, array<string, mixed>> $rows */
+        $rows = $entries->setCollection($this->auditRows($exam, $entries->getCollection()));
+
+        return $rows;
+    }
+
+    /**
+     * All that ever happened to one mark: every change, each attempt a teacher
+     * submitted, and the requests to correct it.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function markHistory(Request $request, Exam $exam, MarkSheet $sheet): ?array
+    {
+        $asked = $request->query('mark');
+        if (! is_string($asked) || preg_match('/^(\d{1,18})-(\d{1,18})$/', $asked, $ids) !== 1) {
+            return null;
+        }
+        [$studentId, $subjectId] = [(int) $ids[1], (int) $ids[2]];
+        abort_unless($sheet->isOffice() ? $sheet->has($studentId) : $sheet->mine($subjectId, $studentId), 403);
+        $where = ['exam_id' => $exam->id, 'student_id' => $studentId, 'subject_id' => $subjectId];
+        $attempts = ExamMarkAttempt::query()->where($where)->orderBy('attempt')->get();
+        $people = User::query()->whereIn('id', $attempts->pluck('user_id')->merge($attempts->pluck('reopened_by'))->filter())->pluck('name', 'id');
+
+        return [
+            'key' => $asked,
+            'student' => Student::withTrashed()->whereKey($studentId)->value('name'),
+            'subject' => $sheet->papers->firstWhere('subject_id', $subjectId)['name'] ?? null,
+            'attempts' => $attempts->map(fn (ExamMarkAttempt $attempt): array => [
+                'number' => $attempt->attempt,
+                'marks' => $attempt->is_absent ? null : $attempt->marks_obtained,
+                'absent' => $attempt->is_absent,
+                'by' => $people[$attempt->user_id] ?? null,
+                'at' => $attempt->created_at?->toIso8601String(),
+                'reopenedBy' => $attempt->reopened_at === null ? null : $people[$attempt->reopened_by] ?? '—',
+            ])->values(),
+            'changes' => $this->auditRows($exam, ExamResultAudit::query()->where($where)->latest('id')->limit(100)->get()),
+            'rechecks' => ExamRecheck::query()->with(['requester:id,name', 'decider:id,name', 'corrector:id,name'])->where($where)->latest('id')->get()
+                ->map(fn (ExamRecheck $recheck): array => $recheck->toRow())->values(),
+        ];
+    }
+
+    /**
+     * @param  \Illuminate\Database\Eloquent\Collection<int, ExamResultAudit>  $entries
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function auditRows(Exam $exam, \Illuminate\Database\Eloquent\Collection $entries): Collection
+    {
         $users = User::query()->whereIn('id', $entries->pluck('user_id')->filter())->pluck('name', 'id');
         $students = Student::withTrashed()->whereIn('id', $entries->pluck('student_id')->filter())->pluck('name', 'id');
         $subjects = $this->results->papers($exam)->pluck('name', 'subject_id');
 
-        return array_values(array_map(fn (ExamResultAudit $entry): array => [
+        /** @var Collection<int, array<string, mixed>> $rows */
+        $rows = $entries->toBase()->map(fn (ExamResultAudit $entry): array => [
             'id' => $entry->id,
             'action' => $entry->action,
             'by' => $users[$entry->user_id] ?? null,
@@ -670,12 +972,23 @@ class ExamController extends Controller
             'subject' => $subjects[$entry->subject_id] ?? null,
             'old' => $this->auditedMarks($entry->getAttribute('old_value')),
             'new' => $this->auditedMarks($entry->getAttribute('new_value')),
-        ], $entries->all()));
+            // For a paper that was submitted or opened again.
+            'attempt' => $entry->getAttribute('new_value')['attempt'] ?? null,
+            'students' => $entry->getAttribute('new_value')['students'] ?? null,
+            'incomplete' => ($entry->getAttribute('new_value')['incomplete'] ?? 0) ?: null,
+        ]);
+
+        return $rows;
     }
 
-    private function auditedMarks(mixed $value): ?int
+    /** A mark, "absent", or null where there was none. */
+    private function auditedMarks(mixed $value): int|string|null
     {
-        return is_array($value) && isset($value['marks_obtained']) ? (int) $value['marks_obtained'] : null;
+        if (! is_array($value) || ! isset($value['marks_obtained'])) {
+            return null;
+        }
+
+        return ($value['is_absent'] ?? false) ? 'absent' : (int) $value['marks_obtained'];
     }
 
     /**
@@ -703,7 +1016,7 @@ class ExamController extends Controller
      * Classes an exam can be set for, with what decides whether it makes sense.
      *
      * @param  Collection<int, MadrasaClass>  $classes
-     * @return list<array{id: int, name: string, students: int, subjects: int}>
+     * @return list<array{id: int, name: string, students: int, subjects: int, sections: list<array{id: int, name: string}>}>
      */
     private function creatableClasses(Collection $classes): array
     {
@@ -722,12 +1035,14 @@ class ExamController extends Controller
             ->where('class_subject.tenant_id', $tenantId)->where('subjects.is_active', true)
             ->whereIn('class_subject.class_id', $ids)->select('class_subject.class_id', 'subjects.id as subject_id');
         $subjects = $own->union($linked)->get()->countBy('class_id');
+        $sections = $this->sectionsOf($ids->all());
 
         return array_values($classes->map(fn (MadrasaClass $class): array => [
             'id' => $class->id,
             'name' => $class->name,
             'students' => (int) ($students[$class->id] ?? 0),
             'subjects' => (int) ($subjects[$class->id] ?? 0),
+            'sections' => $sections[$class->id] ?? [],
         ])->all());
     }
 
@@ -781,15 +1096,16 @@ class ExamController extends Controller
     }
 
     /**
-     * Academic years to choose from, the current one first.
+     * Academic sessions to choose from, the current one first.
      *
-     * @return list<string>
+     * @return list<array{id: int, name: string, current: bool}>
      */
-    private function years(): array
+    private function sessions(?Exam $exam = null): array
     {
-        return array_values(AcademicSession::query()->active()
-            ->orderByDesc('is_current')->orderByDesc('starts_at')->limit(12)
-            ->pluck('name')->map(fn ($name): string => mb_substr((string) $name, 0, 20))->unique()->all());
+        return array_values(AcademicSession::query()
+            ->where(fn (Builder $query) => $query->where('is_active', true)->orWhere('id', $exam->academic_session_id ?? 0))
+            ->orderByDesc('is_current')->orderByDesc('starts_at')->limit(20)->get(['id', 'name', 'is_current'])
+            ->map(fn (AcademicSession $session): array => ['id' => $session->id, 'name' => $session->name, 'current' => (bool) $session->is_current])->all());
     }
 
     private function base(Request $request): string

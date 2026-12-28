@@ -11,6 +11,7 @@ import { AdminPageContent } from '@/components/admin/admin-page-content';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
 import { Pager } from '@/components/classwork/shared';
 import { formatDate } from '@/components/exams/shared';
+import { Pill } from '@/components/finance/shared';
 import { IdCardPreview } from '@/components/id-cards/card-preview';
 import {
     cardText,
@@ -84,6 +85,24 @@ export default function AttendanceIdCards({
             url: reissue.url({ type: filters.type, subjectId: person.id }),
             destructive: true,
         });
+
+    const askBlock = (person: CardPerson) =>
+        ask({
+            title: t(
+                person.is_blocked
+                    ? 'idCards.unblockTitle'
+                    : 'idCards.blockTitle',
+                { name: person.name },
+            ),
+            text: t(
+                person.is_blocked ? 'idCards.unblockText' : 'idCards.blockText',
+            ),
+            action: t(person.is_blocked ? 'idCards.unblock' : 'idCards.block'),
+            url: `/admin/attendance/id-cards/${filters.type}/${person.id}/block`,
+            data: { blocked: !person.is_blocked },
+            destructive: !person.is_blocked,
+        });
+    const today = new Date().toLocaleDateString('en-CA');
 
     return (
         <AdminPageContent>
@@ -291,7 +310,21 @@ export default function AttendanceIdCards({
                                                     locale,
                                                 ),
                                             })}
+                                            {person.expires_on &&
+                                                ` · ${t('idCards.validTo', { date: formatDate(person.expires_on, locale) })}`}
                                         </p>
+                                        {person.is_blocked ? (
+                                            <Pill tone="bad">
+                                                {t('idCards.blocked')}
+                                            </Pill>
+                                        ) : (
+                                            person.expires_on !== null &&
+                                            person.expires_on < today && (
+                                                <Pill tone="wait">
+                                                    {t('idCards.expired')}
+                                                </Pill>
+                                            )
+                                        )}
                                     </div>
                                 </div>
                                 <div className="mt-4 flex gap-2 border-t pt-3">
@@ -329,6 +362,7 @@ export default function AttendanceIdCards({
                     onClose={() => setOpenId(null)}
                     onPrint={() => setPrinting([open])}
                     onReissue={() => askReissue(open)}
+                    onBlock={() => askBlock(open)}
                 />
             )}
             {dialog}

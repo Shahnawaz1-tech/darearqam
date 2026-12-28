@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\ActsInMadrasa;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\Academics\SaveSessionRequest;
 use App\Models\AcademicSession;
+use App\Models\Exam;
 use App\Models\MadrasaClass;
 use App\Models\Student;
 use App\Models\StudentEnrollment;
@@ -303,12 +304,14 @@ class AcademicSessionController extends Controller
         StudentEnrollment::query()->where('academic_session_id', $session->id)->where('academic_year', $before)->update(['academic_year' => $session->name]);
         Student::withTrashed()->where('academic_session_id', $session->id)->where('academic_year', $before)->update(['academic_year' => $session->name]);
         Student::withTrashed()->where('academic_session_id', $session->id)->where('session', $before)->update(['session' => $session->name]);
+        Exam::query()->where('academic_session_id', $session->id)->update(['academic_year' => mb_substr($session->name, 0, 20)]);
     }
 
     private function isUsed(AcademicSession $session): bool
     {
         if ($session->classes()->exists() || $session->enrollments()->exists()
             || Student::withTrashed()->where('academic_session_id', $session->id)->exists()
+            || Exam::query()->where('academic_session_id', $session->id)->exists()
             || StudentPlacement::query()->where(fn ($query) => $query->where('from_session_id', $session->id)->orWhere('to_session_id', $session->id))->exists()
             || DB::table('syllabus_targets')->where('academic_year_id', $session->id)->exists()) {
             return true;

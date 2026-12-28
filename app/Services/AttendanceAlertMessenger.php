@@ -2,42 +2,70 @@
 
 namespace App\Services;
 
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 
 /** Hands one message to WhatsApp or the SMS provider and says what they answered. */
 class AttendanceAlertMessenger
 {
-    /** @param array<int, string> $parameters
-     * @return array{ok:bool, detail:string}
+    /**
+     * @param  array<int, string>  $parameters
+     * @param  string|null  $about  Comes back with the news about the delivery.
+     * @param  array{name: string, bytes: string}|null  $file  A PDF for on top of the message.
+     * @return array{ok:bool, detail:string, id?: string}
      */
-    public function sendWhatsApp(string $number, array $parameters, ?string $template = null, ?string $language = null): array
+    public function sendWhatsApp(string $number, array $parameters, ?string $template = null, ?string $language = null, ?string $about = null, ?array $file = null): array
     {
-        $phoneNumberId = config('services.whatsapp_cloud.phone_number_id');
-        $token = config('services.whatsapp_cloud.access_token');
-        if (! filled($phoneNumberId) || ! filled($token)) {
+        $whatsApp = app(WhatsAppAccount::class);
+        $account = $whatsApp->credentials();
+        if ($account === null) {
             return ['ok' => false, 'detail' => 'WhatsApp Cloud API credentials are not configured.'];
         }
+        $default = $whatsApp->template('alert');
+        $components = [[
+            'type' => 'body',
+            // WhatsApp refuses a text with line breaks or many spaces in a row.
+            'parameters' => array_map(fn (string $value): array => ['type' => 'text', 'text' => trim((string) preg_replace('/\s+/u', ' ', $value)) ?: '—'], $parameters),
+        ]];
 
-        $response = Http::withToken($token)
+        if ($file !== null) {
+            $upload = Http::withToken($account['access_token'])->acceptJson()->timeout(30)
+                ->attach('file', $file['bytes'], $file['name'], ['Content-Type' => 'application/pdf'])
+                ->post(WhatsAppAccount::address($account['phone_number_id'].'/media'), ['messaging_product' => 'whatsapp', 'type' => 'application/pdf']);
+            if (! $upload->successful() || ! is_string($upload->json('id'))) {
+                return ['ok' => false, 'detail' => self::refusal($upload)];
+            }
+            array_unshift($components, ['type' => 'header', 'parameters' => [['type' => 'document', 'document' => ['id' => $upload->json('id'), 'filename' => $file['name']]]]]);
+        }
+
+        $response = Http::withToken($account['access_token'])
             ->acceptJson()
             ->timeout(15)
-            ->post('https://graph.facebook.com/'.config('services.whatsapp_cloud.api_version').'/'.$phoneNumberId.'/messages', [
+            ->post(WhatsAppAccount::address($account['phone_number_id'].'/messages'), [
                 'messaging_product' => 'whatsapp',
                 'to' => $this->toE164($number),
                 'type' => 'template',
                 'template' => [
-                    'name' => $template ?? config('services.whatsapp_cloud.template'),
-                    'language' => ['code' => $language ?? config('services.whatsapp_cloud.language')],
-                    'components' => [[
-                        'type' => 'body',
-                        'parameters' => array_map(fn (string $value): array => ['type' => 'text', 'text' => $value], $parameters),
-                    ]],
+                    'name' => $template ?? $default['name'],
+                    'language' => ['code' => $language ?? $default['language']],
+                    'components' => $components,
                 ],
+                ...($about === null ? [] : ['biz_opaque_callback_data' => $about]),
             ]);
+        if (! $response->successful()) {
+            return ['ok' => false, 'detail' => self::refusal($response)];
+        }
+        $id = $response->json('messages.0.id');
 
-        return $response->successful()
-            ? ['ok' => true, 'detail' => 'Accepted by WhatsApp Cloud API.']
-            : ['ok' => false, 'detail' => 'WhatsApp API returned HTTP '.$response->status().'.'];
+        return ['ok' => true, 'detail' => 'Accepted by WhatsApp Cloud API.', ...(is_string($id) ? ['id' => $id] : [])];
+    }
+
+    /** The code tells the office what to look for in the help of Meta. The message of Meta can hold the number, so it stays out. */
+    private static function refusal(Response $response): string
+    {
+        $code = $response->json('error.code');
+
+        return 'WhatsApp API returned HTTP '.$response->status().(is_int($code) ? " (code {$code})" : '').'.';
     }
 
     /** @return array{ok:bool, detail:string} */

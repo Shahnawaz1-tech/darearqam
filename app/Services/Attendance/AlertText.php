@@ -22,6 +22,43 @@ class AlertText
         };
     }
 
+    /**
+     * Parents read first what happened that day, and only then how often that was.
+     *
+     * @return array{title: string, text: string, day: string} The day is the type without the counting.
+     */
+    public static function family(string $type, bool $isToday, string $student, string $date, string $session, int $occurrences, int $days, string $locale): array
+    {
+        $day = ['absent' => 'absent_today', 'late' => 'late_today'][$type] ?? $type;
+        $often = ['count' => $occurrences, 'days' => $days];
+
+        return [
+            'day' => $day,
+            'title' => $day === 'absent_today' && ! $isToday ? (string) __('Absent', [], $locale) : self::title($day, $locale),
+            'text' => self::message($day, $student, $date, $session, $occurrences, $days, $locale).match ($type) {
+                'absent' => ' '.__('Absences in the last :days days: :count.', $often, $locale),
+                'late' => ' '.__('Late arrivals in the last :days days: :count.', $often, $locale),
+                default => '',
+            },
+        ];
+    }
+
+    /**
+     * The same as a short letter, for the ways that have room for it.
+     *
+     * @param  string  $place  The class, with the section where there is one.
+     */
+    public static function letter(string $type, string $student, string $place, string $date, string $session, string $madrasa, string $locale): ?string
+    {
+        $words = ['name' => $student, 'class' => $place, 'date' => $date, 'session' => $session, 'madrasa' => $madrasa];
+
+        return $place === '' ? null : match ($type) {
+            'absent_today' => (string) __("Assalamu Alaikum,\n\nYour child :name, studying in :class, was marked absent today (:date) during :session.\n\nIf your child is on approved leave, please ignore this message.\n\n:madrasa", $words, $locale),
+            'late_today' => (string) __("Assalamu Alaikum,\n\nYour child :name, studying in :class, came late today (:date) to :session.\n\n:madrasa", $words, $locale),
+            default => null,
+        };
+    }
+
     public static function title(string $type, string $locale): string
     {
         return (string) match ($type) {

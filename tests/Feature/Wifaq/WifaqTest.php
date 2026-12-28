@@ -1,9 +1,12 @@
 <?php
 
 use App\Models\Student;
+use App\Models\StudentActivityLog;
 use App\Models\StudentGuardian;
 use App\Models\Tenant;
 use App\Models\WifaqEntry;
+use App\Models\WifaqMark;
+use App\Models\WifaqPaper;
 use Illuminate\Http\UploadedFile;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -147,7 +150,7 @@ test('families and the website see a result only while it is published', functio
     $atParent(0);
 
     $publish(true)->assertSessionHasNoErrors();
-    $lookUp()->assertSessionHas('wifaq_data', fn (array $data) => $data['name'] === $this->student->name && $data['announced']['obtained'] === 450 && $data['announced']['outcome'] === 'Pass');
+    $lookUp()->assertSessionHas('wifaq_data', fn (array $data) => $data['name'] === $this->student->name && $data['obtained'] === 450 && $data['outcome'] === 'Pass' && $data['subjects'] === []);
     $lookUp('W-999')->assertSessionHas('wifaq_error');
     $atParent(1);
 
@@ -268,4 +271,152 @@ test('a result card prints one recorded result, for those who may see the studen
     $theirs = moneyMadrasa('Theirs');
     openAs($theirs['owner'], $theirs['tenant']);
     $card($one)->assertNotFound();
+});
+
+/** @param list<array{0: string, 1: int, 2?: int|null}> $papers name, total marks, id */
+function wifaqPapers(array $papers, string $level = 'mutawassitah', int $year = 1448)
+{
+    return test()->put(route('admin.wifaq.papers'), ['year' => $year, 'level' => $level, 'papers' => array_map(fn (array $paper) => ['name' => $paper[0], 'total' => $paper[1], 'id' => $paper[2] ?? null], $papers)]);
+}
+
+/** @return array<string, int> name => id */
+function paperIds(string $level = 'mutawassitah', int $year = 1448): array
+{
+    return WifaqPaper::query()->where('level', $level)->where('year', $year)->orderBy('position')->pluck('id', 'name')->all();
+}
+
+test('marks by subject add up to the total, and every change is recorded', function (): void {
+    wifaqAdd([$this->student]);
+    $entry = entryOf($this->student);
+    wifaqPapers([['Tajweed', 100], ['Fiqh', 100], ['Urdu', 50]])->assertSessionHasNoErrors();
+    ['Tajweed' => $tajweed, 'Fiqh' => $fiqh, 'Urdu' => $urdu] = paperIds();
+    $error = "rows.{$entry->id}.papers";
+
+    wifaqSave([['id' => $entry->id, 'papers' => [$tajweed => '101'], 'outcome' => 'passed']])->assertSessionHasErrors($error);
+    wifaqSave([['id' => $entry->id, 'papers' => [$tajweed => '-5'], 'outcome' => 'passed']])->assertSessionHasErrors($error);
+    wifaqSave([['id' => $entry->id, 'papers' => [$tajweed => '9.5'], 'outcome' => 'passed']])->assertSessionHasErrors($error);
+    wifaqSave([['id' => $entry->id, 'papers' => [$tajweed => ['80']], 'outcome' => 'passed']])->assertSessionHasErrors();
+    // The result Wifaq announced has to be said with the marks.
+    wifaqSave([['id' => $entry->id, 'papers' => [$tajweed => '80']]])->assertSessionHasErrors("rows.{$entry->id}.outcome");
+    expect(WifaqMark::query()->count())->toBe(0);
+
+    // A subject of another darja cannot be used.
+    wifaqPapers([['Hifz', 100]], 'hifz');
+    wifaqSave([['id' => $entry->id, 'papers' => [paperIds('hifz')['Hifz'] => '80'], 'outcome' => 'passed']])->assertSessionHasErrors($error);
+
+    // Urdu is not announced yet, so it is left out of the total.
+    wifaqSave([['id' => $entry->id, 'papers' => [$tajweed => '80', $fiqh => 'absent', $urdu => ''], 'outcome' => 'supplementary']])->assertSessionHasNoErrors();
+    expect($entry->fresh())->marks_obtained->toBe(80)->marks_total->toBe(200)->outcome->toBe('supplementary');
+
+    wifaqSave([['id' => $entry->id, 'papers' => [$fiqh => '60', $urdu => '0'], 'outcome' => 'passed']])->assertSessionHasNoErrors();
+    expect($entry->fresh())->marks_obtained->toBe(140)->marks_total->toBe(250);
+    $log = StudentActivityLog::query()->where('action', 'wifaq_marks')->latest('id')->first();
+    expect($log->user_id)->toBe($this->mine['owner']->id)
+        ->and($log->metadata['before'])->toEqual(['Tajweed' => 80, 'Fiqh' => 'absent'])
+        ->and($log->metadata['after'])->toEqual(['Tajweed' => 80, 'Fiqh' => 60, 'Urdu' => 0]);
+
+    // Saving the same again is no change.
+    $logs = StudentActivityLog::query()->count();
+    wifaqSave([['id' => $entry->id, 'papers' => [$urdu => '0', $tajweed => '80'], 'outcome' => 'passed']])->assertSessionHasNoErrors();
+    expect(StudentActivityLog::query()->count())->toBe($logs);
+
+    // A total that does not fit the subjects is refused.
+    wifaqSave([['id' => $entry->id, 'marks_obtained' => 240]])->assertSessionHasErrors($error);
+
+    // Cleared again, the totals go with them.
+    wifaqSave([['id' => $entry->id, 'papers' => [$tajweed => '', $fiqh => '', $urdu => ''], 'outcome' => '']])->assertSessionHasNoErrors();
+    expect($entry->fresh())->marks_obtained->toBeNull()->marks_total->toBeNull()->outcome->toBeNull()
+        ->and(WifaqMark::query()->count())->toBe(0);
+});
+
+test('the subjects of a darja can change without losing marks', function (): void {
+    wifaqAdd([$this->student]);
+    $entry = entryOf($this->student);
+    wifaqPapers([['Fiqh', 100], ['fiqh', 50]])->assertSessionHasErrors('papers.1.name');
+    wifaqPapers([['Grade', 100]])->assertSessionHasErrors('papers.0.name');
+    wifaqPapers([['Fiqh', 0]])->assertSessionHasErrors('papers.0.total');
+    wifaqPapers([['Fiqh', 100], ['Urdu', 50]])->assertSessionHasNoErrors();
+    ['Fiqh' => $fiqh, 'Urdu' => $urdu] = paperIds();
+
+    // Two subjects swap their names and places.
+    wifaqPapers([['Fiqh', 50, $urdu], ['Urdu', 100, $fiqh]])->assertSessionHasNoErrors();
+    expect(paperIds())->toBe(['Fiqh' => $urdu, 'Urdu' => $fiqh]);
+    wifaqPapers([['Fiqh', 100, $fiqh], ['Urdu', 50, $urdu]])->assertSessionHasNoErrors();
+
+    wifaqSave([['id' => $entry->id, 'papers' => [$fiqh => '80'], 'outcome' => 'passed']])->assertSessionHasNoErrors();
+    wifaqPapers([['Urdu', 50, $urdu]])->assertSessionHasErrors('papers');
+    wifaqPapers([['Fiqh', 70, $fiqh]])->assertSessionHasErrors('papers');
+    wifaqPapers([['Fiqh', 100, $fiqh], ['Other', 50, 99999]])->assertSessionHasErrors('papers');
+    expect(paperIds())->toBe(['Fiqh' => $fiqh, 'Urdu' => $urdu]);
+
+    // A corrected total counts at once; a subject without marks may go.
+    wifaqPapers([['Fiqh', 120, $fiqh]])->assertSessionHasNoErrors();
+    expect(paperIds())->toBe(['Fiqh' => $fiqh])->and($entry->fresh()->marks_total)->toBe(120);
+
+    $this->post(route('admin.wifaq.publish'), ['year' => 1448, 'level' => 'mutawassitah', 'publish' => true])->assertSessionHasNoErrors();
+    wifaqPapers([['Fiqh', 100, $fiqh]])->assertSessionHasErrors('papers');
+    wifaqSave([['id' => $entry->id, 'papers' => [$fiqh => '81']]])->assertSessionHasErrors("rows.{$entry->id}.papers");
+    // Subjects that no published result uses can still be added.
+    wifaqPapers([['Fiqh', 120, $fiqh], ['Urdu', 50]])->assertSessionHasNoErrors();
+    expect(WifaqMark::query()->sole()->marks_obtained)->toBe(80);
+
+    // Next year starts with the same subjects as a proposal, not as a record.
+    $this->get(route('admin.wifaq.index', ['year' => 1449, 'level' => 'mutawassitah']))->assertInertia(fn (Assert $page) => $page
+        ->has('papers', 0)->where('suggestedPapers', [['name' => 'Fiqh', 'total' => 120], ['name' => 'Urdu', 'total' => 50]]));
+});
+
+test('the spreadsheet has a column for each subject', function (): void {
+    $this->student->update(['admission_number' => 'A-1']);
+    wifaqAdd([$this->student]);
+    $entry = entryOf($this->student);
+    wifaqPapers([['Fiqh', 100], ['اردو', 50]]);
+    ['Fiqh' => $fiqh, 'اردو' => $urdu] = paperIds();
+
+    upload("Admission number,Fiqh,اردو,Result\nA-1,130,20,Pass")->assertSessionHasErrors('file');
+    expect(WifaqMark::query()->count())->toBe(0);
+    upload("Admission number,Fiqh,اردو,Result\nA-1,70,A,Pass")->assertSessionHasNoErrors();
+    expect($entry->fresh())->marks_obtained->toBe(70)->marks_total->toBe(150);
+
+    // The download holds the same marks and goes back in as it is, in Urdu too.
+    foreach (['en', 'ur'] as $locale) {
+        $this->withSession(['locale' => $locale]);
+        $csv = $this->get(route('admin.wifaq.export', ['year' => 1448, 'level' => 'mutawassitah']))->assertOk()->streamedContent();
+        expect($csv)->toContain('Fiqh', 'اردو');
+        upload($csv)->assertSessionHasNoErrors();
+    }
+    expect(WifaqMark::query()->where('wifaq_paper_id', $fiqh)->sole()->marks_obtained)->toBe(70)
+        ->and(WifaqMark::query()->where('wifaq_paper_id', $urdu)->sole()->is_absent)->toBeTrue();
+});
+
+test('subjects and marks stay inside the madrasa, the branch and the office', function (): void {
+    $second = $this->mine['second']['student'];
+    wifaqAdd([$this->student, $second]);
+    wifaqPapers([['Fiqh', 100]]);
+    $fiqh = paperIds()['Fiqh'];
+    $two = entryOf($second);
+    wifaqSave([['id' => $two->id, 'papers' => [$fiqh => '80'], 'outcome' => 'passed']])->assertSessionHasNoErrors();
+
+    // A branch admin may not change a subject that another branch has marks in.
+    openAs($this->mine['main']['admin'], $this->mine['tenant']);
+    wifaqPapers([['Fiqh', 200, $fiqh]])->assertSessionHasErrors('papers');
+    wifaqPapers([])->assertSessionHasErrors('papers');
+    wifaqSave([['id' => $two->id, 'papers' => [$fiqh => '10'], 'outcome' => 'failed']])->assertNotFound();
+    wifaqSave([['id' => entryOf($this->student)->id, 'papers' => [$fiqh => '70'], 'outcome' => 'passed']])->assertSessionHasNoErrors();
+
+    foreach ([Tenant::ROLE_STAFF, Tenant::ROLE_ACCOUNTANT, Tenant::ROLE_STUDENT, Tenant::ROLE_PARENT] as $role) {
+        openAs(member($this->mine['tenant'], $role), $this->mine['tenant']);
+        wifaqPapers([['Fiqh', 200, $fiqh]])->assertForbidden();
+        wifaqSave([['id' => $two->id, 'papers' => [$fiqh => '10'], 'outcome' => 'failed']])->assertForbidden();
+    }
+
+    $theirs = moneyMadrasa('Theirs');
+    openAs($theirs['owner'], $theirs['tenant']);
+    $this->get(route('admin.wifaq.index', ['year' => 1448, 'level' => 'mutawassitah']))->assertInertia(fn (Assert $page) => $page->has('papers', 0)->has('suggestedPapers', 0));
+    wifaqPapers([['Fiqh', 200, $fiqh]])->assertSessionHasErrors('papers');
+    wifaqAdd([$theirs['main']['student']]);
+    $own = WifaqEntry::query()->sole();
+    wifaqSave([['id' => $own->id, 'papers' => [$fiqh => '10'], 'outcome' => 'failed']])->assertSessionHasErrors("rows.{$own->id}.papers");
+
+    reopen($this->mine);
+    expect($two->fresh()->marks_obtained)->toBe(80)->and(WifaqPaper::query()->sole()->total_marks)->toBe(100);
 });

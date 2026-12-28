@@ -45,6 +45,9 @@ class RegisterRequest extends AcademicRequest
             if ($validator->errors()->isNotEmpty()) {
                 return;
             }
+            $settings = app(AttendanceSettings::class);
+            // Older days may be corrected also after a class left the session.
+            $hours = $this->input('date') < app(SessionClock::class)->today() ? null : $settings->session($this->attendanceSession());
             foreach ($this->entries() as $index => $entry) {
                 $student = $this->students()->find($entry['student_id']);
                 if ($student === null) {
@@ -53,6 +56,10 @@ class RegisterRequest extends AcademicRequest
                     $validator->errors()->add("attendance.{$index}.class_id", __('The selected class does not match this student.'));
                 } elseif (isset($entry['section_id']) && (int) $entry['section_id'] !== (int) $student->section_id) {
                     $validator->errors()->add("attendance.{$index}.section_id", __('The selected section does not match this student.'));
+                }
+                $own = $hours === null || ! isset($entry['status']) ? null : $this->students()->firstWhere('id', (int) $entry['student_id']);
+                if ($own !== null && ! AttendanceSettings::takesPart($hours, (int) $own->class_id, (int) $own->section_id)) {
+                    $validator->errors()->add("attendance.{$index}.student_id", __('The class of this student does not take part in this session.'));
                 }
                 if (isset($entry['check_in'], $entry['check_out']) && $entry['check_out'] < $entry['check_in']) {
                     $validator->errors()->add("attendance.{$index}.check_out", __('Nobody can leave before they came.'));

@@ -294,6 +294,8 @@ class PromotionPlanner
     private function results(array $studentIds, int $classId): Collection
     {
         return StudentExamSummary::query()->whereIn('student_id', $studentIds)
+            // With a mark still missing nobody has passed or failed yet.
+            ->whereNull('missing_subjects')
             ->whereHas('exam', fn (Builder $exam) => $exam->where('is_published', true)->where('class_id', $classId))
             ->with('exam')->orderBy('id')->get()->keyBy('student_id')->toBase();
     }

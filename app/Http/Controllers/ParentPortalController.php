@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Attendance\AsksForPeriod;
 use App\Http\Requests\Student\LeaveRequestForm;
 use App\Models\Attendance;
 use App\Models\Branch;
@@ -12,9 +13,7 @@ use App\Models\LeaveRequest;
 use App\Models\Notice;
 use App\Models\ParentMessage;
 use App\Models\PaymentAccount;
-use App\Models\Result;
 use App\Models\Student;
-use App\Models\StudentExamSummary;
 use App\Models\StudentFeeInvoice;
 use App\Models\StudentGuardian;
 use App\Models\StudentRemark;
@@ -27,11 +26,12 @@ use App\Services\Attendance\Days;
 use App\Services\Attendance\ParentReports;
 use App\Services\Attendance\Rate;
 use App\Services\Attendance\SessionClock;
-use App\Services\ExamResultService;
+use App\Services\Exams\PublishedResults;
 use App\Services\LeaveRequestService;
 use App\Services\ParentMessageService;
 use App\Services\ResultCardPrinter;
 use App\Services\StudentProfile;
+use App\Support\PdfWriter;
 use App\Tenancy\PlatformDatabase;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
@@ -41,11 +41,14 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class ParentPortalController extends Controller
 {
+    use AsksForPeriod;
+
     /** The tabs of the page of a child. */
     private const VIEWS = ['overview', 'attendance', 'studies', 'timetable', 'results', 'fees', 'notices'];
 
@@ -102,7 +105,7 @@ class ParentPortalController extends Controller
             ->where('type', AttendanceAlertRaised::class)->where('data->tenant_id', $tenant->id);
     }
 
-    public function show(Request $request, Student $student, TenantContext $context, ExamResultService $examResults, ParentMessageService $messages, StudentProfile $profile): Response
+    public function show(Request $request, Student $student, TenantContext $context, PublishedResults $results, ParentMessageService $messages, StudentProfile $profile, ParentReports $reports): Response
     {
         $tenant = $context->current();
         $this->authorizeChild($request, $student, $tenant);
@@ -142,25 +145,11 @@ class ParentPortalController extends Controller
                 'phone' => $student->phone,
             ],
             'attendance' => Attendance::forFamily((int) $student->id),
+            'report' => fn (): array => $reports->family($student, $this->period($request, $reports, 'month'), route('parent.children.attendance-report', $student, false)),
             'homework' => $this->homework($student, $profile),
-            'results' => $this->publishedResults($student, $examResults),
+            'resultsHistory' => $results->of($student),
             'howToPay' => PaymentAccount::forOwing((int) $student->id),
             'wifaqResults' => WifaqEntry::publishedFor($student->id),
-            'resultCards' => StudentExamSummary::query()
-                ->where('student_id', $student->id)
-                ->whereHas('exam', fn ($query) => $query->where('is_published', true))
-                ->with('exam:id,title')
-                ->latest('exam_id')
-                ->limit(10)
-                ->get()
-                ->map(fn (StudentExamSummary $summary): array => [
-                    'examId' => $summary->exam_id,
-                    'title' => $summary->exam?->title,
-                    'percentage' => (float) $summary->percentage,
-                    'grade' => $summary->grade,
-                    'passed' => $summary->passed,
-                    'position' => $summary->position,
-                ])->values(),
             'exams' => Exam::comingFor($student, $today->toDateString(), 30),
             'subjects' => Subject::forFamily($student->class_id, $student->section_id),
             'bills' => StudentFeeInvoice::forFamily($student->id, 24),
@@ -265,14 +254,17 @@ class ParentPortalController extends Controller
         return $printer->cards($exam, [$student]);
     }
 
-    /** The weekly or monthly report, as the madrasa sends it. */
-    public function attendanceReport(Request $request, Student $student, TenantContext $context, ParentReports $reports, SessionClock $clock): HttpResponse
+    /** The report of the own child, as the madrasa sends it, for the screen, for printing or as a file. */
+    public function attendanceReport(Request $request, Student $student, TenantContext $context, ParentReports $reports): HttpResponse
     {
         $this->authorizeChild($request, $student, $context->current());
-        $asked = $request->validate(['kind' => ['required', 'in:week,month'], 'from' => ['nullable', 'date_format:Y-m-d']]);
+        $request->validate(['kind' => ['required', Rule::in(array_keys(ParentReports::KINDS))], 'from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d'], 'format' => ['nullable', 'in:pdf']]);
+        $period = $this->period($request, $reports);
         $student->load(['class:id,name', 'section:id,name']);
 
-        return $reports->print(collect([$student]), $reports->period($asked['kind'], min($asked['from'] ?? $clock->today(), $clock->today())));
+        return $request->input('format') === 'pdf'
+            ? PdfWriter::answer($reports->file($student, $period), ParentReports::fileName($student, $period))
+            : $reports->print(collect([$student]), $period);
     }
 
     /** A parent may open only a child they are linked to as guardian. */
@@ -285,36 +277,6 @@ class ParentPortalController extends Controller
             ->where('user_id', $request->user()->id)
             ->exists(), 404);
         Gate::authorize('view', $student);
-    }
-
-    /**
-     * Subject marks from the latest published exams.
-     *
-     * @return list<array<string, mixed>>
-     */
-    private function publishedResults(Student $student, ExamResultService $examResults): array
-    {
-        $exams = Exam::query()->published()
-            ->whereIn('id', Result::query()->where('student_id', $student->id)->select('exam_id'))
-            ->orderByDesc('exam_date')->orderByDesc('id')->limit(5)->get();
-        $rows = [];
-
-        foreach ($exams as $exam) {
-            foreach ($examResults->rows($exam, $student) as $row) {
-                if ($row['obtained'] === null && ! $row['absent']) {
-                    continue;
-                }
-                $rows[] = [
-                    'id' => $row['result_id'],
-                    'exam' => ['id' => $exam->id, 'title' => $exam->title],
-                    'subject' => ['name' => $row['subject']],
-                    'marks_obtained' => $row['obtained'],
-                    'grade' => $row['absent'] ? __('Absent') : $row['grade'],
-                ];
-            }
-        }
-
-        return $rows;
     }
 
     /**

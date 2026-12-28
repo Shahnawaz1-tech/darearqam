@@ -9,15 +9,23 @@ import { BTN_PRIMARY, FIELD, Tabs } from './ui';
 interface Result {
     name: string;
     father: string;
+    /** The class and section, or the darja of Wifaq. */
     course: string;
-    subjects: { name: string; marks: number; total: number }[];
-    /** A Wifaq result as announced: one total, no subject list. */
-    announced?: {
-        obtained: number | null;
-        total: number | null;
-        grade: string | null;
-        outcome: string;
-    };
+    exam: string;
+    session: string | null;
+    subjects: {
+        name: string;
+        marks: number | null;
+        total: number;
+        absent: boolean;
+    }[];
+    obtained: number | null;
+    total: number | null;
+    percent: number | null;
+    grade: string | null;
+    status: 'pass' | 'fail' | 'incomplete' | null;
+    /** The word Wifaq used for its result. */
+    outcome: string | null;
 }
 
 export default function Results({ site }: { site: Site }) {
@@ -31,11 +39,51 @@ export default function Results({ site }: { site: Site }) {
         };
     }>().props;
     const [tab, setTab] = useState<'internal' | 'wifaq'>('internal');
-    const form = useForm({ roll: '', reg: '' });
+    const form = useForm({ roll: '', reg: '', year: '' });
     const result = tab === 'internal' ? flash?.result_data : flash?.wifaq_data;
     const error = tab === 'internal' ? flash?.result_error : flash?.wifaq_error;
-    const got = result?.subjects.reduce((sum, s) => sum + s.marks, 0) ?? 0;
-    const max = result?.subjects.reduce((sum, s) => sum + s.total, 0) ?? 0;
+    const facts: [string, string | null][] = result
+        ? [
+              [t('madrasa.father'), result.father],
+              [
+                  t(tab === 'wifaq' ? 'wifaq.darja' : 'familyResults.class'),
+                  result.course,
+              ],
+              [
+                  t(
+                      tab === 'wifaq'
+                          ? 'madrasa.wifaqYear'
+                          : 'familyResults.session',
+                  ),
+                  result.session,
+              ],
+          ]
+        : [];
+    const outcome =
+        result?.outcome ??
+        (result?.status
+            ? t(
+                  result.status === 'incomplete'
+                      ? 'exams.incompleteResult'
+                      : `exams.${result.status}`,
+              )
+            : null);
+    const totals: [string, string | null][] = result
+        ? [
+              [
+                  t('madrasa.total'),
+                  result.obtained === null
+                      ? null
+                      : `${result.obtained} / ${result.total ?? '—'}`,
+              ],
+              [
+                  t('exams.percentage'),
+                  result.percent === null ? null : `${result.percent}%`,
+              ],
+              [t('exams.grade'), result.grade],
+              [t('exams.result'), outcome],
+          ]
+        : [];
 
     function submit(event: FormEvent) {
         event.preventDefault();
@@ -93,6 +141,38 @@ export default function Results({ site }: { site: Site }) {
                             )}
                         </div>
                     ))}
+                    {tab === 'wifaq' && (
+                        <div>
+                            <label
+                                htmlFor="result-year"
+                                className="mb-1 block text-sm font-semibold"
+                            >
+                                {t('madrasa.wifaqYearOptional')}
+                            </label>
+                            <input
+                                id="result-year"
+                                dir="ltr"
+                                type="number"
+                                inputMode="numeric"
+                                min={1440}
+                                max={1500}
+                                placeholder="1448"
+                                value={form.data.year}
+                                onChange={(e) =>
+                                    form.setData('year', e.target.value)
+                                }
+                                className={FIELD}
+                            />
+                            {form.errors.year && (
+                                <p
+                                    role="alert"
+                                    className="mt-1 text-sm text-red-700"
+                                >
+                                    {form.errors.year}
+                                </p>
+                            )}
+                        </div>
+                    )}
                     <button
                         type="submit"
                         disabled={form.processing}
@@ -115,85 +195,68 @@ export default function Results({ site }: { site: Site }) {
                             <h3 className="text-lg font-bold text-forest">
                                 {result.name}
                             </h3>
-                            <p className="text-sm text-sage">
-                                {t('madrasa.father')}: {result.father} ·{' '}
-                                {result.course}
+                            <p className="font-medium text-forest">
+                                <bdi>{result.exam}</bdi>
                             </p>
-                            {result.announced ? (
-                                <dl className="mt-4 grid grid-cols-2 gap-3 rounded-lg bg-forest/8 p-3 text-center text-forest">
-                                    {[
-                                        [
-                                            t('madrasa.marks'),
-                                            result.announced.obtained === null
-                                                ? '—'
-                                                : `${result.announced.obtained} / ${result.announced.total ?? '—'}`,
-                                        ],
-                                        [
-                                            t('wifaq.grade'),
-                                            result.announced.grade ?? '—',
-                                        ],
-                                        [
-                                            t('wifaq.result'),
-                                            result.announced.outcome,
-                                        ],
-                                    ].map(([label, value]) => (
-                                        <div key={label}>
-                                            <dt className="text-xs text-sage">
-                                                {label}
-                                            </dt>
-                                            <dd className="font-bold">
-                                                <bdi>{value}</bdi>
-                                            </dd>
-                                        </div>
-                                    ))}
-                                </dl>
-                            ) : (
-                                <>
-                                    <table className="mt-4 w-full text-sm">
-                                        <thead>
-                                            <tr className="border-b border-forest/10">
-                                                <th className="py-2 text-start">
-                                                    {t('madrasa.subjectName')}
-                                                </th>
-                                                <th className="py-2">
-                                                    {t('madrasa.marks')}
-                                                </th>
-                                                <th className="py-2">
-                                                    {t('madrasa.total')}
-                                                </th>
+                            <dl className="mt-3 grid gap-x-4 gap-y-1 text-sm">
+                                {facts.map(([label, value]) => (
+                                    <div key={label} className="flex gap-2">
+                                        <dt className="text-sage">{label}:</dt>
+                                        <dd className="min-w-0 break-words">
+                                            <bdi>{value || '—'}</bdi>
+                                        </dd>
+                                    </div>
+                                ))}
+                            </dl>
+                            {result.subjects.length > 0 && (
+                                <table className="mt-4 w-full text-sm">
+                                    <thead>
+                                        <tr className="border-b border-forest/10">
+                                            <th className="py-2 text-start">
+                                                {t('madrasa.subjectName')}
+                                            </th>
+                                            <th className="py-2">
+                                                {t('madrasa.marks')}
+                                            </th>
+                                            <th className="py-2">
+                                                {t('madrasa.total')}
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {result.subjects.map((s, index) => (
+                                            <tr
+                                                key={index}
+                                                className="border-b border-forest/5"
+                                            >
+                                                <td className="py-2">
+                                                    <bdi>{s.name}</bdi>
+                                                </td>
+                                                <td className="py-2 text-center font-semibold">
+                                                    {s.absent
+                                                        ? t('exams.absent')
+                                                        : (s.marks ?? '—')}
+                                                </td>
+                                                <td className="py-2 text-center text-sage">
+                                                    {s.total}
+                                                </td>
                                             </tr>
-                                        </thead>
-                                        <tbody>
-                                            {result.subjects.map((s) => (
-                                                <tr
-                                                    key={s.name}
-                                                    className="border-b border-forest/5"
-                                                >
-                                                    <td className="py-2">
-                                                        {s.name}
-                                                    </td>
-                                                    <td className="py-2 text-center font-semibold">
-                                                        {s.marks}
-                                                    </td>
-                                                    <td className="py-2 text-center text-sage">
-                                                        {s.total}
-                                                    </td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                    <p
-                                        className="mt-4 rounded-lg bg-forest/8 p-3 text-center font-bold text-forest"
-                                        dir="ltr"
-                                    >
-                                        {got} / {max} ·{' '}
-                                        {max
-                                            ? ((got / max) * 100).toFixed(1)
-                                            : 0}
-                                        %
-                                    </p>
-                                </>
+                                        ))}
+                                    </tbody>
+                                </table>
                             )}
+                            <dl className="mt-4 grid grid-cols-2 gap-3 rounded-lg bg-forest/8 p-3 text-center text-forest">
+                                {totals.map(([label, value]) => (
+                                    <div key={label}>
+                                        <dt className="text-xs text-sage">
+                                            {label}
+                                        </dt>
+                                        <dd className="font-bold">
+                                            <bdi>{value || '—'}</bdi>
+                                        </dd>
+                                    </div>
+                                ))}
+                            </dl>
                         </div>
                     )}
                 </div>
