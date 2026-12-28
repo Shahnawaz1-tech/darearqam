@@ -68,7 +68,6 @@ export const formatLater = [
     'resources/js/pages/admin/dashboard.tsx',
     'resources/js/pages/admin/documents/index.tsx',
     'resources/js/pages/admin/hifz-report.tsx',
-    'resources/js/pages/admin/homepage.tsx',
     'resources/js/pages/admin/madrasa-rules.tsx',
     'resources/js/pages/admin/notices.tsx',
     'resources/js/pages/admin/reports.tsx',

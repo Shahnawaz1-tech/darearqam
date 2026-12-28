@@ -80,6 +80,7 @@ export function SmartLink({
                 tabIndex={rest.tabIndex}
                 aria-hidden={rest['aria-hidden']}
                 aria-label={rest['aria-label']}
+                aria-current={rest['aria-current']}
             >
                 {children}
             </Link>
@@ -123,11 +124,12 @@ export function Reveal({
     className?: string;
 }) {
     const ref = useRef<HTMLDivElement>(null);
-    const [hidden, setHidden] = useState(false);
+    const [low, setLow] = useState(false);
 
     useEffect(() => {
         const element = ref.current;
-        // Only hide what starts below the fold, so nothing flashes or stays invisible.
+        // Only what starts below the fold moves into place. It is never invisible, so a
+        // reader who scrolls fast does not meet an empty page.
         if (
             !element ||
             element.getBoundingClientRect().top < window.innerHeight
@@ -135,10 +137,10 @@ export function Reveal({
             return;
         if (window.matchMedia('(prefers-reduced-motion: reduce)').matches)
             return;
-        setHidden(true);
+        setLow(true);
         const observer = new IntersectionObserver(([entry]) => {
             if (entry.isIntersecting) {
-                setHidden(false);
+                setLow(false);
                 observer.disconnect();
             }
         });
@@ -150,11 +152,19 @@ export function Reveal({
     return (
         <div
             ref={ref}
-            className={`transition-all duration-700 ${hidden ? 'translate-y-6 opacity-0' : 'translate-y-0 opacity-100'} ${className}`}
+            className={`transition-transform duration-700 ${low ? 'translate-y-8' : 'translate-y-0'} ${className}`}
         >
             {children}
         </div>
     );
+}
+
+/** Columns that suit the number of cards, so that a short row leaves no hole. */
+export function cardGrid(count: number) {
+    if (count === 1) return 'mx-auto grid max-w-md gap-6';
+    if (count === 2) return 'mx-auto grid max-w-4xl gap-6 sm:grid-cols-2';
+
+    return `grid gap-6 sm:grid-cols-2 ${count === 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`;
 }
 
 export function SectionTitle({

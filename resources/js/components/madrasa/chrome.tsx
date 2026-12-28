@@ -17,7 +17,31 @@ import { dashboard, login } from '@/routes';
 import type { NavItem, Site } from './types';
 import { BTN, FIELD, Ornament, SmartLink, useLabel, useSiteHref } from './ui';
 
-const telHref = (number: string) => `tel:${number.replace(/[^+\d]/g, '')}`;
+/** Whether an address of the menu is the page now open, or leads to it. */
+function useIsHere() {
+    const siteHref = useSiteHref();
+    const path = decodeURI(usePage().url.split(/[?#]/)[0]);
+    const home = siteHref('/madrasa');
+
+    return (address: string) => {
+        const href = siteHref(address);
+        if (href === home) return path === home || path === '/';
+
+        return path === href || path.startsWith(`${href}/`);
+    };
+}
+
+/** Where a family starts: the online form when it is open, else how admission works. */
+function useAdmission(site: Site) {
+    const { t } = useI18n();
+
+    return site.apply
+        ? { href: '/madrasa/apply', label: t('apply.title') }
+        : { href: '/madrasa/page/admissions', label: t('madrasa.inquiry') };
+}
+
+export const telHref = (number: string) =>
+    `tel:${number.replace(/[^+\d]/g, '')}`;
 export const whatsappHref = (number: string) =>
     `https://wa.me/${number.replace(/\D/g, '').replace(/^00/, '')}`;
 
@@ -120,11 +144,17 @@ function TopBar({ site }: { site: Site }) {
 }
 
 function DesktopItem({ item }: { item: NavItem }) {
-    const link =
-        'flex items-center gap-1 whitespace-nowrap py-3 text-sm font-semibold text-charcoal hover:text-forest';
+    const isHere = useIsHere();
+    const here =
+        isHere(item.url) || !!item.children?.some(({ url }) => isHere(url));
+    const link = `flex items-center gap-1 whitespace-nowrap border-b-2 py-3 text-sm font-semibold hover:text-forest ${here ? 'border-gold text-forest' : 'border-transparent text-charcoal'}`;
     if (!item.children?.length) {
         return (
-            <SmartLink href={item.url} className={link}>
+            <SmartLink
+                href={item.url}
+                className={link}
+                aria-current={here ? 'page' : undefined}
+            >
                 {item.label}
             </SmartLink>
         );
@@ -142,7 +172,8 @@ function DesktopItem({ item }: { item: NavItem }) {
                     <SmartLink
                         key={child.label + child.url}
                         href={child.url}
-                        className="block rounded-md px-3 py-2 text-sm hover:bg-ivory hover:text-forest"
+                        aria-current={isHere(child.url) ? 'page' : undefined}
+                        className={`block rounded-md px-3 py-2 text-sm hover:bg-ivory hover:text-forest ${isHere(child.url) ? 'font-semibold text-forest' : ''}`}
                     >
                         {child.label}
                     </SmartLink>
@@ -156,6 +187,8 @@ function Header({ site }: { site: Site }) {
     const { t, locale } = useI18n();
     const { auth } = usePage<{ auth: { user: unknown } }>().props;
     const siteHref = useSiteHref();
+    const isHere = useIsHere();
+    const admission = useAdmission(site);
     const [menu, setMenu] = useState(false);
     const [search, setSearch] = useState(false);
     const [term, setTerm] = useState('');
@@ -227,10 +260,10 @@ function Header({ site }: { site: Site }) {
                     </button>
                     <span className="hidden sm:inline">
                         <SmartLink
-                            href="/madrasa/page/contact"
+                            href={admission.href}
                             className={`${BTN} bg-gold text-forest-deep hover:brightness-105`}
                         >
-                            {t('madrasa.inquiry')}
+                            {admission.label}
                         </SmartLink>
                     </span>
                     <button
@@ -303,7 +336,10 @@ function Header({ site }: { site: Site }) {
                             <SmartLink
                                 href={item.url}
                                 onClick={() => setMenu(false)}
-                                className="block py-3 font-semibold"
+                                aria-current={
+                                    isHere(item.url) ? 'page' : undefined
+                                }
+                                className={`block py-3 font-semibold ${isHere(item.url) ? 'text-forest underline decoration-gold decoration-2 underline-offset-8' : ''}`}
                             >
                                 {item.label}
                             </SmartLink>
@@ -322,10 +358,10 @@ function Header({ site }: { site: Site }) {
                     <div className="flex items-center justify-between gap-3 py-3">
                         {portal}
                         <SmartLink
-                            href="/madrasa/page/contact"
+                            href={admission.href}
                             className={`${BTN} bg-gold text-forest-deep`}
                         >
-                            {t('madrasa.inquiry')}
+                            {admission.label}
                         </SmartLink>
                     </div>
                 </nav>
@@ -339,11 +375,12 @@ function Footer({ site }: { site: Site }) {
     const label = useLabel();
     const heading = 'mb-4 text-base font-bold text-gold';
     const link = 'block py-1 text-white/75 hover:text-white';
+    const { address, phone, email, hours } = site.contact;
 
     return (
         <footer className="pattern bg-forest-deep text-sm text-white">
-            <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:grid-cols-2 sm:px-6 lg:grid-cols-5 lg:px-8">
-                <div className="sm:col-span-2 lg:col-span-1">
+            <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:grid-cols-2 sm:px-6 lg:flex lg:justify-between lg:px-8">
+                <div className="sm:col-span-2 lg:max-w-xs">
                     <img
                         src={site.logo}
                         alt=""
@@ -382,30 +419,31 @@ function Footer({ site }: { site: Site }) {
                         ))}
                     </div>
                 )}
-                <div>
-                    <h2 className={heading}>{t('madrasa.contact')}</h2>
-                    <address className="space-y-2 text-white/75 not-italic">
-                        {site.contact.address && <p>{site.contact.address}</p>}
-                        {site.contact.phone && (
-                            <a
-                                dir="ltr"
-                                href={telHref(site.contact.phone)}
-                                className="block hover:text-white"
-                            >
-                                {site.contact.phone}
-                            </a>
-                        )}
-                        {site.contact.email && (
-                            <a
-                                href={`mailto:${site.contact.email}`}
-                                className="block break-all hover:text-white"
-                            >
-                                {site.contact.email}
-                            </a>
-                        )}
-                        {site.contact.hours && <p>{site.contact.hours}</p>}
-                    </address>
-                </div>
+                {(address || phone || email || hours) && (
+                    <div className="lg:max-w-72">
+                        <h2 className={heading}>{t('madrasa.contact')}</h2>
+                        <address className="space-y-2 text-white/75 not-italic">
+                            {address && <p>{address}</p>}
+                            {phone && (
+                                <a
+                                    href={telHref(phone)}
+                                    className="block hover:text-white"
+                                >
+                                    <bdi dir="ltr">{phone}</bdi>
+                                </a>
+                            )}
+                            {email && (
+                                <a
+                                    href={`mailto:${email}`}
+                                    className="block break-all hover:text-white"
+                                >
+                                    <bdi dir="ltr">{email}</bdi>
+                                </a>
+                            )}
+                            {hours && <p>{hours}</p>}
+                        </address>
+                    </div>
+                )}
                 {(Object.keys(site.social).length > 0 ||
                     site.contact.whatsapp) && (
                     <div>
@@ -436,7 +474,10 @@ function Footer({ site }: { site: Site }) {
             </div>
             <Ornament className="justify-center pb-4" />
             <div className="border-t border-white/10">
-                <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 text-white/70 sm:px-6 lg:px-8">
+                {/* Leaves room for the WhatsApp button, which stands in this corner. */}
+                <div
+                    className={`mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 pt-4 text-white/70 sm:px-6 lg:px-8 ${site.contact.whatsapp ? 'pb-20' : 'pb-4'}`}
+                >
                     <p>
                         © {new Date().getFullYear()} {site.name}
                     </p>
@@ -503,6 +544,18 @@ export default function Chrome({
                 <Header site={site} />
                 <main id="main">{children}</main>
                 <Footer site={site} />
+                {site.contact.whatsapp && (
+                    <a
+                        href={whatsappHref(site.contact.whatsapp)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={t('madrasa.whatsapp')}
+                        title={t('madrasa.whatsapp')}
+                        className="fixed end-4 bottom-4 z-30 flex size-13 items-center justify-center rounded-full bg-forest text-white shadow-lg ring-2 ring-white hover:bg-forest-deep focus-visible:ring-4 focus-visible:ring-gold print:hidden"
+                    >
+                        <MessageCircle className="size-6" aria-hidden="true" />
+                    </a>
+                )}
             </div>
         </>
     );

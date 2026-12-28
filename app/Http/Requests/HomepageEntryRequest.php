@@ -22,12 +22,10 @@ class HomepageEntryRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        $type = (string) $this->route('type');
-        $definition = EntryTypes::all()[$type] ?? abort(404);
         $creating = $this->route('id') === null;
         $rules = [];
 
-        foreach ($definition['fields'] as $field) {
+        foreach ($this->fields() as $field) {
             $key = $field['key'];
             $required = (bool) ($field['required'] ?? false);
             $presence = $required ? 'required' : 'nullable';
@@ -44,33 +42,72 @@ class HomepageEntryRequest extends FormRequest
             }
 
             $rules[$key] = match ($field['kind']) {
-                'number' => [$presence, 'integer', 'min:0', 'max:1000000000'],
+                'number' => [$presence, 'integer', 'min:'.($field['min'] ?? 0), 'max:'.($field['max'] ?? 1000000000)],
                 'bool' => ['boolean'],
                 'url' => [$presence, 'string', 'max:500', HomepageSettings::URL_RULE],
                 'select' => [$presence, Rule::in($field['options'])],
                 'datetime' => ['nullable', 'date'],
                 'image' => PublicImage::rules($required && $creating),
                 'file' => ['nullable', 'file', 'mimes:pdf', 'mimetypes:application/pdf', 'max:20480'],
+                'long' => [$presence, 'string', 'max:1000'],
                 default => [$presence, 'string', 'max:200'],
             };
+
+            // A picture the entry cannot do without can be replaced, never taken away.
+            if (in_array($field['kind'], ['image', 'file'], true) && ! $required) {
+                $rules["remove_{$key}"] = ['boolean'];
+            }
         }
 
         return $rules;
+    }
+
+    /** @return array<string, string> The words of the form, so that a message names the box people see. */
+    public function attributes(): array
+    {
+        $names = [];
+        foreach ($this->fields() as $field) {
+            $names[$field['key']] = $field['label'];
+            foreach (HomepageContent::LOCALES as $locale) {
+                $names["{$field['key']}.{$locale}"] = $field['label'];
+            }
+        }
+
+        return $names;
+    }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return [
+            'required_without_all' => __('Write this in at least one language.'),
+            'regex' => __('Choose a page of the website, or write an address that starts with https://.'),
+        ];
     }
 
     /** @return list<callable> */
     public function after(): array
     {
         return [function (Validator $validator): void {
-            // A religious answer is never published without the scholar who approved it.
-            if ($this->route('type') === 'question' && $this->boolean('is_published')) {
-                if (blank($this->input('approved_by'))) {
-                    $validator->errors()->add('approved_by', 'Enter the scholar who approved this answer before publishing.');
-                }
-                if (array_filter((array) $this->input('body')) === []) {
-                    $validator->errors()->add('body.ur', __('Write the answer before publishing.'));
+            $type = (string) $this->route('type');
+
+            if ($this->boolean('is_published')) {
+                foreach (EntryTypes::missingToPublish($type, $this->all()) as $key => $message) {
+                    $validator->errors()->add($key, $message);
                 }
             }
+            if ($type === 'stat' && $this->input('source') === 'manual' && blank($this->input('value'))) {
+                $validator->errors()->add('value', __('Write the number, or choose where it is counted from.'));
+            }
+            if ($type === 'holder' && (int) $this->input('marks') > (int) $this->input('total')) {
+                $validator->errors()->add('marks', __('The marks cannot be more than the total.'));
+            }
         }];
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function fields(): array
+    {
+        return (EntryTypes::all()[(string) $this->route('type')] ?? abort(404))['fields'];
     }
 }

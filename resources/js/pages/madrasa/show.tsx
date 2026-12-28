@@ -28,7 +28,13 @@ export default function MadrasaShow({
 
     return (
         <Chrome site={site} title={item.title}>
-            <PageHeader title={item.title} />
+            <PageHeader
+                title={item.title}
+                parent={{
+                    label: t(`madrasa.section.${section}`),
+                    href: `/madrasa/${section}`,
+                }}
+            />
             <article className="mx-auto max-w-3xl px-4 py-10">
                 {meta.length > 0 && (
                     <p className="mb-6 text-center text-sm text-sage">

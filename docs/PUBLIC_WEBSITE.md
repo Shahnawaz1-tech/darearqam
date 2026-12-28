@@ -27,12 +27,43 @@ Visitors see the madrasa website in Urdu until they choose another language.
 | News and announcements | `notices` (only audience "all" is public) |
 | Photo gallery | `gallery_images` |
 | Contact messages | `contact_inquiries` |
-| Position holders | `position_holders` (no admin screen yet) |
+| Position holders | `position_holders` |
 
 Branch admins cannot open the Website screen. They can still publish notices, which
 appear in public news.
 
+## The Website screen (rebuilt 2026-12-28)
+
+`/admin/homepage` has one page per part, chosen with `?tab=`:
+
+- `overview` (the start): whether the website is open, what is still missing, what the
+  home page shows now, and new messages of visitors.
+- Content with entries: `slide`, `service`, `stat`, `department`, `news`, `gallery`,
+  `holder`, `article`, `book`, `question`. Each can be added, edited, shown or hidden with
+  a switch, and deleted. Slides, services, statistics, departments, books and photographs are ordered with arrows;
+  the rest go by date or by position.
+- Settings: `sections` (order, on or off, own heading), `identity`, `about`, `contact`,
+  `pages`, `menu`, `prayer`, `more` (footer, search engines, app).
+  `?tab=settings` from older links opens `identity`.
+
+Each settings page sends only its own groups to `PUT /admin/homepage/settings`, so saving
+one never puts back an old value of another. Pictures are stored as soon as they are chosen.
+
+| Action | Address |
+| --- | --- |
+| Show or hide an entry | `PATCH /admin/homepage/entries/{type}/{id}/publish` |
+| Move an entry one place | `PATCH /admin/homepage/entries/{type}/{id}/move` |
+
+A new kind of content is described in `App\Support\Homepage\EntryTypes`; the form and its
+validation are built from that. The screen's parts are in `resources/js/components/website`.
+
 ## Rules to keep
+
+- Signed-in people can read `/madrasa`. Only `/` leads them to their dashboard.
+- Publish times are typed and shown in the time zone of the prayer settings
+  (`Asia/Karachi` unless changed) and stored in UTC.
+- The news list of this screen holds only notices for everyone. Notices for students or
+  one class stay on the Notices screen.
 
 - A question cannot be published without an answer and the approving scholar's name.
   The questions section is off by default.

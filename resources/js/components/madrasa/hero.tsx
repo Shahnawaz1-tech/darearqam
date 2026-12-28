@@ -92,6 +92,11 @@ export default function Hero({
                     alt=""
                     className="mb-5 size-20 rounded-full bg-white/95 object-contain p-2 ring-2 ring-gold sm:size-24"
                 />
+                {title !== site.name && (
+                    <p className="mb-3 text-lg font-bold text-gold sm:text-2xl">
+                        {site.name}
+                    </p>
+                )}
                 <h1 className="text-3xl font-bold sm:text-6xl">{title}</h1>
                 <Ornament className="my-4" />
                 {summary && (
@@ -99,7 +104,7 @@ export default function Hero({
                         {summary}
                     </p>
                 )}
-                {current && site.tagline && (
+                {site.tagline && site.tagline !== summary && (
                     <p className="mt-2 text-gold">{site.tagline}</p>
                 )}
                 <div className="mt-8 flex flex-wrap justify-center gap-3">

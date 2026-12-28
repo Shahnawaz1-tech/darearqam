@@ -584,6 +584,8 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
             Route::post('starter', [HomepageController::class, 'starter'])->name('starter');
             Route::post('entries/{type}', [HomepageController::class, 'store'])->name('entries.store');
             Route::post('entries/{type}/{id}', [HomepageController::class, 'update'])->whereNumber('id')->name('entries.update');
+            Route::patch('entries/{type}/{id}/publish', [HomepageController::class, 'publishEntry'])->whereNumber('id')->name('entries.publish');
+            Route::patch('entries/{type}/{id}/move', [HomepageController::class, 'move'])->whereNumber('id')->name('entries.move');
             Route::delete('entries/{type}/{id}', [HomepageController::class, 'destroy'])->whereNumber('id')->name('entries.destroy');
         });
 

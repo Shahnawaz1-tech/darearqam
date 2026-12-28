@@ -106,7 +106,10 @@ export default function Results({ site }: { site: Site }) {
                     { value: 'wifaq', label: t('madrasa.wifaqExam') },
                 ]}
             />
-            <div role="tabpanel" className="grid gap-6 md:grid-cols-2">
+            <div
+                role="tabpanel"
+                className={`grid items-start gap-6 ${result || error ? 'md:grid-cols-2' : 'mx-auto max-w-md'}`}
+            >
                 <form
                     onSubmit={submit}
                     className="space-y-4 rounded-2xl border border-forest/10 bg-white p-6"

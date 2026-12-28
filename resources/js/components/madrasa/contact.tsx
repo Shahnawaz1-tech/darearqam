@@ -3,7 +3,7 @@ import { Clock, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useI18n } from '@/lib/i18n';
 import { send } from '@/routes/contact';
-import { whatsappHref } from './chrome';
+import { telHref, whatsappHref } from './chrome';
 import type { Site } from './types';
 import { BTN_PRIMARY, FIELD } from './ui';
 
@@ -63,44 +63,63 @@ export default function ContactBlock({ site }: { site: Site }) {
     );
 
     const rows = [
-        { icon: MapPin, value: site.contact.address },
+        {
+            icon: MapPin,
+            label: t('madrasa.addressLabel'),
+            value: site.contact.address,
+        },
         {
             icon: Phone,
+            label: t('madrasa.phoneLabel'),
             value: site.contact.phone,
-            href: `tel:${site.contact.phone}`,
+            href: telHref(site.contact.phone),
         },
         {
             icon: MessageCircle,
+            label: 'WhatsApp',
             value: site.contact.whatsapp,
             href: whatsappHref(site.contact.whatsapp),
         },
         {
             icon: Mail,
+            label: t('madrasa.emailLabel'),
             value: site.contact.email,
             href: `mailto:${site.contact.email}`,
         },
-        { icon: Clock, value: site.contact.hours },
+        {
+            icon: Clock,
+            label: t('madrasa.hoursLabel'),
+            value: site.contact.hours,
+        },
     ].filter((row) => row.value);
+    // Without a detail to show, the form does not stand beside an empty half.
+    const alone = rows.length === 0 && !site.contact.map;
 
     return (
-        <div className="grid gap-8 lg:grid-cols-2">
-            <div className="min-w-0 space-y-5">
-                {rows.map(({ icon: Icon, value, href }, i) => (
-                    <div key={i} className="flex items-center gap-4">
+        <div
+            className={`grid gap-8 ${alone ? 'mx-auto max-w-2xl' : 'lg:grid-cols-2'}`}
+        >
+            <div className={`min-w-0 space-y-5 ${alone ? 'hidden' : ''}`}>
+                {rows.map(({ icon: Icon, label, value, href }) => (
+                    <div key={label} className="flex items-center gap-4">
                         <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-forest/8 text-forest">
                             <Icon className="size-5" />
                         </span>
-                        {href ? (
-                            <a
-                                href={href}
-                                dir="ltr"
-                                className="break-all hover:text-forest hover:underline"
-                            >
-                                {value}
-                            </a>
-                        ) : (
-                            <p>{value}</p>
-                        )}
+                        <div className="min-w-0">
+                            <p className="text-sm font-semibold text-sage">
+                                {label}
+                            </p>
+                            {href ? (
+                                <a
+                                    href={href}
+                                    className="break-all hover:text-forest hover:underline"
+                                >
+                                    <bdi dir="ltr">{value}</bdi>
+                                </a>
+                            ) : (
+                                <p>{value}</p>
+                            )}
+                        </div>
                     </div>
                 ))}
                 {site.contact.map && (
@@ -115,8 +134,11 @@ export default function ContactBlock({ site }: { site: Site }) {
             </div>
             <form
                 onSubmit={submit}
-                className="grid gap-4 self-start rounded-2xl border border-forest/10 bg-ivory p-5 sm:grid-cols-2 sm:p-8"
+                className="grid gap-4 self-start rounded-2xl border border-forest/10 bg-ivory p-5 shadow-sm sm:grid-cols-2 sm:p-8"
             >
+                <h3 className="text-lg font-bold text-forest sm:col-span-2">
+                    {t('madrasa.writeUs')}
+                </h3>
                 {field('name', t('madrasa.fullName'))}
                 {field('phone', t('madrasa.phone'), 'tel')}
                 {field('email', t('madrasa.email'), 'email', false)}

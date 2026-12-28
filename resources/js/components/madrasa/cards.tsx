@@ -41,7 +41,8 @@ function Mosque({ className }: { className?: string }) {
     );
 }
 
-const ICONS = {
+/** What a quick service can show; the names are in EntryTypes::ICONS. */
+export const SERVICE_ICONS = {
     mosque: Mosque,
     book: BookOpen,
     graduation: GraduationCap,
@@ -54,7 +55,7 @@ const ICONS = {
 
 export function ServiceCard({ item }: { item: Entry }) {
     const { t } = useI18n();
-    const Icon = ICONS[(item.icon ?? 'star') as keyof typeof ICONS] ?? Star;
+    const Icon = SERVICE_ICONS[(item.icon ?? 'star') as keyof typeof SERVICE_ICONS] ?? Star;
 
     return (
         <SmartLink

@@ -130,7 +130,7 @@ class HomepageSettings
             'contact.address' => 300, 'contact.hours' => 200, 'nav.*.label' => 60, 'nav.*.children.*.label' => 60,
             'about.intro' => 3000, 'about.history' => 20000, 'about.mission' => 3000, 'about.vision' => 3000,
             'about.founder' => 5000, 'prayer.city' => 80, 'app.description' => 500, 'footer.text' => 500,
-            'seo.title' => 120, 'seo.description' => 300,
+            'seo.title' => 120, 'seo.description' => 300, 'sections.*.title' => 80, 'sections.*.text' => 250,
         ];
         foreach (self::PAGES as $page) {
             $localized["pages.{$page}"] = 30000;
@@ -143,17 +143,64 @@ class HomepageSettings
             }
         }
 
+        // A menu item without words would be a gap in the menu.
+        foreach (['nav.*.label', 'nav.*.children.*.label'] as $label) {
+            array_unshift($rules["{$label}.ur"], "required_without_all:{$label}.en,{$label}.ar");
+        }
+
         return $rules;
+    }
+
+    /** @return array<string, string> What people read when a value is refused, without the names of the program. */
+    public function messages(): array
+    {
+        $link = __('Choose a page of the website, or write an address that starts with https://.');
+        $phone = __('Write the number with digits, for example +92 300 1234567.');
+
+        return [
+            'regex' => $link,
+            'nav.*.url.required' => $link,
+            'nav.*.children.*.url.required' => $link,
+            'contact.phone.regex' => $phone,
+            'contact.whatsapp.regex' => $phone,
+            'contact.map_embed_url.regex' => __('Paste the code that Google Maps gives under “Embed a map”.'),
+            'url' => __('Write the full address, starting with https://.'),
+            'required_without_all' => __('Write this in at least one language.'),
+            'max.string' => __('This text is too long. The most is :max letters.'),
+        ];
+    }
+
+    /** @return array<string, string> */
+    public function attributes(): array
+    {
+        return [
+            'contact.email' => __('Email'),
+            'about.established' => __('Date'),
+            'prayer.timezone' => __('Time zone'),
+            'prayer.latitude' => __('Latitude'),
+            'prayer.longitude' => __('Longitude'),
+        ];
     }
 
     /** @return array<string, mixed> The rules for the prayer place alone, which the madrasa's own details also hold. */
     public function prayerRules(): array
     {
-        return array_filter($this->rules(), fn (string $field): bool => str_starts_with($field, 'prayer.'), ARRAY_FILTER_USE_KEY);
+        return $this->rulesFor(['prayer']);
+    }
+
+    /**
+     * The rules of some groups. Each part of the website screen saves its own.
+     *
+     * @param  list<string>  $groups
+     * @return array<string, mixed>
+     */
+    public function rulesFor(array $groups): array
+    {
+        return array_filter($this->rules(), fn (string $field): bool => in_array(explode('.', $field)[0], $groups, true), ARRAY_FILTER_USE_KEY);
     }
 
     /** @return list<array<string, mixed>> */
-    private function defaultNav(): array
+    public function defaultNav(): array
     {
         $item = fn (string $ur, string $en, string $ar, string $url, array $children = []): array => [
             'label' => ['ur' => $ur, 'en' => $en, 'ar' => $ar], 'url' => $url, 'children' => $children,
