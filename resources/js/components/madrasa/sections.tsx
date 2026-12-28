@@ -5,6 +5,7 @@ import { BookCard, EntryCard, Gallery, ServiceCard } from './cards';
 import { useToday } from './chrome';
 import ContactBlock from './contact';
 import Hero from './hero';
+import PublicText from './public-text';
 import Results from './results';
 import type { About, Entry, Prayer, Site } from './types';
 import {
@@ -88,7 +89,7 @@ export function AboutBlock({ about, full }: { about: About; full?: boolean }) {
                         src={about.image}
                         alt=""
                         loading="lazy"
-                        className="relative aspect-4/3 w-full rounded-xl object-cover shadow-xl"
+                        className="relative aspect-4/3 w-full rounded-xl bg-ivory object-contain shadow-xl"
                     />
                 </div>
             )}
@@ -98,7 +99,7 @@ export function AboutBlock({ about, full }: { about: About; full?: boolean }) {
                         {t('madrasa.established')}: {about.established}
                     </p>
                 )}
-                <p className="text-lg whitespace-pre-line">{about.intro}</p>
+                <PublicText className="text-lg" text={about.intro} />
                 {parts
                     .filter((part) => part.text)
                     .map((part) => (
@@ -113,14 +114,10 @@ export function AboutBlock({ about, full }: { about: About; full?: boolean }) {
                                 <img
                                     src={about.founderImage}
                                     alt=""
-                                    className="my-2 size-28 rounded-full object-cover"
+                                    className="my-2 size-28 rounded-full bg-ivory object-contain"
                                 />
                             )}
-                            <p
-                                className={`mt-1 whitespace-pre-line text-sage ${full ? '' : 'line-clamp-4'}`}
-                            >
-                                {part.text}
-                            </p>
+                            <PublicText className="mt-1 text-sage" text={part.text} />
                         </div>
                     ))}
                 {!full && (
@@ -380,7 +377,7 @@ function Achievers({ holders }: { holders: Holder[] }) {
                             src={holder.photo}
                             alt={holder.name}
                             loading="lazy"
-                            className="h-44 w-full object-cover object-top"
+                            className="h-44 w-full bg-ivory object-contain"
                         />
                     ) : (
                         <span className="pattern flex h-44 items-center justify-center bg-forest text-gold">
@@ -408,7 +405,7 @@ function Achievers({ holders }: { holders: Holder[] }) {
                         </p>
                         {holder.quote && (
                             <blockquote className="mt-2 text-sm text-sage">
-                                {holder.quote}
+                                <PublicText text={holder.quote} />
                             </blockquote>
                         )}
                     </div>
