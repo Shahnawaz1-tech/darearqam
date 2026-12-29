@@ -4,13 +4,14 @@ import {
     Archive,
     ArchiveRestore,
     BookOpen,
+    Eye,
     Pencil,
     Plus,
     School,
     Trash2,
 } from 'lucide-react';
 import { Empty } from '@/components/academics/empty';
-import { Filters } from '@/components/academics/filters';
+import { Filters, tableSorting } from '@/components/academics/filters';
 import { useQuestion } from '@/components/academics/form';
 import { RowMenu } from '@/components/academics/row-menu';
 import { AcademicPage, RecordPill } from '@/components/academics/shared';
@@ -28,6 +29,7 @@ import {
 } from '@/components/classwork/shared';
 import { Pill, Table } from '@/components/finance/shared';
 import { Button } from '@/components/ui/button';
+import { formatDate } from '@/components/exams/shared';
 import { useI18n } from '@/lib/i18n';
 import { reports } from '@/routes/admin/academics';
 import { create as addClass } from '@/routes/admin/classes';
@@ -38,11 +40,13 @@ import {
     edit,
     index,
     restore,
+    show,
 } from '@/routes/admin/subjects';
 
 export type SubjectRow = {
     id: number;
     name: string;
+    created_at: string | null;
     code: string | null;
     description: string | null;
     category: string | null;
@@ -50,7 +54,7 @@ export type SubjectRow = {
     class_id: number;
     class_ids: number[];
     classes: Option[];
-    class_name: string;
+    class_name: string | null;
     class_session: string | null;
     teacher_id: number | null;
     teacher_name: string | null;
@@ -84,14 +88,23 @@ export default function SubjectsPage({
     filters: Record<string, string>;
     canManage: boolean;
 }) {
-    const { t, n } = useI18n();
+    const { t, n, locale } = useI18n();
     const { ask, dialog } = useQuestion();
+    const filtered = Object.entries(filters).some(
+        ([key, value]) =>
+            Boolean(value) && key !== 'sort' && key !== 'direction',
+    );
     const options = (items: Option[]) =>
         items.map((item) => ({ value: item.id, label: item.name }));
     const actions = (row: SubjectRow) => {
         const name = isolate(row.name);
 
         return [
+            {
+                label: t('classwork.show'),
+                icon: Eye,
+                href: show.url(row.id),
+            },
             {
                 label: t('admission.form.edit'),
                 icon: Pencil,
@@ -239,7 +252,7 @@ export default function SubjectsPage({
                 ]}
             />
             {subjects.data.length === 0 ? (
-                Object.values(filters).some(Boolean) ? (
+                filtered ? (
                     <EmptyCard>{t('classwork.noMatches')}</EmptyCard>
                 ) : (
                     <Empty
@@ -277,25 +290,59 @@ export default function SubjectsPage({
                         label={t('nav.subjects')}
                         rows={subjects.data}
                         faded={(row) => row.status !== 'active'}
+                        wide
+                        sorting={tableSorting(
+                            index.url(),
+                            filters,
+                            'sort_order',
+                        )}
                         columns={[
+                            {
+                                label: t('academics.id'),
+                                sort: 'id',
+                                cell: (row) => (
+                                    <bdi dir="ltr">#{n(row.id)}</bdi>
+                                ),
+                            },
                             {
                                 label: t('classwork.subject'),
                                 main: true,
+                                sort: 'name',
                                 cell: (row) => (
-                                    <>
-                                        <bdi className="font-medium">
-                                            {row.name}
+                                    <Link
+                                        href={show.url(row.id)}
+                                        className="font-medium text-brand-ink underline-offset-4 hover:underline focus-visible:underline"
+                                    >
+                                        {row.name}
+                                    </Link>
+                                ),
+                            },
+                            {
+                                label: t('academics.code'),
+                                sort: 'code',
+                                cell: (row) =>
+                                    row.code ? (
+                                        <bdi
+                                            dir="ltr"
+                                            className="font-mono text-xs"
+                                        >
+                                            {row.code}
                                         </bdi>
-                                        <span className="block text-xs text-muted-foreground">
-                                            {[row.code, row.category]
-                                                .filter(Boolean)
-                                                .join(' · ')}
-                                        </span>
-                                    </>
+                                    ) : (
+                                        '—'
+                                    ),
+                            },
+                            {
+                                label: t('academics.description'),
+                                cell: (row) => (
+                                    <span className="line-clamp-2">
+                                        {row.description ?? '—'}
+                                    </span>
                                 ),
                             },
                             {
                                 label: t('nav.classes'),
+                                sort: 'class',
                                 cell: (row) => (
                                     <>
                                         {row.classes
@@ -360,9 +407,16 @@ export default function SubjectsPage({
                             },
                             {
                                 label: t('academics.statusLabel'),
+                                sort: 'status',
                                 cell: (row) => (
                                     <RecordPill status={row.status} />
                                 ),
+                            },
+                            {
+                                label: t('academics.createdAt'),
+                                sort: 'created_at',
+                                cell: (row) =>
+                                    formatDate(row.created_at, locale),
                             },
                         ]}
                         actions={

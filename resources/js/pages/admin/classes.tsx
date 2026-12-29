@@ -11,7 +11,7 @@ import {
     Trash2,
 } from 'lucide-react';
 import { Empty } from '@/components/academics/empty';
-import { Filters } from '@/components/academics/filters';
+import { Filters, tableSorting } from '@/components/academics/filters';
 import { useQuestion } from '@/components/academics/form';
 import { RowMenu } from '@/components/academics/row-menu';
 import {
@@ -25,8 +25,14 @@ import type {
     SessionOption,
     TeacherOption,
 } from '@/components/academics/types';
-import { EmptyCard, type Option } from '@/components/classwork/shared';
-import { Stat, Stats, Table } from '@/components/finance/shared';
+import {
+    EmptyCard,
+    Pager,
+    type Option,
+    type Paginated,
+} from '@/components/classwork/shared';
+import { formatDate } from '@/components/exams/shared';
+import { Table } from '@/components/finance/shared';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
 import { create as addSession } from '@/routes/admin/academic-sessions';
@@ -58,6 +64,7 @@ export type ClassRow = {
     sort_order: number;
     is_active: boolean;
     status: RecordStatus;
+    created_at: string | null;
     student_count: number;
     sections_count: number;
 };
@@ -72,7 +79,7 @@ export default function ClassesPage({
     staffUsers,
     canManage,
 }: {
-    classes: Listed[];
+    classes: Paginated<Listed>;
     filters: Record<string, string>;
     academicSessions: SessionOption[];
     departments: Option[];
@@ -80,12 +87,14 @@ export default function ClassesPage({
     staffUsers: TeacherOption[];
     canManage: boolean;
 }) {
-    const { t, n } = useI18n();
+    const { t, n, locale } = useI18n();
     const { ask, dialog } = useQuestion();
     const options = (items: Option[]) =>
         items.map((item) => ({ value: item.id, label: item.name }));
-    const filtered = Object.values(filters).some(Boolean);
-    const students = classes.reduce((sum, row) => sum + row.student_count, 0);
+    const filtered = Object.entries(filters).some(
+        ([key, value]) =>
+            Boolean(value) && key !== 'sort' && key !== 'direction',
+    );
     const actions = (row: Listed) => {
         const name = isolate(row.name);
 
@@ -207,7 +216,7 @@ export default function ClassesPage({
                     },
                 ]}
             />
-            {classes.length === 0 ? (
+            {classes.data.length === 0 ? (
                 filtered ? (
                     <EmptyCard>
                         {t('classes.noClassesMatchYourFilters')}
@@ -241,43 +250,31 @@ export default function ClassesPage({
                 )
             ) : (
                 <>
-                    <Stats>
-                        <Stat
-                            label={t('nav.classes')}
-                            value={n(classes.length)}
-                        />
-                        <Stat
-                            label={t('classes.activeStudents')}
-                            value={n(students)}
-                        />
-                        <Stat
-                            label={t('nav.sections')}
-                            value={n(
-                                classes.reduce(
-                                    (sum, row) => sum + row.sections_count,
-                                    0,
-                                ),
-                            )}
-                        />
-                        <Stat
-                            label={t('academics.withoutClassTeacher')}
-                            value={n(
-                                classes.filter(
-                                    (row) =>
-                                        row.is_active &&
-                                        row.class_teacher_id === null,
-                                ).length,
-                            )}
-                        />
-                    </Stats>
+                    <p className="text-sm text-muted-foreground">
+                        {t('academics.found', { count: n(classes.total) })}
+                    </p>
                     <Table
                         label={t('nav.classes')}
-                        rows={classes}
+                        rows={classes.data}
                         faded={(row) => row.status !== 'active'}
+                        wide
+                        sorting={tableSorting(
+                            index.url(),
+                            filters,
+                            'sort_order',
+                        )}
                         columns={[
+                            {
+                                label: t('academics.id'),
+                                sort: 'id',
+                                cell: (row) => (
+                                    <bdi dir="ltr">#{n(row.id)}</bdi>
+                                ),
+                            },
                             {
                                 label: t('classwork.class'),
                                 main: true,
+                                sort: 'name',
                                 cell: (row) => (
                                     <>
                                         <Link
@@ -286,19 +283,35 @@ export default function ClassesPage({
                                         >
                                             <bdi>{row.name}</bdi>
                                         </Link>
-                                        {row.code && (
-                                            <bdi
-                                                dir="ltr"
-                                                className="block font-mono text-xs text-muted-foreground"
-                                            >
-                                                {row.code}
-                                            </bdi>
-                                        )}
                                     </>
                                 ),
                             },
                             {
+                                label: t('academics.code'),
+                                sort: 'code',
+                                cell: (row) =>
+                                    row.code ? (
+                                        <bdi
+                                            dir="ltr"
+                                            className="font-mono text-xs"
+                                        >
+                                            {row.code}
+                                        </bdi>
+                                    ) : (
+                                        '—'
+                                    ),
+                            },
+                            {
+                                label: t('academics.description'),
+                                cell: (row) => (
+                                    <span className="line-clamp-2">
+                                        {row.description ?? '—'}
+                                    </span>
+                                ),
+                            },
+                            {
                                 label: t('academics.session'),
+                                sort: 'session',
                                 cell: (row) => row.session ?? '—',
                             },
                             {
@@ -338,9 +351,16 @@ export default function ClassesPage({
                             },
                             {
                                 label: t('academics.statusLabel'),
+                                sort: 'status',
                                 cell: (row) => (
                                     <RecordPill status={row.status} />
                                 ),
+                            },
+                            {
+                                label: t('academics.createdAt'),
+                                sort: 'created_at',
+                                cell: (row) =>
+                                    formatDate(row.created_at, locale),
                             },
                         ]}
                         actions={
@@ -354,6 +374,7 @@ export default function ClassesPage({
                                 : undefined
                         }
                     />
+                    <Pager links={classes.links} />
                 </>
             )}
             {dialog}

@@ -4782,6 +4782,8 @@
     "admissionSetup.provinceFirst": "Add a province first. Every district belongs to one.",
     "admissionSetup.districtFirst": "Add a district first. Every city belongs to one.",
     "academics.statusLabel": "Status",
+    "academics.id": "ID",
+    "academics.createdAt": "Created",
     "academics.noBranch": "No branch",
     "academics.overview": "Academic overview",
     "academics.overviewHint": "The numbers of the chosen session, counted from the records now.",

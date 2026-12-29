@@ -151,7 +151,7 @@ export function CardFront({ person, school, text }: FaceProps) {
                 </p>
             </header>
 
-            <div className="flex shrink-0 gap-[3cqw] px-[4cqw] pt-[2.6cqw]">
+            <div className={cn('flex gap-[3cqw] px-[4cqw]', text.type === 'student' ? 'min-h-0 flex-1 items-center' : 'shrink-0 pt-[2.6cqw]')}>
                 <Photo person={person} />
 
                 <div className="min-w-0 flex-1">
@@ -194,7 +194,7 @@ export function CardFront({ person, school, text }: FaceProps) {
             </div>
 
             {/* Each number takes the room it needs: a cut admission number is no use on a printed card. */}
-            <dl className="mx-[4cqw] mt-[2cqw] flex gap-[3cqw] rounded-[1.4cqw] bg-(--card-tint) px-[2.5cqw] py-[1.3cqw] *:min-w-0 *:flex-auto rtl:py-[0.3cqw]">
+            {text.numbers.length > 0 && <dl className="mx-[4cqw] mt-[2cqw] flex gap-[3cqw] rounded-[1.4cqw] bg-(--card-tint) px-[2.5cqw] py-[1.3cqw] *:min-w-0 *:flex-auto rtl:py-[0.3cqw]">
                 {text.numbers.map((fact) => (
                     <div key={fact.label}>
                         <dt
@@ -210,7 +210,7 @@ export function CardFront({ person, school, text }: FaceProps) {
                         </dd>
                     </div>
                 ))}
-            </dl>
+            </dl>}
 
             <div className="mt-auto h-[2.6cqw] shrink-0 border-t-[0.5cqw] border-(--card-gold) bg-(--card-deep)" />
         </Face>
@@ -237,9 +237,9 @@ export function CardBack({ person, school, text }: FaceProps) {
                 >
                     {text.holder}
                 </p>
-                <p className="relative shrink-0 text-[2.3cqw] text-white/90">
+                {text.type !== 'student' && <p className="relative shrink-0 text-[2.3cqw] text-white/90">
                     {text.role}
-                </p>
+                </p>}
             </header>
 
             <div className="relative flex min-h-0 flex-1 flex-col px-[4cqw] pt-[2.2cqw] pb-[2cqw] rtl:pt-[1cqw] rtl:pb-[1cqw]">
@@ -250,9 +250,9 @@ export function CardBack({ person, school, text }: FaceProps) {
                         className="absolute inset-0 m-auto h-[36cqw] w-[36cqw] object-contain opacity-[0.07]"
                     />
                 )}
-                <Line className="relative text-[3.4cqw] font-bold text-(--card-deep)">
+                {text.type !== 'student' && <Line className="relative text-[3.4cqw] font-bold text-(--card-deep)">
                     {person.name}
-                </Line>
+                </Line>}
                 <dl className="relative mt-[1.2cqw] grid grid-cols-[repeat(3,auto)] gap-x-[3cqw] gap-y-[1.2cqw] rtl:mt-0 rtl:gap-y-0">
                     {text.back.map((fact) => (
                         <div key={fact.label} className="min-w-0">
@@ -284,7 +284,12 @@ export function CardBack({ person, school, text }: FaceProps) {
                     </div>
                 )}
                 <div className="relative mt-auto flex items-end justify-between gap-[5cqw] text-(--card-soft)">
-                    {person.barcodeSvg ? (
+                    {text.issued ? (
+                        <div>
+                            <p className="text-[2.2cqw]">{text.issued.label}</p>
+                            <p className="text-[2.7cqw] font-semibold text-(--card-deep)"><bdi>{text.issued.value}</bdi></p>
+                        </div>
+                    ) : text.type !== 'student' && person.barcodeSvg ? (
                         <div
                             className="h-[7cqw] w-[56cqw] shrink-0 bg-white [&>svg]:size-full"
                             dangerouslySetInnerHTML={{

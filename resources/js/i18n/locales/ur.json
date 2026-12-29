@@ -4782,6 +4782,8 @@
     "admissionSetup.provinceFirst": "پہلے صوبہ شامل کریں۔ ہر ضلع کسی صوبے کا ہوتا ہے۔",
     "admissionSetup.districtFirst": "پہلے ضلع شامل کریں۔ ہر شہر کسی ضلع کا ہوتا ہے۔",
     "academics.statusLabel": "حالت",
+    "academics.id": "شناختی نمبر",
+    "academics.createdAt": "تاریخ تخلیق",
     "academics.noBranch": "کوئی شاخ نہیں",
     "academics.overview": "تعلیمی جائزہ",
     "academics.overviewHint": "منتخب سیشن کے اعداد، ابھی کے ریکارڈ سے گنے گئے۔",

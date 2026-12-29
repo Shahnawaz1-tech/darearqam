@@ -271,7 +271,7 @@ export async function cardImage(
         loadOrNull(school.logo),
         loadOrNull(person.photo),
         loadSvg(person.qrSvg),
-        person.barcodeSvg
+        text.type !== 'student' && person.barcodeSvg
             ? // With a size of its own, or it would be drawn small and enlarged.
               loadSvg(
                   person.barcodeSvg.replace(
@@ -307,10 +307,11 @@ export async function cardImage(
         front.fill([96 - pill, 5, pill, 4.8, 2.4], GOLD);
         front.write(text.role, 98.6 - pill, 8.3, 2.6, deep, pill - 5.2, middle);
 
-        const frame: Box = [PAD, 18.1, 21.5, 27, 1.6];
+        const offset = text.type === 'student' ? 5.5 : 0;
+        const frame: Box = [PAD, 18.1 + offset, 21.5, 27, 1.6];
         front.fill(frame, tint);
         if (photo) front.picture(photo, frame, { cover: true });
-        else front.write(initials(person.name), PAD, 34, 7, deep, 21.5, middle);
+        else front.write(initials(person.name), PAD, 34 + offset, 7, deep, 21.5, middle);
         front.fill(frame, 'transparent', deep, 0.5);
 
         const size = nameSize(person.name);
@@ -319,7 +320,7 @@ export async function cardImage(
             ? [1.3, 1.6, 0.5 * size + 3.6]
             : [0.9, 1.25, 0.2 * size + 4.4];
         const name = front.wrap(person.name, size, NAME_ROOM);
-        const line1 = 18 + first * size;
+        const line1 = 18 + offset + first * size;
         name.forEach((words, index) =>
             front.write(
                 words,
@@ -358,10 +359,11 @@ export async function cardImage(
             y += 4.6 + (lines.length - 1) * 3.1;
         });
 
-        front.fill([72, 18.1, 24, 24, 1.4], white, line, 0.2);
-        front.picture(qr, [72, 18.1, 24, 24, 1.4]);
-        front.write(text.scan, 72, 44.8, 2.1, soft, 24, { center: true });
+        front.fill([72, 18.1 + offset, 24, 24, 1.4], white, line, 0.2);
+        front.picture(qr, [72, 18.1 + offset, 24, 24, 1.4]);
+        front.write(text.scan, 72, 44.8 + offset, 2.1, soft, 24, { center: true });
 
+        if (text.numbers.length > 0) {
         front.fill([PAD, 47.1, 92, 9.2, 1.4], tint);
         front.facts(
             text.numbers,
@@ -370,6 +372,7 @@ export async function cardImage(
             [2.1, 2.8],
             [soft, deep],
         );
+        }
 
         front.fill([0, TALL - 2.6, 100, 0.5, 0], GOLD);
         front.fill([0, TALL - 2.1, 100, 2.1, 0], deep);
@@ -380,15 +383,16 @@ export async function cardImage(
         back.band(0, 8, deep, light, true);
         back.fill([0, 8, 100, 0.5, 0], GOLD);
         back.write(text.holder, PAD, 5, 2.9, white, 62, strong);
-        back.write(text.role, 70, 5, 2.3, SOFT_WHITE, 26, {
+        if (text.type !== 'student') back.write(text.role, 70, 5, 2.3, SOFT_WHITE, 26, {
             end: true,
         });
         if (logo) back.picture(logo, [32, 13.5, 36, 36, 0], { faint: 0.07 });
 
-        back.write(person.name, PAD, 14, 3.4, deep, 92, strong);
-        back.facts(text.back, [PAD, 19, 92], 3, [2.2, 2.7], [soft, INK]);
+        if (text.type !== 'student') back.write(person.name, PAD, 14, 3.4, deep, 92, strong);
+        const backTop = text.type === 'student' ? 14 : 19;
+        back.facts(text.back, [PAD, backTop, 92], 3, [2.2, 2.7], [soft, INK]);
         if (text.address) {
-            const y = 19 + Math.ceil(text.back.length / 3) * 8;
+            const y = backTop + Math.ceil(text.back.length / 3) * 8;
             const label = back.measure(text.address.label, 2.5);
             const room = 90.5 - label;
             back.write(text.address.label, PAD, y, 2.5, soft, label);
@@ -411,6 +415,10 @@ export async function cardImage(
             back.picture(barcode, [PAD, TALL - 20.8, 56, 7, 0], {
                 stretch: true,
             });
+        if (text.issued) {
+            back.write(text.issued.label, PAD, TALL - 16.8, 2.2, soft, 56);
+            back.write(text.issued.value, PAD, TALL - 13.8, 2.7, deep, 56, strong);
+        }
         back.write(text.found, PAD, TALL - 10, 2.2, soft, 92);
         back.fill([68, TALL - 16.8, 28, 0.2, 0], soft);
         back.write(text.signature, 68, TALL - 13.8, 2.2, soft, 28, {

@@ -65,6 +65,19 @@ class StudentSectionController extends Controller
             'teacher_id' => $this->number($request, 'teacher_id'),
             'status' => in_array($status = $this->text($request, 'status', 10), ['active', 'inactive', 'archived'], true) ? $status : '',
         ];
+        $sortColumns = [
+            'id' => 'student_sections.id',
+            'name' => 'student_sections.name',
+            'code' => 'student_sections.code',
+            'class' => 'student_sections.class_id',
+            'status' => 'student_sections.is_active',
+            'created_at' => 'student_sections.created_at',
+            'sort_order' => 'student_sections.sort_order',
+        ];
+        $sort = $this->text($request, 'sort', 20);
+        $filters['sort'] = array_key_exists($sort, $sortColumns) ? $sort : 'class';
+        $direction = $this->text($request, 'direction', 4);
+        $filters['direction'] = in_array($direction, ['asc', 'desc'], true) ? $direction : 'asc';
 
         $sections = AcademicPresenter::withStatus(StudentSection::query(), $filters['status'])
             ->with(['class:id,name,academic_session_id,session,branch_id,department_id', 'class.academicSession:id,name', 'class.department', 'teacher:id,name', 'assistantTeacher:id,name'])
@@ -81,10 +94,13 @@ class StudentSectionController extends Controller
             ->when($filters['search'] !== '', fn (Builder $query) => $query->where(fn (Builder $match) => $match
                 ->where('name', 'like', $this->like($filters['search']))->orWhere('code', 'like', $this->like($filters['search']))
                 ->orWhere('room_number', 'like', $this->like($filters['search']))))
-            ->orderBy('class_id')->orderBy('sort_order')->orderBy('name')->get();
+            ->orderBy($sortColumns[$filters['sort']], $filters['direction'])
+            ->when($filters['sort'] === 'class', fn (Builder $query) => $query->orderBy('student_sections.sort_order')->orderBy('student_sections.name'))
+            ->orderBy('student_sections.id')
+            ->paginate(20)->withQueryString();
 
         return Inertia::render('admin/sections', [
-            'sections' => $sections->map($this->row(...)),
+            'sections' => $sections->through($this->row(...)),
             'classes' => $this->options->classes($user, archived: true),
             'branches' => $this->options->branches($user),
             'departments' => $this->options->departments(),
@@ -335,6 +351,7 @@ class StudentSectionController extends Controller
             'sort_order' => $section->sort_order,
             'is_active' => $section->is_active,
             'status' => AcademicPresenter::status($section),
+            'created_at' => $section->created_at?->toDateString(),
             'students_count' => (int) $section->getAttribute('students_count'),
             'active_students_count' => $active,
         ];

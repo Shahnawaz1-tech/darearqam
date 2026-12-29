@@ -11,7 +11,7 @@ import {
     Trash2,
 } from 'lucide-react';
 import { Empty } from '@/components/academics/empty';
-import { Filters } from '@/components/academics/filters';
+import { Filters, tableSorting } from '@/components/academics/filters';
 import { useQuestion } from '@/components/academics/form';
 import { RowMenu } from '@/components/academics/row-menu';
 import {
@@ -26,7 +26,13 @@ import type {
     SessionOption,
     TeacherOption,
 } from '@/components/academics/types';
-import { EmptyCard, type Option } from '@/components/classwork/shared';
+import {
+    EmptyCard,
+    Pager,
+    type Option,
+    type Paginated,
+} from '@/components/classwork/shared';
+import { formatDate } from '@/components/exams/shared';
 import { Table } from '@/components/finance/shared';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
@@ -61,6 +67,7 @@ export type SectionRow = {
     sort_order: number;
     is_active: boolean;
     status: RecordStatus;
+    created_at: string | null;
     students_count: number;
     active_students_count: number;
 };
@@ -112,7 +119,7 @@ export default function SectionsPage({
     filters,
     canManage,
 }: {
-    sections: SectionRow[];
+    sections: Paginated<SectionRow>;
     classes: ClassOption[];
     branches: Option[];
     departments: Option[];
@@ -121,8 +128,12 @@ export default function SectionsPage({
     filters: Record<string, string>;
     canManage: boolean;
 }) {
-    const { t } = useI18n();
+    const { t, n, locale } = useI18n();
     const { ask, toggle, dialog } = useSectionQuestion();
+    const filtered = Object.entries(filters).some(
+        ([key, value]) =>
+            Boolean(value) && key !== 'sort' && key !== 'direction',
+    );
     const options = (items: Option[]) =>
         items.map((item) => ({ value: item.id, label: item.name }));
     const actions = (row: SectionRow) => [
@@ -242,8 +253,8 @@ export default function SectionsPage({
                     },
                 ]}
             />
-            {sections.length === 0 ? (
-                Object.values(filters).some(Boolean) ? (
+            {sections.data.length === 0 ? (
+                filtered ? (
                     <EmptyCard>{t('classwork.noMatches')}</EmptyCard>
                 ) : (
                     <Empty
@@ -273,79 +284,116 @@ export default function SectionsPage({
                     </Empty>
                 )
             ) : (
-                <Table
-                    label={t('nav.sections')}
-                    rows={sections}
-                    faded={(row) => row.status !== 'active'}
-                    columns={[
-                        {
-                            label: t('classwork.section'),
-                            main: true,
-                            cell: (row) => (
-                                <>
+                <>
+                    <p className="text-sm text-muted-foreground">
+                        {t('academics.found', { count: n(sections.total) })}
+                    </p>
+                    <Table
+                        label={t('nav.sections')}
+                        rows={sections.data}
+                        faded={(row) => row.status !== 'active'}
+                        wide
+                        sorting={tableSorting(index.url(), filters, 'class')}
+                        columns={[
+                            {
+                                label: t('academics.id'),
+                                sort: 'id',
+                                cell: (row) => <bdi dir="ltr">#{row.id}</bdi>,
+                            },
+                            {
+                                label: t('classwork.section'),
+                                main: true,
+                                sort: 'name',
+                                cell: (row) => (
                                     <Link
                                         href={show.url(row.id)}
                                         className={linkClass}
                                     >
                                         <bdi>{row.name}</bdi>
                                     </Link>
-                                    {row.code && (
+                                ),
+                            },
+                            {
+                                label: t('academics.code'),
+                                sort: 'code',
+                                cell: (row) =>
+                                    row.code ? (
                                         <bdi
                                             dir="ltr"
-                                            className="block font-mono text-xs text-muted-foreground"
+                                            className="font-mono text-xs"
                                         >
                                             {row.code}
                                         </bdi>
-                                    )}
-                                </>
-                            ),
-                        },
-                        {
-                            label: t('classwork.class'),
-                            cell: (row) => (
-                                <>
-                                    <bdi>{row.class_name ?? '—'}</bdi>
-                                    {row.class_session && (
-                                        <span className="block text-xs text-muted-foreground">
-                                            {row.class_session}
-                                        </span>
-                                    )}
-                                </>
-                            ),
-                        },
-                        {
-                            label: t('academics.role.section_teacher'),
-                            cell: (row) => row.teacher_name ?? '—',
-                        },
-                        {
-                            label: t('academics.room'),
-                            cell: (row) => row.room_number ?? '—',
-                        },
-                        {
-                            label: t('nav.students'),
-                            cell: (row) => (
-                                <Seats
-                                    students={row.active_students_count}
-                                    capacity={row.capacity}
-                                />
-                            ),
-                        },
-                        {
-                            label: t('academics.statusLabel'),
-                            cell: (row) => <RecordPill status={row.status} />,
-                        },
-                    ]}
-                    actions={
-                        canManage
-                            ? (row) => (
-                                  <RowMenu
-                                      name={row.name}
-                                      items={actions(row)}
-                                  />
-                              )
-                            : undefined
-                    }
-                />
+                                    ) : (
+                                        '—'
+                                    ),
+                            },
+                            {
+                                label: t('academics.description'),
+                                cell: (row) => (
+                                    <span className="line-clamp-2">
+                                        {row.description ?? '—'}
+                                    </span>
+                                ),
+                            },
+                            {
+                                label: t('classwork.class'),
+                                sort: 'class',
+                                cell: (row) => (
+                                    <>
+                                        <bdi>{row.class_name ?? '—'}</bdi>
+                                        {row.class_session && (
+                                            <span className="block text-xs text-muted-foreground">
+                                                {row.class_session}
+                                            </span>
+                                        )}
+                                    </>
+                                ),
+                            },
+                            {
+                                label: t('academics.role.section_teacher'),
+                                cell: (row) => row.teacher_name ?? '—',
+                            },
+                            {
+                                label: t('academics.room'),
+                                cell: (row) => row.room_number ?? '—',
+                            },
+                            {
+                                label: t('nav.students'),
+                                cell: (row) => (
+                                    <Seats
+                                        students={row.active_students_count}
+                                        capacity={row.capacity}
+                                    />
+                                ),
+                            },
+                            {
+                                label: t('academics.statusLabel'),
+                                sort: 'status',
+                                cell: (row) => (
+                                    <RecordPill status={row.status} />
+                                ),
+                            },
+                            {
+                                label: t('academics.createdAt'),
+                                sort: 'created_at',
+                                cell: (row) =>
+                                    formatDate(row.created_at, locale),
+                            },
+                        ]}
+                        actions={
+                            canManage
+                                ? (row) => (
+                                      <RowMenu
+                                          name={row.name}
+                                          items={actions(row)}
+                                      />
+                                  )
+                                : undefined
+                        }
+                    />
+                    <Pager links={sections.links} />
+                </>
             )}
             {dialog}
         </AcademicPage>

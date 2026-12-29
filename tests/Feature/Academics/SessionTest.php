@@ -25,6 +25,47 @@ test('a session is made with its own code and dates', function () {
         ->and(AcademicActivity::query()->where('action', 'created')->where('title', '2028-29')->exists())->toBeTrue();
 });
 
+test('sessions can be searched by their Hijri label', function () {
+    $a = academy();
+    $a['now']->update(['hijri_label' => '1448-1449 AH']);
+
+    openAs($a['owner'], $a['tenant'])
+        ->get(route('admin.academic-sessions.index', ['search' => '1448-1449', 'sort' => 'name', 'direction' => 'asc']))
+        ->assertOk()
+        ->assertInertia(fn (Page $page) => $page
+            ->component('admin/academic-sessions')
+            ->has('sessions.data', 1)
+            ->where('sessions.total', 1)
+            ->where('sessions.data.0.id', $a['now']->id)
+            ->where('filters.search', '1448-1449'));
+});
+
+test('inactive sessions can be filtered in the management table', function () {
+    $a = academy();
+    $inactive = AcademicSession::create([
+        'name' => 'Inactive year',
+        'code' => 'INACTIVE',
+        'is_active' => false,
+        'is_current' => false,
+    ]);
+
+    openAs($a['owner'], $a['tenant'])
+        ->get(route('admin.academic-sessions.index', ['status' => 'inactive']))
+        ->assertOk()
+        ->assertInertia(fn (Page $page) => $page
+            ->has('sessions.data', 1)
+            ->where('sessions.data.0.id', $inactive->id));
+});
+
+test('session sorting ignores unrecognized column expressions', function () {
+    $a = academy();
+
+    openAs($a['owner'], $a['tenant'])
+        ->get(route('admin.academic-sessions.index', ['sort' => 'name desc;drop table academic_sessions']))
+        ->assertOk()
+        ->assertInertia(fn (Page $page) => $page->component('admin/academic-sessions'));
+});
+
 test('dates that cannot be right are refused', function (array $change, string $field) {
     $a = academy();
 

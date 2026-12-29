@@ -33,6 +33,8 @@
     .facts dt { flex: 0 0 auto; font-size: 11.5px; color: var(--quiet); }
     .facts dd { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
     .photo { width: 25mm; height: 30mm; object-fit: cover; border: 1px solid var(--line); }
+    .result-letterhead img.header-photo { width: 24mm; height: 29mm; object-fit: cover; border: 1px solid var(--line); justify-self: end; }
+    .result-card .title { margin: 2mm 0 3mm; }
 
     .scroll { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; }
@@ -70,6 +72,8 @@
         .letterhead { grid-template-columns: 44px 1fr; text-align: start; }
         .letterhead img { width: 44px; height: 44px; }
         .letterhead .side { display: none; }
+        .result-letterhead { grid-template-columns: 44px minmax(0, 1fr) 48px; gap: 6px; text-align: center; }
+        .result-letterhead img.header-photo { width: 48px; height: 58px; }
         .letterhead h1 { font-size: 18px; }
         .who { flex-direction: column-reverse; }
         .facts { grid-template-columns: 1fr; }

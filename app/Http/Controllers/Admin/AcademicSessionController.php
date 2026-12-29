@@ -39,18 +39,44 @@ class AcademicSessionController extends Controller
         private readonly AcademicLog $log,
     ) {}
 
-    public function index(): Response
+    public function index(Request $request): Response
     {
         Gate::authorize('viewAny', AcademicSession::class);
 
+        $sortColumns = [
+            'id' => 'id',
+            'name' => 'name',
+            'code' => 'code',
+            'starts_at' => 'starts_at',
+            'ends_at' => 'ends_at',
+            'status' => 'is_active',
+            'created_at' => 'created_at',
+        ];
+        $sort = $this->text($request, 'sort', 20);
+        $sort = array_key_exists($sort, $sortColumns) ? $sort : 'starts_at';
+        $direction = $this->text($request, 'direction', 4);
+        $direction = in_array($direction, ['asc', 'desc'], true) ? $direction : 'desc';
+        $status = $this->text($request, 'status', 10);
+        $status = in_array($status, ['active', 'inactive', 'archived'], true) ? $status : '';
+        $filters = ['search' => $this->text($request, 'search'), 'status' => $status, 'sort' => $sort, 'direction' => $direction];
+
         $sessions = AcademicSession::query()
             ->withCount(['classes', 'enrollments', 'enrollments as open_places_count' => fn ($query) => $query->active()->whereHas('student')])
-            ->orderByDesc('is_current')->orderByDesc('starts_at')->orderByDesc('id')
-            ->get();
-        $current = $sessions->firstWhere('is_current', true);
+            ->when($filters['search'] !== '', fn ($query) => $query->where(fn ($match) => $match
+                ->where('name', 'like', $this->like($filters['search']))
+                ->orWhere('code', 'like', $this->like($filters['search']))
+                ->orWhere('hijri_label', 'like', $this->like($filters['search']))))
+            ->when($status === 'active', fn ($query) => $query->where('is_active', true)->whereNull('archived_at'))
+            ->when($status === 'inactive', fn ($query) => $query->where('is_active', false)->whereNull('archived_at'))
+            ->when($status === 'archived', fn ($query) => $query->whereNotNull('archived_at'))
+            ->orderBy($sortColumns[$sort], $direction)->orderByDesc('id')
+            ->paginate(20)->withQueryString()
+            ->through(fn (AcademicSession $session): array => $this->row($session));
+        $current = AcademicSession::query()->current()->first();
 
         return Inertia::render('admin/academic-sessions', [
-            'sessions' => $sessions->map(fn (AcademicSession $session): array => $this->row($session)),
+            'sessions' => $sessions,
+            'filters' => $filters,
             // How far the current session is prepared.
             'setup' => $current === null ? null : $this->setup->of($current),
             ...$this->calendar(),
@@ -374,6 +400,7 @@ class AcademicSessionController extends Controller
             'is_current' => $session->is_current,
             'closed_at' => $session->closed_at?->toDateString(),
             'archived_at' => $session->archived_at?->toDateString(),
+            'created_at' => $session->created_at?->toDateString(),
             'operational_status' => $session->operationalStatus(),
             'classes_count' => (int) $session->getAttribute('classes_count'),
             'enrollments_count' => (int) $session->getAttribute('enrollments_count'),

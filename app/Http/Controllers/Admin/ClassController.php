@@ -62,6 +62,19 @@ class ClassController extends Controller
             'teacher_id' => $this->number($request, 'teacher_id'),
             'status' => in_array($status = $this->text($request, 'status', 10), ['active', 'inactive', 'archived'], true) ? $status : '',
         ];
+        $sortColumns = [
+            'id' => 'classes.id',
+            'name' => 'classes.name',
+            'code' => 'classes.code',
+            'session' => 'classes.session',
+            'status' => 'classes.is_active',
+            'created_at' => 'classes.created_at',
+            'sort_order' => 'classes.sort_order',
+        ];
+        $sort = $this->text($request, 'sort', 20);
+        $filters['sort'] = array_key_exists($sort, $sortColumns) ? $sort : 'sort_order';
+        $direction = $this->text($request, 'direction', 4);
+        $filters['direction'] = in_array($direction, ['asc', 'desc'], true) ? $direction : 'asc';
 
         $classes = AcademicPresenter::withStatus(MadrasaClass::query(), $filters['status'])
             ->with(['academicSession', 'department', 'branch:id,name', 'classTeacher:id,name'])
@@ -80,12 +93,14 @@ class ClassController extends Controller
                     ->whereHas('student', fn (Builder $student) => $student->where('status', 'active')),
                 'sections' => fn (Builder $query) => $query->whereNull('archived_at'),
             ])
-            ->orderBy('sort_order')->latest()->orderByDesc('id')
-            ->get();
-        $extras = $this->extras($classes->modelKeys());
+            ->orderBy($sortColumns[$filters['sort']], $filters['direction'])
+            ->when($filters['sort'] === 'sort_order', fn (Builder $query) => $query->orderByDesc('classes.created_at'))
+            ->orderByDesc('classes.id')
+            ->paginate(20)->withQueryString();
+        $extras = $this->extras($classes->getCollection()->modelKeys());
 
         return Inertia::render('admin/classes', [
-            'classes' => $classes->map(fn (MadrasaClass $class): array => [...$this->row($class), ...$extras->get($class->id, ['subject_ids' => [], 'teacher_ids' => []])]),
+            'classes' => $classes->through(fn (MadrasaClass $class): array => [...$this->row($class), ...$extras->get($class->id, ['subject_ids' => [], 'teacher_ids' => []])]),
             'filters' => $filters,
             'academicSessions' => $this->options->sessions(),
             'departments' => $this->options->departments(),
@@ -427,6 +442,7 @@ class ClassController extends Controller
             'sort_order' => $class->sort_order,
             'is_active' => $class->is_active,
             'status' => AcademicPresenter::status($class),
+            'created_at' => $class->created_at?->toDateString(),
             'student_count' => (int) $class->getAttribute('students_count'),
             'sections_count' => (int) $class->getAttribute('sections_count'),
         ];

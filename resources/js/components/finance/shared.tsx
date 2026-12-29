@@ -391,7 +391,15 @@ export function Table<Row extends { id: number | string }>({
                                 .map((column) => (
                                     <div key={column.label} className="min-w-0">
                                         <dt className="text-xs text-muted-foreground">
-                                            {column.label}
+                                            {sorting && column.sort ? (
+                                                <SortButton
+                                                    column={column.sort}
+                                                    label={column.label}
+                                                    sorting={sorting}
+                                                />
+                                            ) : (
+                                                column.label
+                                            )}
                                         </dt>
                                         <dd className="break-words">
                                             {column.cell(row)}

@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react';
 import { Loader2, SlidersHorizontal } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { cardClass, inputClass } from '@/components/exams/shared';
+import type { Sorting } from '@/components/finance/shared';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
 
@@ -30,6 +31,27 @@ export const filterQuery = (values: Record<string, string>) =>
             ([name, value]) => value !== '' || NAMED.includes(name),
         ),
     );
+
+export function tableSorting(
+    url: string,
+    filters: Record<string, string>,
+    defaultColumn = 'name',
+): Sorting {
+    return {
+        column: filters.sort || defaultColumn,
+        direction: filters.direction || 'asc',
+        onSort: (column, direction) =>
+            router.get(
+                url,
+                filterQuery({ ...filters, sort: column, direction }),
+                {
+                    preserveState: true,
+                    preserveScroll: true,
+                    replace: true,
+                },
+            ),
+    };
+}
 
 /**
  * One row of filters. A choice applies at once; words apply with the button.

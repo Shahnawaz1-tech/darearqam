@@ -48,6 +48,7 @@ export type CardText = {
     /** In a bar over the whole width, because these are long and must not be cut. */
     numbers: CardField[];
     back: CardField[];
+    issued: CardField | null;
     address: CardField | null;
     scan: string;
     holder: string;
@@ -104,6 +105,7 @@ export function cardText(
         return {
             ...words,
             kind: t('idCards.staffIdCard'),
+            issued: null,
             front: [
                 ...field('finance.branch', person.branch_name),
                 ...field('idCards.issuedOn', day(person.issued_at)),
@@ -124,19 +126,17 @@ export function cardText(
         front: [
             ...field('studentProfile.fatherName', person.father_name),
             always('dash.class', placeOf(person)),
-            ...field('finance.branch', person.branch_name),
-        ],
-        numbers: [
-            always('dash.admissionNumber', person.admission_number),
             always('mobile.rollNo', person.roll_number),
             always('academics.session', person.session_name),
+            ...field('finance.branch', person.branch_name),
         ],
+        numbers: [],
+        issued: person.issued_at ? { label: t('idCards.issuedOn'), value: date(person.issued_at) } : null,
         back: [
             ...field('mobile.dob', day(person.date_of_birth)),
             ...field('studentProfile.bloodGroup', person.blood_group),
             ...field('mobile.admissionDate', day(person.admission_date)),
             ...field('mobile.phone', person.phone),
-            ...field('idCards.issuedOn', day(person.issued_at)),
             ...field('idCards.validUntil', day(person.expires_on)),
         ],
     };

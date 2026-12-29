@@ -478,11 +478,9 @@ class StudentController extends Controller
                     'create_student_account', 'create_parent_account', 'existing_parent_email',
                     'subject_ids', 'capacity_override',
                 ])->all();
-                $studentData['roll_number'] = filled($validated['roll_number'] ?? null)
-                    ? $this->uniqueRollNumber($tenant, $validated['roll_number'])
-                    : (isset($validated['class_id'], $validated['academic_session_id'])
-                        ? app(StudentRollNumberGenerator::class)->next($tenant, (int) $validated['class_id'], (int) $validated['academic_session_id'])
-                        : $this->uniqueRollNumber($tenant, null));
+                $studentData['roll_number'] = isset($validated['class_id'], $validated['academic_session_id'])
+                    ? app(StudentRollNumberGenerator::class)->next($tenant, (int) $validated['class_id'], (int) $validated['academic_session_id'])
+                    : null;
                 $student = Student::create([
                     ...$studentData,
                     'tenant_id' => $tenant->id,

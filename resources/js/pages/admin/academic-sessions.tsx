@@ -1,31 +1,18 @@
 import { Head, Link } from '@inertiajs/react';
-import {
-    BookOpen,
-    CalendarPlus,
-    Eye,
-    Layers,
-    Pencil,
-    Plus,
-    School,
-    Star,
-    Trash2,
-    Users,
-} from 'lucide-react';
+import { CalendarPlus, Eye, Pencil, Plus, Star, Trash2 } from 'lucide-react';
 import { Empty } from '@/components/academics/empty';
+import { Filters, tableSorting } from '@/components/academics/filters';
 import { useQuestion } from '@/components/academics/form';
 import { RowMenu, type MenuItem } from '@/components/academics/row-menu';
-import { SessionHero } from '@/components/academics/session-hero';
-import { SessionSetup, type Setup } from '@/components/academics/session-setup';
-import {
-    AcademicPage,
-    SessionPill,
-    linkClass,
-    useHijriPeriod,
-    usePeriod,
-} from '@/components/academics/shared';
-import { StatCard } from '@/components/admin/stat-card';
+import { AcademicPage, RecordPill } from '@/components/academics/shared';
 import { isolate } from '@/components/admissions/isolate';
-import { cardClass } from '@/components/exams/shared';
+import {
+    EmptyCard,
+    Pager,
+    type Paginated,
+} from '@/components/classwork/shared';
+import { formatDate } from '@/components/exams/shared';
+import { Table } from '@/components/finance/shared';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
 import {
@@ -33,12 +20,9 @@ import {
     current as makeCurrent,
     destroy,
     edit,
+    index,
     show,
 } from '@/routes/admin/academic-sessions';
-import { index as classesIndex } from '@/routes/admin/classes';
-import { index as enrollments } from '@/routes/admin/enrollments';
-import { index as sectionsIndex } from '@/routes/admin/sections';
-import { index as subjectsIndex } from '@/routes/admin/subjects';
 
 export type AcademicSession = {
     id: number;
@@ -54,6 +38,7 @@ export type AcademicSession = {
     is_current: boolean;
     closed_at: string | null;
     archived_at: string | null;
+    created_at: string | null;
     operational_status: string;
     classes_count: number;
     enrollments_count: number;
@@ -62,32 +47,26 @@ export type AcademicSession = {
 
 export default function AcademicSessionsPage({
     sessions,
-    setup,
-    today,
-    hijriOffset,
+    filters,
 }: {
-    sessions: AcademicSession[];
-    /** What the current session has; nothing without one. */
-    setup: Setup | null;
-    today: string;
-    hijriOffset: number;
+    sessions: Paginated<AcademicSession>;
+    filters: Record<string, string>;
 }) {
-    const { t, n } = useI18n();
-    const period = usePeriod();
-    const hijri = useHijriPeriod(hijriOffset);
+    const { t, n, locale } = useI18n();
     const { ask, dialog } = useQuestion();
-    const now = sessions.find((session) => session.is_current);
-    const others = sessions.filter((session) => !session.is_current);
-    const query = { academic_session_id: now?.id };
+    const filtered = Boolean(filters.search || filters.status);
 
     const items = (row: AcademicSession): (MenuItem | false)[] => [
         { label: t('classwork.show'), icon: Eye, href: show.url(row.id) },
-        !row.closed_at && {
-            label: t('admission.form.edit'),
-            icon: Pencil,
-            href: edit.url(row.id),
-        },
+        !row.closed_at &&
+            !row.archived_at && {
+                label: t('admission.form.edit'),
+                icon: Pencil,
+                href: edit.url(row.id),
+            },
         row.is_active &&
+            !row.closed_at &&
+            !row.archived_at &&
             !row.is_current && {
                 label: t('academics.makeCurrent'),
                 icon: Star,
@@ -125,161 +104,146 @@ export default function AcademicSessionsPage({
             title={t('academicSessions.academicSessions')}
             hint={t('academics.sessionsHint')}
             actions={
-                sessions.length > 0 && (
-                    <Button asChild>
-                        <Link href={create.url()}>
-                            <Plus className="size-4" aria-hidden="true" />
-                            {t('academicSessions.addSession')}
-                        </Link>
-                    </Button>
-                )
+                <Button asChild>
+                    <Link href={create.url()}>
+                        <Plus className="size-4" aria-hidden="true" />
+                        {t('academicSessions.addSession')}
+                    </Link>
+                </Button>
             }
         >
             <Head title={t('academicSessions.academicSessions')} />
-            {sessions.length === 0 && (
-                <Empty
-                    icon={CalendarPlus}
-                    title={t('academics.empty.sessions')}
-                    text={t('academics.empty.sessionsText')}
-                >
-                    <Button asChild>
-                        <Link href={create.url()}>
-                            <Plus className="size-4" aria-hidden="true" />
-                            {t('academicSessions.addSession')}
-                        </Link>
-                    </Button>
-                </Empty>
-            )}
-            {now && setup && (
+            <Filters
+                url={index.url()}
+                values={filters}
+                search={t('academics.searchNameCode')}
+                fields={[
+                    {
+                        name: 'status',
+                        label: t('academics.statusLabel'),
+                        options: (
+                            ['active', 'inactive', 'archived'] as const
+                        ).map((value) => ({
+                            value,
+                            label: t(`academics.status.${value}`),
+                        })),
+                    },
+                ]}
+            />
+            {sessions.data.length === 0 ? (
+                filtered ? (
+                    <EmptyCard>{t('classwork.noMatches')}</EmptyCard>
+                ) : (
+                    <Empty
+                        icon={CalendarPlus}
+                        title={t('academics.empty.sessions')}
+                        text={t('academics.empty.sessionsText')}
+                    >
+                        <Button asChild>
+                            <Link href={create.url()}>
+                                <Plus className="size-4" aria-hidden="true" />
+                                {t('academicSessions.addSession')}
+                            </Link>
+                        </Button>
+                    </Empty>
+                )
+            ) : (
                 <>
-                    <SessionHero
-                        session={now}
-                        today={today}
-                        offset={hijriOffset}
-                        actions={
-                            <>
-                                <Button asChild size="sm" variant="secondary">
-                                    <Link href={show.url(now.id)}>
-                                        <Eye aria-hidden="true" />
-                                        {t('academics.openSession')}
-                                    </Link>
-                                </Button>
-                                <Button asChild size="sm" variant="secondary">
-                                    <Link href={edit.url(now.id)}>
-                                        <Pencil aria-hidden="true" />
-                                        {t('admission.form.edit')}
-                                    </Link>
-                                </Button>
-                            </>
-                        }
-                    />
-                    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                        <StatCard
-                            label={t('nav.classes')}
-                            value={n(setup.classes)}
-                            icon={School}
-                            tone="info"
-                            href={classesIndex.url({ query })}
-                        />
-                        <StatCard
-                            label={t('nav.sections')}
-                            value={n(setup.sections)}
-                            icon={Layers}
-                            tone="iris"
-                            href={sectionsIndex.url({ query })}
-                        />
-                        <StatCard
-                            label={t('nav.subjects')}
-                            value={n(setup.subjects)}
-                            icon={BookOpen}
-                            tone="success"
-                            href={subjectsIndex.url({ query })}
-                        />
-                        <StatCard
-                            label={t('classes.activeStudents')}
-                            value={n(setup.students)}
-                            icon={Users}
-                            href={enrollments.url({ query })}
-                        />
-                    </div>
-                    <SessionSetup sessionId={now.id} setup={setup} />
-                </>
-            )}
-            {!now && sessions.length > 0 && (
-                <p
-                    role="status"
-                    className="rounded-2xl bg-warning-soft p-4 text-sm text-warning-ink"
-                >
-                    {t('academics.noCurrentSession')}
-                </p>
-            )}
-            {others.length > 0 && (
-                <section className="grid gap-3">
-                    <h2 className="text-lg font-semibold">
-                        {t(
-                            now
-                                ? 'academics.otherSessions'
-                                : 'academicTabs.sessions',
+                    <p className="text-sm text-muted-foreground">
+                        {t('academics.found', { count: n(sessions.total) })}
+                    </p>
+                    <Table
+                        label={t('academicSessions.academicSessions')}
+                        rows={sessions.data}
+                        faded={(row) => row.archived_at !== null}
+                        wide
+                        sorting={tableSorting(
+                            index.url(),
+                            filters,
+                            'starts_at',
                         )}
-                    </h2>
-                    <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                        {others.map((row) => (
-                            <li
-                                key={row.id}
-                                className={`${cardClass} flex min-w-0 flex-col gap-3 ${row.archived_at ? 'opacity-70' : ''}`}
-                            >
-                                <div className="flex items-start justify-between gap-2">
-                                    <div className="min-w-0">
+                        columns={[
+                            {
+                                label: t('academics.id'),
+                                sort: 'id',
+                                cell: (row) => (
+                                    <bdi dir="ltr">#{n(row.id)}</bdi>
+                                ),
+                            },
+                            {
+                                label: t('academics.name'),
+                                main: true,
+                                sort: 'name',
+                                cell: (row) => (
+                                    <span className="flex flex-wrap items-center gap-2">
                                         <Link
                                             href={show.url(row.id)}
-                                            className={`${linkClass} text-lg !font-bold break-words`}
+                                            className="font-medium text-brand-ink underline-offset-4 hover:underline focus-visible:underline"
                                         >
                                             <bdi>{row.name}</bdi>
                                         </Link>
-                                        <div className="mt-1">
-                                            <SessionPill
-                                                status={row.operational_status}
-                                            />
-                                        </div>
-                                    </div>
-                                    <RowMenu
-                                        name={row.name}
-                                        items={items(row)}
+                                        {row.is_current && (
+                                            <span className="rounded-md bg-info-soft px-2 py-0.5 text-xs font-semibold text-info-ink">
+                                                {t('academics.currentSession')}
+                                            </span>
+                                        )}
+                                    </span>
+                                ),
+                            },
+                            {
+                                label: t('academics.code'),
+                                sort: 'code',
+                                cell: (row) => (
+                                    <bdi dir="ltr" className="font-mono">
+                                        {row.code}
+                                    </bdi>
+                                ),
+                            },
+                            {
+                                label: t('academics.period'),
+                                sort: 'starts_at',
+                                cell: (row) => (
+                                    <span className="whitespace-nowrap">
+                                        {formatDate(row.starts_at, locale)}
+                                        {' – '}
+                                        {formatDate(row.ends_at, locale)}
+                                    </span>
+                                ),
+                            },
+                            {
+                                label: t('academics.hijriLabel'),
+                                cell: (row) => (
+                                    <bdi>{row.hijri_label ?? '—'}</bdi>
+                                ),
+                            },
+                            {
+                                label: t('academics.statusLabel'),
+                                sort: 'status',
+                                cell: (row) => (
+                                    <RecordPill
+                                        status={
+                                            row.archived_at !== null
+                                                ? 'archived'
+                                                : row.is_active
+                                                  ? 'active'
+                                                  : 'inactive'
+                                        }
                                     />
-                                </div>
-                                <div className="text-sm">
-                                    <p className="font-medium">
-                                        {hijri(row.starts_at, row.ends_at) ??
-                                            t('academicSessions.notSet')}
-                                    </p>
-                                    {(row.starts_at ?? row.ends_at) && (
-                                        <p className="text-muted-foreground">
-                                            {period(row.starts_at, row.ends_at)}
-                                        </p>
-                                    )}
-                                </div>
-                                <dl className="mt-auto flex gap-6 border-t border-border pt-3 text-sm">
-                                    <div>
-                                        <dt className="text-xs text-muted-foreground">
-                                            {t('nav.classes')}
-                                        </dt>
-                                        <dd className="font-semibold tabular-nums">
-                                            {n(row.classes_count)}
-                                        </dd>
-                                    </div>
-                                    <div>
-                                        <dt className="text-xs text-muted-foreground">
-                                            {t('academics.studentsNow')}
-                                        </dt>
-                                        <dd className="font-semibold tabular-nums">
-                                            {n(row.open_places_count)}
-                                        </dd>
-                                    </div>
-                                </dl>
-                            </li>
-                        ))}
-                    </ul>
-                </section>
+                                ),
+                            },
+                            {
+                                label: t('academics.createdAt'),
+                                sort: 'created_at',
+                                cell: (row) =>
+                                    formatDate(row.created_at, locale),
+                            },
+                        ]}
+                        actions={(row) => (
+                            <RowMenu name={row.name} items={items(row)} />
+                        )}
+                    />
+                    <Pager links={sessions.links} />
+                </>
             )}
             {dialog}
         </AcademicPage>

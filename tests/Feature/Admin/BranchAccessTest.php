@@ -58,6 +58,7 @@ function namesOn($test, array $data, string $who, string $url, string $prop): ar
     $names = [];
     openPage($test, $data, $who, $url)->assertOk()->assertInertia(function (Assert $page) use (&$names, $prop): void {
         $rows = data_get($page->toArray()['props'], $prop);
+        $rows = data_get($rows, 'data', $rows);
         $names = collect($rows)->pluck('name')->sort()->values()->all();
     });
 
