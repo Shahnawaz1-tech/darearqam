@@ -24,6 +24,7 @@ test('the sessions page counts what the current session has and what is missing'
 
     openAs($a['owner'], $a['tenant'])->get(route('admin.academic-sessions.index'))->assertOk()
         ->assertInertia(fn (Page $page) => $page->component('admin/academic-sessions')
+            ->has('sessions.data', 2)->where('sessions.total', 2)
             ->where('setup', [
                 'classes' => 2, 'sections' => 1, 'subjects' => 1, 'students' => 1,
                 'without_teacher' => 1, 'without_subjects' => 1, 'without_timetable' => 1,
@@ -38,7 +39,7 @@ test('without a current session nothing is counted, and a closed one is not prep
     AcademicSession::query()->update(['is_current' => false]);
 
     openAs($a['owner'], $a['tenant'])->get(route('admin.academic-sessions.index'))->assertOk()
-        ->assertInertia(fn (Page $page) => $page->where('setup', null)->has('sessions', 2));
+        ->assertInertia(fn (Page $page) => $page->where('setup', null)->has('sessions.data', 2));
 
     openAs($a['owner'], $a['tenant'])->post(route('admin.academic-sessions.close', $a['now']), ['confirmed' => true])->assertSessionHasNoErrors();
     openAs($a['owner'], $a['tenant'])->get(route('admin.academic-sessions.show', $a['now']))

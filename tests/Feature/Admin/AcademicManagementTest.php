@@ -595,6 +595,128 @@ test('admin cannot move a populated section to another class', function () {
     expect($emptySection->refresh()->class_id)->toBe($otherClass->id);
 });
 
+test('class management paginates and exposes sortable row metadata', function () {
+    $admin = User::factory()->create();
+    $tenant = academicManagementTenant($admin);
+    $session = AcademicSession::create([
+        'name' => '2026-2027',
+        'code' => '2026-2027',
+        'is_active' => true,
+        'is_current' => true,
+    ]);
+    $department = AdmissionDepartment::query()->firstOrFail();
+
+    foreach (range(0, 20) as $number) {
+        $suffix = str_pad((string) $number, 2, '0', STR_PAD_LEFT);
+        MadrasaClass::create([
+            'name' => "Class {$suffix}",
+            'code' => "CLS-{$suffix}",
+            'description' => "Description {$suffix}",
+            'type' => 'general',
+            'department_id' => $department->id,
+            'session' => $session->name,
+            'academic_session_id' => $session->id,
+            'is_active' => true,
+        ]);
+    }
+
+    $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.classes.index', ['sort' => 'name', 'direction' => 'asc desc']))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('admin/classes')
+            ->has('classes.data', 20)
+            ->where('classes.total', 21)
+            ->where('classes.data.0.code', 'CLS-00')
+            ->has('classes.data.0.created_at'));
+});
+
+test('section search returns its class and academic session relationships', function () {
+    $admin = User::factory()->create();
+    $tenant = academicManagementTenant($admin);
+    $session = AcademicSession::create([
+        'name' => '2026-2027',
+        'code' => '2026-2027',
+        'is_active' => true,
+        'is_current' => true,
+    ]);
+    $class = MadrasaClass::create([
+        'name' => 'Class 20',
+        'code' => 'CLS-20',
+        'type' => 'general',
+        'session' => $session->name,
+        'academic_session_id' => $session->id,
+        'is_active' => true,
+    ]);
+    StudentSection::create([
+        'name' => 'Section 20',
+        'code' => 'SEC-20',
+        'description' => 'Section description 20',
+        'class_id' => $class->id,
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.sections.index', [
+            'search' => 'SEC-20',
+            'sort' => 'class desc;drop table student_sections',
+            'direction' => 'desc;drop',
+        ]))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('admin/sections')
+            ->has('sections.data', 1)
+            ->where('sections.total', 1)
+            ->where('sections.data.0.class_name', 'Class 20')
+            ->where('sections.data.0.class_session', '2026-2027')
+            ->where('sections.data.0.code', 'SEC-20')
+            ->has('sections.data.0.created_at'));
+});
+
+test('subject search returns its class and academic session relationships', function () {
+    $admin = User::factory()->create();
+    $tenant = academicManagementTenant($admin);
+    $session = AcademicSession::create([
+        'name' => '2026-2027',
+        'code' => '2026-2027',
+        'is_active' => true,
+        'is_current' => true,
+    ]);
+    $class = MadrasaClass::create([
+        'name' => 'Class 20',
+        'code' => 'CLS-20',
+        'type' => 'general',
+        'session' => $session->name,
+        'academic_session_id' => $session->id,
+        'is_active' => true,
+    ]);
+    Subject::create([
+        'name' => 'Subject 20',
+        'code' => 'SUB-20',
+        'description' => 'Subject description 20',
+        'class_id' => $class->id,
+        'is_active' => true,
+        'total_marks' => 100,
+        'passing_marks' => 40,
+    ]);
+
+    $this->actingAs($admin)->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.subjects.index', [
+            'search' => 'SUB-20',
+            'sort' => 'class desc;drop table subjects',
+            'direction' => 'desc;drop',
+        ]))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('admin/subjects')
+            ->has('subjects.data', 1)
+            ->where('subjects.total', 1)
+            ->where('subjects.data.0.class_name', 'Class 20')
+            ->where('subjects.data.0.class_session', '2026-2027')
+            ->where('subjects.data.0.code', 'SUB-20')
+            ->has('subjects.data.0.created_at'));
+});
+
 test('admin can set section teacher, room, capacity, and description', function () {
     $admin = User::factory()->create();
     $tenant = academicManagementTenant($admin);

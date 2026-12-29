@@ -129,7 +129,57 @@ test('admin class list counts active students from active enrollments', function
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->component('admin/classes')
-            ->where('classes.0.student_count', 1));
+            ->where('classes.data.0.student_count', 1));
+});
+
+test('an admin can view subject details', function () {
+    $admin = User::factory()->create();
+    $tenant = subjectManagementTenant($admin);
+    $class = subjectManagementClass('Local Darja');
+    $subject = Subject::create([
+        'class_id' => $class->id,
+        'name' => 'Quran',
+        'code' => 'QUR-1',
+        'description' => 'Quran studies',
+        'is_active' => true,
+        'total_marks' => 100,
+        'passing_marks' => 40,
+    ]);
+
+    $this->actingAs($admin)
+        ->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.subjects.show', $subject))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('admin/subject')
+            ->where('subject.id', $subject->id)
+            ->where('subject.class_name', 'Local Darja')
+            ->where('subject.code', 'QUR-1')
+            ->where('canManage', true));
+});
+
+test('an admin cannot view another madrasa subject directly', function () {
+    $admin = User::factory()->create();
+    $tenant = subjectManagementTenant($admin);
+    $otherTenant = Tenant::create(['name' => 'Other Madrasa']);
+    $otherAdmin = User::factory()->create();
+    $otherTenant->users()->attach($otherAdmin->id, ['role' => Tenant::ROLE_OWNER]);
+    app(TenantContext::class)->initialize(new Collection([$otherTenant]), $otherTenant);
+    $otherClass = subjectManagementClass('Other Darja');
+    $otherSubject = Subject::create([
+        'class_id' => $otherClass->id,
+        'name' => 'Other Quran',
+        'code' => 'OTHER-QUR',
+        'is_active' => true,
+        'total_marks' => 100,
+        'passing_marks' => 40,
+    ]);
+    app(TenantContext::class)->initialize(new Collection([$tenant]), $tenant);
+
+    $this->actingAs($admin)
+        ->withSession(['current_tenant_id' => $tenant->id])
+        ->get(route('admin.subjects.show', $otherSubject->id))
+        ->assertNotFound();
 });
 
 test('admin cannot assign a subject to a Darja or teacher from another tenant', function () {

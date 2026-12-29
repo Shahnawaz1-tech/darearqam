@@ -59,9 +59,22 @@ class SubjectController extends Controller
             'kind' => in_array($kind, ['compulsory', 'optional'], true) ? $kind : '',
             'status' => in_array($status, ['active', 'inactive', 'archived'], true) ? $status : '',
         ];
+        $sortColumns = [
+            'id' => 'subjects.id',
+            'name' => 'subjects.name',
+            'code' => 'subjects.code',
+            'class' => 'subjects.class_id',
+            'status' => 'subjects.is_active',
+            'created_at' => 'subjects.created_at',
+            'sort_order' => 'subjects.sort_order',
+        ];
+        $sort = $this->text($request, 'sort', 20);
+        $filters['sort'] = array_key_exists($sort, $sortColumns) ? $sort : 'sort_order';
+        $direction = $this->text($request, 'direction', 4);
+        $filters['direction'] = in_array($direction, ['asc', 'desc'], true) ? $direction : 'asc';
 
         $subjects = AcademicPresenter::withStatus(Subject::query(), $filters['status'])
-            ->with(['class:id,name,type,academic_session_id,session,branch_id', 'class.academicSession:id,name', 'classes:id,name,branch_id', 'teacher:id,name', 'sectionLinks.section:id,name,class_id', 'sectionLinks.teacher:id,name'])
+            ->with(['class:id,name,type,academic_session_id,session,branch_id', 'class.academicSession:id,name', 'classes:id,name,branch_id,session,academic_session_id', 'classes.academicSession:id,name', 'teacher:id,name', 'sectionLinks.section:id,name,class_id', 'sectionLinks.teacher:id,name'])
             ->when($branchId !== null, fn (Builder $query) => $this->taughtIn($query, fn (Builder $class) => $class->where('classes.branch_id', $branchId)))
             ->when($filters['search'] !== '', fn (Builder $query) => $query->where(fn (Builder $match) => $match
                 ->where('name', 'like', $this->like($filters['search']))->orWhere('code', 'like', $this->like($filters['search']))
@@ -74,7 +87,9 @@ class SubjectController extends Controller
             ->when($filters['teacher_id'] !== '', fn (Builder $query) => $query->where(fn (Builder $either) => $either->where('teacher_id', $filters['teacher_id'])
                 ->orWhereHas('sectionLinks', fn (Builder $link) => $link->where('teacher_id', $filters['teacher_id']))))
             ->when($filters['kind'] !== '', fn (Builder $query) => $query->where('is_compulsory', $filters['kind'] === 'compulsory'))
-            ->orderBy('sort_order')->orderBy('name')->orderBy('id')
+            ->orderBy($sortColumns[$filters['sort']], $filters['direction'])
+            ->when($filters['sort'] === 'sort_order', fn (Builder $query) => $query->orderBy('subjects.name'))
+            ->orderBy('subjects.id')
             ->paginate(20)->withQueryString()
             ->through(fn (Subject $subject): array => $this->row($subject, $branchId));
 
@@ -85,6 +100,26 @@ class SubjectController extends Controller
             'departments' => $this->options->departments(),
             'staffUsers' => $this->teachers->options($branchId),
             'filters' => $filters,
+            'canManage' => Gate::allows('create', Subject::class),
+        ]);
+    }
+
+    public function show(Request $request, Subject $subject): Response
+    {
+        Gate::authorize('view', $subject);
+        $branchId = $this->access->branchLimit($this->user($request));
+        $subject->load([
+            'class:id,name,type,academic_session_id,session,branch_id',
+            'class.academicSession:id,name',
+            'classes:id,name,branch_id,session,academic_session_id',
+            'classes.academicSession:id,name',
+            'teacher:id,name',
+            'sectionLinks.section:id,name,class_id',
+            'sectionLinks.teacher:id,name',
+        ]);
+
+        return Inertia::render('admin/subject', [
+            'subject' => $this->row($subject, $branchId),
             'canManage' => Gate::allows('create', Subject::class),
         ]);
     }
@@ -280,7 +315,7 @@ class SubjectController extends Controller
         // A branch admin is not shown the names of other branches' classes.
         $classes = $subject->classes->push($subject->class)->filter()->unique('id')
             ->when($branchId !== null, fn ($all) => $all->where('branch_id', $branchId))->sortBy('name');
-
+        $primaryClass = $classes->firstWhere('id', $subject->class_id) ?? $classes->first();
         // Only the classes named here have their sections told.
         $links = $subject->sectionLinks->filter(fn (SectionSubject $link): bool => $classes->contains('id', $link->section->class_id))->sortBy('section.name');
         $names = $classes->pluck('name', 'id');
@@ -296,13 +331,14 @@ class SubjectController extends Controller
             'name' => $subject->name,
             'code' => $subject->code,
             'description' => $subject->description,
+            'created_at' => $subject->created_at?->toDateString(),
             'category' => $subject->category,
             'weekly_periods' => $subject->weekly_periods,
             'class_id' => $subject->class_id,
             'class_ids' => $classes->pluck('id')->values(),
             'classes' => $classes->map(fn (MadrasaClass $class): array => ['id' => $class->id, 'name' => $class->name])->values(),
-            'class_name' => $subject->class->name,
-            'class_session' => $subject->class->academicSession->name ?? $subject->class->session,
+            'class_name' => $primaryClass?->name,
+            'class_session' => $primaryClass?->academicSession?->name ?? $primaryClass?->session,
             'teacher_id' => $subject->teacher_id,
             'teacher_name' => $subject->teacher?->name,
             'is_compulsory' => $subject->is_compulsory,

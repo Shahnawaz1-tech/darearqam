@@ -443,6 +443,7 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::get('admin/subjects', [SubjectController::class, 'index'])->name('admin.subjects.index');
         Route::get('admin/subjects/create', [SubjectController::class, 'create'])->name('admin.subjects.create');
         Route::post('admin/subjects', [SubjectController::class, 'store'])->name('admin.subjects.store');
+        Route::get('admin/subjects/{subject}', [SubjectController::class, 'show'])->name('admin.subjects.show');
         Route::get('admin/subjects/{subject}/edit', [SubjectController::class, 'edit'])->name('admin.subjects.edit');
         Route::patch('admin/subjects/{subject}', [SubjectController::class, 'update'])->name('admin.subjects.update');
         Route::delete('admin/subjects/{subject}', [SubjectController::class, 'destroy'])->name('admin.subjects.destroy');

@@ -5111,6 +5111,8 @@
     "admissionSetup.provinceFirst": "أضف محافظة أولًا. كل مقاطعة تتبع محافظة.",
     "admissionSetup.districtFirst": "أضف مقاطعة أولًا. كل مدينة تتبع مقاطعة.",
     "academics.statusLabel": "الحالة",
+    "academics.id": "المعرّف",
+    "academics.createdAt": "تاريخ الإنشاء",
     "academics.noBranch": "بلا فرع",
     "academics.overview": "نظرة عامة على الدراسة",
     "academics.overviewHint": "أرقام العام الدراسي المختار، محسوبة من السجلات الآن.",
