@@ -126,11 +126,13 @@ export function cardText(
         front: [
             ...field('studentProfile.fatherName', person.father_name),
             always('dash.class', placeOf(person)),
-            always('mobile.rollNo', person.roll_number),
-            always('academics.session', person.session_name),
             ...field('finance.branch', person.branch_name),
         ],
-        numbers: [],
+        numbers: [
+            always('mobile.admissionNo', person.admission_number),
+            always('mobile.rollNo', person.roll_number),
+            always('academics.session', person.session_name),
+        ],
         issued: person.issued_at ? { label: t('idCards.issuedOn'), value: date(person.issued_at) } : null,
         back: [
             ...field('mobile.dob', day(person.date_of_birth)),

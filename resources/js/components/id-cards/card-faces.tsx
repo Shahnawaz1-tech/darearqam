@@ -289,15 +289,14 @@ export function CardBack({ person, school, text }: FaceProps) {
                             <p className="text-[2.2cqw]">{text.issued.label}</p>
                             <p className="text-[2.7cqw] font-semibold text-(--card-deep)"><bdi>{text.issued.value}</bdi></p>
                         </div>
-                    ) : text.type !== 'student' && person.barcodeSvg ? (
+                    ) : <span />}
+                    {person.barcodeSvg && (
                         <div
-                            className="h-[7cqw] w-[56cqw] shrink-0 bg-white [&>svg]:size-full"
+                            className="h-[6cqw] min-w-0 flex-1 bg-white [&>svg]:size-full"
                             dangerouslySetInnerHTML={{
                                 __html: person.barcodeSvg,
                             }}
                         />
-                    ) : (
-                        <span />
                     )}
                     <p className="w-[28cqw] shrink-0 border-t border-(--card-soft) pt-[0.6cqw] text-center text-[2.2cqw] rtl:pt-0">
                         {text.signature}

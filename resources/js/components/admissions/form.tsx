@@ -395,7 +395,7 @@ export function FieldGrid({
     onFile: (name: string, file: File | null) => void;
 }) {
     return (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2">
             {fields
                 .filter((field) => isAsked(field, data.answers))
                 .map((field) => (
