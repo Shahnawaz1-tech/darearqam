@@ -12,8 +12,8 @@
         @php(['student' => $student, 'section' => $section, 'summary' => $summary, 'rows' => $rows] = $card)
         @php($incomplete = ($summary->missing_subjects ?? []) !== [])
         @php($photo = $student->photoUrl())
-        <section class="sheet framed">
-            @include('documents.partials.exam-letterhead', ['heading' => __('Result Card'), 'under' => [$exam->title, $exam->academic_year ?: $exam->session]])
+        <section class="sheet framed result-card">
+            @include('documents.partials.exam-letterhead', ['resultCardHeader' => true, 'heading' => __('Result Card'), 'under' => [$exam->title, $exam->academic_year ?: $exam->session]])
             <div class="who">
                 <dl class="facts">
                     <div><dt>{{ __('Student') }}:</dt><dd><bdi>{{ $student->name }}</bdi></dd></div>
@@ -23,7 +23,6 @@
                     <div><dt>{{ __('Class') }}:</dt><dd><bdi>{{ $exam->class?->name ?: '—' }}</bdi></dd></div>
                     <div><dt>{{ __('Section') }}:</dt><dd><bdi>{{ $section ?: '—' }}</bdi></dd></div>
                 </dl>
-                @if ($photo)<img class="photo" src="{{ $photo }}" alt="" onerror="this.remove()">@endif
             </div>
             <div class="scroll">
                 <table>
