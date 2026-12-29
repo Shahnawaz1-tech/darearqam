@@ -19,7 +19,8 @@ export function AdminBreadcrumb({ phone = false }: { phone?: boolean }) {
     if (!/^\/(admin|platform)(\/|$)/.test(path) || !active) return null;
 
     const { group, item } = active;
-    const back = stepBack(active, url, home);
+    const back =
+        item.key === 'admission-settings' ? null : stepBack(active, url, home);
 
     if (phone && !back) return null;
 
