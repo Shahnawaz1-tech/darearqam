@@ -11,6 +11,7 @@ declare module '@inertiajs/core' {
         sharedPageProps: {
             name: string;
             locale: 'en' | 'ur' | 'ar';
+            madrasaTimezone: string;
             direction: 'ltr' | 'rtl';
             supportedLocales: {
                 value: 'en' | 'ur' | 'ar';

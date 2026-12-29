@@ -4210,6 +4210,7 @@
     "apply.cnicHint": "13 ہندسے، جیسے 1-1234567-12345",
     "apply.needed": "براہِ کرم یہ خانہ پُر کریں۔",
     "apply.badMobile": "موبائل نمبر اس طرح لکھیں: 0300 1234567",
+    "apply.badPhone": "مکمل فون نمبر لکھیں۔",
     "apply.badCnic": "پورے 13 ہندسے لکھیں۔",
     "apply.badEmail": "یہ ای میل پتہ مکمل نہیں۔",
     "apply.badNumber": "{min} سے {max} تک کا عدد لکھیں۔",

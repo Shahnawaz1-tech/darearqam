@@ -4210,6 +4210,7 @@
     "apply.cnicHint": "13 digits, like 12345-1234567-1",
     "apply.needed": "Please fill this in.",
     "apply.badMobile": "Write a mobile number like 0300 1234567.",
+    "apply.badPhone": "Write a complete telephone number.",
     "apply.badCnic": "Write all 13 digits.",
     "apply.badEmail": "This email address is not complete.",
     "apply.badNumber": "Write a number from {min} to {max}.",
