@@ -237,6 +237,23 @@ export function StudentFormFields({
                 </div>
             </section>
 
+            <section className="rounded-xl border border-border bg-card p-4 shadow-xs sm:p-5">
+                <div className="flex items-start gap-3">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand-ink">
+                        <GraduationCap className="size-5" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0 space-y-1">
+                        <h3 className="font-semibold text-foreground">{lang === 'ur' ? 'رول نمبر' : lang === 'ar' ? 'رقم الجلوس' : 'Roll number'}</h3>
+                        <output className="block font-semibold text-brand-ink">
+                            {data.roll_number ? <bdi dir="ltr">{data.roll_number}</bdi> : lang === 'ur' ? 'محفوظ کرنے پر خودکار' : lang === 'ar' ? 'يُنشأ تلقائياً عند الحفظ' : 'Assigned automatically on save'}
+                        </output>
+                        <p className="text-sm text-muted-foreground">
+                            {lang === 'ur' ? 'کلاس کے پہلے انگریزی حرف سے، مثلاً Q-001۔' : lang === 'ar' ? 'يبدأ بالحرف الأول من اسم الصف بالإنجليزية، مثل Q-001.' : 'Uses the first English letter of the class, for example Q-001.'}
+                        </p>
+                    </div>
+                </div>
+            </section>
+
             <Section
                 icon={UserRound}
                 title={copy.section1}

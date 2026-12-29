@@ -114,7 +114,7 @@ test('admission form creates an active student enrollment and portal account', f
         ->and(StudentGuardian::query()->where('student_id', $student->id)->value('phone'))
         ->toBe('03001234567');
     expect($student->academic_session_id)->toBe($academicSession->id)
-        ->and($student->roll_number)->toStartWith('R-2026-27-');
+        ->and($student->roll_number)->toMatch('/^[A-Z]-[0-9]{3,}$/');
 
     expect($enrollment->class_id)->toBe($class->id)
         ->and($enrollment->academic_year)->toBe('2026-27')
@@ -519,9 +519,9 @@ test('roll number sequences increment independently by class and academic sessio
         app(StudentRollNumberGenerator::class)->next($tenant, $otherClass->id, $session->id),
     ]);
 
-    expect($numbers[0])->toEndWith('-0001')
-        ->and($numbers[1])->toEndWith('-0002')
-        ->and($numbers[2])->toEndWith('-0001')
+    expect($numbers[0])->toEndWith('-001')
+        ->and($numbers[1])->toEndWith('-002')
+        ->and($numbers[2])->toEndWith('-001')
         ->and(strlen($numbers[0]))->toBeLessThanOrEqual(30);
 });
 
@@ -565,7 +565,7 @@ test('completing a pending student admission assigns their login to the class se
     expect($student->refresh()->status)->toBe('active')
         ->and($student->class_id)->toBe($class->id)
         ->and($student->academic_session_id)->toBe($session->id)
-        ->and($student->roll_number)->toStartWith('R-2026-27-')
+        ->and($student->roll_number)->toMatch('/^[A-Z]-[0-9]{3,}$/')
         ->and($student->admission_number)->toBe('ADM-2027-001')
         ->and(StudentEnrollment::where('student_id', $student->id)->where('status', 'active')->exists())->toBeTrue();
     $this->assertDatabaseHas('student_subject', ['tenant_id' => $tenant->id, 'student_id' => $student->id, 'subject_id' => $subject->id]);
