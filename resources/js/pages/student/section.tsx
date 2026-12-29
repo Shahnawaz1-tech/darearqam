@@ -18,6 +18,7 @@ import { FamilyFees } from '@/components/finance/family-fees';
 import { Panel } from '@/components/finance/shared';
 import { ExamDates, SubjectGrid } from '@/components/student/dashboard-widgets';
 import { HomeworkList } from '@/components/student/homework-list';
+import { HomeworkHistoryControls, HomeworkPages } from '@/components/student/homework-history-controls';
 import { useRefresh } from '@/hooks/use-refresh';
 import { useStudentShell } from '@/layouts/student-layout';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
@@ -48,7 +49,7 @@ const TITLES: Record<StudentSection, TranslationKey> = {
     notices: 'nav.notices',
 };
 /** Lists that can grow long. */
-const SEARCHED: StudentSection[] = ['courses', 'homework', 'notices'];
+const SEARCHED: StudentSection[] = ['courses', 'notices'];
 
 export default function StudentSectionPage(
     props: Props & { section: StudentSection },
@@ -64,6 +65,8 @@ export default function StudentSectionPage(
             'subjects',
             'timetable',
             'homework',
+            'homeworkPagination',
+            'homeworkFilters',
             'attendance',
             'report',
             'fees',
@@ -193,17 +196,19 @@ function Content({
             );
         case 'homework':
             return (
-                <section className={cardClass}>
+                <section className={`${cardClass} space-y-4`}>
+                    {props.homeworkPagination && props.homeworkFilters && (
+                        <HomeworkHistoryControls key={JSON.stringify(props.homeworkFilters)} filters={props.homeworkFilters} />
+                    )}
                     <HomeworkList
-                        items={props.homework.filter((item) =>
-                            matches(item.title, item.description, item.course),
-                        )}
+                        items={props.homework}
                         empty={t(
                             props.homework.length > 0
                                 ? 'studentHome.nothingFound'
                                 : 'studentProfile.noHomework',
                         )}
                     />
+                    {props.homeworkPagination && <HomeworkPages pagination={props.homeworkPagination} />}
                 </section>
             );
         case 'results':
