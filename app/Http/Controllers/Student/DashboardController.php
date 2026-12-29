@@ -139,9 +139,6 @@ class DashboardController extends Controller
         $timezone = $tenant->timezone ?: 'Asia/Karachi';
         $today = CarbonImmutable::now($timezone)->startOfDay();
         $weekStart = $today->startOfWeek();
-        $weekEnd = $weekStart->addDays(6);
-        $lastWeekStart = $weekStart->subWeek();
-        $lastWeekEnd = $weekStart->subDay();
 
         $currentEnrollment = $includeSubjects
             ? $student->enrollments()
@@ -176,25 +173,8 @@ class DashboardController extends Controller
             ];
         })->values();
 
-        $homework = $classId ? DB::table('homework as h')
-            ->leftJoin('courses as c', 'c.id', '=', 'h.course_id')
-            ->leftJoin('subjects as sub', 'sub.id', '=', 'h.subject_id')
-            ->leftJoin('homework_submissions as hs', fn ($join) => $join->on('hs.homework_id', '=', 'h.id')->where('hs.student_id', '=', $studentId)->where('hs.tenant_id', '=', $tenantId))
-            ->where('h.tenant_id', $tenantId)->where('h.class_id', $classId)
-            ->where($forSection('h.section_id'))
-            ->select('h.id', 'h.title', 'h.description', 'h.due_at', 'h.attachment_path', 'h.total_marks', DB::raw('COALESCE(sub.name, c.title) as course'), 'hs.id as submission_id', 'hs.status', 'hs.text as submission_text', 'hs.file_path as submission_file', 'hs.feedback', 'hs.marks')
-            // Newest first, so old work does not push out what is due now.
-            ->orderByDesc('h.created_at')->orderByDesc('h.id')->limit(30)->get()
-            ->map(fn ($item): array => [
-                'id' => (int) $item->id, 'title' => $item->title, 'description' => $item->description ?? '',
-                'course' => $item->course ?? '',
-                'dueAt' => $item->due_at === null ? null : CarbonImmutable::parse($item->due_at, config('app.timezone'))->setTimezone($timezone)->toDateString(),
-                'overdue' => ($item->status ?? 'pending') === 'pending' && $item->due_at !== null && CarbonImmutable::parse($item->due_at, config('app.timezone'))->isPast(),
-                'totalMarks' => $item->total_marks === null ? null : (int) $item->total_marks,
-                'status' => $item->status ?? 'pending', 'attachment' => $item->attachment_path ? route('student.homework.attachment', ['homework' => $item->id]) : null,
-                'submissionText' => $item->submission_text, 'submissionFile' => $item->submission_file && $item->submission_id ? route('student.homework-submissions.download', ['submission' => $item->submission_id]) : null,
-                'feedback' => $item->feedback, 'marks' => $item->marks === null ? null : (int) $item->marks,
-            ])->values() : collect();
+        $homeworkPage = app(\App\Services\FamilyHomework::class)->page($student, request(), history: $section === 'homework');
+        $homework = collect($homeworkPage['items']);
 
         $attendanceRows = DB::table('attendances')->where('tenant_id', $tenantId)->where('student_id', $studentId)
             ->selectRaw('DATE(attendances.date) as day, status, COUNT(*) as total')
@@ -202,30 +182,7 @@ class DashboardController extends Controller
         $present = (int) $attendanceRows->whereIn('status', ['present', 'late'])->sum('total');
         $absent = (int) $attendanceRows->where('status', 'absent')->sum('total');
         $attendanceTotal = (int) $attendanceRows->sum('total');
-        $slotsByDay = $classId === null ? collect() : DB::table('timetable_slots')->where('tenant_id', $tenantId)->where('class_id', $classId)
-            ->where($forSection('section_id'))->get(['weekday', 'starts_at', 'ends_at'])->groupBy('weekday');
-        $hoursOn = fn (int $weekday): float => (float) $slotsByDay->get($weekday, collect())
-            ->sum(fn ($slot) => max(0, CarbonImmutable::parse($slot->starts_at)->diffInMinutes(CarbonImmutable::parse($slot->ends_at))) / 60);
-        $attendedByDate = DB::table('attendances')->where('tenant_id', $tenantId)->where('student_id', $studentId)
-            ->whereIn('status', ['present', 'late'])->where('date', '>=', $lastWeekStart->toDateString())->where('date', '<', $weekEnd->addDay()->toDateString())
-            ->selectRaw('DATE(date) as day, COUNT(*) as total')->groupBy('day')->pluck('total', 'day');
-        $days = [];
-        $thisWeekHours = 0.0;
-        $lastWeekHours = 0.0;
-        for ($i = 0; $i < 7; $i++) {
-            $day = $weekStart->addDays($i);
-            $slotHours = $hoursOn($day->dayOfWeek);
-            $hours = $attendedByDate->has($day->toDateString()) ? $slotHours : 0.0;
-            $thisWeekHours += $hours;
-            $days[] = ['label' => $day->translatedFormat('D'), 'date' => $day->toDateString(), 'hours' => round($hours, 1), 'lastWeekHours' => 0];
-        }
-        for ($i = 0; $i < 7; $i++) {
-            $day = $lastWeekStart->addDays($i);
-            $slotHours = $hoursOn($day->dayOfWeek);
-            $dayHours = $attendedByDate->has($day->toDateString()) ? $slotHours : 0.0;
-            $lastWeekHours += $dayHours;
-            $days[$i]['lastWeekHours'] = round($dayHours, 1);
-        }
+        $studyHours = app(\App\Services\Attendance\StudyHours::class)->weeks($student, $weekStart);
 
         // The home page shows the latest result and how it compares to the one before.
         $resultHistory = $this->publishedResults->of($student, $section === 'results' ? 60 : 2);
@@ -233,8 +190,6 @@ class DashboardController extends Controller
         $latestPct = $latestResult['percent'] ?? null;
         $previousPct = $resultHistory[1]['percent'] ?? null;
 
-        $homeworkPending = $homework->filter(fn ($item) => $item['status'] === 'pending');
-        $overdueHomework = $homeworkPending->where('overdue', true)->count();
         $threads = $classId ? DB::table('threads as t')->leftJoin('users as author', 'author.id', '=', 't.author_id')
             ->where('t.tenant_id', $tenantId)->where('t.class_id', $classId)->orderByDesc('t.updated_at')->limit(3)
             ->select('t.id', 't.title', 't.tag', 'author.id as author_id', 'author.name as author', 't.created_at')->get() : collect();
@@ -323,7 +278,7 @@ class DashboardController extends Controller
         $leave = LeaveRequest::query()->where('student_id', $studentId)->orderByDesc('id')->limit(20)->get()->map(fn (LeaveRequest $item): array => $item->forFamily())->values();
         $attendancePct = Rate::here($attendanceRows->groupBy('status')->map(fn ($rows): int => (int) $rows->sum('total'))->all());
         $attendanceLimit = app(AlertSettings::class)->all()['low_percent'];
-        $stats = ['student' => $student->name, 'class' => $student->class->name ?? '', 'roll' => $student->roll_number ?? '', 'average' => $latestPct, 'grade' => $latestResult['grade'] ?? null, 'trend' => $latestPct === null || $previousPct === null ? null : round($latestPct - $previousPct, 1), 'todayClasses' => $upcoming->count(), 'nextClassMinutes' => $upcoming->first(fn (array $class): bool => $class['minutesUntil'] > 0)['minutesUntil'] ?? null, 'dueHomework' => $homeworkPending->count(), 'overdueHomework' => $overdueHomework];
+        $stats = ['student' => $student->name, 'class' => $student->class->name ?? '', 'roll' => $student->roll_number ?? '', 'average' => $latestPct, 'grade' => $latestResult['grade'] ?? null, 'trend' => $latestPct === null || $previousPct === null ? null : round($latestPct - $previousPct, 1), 'todayClasses' => $upcoming->count(), 'nextClassMinutes' => $upcoming->first(fn (array $class): bool => $class['minutesUntil'] > 0)['minutesUntil'] ?? null, 'dueHomework' => $homeworkPage['pending'], 'overdueHomework' => $homeworkPage['overdue']];
 
         return [
             'student' => [
@@ -345,7 +300,9 @@ class DashboardController extends Controller
             'upcoming' => $upcoming,
             'timetable' => $timetable,
             'homework' => $homework,
-            'studyHours' => ['thisWeek' => round($thisWeekHours, 1), 'lastWeek' => round($lastWeekHours, 1), 'days' => $days],
+            'homeworkPagination' => $homeworkPage['pagination'],
+            'homeworkFilters' => $homeworkPage['filters'],
+            'studyHours' => $studyHours,
             'attendance' => ['percent' => $attendancePct, 'present' => $present, 'absent' => $absent, 'other' => $attendanceTotal - $present - $absent, 'total' => $attendanceTotal, 'days' => $section === 'attendance' ? Attendance::forFamily($studentId, 60) : [], 'trend' => $attendanceLimit === null || $attendancePct === null ? null : ($attendancePct < $attendanceLimit ? 'dropping' : 'steady')],
             'threads' => $discussion, 'messages' => $discussion,
             'fees' => ['month' => $month, 'amount' => $feeAmount, 'paid' => $feePaid, 'balance' => max(0, $feeAmount - $feePaid), 'dueDate' => $dueDate, 'overdue' => (clone $bills)->overdue()->exists(), 'history' => StudentFeeInvoice::forFamily($studentId, 24)],

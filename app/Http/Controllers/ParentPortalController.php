@@ -30,7 +30,6 @@ use App\Services\Exams\PublishedResults;
 use App\Services\LeaveRequestService;
 use App\Services\ParentMessageService;
 use App\Services\ResultCardPrinter;
-use App\Services\StudentProfile;
 use App\Support\PdfWriter;
 use App\Tenancy\PlatformDatabase;
 use App\Tenancy\TenantContext;
@@ -105,7 +104,7 @@ class ParentPortalController extends Controller
             ->where('type', AttendanceAlertRaised::class)->where('data->tenant_id', $tenant->id);
     }
 
-    public function show(Request $request, Student $student, TenantContext $context, PublishedResults $results, ParentMessageService $messages, StudentProfile $profile, ParentReports $reports): Response
+    public function show(Request $request, Student $student, TenantContext $context, PublishedResults $results, ParentMessageService $messages, ParentReports $reports): Response
     {
         $tenant = $context->current();
         $this->authorizeChild($request, $student, $tenant);
@@ -115,6 +114,7 @@ class ParentPortalController extends Controller
         $summary = $this->childSummary($student);
         $today = $context->today();
         $view = $request->query('view');
+        $homework = app(\App\Services\FamilyHomework::class)->page($student, $request, parent: true, history: $view === 'studies');
 
         return Inertia::render('parent/child', [
             'view' => in_array($view, self::VIEWS, true) ? $view : 'overview',
@@ -146,7 +146,11 @@ class ParentPortalController extends Controller
             ],
             'attendance' => Attendance::forFamily((int) $student->id),
             'report' => fn (): array => $reports->family($student, $this->period($request, $reports, 'month'), route('parent.children.attendance-report', $student, false)),
-            'homework' => $this->homework($student, $profile),
+            'homework' => $homework['items'],
+            'homeworkPagination' => $homework['pagination'],
+            'homeworkFilters' => $homework['filters'],
+            'homeworkPending' => $homework['pending'],
+            'homeworkOverdue' => $homework['overdue'],
             'resultsHistory' => $results->of($student),
             'howToPay' => PaymentAccount::forOwing((int) $student->id),
             'wifaqResults' => WifaqEntry::publishedFor($student->id),
@@ -277,22 +281,6 @@ class ParentPortalController extends Controller
             ->where('user_id', $request->user()->id)
             ->exists(), 404);
         Gate::authorize('view', $student);
-    }
-
-    /**
-     * The homework of the class, and how far this child is with it.
-     *
-     * @return list<array<string, mixed>>
-     */
-    private function homework(Student $student, StudentProfile $profile): array
-    {
-        return array_map(function (array $work) use ($student): array {
-            $file = $work['has_file'] ? route('parent.children.homework.attachment', [$student, $work['id']], false) : null;
-            // The page behind this address is for the office.
-            unset($work['url'], $work['has_file']);
-
-            return [...$work, 'file' => $file];
-        }, $profile->homework($student));
     }
 
     /** @return array<string, mixed> */

@@ -76,6 +76,7 @@ class HandleInertiaRequests extends Middleware
             ...parent::share($request),
             'name' => config('app.name'),
             'locale' => app()->getLocale(),
+            'madrasaTimezone' => ($tenantContext->current() ?? MadrasaHost::current())?->timezone ?: 'Asia/Karachi',
             'direction' => LocaleManager::direction(app()->getLocale()),
             'supportedLocales' => collect(LocaleManager::LOCALES)
                 ->map(fn (array $locale, string $value): array => ['value' => $value, ...$locale])

@@ -53,6 +53,8 @@ import {
 } from '@/routes/student';
 
 export type Props = {
+    homeworkPagination?: import('@/components/student/homework-history-controls').HomeworkPagination;
+    homeworkFilters?: import('@/components/student/homework-history-controls').HomeworkFilters;
     student: {
         id: number;
         name: string;

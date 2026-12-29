@@ -13,6 +13,7 @@ import { useI18n } from '@/lib/i18n';
 import { submit } from '@/routes/student/homework';
 
 export type StudentHomework = {
+    canEdit?: boolean;
     id: number;
     title: string;
     description: string;
@@ -115,7 +116,7 @@ export function HomeworkList({
                                 </p>
                             )}
                             <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 empty:hidden">
-                                {item.status !== 'graded' && (
+                                {item.canEdit !== false && item.status !== 'graded' && (
                                     <Button
                                         size="sm"
                                         variant={

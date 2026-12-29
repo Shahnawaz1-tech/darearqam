@@ -37,6 +37,7 @@ import {
     type StudentSubject,
 } from '@/components/student/dashboard-widgets';
 import { Button } from '@/components/ui/button';
+import { HomeworkHistoryControls, HomeworkPages, type HomeworkFilters, type HomeworkPagination } from '@/components/student/homework-history-controls';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
 import type { ChildSummary } from '@/pages/parent/dashboard';
 
@@ -61,12 +62,7 @@ function openView(event: MouseEvent, base: string, view: View) {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
         return;
     event.preventDefault();
-    router.push({
-        url: address(base, view),
-        props: (current) => ({ ...current, view, errors: {} }),
-        preserveState: true,
-        preserveScroll: true,
-    });
+    router.visit(address(base, view));
 }
 
 type Work = {
@@ -118,6 +114,10 @@ type Props = {
     /** Of the chosen week, month, year or days. */
     report: FamilyAttendance;
     homework: Work[];
+    homeworkPending?: number;
+    homeworkOverdue?: number;
+    homeworkPagination?: HomeworkPagination;
+    homeworkFilters?: HomeworkFilters;
     resultsHistory: StudentResult[];
     /** Paper by paper, the next one first. */
     exams: StudentExam[];
@@ -349,14 +349,11 @@ function Overview(props: ViewProps) {
                 />
                 <Stat
                     label={t('parent.homeworkLeft')}
-                    value={n(waiting.length)}
+                    value={n(props.homeworkPending ?? waiting.length)}
                     hint={
-                        waiting.some((work) => work.overdue)
+                        (props.homeworkOverdue ?? waiting.filter((work) => work.overdue).length) > 0
                             ? t('parent.homeworkLate', {
-                                  count: n(
-                                      waiting.filter((work) => work.overdue)
-                                          .length,
-                                  ),
+                                  count: n(props.homeworkOverdue ?? waiting.filter((work) => work.overdue).length),
                               })
                             : undefined
                     }
@@ -470,10 +467,14 @@ function Studies(props: ViewProps) {
             </Panel>
             <div className="grid items-start gap-4 lg:grid-cols-2">
                 <Panel title={t('homework.title')}>
+                    {props.homeworkPagination && props.homeworkFilters && (
+                        <HomeworkHistoryControls key={JSON.stringify(props.homeworkFilters)} filters={props.homeworkFilters} parent />
+                    )}
                     <HomeworkRows
                         works={props.homework}
                         empty={t('studentProfile.noHomework')}
                     />
+                    {props.homeworkPagination && <HomeworkPages pagination={props.homeworkPagination} />}
                 </Panel>
                 <Panel title={t('diary.title')}>
                     <DiaryList entries={props.diary} />

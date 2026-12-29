@@ -128,11 +128,40 @@ export default function AdmissionApplicationForm({
                     send(false);
                 }}
             >
-                {sections.map((section) => (
-                    <section key={section.key} className={cardClass}>
-                        <h2 className="mb-3 font-semibold">
-                            {words.title(section)}
-                        </h2>
+                {sections.length > 1 && (
+                    <nav
+                        aria-label={title}
+                        className="flex flex-wrap gap-2 rounded-xl border border-border bg-card p-3 print:hidden"
+                    >
+                        {sections.map((section, index) => (
+                            <a
+                                key={section.key}
+                                href={`#admission-section-${index}`}
+                                className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:border-brand/40 hover:bg-brand/5 focus-visible:outline-2 focus-visible:outline-ring"
+                            >
+                                <span className="text-xs text-muted-foreground tabular-nums">{index + 1}</span>
+                                {words.title(section)}
+                            </a>
+                        ))}
+                    </nav>
+                )}
+                {sections.map((section, index) => (
+                    <section
+                        id={`admission-section-${index}`}
+                        key={section.key}
+                        className={`${cardClass} min-w-0 scroll-mt-20`}
+                    >
+                        <div className="mb-4 flex items-center gap-3 border-b border-border pb-3">
+                            <span
+                                aria-hidden="true"
+                                className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-sm font-semibold text-brand-ink tabular-nums"
+                            >
+                                {index + 1}
+                            </span>
+                            <h2 className="min-w-0 text-base font-semibold text-foreground">
+                                {words.title(section)}
+                            </h2>
+                        </div>
                         {form.asksGuardian(section) && (
                             <FatherIsGuardian
                                 checked={form.isFather}
@@ -182,7 +211,7 @@ export default function AdmissionApplicationForm({
                             t('apply.checkFields')}
                     </p>
                 )}
-                <div className="flex flex-wrap justify-end gap-2">
+                <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-10 flex flex-col-reverse gap-2 rounded-xl border border-border bg-card p-3 shadow-sm md:bottom-0 sm:flex-row sm:justify-end print:static">
                     {canDraft && (
                         <Button
                             type="button"

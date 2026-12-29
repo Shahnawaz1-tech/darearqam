@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { usePage } from '@inertiajs/react';
+import { digits, madrasaDay, validPhone } from './admission-validation';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
 
 /** One question of the admission form, as App\Services\Admissions\AdmissionForm draws it. */
@@ -163,12 +165,6 @@ export const GUARDIAN_KEYS = [
     'guardian_address',
 ];
 
-const digits = (value: string) =>
-    value
-        .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0))
-        .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
-        .replace(/\D+/g, '');
-
 /** Finds the common mistakes before anything is sent. The server checks everything again. */
 export function useFormCheck() {
     const { t } = useI18n();
@@ -198,6 +194,8 @@ export function useFormCheck() {
                 !/^(?:0|(?:00)?92)3\d{9}$/.test(number)
             )
                 errors[name] = t('apply.badMobile');
+            else if (field.type === 'phone' && !validPhone(answer))
+                errors[name] = t('apply.badPhone');
             else if (field.type === 'cnic' && number.length !== 13)
                 errors[name] = t('apply.badCnic');
             else if (field.type === 'email' && !/^\S+@\S+\.\S+$/.test(answer))
@@ -395,7 +393,7 @@ export function FieldGrid({
     onFile: (name: string, file: File | null) => void;
 }) {
     return (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2">
             {fields
                 .filter((field) => isAsked(field, data.answers))
                 .map((field) => (
@@ -432,6 +430,7 @@ function AnswerInput({
     onAnswer: (key: string, value: Answer) => void;
     onFile: (name: string, file: File | null) => void;
 }) {
+    const { madrasaTimezone = 'Asia/Karachi' } = usePage().props;
     const { t } = useI18n();
     const words = useFieldWords();
     const name = inputName(field);
@@ -647,7 +646,7 @@ function AnswerInput({
                       ? {
                             max:
                                 field.key === 'date_of_birth'
-                                    ? new Date().toISOString().slice(0, 10)
+                                    ? madrasaDay(new Date(), madrasaTimezone)
                                     : undefined,
                         }
                       : {
