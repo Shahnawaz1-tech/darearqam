@@ -35,7 +35,15 @@ return [
         ],
     ],
 
+    'whatsapp' => [
+        'token' => env('WHATSAPP_ACCESS_TOKEN'),
+        'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
+        'business_account_id' => env('WHATSAPP_BUSINESS_ACCOUNT_ID'),
+        'version' => env('WHATSAPP_API_VERSION', 'v25.0'),
+    ],
+
     'whatsapp_cloud' => [
+        'business_account_id' => env('WHATSAPP_BUSINESS_ACCOUNT_ID'),
         'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
         'access_token' => env('WHATSAPP_ACCESS_TOKEN'),
         'api_version' => env('WHATSAPP_API_VERSION', 'v26.0'),

@@ -59,6 +59,7 @@ use App\Http\Controllers\Admin\TeacherAssignmentController;
 use App\Http\Controllers\Admin\UserApprovalController;
 use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\Admin\WhatsAppSettingsController;
+use App\Http\Controllers\Admin\WhatsAppTestMessageController;
 use App\Http\Controllers\Admin\WifaqController;
 use App\Http\Controllers\Attendance\ClassReportController;
 use App\Http\Controllers\Attendance\CorrectionController;
@@ -307,6 +308,7 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::get('admin/settings/whatsapp', [WhatsAppSettingsController::class, 'edit'])->name('admin.settings.whatsapp.edit');
         Route::put('admin/settings/whatsapp', [WhatsAppSettingsController::class, 'update'])->name('admin.settings.whatsapp.update');
         Route::post('admin/settings/whatsapp/check', [WhatsAppSettingsController::class, 'check'])->middleware('throttle:10,1')->name('admin.settings.whatsapp.check');
+        Route::post('admin/settings/whatsapp/test-message', WhatsAppTestMessageController::class)->middleware('throttle:10,1')->name('admin.settings.whatsapp.test-message');
         Route::delete('admin/settings/whatsapp', [WhatsAppSettingsController::class, 'destroy'])->name('admin.settings.whatsapp.destroy');
         Route::post('admin/settings/attendance-alerts/{alert}/retry', [AttendanceAlertSettingsController::class, 'retry'])
             ->middleware('throttle:30,1')->name('admin.settings.attendance-alerts.retry');

@@ -10,6 +10,7 @@ import { useErrors } from '@/components/finance/dialogs';
 import { Panel, Pill, Stat, Stats } from '@/components/finance/shared';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
+import { WhatsAppTestPanel, type TestMessage } from '@/components/admin/whatsapp-test-panel';
 
 const URL = '/admin/settings/whatsapp';
 const KINDS = ['alert', 'notice', 'report'] as const;
@@ -25,6 +26,8 @@ type Settings = {
 } & Record<`${Kind}_template` | `${Kind}_language`, string>;
 
 type Props = {
+    testRequestId: string;
+    testMessages: TestMessage[];
     settings: Settings;
     status: {
         /** Whose number messages go out with now. */
@@ -76,6 +79,8 @@ const textOf = (kind: Kind, language: string) =>
 
 /** The WhatsApp Business account of the madrasa: its number, keys and templates, and whether it works. */
 export default function WhatsAppSettings({
+    testRequestId,
+    testMessages,
     settings,
     status,
     callback,
@@ -394,6 +399,11 @@ export default function WhatsAppSettings({
                     </Button>
                 </div>
             </form>
+            <WhatsAppTestPanel
+                requestId={testRequestId}
+                messages={testMessages}
+                ready={status.ready.notice}
+            />
             <Panel
                 title={t('whatsappSettings.callback')}
                 hint={t('whatsappSettings.callbackHint')}
