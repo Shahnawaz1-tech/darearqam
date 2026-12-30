@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils';
 export type ActiveNav = { group: NavGroup; item: NavLink } | null;
 
 const rowClass =
-    'flex w-full min-w-0 items-center gap-3 rounded-lg px-3 py-1.5 text-start text-[13px] leading-snug outline-none transition-colors focus-visible:ring-2 focus-visible:ring-sidebar-ring motion-reduce:transition-none';
+    'flex w-full min-w-0 items-center gap-3 rounded-lg px-3 py-1.5 text-start text-sm leading-snug outline-none transition-colors focus-visible:ring-2 focus-visible:ring-sidebar-ring motion-reduce:transition-none';
 const restClass =
     'text-sidebar-foreground/85 hover:bg-sidebar-accent hover:text-sidebar-foreground';
 const activeClass =

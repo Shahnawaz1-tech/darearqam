@@ -32,7 +32,10 @@ export function AppShell({ children, variant = 'sidebar' }: Props) {
         <SidebarProvider
             open={isTablet ? isOpenOnTablet : isOpen}
             onOpenChange={isTablet ? setIsOpenOnTablet : setIsOpen}
-            style={{ '--sidebar-width-icon': '4rem' } as CSSProperties}
+            style={{
+                '--sidebar-width-icon': '4rem',
+                ...(props.auth.can?.['admin.dashboard'] ? { '--sidebar-width': '18rem' } : {}),
+            } as CSSProperties}
         >
             {children}
         </SidebarProvider>

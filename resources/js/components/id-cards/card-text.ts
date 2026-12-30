@@ -50,7 +50,6 @@ export type CardText = {
     back: CardField[];
     issued: CardField | null;
     address: CardField | null;
-    scan: string;
     holder: string;
     found: string;
     signature: string;
@@ -92,7 +91,6 @@ export function cardText(
     const words = {
         type,
         role: t(`role.${person.role}` as TranslationKey),
-        scan: t('idCards.scanForAttendance'),
         holder: t('idCards.cardholder'),
         found: t('idCards.returnIfFound'),
         signature: t('idCards.signature'),
@@ -129,7 +127,6 @@ export function cardText(
             ...field('finance.branch', person.branch_name),
         ],
         numbers: [
-            always('mobile.admissionNo', person.admission_number),
             always('mobile.rollNo', person.roll_number),
             always('academics.session', person.session_name),
         ],

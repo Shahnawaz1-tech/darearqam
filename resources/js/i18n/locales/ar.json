@@ -1,7 +1,11 @@
 {
     "brand.name": "مدرسة دار الأرقام",
     "brand.place": "غرغوري",
+    "dashboard.quickAccess": "الوصول السريع",
     "nav.group.overview": "نظرة عامة",
+    "nav.group.admissions": "القبول",
+    "nav.group.portals": "المستخدمون والبوابات",
+    "nav.group.documentsOnly": "المستندات والبطاقات",
     "nav.group.studentLifecycle": "شؤون الطلاب",
     "nav.group.academics": "الشؤون التعليمية",
     "nav.group.quran": "القرآن والحفظ",

@@ -1,0 +1,33 @@
+import { expect, test } from 'vite-plus/test';
+import { adminNavigation } from '@/lib/admin-navigation';
+import { buildNavigation, findActiveNavItem } from '@/lib/navigation';
+import { can } from './roles';
+
+test('admin sections follow the daily workflow and retain existing links', () => {
+    const permissions = { ...can('owner'), 'library.work': true, 'hostel.work': true };
+    const original = buildNavigation(permissions);
+    const groups = adminNavigation(original, permissions);
+    expect(groups.slice(0, 6).map(({ key }) => key)).toEqual([
+        'overview',
+        'admissions',
+        'academics',
+        'students',
+        'quran',
+        'attendance',
+    ]);
+    const keys = groups.flatMap(({ items }) => items.map(({ key }) => key));
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const item of original.flatMap(({ items }) => items)) expect(keys).toContain(item.key);
+    expect(groups.find(({ key }) => key === 'library')?.items[0].href).toBe('/library');
+    expect(groups.find(({ key }) => key === 'hostel')?.items[0].href).toBe('/hostel');
+    expect(findActiveNavItem(groups, '/admin/attendance/id-cards')?.group.key).toBe('documents');
+    expect(findActiveNavItem(groups, '/admin/classes')?.group.key).toBe('academics');
+});
+
+test('admin sections do not add unavailable modules', () => {
+    const permissions = { 'admin.dashboard': true } as const;
+    const groups = adminNavigation(buildNavigation(permissions), permissions);
+    expect(groups.some(({ key }) => key === 'library' || key === 'hostel' || key === 'quran')).toBe(
+        false,
+    );
+});

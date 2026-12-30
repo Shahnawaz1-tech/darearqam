@@ -18,9 +18,6 @@ vi.mock('@/hooks/use-navigation', () => ({
 vi.mock('@/lib/i18n', () => ({
     useI18n: () => ({ t: (key: string) => key }),
 }));
-vi.mock('@/lib/navigation', () => ({
-    stepBack: () => ({ href: '/admin', label: 'nav.dashboard' }),
-}));
 
 const draw = (key: string, href: string) => {
     const item: NavLink = {
@@ -53,7 +50,9 @@ describe('admin breadcrumb back button', () => {
         expect(html).toContain('academicTabs.admissionSettings');
     });
 
-    test('remains available on other admin pages', () => {
-        expect(draw('students', '/admin/students')).toContain('mobile.back');
+    test('is hidden on other admin pages while breadcrumbs remain', () => {
+        const html = draw('students', '/admin/students');
+        expect(html).not.toContain('mobile.back');
+        expect(html).toContain('academicTabs.admissionSettings');
     });
 });

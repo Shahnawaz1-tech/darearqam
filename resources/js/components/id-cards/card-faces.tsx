@@ -182,18 +182,9 @@ export function CardFront({ person, school, text }: FaceProps) {
                     </dl>
                 </div>
 
-                <div className="w-[24cqw] shrink-0 text-center">
-                    <div
-                        className="size-[24cqw] overflow-hidden rounded-[1.4cqw] border border-(--card-line) bg-white [&>svg]:size-full"
-                        dangerouslySetInnerHTML={{ __html: person.qrSvg }}
-                    />
-                    <p className="mt-[0.6cqw] text-[2.1cqw] leading-[1.2] text-(--card-soft) rtl:mt-0 rtl:leading-[1.6]">
-                        {text.scan}
-                    </p>
-                </div>
             </div>
 
-            {/* Each number takes the room it needs: a cut admission number is no use on a printed card. */}
+            {/* Keep the remaining card details together below the photo. */}
             {text.numbers.length > 0 && <dl className="mx-[4cqw] mt-[2cqw] flex gap-[3cqw] rounded-[1.4cqw] bg-(--card-tint) px-[2.5cqw] py-[1.3cqw] *:min-w-0 *:flex-auto rtl:py-[0.3cqw]">
                 {text.numbers.map((fact) => (
                     <div key={fact.label}>
@@ -290,14 +281,6 @@ export function CardBack({ person, school, text }: FaceProps) {
                             <p className="text-[2.7cqw] font-semibold text-(--card-deep)"><bdi>{text.issued.value}</bdi></p>
                         </div>
                     ) : <span />}
-                    {person.barcodeSvg && (
-                        <div
-                            className="h-[6cqw] min-w-0 flex-1 bg-white [&>svg]:size-full"
-                            dangerouslySetInnerHTML={{
-                                __html: person.barcodeSvg,
-                            }}
-                        />
-                    )}
                     <p className="w-[28cqw] shrink-0 border-t border-(--card-soft) pt-[0.6cqw] text-center text-[2.2cqw] rtl:pt-0">
                         {text.signature}
                     </p>

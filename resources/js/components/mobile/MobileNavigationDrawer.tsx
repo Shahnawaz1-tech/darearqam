@@ -20,7 +20,6 @@ export function MobileNavigationDrawer({
     const { t, locale, setLocale, isRtl } = useI18n();
     const { url, groups, active } = useNavigation();
     const [languageOpen, setLanguageOpen] = useState(false);
-    const searchRef = useRef<HTMLInputElement>(null);
     const closeRef = useRef<HTMLButtonElement>(null);
 
     // Back, forward and links outside the drawer change the page as well.
@@ -38,18 +37,9 @@ export function MobileNavigationDrawer({
                 side={isRtl ? 'right' : 'left'}
                 aria-describedby={undefined}
                 className="w-[86%] max-w-[340px] gap-0 border-sidebar-border bg-sidebar text-sidebar-foreground data-[state=closed]:duration-200 data-[state=open]:duration-300 motion-reduce:animate-none [&>button]:hidden"
-                // Focus on the search box would open the phone's keyboard.
                 onOpenAutoFocus={(event) => {
                     event.preventDefault();
                     closeRef.current?.focus();
-                }}
-                // The first Escape clears the search, the next one closes.
-                onEscapeKeyDown={(event) => {
-                    if (
-                        searchRef.current?.value &&
-                        document.activeElement === searchRef.current
-                    )
-                        event.preventDefault();
                 }}
             >
                 <SheetTitle className="sr-only">
@@ -72,7 +62,6 @@ export function MobileNavigationDrawer({
                     groups={groups}
                     active={active}
                     url={url}
-                    searchRef={searchRef}
                     touch
                     onOpen={onClose}
                 />
