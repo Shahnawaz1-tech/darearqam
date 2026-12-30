@@ -6,11 +6,13 @@ use App\Http\Controllers\Concerns\ActsInMadrasa;
 use App\Http\Controllers\Controller;
 use App\Models\AttendanceAlertLog;
 use App\Models\Tenant;
+use App\Models\WhatsAppTestMessage;
 use App\Services\Attendance\AlertSettings;
 use App\Services\WhatsAppAccount;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -45,6 +47,10 @@ class WhatsAppSettingsController extends Controller
                 'works' => str_starts_with(route('webhooks.whatsapp', ['madrasa' => $this->tenant()->id]), 'https://') && $saved['app_secret'] !== '',
             ],
             'sent' => ['total' => (int) $sent->sum(), 'delivered' => (int) ($sent['delivered'] ?? 0) + (int) ($sent['read'] ?? 0), 'read' => (int) ($sent['read'] ?? 0), 'failed' => (int) ($sent['failed'] ?? 0)],
+            'testRequestId' => (string) Str::uuid(),
+            'testMessages' => WhatsAppTestMessage::query()->latest('id')->limit(20)->get([
+                'id', 'recipient', 'template', 'body', 'status', 'provider_reference', 'detail', 'created_at',
+            ]),
         ]);
     }
 

@@ -59,6 +59,7 @@ use App\Http\Controllers\Admin\TeacherAssignmentController;
 use App\Http\Controllers\Admin\UserApprovalController;
 use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\Admin\WhatsAppSettingsController;
+use App\Http\Controllers\Admin\WhatsAppTestMessageController;
 use App\Http\Controllers\Admin\WifaqController;
 use App\Http\Controllers\Attendance\ClassReportController;
 use App\Http\Controllers\Attendance\CorrectionController;
@@ -81,7 +82,11 @@ use App\Http\Controllers\DiscussionController;
 use App\Http\Controllers\DocumentVerificationController;
 use App\Http\Controllers\HomeworkController;
 use App\Http\Controllers\HostelController;
+use App\Http\Controllers\HostelGatePassController;
+use App\Http\Controllers\HostelHealthVisitController;
+use App\Http\Controllers\HostelPrayerAttendanceController;
 use App\Http\Controllers\HostelRollCallController;
+use App\Http\Controllers\HostelVisitController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LeaveRequestController;
 use App\Http\Controllers\LibraryController;
@@ -307,6 +312,7 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::get('admin/settings/whatsapp', [WhatsAppSettingsController::class, 'edit'])->name('admin.settings.whatsapp.edit');
         Route::put('admin/settings/whatsapp', [WhatsAppSettingsController::class, 'update'])->name('admin.settings.whatsapp.update');
         Route::post('admin/settings/whatsapp/check', [WhatsAppSettingsController::class, 'check'])->middleware('throttle:10,1')->name('admin.settings.whatsapp.check');
+        Route::post('admin/settings/whatsapp/test-message', WhatsAppTestMessageController::class)->middleware('throttle:10,1')->name('admin.settings.whatsapp.test-message');
         Route::delete('admin/settings/whatsapp', [WhatsAppSettingsController::class, 'destroy'])->name('admin.settings.whatsapp.destroy');
         Route::post('admin/settings/attendance-alerts/{alert}/retry', [AttendanceAlertSettingsController::class, 'retry'])
             ->middleware('throttle:30,1')->name('admin.settings.attendance-alerts.retry');
@@ -647,6 +653,17 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
         Route::post('hostel/{hostel}/residents', [HostelController::class, 'place'])->whereNumber('hostel')->name('hostel.residents.store');
         Route::get('hostel/{hostel}/roll-call', [HostelRollCallController::class, 'show'])->whereNumber('hostel')->name('hostel.roll-call.show');
         Route::post('hostel/{hostel}/roll-call', [HostelRollCallController::class, 'store'])->whereNumber('hostel')->name('hostel.roll-call.store');
+        Route::get('hostel/{hostel}/gate-passes', [HostelGatePassController::class, 'show'])->whereNumber('hostel')->name('hostel.gate-passes.show');
+        Route::post('hostel/{hostel}/gate-passes', [HostelGatePassController::class, 'store'])->whereNumber('hostel')->name('hostel.gate-passes.store');
+        Route::post('hostel/{hostel}/gate-passes/{pass}/return', [HostelGatePassController::class, 'returned'])->whereNumber(['hostel', 'pass'])->name('hostel.gate-passes.return');
+        Route::get('hostel/{hostel}/visits', [HostelVisitController::class, 'show'])->whereNumber('hostel')->name('hostel.visits.show');
+        Route::post('hostel/{hostel}/visits', [HostelVisitController::class, 'store'])->whereNumber('hostel')->name('hostel.visits.store');
+        Route::post('hostel/{hostel}/visits/{visit}/depart', [HostelVisitController::class, 'departed'])->whereNumber(['hostel', 'visit'])->name('hostel.visits.depart');
+        Route::get('hostel/{hostel}/prayer-attendance', [HostelPrayerAttendanceController::class, 'show'])->whereNumber('hostel')->name('hostel.prayer-attendance.show');
+        Route::post('hostel/{hostel}/prayer-attendance', [HostelPrayerAttendanceController::class, 'store'])->whereNumber('hostel')->name('hostel.prayer-attendance.store');
+        Route::get('hostel/{hostel}/health-visits', [HostelHealthVisitController::class, 'show'])->whereNumber('hostel')->name('hostel.health-visits.show');
+        Route::post('hostel/{hostel}/health-visits', [HostelHealthVisitController::class, 'store'])->whereNumber('hostel')->name('hostel.health-visits.store');
+        Route::post('hostel/{hostel}/health-visits/{visit}/complete', [HostelHealthVisitController::class, 'complete'])->whereNumber(['hostel', 'visit'])->name('hostel.health-visits.complete');
     });
 
     // Kutub Khana: owners, admins, branch admins and named librarians. The

@@ -14,6 +14,7 @@ use App\Models\StudentFeeInvoice;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Finance\FinanceAudit;
+use App\Services\Finance\HijriBillingPeriods;
 use App\Support\FinanceAccess;
 use App\Support\StudentAccess;
 use Illuminate\Database\Eloquent\Builder;
@@ -119,6 +120,7 @@ class FeeSetupController extends Controller
                 'dueDay' => $tenant->financeSetting('due_day'),
                 'note' => $tenant->financeSetting('challan_note'),
             ],
+            'hijriPreview' => app(HijriBillingPeriods::class)->preview($this->today()->toDateString()),
             'payment' => [
                 'canEdit' => $user->isMadrasaAdmin(),
                 'accounts' => PaymentAccount::query()->with('branch:id,name')
