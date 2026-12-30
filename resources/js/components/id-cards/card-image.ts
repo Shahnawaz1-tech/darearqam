@@ -21,8 +21,8 @@ const HEIGHT = Math.round(WIDTH / 1.586);
 const TALL = HEIGHT / UNIT;
 const GAP = 40;
 const PAD = 4;
-/** Between the photo and the QR code. */
-const NAME_ROOM = 40.5;
+/** Available width beside the photo. */
+const NAME_ROOM = 67.5;
 const SOFT_WHITE = 'rgba(255,255,255,0.9)';
 
 /** From the reading edge, from the top, width, height and round corners. */
@@ -41,16 +41,6 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 /** A missing picture must not stop the card: its place shows initials. */
 const loadOrNull = (src: string | null) =>
     src ? loadImage(src).catch(() => null) : Promise.resolve(null);
-
-async function loadSvg(svg: string): Promise<HTMLImageElement> {
-    const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
-
-    try {
-        return await loadImage(url);
-    } finally {
-        URL.revokeObjectURL(url);
-    }
-}
 
 /** Widths for texts side by side: each gets the room it needs, and the rest is shared. */
 export function columnWidths(needed: number[], room: number): number[] {
@@ -267,19 +257,9 @@ export async function cardImage(
     text: CardText,
     rtl: boolean,
 ): Promise<string> {
-    const [logo, photo, qr, barcode] = await Promise.all([
+    const [logo, photo] = await Promise.all([
         loadOrNull(school.logo),
         loadOrNull(person.photo),
-        loadSvg(person.qrSvg),
-        text.type !== 'student' && person.barcodeSvg
-            ? // With a size of its own, or it would be drawn small and enlarged.
-              loadSvg(
-                  person.barcodeSvg.replace(
-                      '<svg ',
-                      '<svg width="1650" height="200" ',
-                  ),
-              )
-            : Promise.resolve(null),
         document.fonts.ready,
     ]);
     const canvas = document.createElement('canvas');
@@ -307,7 +287,7 @@ export async function cardImage(
         front.fill([96 - pill, 5, pill, 4.8, 2.4], GOLD);
         front.write(text.role, 98.6 - pill, 8.3, 2.6, deep, pill - 5.2, middle);
 
-        const offset = text.type === 'student' ? 5.5 : 0;
+        const offset = text.type === 'student' ? 0.8 : 0;
         const frame: Box = [PAD, 18.1 + offset, 21.5, 27, 1.6];
         front.fill(frame, tint);
         if (photo) front.picture(photo, frame, { cover: true });
@@ -359,10 +339,6 @@ export async function cardImage(
             y += 4.6 + (lines.length - 1) * 3.1;
         });
 
-        front.fill([72, 18.1 + offset, 24, 24, 1.4], white, line, 0.2);
-        front.picture(qr, [72, 18.1 + offset, 24, 24, 1.4]);
-        front.write(text.scan, 72, 44.8 + offset, 2.1, soft, 24, { center: true });
-
         if (text.numbers.length > 0) {
         front.fill([PAD, 47.1, 92, 9.2, 1.4], tint);
         front.facts(
@@ -411,10 +387,6 @@ export async function cardImage(
                 );
         }
 
-        if (barcode)
-            back.picture(barcode, [PAD, TALL - 20.8, 56, 7, 0], {
-                stretch: true,
-            });
         if (text.issued) {
             back.write(text.issued.label, PAD, TALL - 16.8, 2.2, soft, 56);
             back.write(text.issued.value, PAD, TALL - 13.8, 2.7, deep, 56, strong);

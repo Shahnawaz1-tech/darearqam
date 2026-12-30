@@ -27,6 +27,7 @@ import {
 } from '@/components/finance/shared';
 import { Button } from '@/components/ui/button';
 import { useRefresh } from '@/hooks/use-refresh';
+import { useNavigation } from '@/hooks/use-navigation';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
 import { dashboard } from '@/routes/admin';
 import { dashboard as attendanceOverview } from '@/routes/admin/attendance';
@@ -159,6 +160,7 @@ export default function AdminDashboard(props: Props) {
                 {props.setup && <SetupChecklist steps={props.setup} />}
                 <Filters {...props} />
                 <Figures stats={props.stats} />
+                <QuickAccess />
 
                 <Panels>
                     <ToDoPanel
@@ -260,6 +262,39 @@ export default function AdminDashboard(props: Props) {
                 </Panels>
             </AdminPageContent>
         </>
+    );
+}
+
+/** Shortcuts use the same available pages as the administration sidebar. */
+function QuickAccess() {
+    const { t } = useI18n();
+    const { groups } = useNavigation();
+    const shortcuts = groups
+        .filter((group) => ['admissions', 'academics', 'students', 'attendance', 'exams', 'finance'].includes(group.key))
+        .filter((group) => group.items.length > 0);
+
+    if (!shortcuts.length) return null;
+
+    return (
+        <section aria-labelledby="admin-quick-access" className="space-y-3">
+            <h2 id="admin-quick-access" className="text-lg font-semibold tracking-tight">
+                {t('dashboard.quickAccess')}
+            </h2>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+                {shortcuts.map((group) => (
+                    <Link
+                        key={group.key}
+                        href={group.items[0].href}
+                        className="flex min-h-24 flex-col items-start justify-center gap-2 rounded-xl border bg-card p-3 text-sm font-semibold shadow-sm transition-colors hover:border-brand hover:bg-subtle focus-visible:outline-2 focus-visible:outline-brand"
+                    >
+                        <span className="flex size-9 items-center justify-center rounded-lg bg-(--brand-soft) text-brand-ink">
+                            <group.icon aria-hidden className="size-5" />
+                        </span>
+                        <span>{t(group.label)}</span>
+                    </Link>
+                ))}
+            </div>
+        </section>
     );
 }
 

@@ -1,13 +1,12 @@
 import { usePage } from '@inertiajs/react';
-import { useMemo, useState } from 'react';
-import { translate, useI18n } from '@/lib/i18n';
+import { useMemo } from 'react';
+import { adminNavigation } from '@/lib/admin-navigation';
 import {
     buildNavigation,
     findActiveNavItem,
     homeHref,
     type NavGroup,
 } from '@/lib/navigation';
-import { searchNavigation } from '@/lib/navigation-search';
 import { home as platformHome } from '@/routes/platform';
 
 /** The menu says how many wait, so nobody has to open the page to find out. */
@@ -28,7 +27,10 @@ export function useNavigation() {
     const area = url.startsWith('/platform') ? '/platform' : '';
     const waiting = props.waitingRegistrations ?? 0;
     const groups = useMemo(
-        () => withWaiting(buildNavigation(can, area), waiting),
+        () => {
+            const groups = withWaiting(buildNavigation(can, area), waiting);
+            return can['admin.dashboard'] && !area ? adminNavigation(groups, can) : groups;
+        },
         [can, area, waiting],
     );
     const active = useMemo(() => findActiveNavItem(groups, url), [groups, url]);
@@ -44,24 +46,4 @@ export function useNavigation() {
                   ? platformHome.url()
                   : homeHref(can),
     };
-}
-
-/** Search in a menu. The words are dropped once a page has been opened. */
-export function useNavigationSearch(groups: NavGroup[], url: string) {
-    const { t } = useI18n();
-    const [query, setQuery] = useState('');
-    const [openedUrl, setOpenedUrl] = useState(url);
-
-    if (openedUrl !== url) {
-        setOpenedUrl(url);
-        setQuery('');
-    }
-
-    // The English words are found as well, for someone typing on an English keyboard.
-    const found = searchNavigation(groups, query, (label) => [
-        t(label),
-        translate('en', label),
-    ]);
-
-    return { query, setQuery, searching: query.trim() !== '', found };
 }

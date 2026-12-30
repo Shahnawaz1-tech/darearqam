@@ -7,7 +7,8 @@ import { MobileNavigationDrawer } from '@/components/mobile/MobileNavigationDraw
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import i18n from '@/i18n';
-import { homeHref } from '@/lib/navigation';
+import { adminNavigation } from '@/lib/admin-navigation';
+import { buildNavigation, homeHref } from '@/lib/navigation';
 import { can, menuOf, ROLES, type Role } from './roles';
 
 const page = vi.hoisted(() => ({
@@ -100,7 +101,7 @@ describe('sidebar, drawer and bottom bar', () => {
 
     test('show the page that is open, in its open group', () => {
         for (const html of [sidebar(), drawer()]) {
-            expect(html).toContain('Documents &amp; reports');
+            expect(html).toContain('Documents &amp; cards');
             expect(marked(html)).toEqual(['/admin/attendance/id-cards']);
         }
     });
@@ -113,8 +114,19 @@ describe('sidebar, drawer and bottom bar', () => {
         expect(sidebar()).toContain('Test Person');
     });
 
+    test('does not show navigation search in the sidebar or drawer', () => {
+        for (const html of [sidebar(), sidebar(false), drawer()]) {
+            expect(html).not.toContain('Search navigation');
+            expect(html).not.toContain('role="search"');
+        }
+    });
+
     test.each(ROLES)('offer %s only pages of the role', async (role) => {
-        const allowed = Object.values(menuOf(role)).flat();
+        const permissions = can(role);
+        const allowed = permissions['admin.dashboard']
+            ? adminNavigation(buildNavigation(permissions), permissions)
+                  .flatMap((group) => group.items.map((item) => item.href))
+            : Object.values(menuOf(role)).flat();
         await openAs(role, allowed[0]);
 
         // Closed groups draw no links, so every place is checked for extra ones.
@@ -188,7 +200,7 @@ describe('sidebar, drawer and bottom bar', () => {
     test('the narrow sidebar has one named button for each group', () => {
         const html = sidebar(false);
 
-        for (const name of ['Documents &amp; reports', 'Finance', 'Settings'])
+        for (const name of ['Documents &amp; cards', 'Finance', 'Settings'])
             expect(html).toContain(`aria-label="${name}"`);
         expect(html).not.toContain('data-nav-row');
     });

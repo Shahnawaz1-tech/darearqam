@@ -60,7 +60,7 @@ const html = (who: CardPerson, type: CardType) => {
     );
 };
 
-test('a student card names the father, the class and every number in full', () => {
+test('a student card names the father and class and keeps roll and session', () => {
     const { front, numbers } = textOf(person(), 'student');
 
     expect(front.map(({ value }) => value)).toEqual([
@@ -69,7 +69,6 @@ test('a student card names the father, the class and every number in full', () =
         'Main',
     ]);
     expect(numbers.map(({ value }) => value)).toEqual([
-        'DEA-1-1447-0001',
         'R-1447-144-1-0001',
         '1447-1448',
     ]);
@@ -93,16 +92,20 @@ test('a teacher card leaves out what only a student has', () => {
     expect(card).not.toContain('Roll No');
 });
 
-test('the back shows the barcode and the last day of the card', () => {
+test('cards omit admission numbers and codes while showing the last day', () => {
     const card = html(
         person({
             expires_on: '2027-12-27',
             barcodeSvg: '<svg id="bars"></svg>',
+            qrSvg: '<svg id="qr"></svg>',
         }),
         'student',
     );
 
-    expect(card).toContain('<svg id="bars">');
+    expect(card).not.toContain('<svg id="bars">');
+    expect(card).not.toContain('<svg id="qr">');
+    expect(card).not.toContain('DEA-1-1447-0001');
+    expect(card).not.toContain('Admission no.');
     expect(card).toContain('Valid until');
     expect(card).toContain('2027-12-27');
     expect(html(person(), 'student')).not.toContain('Valid until');
