@@ -6983,6 +6983,8 @@
     "whatsappTest.status.accepted": "Meta نے قبول کیا",
     "whatsappTest.status.failed": "ناکام",
     "whatsappTest.status.unknown": "جواب نامعلوم",
+    "whatsappSettings.templateNameError": "منظور شدہ ٹیمپلیٹ کا نام چھوٹے انگریزی حروف، اعداد اور انڈر اسکور میں لکھیں، مثلاً attendance_alert۔ یہاں پیغام نہ لکھیں۔",
+    "whatsappSettings.languageError": "منظور شدہ زبان کا کوڈ درج کریں، مثلاً en یا en_US۔",
     "whatsappSettings.title": "واٹس ایپ کی ترتیبات",
     "whatsappSettings.intro": "پیغامات میٹا کے سرکاری واٹس ایپ بزنس اے پی آئی سے جاتے ہیں۔ جوڑنے سے پہلے کچھ نہیں بھیجا جاتا؛ ایپ کی اطلاعیں ہر حال میں چلتی ہیں۔",
     "whatsappSettings.state": "رابطہ",

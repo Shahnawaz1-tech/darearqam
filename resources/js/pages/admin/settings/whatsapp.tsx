@@ -14,6 +14,11 @@ import { WhatsAppTestPanel, type TestMessage } from '@/components/admin/whatsapp
 
 const URL = '/admin/settings/whatsapp';
 const KINDS = ['alert', 'notice', 'report'] as const;
+const TEMPLATE_EXAMPLES = {
+    alert: 'attendance_alert',
+    notice: 'madrasa_notice',
+    report: 'attendance_report',
+};
 type Kind = (typeof KINDS)[number];
 
 type Settings = {
@@ -103,12 +108,30 @@ export default function WhatsAppSettings({
         report_language: settings.report_language,
         report_document: settings.report_document,
     });
-    const set = (change: Partial<typeof form>) =>
+    const [templateErrors, setTemplateErrors] = useState<Record<string, string>>({});
+    const set = (change: Partial<typeof form>) => {
+        setTemplateErrors({});
         setForm((current) => ({ ...current, ...change }));
+    };
 
     function save(event: FormEvent) {
         event.preventDefault();
         if (processing) return;
+        const invalid: Record<string, string> = {};
+        for (const kind of KINDS) {
+            const name = form[`${kind}_template`];
+            const language = form[`${kind}_language`];
+            if ((!name && kind === 'alert' && form.enabled) || (name && !/^[a-z0-9_]+$/.test(name))) {
+                invalid[`${kind}_template`] = t('whatsappSettings.templateNameError');
+            }
+            if (!/^[a-z]{2,3}(_[A-Za-z]{2,4})?$/.test(language)) {
+                invalid[`${kind}_language`] = t('whatsappSettings.languageError');
+            }
+        }
+        if (Object.keys(invalid).length) {
+            setTemplateErrors(invalid);
+            return;
+        }
         router.put(
             URL,
             form,
@@ -310,14 +333,14 @@ export default function WhatsAppSettings({
                         >
                             <Field
                                 label={t(`whatsappSettings.kind.${kind}`)}
-                                hint={t(`whatsappSettings.kindHint.${kind}`)}
-                                error={errors[`${kind}_template`]}
+                                hint={`${t(`whatsappSettings.kindHint.${kind}`)} ${t('whatsappSettings.templateNameError')}`}
+                                error={templateErrors[`${kind}_template`] || errors[`${kind}_template`]}
                             >
                                 <input
                                     dir="ltr"
                                     autoComplete="off"
-                                    pattern="[a-z0-9_]+"
-                                    required={kind === 'alert' && form.enabled}
+                                    placeholder={TEMPLATE_EXAMPLES[kind]}
+                                    aria-invalid={Boolean(templateErrors[`${kind}_template`] || errors[`${kind}_template`])}
                                     className={`${inputClass} text-start`}
                                     value={form[`${kind}_template`]}
                                     onChange={(event) =>
@@ -331,7 +354,7 @@ export default function WhatsAppSettings({
                             <Field
                                 label={t('whatsappSettings.language')}
                                 hint={t('whatsappSettings.languageHint')}
-                                error={errors[`${kind}_language`]}
+                                error={templateErrors[`${kind}_language`] || errors[`${kind}_language`]}
                             >
                                 <input
                                     dir="ltr"

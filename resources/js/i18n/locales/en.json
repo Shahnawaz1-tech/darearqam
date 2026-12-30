@@ -6983,6 +6983,8 @@
     "whatsappTest.status.accepted": "Accepted by Meta",
     "whatsappTest.status.failed": "Failed",
     "whatsappTest.status.unknown": "Response unknown",
+    "whatsappSettings.templateNameError": "Enter the approved template name using lowercase letters, numbers and underscores, for example attendance_alert. Do not enter a message here.",
+    "whatsappSettings.languageError": "Enter the language code exactly as approved, for example en or en_US.",
     "whatsappSettings.title": "WhatsApp settings",
     "whatsappSettings.intro": "Messages go out through the official WhatsApp Business API of Meta. Nothing is sent before it is connected; notifications in the app work either way.",
     "whatsappSettings.state": "Connection",

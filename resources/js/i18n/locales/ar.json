@@ -7312,6 +7312,8 @@
     "whatsappTest.status.accepted": "قبلتها Meta",
     "whatsappTest.status.failed": "فشل",
     "whatsappTest.status.unknown": "الرد غير معروف",
+    "whatsappSettings.templateNameError": "أدخل اسم القالب المعتمد بحروف صغيرة وأرقام وشرطة سفلية مثل attendance_alert. لا تكتب الرسالة هنا.",
+    "whatsappSettings.languageError": "أدخل رمز اللغة المعتمد مثل en أو en_US.",
     "whatsappSettings.title": "إعدادات واتساب",
     "whatsappSettings.intro": "تُرسل الرسائل عبر واجهة واتساب للأعمال الرسمية من ميتا. لا يُرسل شيء قبل الربط، وتعمل إشعارات التطبيق في كل الأحوال.",
     "whatsappSettings.state": "الاتصال",

@@ -242,6 +242,7 @@ function AlertForm({
                         label={t(`attendanceAlerts.channel.${channel}`)}
                         hint={channelHint(channel)}
                         checked={form[`${channel}_enabled`]}
+                        disabled={!providers[channel] && !form[`${channel}_enabled`]}
                         onChange={(on) => set({ [`${channel}_enabled`]: on })}
                         error={errors[`${channel}_enabled`]}
                     />

@@ -406,12 +406,14 @@ export function Check({
     checked,
     onChange,
     error,
+    disabled = false,
 }: {
     label: string;
     hint?: string;
     checked: boolean;
     onChange: (checked: boolean) => void;
     error?: string;
+    disabled?: boolean;
 }) {
     return (
         <div className="col-span-full">
@@ -420,6 +422,7 @@ export function Check({
                     type="checkbox"
                     className="mt-0.5 size-4 shrink-0"
                     checked={checked}
+                    disabled={disabled}
                     onChange={(event) => onChange(event.target.checked)}
                 />
                 <span>
