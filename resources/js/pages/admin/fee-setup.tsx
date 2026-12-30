@@ -32,6 +32,7 @@ import {
     type StudentChoice,
 } from '@/components/classwork/student-picker';
 import { cardClass, formatDate, inputClass } from '@/components/exams/shared';
+import { HijriPreview, type HijriPreviewPeriod } from '@/components/finance/hijri-preview';
 import {
     CancelDialog,
     FormDialog,
@@ -123,6 +124,7 @@ type Props = {
     canApprove: boolean;
     canSettings: boolean;
     settings: { dueDay: number; note: string | null };
+    hijriPreview: HijriPreviewPeriod[] | null;
     payment: PaymentSettings;
     students?: StudentChoice[];
 };
@@ -177,6 +179,7 @@ export default function FeeSetup({
     canApprove,
     canSettings,
     settings,
+    hijriPreview,
     payment,
     students,
 }: Props) {
@@ -481,6 +484,8 @@ export default function FeeSetup({
                         </dl>
                     </Panel>
                 ))}
+
+            {part === 'settings' && <HijriPreview periods={hijriPreview} />}
 
             {giving && (
                 <ConcessionForm

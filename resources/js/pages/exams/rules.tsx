@@ -18,6 +18,7 @@ export default function ExamRules({ rules }: { rules: Rules }) {
             min: String(grade.min),
         })),
     );
+    const [previousGrades, setPreviousGrades] = useState<typeof grades | null>(null);
     const [pass, setPass] = useState(String(rules.pass_percentage));
     const [basis, setBasis] = useState(rules.position_basis);
     const [processing, setProcessing] = useState(false);
@@ -75,14 +76,35 @@ export default function ExamRules({ rules }: { rules: Rules }) {
                         <p className="mb-2 text-sm text-muted-foreground">
                             {t('exams.gradeScaleHint')}
                         </p>
-                        <div className="grid grid-cols-[1fr_7rem_auto] gap-2 text-sm font-semibold">
+                        <div className="mb-2 grid gap-2 rounded-lg border border-border bg-muted/30 p-3">
+                            <p className="text-sm text-muted-foreground">{t('exams.madrasaGradePresetHint')}</p>
+                            <div className="flex flex-wrap gap-2">
+                                <Button type="button" variant="outline" size="sm" onClick={() => {
+                                    setPreviousGrades(grades);
+                                    setGrades([
+                                        { name: 'ممتاز', min: '90' },
+                                        { name: 'جید جداً', min: '80' },
+                                        { name: 'جید', min: '70' },
+                                        { name: 'مقبول', min: '50' },
+                                        { name: 'راسب', min: '0' },
+                                    ]);
+                                }}>
+                                    {t('exams.madrasaGradePreset')}
+                                </Button>
+                                {previousGrades && <Button type="button" variant="ghost" size="sm" onClick={() => {
+                                    setGrades(previousGrades);
+                                    setPreviousGrades(null);
+                                }}>{t('exams.undoGradePreset')}</Button>}
+                            </div>
+                        </div>
+                        <div className="grid grid-cols-[minmax(0,1fr)_minmax(4rem,6rem)_auto] gap-2 text-sm font-semibold">
                             <span>{t('exams.gradeName')}</span>
                             <span>{t('exams.gradeMin')}</span>
                         </div>
                         {grades.map((grade, index) => (
                             <div
                                 key={index}
-                                className="grid grid-cols-[1fr_7rem_auto] gap-2"
+                                className="grid grid-cols-[minmax(0,1fr)_minmax(4rem,6rem)_auto] gap-2"
                             >
                                 <input
                                     // Keeps "A+" from reading "+A" on an Urdu page.

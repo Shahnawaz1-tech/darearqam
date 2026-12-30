@@ -157,6 +157,26 @@ export default function HostelPage({
                                 {t('hostel.rollCall')}
                             </Link>
                         </Button>
+                        <Button asChild variant="outline">
+                            <Link href={`/hostel/${hostel.id}/gate-passes`}>
+                                {t('hostel.gatePasses')}
+                            </Link>
+                        </Button>
+                        <Button asChild variant="outline">
+                            <Link href={`/hostel/${hostel.id}/visits`}>
+                                {t('hostel.visits')}
+                            </Link>
+                        </Button>
+                        <Button asChild variant="outline">
+                            <Link href={`/hostel/${hostel.id}/prayer-attendance`}>
+                                {t('hostel.prayerTitle')}
+                            </Link>
+                        </Button>
+                        <Button asChild variant="outline">
+                            <Link href={`/hostel/${hostel.id}/health-visits`}>
+                                {t('hostel.healthTitle')}
+                            </Link>
+                        </Button>
                     </>
                 }
             />

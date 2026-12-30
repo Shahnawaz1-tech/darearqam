@@ -8,8 +8,8 @@ namespace App\Support;
  */
 final class ContentPolicy
 {
-    /** The only two scripts that stand on an element: the print button, and a photo that is missing. */
-    private const ON_ELEMENTS = ['window.print()', 'this.remove()'];
+    /** The only scripts that stand on an element: the print button, and a picture that is missing. */
+    private const ON_ELEMENTS = ['window.print()', 'this.remove()', "this.style.visibility='hidden'"];
 
     /** The maps a madrasa can put on its website; see HomepageSettings. */
     private const MAPS = 'https://www.google.com https://maps.google.com https://www.openstreetmap.org';

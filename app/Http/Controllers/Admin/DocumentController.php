@@ -192,7 +192,7 @@ class DocumentController extends Controller
 
         $validated = $request->validate([
             'student_id' => ['required', 'integer', Rule::exists('students', 'id')->where('tenant_id', $tenant->id)],
-            'type' => ['required', Rule::in(['character', 'school_leaving', 'bonafide', 'admission', 'hifz_completion'])],
+            'type' => ['required', Rule::in(['character', 'school_leaving', 'bonafide', 'admission', 'hifz_completion', 'darja_completion', 'dars_nizami_completion'])],
             'title' => ['required', 'string', 'max:150'],
             'content' => ['required', 'string', 'max:5000'],
             'issue_date' => ['required', 'date'],
@@ -200,6 +200,8 @@ class DocumentController extends Controller
             'hifz_completion_date' => ['nullable', 'required_if:type,hifz_completion', 'date'],
             'quran_status' => ['nullable', 'required_if:type,hifz_completion', 'string', 'max:255'],
             'examiner_name' => ['nullable', 'required_if:type,hifz_completion', 'string', 'max:150'],
+            'program_name' => ['nullable', 'required_if:type,darja_completion,dars_nizami_completion', 'string', 'max:150'],
+            'program_completion_date' => ['nullable', 'required_if:type,darja_completion,dars_nizami_completion', 'date', 'before_or_equal:issue_date'],
         ]);
 
         $student = Student::findOrFail($validated['student_id']);
@@ -221,6 +223,8 @@ class DocumentController extends Controller
                     'hifz_completion_date' => $validated['hifz_completion_date'] ?? null,
                     'quran_status' => $validated['quran_status'] ?? null,
                     'examiner_name' => $validated['examiner_name'] ?? null,
+                    'program_name' => in_array($validated['type'], ['darja_completion', 'dars_nizami_completion'], true) ? ($validated['program_name'] ?? null) : null,
+                    'program_completion_date' => in_array($validated['type'], ['darja_completion', 'dars_nizami_completion'], true) ? ($validated['program_completion_date'] ?? null) : null,
                 ],
                 'verification_token' => Str::random(64),
                 'issue_date' => $validated['issue_date'],

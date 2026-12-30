@@ -62,7 +62,7 @@ test('admission stores one student with placement guardian photo and document', 
 
     $student = Student::query()->sole();
     expect($student->admission_number)->toBe('ADM-2027-001')
-        ->and($student->roll_number)->toStartWith('R-2026-27-')
+        ->and($student->roll_number)->toBe('T-001')
         ->and($student->class_id)->toBe($class->id)
         ->and($student->section_id)->toBe($section->id)
         ->and($student->academic_session_id)->toBe($session->id)

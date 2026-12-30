@@ -111,6 +111,13 @@
                 </div>
             @endif
 
+            @if (in_array($certificate->type, ['darja_completion', 'dars_nizami_completion'], true))
+                <div class="hifz-details">
+                    <span><strong>{{ __('Program') }}:</strong> {{ $certificate->data['program_name'] ?? '—' }}</span>
+                    <span><strong>{{ __('Completion date') }}:</strong> {{ $certificate->data['program_completion_date'] ?? '—' }}</span>
+                </div>
+            @endif
+
             <div class="certificate-meta">
                 <span>Certificate No: <strong>{{ $certificate->certificate_number }}</strong></span>
                 <span>Issue Date: <strong>{{ $certificate->issue_date->toDateString() }}</strong></span>

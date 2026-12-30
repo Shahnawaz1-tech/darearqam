@@ -106,6 +106,9 @@ export function StudentFormFields({
         data.class_id,
         data.branch_id,
     );
+    const selectedSection = eligibleSections.find(
+        (section) => String(section.id) === data.section_id,
+    );
     const allFull =
         eligibleSections.length > 0 &&
         eligibleSections.every(
@@ -252,6 +255,19 @@ export function StudentFormFields({
                         </p>
                     </div>
                 </div>
+                {selectedClass && (
+                    <div aria-live="polite" className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-3 text-sm">
+                        <span className="inline-flex min-w-0 items-center gap-2 rounded-lg bg-brand/10 px-3 py-1.5 text-brand-ink">
+                            <GraduationCap className="size-4 shrink-0" aria-hidden="true" />
+                            <span className="break-words">{selectedClass.name}</span>
+                        </span>
+                        {selectedSection && (
+                            <span className="rounded-lg border border-border px-3 py-1.5 text-muted-foreground break-words">
+                                {selectedSection.name}
+                            </span>
+                        )}
+                    </div>
+                )}
             </section>
 
             <Section

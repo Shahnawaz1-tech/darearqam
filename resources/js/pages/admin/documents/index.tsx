@@ -100,6 +100,8 @@ const CERTIFICATE_TYPES: Record<string, TranslationKey> = {
     bonafide: 'index.bonafide',
     admission: 'nav.admission',
     hifz_completion: 'index.hifzCompletion',
+    darja_completion: 'index.darjaCompletion',
+    dars_nizami_completion: 'index.darsNizamiCompletion',
 };
 
 function PaginationControls({
@@ -189,6 +191,8 @@ export default function DocumentsIndex(props: PageProps) {
         hifz_completion_date: '',
         quran_status: '',
         examiner_name: '',
+        program_name: '',
+        program_completion_date: '',
     });
 
     function changeSection(section: string) {
@@ -330,6 +334,8 @@ export default function DocumentsIndex(props: PageProps) {
                                     <option value="hifz_completion">
                                         {t('index.hifzCompletion')}
                                     </option>
+                                    <option value="darja_completion">{t('index.darjaCompletion')}</option>
+                                    <option value="dars_nizami_completion">{t('index.darsNizamiCompletion')}</option>
                                 </select>
                             )}
                         </form>
@@ -674,7 +680,9 @@ export default function DocumentsIndex(props: PageProps) {
                                                     form.setData((data) => ({
                                                         ...data,
                                                         type,
-                                                        title: `${label} Certificate`,
+                                                        title: type === 'darja_completion' ? t('index.darjaCertificate')
+                                                            : type === 'dars_nizami_completion' ? t('index.darsNizamiCertificate')
+                                                              : `${label} Certificate`,
                                                     }));
                                                 }}
                                                 className="h-11 rounded-xl border bg-background px-3 text-sm"
@@ -694,6 +702,8 @@ export default function DocumentsIndex(props: PageProps) {
                                                 <option value="hifz_completion">
                                                     {t('index.hifzCompletion2')}
                                                 </option>
+                                                <option value="darja_completion">{t('index.darjaCompletion')}</option>
+                                                <option value="dars_nizami_completion">{t('index.darsNizamiCompletion')}</option>
                                             </select>
                                         </label>
                                         <label className="grid gap-1.5 text-xs font-semibold">
