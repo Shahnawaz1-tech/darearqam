@@ -326,17 +326,17 @@ export function FormBody({
     children,
 }: {
     fields: Ref<HTMLDivElement>;
-    summary: ReactNode;
+    summary?: ReactNode;
     children: ReactNode;
 }) {
     return (
-        <div className="grid items-start gap-5 @4xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className={`grid items-start gap-5 ${summary ? '@4xl:grid-cols-[minmax(0,1fr)_20rem]' : ''}`}>
             <div ref={fields} className="grid min-w-0 gap-5">
                 {children}
             </div>
-            <div className="min-w-0 rounded-2xl @4xl:sticky @4xl:top-20 @4xl:max-h-[calc(100dvh-11rem)] @4xl:overflow-y-auto">
+            {summary && <div className="min-w-0 rounded-2xl @4xl:sticky @4xl:top-20 @4xl:max-h-[calc(100dvh-11rem)] @4xl:overflow-y-auto">
                 {summary}
-            </div>
+            </div>}
         </div>
     );
 }

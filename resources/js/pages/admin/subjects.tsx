@@ -290,7 +290,7 @@ export default function SubjectsPage({
                         label={t('nav.subjects')}
                         rows={subjects.data}
                         faded={(row) => row.status !== 'active'}
-                        wide
+                        tableOnly
                         sorting={tableSorting(
                             index.url(),
                             filters,

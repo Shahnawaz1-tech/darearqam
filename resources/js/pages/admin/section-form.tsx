@@ -14,9 +14,8 @@ import {
     Suggestions,
     TeacherSelect,
 } from '@/components/academics/form';
-import { Fact, Outlook, Small } from '@/components/academics/outlook';
 import { useSeatLabel } from '@/components/academics/place-fields';
-import { AcademicPage, RecordPill, Seats } from '@/components/academics/shared';
+import { AcademicPage } from '@/components/academics/shared';
 import type {
     ClassOption,
     SessionOption,
@@ -75,9 +74,6 @@ export default function SectionForm({
     const besides = others.filter((item) => item.is_active);
     const students = section?.active_students_count ?? 0;
     const title = t(section ? 'sections.editSection' : 'sections.addSection');
-    const teacher = (id: string, saved?: string | null) =>
-        staffUsers.find((item) => String(item.id) === id)?.name ??
-        (id ? saved : null);
 
     const nameError = others.some(
         (item) => plain(item.name) === plain(form.name),
@@ -132,78 +128,7 @@ export default function SectionForm({
                         : undefined
                 }
             >
-                <FormBody
-                    fields={draft.fields}
-                    summary={
-                        <Outlook
-                            label={t('academics.form.sectionOutlook')}
-                            name={form.name}
-                            pills={
-                                <RecordPill
-                                    status={
-                                        form.is_active
-                                            ? 'active'
-                                            : section?.status === 'archived'
-                                              ? 'archived'
-                                              : 'inactive'
-                                    }
-                                />
-                            }
-                        >
-                            <Fact label={t('classwork.class')}>
-                                {chosen && (
-                                    <>
-                                        <bdi>{chosen.name}</bdi>
-                                        <Small>
-                                            <bdi>
-                                                {academicSessions
-                                                    .filter((item) =>
-                                                        chosen.session_ids.includes(
-                                                            item.id,
-                                                        ),
-                                                    )
-                                                    .map((item) => item.name)
-                                                    .join(', ')}
-                                            </bdi>
-                                        </Small>
-                                    </>
-                                )}
-                            </Fact>
-                            <Fact label={t('academics.capacity')}>
-                                {form.capacity === '' ? (
-                                    t('academics.form.noLimit')
-                                ) : (
-                                    <Seats
-                                        students={students}
-                                        capacity={Number(form.capacity)}
-                                    />
-                                )}
-                            </Fact>
-                            {section && form.capacity === '' && (
-                                <Fact label={t('academics.studentsNow')}>
-                                    {n(students)}
-                                </Fact>
-                            )}
-                            <Fact label={t('academics.room')}>
-                                {form.room_number.trim() && (
-                                    <bdi>{form.room_number}</bdi>
-                                )}
-                            </Fact>
-                            <Fact label={t('academics.role.section_teacher')}>
-                                {teacher(
-                                    form.teacher_id,
-                                    section?.teacher_name,
-                                )}
-                            </Fact>
-                            <Fact label={t('academics.role.assistant_teacher')}>
-                                {teacher(
-                                    form.assistant_teacher_id,
-                                    section?.assistant_teacher_name,
-                                )}
-                            </Fact>
-                        </Outlook>
-                    }
-                >
+                <FormBody fields={draft.fields}>
                     <FormSection
                         step={1}
                         title={t('academics.form.whichClass')}

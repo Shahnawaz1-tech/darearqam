@@ -97,7 +97,10 @@ export function AcademicTabs() {
     const { url, props } = usePage();
     const can = (props.auth as { can?: Record<string, boolean> }).can ?? {};
     const setup = isAcademicSetup(url);
-    const tabs = (setup ? SETUP : WORK).filter((tab) => can[tab.requires]);
+    const setupPage = /^\/admin\/(academic-sessions|departments|classes|sections|subjects)(?:\/|$)/.exec(url.split(/[?#]/)[0]);
+    const tabs = (setup ? SETUP : WORK).filter(
+        (tab) => can[tab.requires] && (!setupPage || tab.href === `/admin/${setupPage[1]}`),
+    );
     const open = openTab(tabs, url)?.href;
     const row = useRef<HTMLDivElement>(null);
 

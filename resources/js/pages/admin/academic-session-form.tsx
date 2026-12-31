@@ -15,7 +15,6 @@ import {
     type DateKey,
     type SessionUse,
 } from '@/components/academics/session-dates';
-import { SessionOutlook } from '@/components/academics/session-outlook';
 import {
     YEAR_KINDS,
     firstMonth,
@@ -274,27 +273,7 @@ export default function AcademicSessionForm({
                 cancel={session ? show.url(session.id) : index.url()}
                 onSubmit={save}
             >
-                <FormBody
-                    fields={draft.fields}
-                    summary={
-                        <SessionOutlook
-                            name={form.name}
-                            use={form.use}
-                            dates={form}
-                            today={today}
-                            offset={offset}
-                            counts={
-                                session
-                                    ? {
-                                          classes: session.classes_count,
-                                          enrollments:
-                                              session.enrollments_count,
-                                      }
-                                    : undefined
-                            }
-                        />
-                    }
-                >
+                <FormBody fields={draft.fields}>
                     <FormSection
                         step={1}
                         title={t('academics.year.title')}

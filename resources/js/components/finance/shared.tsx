@@ -286,6 +286,7 @@ export function Table<Row extends { id: number | string }>({
     sorting,
     wide = false,
     corner = false,
+    tableOnly = false,
 }: {
     label: string;
     rows: Row[];
@@ -298,6 +299,8 @@ export function Table<Row extends { id: number | string }>({
     wide?: boolean;
     /** The actions are one small button, which on a card stands beside the heading. */
     corner?: boolean;
+    /** Keep rows in a horizontally scrollable table at every screen width. */
+    tableOnly?: boolean;
 }) {
     const { t } = useI18n();
     const main = columns.find((column) => column.main) ?? columns[0];
@@ -307,7 +310,7 @@ export function Table<Row extends { id: number | string }>({
     return (
         <div className="@container min-w-0">
             <div
-                className={`${cardClass} relative hidden overflow-x-auto !p-0 ${wide ? '@4xl:block' : '@2xl:block'}`}
+                className={`${cardClass} relative overflow-x-auto !p-0 ${tableOnly ? 'block' : wide ? 'hidden @4xl:block' : 'hidden @2xl:block'}`}
             >
                 <table className="w-full text-sm">
                     <caption className="sr-only">{label}</caption>
@@ -370,7 +373,7 @@ export function Table<Row extends { id: number | string }>({
                     </tbody>
                 </table>
             </div>
-            <ul
+            {!tableOnly && <ul
                 className={`grid gap-3 ${wide ? '@4xl:hidden' : '@2xl:hidden'}`}
                 aria-label={label}
             >
@@ -414,7 +417,7 @@ export function Table<Row extends { id: number | string }>({
                         )}
                     </li>
                 ))}
-            </ul>
+            </ul>}
         </div>
     );
 }
