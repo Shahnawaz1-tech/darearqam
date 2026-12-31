@@ -7,7 +7,7 @@ import {
     starPattern,
     valueSize,
 } from '@/components/id-cards/card-style';
-import { contactOf, initials } from '@/components/id-cards/card-text';
+import { contactOf, initials, qrImage } from '@/components/id-cards/card-text';
 import type {
     CardPerson,
     CardSchool,
@@ -157,7 +157,7 @@ export function CardFront({ person, school, text }: FaceProps) {
                 <div className="min-w-0 flex-1">
                     <Line
                         lines="two"
-                        size={nameSize(person.name)}
+                        size={person.qrSvg ? Math.min(nameSize(person.name), 3.9) : nameSize(person.name)}
                         className="leading-[1.15] font-bold text-(--card-deep) rtl:pt-[0.4em] rtl:leading-[1.6]!"
                     >
                         {person.name}
@@ -181,7 +181,13 @@ export function CardFront({ person, school, text }: FaceProps) {
                         ))}
                     </dl>
                 </div>
-
+                {person.qrSvg && (
+                    <img
+                        src={qrImage(person.qrSvg) ?? undefined}
+                        alt="QR code"
+                        className="size-[21cqw] shrink-0 bg-white p-[0.8cqw] object-contain"
+                    />
+                )}
             </div>
 
             {/* Keep the remaining card details together below the photo. */}

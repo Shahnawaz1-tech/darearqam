@@ -6,7 +6,7 @@ import {
     STAR_TILE,
     valueSize,
 } from '@/components/id-cards/card-style';
-import { contactOf, initials } from '@/components/id-cards/card-text';
+import { contactOf, initials, qrImage } from '@/components/id-cards/card-text';
 import type {
     CardField,
     CardPerson,
@@ -257,9 +257,10 @@ export async function cardImage(
     text: CardText,
     rtl: boolean,
 ): Promise<string> {
-    const [logo, photo] = await Promise.all([
+    const [logo, photo, qr] = await Promise.all([
         loadOrNull(school.logo),
         loadOrNull(person.photo),
+        loadOrNull(qrImage(person.qrSvg)),
         document.fonts.ready,
     ]);
     const canvas = document.createElement('canvas');
@@ -294,12 +295,17 @@ export async function cardImage(
         else front.write(initials(person.name), PAD, 34 + offset, 7, deep, 21.5, middle);
         front.fill(frame, 'transparent', deep, 0.5);
 
-        const size = nameSize(person.name);
+        const nameRoom = qr ? 43 : NAME_ROOM;
+        const size = qr ? Math.min(nameSize(person.name), 3.9) : nameSize(person.name);
+        if (qr) {
+            front.fill([74.5, 21, 21.5, 21.5, 0], white);
+            front.picture(qr, [75.3, 21.8, 19.9, 19.9, 0], { stretch: true });
+        }
         // Nastaliq letters stand higher and hang lower than Latin ones.
         const [first, next, after] = rtl
             ? [1.3, 1.6, 0.5 * size + 3.6]
             : [0.9, 1.25, 0.2 * size + 4.4];
-        const name = front.wrap(person.name, size, NAME_ROOM);
+        const name = front.wrap(person.name, size, nameRoom);
         const line1 = 18 + offset + first * size;
         name.forEach((words, index) =>
             front.write(
@@ -308,7 +314,7 @@ export async function cardImage(
                 line1 + index * next * size,
                 size,
                 deep,
-                NAME_ROOM,
+                nameRoom,
                 strong,
             ),
         );
@@ -317,9 +323,9 @@ export async function cardImage(
                 0,
                 ...text.front.map((fact) => front.measure(fact.label, 2.7)),
             ),
-            NAME_ROOM / 2,
+                nameRoom / 2,
         );
-        const room = NAME_ROOM - 2 - label;
+        const room = nameRoom - 2 - label;
         let y = line1 + (name.length - 1) * next * size + after;
         text.front.forEach((fact) => {
             const letters = valueSize(fact.value);

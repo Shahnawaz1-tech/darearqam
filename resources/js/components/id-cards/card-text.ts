@@ -38,6 +38,10 @@ export type CardSchool = {
 
 export type CardField = { label: string; value: string };
 
+/** Render the supplied QR as an image in both the preview and the PNG. */
+export const qrImage = (svg: string) =>
+    svg ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` : null;
+
 /** The words of one card, the same on the screen, on paper and in the picture. */
 export type CardText = {
     type: CardType;
@@ -124,12 +128,10 @@ export function cardText(
         front: [
             ...field('studentProfile.fatherName', person.father_name),
             always('dash.class', placeOf(person)),
-            ...field('finance.branch', person.branch_name),
-        ],
-        numbers: [
             always('mobile.rollNo', person.roll_number),
             always('academics.session', person.session_name),
         ],
+        numbers: [],
         issued: person.issued_at ? { label: t('idCards.issuedOn'), value: date(person.issued_at) } : null,
         back: [
             ...field('mobile.dob', day(person.date_of_birth)),
