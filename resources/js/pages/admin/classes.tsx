@@ -257,7 +257,7 @@ export default function ClassesPage({
                         label={t('nav.classes')}
                         rows={classes.data}
                         faded={(row) => row.status !== 'active'}
-                        wide
+                        tableOnly
                         sorting={tableSorting(
                             index.url(),
                             filters,

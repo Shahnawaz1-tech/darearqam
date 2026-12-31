@@ -156,7 +156,7 @@ export default function AcademicSessionsPage({
                         label={t('academicSessions.academicSessions')}
                         rows={sessions.data}
                         faded={(row) => row.archived_at !== null}
-                        wide
+                        tableOnly
                         sorting={tableSorting(
                             index.url(),
                             filters,

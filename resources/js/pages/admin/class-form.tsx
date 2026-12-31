@@ -20,8 +20,7 @@ import {
     Suggestions,
     TeacherSelect,
 } from '@/components/academics/form';
-import { Fact, Outlook, Small } from '@/components/academics/outlook';
-import { AcademicPage, RecordPill, Seats } from '@/components/academics/shared';
+import { AcademicPage } from '@/components/academics/shared';
 import type {
     RecordStatus,
     SessionOption,
@@ -155,9 +154,6 @@ export default function ClassForm({
         record !== null &&
         record.session_fixed &&
         record.academic_session_id !== null;
-    const nameOf = (items: Option[], id: string) =>
-        items.find((item) => String(item.id) === id)?.name;
-    const teacherName = (id: string) => nameOf(staffUsers, id) ?? null;
 
     // Classes that stand beside this one: the same session and branch.
     const beside = knownClasses.filter(
@@ -201,9 +197,6 @@ export default function ClassForm({
             .map((item) => item.capacity ?? 0),
         ...form.sections.map((item) => Number(item.capacity)),
     ].reduce((sum, seats) => sum + seats, 0);
-    const withoutTeacher =
-        chosenSubjects.filter((item) => item.teacher === null).length +
-        newSubjects.filter((item) => item.teacher_id === '').length;
 
     const nameError = same
         ? t(
@@ -259,109 +252,7 @@ export default function ClassForm({
                 cancel={record ? show.url(record.id) : index.url()}
                 onSubmit={save}
             >
-                <FormBody
-                    fields={draft.fields}
-                    summary={
-                        <Outlook
-                            label={t('academics.form.classOutlook')}
-                            name={form.name}
-                            pills={
-                                <RecordPill
-                                    status={
-                                        form.is_active
-                                            ? 'active'
-                                            : record?.status === 'archived'
-                                              ? 'archived'
-                                              : 'inactive'
-                                    }
-                                />
-                            }
-                        >
-                            <Fact label={t('academics.session')}>
-                                {nameOf(
-                                    offeredSessions,
-                                    form.academic_session_id,
-                                )}
-                            </Fact>
-                            <Fact label={t('academics.department')}>
-                                {form.department_id && (
-                                    <>
-                                        {nameOf(
-                                            openDepartments,
-                                            form.department_id,
-                                        )}
-                                        <Small>{study(form.type)}</Small>
-                                    </>
-                                )}
-                            </Fact>
-                            {branches.length > 0 && (
-                                <Fact label={t('academics.branch')}>
-                                    {nameOf(branches, form.branch_id) ??
-                                        t('academics.noBranch')}
-                                </Fact>
-                            )}
-                            <Fact label={t('academics.role.class_teacher')}>
-                                {teacherName(form.class_teacher_id) ??
-                                    (form.class_teacher_id
-                                        ? record?.class_teacher_name
-                                        : null)}
-                            </Fact>
-                            <Fact label={t('academics.capacity')}>
-                                {form.capacity === '' ? (
-                                    t('academics.form.noLimit')
-                                ) : (
-                                    <Seats
-                                        students={students}
-                                        capacity={Number(form.capacity)}
-                                    />
-                                )}
-                            </Fact>
-                            {record && form.capacity === '' && (
-                                <Fact label={t('academics.studentsNow')}>
-                                    {n(students)}
-                                </Fact>
-                            )}
-                            <Fact label={t('nav.sections')}>
-                                {[
-                                    ...sections
-                                        .filter(
-                                            (item) =>
-                                                item.status !== 'archived',
-                                        )
-                                        .map((item) => item.name),
-                                    ...newSections.map((item) => item.name),
-                                ]
-                                    .map(isolate)
-                                    .join(', ') || t('academics.form.none')}
-                            </Fact>
-                            <Fact label={t('nav.subjects')}>
-                                {chosenSubjects.length + newSubjects.length ===
-                                0 ? (
-                                    t('academics.form.none')
-                                ) : (
-                                    <>
-                                        {n(
-                                            chosenSubjects.length +
-                                                newSubjects.length,
-                                        )}
-                                        {withoutTeacher > 0 && (
-                                            <Small>
-                                                {t(
-                                                    'academics.form.withoutTeacher',
-                                                    {
-                                                        count: n(
-                                                            withoutTeacher,
-                                                        ),
-                                                    },
-                                                )}
-                                            </Small>
-                                        )}
-                                    </>
-                                )}
-                            </Fact>
-                        </Outlook>
-                    }
-                >
+                <FormBody fields={draft.fields}>
                     <FormSection
                         step={1}
                         title={t('academics.form.classWhere')}

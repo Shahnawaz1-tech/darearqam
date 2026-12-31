@@ -292,7 +292,7 @@ export default function SectionsPage({
                         label={t('nav.sections')}
                         rows={sections.data}
                         faded={(row) => row.status !== 'active'}
-                        wide
+                        tableOnly
                         sorting={tableSorting(index.url(), filters, 'class')}
                         columns={[
                             {

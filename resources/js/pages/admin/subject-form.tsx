@@ -10,7 +10,6 @@ import {
     PageForm,
     TeacherSelect,
 } from '@/components/academics/form';
-import { Fact, Outlook, Small } from '@/components/academics/outlook';
 import {
     learningSections,
     SectionChecks,
@@ -18,7 +17,7 @@ import {
     SectionTeachers,
     type SectionTeacher,
 } from '@/components/academics/subject-sections';
-import { AcademicPage, RecordPill, UNITS } from '@/components/academics/shared';
+import { AcademicPage, UNITS } from '@/components/academics/shared';
 import type {
     ClassOption,
     SessionOption,
@@ -27,7 +26,6 @@ import type {
 import { isolate } from '@/components/admissions/isolate';
 import { Field, type Option } from '@/components/classwork/shared';
 import { inputClass } from '@/components/exams/shared';
-import { Pill } from '@/components/finance/shared';
 import { useDraft } from '@/hooks/use-draft';
 import { useI18n } from '@/lib/i18n';
 import type { SubjectRow } from '@/pages/admin/subjects';
@@ -119,7 +117,6 @@ export default function SubjectForm({
     const passing = Number(form.passing_marks);
     const passingWrong =
         form.total_marks !== '' && form.passing_marks !== '' && passing > total;
-    const unit = UNITS.find(([key]) => key === form.unit_type);
 
     const input = (
         key:
@@ -213,98 +210,7 @@ export default function SubjectForm({
                         : undefined
                 }
             >
-                <FormBody
-                    fields={draft.fields}
-                    summary={
-                        <Outlook
-                            label={t('academics.form.subjectOutlook')}
-                            name={form.name}
-                            pills={
-                                <>
-                                    <RecordPill
-                                        status={
-                                            form.is_active
-                                                ? 'active'
-                                                : subject?.status === 'archived'
-                                                  ? 'archived'
-                                                  : 'inactive'
-                                        }
-                                    />
-                                    <Pill tone="info">
-                                        {t(
-                                            form.is_compulsory
-                                                ? 'academics.compulsory'
-                                                : 'academics.optionalSubject',
-                                        )}
-                                    </Pill>
-                                </>
-                            }
-                        >
-                            <Fact label={t('nav.classes')}>
-                                {first && (
-                                    <>
-                                        <span className="block">
-                                            {classes
-                                                .filter((item) =>
-                                                    chosenIds.includes(item.id),
-                                                )
-                                                .map((item) =>
-                                                    isolate(item.name),
-                                                )
-                                                .join(', ')}
-                                        </span>
-                                        <Small>
-                                            <bdi>{sessionName(first)}</bdi>
-                                        </Small>
-                                    </>
-                                )}
-                            </Fact>
-                            {sections.length > 0 && (
-                                <Fact label={t('nav.sections')}>
-                                    {sectionIds.length === 0
-                                        ? t('classwork.wholeClass')
-                                        : learning
-                                              .map((one) => isolate(one.name))
-                                              .join(', ')}
-                                </Fact>
-                            )}
-                            <Fact label={t('academics.role.subject_teacher')}>
-                                {staffUsers.find(
-                                    (item) =>
-                                        String(item.id) === form.teacher_id,
-                                )?.name ??
-                                    (form.teacher_id
-                                        ? subject?.teacher_name
-                                        : null)}
-                            </Fact>
-                            <Fact label={t('subjects.weeklyPeriods')}>
-                                {form.weekly_periods &&
-                                    n(Number(form.weekly_periods))}
-                            </Fact>
-                            <Fact label={t('subjects.passingMarks')}>
-                                {total > 0 &&
-                                    form.passing_marks !== '' &&
-                                    !passingWrong &&
-                                    t('academics.form.passFrom', {
-                                        passing: n(passing),
-                                        total: n(total),
-                                        share: n(
-                                            Math.round((passing / total) * 100),
-                                        ),
-                                    })}
-                            </Fact>
-                            <Fact label={t('academics.form.syllabus')}>
-                                {form.total_units && unit && (
-                                    <>
-                                        {n(Number(form.total_units))}
-                                        {' · '}
-                                        {t(unit[1])}
-                                    </>
-                                )}
-                            </Fact>
-                        </Outlook>
-                    }
-                >
+                <FormBody fields={draft.fields}>
                     <FormSection
                         step={1}
                         title={t('academics.form.whereTaught')}
