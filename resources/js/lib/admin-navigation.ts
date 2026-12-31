@@ -45,11 +45,7 @@ const SECTIONS: GroupDefinition[] = [
         icon: GraduationCap,
         items: [
             'academics',
-            'academic-sessions',
             'departments',
-            'classes',
-            'sections',
-            'subjects',
             'teacher-assignments',
             'timetable',
             'miqdar',
@@ -140,6 +136,10 @@ const SECTIONS: GroupDefinition[] = [
         icon: Settings,
         items: [
             'all-settings',
+            'academic-sessions',
+            'classes',
+            'sections',
+            'subjects',
             'branding',
             'branches',
             'madrasa-plan',
