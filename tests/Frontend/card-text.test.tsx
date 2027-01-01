@@ -66,12 +66,14 @@ test('a student card names the father and class and keeps roll and session', () 
     expect(front.map(({ value }) => value)).toEqual([
         'Fazal Badshah',
         'Qaida (A)',
-        'Main',
-    ]);
-    expect(numbers.map(({ value }) => value)).toEqual([
         'R-1447-144-1-0001',
         '1447-1448',
     ]);
+    expect(numbers).toEqual([]);
+});
+
+test('the card displays the supplied QR image', () => {
+    expect(html(person(), 'student')).toContain('src="data:image/svg+xml;charset=utf-8,');
 });
 
 test('a teacher card leaves out what only a student has', () => {

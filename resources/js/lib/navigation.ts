@@ -549,6 +549,13 @@ const GROUPS: NavGroup[] = [
             //     requires: ['admission.manage'],
             // },
             {
+                key: 'student-hifz',
+                label: 'nav.hifzLog',
+                href: '/student/hifz',
+                icon: BookMarked,
+                requires: ['student.portal'],
+            },
+            {
                 key: 'teacher-hifz',
                 label: 'nav.hifzLog',
                 href: teacherHifz.url(),

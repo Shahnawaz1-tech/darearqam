@@ -49,7 +49,6 @@ final class FormFields
             'date_of_birth' => $ask('child', 'date', $must),
             'gender' => $ask('child', 'select', [...$must, 'choices' => 'gender']),
             'b_form' => $ask('child', 'cnic'),
-            'blood_group_id' => $ask('child', 'select', [...$hidden, 'choices' => 'blood_groups']),
             'nationality' => $ask('child', 'text', [...$hidden, 'max' => 80]),
 
             'academic_session_id' => $ask('study', 'select', [...$must, 'auto' => true, 'choices' => 'sessions']),

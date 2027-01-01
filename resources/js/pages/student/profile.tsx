@@ -135,7 +135,7 @@ export default function StudentProfile({
 
                     <nav
                         aria-label={t('myProfile.views')}
-                        className="grid grid-cols-3 gap-1 rounded-xl border border-(--student-border) bg-(--student-card) p-1 sm:max-w-xl"
+                        className="grid grid-cols-1 gap-1 min-[420px]:grid-cols-3 rounded-xl border border-(--student-border) bg-(--student-card) p-1 sm:max-w-xl"
                     >
                         {VIEWS.map(({ key, label, icon: Icon, href }) => (
                             <Link

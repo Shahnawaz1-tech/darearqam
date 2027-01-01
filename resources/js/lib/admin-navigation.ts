@@ -81,8 +81,8 @@ const SECTIONS: GroupDefinition[] = [
         label: 'nav.group.finance',
         icon: Wallet,
         items: [
-            'fees',
             'fee-setup',
+            'fees',
             'fee-defaulters',
             'expenses',
             'salaries',
@@ -136,6 +136,7 @@ const SECTIONS: GroupDefinition[] = [
         icon: Settings,
         items: [
             'all-settings',
+            'admission-settings',
             'academic-sessions',
             'classes',
             'sections',
@@ -143,7 +144,6 @@ const SECTIONS: GroupDefinition[] = [
             'branding',
             'branches',
             'madrasa-plan',
-            'admission-settings',
             'offline-mode',
         ],
     },

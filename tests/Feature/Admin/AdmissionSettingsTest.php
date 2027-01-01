@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\AdmissionBloodGroup;
 use App\Models\AdmissionDepartment;
 use App\Models\AdmissionProvince;
 use App\Models\MadrasaClass;
@@ -130,28 +129,24 @@ test('default catalogs seed per tenant and link existing classes to departments'
     app(AdmissionCatalogSeeder::class)->run();
 
     expect(AdmissionDepartment::query()->count())->toBe(6)
-        ->and(AdmissionBloodGroup::query()->count())->toBe(8)
         ->and($class->refresh()->department?->code)->toBe('HIFZ');
 });
 
-test('admin can save bilingual blood groups with the catalog-specific code limit', function () {
+test('blood groups are no longer an admission setting or form field', function () {
     $admin = User::factory()->create();
     $tenant = admissionSettingsTenant($admin);
 
+    expect(\App\Support\Admissions\FormFields::all())->not->toHaveKey('blood_group_id');
+
     $this->actingAs($admin)
         ->withSession(['current_tenant_id' => $tenant->id])
-        ->post(route('admin.admission-settings.store', ['catalog' => 'blood-groups']), [
-            'name' => 'AB+',
-            'name_ur' => 'اے بی پازیٹو',
-            'code' => 'AB_POS',
-            'is_active' => true,
-            'sort_order' => 0,
-        ])
-        ->assertRedirect()
-        ->assertSessionHasNoErrors();
+        ->get(route('admin.admission-settings.index'))
+        ->assertInertia(fn ($page) => $page->missing('catalogs.blood-groups'));
 
-    expect(AdmissionBloodGroup::query()->where('code', 'AB_POS')->value('name_ur'))
-        ->toBe('اے بی پازیٹو');
+    $this->post(route('admin.admission-settings.store', ['catalog' => 'blood-groups']), [
+        'name' => 'A+',
+        'is_active' => true,
+    ])->assertNotFound();
 });
 
 test('admission setting parent records must belong to the current tenant', function () {
@@ -194,15 +189,12 @@ test('a new entry needs no code and no place: the code comes from the name and i
     $add('departments', ['name' => 'Night  hifz!']);
     $add('departments', ['name' => 'حفظ']);
     $add('departments', ['name' => str_repeat('Long name ', 10)]);
-    $add('blood-groups', ['name' => 'A+']);
-    $add('blood-groups', ['name' => 'A-']);
 
     $departments = AdmissionDepartment::query()->orderBy('id')->get();
     expect($departments->pluck('sort_order')->all())->toBe([0, 1, 2, 3])
         ->and($departments->take(2)->pluck('code')->all())->toBe(['NIGHT_HIFZ', 'NIGHT_HIFZ_2'])
         ->and($departments->pluck('code')->filter()->unique())->toHaveCount(4)
-        ->and(strlen($departments->last()->code))->toBeLessThanOrEqual(40)
-        ->and(AdmissionBloodGroup::query()->orderBy('id')->pluck('code')->all())->toBe(['A', 'A_2']);
+        ->and(strlen($departments->last()->code))->toBeLessThanOrEqual(40);
 });
 
 test('leaving the code and the place empty while changing an entry keeps them', function () {
