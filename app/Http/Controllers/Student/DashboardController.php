@@ -12,7 +12,6 @@ use App\Models\PaymentAccount;
 use App\Models\Student;
 use App\Models\StudentFeeInvoice;
 use App\Models\StudentHifzEnrollment;
-use App\Models\StudentHifzMonthlySummary;
 use App\Models\Subject;
 use App\Models\Tenant;
 use App\Models\TimetableSlot;
@@ -63,6 +62,11 @@ class DashboardController extends Controller
             'leave' => $student === null ? [] : LeaveRequest::query()->where('student_id', $student->id)->orderByDesc('id')->limit(10)->get()
                 ->map(fn (LeaveRequest $leave): array => $leave->forFamily())->values(),
         ]);
+    }
+
+    public function hifz(Request $request, TenantContext $context): Response
+    {
+        return $this->renderPage($request, $context, 'hifz');
     }
 
     public function homework(Request $request, TenantContext $context): Response
@@ -117,16 +121,181 @@ class DashboardController extends Controller
             ]);
         }
 
-        $props = $this->normalizeDashboardPayload($this->dashboardData(
-            $student,
-            $tenant,
-            $section,
-        ));
+        $props = $this->normalizeDashboardPayload($section === null
+            ? $this->dashboardData($student, $tenant, null)
+            : $this->sectionData($student, $tenant, $section));
 
         return Inertia::render(
             $section === null ? 'student/dashboard' : 'student/section',
             [...$props, 'section' => $section],
         );
+    }
+
+    /** Load only the data used by the selected section. */
+    private function sectionData(Student $student, Tenant $tenant, string $section): array
+    {
+        $id = (int) $student->id;
+        $today = CarbonImmutable::now($tenant->timezone ?: 'Asia/Karachi')->startOfDay();
+        $data = ['student' => [
+            'id' => $id, 'name' => $student->name, 'class' => $student->class?->name ?? '',
+            'roll' => $student->roll_number ?? '',
+        ], 'historyPagination' => null];
+
+        switch ($section) {
+            case 'courses':
+                $enrollment = $student->enrollments()->where('status', 'active')->with('class:id,name')
+                    ->orderByDesc('started_at')->orderByDesc('id')->first();
+                $class = $enrollment?->class;
+                $data['currentDarja'] = $class === null ? null : ['id' => $class->id, 'name' => $class->name, 'academicYear' => $enrollment->academic_year];
+                $data['subjects'] = $class === null ? [] : Subject::forFamily((int) $class->id, (int) $class->id === (int) $student->class_id ? $student->section_id : null);
+                break;
+            case 'timetable':
+                $data['timetable'] = TimetableSlot::forFamily($student);
+                $data['upcomingExams'] = Exam::comingFor($student, $today->toDateString());
+                break;
+            case 'attendance':
+                $counts = Attendance::query()->where('student_id', $id)->toBase()
+                    ->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status')
+                    ->map(fn ($count): int => (int) $count);
+                $percent = Rate::here($counts->all());
+                $limit = app(AlertSettings::class)->all()['low_percent'];
+                $data['attendance'] = [
+                    'percent' => $percent, 'present' => $counts->get('present', 0) + $counts->get('late', 0),
+                    'absent' => $counts->get('absent', 0), 'total' => $counts->sum(),
+                    'days' => Attendance::forFamily($id, 60),
+                    'trend' => $limit === null || $percent === null ? null : ($percent < $limit ? 'dropping' : 'steady'),
+                ];
+                $data['leave'] = LeaveRequest::query()->where('student_id', $id)->orderByDesc('id')->limit(10)->get()
+                    ->map(fn (LeaveRequest $leave) => $leave->forFamily())->values();
+                break;
+            case 'homework':
+                $work = app(\App\Services\FamilyHomework::class)->page($student, request());
+                $data['homework'] = $work['items'];
+                $data['homeworkPagination'] = $work['pagination'];
+                $data['homeworkFilters'] = $work['filters'];
+                $data['kpis'] = ['dueHomework' => $work['pending'], 'overdueHomework' => $work['overdue']];
+                break;
+            case 'results':
+                $data['resultsHistory'] = $this->publishedResults->of($student, 60);
+                $data['wifaqResults'] = WifaqEntry::publishedFor($id);
+                $data['upcomingExams'] = Exam::comingFor($student, $today->toDateString());
+                break;
+            case 'fees':
+                $bills = StudentFeeInvoice::live()->where('student_id', $id);
+                $totals = (clone $bills)->toBase()->selectRaw('coalesce(sum(total), 0) as billed, coalesce(sum(paid_amount), 0) as paid')->first();
+                $page = $this->historyPage((clone $bills)->count());
+                $data['fees'] = ['amount' => (int) $totals->billed, 'paid' => (int) $totals->paid,
+                    'history' => StudentFeeInvoice::forFamily($id, 20, ($page->currentPage() - 1) * 20)];
+                $data['historyPagination'] = $this->pagination($page);
+                $data['howToPay'] = PaymentAccount::forOwing($id);
+                break;
+            case 'diary':
+                $data['diary'] = ClassDiary::forFamily($student);
+                break;
+            case 'remarks':
+                $page = DB::table('student_remarks as r')->leftJoin('users as u', 'u.id', '=', 'r.teacher_id')
+                    ->where('r.tenant_id', $tenant->id)->where('r.student_id', $id)
+                    ->orderByDesc('r.date')->orderByDesc('r.id')
+                    ->paginate(20, ['r.id', 'r.category', 'r.body', 'r.date', 'u.name as teacher'], 'history_page');
+                $data['remarks'] = $page->getCollection()->map(fn ($r) => ['id' => (int) $r->id, 'category' => $r->category, 'body' => $r->body, 'date' => $r->date, 'teacher' => $r->teacher ?? ''])->values();
+                $data['historyPagination'] = $this->pagination($page);
+                break;
+            case 'notices':
+                $search = is_string(request()->query('search')) ? mb_substr(trim(request()->query('search')), 0, 150) : '';
+                $page = DB::table('notices')->where('tenant_id', $tenant->id)->where('is_published', true)
+                    ->where(fn ($q) => $q->whereIn('audience', ['all', 'students'])
+                        ->orWhere(fn ($sub) => $sub->where('audience', 'class')->where('class_id', $student->class_id)))
+                    ->when($search !== '', fn ($q) => $q->where(fn ($text) => $text
+                        ->where('title', 'like', "%{$search}%")->orWhere('body', 'like', "%{$search}%")))
+                    ->orderByDesc('published_at')->orderByDesc('id')
+                    ->paginate(20, ['id', 'title', 'body', 'type', 'published_at'], 'history_page')
+                    ->appends(['search' => $search]);
+                $data['historySearch'] = $search;
+                $data['notices'] = $page->getCollection()->map(fn ($n) => ['id' => (int) $n->id, 'title' => $n->title, 'body' => $n->body ?? '', 'type' => $n->type, 'date' => $n->published_at, 'isNew' => $n->published_at !== null && CarbonImmutable::parse($n->published_at)->greaterThanOrEqualTo($today->subDays(7))])->values();
+                $data['historyPagination'] = $this->pagination($page);
+                break;
+            case 'leave':
+                $page = LeaveRequest::query()->where('student_id', $id)->orderByDesc('id')->paginate(20, ['*'], 'history_page');
+                $data['leave'] = $page->getCollection()->map(fn (LeaveRequest $leave) => $leave->forFamily())->values();
+                $data['historyPagination'] = $this->pagination($page);
+                break;
+            case 'hifz':
+                $data['hifz'] = $this->hifzData($student, $tenant, 'hifz');
+                break;
+        }
+
+        return $data;
+    }
+
+    private function historyPage(int $total): \Illuminate\Pagination\LengthAwarePaginator
+    {
+        $page = max(1, min((int) request()->query('history_page', 1), max(1, (int) ceil($total / 20))));
+
+        return new \Illuminate\Pagination\LengthAwarePaginator([], $total, 20, $page, [
+            'path' => request()->url(), 'pageName' => 'history_page',
+        ]);
+    }
+
+    private function hifzData(Student $student, Tenant $tenant, ?string $section): array
+    {
+        $studentId = (int) $student->id;
+        $tenantId = (int) $tenant->id;
+        $today = CarbonImmutable::now($tenant->timezone ?: 'Asia/Karachi')->startOfDay();
+        $hifzEnrollment = StudentHifzEnrollment::query()
+            ->where('student_id', $studentId)
+            ->first();
+        // A Nazra student has a diary too.
+        $hifzEnrolled = $hifzEnrollment !== null && ($hifzEnrollment->hifz_program || $hifzEnrollment->nazra_program);
+        $hifzLogs = collect();
+        $hifzPagination = null;
+
+        if ($hifzEnrolled) {
+            $logQuery = DB::table('hifz_logs')->leftJoin('users as u', 'u.id', '=', 'hifz_logs.teacher_id')
+                ->where('hifz_logs.tenant_id', $tenantId)
+                ->where('hifz_logs.student_id', $studentId)
+                ->where('hifz_logs.status', 'completed')
+                ->orderByDesc('hifz_logs.date')->orderByDesc('hifz_logs.id')
+                ->select([
+                    'hifz_logs.id', 'hifz_logs.date', 'hifz_logs.type',
+                    'hifz_logs.surah', 'hifz_logs.ayat_from', 'hifz_logs.ayat_to',
+                    'hifz_logs.sabaq_para', 'hifz_logs.sabaq_revision',
+                    'hifz_logs.from_ref', 'hifz_logs.to_ref', 'hifz_logs.rating',
+                    'hifz_logs.remarks', 'u.name as teacher',
+                    'hifz_logs.para', 'hifz_logs.page_from', 'hifz_logs.page_to', 'hifz_logs.line_from', 'hifz_logs.line_to',
+                    'hifz_logs.total_lines', 'hifz_logs.mistakes', 'hifz_logs.prompts', 'hifz_logs.grade',
+                ]);
+            if ($section === 'hifz') {
+                $logPage = $logQuery->paginate(20, ['*'], 'history_page');
+                $hifzLogs = $logPage->getCollection();
+                $hifzPagination = $this->pagination($logPage);
+            } elseif ($section === null) {
+                $hifzLogs = $logQuery->limit(12)->get();
+            }
+        }
+
+        $paras = (int) ($student->completed_para_count ?? 0);
+        $lessons = $hifzLogs->map(fn ($log): array => [
+            'id' => (int) $log->id,
+            'date' => substr((string) $log->date, 0, 10),
+            'type' => $log->type,
+            'para' => $log->para === null ? null : (int) $log->para,
+            'page_from' => $log->page_from === null ? null : (int) $log->page_from,
+            'page_to' => $log->page_to === null ? null : (int) $log->page_to,
+            // How it was written down before pages had their own fields.
+            'surah' => $log->surah, 'sabaq_para' => $log->sabaq_para, 'sabaq_revision' => $log->sabaq_revision,
+            'grade' => $log->grade ?? $log->rating,
+            'remarks' => $log->remarks,
+            'teacher' => $log->teacher ?? '',
+        ])->values();
+        $hifz = [
+            'enrolled' => $hifzEnrolled,
+            'parasDone' => $paras,
+            'today' => $lessons->where('date', $today->toDateString())->values(),
+            'recent' => $lessons,
+            'pagination' => $hifzPagination,
+        ];
+
+        return $hifz;
     }
 
     /** @return array<string, mixed> */
@@ -153,10 +322,6 @@ class DashboardController extends Controller
             // The section belongs to the class of the student, not to an older one.
             ? collect(Subject::forFamily((int) $currentDarja->id, (int) $currentDarja->id === $classId ? $student->section_id : null))
             : collect();
-
-        // A period without a section is for the whole class.
-        $forSection = fn (string $column) => fn ($query) => $query->whereNull($column)
-            ->when($student->section_id !== null, fn ($own) => $own->orWhere($column, $student->section_id));
 
         // The same week that the parents see.
         $timetable = TimetableSlot::forFamily($student);
@@ -217,57 +382,7 @@ class DashboardController extends Controller
 
         $upcomingExams = collect(Exam::comingFor($student, $today->toDateString()));
 
-        $hifzEnrollment = StudentHifzEnrollment::query()
-            ->where('student_id', $studentId)
-            ->first();
-        // A Nazra student has a diary too.
-        $hifzEnrolled = $hifzEnrollment !== null && ($hifzEnrollment->hifz_program || $hifzEnrollment->nazra_program);
-        $hifzLogs = collect();
-        $hifzMonthly = collect();
-
-        if ($hifzEnrolled) {
-            $hifzLogs = DB::table('hifz_logs')->leftJoin('users as u', 'u.id', '=', 'hifz_logs.teacher_id')
-                ->where('hifz_logs.tenant_id', $tenantId)
-                ->where('hifz_logs.student_id', $studentId)
-                ->where('hifz_logs.status', 'completed')
-                ->orderByDesc('hifz_logs.date')->orderByDesc('hifz_logs.id')
-                ->limit(12)
-                ->get([
-                    'hifz_logs.id', 'hifz_logs.date', 'hifz_logs.type',
-                    'hifz_logs.surah', 'hifz_logs.ayat_from', 'hifz_logs.ayat_to',
-                    'hifz_logs.sabaq_para', 'hifz_logs.sabaq_revision',
-                    'hifz_logs.from_ref', 'hifz_logs.to_ref', 'hifz_logs.rating',
-                    'hifz_logs.remarks', 'u.name as teacher',
-                    'hifz_logs.para', 'hifz_logs.page_from', 'hifz_logs.page_to', 'hifz_logs.line_from', 'hifz_logs.line_to',
-                    'hifz_logs.total_lines', 'hifz_logs.mistakes', 'hifz_logs.prompts', 'hifz_logs.grade',
-                ]);
-            $hifzMonthly = StudentHifzMonthlySummary::where('student_id', $studentId)
-                ->orderBy('month')
-                ->limit(12)
-                ->get();
-        }
-
-        $paras = (int) ($student->completed_para_count ?? 0);
-        $lessons = $hifzLogs->map(fn ($log): array => [
-            'id' => (int) $log->id,
-            'date' => substr((string) $log->date, 0, 10),
-            'type' => $log->type,
-            'para' => $log->para === null ? null : (int) $log->para,
-            'page_from' => $log->page_from === null ? null : (int) $log->page_from,
-            'page_to' => $log->page_to === null ? null : (int) $log->page_to,
-            // How it was written down before pages had their own fields.
-            'surah' => $log->surah, 'sabaq_para' => $log->sabaq_para, 'sabaq_revision' => $log->sabaq_revision,
-            'grade' => $log->grade ?? $log->rating,
-            'remarks' => $log->remarks,
-            'teacher' => $log->teacher ?? '',
-        ])->values();
-        $hifz = [
-            'enrolled' => $hifzEnrolled,
-            'parasDone' => $paras,
-            'today' => $lessons->where('date', $today->toDateString())->values(),
-            'recent' => $lessons,
-            'monthly' => $hifzMonthly,
-        ];
+        $hifz = $this->hifzData($student, $tenant, null);
 
         $notices = DB::table('notices')->where('tenant_id', $tenantId)->where('is_published', true)
             ->where(function ($q) use ($classId): void {
@@ -275,7 +390,6 @@ class DashboardController extends Controller
             })
             ->orderByDesc('published_at')->orderByDesc('id')->limit($section === 'notices' ? 50 : 6)->get(['id', 'title', 'body', 'type', 'published_at'])->map(fn ($notice): array => ['id' => (int) $notice->id, 'title' => $notice->title, 'body' => $notice->body ?? '', 'type' => $notice->type, 'date' => $notice->published_at, 'isNew' => $notice->published_at !== null && CarbonImmutable::parse($notice->published_at)->greaterThanOrEqualTo($today->subDays(7))])->values();
         $remarks = DB::table('student_remarks as r')->leftJoin('users as u', 'u.id', '=', 'r.teacher_id')->where('r.tenant_id', $tenantId)->where('r.student_id', $studentId)->orderByDesc('r.date')->orderByDesc('r.id')->limit($section === 'remarks' ? 100 : 5)->get(['r.id', 'r.category', 'r.body', 'r.date', 'u.name as teacher'])->map(fn ($remark): array => ['id' => (int) $remark->id, 'category' => $remark->category, 'body' => $remark->body, 'date' => $remark->date, 'teacher' => $remark->teacher ?? ''])->values();
-        $leave = LeaveRequest::query()->where('student_id', $studentId)->orderByDesc('id')->limit(20)->get()->map(fn (LeaveRequest $item): array => $item->forFamily())->values();
         $attendancePct = Rate::here($attendanceRows->groupBy('status')->map(fn ($rows): int => (int) $rows->sum('total'))->all());
         $attendanceLimit = app(AlertSettings::class)->all()['low_percent'];
         $stats = ['student' => $student->name, 'class' => $student->class->name ?? '', 'roll' => $student->roll_number ?? '', 'average' => $latestPct, 'grade' => $latestResult['grade'] ?? null, 'trend' => $latestPct === null || $previousPct === null ? null : round($latestPct - $previousPct, 1), 'todayClasses' => $upcoming->count(), 'nextClassMinutes' => $upcoming->first(fn (array $class): bool => $class['minutesUntil'] > 0)['minutesUntil'] ?? null, 'dueHomework' => $homeworkPage['pending'], 'overdueHomework' => $homeworkPage['overdue']];
@@ -305,18 +419,27 @@ class DashboardController extends Controller
             'studyHours' => $studyHours,
             'attendance' => ['percent' => $attendancePct, 'present' => $present, 'absent' => $absent, 'other' => $attendanceTotal - $present - $absent, 'total' => $attendanceTotal, 'days' => $section === 'attendance' ? Attendance::forFamily($studentId, 60) : [], 'trend' => $attendanceLimit === null || $attendancePct === null ? null : ($attendancePct < $attendanceLimit ? 'dropping' : 'steady')],
             'threads' => $discussion, 'messages' => $discussion,
-            'fees' => ['month' => $month, 'amount' => $feeAmount, 'paid' => $feePaid, 'balance' => max(0, $feeAmount - $feePaid), 'dueDate' => $dueDate, 'overdue' => (clone $bills)->overdue()->exists(), 'history' => StudentFeeInvoice::forFamily($studentId, 24)],
+            'fees' => ['month' => $month, 'amount' => $feeAmount, 'paid' => $feePaid, 'balance' => max(0, $feeAmount - $feePaid), 'dueDate' => $dueDate, 'overdue' => (clone $bills)->overdue()->exists(), 'history' => []],
             'latestResult' => $latestResult,
             'resultsHistory' => $resultHistory,
-            'howToPay' => PaymentAccount::forOwing($studentId),
-            'wifaqResults' => WifaqEntry::publishedFor($studentId),
+            'howToPay' => null,
+            'wifaqResults' => [],
             'upcomingExams' => $upcomingExams,
             'hifz' => $hifz,
             'remarks' => $remarks,
-            'leave' => $leave,
+            'leave' => [],
             'notices' => $notices,
-            'diary' => ClassDiary::forFamily($student),
+            'diary' => [],
             'prayer' => app(MadrasaPrayerTimes::class)->on($today, $tenant),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function pagination(\Illuminate\Contracts\Pagination\LengthAwarePaginator $page): array
+    {
+        return [
+            'page' => $page->currentPage(), 'last' => $page->lastPage(),
+            'total' => $page->total(), 'previous' => $page->previousPageUrl(), 'next' => $page->nextPageUrl(),
         ];
     }
 

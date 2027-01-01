@@ -140,10 +140,10 @@ class StudentFeeInvoice extends TenantOwnedModel
      *
      * @return list<array{id: int, number: string, title: string, amount: int, paid: int, balance: int, status: string, late: bool, dueDate: string|null, receipts: list<array{number: string, amount: int, paidOn: string}>}>
      */
-    public static function forFamily(int $studentId, int $limit): array
+    public static function forFamily(int $studentId, int $limit, int $offset = 0): array
     {
         return array_values(self::query()->live()->where('student_id', $studentId)->with('payments.reversals')
-            ->latest('id')->limit($limit)->get()
+            ->latest('id')->offset($offset)->limit($limit)->get()
             ->map(fn (self $bill): array => [
                 'id' => $bill->id,
                 'number' => $bill->invoice_number,

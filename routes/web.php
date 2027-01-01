@@ -956,6 +956,9 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'verified', RequirePasswo
     Route::post('student/attendance/check-in', [AttendanceQrController::class, 'studentCheckIn'])
         ->middleware(['throttle:10,1', RequireTenantRole::class.':student'])
         ->name('student.attendance.check-in');
+    Route::get('student/hifz', [StudentDashboardController::class, 'hifz'])
+        ->middleware(RequireTenantRole::class.':student')
+        ->name('student.hifz');
     Route::get('student/homework', [StudentDashboardController::class, 'homework'])
         ->middleware(RequireTenantRole::class.':student')
         ->name('student.homework');

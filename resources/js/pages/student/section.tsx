@@ -1,6 +1,9 @@
-import { Head } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
 import { AdminPageContent } from '@/components/admin/admin-page-content';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
+import { HifzLessons } from '@/components/classwork/hifz-lessons';
 import { FamilyReport } from '@/components/attendance/family-report';
 import { DiaryList } from '@/components/classwork/diary-list';
 import {
@@ -26,6 +29,7 @@ import type { Props } from '@/pages/student/dashboard';
 
 export type StudentSection =
     | 'courses'
+    | 'hifz'
     | 'timetable'
     | 'attendance'
     | 'homework'
@@ -38,6 +42,7 @@ export type StudentSection =
 
 const TITLES: Record<StudentSection, TranslationKey> = {
     courses: 'nav.courses',
+    hifz: 'studentHome.hifz',
     timetable: 'timetable.title',
     attendance: 'nav.attendance',
     homework: 'homework.title',
@@ -49,7 +54,7 @@ const TITLES: Record<StudentSection, TranslationKey> = {
     notices: 'nav.notices',
 };
 /** Lists that can grow long. */
-const SEARCHED: StudentSection[] = ['courses', 'notices'];
+const SEARCHED: StudentSection[] = ['courses'];
 
 export default function StudentSectionPage(
     props: Props & { section: StudentSection },
@@ -57,10 +62,14 @@ export default function StudentSectionPage(
     const { section, student } = props;
     const { search, setSearch } = useStudentShell();
     const { t } = useI18n();
+    const [noticeSearch, setNoticeSearch] = useState(props.historySearch ?? '');
     useRefresh(
-        30000,
+        60000,
         [
             'student',
+            'historyPagination',
+            'historySearch',
+            'hifz',
             'currentDarja',
             'subjects',
             'timetable',
@@ -85,7 +94,7 @@ export default function StudentSectionPage(
     return (
         <>
             <Head title={t(TITLES[section])} />
-            <AdminPageContent>
+            <AdminPageContent className="min-w-0 break-words">
                 <AdminPageHeader
                     title={t(TITLES[section])}
                     description={[
@@ -97,7 +106,17 @@ export default function StudentSectionPage(
                         .filter(Boolean)
                         .join(' · ')}
                     actions={
-                        SEARCHED.includes(section) && (
+                        section === 'notices' ? (
+                            <form className="flex min-w-0 flex-wrap gap-2" onSubmit={(event) => {
+                                event.preventDefault();
+                                router.get('/student/notices', { search: noticeSearch.trim() }, { preserveScroll: true });
+                            }}>
+                                <input type="search" className={`${inputClass} min-w-0 flex-1 sm:w-56`}
+                                    value={noticeSearch} onChange={(event) => setNoticeSearch(event.target.value)}
+                                    aria-label={t('finance.search')} placeholder={t('finance.search')} />
+                                <Button type="submit">{t('finance.search')}</Button>
+                            </form>
+                        ) : SEARCHED.includes(section) && (
                             <input
                                 type="search"
                                 className={`${inputClass} sm:w-64`}
@@ -111,7 +130,10 @@ export default function StudentSectionPage(
                         )
                     }
                 />
-                <Content {...props} search={search} />
+                <div className="min-w-0 space-y-4">
+                    <Content {...props} search={search} />
+                    {props.historyPagination && <HomeworkPages pagination={props.historyPagination} />}
+                </div>
             </AdminPageContent>
         </>
     );
@@ -147,6 +169,13 @@ function Content({
                 </EmptyCard>
             );
         }
+        case 'hifz':
+            return (
+                <section className={`${cardClass} space-y-4`}>
+                    <HifzLessons lessons={props.hifz.recent} />
+                    {props.hifz.pagination && <HomeworkPages pagination={props.hifz.pagination} />}
+                </section>
+            );
         case 'timetable':
             return (
                 <section className={cardClass}>
@@ -258,9 +287,7 @@ function Content({
             return (
                 <section className={cardClass}>
                     <NoticeList
-                        notices={props.notices.filter((item) =>
-                            matches(item.title, item.body),
-                        )}
+                        notices={props.notices}
                     />
                 </section>
             );

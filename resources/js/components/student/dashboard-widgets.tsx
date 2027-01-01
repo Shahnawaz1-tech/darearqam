@@ -312,7 +312,7 @@ export function PrayerStrip({ prayer }: { prayer: Prayer }) {
                     </p>
                 )}
             </div>
-            <dl className="grid w-full grid-cols-5 gap-2 text-center text-xs sm:w-auto sm:gap-4">
+            <dl className="grid w-full grid-cols-3 gap-3 text-center text-xs sm:w-auto sm:grid-cols-5 sm:gap-4">
                 {prayer.times.map((item) => (
                     <div key={item.name} className="min-w-0">
                         <dt className="text-muted-foreground">

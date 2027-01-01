@@ -23,7 +23,7 @@ import type {
     WifaqResult,
 } from '@/components/exams/family-results';
 import type { PayAccount } from '@/components/finance/how-to-pay';
-import { Money, Panel, Stat, Stats } from '@/components/finance/shared';
+import { Money, Panel, Stat } from '@/components/finance/shared';
 import {
     ExamDates,
     HoursChart,
@@ -55,6 +55,8 @@ import {
 export type Props = {
     homeworkPagination?: import('@/components/student/homework-history-controls').HomeworkPagination;
     homeworkFilters?: import('@/components/student/homework-history-controls').HomeworkFilters;
+    historyPagination?: import('@/components/student/homework-history-controls').HomeworkPagination | null;
+    historySearch?: string;
     student: {
         id: number;
         name: string;
@@ -135,6 +137,7 @@ export type Props = {
         parasDone: number;
         today: HifzLesson[];
         recent: HifzLesson[];
+        pagination: import('@/components/student/homework-history-controls').HomeworkPagination | null;
     };
     remarks: Remark[];
     leave: Leave[];
@@ -147,7 +150,7 @@ export default function StudentDashboard(props: Props) {
     const { student, kpis, currentDarja, upcoming, hifz } = props;
     const { t, n, locale } = useI18n();
     useRefresh(
-        30000,
+        60000,
         [
             'student',
             'kpis',
@@ -173,7 +176,7 @@ export default function StudentDashboard(props: Props) {
     return (
         <>
             <Head title={t('studentHome.title')} />
-            <AdminPageContent>
+            <AdminPageContent className="min-w-0 break-words">
                 <AdminPageHeader
                     title={t('teacherHome.welcome', { name: student.name })}
                     description={
@@ -215,7 +218,7 @@ export default function StudentDashboard(props: Props) {
                     </p>
                 )}
                 <PrayerStrip prayer={props.prayer} />
-                <Stats>
+                <dl className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 xl:grid-cols-4">
                     <Stat
                         label={t('teacherHome.lessonsToday')}
                         value={n(kpis.todayClasses)}
@@ -296,7 +299,7 @@ export default function StudentDashboard(props: Props) {
                             )
                         }
                     />
-                </Stats>
+                </dl>
 
                 <Panels>
                     <Panel
@@ -322,7 +325,7 @@ export default function StudentDashboard(props: Props) {
                         />
                     </Panel>
                     {hifz.enrolled && (
-                        <Panel title={t('studentHome.hifz')}>
+                        <Panel title={t('studentHome.hifz')} actions={<More href="/student/hifz" />}>
                             <div>
                                 <p className="mb-1.5 text-sm">
                                     {t('studentHome.parasDone', {

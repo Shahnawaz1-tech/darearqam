@@ -88,3 +88,44 @@ test('a student is told that the homework was sent', function () {
     openAs($this->pupil, $this->madrasa)->post("/student/homework/{$homework->id}/submit", ['text' => 'Done'])
         ->assertSessionHasNoErrors()->assertSessionHas('success', __('Your homework was sent.'));
 });
+
+test('hifz history pages through completed lessons', function () {
+    owned($this->madrasa, StudentHifzEnrollment::class, ['student_id' => $this->student->id, 'hifz_program' => true]);
+    foreach (range(1, 21) as $day) {
+        owned($this->madrasa, HifzLog::class, [
+            'student_id' => $this->student->id, 'date' => sprintf('2026-03-%02d', $day),
+            'type' => 'sabaq', 'status' => 'completed', 'from_ref' => 'p4', 'to_ref' => 'p5',
+            'para' => 1, 'page_from' => 4, 'page_to' => 5, 'grade' => 'good',
+        ]);
+    }
+    ($this->open)('hifz?history_page=2')->assertInertia(fn (Assert $page) => $page
+        ->where('section', 'hifz')->has('hifz.recent', 1)
+        ->where('hifz.pagination.page', 2)->where('hifz.pagination.total', 21));
+});
+
+test('notice search covers all pages and preserves the search in pagination', function () {
+    foreach (range(1, 22) as $number) {
+        owned($this->madrasa, Notice::class, ['title' => "History notice {$number}", 'type' => 'general',
+            'audience' => 'all', 'is_published' => true, 'published_at' => '2026-03-09']);
+    }
+    owned($this->madrasa, Notice::class, ['title' => 'Unique notice', 'type' => 'general',
+        'audience' => 'all', 'is_published' => true, 'published_at' => '2026-03-08']);
+    ($this->open)('notices?search=Unique')->assertInertia(fn (Assert $page) => $page
+        ->has('notices', 1)->where('notices.0.title', 'Unique notice')->where('historySearch', 'Unique'));
+    ($this->open)('notices?search=History&history_page=2')->assertInertia(fn (Assert $page) => $page
+        ->has('notices', 2)->where('historyPagination.page', 2)->where('historyPagination.total', 22));
+});
+
+test('fee and remark histories include older records on later pages', function () {
+    foreach (range(1, 21) as $number) {
+        billFor($this->student, $this->here['owner'], 100);
+        owned($this->madrasa, \App\Models\StudentRemark::class, [
+            'student_id' => $this->student->id, 'teacher_id' => $this->here['teacher']->id,
+            'date' => '2026-03-10', 'category' => 'general', 'body' => "Remark {$number}",
+        ]);
+    }
+    ($this->open)('fees?history_page=2')->assertInertia(fn (Assert $page) => $page
+        ->has('fees.history', 1)->where('fees.amount', 2100)->where('historyPagination.total', 21));
+    ($this->open)('remarks?history_page=2')->assertInertia(fn (Assert $page) => $page
+        ->has('remarks', 1)->where('historyPagination.page', 2)->where('historyPagination.total', 21));
+});
