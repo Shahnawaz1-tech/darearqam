@@ -12,7 +12,7 @@ import {
     ToDoPanel,
 } from '@/components/dashboard/parts';
 import { formatDate, typeKey } from '@/components/exams/shared';
-import { Panel, Pill, Stat, Stats } from '@/components/finance/shared';
+import { Panel, Pill, Stat } from '@/components/finance/shared';
 import {
     Measures,
     registerUrl,
@@ -91,7 +91,7 @@ export default function TeacherDashboard(props: Props) {
     const { t, n, locale } = useI18n();
     const { auth } = usePage<{ auth: { user: { name: string } | null } }>()
         .props;
-    useRefresh(30000, [
+    useRefresh(60000, [
         'kpis',
         'announcements',
         'upcoming',
@@ -109,7 +109,7 @@ export default function TeacherDashboard(props: Props) {
     return (
         <>
             <Head title={t('teacherHome.title')} />
-            <AdminPageContent>
+            <AdminPageContent className="min-w-0 break-words">
                 <AdminPageHeader
                     title={t('teacherHome.welcome', {
                         name: auth.user?.name ?? '',
@@ -138,7 +138,7 @@ export default function TeacherDashboard(props: Props) {
                         </div>
                     }
                 />
-                <Stats>
+                <dl className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 xl:grid-cols-4">
                     <Stat
                         label={t('teacherHome.students')}
                         value={n(kpis.totalStudents)}
@@ -163,7 +163,7 @@ export default function TeacherDashboard(props: Props) {
                                 : `${n(kpis.attendanceToday)}%`
                         }
                     />
-                </Stats>
+                </dl>
 
                 <Panels>
                     <Lessons {...props} />

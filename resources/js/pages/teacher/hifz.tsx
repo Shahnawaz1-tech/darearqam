@@ -9,6 +9,8 @@ import {
     EmptyCard,
     Field,
     FormButtons,
+    Pager,
+    type Paginated,
     useSave,
 } from '@/components/classwork/shared';
 import { cardClass, formatDate, inputClass } from '@/components/exams/shared';
@@ -56,7 +58,13 @@ type Rules = {
     linesPerPage: number;
     gradeThresholds: { excellent: number; good: number };
 };
-type Props = Rules & { date: string; today: string; students: StudentRow[] };
+type Props = Rules & {
+    date: string; today: string; students: StudentRow[];
+    totalStudents: number; writtenCount: number;
+    classes: { id: number; name: string }[];
+    filters: { search: string; class: string; left: boolean };
+    pages: Paginated<unknown>['links'];
+};
 
 const GRADES = ['excellent', 'good', 'needs_work'];
 const kindsOf = (student: StudentRow): Kind[] =>
@@ -66,34 +74,28 @@ export default function HifzDaily({
     date,
     today,
     students,
+    totalStudents,
+    writtenCount,
+    classes,
+    filters,
+    pages,
     linesPerPage,
     gradeThresholds,
 }: Props) {
     const { t, n, locale } = useI18n();
-    const [words, setWords] = useState('');
-    const [classId, setClassId] = useState('');
-    const [left, setLeft] = useState(false);
+    const [words, setWords] = useState(filters.search);
+    const [classId, setClassId] = useState(filters.class);
+    const [left, setLeft] = useState(filters.left);
     const [writing, setWriting] = useState<{
         student: StudentRow;
         kind: Kind;
     } | null>(null);
-    const classes = [
-        ...new Map(
-            students.flatMap((student) =>
-                student.class ? [[student.class.id, student.class.name]] : [],
-            ),
-        ),
-    ];
-    const written = students.filter((student) => student.logs.length > 0);
-    const asked = words.trim().toLocaleLowerCase();
-    const shown = students.filter(
-        (student) =>
-            (classId === '' || String(student.class?.id) === classId) &&
-            (!left || student.logs.length === 0) &&
-            (asked === '' ||
-                student.name.toLocaleLowerCase().includes(asked) ||
-                student.roll?.toLocaleLowerCase().includes(asked)),
-    );
+    function apply(next: { date?: string; classId?: string; left?: boolean } = {}) {
+        router.get(index.url(), {
+            date: next.date ?? date, search: words.trim(), class_id: next.classId ?? classId,
+            left: (next.left ?? left) ? 1 : 0,
+        }, { preserveScroll: true, replace: true });
+    }
 
     return (
         <>
@@ -103,11 +105,11 @@ export default function HifzDaily({
                     title={t('hifzDaily.title')}
                     description={t('hifzDaily.written', {
                         date: formatDate(date, locale),
-                        done: n(written.length),
-                        total: n(students.length),
+                        done: n(writtenCount),
+                        total: n(totalStudents),
                     })}
                 />
-                <div
+                <form onSubmit={(event) => { event.preventDefault(); apply(); }}
                     className={`${cardClass} grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4`}
                 >
                     <Field label={t('finance.date')}>
@@ -118,15 +120,7 @@ export default function HifzDaily({
                             value={date}
                             onChange={(event) =>
                                 event.target.value &&
-                                router.get(
-                                    index.url(),
-                                    { date: event.target.value },
-                                    {
-                                        preserveState: true,
-                                        preserveScroll: true,
-                                        replace: true,
-                                    },
-                                )
+                                apply({ date: event.target.value })
                             }
                         />
                     </Field>
@@ -135,14 +129,12 @@ export default function HifzDaily({
                             <select
                                 className={inputClass}
                                 value={classId}
-                                onChange={(event) =>
-                                    setClassId(event.target.value)
-                                }
+                                onChange={(event) => { setClassId(event.target.value); apply({ classId: event.target.value }); }}
                             >
                                 <option value="">
                                     {t('common.allClasses')}
                                 </option>
-                                {classes.map(([id, name]) => (
+                                {classes.map(({ id, name }) => (
                                     <option key={id} value={id}>
                                         {name}
                                     </option>
@@ -163,24 +155,25 @@ export default function HifzDaily({
                             type="checkbox"
                             className="size-4"
                             checked={left}
-                            onChange={(event) => setLeft(event.target.checked)}
+                            onChange={(event) => { setLeft(event.target.checked); apply({ left: event.target.checked }); }}
                         />
                         {t('hifzDaily.onlyLeft', {
-                            count: n(students.length - written.length),
+                            count: n(totalStudents - writtenCount),
                         })}
                     </label>
-                </div>
-                {shown.length === 0 ? (
+                    <Button type="submit">{t('finance.search')}</Button>
+                </form>
+                {students.length === 0 ? (
                     <EmptyCard>
                         {t(
-                            students.length === 0
+                            totalStudents === 0
                                 ? 'hifzDaily.noStudents'
                                 : 'hifzDaily.nobodyFound',
                         )}
                     </EmptyCard>
                 ) : (
                     <ul className="grid gap-3 lg:grid-cols-2">
-                        {shown.map((student) => (
+                        {students.map((student) => (
                             <li
                                 key={student.id}
                                 className={`${cardClass} min-w-0`}
@@ -222,6 +215,7 @@ export default function HifzDaily({
                         ))}
                     </ul>
                 )}
+                <Pager links={pages} />
             </AdminPageContent>
             {writing && (
                 <Entry
