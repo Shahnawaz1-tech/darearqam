@@ -8,7 +8,6 @@ use App\Http\Requests\Admin\Academics\SaveDepartmentRequest;
 use App\Jobs\DeliverAdmissionMessage;
 use App\Models\AcademicSession;
 use App\Models\AdmissionApplication;
-use App\Models\AdmissionBloodGroup;
 use App\Models\AdmissionCatalog;
 use App\Models\AdmissionCity;
 use App\Models\AdmissionDepartment;
@@ -40,7 +39,6 @@ class AdmissionSettingsController extends Controller
     private const CATALOGS = [
         'departments' => AdmissionDepartment::class,
         'tajweed-levels' => AdmissionTajweedLevel::class,
-        'blood-groups' => AdmissionBloodGroup::class,
         'provinces' => AdmissionProvince::class,
         'districts' => AdmissionDistrict::class,
         'cities' => AdmissionCity::class,
@@ -51,7 +49,6 @@ class AdmissionSettingsController extends Controller
     private const LIMITS = [
         'departments' => [100, 40],
         'tajweed-levels' => [100, 40],
-        'blood-groups' => [10, 10],
         'provinces' => [100, 20],
         'districts' => [100, 40],
         'cities' => [100, 40],
@@ -82,7 +79,6 @@ class AdmissionSettingsController extends Controller
             'catalogs' => [
                 'departments' => $this->records(AdmissionDepartment::class),
                 'tajweed-levels' => $this->records(AdmissionTajweedLevel::class),
-                'blood-groups' => $this->records(AdmissionBloodGroup::class),
                 'provinces' => $this->records(AdmissionProvince::class),
                 'districts' => $this->records(AdmissionDistrict::class, ['province:id,name']),
                 'cities' => $this->records(AdmissionCity::class, ['district:id,name,province_id']),
@@ -227,7 +223,6 @@ class AdmissionSettingsController extends Controller
             'departments' => MadrasaClass::query()->where('department_id', $item->id)->exists()
                 || AdmissionApplication::query()->where('department_id', $item->id)->exists(),
             'tajweed-levels' => AdmissionApplication::query()->where('tajweed_level_id', $item->id)->exists(),
-            'blood-groups' => AdmissionApplication::query()->where('blood_group_id', $item->id)->exists(),
             'provinces' => AdmissionDistrict::query()->where('province_id', $item->id)->exists()
                 || AdmissionApplication::query()->where('province_id', $item->id)->exists(),
             'districts' => AdmissionCity::query()->where('district_id', $item->id)->exists()

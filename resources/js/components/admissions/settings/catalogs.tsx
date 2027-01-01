@@ -24,7 +24,6 @@ import { Check, megabytes, SettingsPage, SizeSelect, useSend } from './shared';
 export type CatalogKey =
     | 'departments'
     | 'tajweed-levels'
-    | 'blood-groups'
     | 'provinces'
     | 'districts'
     | 'cities'
@@ -53,7 +52,6 @@ type Lists = Record<CatalogKey, CatalogItem[]>;
 const NAMES: Record<CatalogKey, TranslationKey> = {
     departments: 'admissionSettings.departments',
     'tajweed-levels': 'admissionSettings.tajweedLevels',
-    'blood-groups': 'admissionSettings.bloodGroups',
     provinces: 'admissionSettings.provinces',
     districts: 'admissionSettings.districts',
     cities: 'admissionSettings.cities',
@@ -409,7 +407,7 @@ function ItemDialog({
                         'name',
                         'admissionSettings.nameEnglish',
                         'ltr',
-                        list === 'blood-groups' ? 10 : papers ? 120 : 100,
+                        papers ? 120 : 100,
                     )}
                     {text('name_ur', 'admissionSettings.nameUrdu', 'rtl', 150)}
                     {parent && (
@@ -551,13 +549,7 @@ function ItemDialog({
                             'code',
                             'admissionSettings.code',
                             'ltr',
-                            list === 'blood-groups'
-                                ? 10
-                                : list === 'provinces'
-                                  ? 20
-                                  : papers
-                                    ? 50
-                                    : 40,
+                            list === 'provinces' ? 20 : papers ? 50 : 40,
                             t('admissionSetup.codeHint'),
                         )}
                         <Field

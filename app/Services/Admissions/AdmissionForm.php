@@ -4,7 +4,6 @@ namespace App\Services\Admissions;
 
 use App\Models\AcademicSession;
 use App\Models\AdmissionApplication;
-use App\Models\AdmissionBloodGroup;
 use App\Models\AdmissionCatalog;
 use App\Models\AdmissionCity;
 use App\Models\AdmissionDepartment;
@@ -666,7 +665,6 @@ class AdmissionForm
                 ->map(fn (MadrasaClass $class): array => ['value' => (string) $class->id, 'label' => $class->name, ...$only(['department_id' => $class->department_id, 'branch_id' => $class->branch_id])])->all()),
             'sections' => $family ? [] : array_values($this->sections()->filter(fn (StudentSection $section): bool => $here($section->branch_id === null ? null : (int) $section->branch_id))
                 ->map(fn (StudentSection $section): array => ['value' => (string) $section->id, 'label' => $section->name, 'only' => ['class_id' => (string) $section->class_id]])->all()),
-            'blood_groups' => $local($this->catalog('blood_group_id')),
             'provinces' => $local($this->catalog('province_id')),
             'tajweed_levels' => $local($this->catalog('tajweed_level_id')),
             // Suggestions while typing, not a fixed list.
@@ -692,7 +690,6 @@ class AdmissionForm
     {
         /** @var class-string<AdmissionCatalog> $model */
         $model = match ($key) {
-            'blood_group_id' => AdmissionBloodGroup::class,
             'province_id' => AdmissionProvince::class,
             'tajweed_level_id' => AdmissionTajweedLevel::class,
             default => AdmissionDepartment::class,

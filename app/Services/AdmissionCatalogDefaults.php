@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\AdmissionBloodGroup;
 use App\Models\AdmissionDepartment;
 use App\Models\AdmissionDocumentType;
 use App\Models\AdmissionProvince;
@@ -108,18 +107,6 @@ class AdmissionCatalogDefaults
                 ->where('type', $type)
                 ->whereNull('department_id')
                 ->update(['department_id' => $departments[$departmentCode]->id]);
-        }
-
-        foreach ([
-            ['O_POS', 'O+'], ['O_NEG', 'O-'],
-            ['A_POS', 'A+'], ['A_NEG', 'A-'],
-            ['B_POS', 'B+'], ['B_NEG', 'B-'],
-            ['AB_POS', 'AB+'], ['AB_NEG', 'AB-'],
-        ] as $order => [$code, $name]) {
-            AdmissionBloodGroup::query()->firstOrCreate(
-                ['code' => $code],
-                ['name' => $name, 'is_active' => true, 'sort_order' => $order],
-            );
         }
 
         foreach ([

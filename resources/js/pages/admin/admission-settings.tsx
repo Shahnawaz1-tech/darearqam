@@ -72,7 +72,6 @@ type Props = {
 const LISTS: CatalogKey[] = [
     'departments',
     'tajweed-levels',
-    'blood-groups',
     'provinces',
     'districts',
     'cities',

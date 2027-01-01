@@ -40,3 +40,19 @@ test('admin sections do not add unavailable modules', () => {
         false,
     );
 });
+
+
+test('finance shows fee setup before fee challans', () => {
+    const permissions = can('owner');
+    const groups = adminNavigation(buildNavigation(permissions), permissions);
+    expect(groups.find(({ key }) => key === 'finance')?.items.slice(0, 2).map(({ key }) => key))
+        .toEqual(['fee-setup', 'fees']);
+});
+
+
+test('admission settings follows all settings', () => {
+    const permissions = can('owner');
+    const groups = adminNavigation(buildNavigation(permissions), permissions);
+    expect(groups.find(({ key }) => key === 'settings')?.items.slice(0, 2).map(({ key }) => key))
+        .toEqual(['all-settings', 'admission-settings']);
+});
