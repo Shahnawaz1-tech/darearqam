@@ -1,5 +1,5 @@
 import { Link, router } from '@inertiajs/react';
-import { Globe, LogOut, X } from 'lucide-react';
+import { Download, Globe, LogOut, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { NavBrand } from '@/components/navigation/nav-brand';
 import { NavPanel } from '@/components/navigation/nav-panel';
@@ -67,6 +67,23 @@ export function MobileNavigationDrawer({
                 />
 
                 <div className="border-t border-sidebar-border px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
+                    <button
+                        type="button"
+                        className={footerRow}
+                        onClick={() => {
+                            onClose();
+                            window.setTimeout(
+                                () =>
+                                    window.dispatchEvent(
+                                        new Event('pwa:open-install-guide'),
+                                    ),
+                                250,
+                            );
+                        }}
+                    >
+                        <Download className="size-4 shrink-0" aria-hidden />
+                        {t('pwa.mobileTitle')}
+                    </button>
                     <button
                         type="button"
                         onClick={() => setLanguageOpen((value) => !value)}
