@@ -32,6 +32,22 @@ function theFile(AdmissionApplication $application): AdmissionDocument
     return AdmissionDocument::query()->withoutGlobalScopes()->where('admission_application_id', $application->id)->latest('id')->firstOrFail();
 }
 
+test('the next scheduled appointment determines the application stage', function () {
+    $application = application($this->madrasa);
+    openAs($this->owner, $this->madrasa);
+    app(\App\Tenancy\TenantContext::class)->initialize(new \Illuminate\Database\Eloquent\Collection([$this->madrasa]), $this->madrasa);
+    $workflow = app(\App\Services\Admissions\AdmissionWorkflow::class);
+    owned($this->madrasa, AdmissionAssessment::class, [
+        'admission_application_id' => $application->id, 'name' => 'Reading', 'category' => 'quran_reading',
+        'total_marks' => 50, 'passing_marks' => 25, 'scheduled_on' => '2030-01-01', 'scheduled_time' => '09:00',
+    ]);
+    owned($this->madrasa, AdmissionInterview::class, [
+        'admission_application_id' => $application->id, 'scheduled_on' => '2030-01-01', 'scheduled_time' => '11:00',
+    ]);
+    $workflow->settle($application);
+    expect($application->fresh()->status)->toBe('assessment_scheduled');
+});
+
 test('a paper is checked, refused with a reason, replaced by the family and verified', function () {
     $photo = documentType($this->madrasa, 'STUDENT_PHOTO');
     $application = application($this->madrasa, ['documents' => [$photo => UploadedFile::fake()->image('my child.jpg')]]);
