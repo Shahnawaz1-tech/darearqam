@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'dar-e-arqam-static-';
-const CACHE_NAME = `${CACHE_PREFIX}v4`;
+const CACHE_NAME = `${CACHE_PREFIX}v5`;
 const OFFLINE_SHELL = '/offline-shell';
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 
@@ -156,6 +156,8 @@ async function syncOfflineAttendance() {
                 const outbox = transaction.objectStore('outbox');
                 for (const row of pending) {
                     const result = byId.get(row.id);
+                    if (!result || !['accepted', 'conflict', 'rejected'].includes(result.status))
+                        isLeft = true;
                     // Another answer means the server is still busy with it.
                     if (
                         result &&

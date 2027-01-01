@@ -18,10 +18,18 @@ export function PwaRuntime() {
     const [offline, setOffline] = useState(
         typeof navigator !== 'undefined' && !navigator.onLine,
     );
+    const [offlineNoticeDismissed, setOfflineNoticeDismissed] = useState(false);
 
     useEffect(() => {
-        const online = () => setOffline(false);
-        const offlineNow = () => setOffline(true);
+        const online = () => {
+            setOffline(false);
+            setOfflineNoticeDismissed(false);
+        };
+        const offlineNow = () => {
+            setOffline(true);
+            setOfflineNoticeDismissed(false);
+        };
+        const installed = () => setInstallPrompt(null);
         const installable = (event: Event) => {
             event.preventDefault();
             setInstallPrompt(event as InstallPrompt);
@@ -29,6 +37,7 @@ export function PwaRuntime() {
         window.addEventListener('online', online);
         window.addEventListener('offline', offlineNow);
         window.addEventListener('beforeinstallprompt', installable);
+        window.addEventListener('appinstalled', installed);
 
         if (import.meta.env.PROD && 'serviceWorker' in navigator) {
             navigator.serviceWorker
@@ -68,6 +77,7 @@ export function PwaRuntime() {
             window.removeEventListener('online', online);
             window.removeEventListener('offline', offlineNow);
             window.removeEventListener('beforeinstallprompt', installable);
+            window.removeEventListener('appinstalled', installed);
             navigator.serviceWorker?.removeEventListener('message', message);
             navigator.serviceWorker?.removeEventListener(
                 'controllerchange',
@@ -87,34 +97,37 @@ export function PwaRuntime() {
         registration?.waiting?.postMessage({ type: 'ACTIVATE_UPDATE' });
     }
 
-    if (!offline && !updateReady && !installPrompt) return null;
+    const showOffline = offline && !offlineNoticeDismissed;
+    const showUpdate = !offline && updateReady;
+    const showInstall = !offline && !showUpdate && Boolean(installPrompt);
+    if (!showOffline && !showUpdate && !showInstall) return null;
     return (
         <div className="fixed inset-x-3 bottom-[calc(4.9rem+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3 text-sm text-foreground shadow-xl md:bottom-4">
             <div className="flex min-w-0 items-center gap-2">
-                {offline ? (
+                {showOffline ? (
                     <WifiOff className="size-4 shrink-0 text-amber-700" />
-                ) : updateReady ? (
+                ) : showUpdate ? (
                     <RefreshCw className="size-4 shrink-0 text-brand" />
                 ) : (
                     <Download className="size-4 shrink-0 text-brand" />
                 )}
                 <span>
-                    {offline
+                    {showOffline
                         ? i18n.t('pwa.offlineNotice')
-                        : updateReady
+                        : showUpdate
                           ? i18n.t('pwa.updateReady')
                           : i18n.t('pwa.installPrompt')}
                 </span>
             </div>
-            {updateReady ? (
+            {showUpdate ? (
                 <Button size="sm" onClick={update}>
                     {i18n.t('pwa.update')}
                 </Button>
-            ) : installPrompt ? (
+            ) : showInstall ? (
                 <Button size="sm" onClick={() => void install()}>
                     {i18n.t('pwa.install')}
                 </Button>
-            ) : offline ? (
+            ) : showOffline ? (
                 <>
                     <a
                         href="/offline-shell"
@@ -126,7 +139,7 @@ export function PwaRuntime() {
                         size="icon"
                         variant="ghost"
                         aria-label={i18n.t('pwa.dismiss')}
-                        onClick={() => setOffline(false)}
+                        onClick={() => setOfflineNoticeDismissed(true)}
                     >
                         <X className="size-4" />
                     </Button>

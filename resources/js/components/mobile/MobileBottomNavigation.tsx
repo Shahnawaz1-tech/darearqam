@@ -41,12 +41,12 @@ export function MobileBottomNavigation({
 
     const itemClass = (isActive: boolean) =>
         cn(
-            'flex min-h-14 w-full flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] leading-tight font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            'flex min-h-16 w-full flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 text-center text-[11px] leading-tight font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring',
             isActive ? 'text-brand-ink' : 'text-foreground-tertiary',
         );
     const iconClass = (isActive: boolean) =>
         cn(
-            'flex h-7 w-12 items-center justify-center rounded-full',
+            'flex h-7 w-12 shrink-0 items-center justify-center rounded-full',
             isActive && 'bg-(--brand-soft)',
         );
 
@@ -66,7 +66,7 @@ export function MobileBottomNavigation({
                             <span className={iconClass(tab.isActive)}>
                                 <tab.icon className="size-5" aria-hidden />
                             </span>
-                            <span className="max-w-full truncate">
+                            <span className="line-clamp-2 max-w-full break-words">
                                 {tab.label}
                             </span>
                         </Link>
@@ -83,7 +83,7 @@ export function MobileBottomNavigation({
                         <span className={iconClass(isElsewhere)}>
                             <MoreHorizontal className="size-5" aria-hidden />
                         </span>
-                        <span className="max-w-full truncate">
+                        <span className="line-clamp-2 max-w-full break-words">
                             {t('mobile.more')}
                         </span>
                     </button>

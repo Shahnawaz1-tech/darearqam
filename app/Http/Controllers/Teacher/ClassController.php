@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Attendance;
 use App\Models\Exam;
 use App\Models\Homework;
+use App\Models\HomeworkSubmission;
 use App\Models\MadrasaClass;
 use App\Models\Student;
 use App\Models\StudentSection;
@@ -78,6 +79,22 @@ class ClassController extends Controller
         $view = in_array($view = $this->text($request, 'view'), self::VIEWS, true) ? $view : self::VIEWS[0];
         $learning = $this->students->scopeStudents($user)->where('students.status', 'active')->where('students.class_id', $madrasaClass->id);
         $counts = $this->attendance($learning);
+        $filters = $request->validate([
+            'student_search' => ['nullable', 'string', 'max:100'],
+            'section_id' => ['nullable', 'integer'],
+        ]);
+        $sectionChoices = $view !== 'students' ? collect() : StudentSection::query()
+            ->where('class_id', $madrasaClass->id)->where('is_active', true)
+            ->whereIn('id', (clone $learning)->whereNotNull('section_id')->select('section_id'))
+            ->orderBy('name')->get(['id', 'name']);
+        $studentPage = $view !== 'students' ? null : (clone $learning)
+            ->when(($filters['student_search'] ?? '') !== '', fn (Builder $query) => $query
+                ->where(fn (Builder $names) => $names->where('students.name', 'like', '%'.trim($filters['student_search']).'%')
+                    ->orWhere('students.roll_number', 'like', '%'.trim($filters['student_search']).'%')))
+            ->when(! empty($filters['section_id']), fn (Builder $query) => $query->where('students.section_id', $filters['section_id']))
+            ->with('section:id,name,tenant_id')->orderBy('students.name')->orderBy('students.id')
+            ->paginate(25, ['students.id', 'students.name', 'students.roll_number', 'students.section_id'], 'student_page')
+            ->withQueryString();
 
         return Inertia::render('teacher/class', [
             'view' => $view,
@@ -86,12 +103,17 @@ class ClassController extends Controller
                 'isClassTeacher' => $madrasaClass->class_teacher_id === $user->id,
                 'attendance' => Rate::here($this->sum($counts)),
                 'weekLessons' => $this->ownLessons($user)->where('class_id', $madrasaClass->id)->count(),
-                'toCheck' => $this->homework($user, $madrasaClass->id, $learning)->get()->sum('waiting'),
+                'toCheck' => HomeworkSubmission::query()
+                    ->whereIn('homework_id', $this->access->scopeWork(Homework::query(), $user)
+                        ->where('class_id', $madrasaClass->id)->select('homework.id'))
+                    ->whereIn('student_id', (clone $learning)->select('students.id'))
+                    ->whereIn('status', ['submitted', 'late'])->count(),
             ],
             'date' => $this->today()->toDateString(),
             // Only what the open tab shows.
-            'students' => $view !== 'students' ? null : (clone $learning)->with('section:id,name,tenant_id')->orderBy('students.name')->orderBy('students.id')
-                ->get(['students.id', 'students.name', 'students.roll_number', 'students.section_id'])
+            'studentPages' => $studentPage?->linkCollection()->values()->all(),
+            'studentFilters' => ['search' => $filters['student_search'] ?? '', 'section' => (string) ($filters['section_id'] ?? ''), 'sections' => $sectionChoices],
+            'students' => $studentPage === null ? null : $studentPage->getCollection()
                 ->map(fn (Student $student): array => [
                     'id' => $student->id,
                     'name' => $student->name,

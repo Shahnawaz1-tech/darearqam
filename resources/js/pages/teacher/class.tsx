@@ -1,11 +1,11 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { ArrowLeft, CalendarCheck, CalendarDays } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { ViewTabs } from '@/components/academics/view-tabs';
 import { AdminPageContent } from '@/components/admin/admin-page-content';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
 import { MonthDialog } from '@/components/attendance/person-dialogs';
-import { EmptyCard, Field } from '@/components/classwork/shared';
+import { EmptyCard, Field, Pager, type Paginated } from '@/components/classwork/shared';
 import {
     WeekTimetable,
     type Period,
@@ -70,6 +70,8 @@ type Props = {
     date: string;
     /** Only the open view has its list. */
     students: StudentRow[] | null;
+    studentPages: Paginated<unknown>['links'] | null;
+    studentFilters: { search: string; section: string; sections: { id: number; name: string }[] };
     timetable: Period[] | null;
     homework: HomeworkRow[] | null;
     exams: ExamRow[] | null;
@@ -80,6 +82,8 @@ export default function TeacherClass({
     class: darja,
     date,
     students,
+    studentPages,
+    studentFilters,
     timetable,
     homework,
     exams,
@@ -166,7 +170,8 @@ export default function TeacherClass({
                     }))}
                 />
                 {students && (
-                    <Students students={students} month={date.slice(0, 7)} />
+                    <Students key={JSON.stringify(studentFilters)} students={students} month={date.slice(0, 7)}
+                        classId={darja.id} filters={studentFilters} pages={studentPages} />
                 )}
                 {timetable && (
                     <Panel title={t('nav.timetable')}>
@@ -194,35 +199,32 @@ export default function TeacherClass({
     );
 }
 
-/** Everybody in the class. The list is short, so it is searched right here. */
+/** Search and browse the class roster across all pages. */
 function Students({
     students,
     month,
+    classId,
+    filters,
+    pages,
 }: {
     students: StudentRow[];
     month: string;
+    classId: number;
+    filters: Props['studentFilters'];
+    pages: Props['studentPages'];
 }) {
     const { t, n } = useI18n();
-    const [search, setSearch] = useState('');
-    const [section, setSection] = useState('');
+    const [search, setSearch] = useState(filters.search);
+    const [section, setSection] = useState(filters.section);
     const [chosen, setChosen] = useState<StudentRow | null>(null);
-    const sections = [
-        ...new Set(students.flatMap((student) => student.section ?? [])),
-    ];
-    const words = search.trim().toLowerCase();
-    const found = students.filter(
-        (student) =>
-            (section === '' || student.section === section) &&
-            (student.name.toLowerCase().includes(words) ||
-                (student.number ?? '').toLowerCase().includes(words)),
-    );
-
-    if (students.length === 0)
-        return <EmptyCard>{t('teacherClasses.noStudents')}</EmptyCard>;
+    function apply(nextSection: string) {
+        router.get(show.url(classId), { view: 'students', student_search: search.trim(), section_id: nextSection }, { preserveScroll: true });
+    }
 
     return (
         <>
-            <div className={`${cardClass} grid gap-3 sm:grid-cols-[2fr_1fr]`}>
+            <form className={`${cardClass} grid min-w-0 gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] sm:items-end`}
+                onSubmit={(event) => { event.preventDefault(); apply(section); }}>
                 <Field label={t('dash.searchStudents')}>
                     <input
                         type="search"
@@ -231,29 +233,30 @@ function Students({
                         onChange={(event) => setSearch(event.target.value)}
                     />
                 </Field>
-                {sections.length > 1 && (
+                {filters.sections.length > 1 && (
                     <Field label={t('classwork.section')}>
                         <select
                             className={inputClass}
                             value={section}
-                            onChange={(event) => setSection(event.target.value)}
+                            onChange={(event) => { setSection(event.target.value); apply(event.target.value); }}
                         >
                             <option value="">
                                 {t('classwork.wholeClass')}
                             </option>
-                            {sections.map((name) => (
-                                <option key={name}>{name}</option>
+                            {filters.sections.map((item) => (
+                                <option key={item.id} value={item.id}>{item.name}</option>
                             ))}
                         </select>
                     </Field>
                 )}
-            </div>
-            {found.length === 0 ? (
+                <Button type="submit">{t('finance.search')}</Button>
+            </form>
+            {students.length === 0 ? (
                 <EmptyCard>{t('classwork.noMatches')}</EmptyCard>
             ) : (
                 <Table
                     label={t('nav.students')}
-                    rows={found}
+                    rows={students}
                     columns={[
                         {
                             label: t('classwork.student'),
@@ -304,6 +307,7 @@ function Students({
                     )}
                 />
             )}
+            {pages && <Pager links={pages} />}
             {chosen && (
                 <MonthDialog
                     base={attendance.url()}

@@ -165,7 +165,9 @@ test('a student sees the periods of their class and section, and the hours they 
     }
     $user = member($this->madrasa, Tenant::ROLE_STUDENT);
     $student = owned($this->madrasa, Student::class, ['name' => 'Bilal', 'status' => 'active', 'user_id' => $user->id, 'class_id' => $this->class->id, 'section_id' => $a->id]);
-    owned($this->madrasa, Attendance::class, ['student_id' => $student->id, 'class_id' => $this->class->id, 'date' => '2026-12-23', 'session' => 'morning', 'status' => 'present']);
+    // A legacy daily register covers the whole timetable. A morning register
+    // credits only its share of the day when sessions have no fixed times.
+    owned($this->madrasa, Attendance::class, ['student_id' => $student->id, 'class_id' => $this->class->id, 'section_id' => $a->id, 'date' => '2026-12-23', 'session' => 'daily', 'status' => 'present']);
 
     openAs($user, $this->madrasa)->get('/student/timetable')->assertOk()->assertInertia(fn (Assert $page) => $page
         ->has('timetable', 2)

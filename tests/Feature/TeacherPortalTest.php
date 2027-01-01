@@ -17,6 +17,22 @@ beforeEach(function () {
     $this->home = fn () => openAs($this->here['teacher'], $this->madrasa)->get(route('staff.dashboard'))->assertOk();
 });
 
+test('class and Hifz rosters can find students beyond the first page', function () {
+    foreach (range(1, 26) as $number) {
+        $student = owned($this->madrasa, \App\Models\Student::class, [
+            'name' => sprintf('Roster %02d', $number), 'class_id' => $this->here['class']->id, 'status' => 'active',
+        ]);
+        owned($this->madrasa, StudentHifzEnrollment::class, ['student_id' => $student->id, 'hifz_program' => true]);
+    }
+    openAs($this->here['teacher'], $this->madrasa)
+        ->get(route('teacher.classes.show', ['class' => $this->here['class']->id, 'view' => 'students', 'student_search' => 'Roster 26']))
+        ->assertOk()->assertInertia(fn (Assert $page) => $page->has('students', 1)->where('students.0.name', 'Roster 26'));
+    $this->get(route('teacher.hifz.index', ['student_page' => 2]))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->has('students', 2)->where('totalStudents', 26));
+    $this->get(route('teacher.hifz.index', ['search' => 'Roster 26', 'left' => 1]))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->has('students', 1)->where('students.0.name', 'Roster 26'));
+});
+
 test('a teacher reads what the notifications say, and only those of this madrasa', function () {
     $tell = fn (int $person, int $madrasa, string $title, ?string $read = null) => DatabaseNotification::query()->create([
         'id' => (string) Str::uuid(), 'type' => 'news', 'notifiable_type' => $this->here['teacher']->getMorphClass(), 'notifiable_id' => $person,

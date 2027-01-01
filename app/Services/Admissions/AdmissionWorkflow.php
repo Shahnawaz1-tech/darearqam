@@ -70,9 +70,18 @@ class AdmissionWorkflow
             return;
         }
         $has = fn (string $kind, string $status): bool => $application->{$kind}()->where('status', $status)->exists();
+        $scheduled = fn (string $kind) => $application->{$kind}()->where('status', 'scheduled')
+            ->orderBy('scheduled_on')
+            ->orderByRaw('CASE WHEN scheduled_time IS NULL THEN 1 ELSE 0 END')
+            ->orderBy('scheduled_time')->first();
+        $next = collect([
+            ['kind' => AdmissionStatus::InterviewScheduled, 'meeting' => $scheduled('interviews')],
+            ['kind' => AdmissionStatus::AssessmentScheduled, 'meeting' => $scheduled('assessments')],
+        ])->filter(fn (array $entry): bool => $entry['meeting'] !== null)
+            ->sortBy(fn (array $entry): string => $entry['meeting']->scheduled_on->toDateString().' '.($entry['meeting']->scheduled_time ?? '99:99'))
+            ->first();
         $to = match (true) {
-            $has('interviews', 'scheduled') => AdmissionStatus::InterviewScheduled,
-            $has('assessments', 'scheduled') => AdmissionStatus::AssessmentScheduled,
+            $next !== null => $next['kind'],
             $has('interviews', 'completed') => AdmissionStatus::InterviewCompleted,
             $has('assessments', 'completed') => AdmissionStatus::AssessmentCompleted,
             default => AdmissionStatus::UnderReview,
